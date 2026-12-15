@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { SYNC_EVERY, syncDue } from "./sync";
+import { SYNC_EVERY } from "../../types";
+import { rereads, syncDue } from "./sync";
 
 describe("when the app syncs a repo with its remote (ADR-117)", () => {
   const now = Date.parse("2026-12-15T12:00:00Z");
@@ -22,5 +23,14 @@ describe("when the app syncs a repo with its remote (ADR-117)", () => {
 
   test("Read again, at once", () => {
     expect(syncDue("asked", now - 1000, now)).toBe(true);
+  });
+
+  test("the project read again after a sync unless it says it moved none of the remote's branches here: no remote, nothing brought, or the last sync answered again", () => {
+    const at = "2026-12-15T12:00:00.000Z";
+    expect(rereads({ at, remote: true, moved: true })).toBe(true);
+    expect(rereads({ at, remote: true, moved: false })).toBe(false);
+    expect(rereads({ at, remote: false, moved: false })).toBe(false);
+    // The server never answered: read again, as before
+    expect(rereads({ at, remote: true, error: "offline" })).toBe(true);
   });
 });

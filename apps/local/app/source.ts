@@ -393,8 +393,8 @@ export function api(key?: string): Source {
           fresh && ((x) => fresh(x.body))
         )
       ).body,
-    sync: (name) =>
-      json<Synced>(`/api/sync?${of(name)}`, {
+    sync: (name, again) =>
+      json<Synced>(`/api/sync?${of(name)}${again ? "&again=1" : ""}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: "{}",

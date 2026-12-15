@@ -193,7 +193,11 @@ describe("syncing with the remote (ADR-117)", () => {
     const said = await Promise.all([a, b].map(async (r) => (await r).json()));
     expect(f.runs).toBe(1);
     expect(said[0]).toEqual(said[1]);
-    expect(said[0]).toEqual({ at: expect.any(String), remote: true });
+    expect(said[0]).toEqual({
+      at: expect.any(String),
+      remote: true,
+      moved: false,
+    });
     expect(Date.parse(said[0].at)).toBeGreaterThan(Date.now() - 5000);
     // Under a minute after the last read, the PRs as read again
     const after = await json("/api/prs");
@@ -219,6 +223,7 @@ describe("syncing with the remote (ADR-117)", () => {
     expect(await (await r).json()).toEqual({
       at: expect.any(String),
       remote: true,
+      moved: false,
       error: "could not read from remote repository",
     });
     expect(reads).toBe(1);
@@ -232,7 +237,36 @@ describe("syncing with the remote (ADR-117)", () => {
     expect(await (await n).json()).toEqual({
       at: expect.any(String),
       remote: false,
+      moved: false,
     });
+  });
+
+  test("a sync under five minutes old is answered again, nothing fetched and nothing moved, as another tab's clock asks; Read again's fetches anew; one that moves origin's branches here says so", async () => {
+    let [runs, move] = [0, false];
+    const { send } = await start(fixture(), {
+      fetch: async (top) => {
+        runs++;
+        if (move) {
+          git(top, "update-ref", "refs/remotes/origin/wt/new", "HEAD");
+        }
+        return true;
+      },
+    });
+    const first = await (await sync(send)).json();
+    expect([runs, first.moved]).toEqual([1, false]);
+    expect(await (await sync(send)).json()).toEqual(first);
+    expect(runs).toBe(1);
+    move = true;
+    const fresh = await (
+      await send("POST", "/api/sync?again=1", "{}", {
+        "content-type": "application/json",
+      })
+    ).json();
+    expect([runs, fresh.moved]).toEqual([2, true]);
+    expect(Date.parse(fresh.at)).toBeGreaterThanOrEqual(Date.parse(first.at));
+    // Answered again, it moved nothing for the tab that asks
+    expect(await (await sync(send)).json()).toEqual({ ...fresh, moved: false });
+    expect(runs).toBe(2);
   });
 });
 

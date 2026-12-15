@@ -42,7 +42,7 @@ import {
   Restack,
   WAY,
 } from "./actions";
-import { syncDue } from "./sync";
+import { rereads, syncDue } from "./sync";
 import type { Why } from "./sync";
 
 export const STATES: Pr["state"][] = [
@@ -771,9 +771,11 @@ export const syncing = signal<ReadonlySet<string>>(new Set());
 const asked = new Map<string, number>();
 
 /**
- * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again; then the
- * page reads them, and the project, so the change switcher and the PR lists show what landed. A failure is said where the time is,
- * once, never as a toast. A snapshot has no remote: Read again reads its PRs again.
+ * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again, or answers
+ * its last sync again while that is under SYNC_EVERY old, but on Read again; then the page reads them, and the project when the sync
+ * moved any of the remote's branches here, so the change switcher and the PR lists show what landed. The next is due counted from
+ * the sync's own time. A failure is said where the time is, once, never as a toast. A snapshot has no remote: Read again reads its
+ * PRs again.
  */
 export async function sync(at: string, why: Why) {
   const s = src.value;
@@ -785,11 +787,14 @@ export async function sync(at: string, why: Why) {
   }
   asked.set(at, Date.now());
   syncing.value = new Set(syncing.value).add(at);
-  const done = await s.sync(at).catch((e: unknown): Synced => ({
-    at: new Date().toISOString(),
-    remote: true,
-    error: e instanceof Error ? e.message : String(e),
-  }));
+  const done = await s
+    .sync(at, why === "asked")
+    .catch((e: unknown): Synced => ({
+      at: new Date().toISOString(),
+      remote: true,
+      error: e instanceof Error ? e.message : String(e),
+    }));
+  asked.set(at, Date.parse(done.at));
   const still = new Set(syncing.value);
   still.delete(at);
   synced.value = { ...synced.value, [at]: done };
@@ -797,9 +802,10 @@ export async function sync(at: string, why: Why) {
   if (name.value === at) {
     await Promise.all([
       readPrs().catch(() => {}),
-      s
-        .project(at, (p) => name.value === at && (project.value = p), true)
-        .catch(() => {}),
+      rereads(done) &&
+        s
+          .project(at, (p) => name.value === at && (project.value = p), true)
+          .catch(() => {}),
     ]);
   }
 }

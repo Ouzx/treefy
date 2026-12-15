@@ -37,7 +37,7 @@ export async function prsRoutes(
       }
     }
     case "POST /api/sync": {
-      return Response.json(await repo.sync());
+      return Response.json(await repo.sync(q("again") === "1"));
     }
     case "GET /api/lanes": {
       try {

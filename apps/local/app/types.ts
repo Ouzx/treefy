@@ -231,10 +231,20 @@ export interface PrGraph {
   method?: Method;
 }
 
-/** A repo synced with its remote (ADR-117): when, whether it has a remote to fetch, and why the fetch failed, when it did. */
+/**
+ * How long a sync stands (ADR-117): the app syncs again once it is this old, and till then the server answers it again, so many
+ * tabs' clocks cost one fetch.
+ */
+export const SYNC_EVERY = 5 * 60_000;
+
+/**
+ * A repo synced with its remote (ADR-117): when, whether it has a remote to fetch, whether it moved any of the remote's branches
+ * here (never when answered again), and why the fetch failed, when it did.
+ */
 export interface Synced {
   at: string;
   remote: boolean;
+  moved?: boolean;
   error?: string;
 }
 
@@ -564,8 +574,11 @@ export interface Source {
     number: number,
     fresh?: (body: string) => void
   ): Promise<string>;
-  /** The server only: syncs a repo with its remote, its branches fetched and its PRs read again, one sync at a time (ADR-117). */
-  sync?(name: string): Promise<Synced>;
+  /**
+   * The server only: syncs a repo with its remote, its branches fetched and its PRs read again, one sync at a time; one under
+   * SYNC_EVERY old answered again, unless `again` (ADR-117).
+   */
+  sync?(name: string, again?: boolean): Promise<Synced>;
   /** The server only: where the work stands, each branch against the base; kept, as a project is. */
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
