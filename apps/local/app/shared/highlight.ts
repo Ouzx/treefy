@@ -166,11 +166,19 @@ export function color(
 /**
  * A block's tokens: plain at once, colored as its colors come, a chunk of lines at a time, the first up to a screen past line
  * `at`; a block colored before, colored at once. Its views draw only the lines near their view, so a chunk redraws only those.
- * What came is kept, whatever the cache forgets.
+ * What came is kept, whatever the cache forgets. No block yet, as while its file is read: no lines.
  */
-export function useTokens(path: string, code: string, at = 0): Tok[][] {
-  const key = keyOf(path, code);
-  const flat = useMemo(() => plain(code), [code]);
+export function useTokens(
+  path: string,
+  code: string | undefined,
+  at = 0
+): Tok[][] {
+  // Made once a block: a whole file's key is as long as the file
+  const key = useMemo(
+    () => (code === undefined ? "" : keyOf(path, code)),
+    [path, code]
+  );
+  const flat = useMemo(() => (code === undefined ? [] : plain(code)), [code]);
   const held = useRef<{ key: string; toks: Tok[][] }>(undefined);
   const [, drew] = useState(0);
   const known = cache.get(key);
@@ -178,7 +186,7 @@ export function useTokens(path: string, code: string, at = 0): Tok[][] {
     held.current = { key, toks: known };
   }
   useEffect(() => {
-    if (!langOf(path) || held.current?.key === key) {
+    if (code === undefined || !langOf(path) || held.current?.key === key) {
       return;
     }
     const show = (toks: Tok[][]) => {

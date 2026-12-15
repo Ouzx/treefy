@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import {
   ALL,
+  baseOf,
   columns,
   gapsOf,
   startAsk,
@@ -249,5 +250,67 @@ describe("columns: how wide text is, a tab going on to the next stop", () => {
     expect(columns("  \t", 4)).toBe(4);
     expect(columns("ab\tc", 8)).toBe(9);
     expect(columns("abc", 2)).toBe(3);
+  });
+});
+
+describe("baseOf: a file before its change, from the file after it and the change's hunks (ADR-123)", () => {
+  const BASE = [
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "eleven",
+    "twelve",
+    "thirteen",
+    "fourteen",
+  ];
+  const HEAD = [
+    "one",
+    "two",
+    "three",
+    "FOUR",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+    "ten and a half",
+    "eleven",
+    "twelve",
+    "fourteen",
+  ];
+  // A line changed, one added, one removed at the end of a file with no newline at its end
+  const HUNKS: Hunk[] = [
+    { ...hunk(3, 3, 3, 3), lines: [" three", "-four", "+FOUR", " five"] },
+    { ...hunk(10, 2, 10, 3), lines: [" ten", "+ten and a half", " eleven"] },
+    {
+      ...hunk(12, 3, 13, 2),
+      lines: [
+        " twelve",
+        "-thirteen",
+        " fourteen",
+        "\\ No newline at end of file",
+      ],
+    },
+  ];
+
+  test("each hunk's removed lines put back where its added lines are, the lines between as they are", () => {
+    expect(baseOf(HEAD, HUNKS)).toEqual(BASE);
+    expect(baseOf(HEAD, [])).toEqual(HEAD);
+  });
+
+  test("none when the file doesn't hold a hunk's lines where it says, as once it changed since the review read it", () => {
+    expect(baseOf(HEAD.with(3, "four"), HUNKS)).toBeUndefined();
+    expect(baseOf(HEAD.slice(0, 12), HUNKS)).toBeUndefined();
+    expect(
+      baseOf(HEAD, [{ ...HUNKS[0]!, old: 4 }, ...HUNKS.slice(1)])
+    ).toBeUndefined();
   });
 });

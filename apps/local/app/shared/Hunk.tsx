@@ -33,7 +33,7 @@ import {
   rewritten,
   sideRows,
 } from "./lines";
-import type { Ctx } from "./lines";
+import type { Ctx, Sides } from "./lines";
 import { span } from "./marks";
 import type { Units } from "./marks";
 import { respaced } from "./moves";
@@ -112,19 +112,29 @@ export const widest = (texts: Iterable<string>) => {
   return n;
 };
 
-/** Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as one block, each line pickable as the hunk's are; side by side, on both. */
+/**
+ * Lines the change left alone, shown around a hunk: numbered on both sides, highlighted as the file whole after the change, a line by
+ * its number (ADR-123), else as one block, each line pickable as the hunk's are; side by side, on both.
+ */
 export function CtxRows({
   path,
   rows,
   pick,
   split,
+  file,
 }: {
   path: string;
   rows: Ctx[];
   pick: (e: PointerEvent) => void;
   split?: boolean;
+  /** The file whole on each side, its lines' colors read from it. */
+  file?: Sides;
 }) {
-  const toks = useTokens(path, rows.map((r) => r.text).join("\n"));
+  const toks = useTokens(
+    path,
+    file ? file.head : rows.map((r) => r.text).join("\n"),
+    file?.at[1]
+  );
   const wrap = split || settings.value.wrap;
   // Where lines wrap, how many lines each fills before it is drawn; else the room the widest needs
   const [lens, width] = useMemo(() => {
@@ -136,7 +146,9 @@ export function CtxRows({
   const src = (r: Ctx, k: number) => (
     <span
       class="src"
-      dangerouslySetInnerHTML={{ __html: paint(toks[k] ?? [{ text: r.text }]) }}
+      dangerouslySetInnerHTML={{
+        __html: paint(toks[file ? r.new - 1 : k] ?? [{ text: r.text }]),
+      }}
     />
   );
   const row = split
@@ -238,9 +250,10 @@ export const sidesOf = (lines: readonly string[]) =>
 
 /**
  * A hunk old beside new: the lines before the change on the left, after it on the right, each removed run beside the added run after
- * it, words marked as in one column; more of the file around it the same way. As in one column, the lines a link names are lit, and
- * with whitespace hidden (⇧V) a line only re-indented reads as unchanged, on both sides. The pre-review's calls and the agent's doubts
- * on its lines pin to the first of them, on the side after the change, as the agent's mark that opens them.
+ * it, words marked and each side colored as in one column; more of the file around it the same way. As in one column, the lines a
+ * link names are lit, and with whitespace hidden (⇧V) a line only re-indented reads as unchanged, on both sides. The pre-review's
+ * calls and the agent's doubts on its lines pin to the first of them, on the side after the change, as the agent's mark that opens
+ * them.
  */
 export function Split({
   path,
@@ -248,6 +261,7 @@ export function Split({
   focus,
   doubted,
   calls,
+  file,
 }: {
   path: string;
   h: Hunk;
@@ -257,11 +271,13 @@ export function Split({
   doubted?: readonly Doubted[];
   /** The pre-review's calls on lines of it. */
   calls?: readonly TourStep[];
+  /** The file whole on each side, its lines' colors read from it. */
+  file?: Sides;
 }) {
   const lines = useMemo(() => body(h.lines), [h]);
   const [oldCode, newCode] = useMemo(() => sidesOf(lines), [lines]);
-  const before = useTokens(path, oldCode);
-  const after = useTokens(path, newCode);
+  const before = useTokens(path, file ? file.base : oldCode, file?.at[0]);
+  const after = useTokens(path, file ? file.head : newCode, file?.at[1]);
   const words = useMemo(() => wordMarks(lines), [lines]);
   const nums = useMemo(() => numbered(lines, h.old, h.new), [lines]);
   const pos = useMemo(() => positions(lines, h.new), [lines]);
@@ -325,7 +341,10 @@ export function Split({
     const r = nums[i]!;
     const mark = markOf(k, at)!;
     const plain = mark === " " && l[0] !== " ";
-    const toks = side === "-" ? before[r.before!] : after[r.after!];
+    const toks =
+      side === "-"
+        ? before[file ? r.old! - 1 : r.before!]
+        : after[file ? r.new! - 1 : r.after!];
     // The first and last rows of a run of changed lines on this side, which draw its hairlines; none at the block's own top or
     // foot, where the card's edge, its header's or a bar's already is
     const run = `${mark !== " " && k > 0 && markOf(k - 1, at) !== mark ? "rt" : ""} ${mark !== " " && k < rows.length - 1 && markOf(k + 1, at) !== mark ? "rb" : ""}`;

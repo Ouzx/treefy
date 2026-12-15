@@ -110,6 +110,49 @@ export function opened(
   };
 }
 
+/**
+ * A changed file whole on each side of its change, for the lines a card shows of it to take their colors from (ADR-123), and where
+ * the card opens on each side, the first lines colored; a side's text undefined while the file is read.
+ */
+export interface Sides {
+  base?: string;
+  head?: string;
+  at: [base: number, head: number];
+}
+
+/**
+ * A file's lines before its change, from its lines after it and the change's hunks: each hunk's removed lines put back where its
+ * added lines are. None when the file doesn't hold a hunk's lines where the hunk says, as once it changed since the review read it.
+ */
+export function baseOf(
+  head: readonly string[],
+  hunks: readonly Hunk[]
+): string[] | undefined {
+  const out: string[] = [];
+  let at = 0;
+  for (const h of hunks) {
+    // A hunk with no lines on a side names the line before it there
+    const from = h.newLines ? h.new - 1 : h.new;
+    if (
+      from < at ||
+      out.length + from - at !== (h.oldLines ? h.old - 1 : h.old)
+    ) {
+      return undefined;
+    }
+    out.push(...head.slice(at, from));
+    at = from;
+    for (const l of h.lines) {
+      if (l[0] !== "-" && l[0] !== "\\" && head[at++] !== l.slice(1)) {
+        return undefined;
+      }
+      if (l[0] === "-" || l[0] === " ") {
+        out.push(l.slice(1));
+      }
+    }
+  }
+  return [...out, ...head.slice(at)];
+}
+
 /** A line of a hunk: its number before the change and after it, and its place among each side's lines, as each side is highlighted. */
 export interface Row {
   old?: number;

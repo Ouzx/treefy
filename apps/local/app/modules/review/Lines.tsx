@@ -8,6 +8,7 @@ import { paint, useTokens } from "../../shared/highlight";
 import { dragLines, pickTip, sidesOf, widest } from "../../shared/Hunk";
 import type { Focus } from "../../shared/Hunk";
 import { columns, numbered, positions } from "../../shared/lines";
+import type { Sides } from "../../shared/lines";
 import { respaced } from "../../shared/moves";
 import { hidden } from "../../shared/NoiseMenu";
 import { VList } from "../../shared/VList";
@@ -15,8 +16,9 @@ import { wordMarks } from "../../shared/words";
 import { settings } from "../../store";
 
 /**
- * A hunk's lines, drawn near the view only (shared/VList.tsx): each side highlighted as one block, so a comment or string over lines
- * reads right, and changed words marked; an added or deleted file's numbered once, on its one side. The pre-review's calls and the
+ * A hunk's lines, drawn near the view only (shared/VList.tsx): each side highlighted as its whole file, a line by its number, so a
+ * method reads as its class's and a comment or string over lines reads right (ADR-123), else as the hunk's own lines on that side;
+ * changed words marked; an added or deleted file's numbered once, on its one side. The pre-review's calls and the
  * agent's doubts on its lines pin to the first of them as the agent's mark: it, or their numbers, hovered lights their block and shows
  * them, and pressed opens them (shared/AgentCall.tsx#LineCall).
  */
@@ -26,17 +28,20 @@ export function Lines({
   focus,
   doubted,
   calls,
+  file,
 }: {
   path: string;
   h: Hunk;
   focus?: Focus;
   doubted?: readonly Doubted[];
   calls?: readonly TourStep[];
+  /** The file whole on each side, its lines' colors read from it. */
+  file?: Sides;
 }) {
   const lines = useMemo(() => body(h.lines), [h]);
   const [oldCode, newCode] = useMemo(() => sidesOf(lines), [lines]);
-  const before = useTokens(path, oldCode);
-  const after = useTokens(path, newCode);
+  const before = useTokens(path, file ? file.base : oldCode, file?.at[0]);
+  const after = useTokens(path, file ? file.head : newCode, file?.at[1]);
   const words = useMemo(() => wordMarks(lines), [lines]);
   const pos = useMemo(() => positions(lines, h.new), [lines]);
   const rows = useMemo(() => numbered(lines, h.old, h.new), [lines]);
@@ -90,7 +95,10 @@ export function Lines({
       // card's edge, its header's or a bar's already is
       const run = `${mark !== " " && k > 0 && markOf(k - 1) !== mark ? "rt" : ""} ${mark !== " " && k < shown.length - 1 && markOf(k + 1) !== mark ? "rb" : ""}`;
       const oldN = same.has(i) ? rows[same.get(i)!]!.old : r.old;
-      const toks = l[0] === "-" ? before[r.before!] : after[r.after!];
+      const toks =
+        l[0] === "-"
+          ? before[file ? r.old! - 1 : r.before!]
+          : after[file ? r.new! - 1 : r.after!];
       const at = focus && (focus.side === "+" ? r.new : oldN);
       const hit = at !== undefined && at >= focus!.first && at <= focus!.last;
       const pin = pins.get(k);
@@ -129,6 +137,7 @@ export function Lines({
       same,
       before,
       after,
+      file,
       pins,
       agent,
       one,

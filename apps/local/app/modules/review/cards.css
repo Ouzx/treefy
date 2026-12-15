@@ -116,6 +116,22 @@
   min-height: 0;
   overflow: clip;
 }
+/* Its code scrolls sideways as one (ADR-123): every block in it, the lines around its changes and each change's, as wide as its
+   widest line, so each row's color runs the whole way and the blocks move together, one scrollbar at its foot; up and down, the
+   pane scrolls it. Old beside new, and with lines wrapped, as wide as the card */
+.cscroll {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  overflow: auto clip;
+  scrollbar-width: thin;
+}
+.cscroll.split,
+.wrap-code .cscroll {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cscroll .lines:not(.split) {
+  overflow: visible;
+}
 .cbody.folding {
   grid-template-rows: 0fr;
   opacity: 0;

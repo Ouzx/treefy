@@ -9,8 +9,8 @@ import {
   Split,
   twoSided,
 } from "../../shared/Hunk";
-import { ALL, gapsOf, opened, startAsk } from "../../shared/lines";
-import type { Ctx, Gap } from "../../shared/lines";
+import { ALL, baseOf, gapsOf, opened, startAsk } from "../../shared/lines";
+import type { Ctx, Gap, Sides } from "../../shared/lines";
 import { where } from "../../shared/marks";
 import { plural } from "../../shared/util";
 import { readFile, settings, shown, toast } from "../../store";
@@ -31,7 +31,8 @@ const NONE: string[][] = [];
 /**
  * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", its
  * default), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
- * for a file the change modified; one that can't be read is said only when asked for.
+ * for a file the change modified; one that can't be read is said only when asked for. Read as the card first draws either way, so
+ * its lines take their colors from the file whole on each side, its side before the change rebuilt from it (ADR-123).
  */
 export function useGaps(f: FileChange, ix: readonly number[]) {
   const whole = settings.value.unchanged !== "around";
@@ -48,11 +49,26 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   });
   const text = got?.of === now ? got.text : undefined;
   const gaps = useMemo(() => gapsOf(f.hunks, ix), [f, ix.join(",")]);
-  const opens =
-    !f.binary &&
-    (f.status === "modified" || f.status === "renamed") &&
-    text !== null &&
-    ix.every((i) => i >= 0);
+  const could =
+    !f.binary && (f.status === "modified" || f.status === "renamed");
+  const opens = could && text !== null && ix.every((i) => i >= 0);
+  // Each side whole, for the card's lines to take their colors from, from where it opens: none for a file that can't be read, or
+  // doesn't hold the hunks as they say, whose lines are colored a hunk at a time, as an added or deleted file's are
+  const first = f.hunks[ix[0] ?? -1];
+  const sides = useMemo((): Sides | undefined => {
+    if (!could || !first || text === null) {
+      return undefined;
+    }
+    const at: Sides["at"] = [
+      Math.max(0, first.old - 1),
+      Math.max(0, first.new - 1),
+    ];
+    if (!text) {
+      return { at };
+    }
+    const base = baseOf(text, f.hunks);
+    return base && { base: base.join("\n"), head: text.join("\n"), at };
+  }, [could, first, text, f]);
   const read = (asked = true) => {
     let kept = lines.get(f);
     if (!kept) {
@@ -81,14 +97,12 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
       read(false);
     }
   }, [now, got?.of]);
-  // The whole file: read as the card first draws
-  const could =
-    !f.binary && (f.status === "modified" || f.status === "renamed");
+  // Read as the card first draws
   useEffect(() => {
-    if (whole && could && !got) {
+    if (could && !got) {
       read(false);
     }
-  }, [whole, could]);
+  }, [could]);
   const grow = (g: Gap, top: number, bottom: number) => {
     const k = `${g.at}:${g.from}`;
     setAsks((a) => {
@@ -115,6 +129,8 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   // The whole file's gaps draw once it's read: no row that opens them meanwhile
   const drawn = opens && !(whole && !text);
   return {
+    /** The file whole on each side, for the card's lines to take their colors from; none where they're colored a hunk at a time. */
+    sides,
     /** The text of every line opened around the card's changes. */
     texts,
     /** The lines opened in each gap the card draws, in its order: what a long card's minimap reads its gaps' matches from. */
@@ -137,6 +153,7 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
           path={f.path}
           g={g}
           file={text ?? undefined}
+          sides={sides}
           ask={asks[`${g.at}:${g.from}`] ?? startAsk(whole)}
           split={split}
           context={context}
@@ -161,10 +178,12 @@ export function LeftOut({
   f,
   hs,
   side,
+  sides,
 }: {
   f: FileChange;
   hs: Hunk[];
   side: boolean;
+  sides?: Sides;
 }) {
   const [open, setOpen] = useState(false);
   const last = hs.at(-1)!;
@@ -191,9 +210,9 @@ export function LeftOut({
       {open &&
         hs.map((h) =>
           side && twoSided(h) ? (
-            <Split key={h.new} path={f.path} h={h} />
+            <Split key={h.new} path={f.path} h={h} file={sides} />
           ) : (
-            <Lines key={h.new} path={f.path} h={h} />
+            <Lines key={h.new} path={f.path} h={h} file={sides} />
           )
         )}
     </div>
@@ -205,6 +224,7 @@ function GapRows({
   path,
   g,
   file,
+  sides,
   ask,
   split,
   context,
@@ -213,6 +233,7 @@ function GapRows({
   path: string;
   g: Gap;
   file?: readonly string[];
+  sides?: Sides;
   ask: [number, number];
   split: boolean;
   context?: string;
@@ -225,7 +246,9 @@ function GapRows({
   const pick = (e: PointerEvent) => dragLines(e, path);
   const left = o.hidden;
   const rows = (r: Ctx[]) =>
-    r.length > 0 && <CtxRows path={path} rows={r} pick={pick} split={split} />;
+    r.length > 0 && (
+      <CtxRows path={path} rows={r} pick={pick} split={split} file={sides} />
+    );
   return (
     <div class="cgaps">
       {rows(o.head)}

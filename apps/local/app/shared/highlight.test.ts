@@ -1,8 +1,10 @@
+import type { Hunk } from "@treefy/core";
 import { slow } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { color, EXT, langOf, paint } from "./highlight";
 import type { Tok } from "./highlight";
+import { baseOf, numbered } from "./lines";
 import { highlight } from "./shiki";
 
 /** A block's chunks as the highlighter colors them, in order; none for a language with no grammar. */
@@ -212,6 +214,77 @@ describe("color: what a view shows of a block while it colors", () => {
       expect(again).toBe(shown.at(-1));
     }
   );
+});
+
+describe("a hunk's colors come from its whole file (ADR-123)", () => {
+  // A method of a class, two of its lines changed: its hunk starts under the class's own line, which it leaves out
+  const BASE = [
+    "export class Kettle {",
+    "  private heat = 0;",
+    "",
+    "  protected async boil(tea: Tea): Promise<void> {",
+    "    const target = await this.sensor.read(tea.heat);",
+    "    this.heat = target;",
+    "    await this.wait({ until: target, step: 1 });",
+    "  }",
+    "}",
+  ];
+  const HEAD = BASE.with(
+    4,
+    '    const target = await this.sensor.read({ unit: "C", at: tea.heat });'
+  ).with(5, "    this.heat = Math.min(target, 100);");
+  const HUNK: Hunk = {
+    old: 2,
+    oldLines: 8,
+    new: 2,
+    newLines: 8,
+    context: "export class Kettle {",
+    lines: [
+      ...BASE.slice(1, 4).map((l) => ` ${l}`),
+      ...BASE.slice(4, 6).map((l) => `-${l}`),
+      ...HEAD.slice(4, 6).map((l) => `+${l}`),
+      ...BASE.slice(6).map((l) => ` ${l}`),
+    ],
+  };
+  const whole = async (lines: readonly string[]) =>
+    (await chunks("typescript", lines.join("\n"))).flat();
+  /** The tokens of some words of a line, in order: none for a word colored as part of a longer run. */
+  const of = (line: Tok[], ...words: string[]) =>
+    words.map((w) => line.find((t) => t.text.trim() === w));
+
+  test("each side colored whole, the base rebuilt from the head and the hunk, a line picked by its number: as the whole file reads it", async () => {
+    const base = baseOf(HEAD, [HUNK])!;
+    expect(base).toEqual(BASE);
+    const [before, after] = [await whole(base), await whole(HEAD)];
+    const rows = numbered(HUNK.lines, HUNK.old, HUNK.new);
+    const card = HUNK.lines.map((l, i) =>
+      l[0] === "-" ? before[rows[i]!.old! - 1]! : after[rows[i]!.new! - 1]!
+    );
+    expect(card.map((l) => l.map((t) => t.text).join(""))).toEqual(
+      HUNK.lines.map((l) => l.slice(1))
+    );
+    // The method's words read as a method's, each a token of its own: its modifiers, and in its body const, await and this, each
+    // as the whole file has them
+    expect(of(after[3]!, "protected", "async").every(Boolean)).toBe(true);
+    expect(of(card[2]!, "protected", "async")).toEqual(
+      of(after[3]!, "protected", "async")
+    );
+    for (const line of [card[3]!, card[5]!]) {
+      expect(of(line, "const", "await")).toEqual(
+        of(after[4]!, "const", "await")
+      );
+    }
+    expect(of(card[7]!, "await")).toEqual(of(after[4]!, "await"));
+    expect(of(card[6]!, "this")).toEqual(of(after[5]!, "this"));
+  });
+
+  test("colored alone, as a card colored a hunk before, the same lines read wrong: no class around them", async () => {
+    const alone = await whole(
+      HUNK.lines.filter((l) => l[0] !== "-").map((l) => l.slice(1))
+    );
+    const all = await whole(HEAD);
+    expect(alone).not.toEqual(all.slice(1, 9));
+  });
 });
 
 describe("paint: a line of tokens as HTML, its changed words marked", () => {

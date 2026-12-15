@@ -177,10 +177,14 @@ function openPeek(row: HTMLElement, ask: Ask) {
   closePeek();
   const box = document.createElement("div");
   box.className = "pk-host";
-  // As wide as the code's view, whatever the line's length, and held at its left edge as the line scrolls
+  // As wide as the code's view, whatever the line's length, and held at its left edge as the line scrolls: a card's, its code's one
+  // scroller (ADR-123)
+  const view =
+    row.closest<HTMLElement>(".cscroll") ??
+    row.closest<HTMLElement>(".lines, .vbody");
   box.style.setProperty(
     "--pk-w",
-    `${Math.max(280, row.closest<HTMLElement>(".lines, .vbody")?.clientWidth ?? 640)}px`
+    `${Math.max(280, view?.clientWidth ?? 640)}px`
   );
   row.append(box);
   // A layer: Esc closes it when it's on top

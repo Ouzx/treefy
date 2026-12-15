@@ -207,7 +207,7 @@ function readHead(path: string) {
   return t;
 }
 
-/** The lines a code reference names: its symbol's, a few around its line, or the file's start. */
+/** The lines a code reference names: its symbol's, a few around its line, or the file's start; colored as its whole file is. */
 export function NamedCode({
   place,
 }: {
@@ -236,7 +236,8 @@ export function NamedCode({
           : [1, Math.min(lines.length, 24)];
   const [a, b] = (range ?? [1, 0]) as [number, number];
   const cap = Math.min(b, a + 59);
-  const toks = useTokens(place.path, lines.slice(a - 1, cap).join("\n"));
+  // Colored as its whole file, so a method reads as its class's (ADR-123): as Files colors it, so either colors it for both
+  const toks = useTokens(place.path, text?.replace(/\n$/, ""), a - 1);
   return (
     <div class="chg named-code">
       <div class="ch">
@@ -298,7 +299,7 @@ export function NamedCode({
               <span
                 class="src"
                 dangerouslySetInnerHTML={{
-                  __html: paint(toks[i] ?? [{ text: l }]),
+                  __html: paint(toks[a - 1 + i] ?? [{ text: l }]),
                 }}
               />
             </div>

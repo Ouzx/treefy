@@ -84,6 +84,46 @@ export default async function setup() {
   writeFileSync(join(repo, "src/steps.ts"), `${steps.join("\n")}\n`);
   git("commit", "-qam", "feat: step 395 multiplies");
   process.env.TREEFY_E2E_END = String(git("rev-parse", "HEAD")).trim();
+  // A guide of long lines and a class, each then changed in its middle: a card's code scrolls sideways as one, and a method's lines
+  // take their colors from its class (ADR-123)
+  const guide = Array.from(
+    { length: 30 },
+    (_, i) =>
+      `Step ${i + 1}: ${"pour slowly over the leaves, keep the water at the tea's heat, and let the timer call the cup ready; ".repeat(2)}`
+  );
+  const steeper = [
+    'import type { Tea } from "./teas";',
+    "",
+    "/** Steeps a cup: the timer, then the chime. */",
+    "export class Steeper {",
+    "  private left = 0;",
+    "",
+    "  constructor(private readonly clock: { now(): number }) {}",
+    "",
+    "  protected async steep(tea: Tea): Promise<void> {",
+    "    const start = await this.wait(0);",
+    "    this.left = tea.steep;",
+    "    await this.wait(start + tea.steep);",
+    "  }",
+    "",
+    "  private async wait(until: number): Promise<number> {",
+    "    return Math.max(until, this.clock.now());",
+    "  }",
+    "}",
+  ];
+  const write = () => {
+    writeFileSync(join(repo, "docs/guide.md"), `${guide.join("\n")}\n`);
+    writeFileSync(join(repo, "src/steeper.ts"), `${steeper.join("\n")}\n`);
+  };
+  write();
+  git("add", "-A");
+  git("commit", "-qm", "docs: a guide to the pour, and the steeper");
+  guide[14] = `Step 15: ${"pour in two parts, half and then the rest, so the leaves open before the water covers them; ".repeat(2)}`;
+  steeper[10] = "    this.left = Math.min(tea.steep, 600);";
+  steeper[11] = "    await this.wait({ until: start + this.left, step: 1 });";
+  write();
+  git("commit", "-qam", "feat: pour in two parts, steep at most ten minutes");
+  process.env.TREEFY_E2E_WIDE = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
   // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot

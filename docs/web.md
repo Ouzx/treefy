@@ -380,7 +380,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     a short move eases, a far one jumps; measured again each frame until it holds, as cards out of sight are laid out at a guessed height until drawn (apps/local/app/shared/util.ts#aim)
 │   │   │   │     checked once read past its top, it folds with the card below held where it stood; one of over 300 lines folds and opens at once, in a frame (apps/local/app/shared/scroll.ts#keepBelow, apps/local/app/shared/bits.tsx#useFold)
 │   │   │   │     as wide as its pane, never its widest line: a pane widened and shrunk back, or scrolled through, leaves no card wider (apps/local/app/styles.test.ts)
-│   │   │   │     each side of it highlighted whole, the words a changed line differs by marked; an added or deleted file's lines numbered once (apps/local/app/modules/review/Lines.tsx#Lines, apps/local/app/shared/words.ts#wordMarks)
+│   │   │   │     its code one sideways scroll, every block in it as wide as its widest line, so each row's color runs the whole way and the blocks move together; one thin scrollbar at its foot (apps/local/app/modules/review/cards.css)
+│   │   │   │     each side colored as its whole file, the lines around its changes too, a line by its number, so a method reads as its class's (apps/local/app/modules/review/Lines.tsx#Lines, apps/local/app/shared/Hunk.tsx#CtxRows)
+│   │   │   │     the file after the change read as the card draws, the one before rebuilt from it and the hunks; a node's code too (apps/local/app/shared/lines.ts#baseOf, apps/local/app/modules/review/NodeCard.tsx#NamedCode)
+│   │   │   │     else as the hunk's own lines: an added or deleted file's, a binary's, one not read or changed since the review read it
+│   │   │   │     the words a changed line differs by marked; an added or deleted file's lines numbered once (apps/local/app/shared/words.ts#wordMarks)
 │   │   │   │     its lines drawn only near the view, on the scroll itself and past it either way by more than a fast frame scrolls, the rest empty room of their height
 │   │   │   │     so a card of thousands of lines opens, folds and scrolls at once, never a blank row; a short block drawn whole while near (apps/local/app/shared/VList.tsx#VList, apps/local/app/shared/VList.tsx#FEW, apps/local/app/shared/stretch.ts#stretchFor)
 │   │   │   │     a list the view left far behind undrawn, so a long change read to its end scrolls and checks as fast as at its top; a list in a pane not shown, as a narrow window's, drawn once it shows

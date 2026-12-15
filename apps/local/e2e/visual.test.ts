@@ -1250,3 +1250,73 @@ test.describe("the change switcher, hybrid: here, origin or both (round 13)", ()
     });
   }
 });
+
+/** A change of the guide of long lines, or the steeper's class, picked in Diff: a card each (e2e/setup.ts). */
+const wide = (file: string) =>
+  `#diff?entry=commit%3A${process.env.TREEFY_E2E_WIDE}&file=${encodeURIComponent(file)}&hunk=0`;
+
+for (const width of [390, 1440]) {
+  test.describe(`a card's code scrolls sideways as one, ${width}px (round 14)`, () => {
+    test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
+
+    for (const theme of ["light", "dark"] as const) {
+      test(`${theme}: a card of long lines has one sideways scroller, at its foot, and every block in it as wide as its widest line`, async ({
+        page,
+      }) => {
+        await open(page, wide("docs/guide.md"), theme);
+        const card = page.locator(".chg.sel:not([data-reading])");
+        await card.waitFor();
+        await page.waitForTimeout(300);
+        const got = await card.evaluate((c) => ({
+          // What scrolls sideways in it, past its width
+          scrollers: [...c.querySelectorAll<HTMLElement>("*")]
+            .filter(
+              (el) =>
+                /auto|scroll/.test(getComputedStyle(el).overflowX) &&
+                el.scrollWidth > el.clientWidth + 1
+            )
+            .map((el) => el.classList[0]),
+          // The lines above its change, the change's own and the lines below it
+          blocks: c.querySelectorAll(".lines").length,
+          widths: new Set(
+            [...c.querySelectorAll(".cl")].map((r) =>
+              Math.round(r.getBoundingClientRect().width)
+            )
+          ).size,
+        }));
+        expect(got).toEqual({ scrollers: ["cscroll"], blocks: 3, widths: 1 });
+        await expect(page).toHaveScreenshot(`wide-card-${width}-${theme}.png`);
+        // Scrolled to its end, every row drawn still reaches it: the blocks moved together, each row's color the whole way
+        const ends = await card.evaluate((c) => {
+          const box = c.querySelector<HTMLElement>(".cscroll")!;
+          box.scrollLeft = box.scrollWidth;
+          const right = Math.round(box.getBoundingClientRect().right);
+          return [...c.querySelectorAll(".cl")].every(
+            (r) => Math.abs(r.getBoundingClientRect().right - right) <= 1
+          );
+        });
+        expect(ends).toBe(true);
+      });
+    }
+  });
+}
+
+test.describe("a change's colors come from its whole file (round 14)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a method's lines in a hunk under its class's own line read as a method's, the lines before the change and after it", async ({
+    page,
+  }) => {
+    await open(page, wide("src/steeper.ts"));
+    const word = (line: string, w: string) =>
+      page
+        .locator(".chg.sel .hpart .cl", { hasText: line })
+        .locator(".src span", { hasText: new RegExp(`^${w}$`) });
+    // Colored as the hunk alone, these were plain: no class around them, a method's header read as a call
+    await expect(word("protected async steep", "protected")).toHaveCount(1);
+    await expect(word("protected async steep", "async")).toHaveCount(1);
+    await expect(word("const start = await", "const")).toHaveCount(1);
+    await expect(word("this.left = tea.steep", "this")).toHaveCount(1);
+    await expect(word("await this.wait({ until", "await")).toHaveCount(1);
+  });
+});

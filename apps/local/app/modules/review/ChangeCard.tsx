@@ -504,67 +504,73 @@ export function ChangeCard({
                 )}
               </div>
             )}
-            {parts.map(({ it, h: x }, k) => {
-              const then = prior[k];
-              // The lines the picked flow's node names: lit, their numbers saying which node and what it names
-              const link = review.links.find(
-                (l) =>
-                  l.file === f.path &&
-                  l.hunk === it.i &&
-                  l.lines &&
-                  l.doc === cur?.doc.path
-              );
-              const focus: Focus | undefined = link?.lines && {
-                ...link.lines,
-                title: `Lit: the node “${short(names.get(link.doc)?.get(link.node) ?? link.node)}” names these lines, by ${link.ref}`,
-              };
-              const own = mapParts[k]!.doubts;
-              return (
-                <Fragment key={it.key}>
-                  {gaps.at(
-                    k,
-                    side,
-                    parts.length > 1 ? x.context : undefined,
-                    between(ix, k).length > 0 && (
-                      <LeftOut
-                        f={f}
-                        hs={between(ix, k).map((i) => f.hunks[i]!)}
-                        side={side}
-                      />
-                    )
-                  )}
-                  {parts.length > 1 && undoes && (
-                    <div class="hbar">
-                      <span class="faint">{where(x, f)}</span>
-                      {undo(x)}
-                    </div>
-                  )}
-                  {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
-                  <div data-hunk={it.key} class="hpart">
-                    {then && !whole ? (
-                      <SinceLines then={then} now={x.lines} />
-                    ) : side ? (
-                      <Split
-                        path={f.path}
-                        h={x}
-                        focus={focus}
-                        doubted={own}
-                        calls={placed.at[k]}
-                      />
-                    ) : (
-                      <Lines
-                        path={f.path}
-                        h={x}
-                        focus={focus}
-                        doubted={own}
-                        calls={placed.at[k]}
-                      />
+            {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}
+            <div class={`cscroll ${side ? "split" : ""}`}>
+              {parts.map(({ it, h: x }, k) => {
+                const then = prior[k];
+                // The lines the picked flow's node names: lit, their numbers saying which node and what it names
+                const link = review.links.find(
+                  (l) =>
+                    l.file === f.path &&
+                    l.hunk === it.i &&
+                    l.lines &&
+                    l.doc === cur?.doc.path
+                );
+                const focus: Focus | undefined = link?.lines && {
+                  ...link.lines,
+                  title: `Lit: the node “${short(names.get(link.doc)?.get(link.node) ?? link.node)}” names these lines, by ${link.ref}`,
+                };
+                const own = mapParts[k]!.doubts;
+                return (
+                  <Fragment key={it.key}>
+                    {gaps.at(
+                      k,
+                      side,
+                      parts.length > 1 ? x.context : undefined,
+                      between(ix, k).length > 0 && (
+                        <LeftOut
+                          f={f}
+                          hs={between(ix, k).map((i) => f.hunks[i]!)}
+                          side={side}
+                          sides={gaps.sides}
+                        />
+                      )
                     )}
-                  </div>
-                </Fragment>
-              );
-            })}
-            {gaps.at(parts.length, side)}
+                    {parts.length > 1 && undoes && (
+                      <div class="hbar">
+                        <span class="faint">{where(x, f)}</span>
+                        {undo(x)}
+                      </div>
+                    )}
+                    {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
+                    <div data-hunk={it.key} class="hpart">
+                      {then && !whole ? (
+                        <SinceLines then={then} now={x.lines} />
+                      ) : side ? (
+                        <Split
+                          path={f.path}
+                          h={x}
+                          focus={focus}
+                          doubted={own}
+                          calls={placed.at[k]}
+                          file={gaps.sides}
+                        />
+                      ) : (
+                        <Lines
+                          path={f.path}
+                          h={x}
+                          focus={focus}
+                          doubted={own}
+                          calls={placed.at[k]}
+                          file={gaps.sides}
+                        />
+                      )}
+                    </div>
+                  </Fragment>
+                );
+              })}
+              {gaps.at(parts.length, side)}
+            </div>
           </div>
         </div>
       )}
