@@ -1501,6 +1501,25 @@ for (const width of [390, 1440]) {
   });
 }
 
+test.describe("the arrows scroll the picked card's code sideways (round 15)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("→ moves a card of long lines to the right, ← back to its start", async ({
+    page,
+  }) => {
+    await open(page, wide("docs/guide.md"));
+    const card = page.locator(".chg.sel:not([data-reading])");
+    await card.waitFor();
+    // v0.34.0 scrolled the card's first block, which no longer scrolls on its own (ADR-123): the code stayed where it was
+    const left = () =>
+      card.locator(".cscroll").evaluate((el) => Math.round(el.scrollLeft));
+    await page.keyboard.press("ArrowRight");
+    await expect.poll(left).toBeGreaterThan(50);
+    await page.keyboard.press("ArrowLeft");
+    await expect.poll(left).toBe(0);
+  });
+});
+
 test.describe("a change's colors come from its whole file (round 14)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

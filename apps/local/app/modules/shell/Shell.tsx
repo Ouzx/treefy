@@ -342,10 +342,18 @@ export function Shell() {
         scrollLeft: "left",
         scrollRight: "right",
       } as const;
-      // Sideways, the code picked: its lines scroll on their own to a line's end
+      // Sideways, the code picked, to a line's end: the first of it that scrolls sideways, a card's code as one (ADR-123), else a
+      // block of its own, as old beside new
       const side = a === "scrollLeft" || a === "scrollRight";
+      const code =
+        side &&
+        [...box.querySelectorAll(".sel :is(.cscroll, .lines)")].find(
+          (x) =>
+            x.scrollWidth > x.clientWidth &&
+            /auto|scroll|hidden/.test(getComputedStyle(x).overflowX)
+        );
       scrollPane(
-        (side && box.querySelector(".sel .lines")) || box,
+        code || box,
         dir[a],
         a === "pageUp" || a === "pageDown",
         e.repeat
