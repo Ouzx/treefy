@@ -106,6 +106,9 @@ export const KEYS = {
   uses: ["Shift+F12"],
   zoomIn: ["="],
   zoomOut: ["-"],
+  // The project switcher: the project focused up or down among its siblings (ADR-119)
+  moveUp: ["Alt+ArrowUp"],
+  moveDown: ["Alt+ArrowDown"],
 } as const satisfies Record<string, readonly string[]>;
 export type Action = keyof typeof KEYS;
 
@@ -468,6 +471,15 @@ export const HELP: [
     ],
   ],
   ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
+  [
+    "The project switcher",
+    [
+      [
+        "The project focused up or down among its siblings, its submodules with it",
+        ["moveUp", "moveDown"],
+      ],
+    ],
+  ],
   [
     "Overview",
     [

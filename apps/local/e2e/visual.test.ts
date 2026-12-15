@@ -560,25 +560,33 @@ test.describe("Review's PR view: the PR's own description, then treefy's part (r
     ).toBeVisible();
   });
 });
-/** Serves kettle beside the sample, and harbor, the workspace it's a submodule of, with teapot linked to it (e2e/setup.ts). */
-async function serveKettle(page: Page) {
+
+/** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */
+function server() {
   const link = new URL(process.env.TREEFY_E2E_URL!);
+  return {
+    origin: link.origin,
+    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
+  };
+}
+
+/** Serves harbor-root and its submodules harbor-api and harbor-web beside the sample, teapot linked to harbor-api (e2e/setup.ts). */
+async function serveHarbor(page: Page) {
+  const { origin, headers } = server();
   const post = async (path: string, data: object) => {
-    const r = await page.request.post(`${link.origin}${path}`, {
-      data,
-      headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
-    });
+    const r = await page.request.post(`${origin}${path}`, { data, headers });
     expect(r.ok()).toBe(true);
   };
-  await post("/api/projects", { path: process.env.TREEFY_E2E_KETTLE });
-  await post("/api/projects", { path: process.env.TREEFY_E2E_HARBOR });
-  await post("/api/linked?project=kettle", {
+  for (const at of ["API", "ROOT", "WEB"]) {
+    await post("/api/projects", { path: process.env[`TREEFY_E2E_${at}`] });
+  }
+  await post("/api/linked?project=harbor-api", {
     name: "teapot",
     path: process.env.TREEFY_E2E_TEAPOT,
   });
 }
 
-// Last, as it serves more repos than the sample: each test before it sees the sample alone
+// Last, as they serve more repos than the sample: each test before them sees the sample alone
 for (const width of [390, 1440]) {
   test.describe(`Overview of a repo with a history, ${width}px`, () => {
     // Tall enough to hold the whole page, its right column's cards too
@@ -588,22 +596,92 @@ for (const width of [390, 1440]) {
       test(`${theme}: each page of recent commits loads with no hover; its numbers, parent, linked repo and contributors`, async ({
         page,
       }) => {
-        await serveKettle(page);
-        await open(page, "#overview", theme, "kettle");
+        await serveHarbor(page);
+        await open(page, "#overview", theme, "harbor-api");
         const commits = page.locator(".entries");
         // Every row on the page read by itself: no skeleton waits on a hover
         await expect(commits.locator(".skel")).toHaveCount(0);
         await expect(commits.locator(".entry")).toHaveCount(5);
         expect(await overflow(page)).toEqual([]);
-        await expect(page).toHaveScreenshot(`kettle-${width}-${theme}.png`);
+        await expect(page).toHaveScreenshot(`history-${width}-${theme}.png`);
         await commits.getByRole("button", { name: "Next" }).click();
         await expect(commits.locator(".skel")).toHaveCount(0);
         await expect(commits.locator(".entry")).toHaveCount(10);
         await page.waitForTimeout(400);
         await expect(commits).toHaveScreenshot(
-          `kettle-commits-2-${width}-${theme}.png`
+          `history-commits-2-${width}-${theme}.png`
         );
       });
     }
   });
 }
+
+test.describe("the project switcher", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: each submodule a step in under its superproject`, async ({
+      page,
+    }) => {
+      await serveHarbor(page);
+      await open(page, "#overview", theme);
+      await page.locator(".topbar [aria-label='Switch project']").click();
+      const rows = page.locator(".pjs .pj");
+      await expect(rows).toHaveCount(4);
+      await page.waitForTimeout(300);
+      await expect(page.locator(".menu")).toHaveScreenshot(
+        `switcher-${theme}.png`
+      );
+    });
+  }
+
+  // Its order kept by the server: the last test of the file, as it changes the order the ones after would see
+  test("Alt and ↓ and a drag reorder it, a root with its submodules and a submodule among its siblings; a reload keeps the order", async ({
+    page,
+  }) => {
+    await serveHarbor(page);
+    await open(page, "#overview");
+    const order = () =>
+      page
+        .locator(".pjs .pj")
+        .evaluateAll((all) =>
+          all.map((p) => (p as HTMLElement).dataset.project)
+        );
+    const menu = page.locator(".topbar [aria-label='Switch project']");
+    await menu.click();
+    await expect
+      .poll(order)
+      .toEqual(["tea-timer", "harbor-root", "harbor-api", "harbor-web"]);
+    // The keyboard's way: tea-timer down past harbor-root, its submodules with it
+    await page.locator('[data-project="tea-timer"] > .pj-row > .mi').focus();
+    await page.keyboard.press("Alt+ArrowDown");
+    await expect
+      .poll(order)
+      .toEqual(["harbor-root", "harbor-api", "harbor-web", "tea-timer"]);
+    await expect(
+      page.locator('[data-project="tea-timer"] > .pj-row > .mi')
+    ).toBeFocused();
+    // The pointer's: harbor-web dragged by its grip above harbor-api, its sibling
+    const grip = page.locator(
+      '[data-project="harbor-web"] > .pj-row > .pj-grip'
+    );
+    const above = await page
+      .locator('[data-project="harbor-api"] > .pj-row')
+      .boundingBox();
+    const at = await grip.boundingBox();
+    await page.mouse.move(at!.x + at!.width / 2, at!.y + at!.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(at!.x + at!.width / 2, above!.y + 4, { steps: 8 });
+    await expect(page.locator(".pj.lifted")).toHaveCount(1);
+    await page.mouse.up();
+    await expect
+      .poll(order)
+      .toEqual(["harbor-root", "harbor-web", "harbor-api", "tea-timer"]);
+    await page.reload();
+    await page.locator(".topbar").waitFor();
+    await menu.click();
+    await expect
+      .poll(order)
+      .toEqual(["harbor-root", "harbor-web", "harbor-api", "tea-timer"]);
+  });
+});

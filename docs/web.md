@@ -43,6 +43,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/modules/app/app.routes.ts#appRoutes)
 │   │   │     DELETE disconnects one, never the one it started with, and stops watching it
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
+│   │   │     /api/projects/order: GET them in your order, each with the served repo it's a submodule of; PUT {"names"} keeps an order (apps/local/modules/repos/order.ts#orderOf)
+│   │   │     kept as their folders in order.json beside repos.json, the names it was given first, the rest after as they were (apps/local/modules/repos/order.ts#orderFile)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is (none in a repo with no commit yet, or on an orphan branch), the catalog, and what there is to review → apps/local/shared/data.ts#project
@@ -129,6 +131,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/about ...... what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
 │   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)
 │   │   │     the repos linked to it, each with the branch it has out and its name when served; the repo it's a submodule of, and its upstream remote's URL, no password in it
+│   │   │     the superproject as git names it, the switcher's lookup too (apps/local/modules/overview/about.ts#superOf)
 │   │   │     the five who made the most commits on the base in the 90 days to its newest, by name, no emails; kept as a project is
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
@@ -209,6 +212,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/source.ts#api, apps/local/app/source.ts#snapshot, apps/local/app/source.ts#keptReview)
 │   ├── The shell → the project and change switchers, the tabs, the box, settings, the theme and the chime's buttons, and the keys → apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx
 │   │     the project switcher connects a folder picked in the system's dialog (Browse…) or a GitHub link in a dialog of its own, the reason shown in place when refused, and disconnects one
+│   │     its projects in your order, each submodule a step in under its superproject when that's listed, a guide down its level (apps/local/app/modules/shell/ProjectList.tsx#ProjectList, apps/local/app/modules/shell/order.ts#nestOf)
+│   │     a row's grip drags it among its siblings, its submodules with it, lifted, the others sliding; Alt and ↑ or ↓ on a row move it a place (apps/local/app/modules/shell/order.ts#moveTo)
 │   │     a repo connected with submodules checked out asks, in a dialog, which of them to connect as repos of their own
 │   │     the keys as a game's, for the left hand on W A S D and the right on the arrows (ADR-111): the number row the views, W A S D move, the arrows scroll, Q and E the tabs, Space the main thing, Enter opens, Esc backs out; Shift a key's variant, Ctrl or ⌘ a step further
 │   │     the arrows scroll the right side, what you read, whatever side the tree motions are on: Review's changes, the Wizard's cards, Diff's cards, Files' file; a few lines, a page with Shift, the code picked sideways; a view that moves with them has them first (apps/local/app/modules/shell/Shell.tsx#Shell, apps/local/app/shared/scroll.ts#scrollPane, apps/local/app/store.ts#here)

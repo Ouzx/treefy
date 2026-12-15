@@ -243,6 +243,15 @@ export const Question = (p: P) =>
     </>,
     p
   );
+/** A grip to drag a row by: two columns of three dots. */
+export const Grip = (p: P) =>
+  svg(
+    <path
+      d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
+      stroke-width="2.6"
+    />,
+    p
+  );
 export const Pulse = (p: P) => svg(<path d="M3 12h4l3-8 4 16 3-8h4" />, p);
 export const Fit = (p: P) =>
   svg(

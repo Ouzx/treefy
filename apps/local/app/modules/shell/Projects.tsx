@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals";
 import { useEffect, useRef, useState } from "preact/hooks";
 
-import { Avatar } from "../../shared/bits";
-import { Folder, Link, PathIcon, X } from "../../shared/icons";
+import { Folder, Link, PathIcon } from "../../shared/icons";
 import { Modal } from "../../shared/Modal";
-import { go, name, names, open, src, startedWith, toast } from "../../store";
+import { go, name, names, open, src, toast } from "../../store";
+import { ProjectList } from "./ProjectList";
 
 /** A dialog the connect buttons open: a GitHub link to connect, or the submodules of a repo just connected, to connect as well. */
 export const asking = signal<
@@ -62,38 +62,7 @@ export function Projects({
   return (
     <>
       {names.value.length > 0 && <div class="mg">Projects</div>}
-      {names.value.map((n) => (
-        <div key={n} style={{ display: "flex", alignItems: "center" }}>
-          <button
-            type="button"
-            class={`mi ${n === name.value ? "on" : ""}`}
-            onClick={() => pick(n)}
-          >
-            <Avatar name={n} />
-            <span>{n}</span>
-            {n === name.value && <span class="faint">current</span>}
-          </button>
-          {n !== startedWith.value && s.disconnect && (
-            <button
-              type="button"
-              class="iconbtn sm"
-              aria-label={`Disconnect ${n}`}
-              title="Disconnect"
-              onClick={() =>
-                run(async () => {
-                  await s.disconnect!(n);
-                  names.value = names.value.filter((x) => x !== n);
-                  if (n === name.value) {
-                    pick(names.value[0]!);
-                  }
-                })
-              }
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      ))}
+      <ProjectList pick={pick} run={run} />
       {s.connect && (
         // A folder through the system's own dialog; a GitHub link in a dialog of its own
         <div class={`connect-row ${start ? "start" : ""}`}>

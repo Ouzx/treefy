@@ -13,6 +13,13 @@ const TOP = 5;
 const QUERY =
   "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { open: pullRequests(states: OPEN) { totalCount } merged: pullRequests(states: MERGED) { totalCount } closed: pullRequests(states: CLOSED) { totalCount } } }";
 
+/** The top folder of the repo `root` is a submodule of; "" for none. */
+export const superOf = (io: Io, root: string) =>
+  io.git(["-C", root, "rev-parse", "--show-superproject-working-tree"]).then(
+    (s) => s.trim(),
+    () => ""
+  );
+
 /** A repo's PRs by state, as GitHub counts them: one GraphQL ask through gh, its owner and name gh's own for the folder; none when gh can't. */
 export async function prCounts(run: Gh, root: string): Promise<About["prs"]> {
   try {
@@ -74,7 +81,7 @@ export async function aboutOf(
     await Promise.all([
       line(run("rev-list", "--count", ref)),
       worktrees(io, root).catch(() => []),
-      line(run("rev-parse", "--show-superproject-working-tree")),
+      superOf(io, root),
       line(run("remote", "get-url", "upstream")),
       newest
         ? line(

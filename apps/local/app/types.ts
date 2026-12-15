@@ -266,6 +266,12 @@ export interface Lane {
   worktree?: string;
 }
 
+/** A repo the server serves, in your order, and the served repo it's a submodule of (ADR-119). */
+export interface Placed {
+  name: string;
+  parent?: string;
+}
+
 /**
  * What Overview tells of a repo beyond its tree docs (ADR-119): its base's commits, its branches, worktrees and PRs counted, the
  * repos around it, and who writes it.
@@ -412,6 +418,10 @@ export interface Source {
   launch?(name: string, path: string, entry?: string): Promise<void>;
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>;
+  /** The server only: the repos it serves in your order, each with the served repo it's a submodule of. */
+  order?(): Promise<Placed[]>;
+  /** The server only: keeps your order of the repos it serves, by their names, the ones left out after; gives them as order does. */
+  reorder?(names: readonly string[]): Promise<Placed[]>;
   /** The server only: the repos linked to a project, which its docs' links open by their first folder, and the folders at its top. */
   linked?(name: string): Promise<Linked>;
   /** The server only: links the repo at an absolute path to a project under a name, or moves the name to it. */

@@ -7,6 +7,7 @@ import type {
   Lanes,
   Linked,
   Note,
+  Placed,
   PrGraph,
   PrLink,
   Project,
@@ -161,6 +162,13 @@ export function api(key?: string): Source {
   return {
     snapshot: false,
     projects: () => json<string[]>("/api/projects"),
+    order: () => json<Placed[]>("/api/projects/order"),
+    reorder: (names) =>
+      json<Placed[]>("/api/projects/order", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ names }),
+      }),
     version: async () =>
       (await json<{ version: string }>("/api/version")).version,
     started: async () =>

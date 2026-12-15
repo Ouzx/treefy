@@ -5,7 +5,9 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fail, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
-import { put } from "../../shared/notes";
+import { got, put } from "../../shared/notes";
+import { superOf } from "../overview/about";
+import { orderFile, orderOf } from "./order";
 import type { Served } from "./repo";
 
 /** The repos served: listed, connected by a folder or a GitHub link, a folder picked in the OS's dialog, disconnected. */
@@ -13,9 +15,54 @@ export async function reposRoutes(
   { req, url, q }: Ask,
   { repos, started, add, list, listed, cloning, gh, pick }: Served
 ): Promise<Response | undefined> {
+  // Your order of them, each a submodule under its superproject when that's served too
+  const yours = (): string[] => got(orderFile(list)) ?? [];
+  const ordered = async () =>
+    Response.json(
+      orderOf(
+        await Promise.all(
+          [...repos].map(async ([name, r]) => ({
+            name,
+            top: r.top,
+            sup: await superOf(io, r.top),
+          }))
+        ),
+        yours()
+      )
+    );
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/projects": {
       return Response.json([...repos.keys()]);
+    }
+    case "GET /api/projects/order": {
+      return ordered();
+    }
+    case "PUT /api/projects/order": {
+      // Names it serves, each once: they go first, kept as their folders, and the rest after in the order they had
+      const body: unknown = await req.json().catch(() => undefined);
+      const names =
+        typeof body === "object" &&
+        body !== null &&
+        !Array.isArray(body) &&
+        Object.keys(body).join(",") === "names"
+          ? (body as { names: unknown }).names
+          : undefined;
+      if (
+        !Array.isArray(names) ||
+        names.some((n) => typeof n !== "string" || !repos.has(n)) ||
+        new Set(names).size !== names.length
+      ) {
+        return fail(
+          400,
+          `send {"names": [the names of repos it serves, each once]}`
+        );
+      }
+      const tops = (names as string[]).map((n) => repos.get(n)!.top);
+      put(orderFile(list), [
+        ...tops,
+        ...yours().filter((t) => !tops.includes(t)),
+      ]);
+      return ordered();
     }
     case "POST /api/projects": {
       const body: unknown = await req.json().catch(() => undefined);

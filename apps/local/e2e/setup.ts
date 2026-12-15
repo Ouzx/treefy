@@ -85,8 +85,9 @@ export default async function setup() {
   git("commit", "-qam", "feat: step 395 multiplies");
   process.env.TREEFY_E2E_END = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
-  // A repo with a history, for Overview's pages of commits: kettle, a submodule of the workspace harbor, made from an upstream that
-  // is no GitHub's, so gh reaches nothing; three people's commits on fixed days; and teapot beside them, to link to it
+  // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
+  // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot
+  // beside them, to link to harbor-api
   const run = (at: string, env: Record<string, string>, ...args: string[]) =>
     execFileSync(
       "git",
@@ -122,85 +123,76 @@ export default async function setup() {
       GIT_COMMITTER_DATE: at,
     };
   };
-  const harbor = join(dir, "harbor");
-  const kettle = join(harbor, "kettle");
+  const root = join(dir, "harbor-root");
+  const api = join(root, "harbor-api");
+  const web = join(root, "harbor-web");
   const teapot = join(dir, "teapot");
-  execFileSync("mkdir", ["-p", join(kettle, "src"), teapot]);
-  run(kettle, {}, "init", "-q", "-b", "main");
+  execFileSync("mkdir", ["-p", join(api, "src"), web, teapot]);
+  run(api, {}, "init", "-q", "-b", "main");
   const subjects = [
-    "feat: boil to the heat a tea wants",
-    "docs: the heating flow as a tree doc",
-    "feat: a lid sensor that stops the boil",
-    "fix: the lid sensor's bounce",
-    "feat: keep warm for ten minutes",
-    "test: the keep-warm timer",
-    "feat: a chime when the heat is reached",
-    "fix: the chime's volume at night",
-    "refactor: one place for the heats",
-    "feat: green tea's 80 degrees",
-    "feat: a dry-boil guard",
-    "fix: the guard's first second",
-    "docs: the guard in the heating flow",
-    "feat: descale reminder after 30 boils",
-    "fix: count boils across restarts",
-    "feat: the base's light shows the heat",
-    "perf: read the sensor less often",
-    "chore: the heats' names in one list",
+    "feat: book a berth for a ship",
+    "docs: the booking flow as a tree doc",
+    "feat: tide windows for each berth",
+    "fix: a tide window's last minute",
+    "feat: cancel a booking",
+    "test: cancelling twice",
+    "feat: a pilot for ships over 200 m",
+    "fix: the pilot's time zone",
+    "refactor: one place for berth sizes",
+    "feat: fees by length",
+    "feat: a storm hold on every berth",
+    "fix: the hold's first hour",
+    "docs: the storm hold in the booking flow",
+    "feat: a reminder a day before docking",
+    "fix: reminders across restarts",
+    "feat: the berth board shows the tide",
+    "perf: read the tide table less often",
+    "chore: berth names in one list",
   ];
   const people = ["Robin Ash", "Sam Lee", "Robin Ash", "Kit Moss", "Sam Lee"];
   subjects.forEach((subject, i) => {
-    const heat = `export const STEP_${i + 1} = ${80 + i};\n`;
+    const berth = `export const BERTH_${i + 1} = ${40 + i};\n`;
     writeFileSync(
-      join(kettle, "src/heat.ts"),
-      i ? readFileSync(join(kettle, "src/heat.ts"), "utf-8") + heat : heat
+      join(api, "src/berths.ts"),
+      i ? readFileSync(join(api, "src/berths.ts"), "utf-8") + berth : berth
     );
     if (i === 1) {
-      execFileSync("mkdir", ["-p", join(kettle, "docs")]);
+      execFileSync("mkdir", ["-p", join(api, "docs")]);
       writeFileSync(
-        join(kettle, "docs/index.md"),
-        "# kettle\n\n```tree\nkettle: boils water to the heat a tea wants\n└── heating → src/heat.ts\n```\n"
+        join(api, "docs/index.md"),
+        "# harbor-api\n\n```tree\nharbor-api: books berths for ships at the right tide\n└── booking → src/berths.ts\n```\n"
       );
     }
-    run(kettle, {}, "add", "-A");
-    run(
-      kettle,
-      by(people[i % people.length]!, i + 1),
-      "commit",
-      "-qm",
-      subject
-    );
+    run(api, {}, "add", "-A");
+    run(api, by(people[i % people.length]!, i + 1), "commit", "-qm", subject);
   });
   run(
-    kettle,
+    api,
     {},
     "remote",
     "add",
     "upstream",
-    "https://git.example.com/kettle-base.git"
+    "https://git.example.com/harbor-base.git"
   );
-  execFileSync("mkdir", ["-p", harbor]);
-  run(harbor, {}, "init", "-q", "-b", "main");
-  writeFileSync(join(harbor, "README.md"), "# harbor\n");
-  run(harbor, {}, "add", "README.md");
-  run(harbor, by("Robin Ash", 1), "commit", "-qm", "chore: the workspace");
-  run(
-    harbor,
-    by("Robin Ash", 1),
-    "submodule",
-    "add",
-    "-q",
-    "./kettle",
-    "kettle"
-  );
-  run(harbor, by("Robin Ash", 19), "commit", "-qm", "chore: kettle");
-  run(teapot, {}, "init", "-q", "-b", "main");
-  writeFileSync(join(teapot, "README.md"), "# teapot\n");
-  run(teapot, {}, "add", "README.md");
-  run(teapot, by("Kit Moss", 2), "commit", "-qm", "chore: a teapot");
+  for (const [at, text] of [
+    [web, "# harbor-web\n"],
+    [root, "# harbor-root\n"],
+    [teapot, "# teapot\n"],
+  ] as const) {
+    run(at, {}, "init", "-q", "-b", "main");
+    writeFileSync(join(at, "README.md"), text);
+    run(at, {}, "add", "README.md");
+    run(at, by("Kit Moss", 1), "commit", "-qm", "chore: a start");
+  }
+  for (const sub of ["harbor-api", "harbor-web"]) {
+    run(root, by("Robin Ash", 1), "submodule", "add", "-q", `./${sub}`, sub);
+  }
+  run(root, by("Robin Ash", 19), "commit", "-qm", "chore: its two submodules");
   run(teapot, {}, "checkout", "-q", "-b", "wt/handle");
   Object.assign(process.env, {
-    TREEFY_E2E_KETTLE: kettle,
-    TREEFY_E2E_HARBOR: harbor,
+    TREEFY_E2E_ROOT: root,
+    TREEFY_E2E_API: api,
+    TREEFY_E2E_WEB: web,
     TREEFY_E2E_TEAPOT: teapot,
   });
   const server = spawn(

@@ -13,3 +13,73 @@
     display: none;
   }
 }
+/* The switcher's projects (ADR-119): each submodule a step in under its superproject, a faint guide down its level as the file tree
+   draws one; a row's grip drags it among its siblings, lifted, the others sliding out of its way */
+.pj {
+  position: relative;
+  border-radius: calc(var(--radius-l) - 9px);
+}
+.pj-row {
+  display: flex;
+  align-items: center;
+}
+.pj-kids {
+  position: relative;
+  margin-left: 20px;
+}
+/* Down from its superproject's avatar: the grip's width and the row's padding, less the step in, to the avatar's middle */
+.pj-kids::before {
+  content: "";
+  position: absolute;
+  left: 18px;
+  top: 0;
+  bottom: 10px;
+  width: 1px;
+  background: var(--border-2);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.pj-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 32px;
+  color: var(--fg-3);
+  opacity: 0;
+  cursor: grab;
+  touch-action: none;
+  transition:
+    opacity var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.pj-grip.none {
+  cursor: default;
+}
+.pj-row:hover > .pj-grip,
+.pj-row:focus-within > .pj-grip,
+.pj.lifted > .pj-row > .pj-grip {
+  opacity: 1;
+}
+.pj-grip:hover {
+  color: var(--fg);
+}
+@media (hover: none) {
+  .pj-grip:not(.none) {
+    opacity: 0.6;
+  }
+}
+.pjs.dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+.pjs.dragging .pj {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+.pjs.dragging .pj.lifted {
+  z-index: 2;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  scale: 1.02;
+  transition: scale var(--duration-fast) var(--ease-spring);
+}
