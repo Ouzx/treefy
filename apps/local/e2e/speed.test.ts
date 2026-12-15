@@ -55,6 +55,35 @@ test("scrolling through it, no frame slower than 50 ms at the 95th percentile", 
   expect(p95).toBeLessThan(50);
 });
 
+test("zen's slide moves the bars and the page on the compositor: the page restyled and laid out at its ends, not each frame", async ({
+  page,
+}) => {
+  await open(page, LONG);
+  await page.locator(".chgpane").evaluate((el) => el.scrollBy(0, 30_000));
+  await page.waitForTimeout(500);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  // The main thread's time restyling and laying out the page, in milliseconds
+  const spent = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    const of = (name: string) => metrics.find((m) => m.name === name)!.value;
+    return (of("RecalcStyleDuration") + of("LayoutDuration")) * 1000;
+  };
+  // Folded, then back, each slide a quarter of a second: v0.33.0 restyled and laid out the whole page each frame, some 200 ms a slide
+  for (const folded of [true, false]) {
+    const before = await spent();
+    await page.keyboard.press("Alt+KeyZ");
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.classList.contains("zen"))
+      )
+      .toBe(folded);
+    await page.waitForTimeout(500);
+    const took = (await spent()) - before;
+    expect(took).toBeLessThan(30);
+  }
+});
+
 test("folding and unfolding it takes under 150 ms each", async ({ page }) => {
   await open(page, LONG);
   for (let i = 0; i < 2; i++) {

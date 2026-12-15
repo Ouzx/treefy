@@ -43,6 +43,116 @@ export function zenStep(
 /** The top bar and the tabs folded away: by its key, the box, or auto zen; never kept past a reload. */
 export const zen = signal(false);
 
+/** The bars' height, --top's own (topbar.css): how far they and the page slide. */
+const BARS = 101;
+
+/** The slide under way: its animations, the bars', the page's and the find bar's. */
+let moves: Animation[] = [];
+
+/** Each pane a fold holds at its foot, and the room it was given there, its own or the page's: let go as a slide ends. */
+const held: { box: Element; back: number; room: HTMLElement; pad: string }[] =
+  [];
+const letGo = () => {
+  for (const { room, pad } of held.splice(0)) {
+    room.style.paddingBottom = pad;
+  }
+};
+
+/**
+ * Folds the bars away (`on`) or brings them back (ADR-120), on the compositor: the bars, the page and the find bar move by a
+ * transform, and the page is laid out once, at one end, never each frame. Folding, the layout is set at once and they slide up from
+ * where they stood; coming back, they slide down over the folded layout, then it is set. A pane near its foot, which the taller page
+ * would scroll back at once, is held where it stood and scrolls back with the slide. With less motion asked for, at once.
+ */
+export function slide(on: boolean) {
+  const root = document.documentElement;
+  const was = root.classList.contains("zen");
+  const moved = [
+    ...document.querySelectorAll<HTMLElement>(".topbar, .topbar + main, .fd"),
+  ];
+  const main = moved.find((el) => el.localName === "main");
+  // Where they stand over the folded layout: 0 away, BARS shown, or where a slide cut short left them
+  const at =
+    was && main ? new DOMMatrix(getComputedStyle(main).transform).m42 : BARS;
+  for (const m of moves) {
+    m.cancel();
+  }
+  const to = on ? 0 : BARS;
+  if (
+    !main ||
+    at === to ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    root.classList.toggle("zen", on);
+    letGo();
+    return;
+  }
+  // Folding from shown: where each scrolled box stood before the layout changed, so one the taller page scrolled back is held there
+  const fresh: typeof held = [];
+  if (!was) {
+    const tops = [document.scrollingElement!, ...main.querySelectorAll("*")]
+      .filter((box) => box.scrollTop > 0)
+      .map((box) => [box, box.scrollTop] as const);
+    root.classList.add("zen");
+    for (const [box, top] of tops) {
+      const now = box.scrollTop;
+      if (top - now > 0.5) {
+        const room =
+          box === document.scrollingElement
+            ? main.parentElement!
+            : (box as HTMLElement);
+        const pad = room.style.paddingBottom;
+        room.style.paddingBottom = `calc(${getComputedStyle(room).paddingBottom} + ${top - now}px)`;
+        box.scrollTop = top;
+        fresh.push({ box, back: box.scrollTop - now, room, pad });
+      }
+    }
+    held.push(...fresh);
+  }
+  // The motion tokens', a slide cut short taking its share of the time
+  const css = getComputedStyle(root);
+  const time = CSSNumericValue.parse(css.getPropertyValue("--duration-fast"));
+  const mine = moved.map((el) =>
+    el.animate(
+      [
+        { transform: `translateY(${at}px)` },
+        { transform: `translateY(${to}px)` },
+      ],
+      {
+        duration: (time.to("ms").value * Math.abs(to - at)) / BARS,
+        easing: css.getPropertyValue("--ease-smooth-out"),
+        fill: "forwards",
+      }
+    )
+  );
+  moves = mine;
+  // A held pane scrolls back as the page slides up, so what it shows stays put; what you scroll meanwhile is yours. Cut short, it
+  // stays where it got to, its room kept till the next slide ends
+  let done = 0;
+  const hold = () => {
+    if (moves !== mine) {
+      return;
+    }
+    const p = mine[0]!.effect?.getComputedTiming().progress ?? 1;
+    for (const { box, back } of fresh) {
+      box.scrollTop -= back * (p - done);
+    }
+    done = p;
+    requestAnimationFrame(hold);
+  };
+  if (fresh.length) {
+    requestAnimationFrame(hold);
+  }
+  mine[0]!.onfinish = () => {
+    root.classList.toggle("zen", on);
+    for (const m of mine) {
+      m.cancel();
+    }
+    moves = [];
+    letGo();
+  };
+}
+
 /** A page's main scrolling area, what you read: Review's and Diff's cards, the Wizard's, a file in Files, a doc in Docs. */
 const MAIN = ".chgpane, .vbody, .wmain, .docpanel";
 
@@ -60,7 +170,7 @@ export function watchZen(on: () => boolean) {
   const runs = new WeakMap<Element, Run>();
   let input = Number.NEGATIVE_INFINITY;
   const user = () => void (input = performance.now());
-  // While the bars slide, the page's height changes under the scroll, and a scroll near the foot comes back clamped: no turn then
+  // While the bars slide, a pane near its foot scrolls back with them (slide), and the page's height changes at one end: no turn then
   let still = 0;
   const unsee = zen.subscribe(() => void (still = performance.now() + SLIDE));
   // Each main area's place kept as it scrolls, the setting on or off; one never scrolled is at its top, where every one starts

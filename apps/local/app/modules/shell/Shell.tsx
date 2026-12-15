@@ -76,7 +76,7 @@ import { SettingsButton, SettingsDialog } from "../settings/Settings";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
-import { watchZen, zen } from "./zen";
+import { slide, watchZen, zen } from "./zen";
 
 const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
@@ -363,10 +363,7 @@ export function Shell() {
 
   // Zen mode (ADR-120): the bars folded away as auto zen or the key says; a new page, or auto zen turned off, opens with them
   useEffect(() => watchZen(() => settings.value.autoZen), []);
-  useEffect(
-    () => void document.documentElement.classList.toggle("zen", zen.value),
-    [zen.value]
-  );
+  useEffect(() => zen.subscribe(slide), []);
   const auto = settings.value.autoZen;
   useEffect(() => void (zen.value = false), [r.view, auto]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
@@ -375,7 +372,7 @@ export function Shell() {
   }
   const entry = p && entryIn(p, r.entry);
   return (
-    <div>
+    <div class="shell">
       <header class="topbar">
         <div class="bar">
           <button

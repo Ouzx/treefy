@@ -73,17 +73,26 @@
   color: var(--fg-3);
   flex: none;
 }
-/* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height. --top, their height, slides to 0:
-   the bars and the page move as one, so nothing reflows under the reader; with reduced motion, shown or hidden at once */
+/* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height. --top, their height, is 0 while
+   they're away, set at one end of the slide modules/shell/zen.ts#slide makes by a transform. It isn't inherited, so a fold restyles
+   the boxes that read it, never the whole page: each one that reads it is listed here */
 @property --top {
   syntax: "<length>";
-  inherits: true;
+  inherits: false;
   initial-value: 101px;
 }
-:root {
-  transition: --top var(--duration-fast) var(--ease-smooth-out);
-}
-:root.zen {
+.zen
+  :is(
+    .topbar,
+    main,
+    .fd,
+    .review,
+    .split2,
+    .wizard,
+    .atlas-wrap,
+    .mapwrap,
+    .ix-main
+  ) {
   --top: 0px;
 }
 .topbar {
@@ -92,8 +101,7 @@
 .topbar + main {
   margin-top: calc(var(--top) - 101px);
 }
-@media (prefers-reduced-motion: reduce) {
-  :root {
-    transition: none;
-  }
+/* The page slid down past the window's foot is cut there, so it never makes the window scroll */
+.shell {
+  overflow-y: clip;
 }

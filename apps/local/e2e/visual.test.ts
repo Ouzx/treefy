@@ -1006,6 +1006,94 @@ test.describe("zen mode and auto zen (round 13)", () => {
     });
   }
 
+  test("1440px: the slide moves the cards with the bars frame by frame, never a gap at the window's foot; at the cards' foot their lines stay put; with less motion, at once", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, views.diff.replace("steep-alarm", "big"));
+    // Each frame of a slide, from just before Alt and Z: the bars' foot, a line's top, the cards' foot and where they're scrolled
+    const slide = () =>
+      page.evaluate(
+        () =>
+          new Promise<
+            { bar: number; line: number; foot: number; top: number }[]
+          >((done) => {
+            const pane = document.querySelector(".diffpanes > .chgpane")!;
+            const r = pane.getBoundingClientRect();
+            const line = document.elementFromPoint(
+              r.left + 80,
+              r.top + r.height / 2
+            )!;
+            const out: {
+              bar: number;
+              line: number;
+              foot: number;
+              top: number;
+            }[] = [];
+            const record = () =>
+              out.push({
+                bar: document.querySelector(".topbar")!.getBoundingClientRect()
+                  .bottom,
+                line: line.getBoundingClientRect().top,
+                foot: pane.getBoundingClientRect().bottom,
+                top: pane.scrollTop,
+              });
+            record();
+            document.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "z",
+                code: "KeyZ",
+                altKey: true,
+                bubbles: true,
+              })
+            );
+            // Each frame after the slide's own work in it, as the browser draws it
+            const t0 = performance.now();
+            const step = () => {
+              record();
+              if (performance.now() - t0 < 500) {
+                requestAnimationFrame(step);
+              } else {
+                done(out);
+              }
+            };
+            requestAnimationFrame(step);
+          })
+      );
+    const pane = page.locator(".diffpanes > .chgpane");
+    await pane.evaluate((el) => (el.scrollTop = el.scrollHeight / 2));
+    await page.waitForTimeout(900);
+    for (const to of [0, 101]) {
+      const frames = await slide();
+      // Mid-slide frames, the bars partly away: the cards come with them, and fill the window to its foot
+      expect(frames.some((f) => f.bar > 5 && f.bar < 96)).toBe(true);
+      for (const f of frames) {
+        expect(f.line - f.bar).toBeCloseTo(frames[0]!.line - frames[0]!.bar, 0);
+        expect(f.foot).toBeGreaterThanOrEqual(900);
+        expect(f.top).toBe(frames[0]!.top);
+      }
+      expect(frames.at(-1)!.bar).toBe(to);
+      await page.waitForTimeout(900);
+    }
+    // At their foot, the taller page would scroll them back: the bars fold away over lines that stay where they were
+    await pane.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await page.waitForTimeout(900);
+    const frames = await slide();
+    for (const f of frames) {
+      expect(Math.abs(f.line - frames[0]!.line)).toBeLessThanOrEqual(1.5);
+      expect(f.foot).toBeGreaterThanOrEqual(900);
+    }
+    expect(frames.at(-1)!.bar).toBe(0);
+    expect(
+      await pane.evaluate(
+        (el) => el.scrollHeight - el.clientHeight - el.scrollTop
+      )
+    ).toBeLessThanOrEqual(1);
+    // With less motion asked for, they're back at once
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect((await slide())[1]!.bar).toBe(101);
+  });
+
   for (const theme of ["light", "dark"] as const) {
     test(`1440px, ${theme}: the bars shown, then folded away after a scroll down`, async ({
       page,
