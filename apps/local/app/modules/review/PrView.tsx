@@ -1,7 +1,7 @@
 import type { Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { answered, unanswered } from "../../../../cli/shared/body";
+import { answered } from "../../../../cli/shared/body";
 import { Badge } from "../../shared/bits";
 import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
@@ -14,7 +14,7 @@ import { answers, go, name, src } from "../../store";
 import type { Entry } from "../../types";
 import { WORD } from "../prs/Prs";
 import { prsHere } from "../shell/Shell";
-import { PrBody, withAnswers } from "./FlagsView";
+import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
 
 /**
@@ -50,7 +50,8 @@ export function PrView({
   // Each flag's answer: the description's, else the one written here
   const a = { ...answers.value, ...answered(review, shown ?? "") };
   const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
-  const open = unanswered(review, withAnswers(review, a));
+  // A flag with no answer of its own: the PR body it would write leaves it unanswered (PrView.test.ts)
+  const open = review.flags.filter((f) => !a[f.text]?.trim());
   const id = entry?.id ?? "";
   // A code reference in the description opens its file on the change's side
   const onProse = (e: MouseEvent) => {
