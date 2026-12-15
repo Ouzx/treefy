@@ -509,6 +509,32 @@ test.describe("Alt and the wheel, change to change (round 15)", () => {
   });
 });
 
+test.describe("Diff's bar at a phone's width (round 15)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  for (const theme of ["light", "dark"] as const) {
+    test(`${theme}: a commit whose title is its whole SHA fits, the title cut short first`, async ({
+      page,
+    }) => {
+      await open(
+        page,
+        `#diff?entry=commit%3A${process.env.TREEFY_E2E_TWO}`,
+        theme
+      );
+      expect(await overflow(page)).toEqual([]);
+      const title = page.locator(".dbar .dtitle .mono");
+      await expect(title).toContainText(process.env.TREEFY_E2E_TWO!);
+      expect(
+        await title.evaluate((el) => el.scrollWidth > el.clientWidth)
+      ).toBe(true);
+      // Its SHA is new each run: hidden in the shot
+      await expect(page).toHaveScreenshot(`diff-commit-390-${theme}.png`, {
+        mask: [title],
+      });
+    });
+  }
+});
+
 test.describe("Diff, its keys and its reads", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
