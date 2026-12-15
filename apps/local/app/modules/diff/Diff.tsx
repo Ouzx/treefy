@@ -557,6 +557,7 @@ function Cards({
             <FilesPane
               review={review}
               u={u}
+              titles={titles}
               gen={gen}
               current={r.file}
               unexplained={docs}

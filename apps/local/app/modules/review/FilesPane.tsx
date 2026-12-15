@@ -3,18 +3,24 @@ import { useMemo } from "preact/hooks";
 
 import { hk } from "../../shared/derive";
 import { FileTree } from "../../shared/FileTree";
-import { Check, X } from "../../shared/icons";
-import { stateOf } from "../../shared/marks";
+import { CheckButton } from "../../shared/FlowTree";
+import { X } from "../../shared/icons";
+import { shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { tally } from "../../shared/noise";
 import { hides, NoiseMenu } from "../../shared/NoiseMenu";
 import { plural } from "../../shared/util";
 import { marks } from "../../store";
+import { check } from "./Review";
 
-/** The changed files, by folder: each one's lines, how much of it is reviewed, and whether some of it no node explains. */
+/**
+ * The changed files, by folder: each one's lines, whether some of it no node explains, and its check, how much of it is reviewed,
+ * which a press turns, as a node's in the tree.
+ */
 export function FilesPane({
   review,
   u,
+  titles,
   gen,
   current,
   unexplained = true,
@@ -23,6 +29,7 @@ export function FilesPane({
 }: {
   review: Review;
   u: Units;
+  titles: ReadonlyMap<string, string>;
   gen: (path: string) => boolean;
   current?: string;
   /** Whether a file some of which no node explains says so: not in a repo with no tree docs, where none does (Diff). */
@@ -42,13 +49,11 @@ export function FilesPane({
     () => new Map(review.files.map((f) => [f.path, f])),
     [review]
   );
-  const stateIn = (f: FileChange) =>
-    stateOf(
-      (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap(
-        (i) => u.change.get(hk(f.path, i)) ?? []
-      ),
-      m
+  const keysOf = (f: FileChange) =>
+    (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap(
+      (i) => u.change.get(hk(f.path, i)) ?? []
     );
+  const stateIn = (f: FileChange) => stateOf(keysOf(f), m);
   // The filter hides files as it hides changes, all of a file reviewed for it to hide as reviewed; the file shown stays
   const all = review.files.map((f): [FileChange, boolean] => [
     f,
@@ -120,18 +125,17 @@ export function FilesPane({
                       ? "D"
                       : "M"}
               </span>
-              <span
-                class={`fst ${st ?? ""}`}
-                title={
-                  st === "done"
-                    ? "Reviewed"
-                    : st === "part"
-                      ? "Partly reviewed"
-                      : "Not reviewed"
-                }
-              >
-                {st === "done" ? <Check size={10} /> : null}
-              </span>
+              {st && (
+                <CheckButton
+                  size={14}
+                  state={st}
+                  share={shareOf(keysOf(f), m)}
+                  label={`every change in ${f.path}`}
+                  onClick={() =>
+                    check(keysOf(f), st !== "done", u, titles, "code")
+                  }
+                />
+              )}
             </>
           );
         }}

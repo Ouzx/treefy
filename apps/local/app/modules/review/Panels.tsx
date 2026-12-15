@@ -1154,6 +1154,7 @@ export function Panels({
             <FilesPane
               review={review}
               u={u}
+              titles={titles}
               gen={gen}
               current={picked ?? r.file}
               onPick={pickFile}

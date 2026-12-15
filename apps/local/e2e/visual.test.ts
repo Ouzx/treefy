@@ -238,6 +238,35 @@ test.describe("Diff, its keys and its reads", () => {
     expect(await page.evaluate(() => location.hash)).toBe(at);
   });
 
+  test("a file's circle in its files' list checks all of its changes, as Review's tree checks a node, and unchecks them (round 12)", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    const row = page.locator(".filespane .xtree .xr.file").first();
+    const circle = row.locator(".ck");
+    const path = (await row.getAttribute("data-path"))!;
+    // Its cards, each done or not
+    const cards = () =>
+      page.evaluate(
+        (p) =>
+          [...document.querySelectorAll<HTMLElement>(".chgpane .chg")]
+            .filter((c) => c.dataset.hunk?.startsWith(`${p}\0`))
+            .map((c) => c.classList.contains("done")),
+        path
+      );
+    expect(await cards()).toContain(false);
+    await expect(circle).toHaveAttribute("aria-pressed", "false");
+    await circle.click();
+    await expect(circle).toHaveAttribute("aria-pressed", "true");
+    await expect(row).toHaveClass(/done/);
+    await expect.poll(cards).not.toContain(false);
+    // The press is the circle's: the file isn't picked for it
+    expect(await page.evaluate(() => location.hash)).not.toContain("file=");
+    await circle.click();
+    await expect(circle).toHaveAttribute("aria-pressed", "false");
+    await expect.poll(cards).not.toContain(true);
+  });
+
   test("opened again, it reads none of its files again: each is read once for the change shown", async ({
     page,
   }) => {
