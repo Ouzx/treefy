@@ -98,6 +98,11 @@ const hint = m.flow_hint({}, options);
     scrollbar-width: thin;
     scroll-behavior: smooth;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .fd-code {
+      scroll-behavior: auto;
+    }
+  }
   .fd-code:focus-visible {
     outline-offset: -0.125rem;
   }

@@ -63,6 +63,7 @@ const flagged = (part: Part) => part.nodes?.length === 0 && !part.tests;
       <b class="mono">#{pr}</b>
       {title}
       <span class="faint">
+        {" "}
         ·{" "}
         {m.grouped_count(
           { count: String(parts.length), files: String(files) },
