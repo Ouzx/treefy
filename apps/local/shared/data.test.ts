@@ -365,6 +365,81 @@ describe("project", () => {
     );
   });
 
+  test("the 30 branches only origin has are the newest still to merge, merged ones dropped first; each checked again only when origin moves it (ADR-121)", async () => {
+    const from = repo({ "src/job.ts": JOB });
+    const origin = `${scratch()}/origin.git`;
+    git(from, "clone", "-q", "--bare", from, origin);
+    const dir = `${scratch()}/here`;
+    git(from, "clone", "-q", origin, dir);
+    const other = `${scratch()}/other`;
+    git(from, "clone", "-q", origin, other);
+    // A branch of its own from a day ago; then 31 merged into main since, none deleted, as GitHub leaves them by default
+    git(other, "checkout", "-qb", "wt/old", "origin/main");
+    write(other, { "src/old.ts": "old\n" });
+    git(other, "add", "-A");
+    const day = new Date(Date.now() - 86_400_000).toISOString();
+    execFileSync(
+      "git",
+      [
+        "-C",
+        other,
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=t@t",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "-qm",
+        "old",
+      ],
+      { env: { ...process.env, GIT_AUTHOR_DATE: day, GIT_COMMITTER_DATE: day } }
+    );
+    git(other, "checkout", "-q", "main");
+    const merged = Array.from({ length: 31 }, (_, i) => `wt/merged-${i}`);
+    for (const [i, name] of merged.entries()) {
+      commit(other, { [`src/m${i}.ts`]: `${i}\n` }, name);
+      git(other, "branch", name);
+    }
+    git(other, "push", "-q", "origin", "main", "wt/old", ...merged);
+    git(dir, "fetch", "-q", "origin");
+    const calls: string[][] = [];
+    const spy: Io = {
+      ...io,
+      git: (args) => (calls.push(args), io.git(args)),
+    };
+    // What a build asks git of origin's own branches
+    const checks = async () => {
+      calls.length = 0;
+      const p = await project(spy, dir);
+      return {
+        remote: p.remote?.map((e) => e.id),
+        asked: calls.filter((a) =>
+          a.some((x) => x.startsWith("refs/remotes/origin/wt/"))
+        ).length,
+      };
+    };
+    const first = await checks();
+    expect(first.remote).toEqual(["branch:wt/old"]);
+    expect(first.asked).toBeGreaterThan(0);
+    // Built again, as each change an agent writes asks: nothing on origin moved, nothing asked again, a commit here or not
+    expect(await checks()).toEqual({ remote: ["branch:wt/old"], asked: 0 });
+    branch(dir, "wt/mine", { "src/mine.ts": "mine\n" });
+    expect(await checks()).toEqual({ remote: ["branch:wt/old"], asked: 0 });
+    // A branch pushed since: it alone is checked
+    git(other, "checkout", "-qb", "wt/new", "origin/main");
+    commit(other, { "src/new.ts": "new\n" }, "new");
+    git(other, "push", "-q", "origin", "wt/new");
+    git(dir, "fetch", "-q", "origin");
+    const after = await checks();
+    expect(after.remote).toEqual(["branch:wt/new", "branch:wt/old"]);
+    expect(
+      calls
+        .filter((a) => a.some((x) => x.startsWith("refs/remotes/origin/wt/")))
+        .every((a) => a.includes("refs/remotes/origin/wt/new"))
+    ).toBe(true);
+  });
+
   test("a branch whose merge into main conflicts is not merged, even when git's conflicted tree keeps main's side", async () => {
     // A binary changed on both sides: merge-tree exits 1 and its first line is main's own tree
     const dir = repo({ "logo.png": "PNG\0first\n" });

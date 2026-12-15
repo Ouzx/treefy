@@ -58,8 +58,8 @@ const nameOf = (ref: string) =>
 
 /**
  * A repo's integration branch, as its refs and its tips (its local copy and origin's, once each when they agree) with their trees;
- * each branch's upstream, its track and its newest commit (Unix seconds), and each of origin's branches' newest commit, all in one
- * pass; and when its newest commit here or on origin was made. Another remote, as a template a product was derived from, isn't its
+ * each branch's upstream, its track and its newest commit (Unix seconds), and each of origin's branches' newest commit and tip, all
+ * in one pass; and when its newest commit here or on origin was made. Another remote, as a template a product was derived from, isn't its
  * work: its commits make nothing idle.
  */
 async function pulseOf(io: Io, dir: string) {
@@ -69,7 +69,7 @@ async function pulseOf(io: Io, dir: string) {
     integration(io, dir).catch(() => [] as string[]),
     run(
       "for-each-ref",
-      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)%00%(upstream)",
+      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)%00%(upstream)%00%(objectname)",
       "refs/heads",
       "refs/remotes/origin"
     ),
@@ -87,10 +87,11 @@ async function pulseOf(io: Io, dir: string) {
     string,
     { track: string; when: number; upstream: string }
   >();
-  const origin = new Map<string, number>();
+  const origin = new Map<string, { when: number; tip: string }>();
   let newest = 0;
   for (const line of list.split("\n").filter(Boolean)) {
-    const [ref = "", track = "", when = "", upstream = ""] = line.split("\0");
+    const [ref = "", track = "", when = "", upstream = "", tip = ""] =
+      line.split("\0");
     newest = Math.max(newest, Number(when) || 0);
     if (ref.startsWith("refs/heads/")) {
       branches.set(ref.slice("refs/heads/".length), {
@@ -99,7 +100,10 @@ async function pulseOf(io: Io, dir: string) {
         upstream,
       });
     } else if (ref !== "refs/remotes/origin/HEAD") {
-      origin.set(ref.slice("refs/remotes/origin/".length), Number(when) || 0);
+      origin.set(ref.slice("refs/remotes/origin/".length), {
+        when: Number(when) || 0,
+        tip,
+      });
     }
   }
   return { refs, tips, branches, origin, newest };
@@ -154,9 +158,19 @@ function whereOf(
 const REMOTE = 30;
 
 /**
+ * Each repo's check of the branches only origin has, by name and tip: its entry, none when merged or with nothing of its own; kept
+ * while the integration branch's tips stay, each checked again only when origin moves it (originOnly).
+ */
+const checked = new Map<
+  string,
+  { tips: string; by: Map<string, Entry | undefined> }
+>();
+
+/**
  * The branches only origin has, after a fetch, as the change switcher lists them (ADR-121): no branch here of their name or tracking
- * them, nor the integration branch; none idle; the newest REMOTE first; each with commits the integration branch lacks, and that
- * merging would bring. Each reviewed as origin has it, nothing checked out (packages/core/src/review/target.ts#parts).
+ * them, nor the integration branch; none idle; each with commits the integration branch lacks, and that merging would bring; the
+ * newest REMOTE of those, checked newest first until there are as many. Each reviewed as origin has it, nothing checked out
+ * (packages/core/src/review/target.ts#parts).
  */
 async function originOnly(
   io: Io,
@@ -166,46 +180,56 @@ async function originOnly(
   const tracked = new Set([...branches.values()].map((b) => b.upstream));
   const names = [...origin]
     .filter(
-      ([name, when]) =>
+      ([name, { when }]) =>
         !branches.has(name) &&
         !tracked.has(`refs/remotes/origin/${name}`) &&
         (newest - when) * 1000 <= IDLE
     )
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, REMOTE)
-    .map(([name]) => name);
-  const out: (Entry | undefined)[] = [];
-  for (let i = 0; i < names.length; i += 8) {
-    out.push(
-      ...(await Promise.all(
-        names.slice(i, i + 8).map(async (name) => {
-          const ref = `refs/remotes/origin/${name}`;
-          const own = Number(
-            await io
-              .git(["-C", dir, "rev-list", "--count", ref, "--not", ...refs])
-              .catch(() => "0")
-          );
-          if (!own || (await mergedIn(io, dir, ref, tips))) {
-            return undefined;
-          }
-          const tip = commits(
-            await io.git(["-C", dir, "log", "-n1", FORMAT, ref]).catch(() => "")
-          )[0];
-          const target = { kind: "branch", name } as const;
-          return {
-            id: idOf(target),
-            target,
-            label: name,
-            subject: tip?.subject,
-            author: tip?.author,
-            date: tip?.date,
-            place: "origin" as const,
-          };
-        })
-      ))
+    .sort((a, b) => b[1].when - a[1].when);
+  const key = [...tips.keys()].join(" ");
+  const was = checked.get(dir);
+  const by = new Map<string, Entry | undefined>();
+  const check = async ([name, { tip: at }]: (typeof names)[number]) => {
+    const id = `${name}\0${at}`;
+    if (was?.tips === key && was.by.has(id)) {
+      by.set(id, was.by.get(id));
+      return by.get(id);
+    }
+    const ref = `refs/remotes/origin/${name}`;
+    const own = Number(
+      await io
+        .git(["-C", dir, "rev-list", "--count", ref, "--not", ...refs])
+        .catch(() => "0")
     );
+    let entry: Entry | undefined;
+    if (own && !(await mergedIn(io, dir, ref, tips))) {
+      const tip = commits(
+        await io.git(["-C", dir, "log", "-n1", FORMAT, ref]).catch(() => "")
+      )[0];
+      const target = { kind: "branch", name } as const;
+      entry = {
+        id: idOf(target),
+        target,
+        label: name,
+        subject: tip?.subject,
+        author: tip?.author,
+        date: tip?.date,
+        place: "origin",
+      };
+    }
+    by.set(id, entry);
+    return entry;
+  };
+  const out: Entry[] = [];
+  for (let i = 0; i < names.length && out.length < REMOTE; i += 8) {
+    for (const e of await Promise.all(names.slice(i, i + 8).map(check))) {
+      if (e) {
+        out.push(e);
+      }
+    }
   }
-  return out.filter((e) => e !== undefined);
+  checked.set(dir, { tips: key, by });
+  return out.slice(0, REMOTE);
 }
 
 /**

@@ -57,7 +57,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a commit already in the integration branch, as the review finds it, names it (packages/core/src/review/repo.ts#integration)
 │   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
 │   │   │     each branch where it is: here alone, or on origin too, how far ahead and behind as its upstream's track says (ADR-121) (apps/local/shared/data.ts#whereOf)
-│   │   │     origin's branches with none here listed apart, after a sync: the newest 30, none idle, merged or with nothing of its own (apps/local/shared/data.ts#originOnly)
+│   │   │     origin's branches with none here listed apart, after a sync: the newest 30 of those not idle, merged or with nothing of its own (apps/local/shared/data.ts#originOnly)
+│   │   │     each one's check kept by its tip while main's tips stay: a read checks again only the branches origin moved
 │   │   ├── /api/review ..... each made again behind the one kept, a commit's too, as it reads the tree docs around it as their working trees hold them
 │   │   │     the newest 100 asked for held, the one asked for longest ago dropped first; asked again, it starts from its copy on disk (apps/local/modules/repos/repo.ts#repoAt)
 │   │   │     a branch's from the base of its open PR in each repo, as GitHub compares it, gh read once a minute a repo; its copy kept by those bases too (apps/local/modules/prs/prs.ts#basesOf)
