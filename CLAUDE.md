@@ -10,7 +10,7 @@ The repository (`Ouzx/treefy`, public under MIT since v0.1.0) is derived from **
 treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site's Workers
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
-├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, app, notes, tour and mcp (apps/cli/treefy.ts); the PR body (apps/cli/shared/body.ts)
+├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, app, notes, tour and mcp (apps/cli/treefy.ts); the PR body (apps/cli/shared/body.ts, its parts in packages/core/src/body.ts)
 ├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh and the Preact app (app/), shown in a browser's app window
 │     each in feature modules: a module's files, tests and styles in modules/<name>/, what two or more use in shared/ (ADR-105)
 │     the entry points stay at the top: server.ts (the HTTP adapter and the dispatch), snapshot.ts, sample.ts, build.ts, icons.ts; app/main.tsx, app/store.ts, app/styles.css
