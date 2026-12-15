@@ -1,6 +1,6 @@
 {
   "name": "treefy",
-  "version": "0.34.0",
+  "version": "0.35.0",
   "description": "treefy for Claude: the trees in Claude's replies drawn as the treefy app draws them, in lines and dots, to read and fold in Claude's desktop app (its phone app shows the text for now), changes marked; the treefy skill, which keeps a repo's flows as tree docs; and a guard that has an agent write tree docs and the store through treefy's verbs, hands it the flow of each other file it edits and the person's open notes as a session starts, and holds its stop while its change has open flags.",
   "author": {
     "name": "Ouzx"
