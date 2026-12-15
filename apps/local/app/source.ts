@@ -377,6 +377,13 @@ export function api(key?: string): Source {
       }),
     prs: (name, again, fresh) =>
       kept<PrGraph>(`/api/prs?${of(name)}${again ? "&again=1" : ""}`, fresh),
+    prBody: async (name, n, fresh) =>
+      (
+        await kept<{ body: string }>(
+          `/api/pr?${of(name)}&number=${n}`,
+          fresh && ((x) => fresh(x.body))
+        )
+      ).body,
     sync: (name) =>
       json<Synced>(`/api/sync?${of(name)}`, {
         method: "POST",

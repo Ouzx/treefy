@@ -10,6 +10,7 @@ const views = {
   prs: "#prs",
   diff: "#diff?entry=branch%3Awt%2Fsteep-alarm",
   docs: "#docs?doc=docs%2Fbrew.md",
+  pr: "#review?entry=branch%3Awt%2Fsteep-alarm&mode=pr",
 };
 const widths = [390, 768, 1024, 1440];
 
@@ -476,5 +477,85 @@ test.describe("a selection's other matches on a long card's minimap (round 11)",
     await expect.poll(lane).toBeGreaterThan(100);
     await page.evaluate(() => getSelection()!.removeAllRanges());
     await expect.poll(lane).toBe(0);
+  });
+});
+
+test.describe("Review's PR view: the PR's own description, then treefy's part (round 12)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+  const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
+
+  test("Q and E and the box reach it; a branch with no PR says so, and still shows its flows, flags and files, each file opening in Diff", async ({
+    page,
+  }) => {
+    await open(page, steep);
+    // After Flows, Map and Flags
+    for (const shows of [".map", ".flags", ".prview"]) {
+      await page.keyboard.press("KeyE");
+      await expect(page.locator(shows)).toBeVisible();
+    }
+    const view = page.locator(".prview");
+    await expect(view.locator(".prd")).toContainText("no PR yet");
+    for (const h of ["Flow", "Flags", "Changed files"]) {
+      await expect(view.locator(".prbody h2", { hasText: h })).toBeVisible();
+    }
+    await page.keyboard.press("KeyQ");
+    await expect(page.locator(".flags")).toBeVisible();
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("PR:");
+    await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^PR: /);
+    await page.keyboard.press("Enter");
+    await expect(view).toBeVisible();
+    const file = view.locator(".prb-files button").first();
+    const path = (await file.getAttribute("data-file"))!;
+    await file.click();
+    await expect
+      .poll(() => page.evaluate(() => decodeURIComponent(location.hash)))
+      .toMatch(new RegExp(`^#diff\\?.*file=${path.replaceAll(".", "\\.")}`));
+  });
+
+  test("with a PR: a row atop the left column names it and opens the view; its description as Markdown, its trees drawn as trees", async ({
+    page,
+  }) => {
+    // GitHub's answers, as gh would give them: the branch's PR, and its description
+    await page.route(/\/api\/prs\?/, async (route) => {
+      const r = await route.fetch();
+      // A copy the same as the page's is none at all
+      if (r.status() !== 200) {
+        return route.fulfill({ response: r });
+      }
+      const g = (await r.json()) as { source: string; prs: object[] };
+      g.source = "github";
+      g.prs = g.prs.map((p) =>
+        (p as { head: string }).head === "wt/steep-alarm"
+          ? {
+              ...p,
+              id: "pr:12",
+              number: 12,
+              state: "open",
+              title: "A reminder a minute before",
+              url: "https://example.com/12",
+            }
+          : p
+      );
+      await route.fulfill({ response: r, json: g });
+    });
+    await page.route(/\/api\/pr\?/, (route) =>
+      route.fulfill({
+        json: {
+          body: "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n",
+        },
+      })
+    );
+    await open(page, steep);
+    const row = page.locator(".rootpane .prrow");
+    await expect(row).toContainText("#12");
+    await row.click();
+    const view = page.locator(".prview");
+    await expect(view.locator(".prd h2", { hasText: "Why" })).toBeVisible();
+    await expect(view.locator(".prd strong")).toHaveText("a minute");
+    await expect(view.locator(".prd .treecard .ftree")).toBeVisible();
+    await expect(
+      view.locator(".prbody h2", { hasText: "Flags" })
+    ).toBeVisible();
   });
 });

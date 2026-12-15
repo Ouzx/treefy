@@ -44,6 +44,7 @@ import { Commits, pickerOpen } from "./Commits";
 import { FlagsView } from "./FlagsView";
 import { MapView } from "./MapView";
 import { Panels } from "./Panels";
+import { PrView } from "./PrView";
 import { ReadFirst } from "./ReadFirst";
 import { Rounds } from "./Rounds";
 import { judgeKey, useLooked, useViewed } from "./Verdict";
@@ -178,8 +179,8 @@ export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
     (e) => e.dataset.hunk === key
   );
 
-/** The review's tabs, in the order Q and E go through them. */
-const MODES: Mode[] = ["split", "map", "flags"];
+/** The review's tabs, in the order Q and E go through them: the PR's view after Flags (ADR-118). */
+const MODES: Mode[] = ["split", "map", "flags", "pr"];
 
 export const what = (r: Review) =>
   r.target.kind === "branch"
@@ -364,8 +365,13 @@ function Workspace({
       if (k === "github") {
         openPr(pr?.url);
       } else if (k === "prevTab" || k === "nextTab") {
-        const i = MODES.indexOf(mode);
-        patch({ mode: MODES[(i + (k === "nextTab" ? 1 : 2)) % 3] });
+        // The mode as the route has it now: a press before this view drew the last one goes on from it
+        const i = MODES.indexOf(route.value.mode ?? "split");
+        patch({
+          mode: MODES[
+            (i + (k === "nextTab" ? 1 : MODES.length - 1)) % MODES.length
+          ],
+        });
       } else if (k === "up" || k === "down") {
         nextFlag(review, k === "up");
       } else if (k === "showFlag") {
@@ -433,6 +439,8 @@ function Workspace({
         <MapView review={review} views={views} u={u} />
       ) : mode === "flags" ? (
         <FlagsView review={review} views={views} />
+      ) : mode === "pr" ? (
+        <PrView review={review} views={views} entry={entry} />
       ) : (
         <Panels review={review} views={views} u={u} />
       )}

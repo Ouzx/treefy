@@ -58,6 +58,9 @@ describe("a note's place in the app, from the route it was written on", () => {
     expect(
       fromRoute({ view: "review", entry: ENTRY, mode: "flags" }, {})?.label
     ).toBe("Review › Flags");
+    expect(
+      fromRoute({ view: "review", entry: ENTRY, mode: "pr" }, {})?.label
+    ).toBe("Review › PR");
     // A node the tree doesn't hold, as after an edit: kept as the route has it, left out of the words
     expect(
       fromRoute(

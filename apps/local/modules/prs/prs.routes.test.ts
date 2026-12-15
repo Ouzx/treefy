@@ -97,6 +97,60 @@ describe("notes and tours", () => {
   });
 });
 
+describe("a PR's description (ADR-118)", () => {
+  test("GET /api/pr: as its author wrote it, read by gh pr view and kept a minute, as the PR graph is; a number that's no PR's refused", async () => {
+    const asked: string[][] = [];
+    let fail = false;
+    const { get, json } = await start(fixture(), {
+      gh: async (args) => {
+        if (args[1] === "view") {
+          asked.push(args);
+          if (fail) {
+            throw new Error("gh: no such PR");
+          }
+          return JSON.stringify({
+            body: `Why it sends **full** batches (${asked.length})`,
+          });
+        }
+        return "[]";
+      },
+    });
+    expect(await json("/api/pr?number=7")).toEqual({
+      body: "Why it sends **full** batches (1)",
+    });
+    expect(asked).toEqual([["pr", "view", "7", "--json", "body"]]);
+    // Under a minute old: the one kept, nothing read behind it
+    const young = await get("/api/pr?number=7");
+    expect([young.headers.get("x-treefy-kept"), asked.length]).toEqual([
+      null,
+      1,
+    ]);
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+    try {
+      const old = await get("/api/pr?number=7");
+      const tag = old.headers.get("x-treefy-kept")!;
+      const fresh = await get(
+        `/api/pr?number=7&after=${encodeURIComponent(tag)}`
+      );
+      // Read again behind the one kept, which the page gets after its tag
+      expect((await fresh.json()).body).not.toBe(
+        "Why it sends **full** batches (1)"
+      );
+    } finally {
+      Date.now = now;
+    }
+    for (const bad of ["", "x", "0", "-1", "7.5", "7;rm"]) {
+      expect([bad, (await get(`/api/pr?number=${bad}`)).status]).toEqual([
+        bad,
+        400,
+      ]);
+    }
+    fail = true;
+    expect((await get("/api/pr?number=8")).status).toBe(500);
+  });
+});
+
 describe("syncing with the remote (ADR-117)", () => {
   /** A stand-in fetch that counts its runs and waits until let go, failing with `fail` when given, as a remote that isn't there. */
   const fetcher = (remote = true) => {

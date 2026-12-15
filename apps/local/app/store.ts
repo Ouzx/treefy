@@ -30,7 +30,7 @@ export type View =
   | "draw";
 /** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
 export type Tab = Exclude<View, "draw">;
-export type Mode = "split" | "map" | "flags";
+export type Mode = "split" | "map" | "flags" | "pr";
 const VIEWS: View[] = [
   "overview",
   "review",

@@ -421,6 +421,15 @@ describe("notes and tours", () => {
           from: { view: "prs" as const, pr: "pr:7", label: "PRs › #7" },
         },
         {
+          pr: "pr:7",
+          from: {
+            view: "review" as const,
+            entry: "branch:wt/send",
+            mode: "pr" as const,
+            label: "Review › PR",
+          },
+        },
+        {
           doc: "docs/job.md",
           from: {
             view: "tour" as const,

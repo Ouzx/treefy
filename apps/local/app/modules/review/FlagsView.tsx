@@ -12,7 +12,7 @@ import { Badge, Empty } from "../../shared/bits";
 import { flagWords, KIND_ORDER, KINDS } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
-import { Check, Flag as FlagIcon, Message } from "../../shared/icons";
+import { Check, Flag as FlagIcon, Message, PathIcon } from "../../shared/icons";
 import { hit } from "../../shared/keys";
 import { prAsk } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
@@ -28,17 +28,31 @@ import {
 import { ViewHelp } from "./MapView";
 import { LOOSE, nextFlag } from "./Review";
 
-/** The PR body as GitHub shows it: each flow's tree as the app draws a tree's diff, its changed sections, and the flags answered. */
-function PrBody({
+/** The PR body treefy writes, each flag's line with your answer after its arrow, as the PR carries them. */
+export function withAnswers(review: Review, a: Record<string, string>) {
+  const lines = prBody(review).split("\n");
+  const by = new Map(
+    review.flags.map((f) => [`- ${quiet(f.text)}`, a[f.text]?.trim()])
+  );
+  return lines.map((l) => (by.get(l) ? `${l} → ${by.get(l)}` : l)).join("\n");
+}
+
+/**
+ * The PR body as GitHub shows it: each flow's tree as the app draws a tree's diff, its changed sections, and the flags answered;
+ * with `onFile`, the changed files, each a press away (the PR view's, ADR-118).
+ */
+export function PrBody({
   review,
   views,
   answers: a,
   names,
+  onFile,
 }: {
   review: Review;
   views: DocView[];
   answers: Record<string, string>;
   names: Map<string, Map<string, string>>;
+  onFile?: (path: string) => void;
 }) {
   return (
     <div class="prbody">
@@ -113,10 +127,40 @@ function PrBody({
         <p>None.</p>
       )}
       <h2>Changed files</h2>
-      <p class="faint">
-        <span class="mono">treefy files</span> fills it in once the PR is open:
-        the files as a tree, each linked to its hunk.
-      </p>
+      {onFile ? (
+        <ul class="prb-files">
+          {review.files.map((f) => {
+            const lines = f.hunks.flatMap((h) => h.lines);
+            return (
+              <li key={f.path}>
+                <button
+                  type="button"
+                  class="linkish"
+                  data-file={f.path}
+                  onClick={() => onFile(f.path)}
+                  title="Open it in Diff"
+                >
+                  <PathIcon path={f.path} size={14} />
+                  <span class="mono">{f.path}</span>
+                </button>
+                <span class="num">
+                  <span class="plus">
+                    +{lines.filter((l) => l[0] === "+").length}
+                  </span>{" "}
+                  <span class="minus">
+                    −{lines.filter((l) => l[0] === "-").length}
+                  </span>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p class="faint">
+          <span class="mono">treefy files</span> fills it in once the PR is
+          open: the files as a tree, each linked to its hunk.
+        </p>
+      )}
     </div>
   );
 }
@@ -131,13 +175,7 @@ export function FlagsView({
 }) {
   const a = answers.value;
   const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
-  const text = useMemo(() => {
-    const lines = prBody(review).split("\n");
-    const by = new Map(
-      review.flags.map((f) => [`- ${quiet(f.text)}`, a[f.text]?.trim()])
-    );
-    return lines.map((l) => (by.get(l) ? `${l} → ${by.get(l)}` : l)).join("\n");
-  }, [review, a]);
+  const text = useMemo(() => withAnswers(review, a), [review, a]);
   const open = unanswered(review, text);
   const jump = (f: Flag) =>
     "node" in f

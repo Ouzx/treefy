@@ -96,7 +96,9 @@ export function fromRoute(
   const picks = {
     overview: [],
     review: [
-      r.mode && r.mode !== "split" && (r.mode === "map" ? "Map" : "Flags"),
+      r.mode &&
+        r.mode !== "split" &&
+        { map: "Map", flags: "Flags", pr: "PR" }[r.mode],
       node ?? (r.doc && docWords(r.doc)),
     ],
     wizard: [`step ${(r.step ?? 0) + 1}`],

@@ -117,6 +117,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     every open PR, and the hundred newest of any state, each once
 │   │   │     a fork's PR is no branch here of its name, unless that branch is at its head, as gh pr checkout leaves it
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
+│   │   ├── /api/pr ......... a PR's description as its author wrote it: gh pr view <number> --json body, kept a minute as the PRs are, then read again behind the copy (ADR-118) → apps/local/modules/repos/repo.ts#repoAt
+│   │   │     the number a PR's, digits alone, else 400; gh's failure → 500 (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   ├── /api/sync ....... POST syncs the repo with its remote: git fetch --prune, then the PRs read again however young the graph kept, one sync at a time (ADR-117) → apps/local/modules/repos/sync.ts#fetchRemote, apps/local/modules/repos/repo.ts#repoAt
 │   │   │     origin, else the remote it has; a repo with none fetches nothing, its PRs read again all the same (apps/local/modules/repos/keep.ts#keep)
 │   │   │     git never asks for a password, GIT_TERMINAL_PROMPT=0, and is ended after a minute; a fetch that fails gives git's words, or that the remote didn't answer
@@ -292,9 +294,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   └── Read ahead on intent → a row the pointer rests on 65 ms has its review read, as instant.page waits, so pressing it opens at once; leaving first cancels it → apps/local/app/shared/intent.ts#intent
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
-│   ├── Review → the change, its progress, and three ways to read it → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
+│   ├── Review → the change, its progress, and four ways to read it → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
 │   │     its header the change and its progress alone: its title and facts, the progress ring; nothing else, the rest a setting, keys or the box (apps/local/app/modules/review/review.css)
-│   │     its tabs Flows, Map and Flags switched by Q and E, or the box's commands of their names; the flags counted in their view alone (apps/local/app/modules/palette/Palette.tsx)
+│   │     its tabs Flows, Map, Flags and PR switched by Q and E, as the route has them at the press, or the box's commands of their names; the flags counted in their view alone (apps/local/app/modules/palette/Palette.tsx, apps/local/app/store.ts#Mode)
 │   │     its title its PR's, the number and title before the branch; opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/shared/prs.ts#leadEntry)
 │   │     a PR opened on GitHub by Shift+G, or the box's Open its PR on GitHub (apps/local/app/modules/review/Review.tsx#openPr)
 │   │     its progress in files, as its header counts them: a file reviewed once every change in it is marked, a tree doc's no code backs too; the changes pane's the same of what it lists (apps/local/app/shared/marks.ts#filesDone, apps/local/app/shared/marks.ts#filesOf)
@@ -317,7 +319,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the strip keeps its edge, to drag it back out to any width
 │   │   │     a pick replaces the step on screen; back and forward go between flows, changes and files, each pane scrolled as you left it (apps/local/app/shared/nav.ts#pushes)
 │   │   │     code no node explains: a button asks your agent, a must-fix note naming its files, to point a node at it or add one; asked once while open (apps/local/app/shared/prs.ts#explainAsk, apps/local/app/shared/prs.ts#asked)
-│   │   │   ├── The root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is → apps/local/app/modules/review/RootPane.tsx#RootPane
+│   │   │   ├── The root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is; above it the change's PR, where it has one, a press opening the PR view → apps/local/app/modules/review/RootPane.tsx#RootPane
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/modules/review/Review.tsx#docRows, apps/local/app/modules/review/Review.tsx#subtree), then the code no node explains (apps/local/app/modules/review/Review.tsx#LOOSE)
 │   │   │   ├── The flow → its tree, one line a node, picked or not; what a node says reads in its card beside it → apps/local/app/modules/review/FlowPane.tsx#FlowPane
 │   │   │   │     a tree's lone root stands for its whole flow: picked, its flow's changes; its check, the flow's (apps/local/app/shared/tree.ts#rootOf)
@@ -415,13 +417,18 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   │     shift stretches the range from the commit picked last in that branch, each branch its own
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/modules/review/MapView.tsx#MapView
-│   │   └── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, apps/cli/shared/body.ts#unanswered
-│   │         each view opens with what it is and how to use it, folded away once read (apps/local/app/modules/review/MapView.tsx#ViewHelp)
-│   │         S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/modules/review/Review.tsx#nextFlag)
-│   │         the next is the first with no answer after the one at hand, in the order Flags lists them, around the end (apps/local/app/shared/derive.ts#flagAfter)
-│   │         Shift+Enter shows where the flag at hand is, as its Show button does, in its box too (apps/local/app/modules/review/FlagsView.tsx#FlagsView)
-│   │         the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/modules/review/FlagsView.tsx#PrBody)
-│   │         Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/shared/prs.ts#prAsk)
+│   │   ├── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, apps/cli/shared/body.ts#unanswered
+│   │   │     each view opens with what it is and how to use it, folded away once read (apps/local/app/modules/review/MapView.tsx#ViewHelp)
+│   │   │     S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/modules/review/Review.tsx#nextFlag)
+│   │   │     the next is the first with no answer after the one at hand, in the order Flags lists them, around the end (apps/local/app/shared/derive.ts#flagAfter)
+│   │   │     Shift+Enter shows where the flag at hand is, as its Show button does, in its box too (apps/local/app/modules/review/FlagsView.tsx#FlagsView)
+│   │   │     the PR body as GitHub shows it: each flow's tree as the app draws a diff, its changed sections, the flags answered (apps/local/app/modules/review/FlagsView.tsx#PrBody)
+│   │   │     Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/shared/prs.ts#prAsk)
+│   │   └── PR → the PR as GitHub opens on it: its own description as its author wrote it, then treefy's part, a page of its own (ADR-118) → apps/local/app/modules/review/PrView.tsx#PrView
+│   │         reached by Q and E after Flags, the box's PR, or the row naming the PR atop the left column (apps/local/app/modules/review/RootPane.tsx#RootPane)
+│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#parts)
+│   │         treefy's part as Flags shows the PR body: the flows it changes as diff trees, each flag with its answer, then the changed files, each opening in Diff (apps/local/app/modules/review/FlagsView.tsx#PrBody, apps/local/app/modules/review/FlagsView.tsx#withAnswers)
+│   │         a branch with no PR says so, and still shows treefy's part; in a column that reads, its look in its own part of the stylesheet (apps/local/app/modules/review/pr-view.css)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/modules/wizard/Wizard.tsx
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
 │   │     back and next at a step's top, and its bar held at the bottom of the screen; a step picked shows at once (apps/local/app/styles.css)

@@ -48,7 +48,7 @@ export interface NoteFrom {
   /** The change open: a review entry. */
   entry?: string;
   /** Review's mode. */
-  mode?: "split" | "map" | "flags";
+  mode?: "split" | "map" | "flags" | "pr";
   /** The tree doc shown. */
   doc?: string;
   /** The node picked, by its id in the tree shown, as the app's route names it. */

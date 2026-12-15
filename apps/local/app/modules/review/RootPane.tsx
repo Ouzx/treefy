@@ -3,16 +3,21 @@ import type { Review } from "@treefy/core";
 import { useMemo } from "preact/hooks";
 
 import { CheckButton } from "../../shared/FlowTree";
-import { Check } from "../../shared/icons";
+import { Check, PullRequest } from "../../shared/icons";
 import { enterOpens } from "../../shared/keys";
 import { count, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { marks, project } from "../../store";
+import { tip } from "../../shared/Tip";
+import { marks, patch, project, route } from "../../store";
+import { prsHere } from "../shell/Shell";
 import { check, LOOSE } from "./Review";
 
-/** The root tree: every tree doc, the ones the change touches lit, each one's review state, all of it under it included. */
+/**
+ * The root tree: every tree doc, the ones the change touches lit, each one's review state, all of it under it included; above it, the
+ * change's PR, where it has one, a press opening the PR's view (ADR-118).
+ */
 export function RootPane({
   rows,
   review,
@@ -57,8 +62,22 @@ export function RootPane({
     [p, changed, explains]
   );
   const loose = stateOf(u.loose, m);
+  const pr = prsHere().get(route.value.entry ?? "");
   return (
     <div class="rtree">
+      {pr && (
+        <button
+          type="button"
+          class={`prrow ${route.value.mode === "pr" ? "on" : ""}`}
+          onClick={() => patch({ mode: "pr" })}
+          {...tip("The PR: its own description, then treefy's part")}
+        >
+          <PullRequest size={14} />
+          <span class="prrow-t">
+            <span class="faint">#{pr.number}</span> {pr.title}
+          </span>
+        </button>
+      )}
       <div class="psec">
         Root tree <span class="n">{rows.length}</span>
       </div>

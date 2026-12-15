@@ -6,7 +6,10 @@ import { deleteLink, links, saveLink } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
 import { act, Refusal } from "./actions";
 
-/** A repo's PRs and where its work stands, each as kept; the repo synced with its remote; a PR acted on; the links drawn between PRs. */
+/**
+ * A repo's PRs, a PR's description and where its work stands, each as kept; the repo synced with its remote; a PR acted on; the
+ * links drawn between PRs.
+ */
 export async function prsRoutes(
   { req, url, q }: Ask,
   repo: Repo,
@@ -19,6 +22,18 @@ export async function prsRoutes(
         return await repo.prs.answer(q("after"), q("again") === "1");
       } catch (e) {
         return fail(500, `the PRs weren't read: ${message(e)}`);
+      }
+    }
+    case "GET /api/pr": {
+      // A PR's number, and nothing else, since gh takes it
+      const n = q("number");
+      if (!/^[1-9]\d*$/.test(n)) {
+        return fail(400, "number is a PR's number");
+      }
+      try {
+        return await repo.prBody(Number(n)).answer(q("after"));
+      } catch (e) {
+        return fail(500, `the PR's description wasn't read: ${message(e)}`);
       }
     }
     case "POST /api/sync": {

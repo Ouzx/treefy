@@ -107,7 +107,7 @@ function flaw(x: unknown): string | undefined {
     }
     if (
       f.mode !== undefined &&
-      !["split", "map", "flags"].includes(f.mode as string)
+      !["split", "map", "flags", "pr"].includes(f.mode as string)
     ) {
       return `${name}.mode is split, map or flags`;
     }

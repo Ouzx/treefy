@@ -517,6 +517,15 @@ export interface Source {
     again?: boolean,
     fresh?: (g: PrGraph) => void
   ): Promise<PrGraph>;
+  /**
+   * The server only: a PR's description as its author wrote it, read from GitHub; kept as the PRs are, the one read behind the copy
+   * going to `fresh` when it differs (ADR-118).
+   */
+  prBody?(
+    name: string,
+    number: number,
+    fresh?: (body: string) => void
+  ): Promise<string>;
   /** The server only: syncs a repo with its remote, its branches fetched and its PRs read again, one sync at a time (ADR-117). */
   sync?(name: string): Promise<Synced>;
   /** The server only: where the work stands, each branch against the base; kept, as a project is. */

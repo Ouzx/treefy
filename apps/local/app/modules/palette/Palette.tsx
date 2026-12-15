@@ -383,6 +383,9 @@ export function Palette() {
       act("Flags: the flags and the PR body", <Command />, () =>
         patch({ mode: "flags" })
       );
+      act("PR: its own description, then treefy's part", <PullRequest />, () =>
+        patch({ mode: "pr" })
+      );
       const pr = r.entry ? prsHere().get(r.entry) : undefined;
       if (pr?.url) {
         act(

@@ -48,6 +48,27 @@ export const repoAt = (
   );
   // The PRs, read again behind the graph kept once it is a minute old
   const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
+  // Each PR's description as its author wrote it, read by gh and kept as the graph is: a minute, then read again behind the copy (ADR-118)
+  const bodies = new Map<number, ReturnType<typeof keep<{ body: string }>>>();
+  const prBody = (n: number) => {
+    let b = bodies.get(n);
+    if (!b) {
+      b = keep(
+        async () => ({
+          body:
+            (
+              JSON.parse(
+                await gh(["pr", "view", String(n), "--json", "body"], top)
+              ) as { body?: string | null }
+            ).body ?? "",
+        }),
+        60_000,
+        disk(`pr-${n}`)
+      );
+      bodies.set(n, b);
+    }
+    return b;
+  };
   // Synced with its remote, as the app asks (ADR-117): fetched, then the PRs read again, however young the graph kept, so a branch's
   // new PR shows as one; one at a time, an ask while one runs getting that one. A failed fetch says why, the PRs read all the same
   let syncing: Promise<Synced> | undefined;
@@ -149,6 +170,7 @@ export const repoAt = (
     path,
     project,
     prs,
+    prBody,
     sync,
     lanes,
     reviewOf,
