@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { DOWN, UP, zenStep } from "./zen";
+import { DOWN, msOf, UP, zenStep } from "./zen";
 
 /** The bars' state after scrolling a main area from the first of these tops through the rest, by input or by the app, typing or not. */
 const through = (
@@ -50,5 +50,12 @@ describe("auto zen: a page's main area scrolled, the bars folded away or brought
   test("a main area never scrolled before starts at its top: a first scroll down is a run down", () => {
     expect(through([0, DOWN])).toBe(true);
     expect(through([0, DOWN - 1])).toBe(false);
+  });
+});
+
+describe("zen's slide: its length from the motion token, in any browser", () => {
+  test("milliseconds or seconds, as the token is written", () => {
+    expect(msOf("250ms")).toBe(250);
+    expect(msOf(" 0.25s")).toBe(250);
   });
 });

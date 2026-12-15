@@ -43,6 +43,10 @@ export function zenStep(
 /** The top bar and the tabs folded away: by its key, the box, or auto zen; never kept past a reload. */
 export const zen = signal(false);
 
+/** A CSS time, as a motion token writes it, in milliseconds: read by hand, as Firefox has no CSS Typed OM for a snapshot page. */
+export const msOf = (v: string) =>
+  Number(v.trim().replace(/m?s$/, "")) * (v.trim().endsWith("ms") ? 1 : 1000);
+
 /** The bars' height, --top's own (topbar.css): how far they and the page slide. */
 const BARS = 101;
 
@@ -111,7 +115,7 @@ export function slide(on: boolean) {
   }
   // The motion tokens', a slide cut short taking its share of the time
   const css = getComputedStyle(root);
-  const time = CSSNumericValue.parse(css.getPropertyValue("--duration-fast"));
+  const time = msOf(css.getPropertyValue("--duration-fast"));
   const mine = moved.map((el) =>
     el.animate(
       [
@@ -119,7 +123,7 @@ export function slide(on: boolean) {
         { transform: `translateY(${to}px)` },
       ],
       {
-        duration: (time.to("ms").value * Math.abs(to - at)) / BARS,
+        duration: (time * Math.abs(to - at)) / BARS,
         easing: css.getPropertyValue("--ease-smooth-out"),
         fill: "forwards",
       }
