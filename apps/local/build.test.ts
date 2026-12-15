@@ -117,18 +117,19 @@ test("the dev server: Vite serves the page and the highlighter's worker from the
         .status;
     expect(
       await Promise.all(
+        ["packages/core/src/index.ts", "packages/look/tokens.css"].map(fs)
+      )
+    ).toEqual([200, 200]);
+    expect(
+      await Promise.all(
         [
-          "packages/core/src/index.ts",
-          "packages/look/tokens.css",
+          "apps/api/package.json",
+          "package.json",
+          "apps/cli/treefy.ts",
           "apps/cli/shared/body.ts",
         ].map(fs)
       )
-    ).toEqual([200, 200, 200]);
-    expect(
-      await Promise.all(
-        ["apps/api/package.json", "package.json", "apps/cli/treefy.ts"].map(fs)
-      )
-    ).toEqual([403, 403, 403]);
+    ).toEqual([403, 403, 403, 403]);
   } finally {
     server.stop(true);
   }

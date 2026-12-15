@@ -1,7 +1,7 @@
+import { answered } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { answered } from "../../../../cli/shared/body";
 import { Badge } from "../../shared/bits";
 import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";

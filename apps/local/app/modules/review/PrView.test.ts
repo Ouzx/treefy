@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { unanswered } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { expect, test } from "vitest";
-
-import { unanswered } from "../../../../cli/shared/body";
 
 // The store, which FlagsView reads, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {

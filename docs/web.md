@@ -458,7 +458,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   │     shift stretches the range from the commit picked last in that branch, each branch its own
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/modules/review/MapView.tsx#MapView
-│   │   ├── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, apps/cli/shared/body.ts#unanswered
+│   │   ├── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, packages/core/src/body.ts#unanswered
 │   │   │     each view opens with what it is and how to use it, folded away once read (apps/local/app/modules/review/MapView.tsx#ViewHelp)
 │   │   │     S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/modules/review/Review.tsx#nextFlag)
 │   │   │     the next is the first with no answer after the one at hand, in the order Flags lists them, around the end (apps/local/app/shared/derive.ts#flagAfter)
@@ -471,7 +471,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         its author's words alone: the Flow, Flags and Changed files treefy wrote into it, and the tree of links under Changed files, left out, as its part draws them (ADR-122)
 │   │         GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
 │   │         treefy's part as Flags shows the PR body: the flows it changes as diff trees, each flag with its answer, then the changed files, each opening in Diff (apps/local/app/modules/review/FlagsView.tsx#PrBody, apps/local/app/modules/review/FlagsView.tsx#withAnswers)
-│   │         a flag's answer the description's, where it gives one, else yours (apps/cli/shared/body.ts#answered)
+│   │         a flag's answer the description's, where it gives one, else yours (packages/core/src/body.ts#answered)
 │   │         a branch with no PR says so, and still shows treefy's part; in a column that reads, its look in its own part of the stylesheet (apps/local/app/modules/review/pr-view.css)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/modules/wizard/Wizard.tsx
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)

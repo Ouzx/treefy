@@ -1,3 +1,13 @@
+export {
+  answered,
+  body,
+  flagged,
+  flows,
+  header,
+  quiet,
+  unanswered,
+  WORD,
+} from "./body";
 export { blocks, type Block } from "./fences";
 export { diff, merge, type Step } from "./diff";
 export {

@@ -88,7 +88,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs/doubt.ts#dropOf
-    ├── The PR body → the doubts it holds, after its flags → apps/cli/shared/body.ts#body
+    ├── The PR body → the doubts it holds, after its flags → packages/core/src/body.ts#body
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
           each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/shared/AgentCall.tsx#LineCall)
 ```

@@ -54,12 +54,9 @@ export default defineConfig(({ mode }) => ({
     fs: {
       allow: [
         import.meta.dirname,
-        ...[
-          "apps/cli/shared",
-          "packages/core",
-          "packages/look",
-          "node_modules",
-        ].map((p) => join(import.meta.dirname, "../..", p)),
+        ...["packages/core", "packages/look", "node_modules"].map((p) =>
+          join(import.meta.dirname, "../..", p)
+        ),
       ],
     },
   },

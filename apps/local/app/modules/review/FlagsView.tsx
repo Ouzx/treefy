@@ -1,13 +1,8 @@
+import { body as prBody, quiet, unanswered, WORD } from "@treefy/core";
 import type { Flag, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 
-import {
-  body as prBody,
-  quiet,
-  unanswered,
-  WORD,
-} from "../../../../cli/shared/body";
 import { Badge, Empty } from "../../shared/bits";
 import { flagWords, KIND_ORDER, KINDS } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";

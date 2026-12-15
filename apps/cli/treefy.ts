@@ -3,13 +3,16 @@ import { relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import {
+  body,
   catalog,
   doubtsIn,
   idOf,
+  quiet,
   review,
   targetOf,
   titleOf,
   treesIn,
+  unanswered,
 } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
@@ -24,7 +27,6 @@ import {
 } from "@treefy/local/shared/notes";
 
 import pkg from "./package.json";
-import { body, quiet, unanswered } from "./shared/body";
 import { linkedAt, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
 import { cleanOf, removeOf, terminal } from "./verbs/clean";

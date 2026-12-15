@@ -1,13 +1,21 @@
 import { execFileSync } from "node:child_process";
 import { basename, join } from "node:path";
 
-import { idOf, integration, placeText, plural, review } from "@treefy/core";
+import {
+  flows,
+  idOf,
+  integration,
+  placeText,
+  plural,
+  quiet,
+  review,
+  unanswered,
+} from "@treefy/core";
 import type { Tour } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
 
-import { flows, quiet, unanswered } from "../shared/body";
 import { changeAt, git } from "../shared/repo";
 
 /** A branch's open PR, as gh reads it from GitHub: the branch it merges into, and its body; none without gh, GitHub or an open PR. */
