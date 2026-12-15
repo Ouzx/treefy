@@ -16,11 +16,13 @@ import type { Change, Sample, Why } from "./samples.ts";
  * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
  * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks); under the tree, as in the app,
  * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Pick a node and its changes
- * light; pick a change and its nodes do. Laid out by its own width, so it fits a section and the hero's window alike. `still` draws
- * it for looking at: its controls are spans, with no focus, and the hero's script presses them. `sample` is the made-up change it
- * reviews (samples.ts#reviews): the hero's shoebox, the review's orders-api, the three ways' meter-ingest; `bar` the bar above,
- * with Approve. `calls` puts your agent's pre-review beside your checks, its mark on the nodes and changes it called; `keys` lets
- * the demo take the tree motions while it has focus (motions.ts), named by a strip of keys under it, with the marks' legend.
+ * light; pick a change and its nodes do. Pressed by the visitor, it has the app's Picked and All over its changes: Picked, the
+ * default, lists only what the node picked explains, All every change. Laid out by its own width, so it fits a section and the
+ * hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and the hero's script presses them.
+ * `sample` is the made-up change it reviews (samples.ts#reviews): the hero's shoebox, the review's orders-api, the three ways'
+ * meter-ingest; `bar` the bar above, with Approve. `calls` puts your agent's pre-review beside your checks, its mark on the nodes
+ * and changes it called; `keys` lets the demo take the tree motions while it has focus (motions.ts), named by a strip of keys at
+ * its foot, inside its frame, with the marks' legend.
  */
 interface Props {
   still?: boolean;
@@ -257,11 +259,42 @@ const press = (label: string) =>
       )}
     </div>
     <div class="rv-code" data-changes>
+      {!still && (
+        <div
+          class="rv-scope"
+          data-scope
+          data-flow={TEXT.doc({}, options)}
+          data-loose={m.review_loose({}, options)}
+          data-all={m.review_all_title({}, options)}
+        >
+          <b class="rs-title" data-scope-title>
+            {TEXT.doc({}, options)}
+          </b>
+          <div
+            class="seg"
+            role="group"
+            aria-label={m.review_scope_label({}, options)}
+          >
+            <button type="button" aria-pressed="true" data-wide="false">
+              {m.review_picked({}, options)}
+            </button>
+            <button type="button" aria-pressed="false" data-wide="true">
+              {m.review_all({}, options)}
+            </button>
+          </div>
+        </div>
+      )}
+      {!still && (
+        <p class="rv-none" data-none hidden>
+          {m.review_scope_none({}, options)}
+        </p>
+      )}
       {changes.map((change) => (
         <article
           class={`chg open ${change.nodes.length || change.tests ? "todo" : "flagged"}`}
           data-change={change.id}
           data-nodes={change.nodes.join(" ")}
+          hidden={!still && change.nodes.length === 0}
         >
           <div class="ch">
             <Press
@@ -326,75 +359,79 @@ const press = (label: string) =>
       ))}
     </div>
   </div>
-</div>
-{keys && (
-  <div
-    class="rv-keys"
-    role="group"
-    aria-label={m.review_keys_label({}, options)}
-  >
-    <p class="rk-lead">
-      <span class="rk-off">{m.review_keys_off({}, options)}</span>
-      <span class="rk-on">{m.review_keys_on({}, options)}</span>
-    </p>
-    <ul class="rk-list">
-      <li>
-        <span class="kbds">
-          <kbd data-hit="up">W</kbd>
-          <kbd data-hit="down">S</kbd>
-        </span>
-        {m.review_key_move({}, options)}
-      </li>
-      <li>
-        <kbd data-hit="mark">Space</kbd>
-        {m.review_key_mark({}, options)}
-      </li>
-      <li>
-        <span class="kchord rk-two" data-motion="markNode">
-          <kbd data-hit="markNode" data-mac="Return">
-            Enter
-          </kbd>
-          <kbd data-mac="Return">Enter</kbd>
-        </span>
-        {m.review_key_node({}, options)}
-      </li>
-      <li>
-        <span class="kchord rk-two" data-motion="unmarkNode">
-          <kbd data-hit="unmarkNode" data-mac="⌫">
-            Backspace
-          </kbd>
-          <kbd data-mac="⌫">Backspace</kbd>
-        </span>
-        {m.review_key_unmark({}, options)}
-      </li>
-    </ul>
-    {calls && (
-      <p class="rk-legend">
-        <span>
-          <span class="ck done" aria-hidden="true">
-            <Icon name="check" size={11} />
-          </span>
-          {m.review_yours({}, options)}
-        </span>
-        <span class="rk-calls">
-          {m.review_agents({}, options)}
-          {(["✗", "?", "✓"] as const).map((call) => (
-            <span>
-              <CallMark call={call} title={WORDS[call]} decor />
-              {WORDS[call]}
+  {keys && (
+    <div
+      class="rv-keys"
+      role="group"
+      aria-label={m.review_keys_label({}, options)}
+    >
+      <div class="rk-keys">
+        <p class="rk-lead">
+          <span class="rk-off">{m.review_keys_off({}, options)}</span>
+          <span class="rk-on">{m.review_keys_on({}, options)}</span>
+        </p>
+        <ul class="rk-list">
+          <li>
+            <span class="kbds">
+              <kbd data-hit="up">W</kbd>
+              <kbd data-hit="down">S</kbd>
             </span>
-          ))}
-        </span>
-      </p>
-    )}
-    <p
-      class="rk-note"
-      role="status"
-      data-keys-note
-      data-twice={m.review_keys_twice({}, options)}
-    ></p>
-  </div>
-)}
+            {m.review_key_move({}, options)}
+          </li>
+          <li>
+            <kbd data-hit="mark">Space</kbd>
+            {m.review_key_mark({}, options)}
+          </li>
+          <li>
+            <span class="kchord rk-two" data-motion="markNode">
+              <kbd data-hit="markNode" data-mac="Return">
+                Enter
+              </kbd>
+              <kbd data-mac="Return">Enter</kbd>
+            </span>
+            {m.review_key_node({}, options)}
+          </li>
+          <li>
+            <span class="kchord rk-two" data-motion="unmarkNode">
+              <kbd data-hit="unmarkNode" data-mac="⌫">
+                Backspace
+              </kbd>
+              <kbd data-mac="⌫">Backspace</kbd>
+            </span>
+            {m.review_key_unmark({}, options)}
+          </li>
+        </ul>
+      </div>
+      {calls && (
+        <p class="rk-legend">
+          <span>
+            <span class="ck done" aria-hidden="true">
+              <Icon name="check" size={11} />
+            </span>
+            {m.review_yours({}, options)}
+          </span>
+          <span class="rk-calls">
+            <span>{m.review_agents({}, options)}</span>
+            <span class="rk-three">
+              {(["✗", "?", "✓"] as const).map((call) => (
+                <span>
+                  <CallMark call={call} title={WORDS[call]} decor />
+                  {WORDS[call]}
+                </span>
+              ))}
+            </span>
+          </span>
+        </p>
+      )}
+      <p
+        class="rk-note"
+        role="status"
+        data-keys-note
+        data-twice={m.review_keys_twice({}, options)}
+      ></p>
+    </div>
+  )}
+</div>
 
 <style is:global>
   .review-demo {
@@ -487,6 +524,40 @@ const press = (label: string) =>
     gap: 0.75rem;
     min-width: 0;
     padding: 0.75rem;
+  }
+  /* Picked or All, as the app's changes pane has them: whose changes these are, and the switch; a card listed again fades up */
+  .rv-scope {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    min-height: 2.25rem;
+  }
+  .rs-title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: var(--text-md);
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1 1 10rem;
+  }
+  .rv-scope .seg[hidden],
+  .rv-none[hidden],
+  .rv-code .chg[hidden] {
+    display: none;
+  }
+  .rv-none {
+    padding: 0.75rem;
+    border: 1px dashed var(--border-2);
+    border-radius: var(--radius);
+    color: var(--fg-3);
+    font-size: var(--text-md);
+  }
+  .rv-scope ~ .chg,
+  .rv-none {
+    animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
   .chg {
     min-width: 0;
@@ -593,6 +664,13 @@ const press = (label: string) =>
   .cx .answer {
     color: var(--fg-2);
   }
+  /* A node's name longer than a narrow card ends in an ellipsis, never widening the card past its code */
+  .cx .chip.link {
+    display: inline-block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .cbody {
     display: grid;
     grid-template-rows: 1fr;
@@ -601,6 +679,7 @@ const press = (label: string) =>
       opacity var(--duration-fast) var(--ease-smooth-out);
   }
   .cbody > div {
+    min-width: 0;
     min-height: 0;
     overflow: clip;
   }
@@ -648,42 +727,49 @@ const press = (label: string) =>
         color-mix(in srgb, var(--green) 16%, transparent);
     }
   }
+  /* The keys and the legend, each a unit that wraps whole onto a line of its own, left-aligned, at the demo's foot inside its frame;
+     one gap between items everywhere, a smaller one between a mark and its words */
   .rv-keys {
+    --rk-gap: 0.5rem 1.25rem;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem 1.25rem;
-    margin-top: 0.75rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    gap: var(--rk-gap);
+    padding: 0.625rem 1rem;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
     color: var(--fg-2);
     font-size: var(--text-sm);
-    transition:
-      border-color var(--duration-quick) var(--ease-smooth-out),
-      background-color var(--duration-quick) var(--ease-smooth-out);
+    transition: background-color var(--duration-quick) var(--ease-smooth-out);
   }
-  .review-demo:focus-within + .rv-keys {
-    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
-    background: color-mix(in srgb, var(--accent) 5%, transparent);
+  .review-demo:focus-within .rv-keys {
+    background: color-mix(in srgb, var(--accent) 5%, var(--surface));
   }
   .rk-on,
-  .review-demo:focus-within + .rv-keys .rk-off {
+  .review-demo:focus-within .rk-off {
     display: none;
   }
-  .review-demo:focus-within + .rv-keys .rk-on {
+  .review-demo:focus-within .rk-on {
     display: inline;
     animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
-  .rk-list {
+  .rk-keys,
+  .rk-list,
+  .rk-legend,
+  .rk-calls,
+  .rk-three {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.375rem 1rem;
+    align-items: center;
+    gap: var(--rk-gap);
+    min-width: 0;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .rk-list li {
+  .rk-list li,
+  .rk-legend > span:first-child,
+  .rk-three > span {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
@@ -693,7 +779,7 @@ const press = (label: string) =>
       transform var(--duration-fast) var(--ease-spring),
       border-color var(--duration-quick) var(--ease-smooth-out);
   }
-  .review-demo:focus-within + .rv-keys kbd {
+  .review-demo:focus-within .rv-keys kbd {
     border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
   }
   /* A key pressed dips as a key does; the second of a pair waits lit for 400 ms, and the pair flashes when it counts */
@@ -729,29 +815,8 @@ const press = (label: string) =>
       color: var(--green);
     }
   }
-  .rk-legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.375rem 1rem;
-    margin-left: auto;
-  }
-  .rk-legend > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
   .rk-legend .ck {
     pointer-events: none;
-  }
-  .rk-calls,
-  .rk-calls > span {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.375rem 0.75rem;
-  }
-  .rk-calls > span {
-    gap: 0.5rem;
   }
   .rk-note {
     flex-basis: 100%;
@@ -783,18 +848,13 @@ const press = (label: string) =>
   import { bindReview } from "@/modules/landing/review.ts";
 
   // Each one the visitor presses; the hero's (still) its own script plays. One with keys takes them while it has focus, its strip
-  // of keys the next thing after it
+  // of keys at its foot
   for (const demo of document.querySelectorAll<HTMLElement>(
     "[data-review]:not([data-still])"
   )) {
     const checks = bindReview(demo);
     if (demo.dataset.keys !== undefined) {
-      const strip = demo.nextElementSibling;
-      bindMotions(
-        demo,
-        strip?.matches(".rv-keys") ? (strip as HTMLElement) : null,
-        checks
-      );
+      bindMotions(demo, demo.querySelector<HTMLElement>(".rv-keys"), checks);
     }
   }
 </script>

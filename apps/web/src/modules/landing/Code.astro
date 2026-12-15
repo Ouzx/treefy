@@ -7,7 +7,8 @@ import type { CodeLine } from "./samples.ts";
 /**
  * Lines of code as the app's code pane draws them (.lines, .cl): the number, the diff mark, the code in GitHub's colors, added
  * lines green and removed ones red, in the language its file's extension names. `two` shows the old and new numbers side by side,
- * as a change does.
+ * as a change does. A long line wraps, as the app's Wrap setting has it, never scrolling sideways: it hangs under its own indent,
+ * so it reads as one line, its number and mark on its first row, its colour its whole height.
  */
 interface Props {
   lines: CodeLine[];
@@ -21,9 +22,12 @@ interface Props {
 const { lines, path, two = false, lit } = Astro.props;
 const { locale } = Astro.locals;
 const SIGNS = { "+": "+", "-": "−" } as const;
+// A line's indent, apart from its code, so its wrapped rows hang under the code rather than at the margin
+const indentOf = (text: string) =>
+  text.slice(0, text.length - text.trimStart().length);
 ---
 
-<div class={`lines ${two ? "two" : ""}`}>
+<div class={`lines wrap ${two ? "two" : ""}`}>
   {lines.map((line) =>
     line.more ? (
       <div class="cmore">
@@ -48,9 +52,16 @@ const SIGNS = { "+": "+", "-": "−" } as const;
           {line.mark ? SIGNS[line.mark] : ""}
         </span>
         <span class="src">
-          {highlight(line.text, path).map((token) =>
-            token.cls ? <span class={token.cls}>{token.text}</span> : token.text
-          )}
+          <span class="ind">{indentOf(line.text)}</span>
+          <span class="code">
+            {highlight(line.text.trimStart(), path).map((token) =>
+              token.cls ? (
+                <span class={token.cls}>{token.text}</span>
+              ) : (
+                token.text
+              )
+            )}
+          </span>
         </span>
       </div>
     )
@@ -58,6 +69,36 @@ const SIGNS = { "+": "+", "-": "−" } as const;
 </div>
 
 <style is:global>
+  /* Wrapped, not scrolled: one column as wide as the card, a wrapped row hanging 2ch in from its line's own indent */
+  .lines.wrap {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lines.wrap .cl {
+    min-width: 0;
+  }
+  .lines.wrap .src {
+    display: flex;
+    min-width: 0;
+  }
+  .lines.wrap .ind {
+    flex: none;
+  }
+  .lines.wrap .code {
+    min-width: 0;
+    padding-left: 2ch;
+    text-indent: -2ch;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* A phone keeps the shared sheet's narrower gutters */
+  @media (min-width: 600px) {
+    .lines.wrap .cl {
+      grid-template-columns: 2.5rem 1.375rem minmax(0, 1fr);
+    }
+    .lines.wrap.two .cl {
+      grid-template-columns: 2.25rem 2.25rem 1.375rem minmax(0, 1fr);
+    }
+  }
   .cmore {
     display: flex;
     align-items: center;

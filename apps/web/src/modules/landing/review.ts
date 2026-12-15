@@ -1,9 +1,12 @@
+import { pick as slideTo } from "@/shared/lib/seg.ts";
+
 /**
  * Checks, as the app keeps them (ReviewView.astro): a change is reviewed or not; a node is done once every change it explains is, a
  * pie while some are, and its check marks them all reviewed, or, once they all are, none. The code no node explains is a row of
  * its own (`loose`), checked the same way. A reviewed change folds to its header. Every change reviewed opens Approve. A node picked
- * lights its changes; a change pressed, anywhere but its check, lights the nodes that explain it (or the code no node explains). The
- * section's demo is pressed by the visitor, the hero's by its drawn cursor (stage.ts), both through these same handlers.
+ * lights its changes; where the view has the app's Picked and All, Picked lists only them (`listed`). A change pressed, anywhere but
+ * its check, lights the nodes that explain it (or the code no node explains). The section's demos are pressed by the visitor, the
+ * hero's by its drawn cursor (stage.ts), all through these same handlers.
  */
 type State = "todo" | "part" | "done";
 
@@ -30,6 +33,25 @@ const setCheck = (check: HTMLElement | null, state: State, share = 0) => {
   check.setAttribute("aria-pressed", PRESSED[state]);
 };
 const isDone = (change: HTMLElement) => change.classList.contains("done");
+
+/**
+ * Whether a change, by the nodes that explain it, is listed for what's picked, as the app's Review lists it: with All, every change;
+ * the code no node explains, its own, All or not; none picked or the flow's root, every change the flow explains; a node, its own.
+ */
+export const listed = (
+  nodes: ReadonlySet<string>,
+  id: string,
+  root: string,
+  wide: boolean
+) => {
+  if (id === "loose") {
+    return nodes.size === 0;
+  }
+  if (wide) {
+    return true;
+  }
+  return id === "" || id === root ? nodes.size > 0 : nodes.has(id);
+};
 /** A change reviewed, or not: its check, its color, and whether it folds to its header. */
 const mark = (change: HTMLElement, done: boolean) => {
   change.classList.toggle("done", done);
@@ -100,22 +122,62 @@ export const bindReview = (
     }
   };
 
+  // Picked or All, where the view has them: what's picked, and the cards it lists, under a title saying whose they are
+  const scope = demo.querySelector<HTMLElement>("[data-scope]");
+  const seg = scope?.querySelector<HTMLElement>(".seg");
+  const title = scope?.querySelector<HTMLElement>("[data-scope-title]");
+  const none = demo.querySelector<HTMLElement>("[data-none]");
+  const root = rows[0]?.dataset.node ?? "";
+  let picked = "";
+  let wide = false;
+
+  /** The cards for what's picked, Picked or All, and the title over them. */
+  const list = () => {
+    if (!scope) {
+      return;
+    }
+    let shown = 0;
+    for (const change of changes) {
+      change.hidden = !listed(nodesOf(change), picked, root, wide);
+      shown += change.hidden ? 0 : 1;
+    }
+    if (none) {
+      none.hidden = shown > 0;
+    }
+    if (seg) {
+      seg.hidden = picked === "loose";
+    }
+    const row = rows.find((each) => each.dataset.node === picked);
+    if (title) {
+      title.textContent =
+        (picked === "loose" && scope.dataset.loose) ||
+        (wide && scope.dataset.all) ||
+        (picked && picked !== root && row?.querySelector(".nm")?.textContent) ||
+        (scope.dataset.flow ?? "");
+    }
+  };
+
   const pick = (id: string) => {
+    picked = id;
     for (const row of rows) {
       const on = row.dataset.node === id;
       row.classList.toggle("sel", on);
       row.classList.remove("linked");
       row.setAttribute("aria-selected", String(on));
     }
-    const picked = new Set(id ? changesOf(id) : []);
+    // Its changes lit, unless they are all the view lists
+    const lit = new Set(id && (wide || !scope) ? changesOf(id) : []);
     for (const change of changes) {
-      change.classList.toggle("sel", picked.has(change));
+      change.classList.toggle("sel", lit.has(change));
     }
+    list();
   };
 
-  /** A change pressed: it alone picked, and the rows of the nodes that explain it lit. */
+  /** A change pressed: it alone lit, and the rows of the nodes that explain it; what's picked, and so the cards listed, stay. */
   const light = (change: HTMLElement) => {
-    pick("");
+    for (const each of changes) {
+      each.classList.remove("sel");
+    }
     const ids = nodesOf(change);
     for (const row of rows) {
       const id = row.dataset.node ?? "";
@@ -180,6 +242,20 @@ export const bindReview = (
       pick(row.dataset.node ?? "");
     }
   });
+  seg?.addEventListener("click", (event) => {
+    const button = (event.target as Element).closest<HTMLElement>(
+      "[data-wide]"
+    );
+    if (button) {
+      wide = button.dataset.wide === "true";
+      slideTo(seg, button);
+      pick(picked);
+    }
+  });
+  const shown = seg?.querySelector<HTMLElement>("[aria-pressed='true']");
+  if (seg && shown) {
+    slideTo(seg, shown);
+  }
   approve?.addEventListener("click", () => {
     if (approve.hasAttribute("disabled")) {
       return;

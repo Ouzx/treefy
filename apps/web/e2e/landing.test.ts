@@ -197,7 +197,8 @@ test("a change pressed in the review lights the nodes that explain it", async ({
   await expect(review.locator('[data-change="events"]')).toHaveClass(
     /\bsel\b/u
   );
-  // Code no node explains lights its own row
+  // Code no node explains lights its own row, listed with All
+  await review.getByRole("button", { exact: true, name: "All" }).click();
   await review.locator('[data-change="debug"] .cl').first().click();
   await expect(review.locator(".grp.linked")).toHaveAttribute(
     "data-node",
@@ -210,7 +211,11 @@ test("the review marks your agent's calls beside your checks, and takes the tree
 }) => {
   await page.goto("/#review");
   const review = page.locator("#review [data-review]");
-  // Your agent's marks, all three calls, beside your round checks
+  // Never page-wide: before the demo has focus, S picks nothing in it
+  await page.keyboard.press("s");
+  await expect(review.locator(".grp.sel")).toHaveCount(0);
+  // Your agent's marks, all three calls, beside your round checks, every change listed
+  await review.getByRole("button", { exact: true, name: "All" }).click();
   await expect(
     review.getByRole("img", { name: /Your agent's call: wrong/u })
   ).toHaveCount(3);
@@ -220,9 +225,6 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   await expect(
     review.getByRole("img", { name: /Your agent's call: fine to skim/u })
   ).toHaveCount(2);
-  // Never page-wide: before the demo has focus, S picks nothing in it
-  await page.keyboard.press("s");
-  await expect(review.locator(".grp.sel")).toHaveCount(0);
   // Clicked into: S moves the pick down the tree, Space marks what's picked
   await review.locator(".rv-code .cx").first().click();
   for (const key of ["s", "s", "s", "s"]) {
@@ -246,6 +248,167 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   await page.keyboard.press("Backspace");
   await page.keyboard.press("Backspace");
   await expect(review.locator("[data-done]")).toHaveText("0");
+});
+
+test("picking a node lists only its changes, as the app's Picked does, and All lists them all", async ({
+  page,
+}) => {
+  await page.goto("/#review");
+  const review = page.locator("#review [data-review]");
+  const listed = () =>
+    review
+      .locator("[data-change]:visible")
+      .evaluateAll((cards) => cards.map((card) => card.dataset.change));
+  const title = review.locator("[data-scope-title]");
+  const node = (id: string) => review.locator(`.grp[data-node="${id}"] .nm`);
+  // None picked: every change the flow explains, as with its root
+  expect(await listed()).toEqual(["apply", "events"]);
+  await expect(title).toHaveText("Payment webhooks");
+  await node("4").click();
+  expect(await listed()).toEqual(["events"]);
+  await expect(title).toHaveText("its id seen before");
+  // A node whose code didn't change lists nothing, and says so
+  await node("1").click();
+  expect(await listed()).toEqual([]);
+  await expect(
+    review.getByText("Nothing this node explains changed.")
+  ).toBeVisible();
+  // The code no node explains, its own; Picked and All don't apply to it, as in the app
+  await review.locator('.grp[data-node="loose"]').click();
+  expect(await listed()).toEqual(["test", "debug"]);
+  await expect(
+    review.getByRole("button", { exact: true, name: "All" })
+  ).toBeHidden();
+  await node("0").click();
+  expect(await listed()).toEqual(["apply", "events"]);
+  // All: every change whatever is picked, the node's own lit; Picked again, its own alone
+  await review.getByRole("button", { exact: true, name: "All" }).click();
+  await node("4").click();
+  expect(await listed()).toEqual(["apply", "events", "test", "debug"]);
+  await expect(title).toHaveText("All changes");
+  await expect(review.locator('[data-change="events"]')).toHaveClass(
+    /\bsel\b/u
+  );
+  await review.getByRole("button", { exact: true, name: "Picked" }).click();
+  expect(await listed()).toEqual(["events"]);
+  // The keys move the pick, and the list with it
+  await review.locator('[data-change="events"] .cx').click();
+  await page.keyboard.press("s");
+  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "5");
+  expect(await listed()).toEqual(["events"]);
+  await page.keyboard.press("s");
+  expect(await listed()).toEqual([]);
+});
+
+test("a long line of code wraps inside its card, hanging under its own indent, with no sideways scroll", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  // The A to Z and tour views lay their code out too, each shown in turn
+  const box = page.locator("[data-grouped]");
+  for (const mode of ["A to Z", "The agent's tour", "By flow"]) {
+    // oxlint-disable-next-line no-await-in-loop -- one view after another, as the visitor opens them.
+    await box.getByRole("button", { name: mode }).click();
+    if (mode === "A to Z") {
+      // oxlint-disable-next-line no-await-in-loop -- the file with the longest lines opened, before the next view.
+      await box.locator('.gp-part[data-part="limit"] summary').click();
+    }
+    // oxlint-disable-next-line no-await-in-loop -- each view measured while it shows.
+    const over = await page.locator(".lines:visible").evaluateAll((all) =>
+      all.flatMap((lines) => {
+        const card = lines.closest(".chg, .gp-d, .fd-code, .pane");
+        const edge = card?.getBoundingClientRect().right ?? 0;
+        return lines.scrollWidth > lines.clientWidth + 1 ||
+          lines.getBoundingClientRect().right > edge + 1
+          ? [lines.closest("[id]")?.id ?? "?"]
+          : [];
+      })
+    );
+    expect(over, mode).toEqual([]);
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth
+    )
+  ).toBe(true);
+  // The review's longest line wraps: its number and mark on its first row, its colour its whole height, its rest hanging
+  const line = page
+    .locator('#review [data-change="events"] .cl')
+    .filter({ hasText: "ExecContext" });
+  const rows = await line.evaluate((cl) => {
+    // One row of code: the card's first line, too short to wrap
+    const one = cl.parentElement?.querySelector(".cl")?.getBoundingClientRect();
+    const code = cl.querySelector(".code");
+    const range = document.createRange();
+    range.selectNodeContents(code ?? cl);
+    const rects = [...range.getClientRects()];
+    const [first] = rects;
+    const later = rects.filter((rect) => rect.top > (first?.top ?? 0) + 2);
+    const number = cl.querySelectorAll(".ln")[1]?.getBoundingClientRect();
+    return {
+      first: first?.left ?? 0,
+      gutter: number?.height ?? 0,
+      hang: Math.min(...later.map((rect) => rect.left)),
+      height: cl.getBoundingClientRect().height,
+      line: one?.height ?? 0,
+      numberTop: number?.top ?? 0,
+      top: cl.getBoundingClientRect().top,
+    };
+  });
+  expect(rows.height).toBeGreaterThan(rows.line * 1.5);
+  expect(rows.gutter).toBeCloseTo(rows.height, 0);
+  expect(rows.numberTop).toBeCloseTo(rows.top, 0);
+  expect(rows.hang).toBeGreaterThan(rows.first);
+});
+
+test("the keys and the legend sit inside the review's frame, each wrapping whole, left-aligned", async ({
+  page,
+}) => {
+  await page.goto("/#review");
+  const review = page.locator("#review [data-review]");
+  // Focused, as the visitor sees it walking the tree: the ring around the demo is the bar's frame too
+  await review.locator(".rv-code .cx").first().click();
+  await page.keyboard.press("s");
+  const bar = review.locator(".rv-keys");
+  await expect(bar).toBeVisible();
+  const at = await bar.evaluate((strip) => {
+    const demo = strip.closest("[data-review]")?.getBoundingClientRect();
+    const keys = strip.querySelector(".rk-keys")?.getBoundingClientRect();
+    const legend = strip.querySelector(".rk-legend")?.getBoundingClientRect();
+    const calls = [...strip.querySelectorAll(".rk-three > span")].map((call) =>
+      Math.round(call.getBoundingClientRect().top)
+    );
+    const own = strip.getBoundingClientRect();
+    const items = [...strip.querySelectorAll(".rk-keys, .rk-legend")].flatMap(
+      (group) =>
+        [
+          ...group.querySelectorAll("li, .rk-legend > span, .rk-three > span"),
+        ].map((item) => item.getBoundingClientRect())
+    );
+    return {
+      bottom: own.bottom - (demo?.bottom ?? 0),
+      calls: new Set(calls).size,
+      inside: items.every(
+        (item) => item.left >= own.left && item.right <= own.right + 0.5
+      ),
+      left: own.left - (demo?.left ?? 0),
+      legendBelow: (legend?.top ?? 0) >= (keys?.bottom ?? 0),
+      legendLeft: (legend?.left ?? 0) - (keys?.left ?? 0),
+      right: (demo?.right ?? 0) - own.right,
+      scroll: strip.scrollWidth - strip.clientWidth,
+    };
+  });
+  // Inside the frame's border, edge to edge, at its foot
+  for (const gap of [at.left, at.right, -at.bottom]) {
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThanOrEqual(1.5);
+  }
+  expect(at.scroll).toBeLessThanOrEqual(0);
+  expect(at.inside).toBe(true);
+  // The legend, wrapped whole under the keys, starts where they start; its three calls on one line
+  expect(at.legendBelow ? at.legendLeft : 0).toBeCloseTo(0, 0);
+  expect(at.calls).toBe(1);
 });
 
 /** A computed color as red, green and blue from 0 to 255: `rgb(…)`, `color(srgb …)` or `#rrggbb`. */

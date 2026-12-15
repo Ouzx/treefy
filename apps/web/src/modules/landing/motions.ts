@@ -3,7 +3,7 @@
  * (ReviewView.astro, `keys`): W and S move the pick along the tree's rows, Space marks what's picked reviewed and never unmarks,
  * Enter twice within 400 ms marks the whole node, the node and every row under it, and Backspace twice unmarks it. Only while the
  * demo has focus, a click into it or a Tab to it: the listener is the demo's, never the page's. A button keeps its own Space and
- * Enter. The strip under the demo names the keys as caps, each pressed as its key is.
+ * Enter. The strip at the demo's foot names the keys as caps, each pressed as its key is.
  */
 export const KEYS = {
   down: "s",
