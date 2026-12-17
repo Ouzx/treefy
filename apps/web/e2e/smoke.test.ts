@@ -183,6 +183,8 @@ test("checking every change opens Approve", async ({ page }) => {
   const review = page.locator("#review");
   const approve = review.getByRole("button", { name: "Approve" });
   await expect(approve).toBeDisabled();
+  // Every change listed: Picked, the default, hides the code no node explains
+  await review.getByRole("button", { exact: true, name: "All" }).click();
   for (const check of await review
     .getByRole("button", { name: /^Mark the change to/u })
     .all()) {
