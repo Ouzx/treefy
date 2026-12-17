@@ -15,5 +15,11 @@ export default defineConfig({
   updateSnapshots: "missing",
   timeout: 60_000,
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },
-  use: { ...devices["Desktop Chrome"], deviceScaleFactor: 1 },
+  // Playwright 1.66 hands the device's 1920px screen to the page, which the app's Auto size reads as a big screen
+  // (zoom 1.1); without it the screen follows each test's viewport, as before
+  use: {
+    ...devices["Desktop Chrome"],
+    deviceScaleFactor: 1,
+    screen: undefined,
+  },
 });
