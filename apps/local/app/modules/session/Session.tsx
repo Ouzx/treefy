@@ -462,7 +462,6 @@ function Dock() {
       <header class="dockh">
         <Message size={15} />
         {naming ? (
-          // oxlint-disable-next-line react-doctor/no-enter-submit-without-ime-composition-guard -- known gap: Enter during IME composition renames
           <input
             ref={nameBox}
             class="input dname"
@@ -472,7 +471,8 @@ function Dock() {
             aria-label="The session's name: Enter keeps it, Esc leaves it"
             onInput={(e) => setNameText(e.currentTarget.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
+              // An IME's Enter takes its word, not the name
+              if (e.key === "Enter" && !e.isComposing) {
                 e.preventDefault();
                 void keepName();
               }

@@ -565,7 +565,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     force: a simulation that settles, then stops; a crowd still tangled pushed apart (apps/local/app/shared/graph.ts#step, apps/local/app/shared/graph.ts#simulate)
 │   │     metro: columns in time, each line on the free row nearest its trunk, below or above it, a row taken again once its line ends (apps/local/app/shared/graph.ts#metro)
 │   │     nodes glide between shapes and follow the pointer; one dropped stays, in every shape; in metro, what meets it follows it (apps/local/app/shared/graph.ts#track)
-│   │     a drag pans or moves a node, and never picks the names it passes as text (apps/local/app/styles.css)
+│   │     a drag pans or moves a node, and never picks the names it passes as text; a pointer the browser cancels ends the pan where it is (apps/local/app/styles.css)
 │   │     the view fits the whole graph as it opens and as the data changes; it glides to a pick only as you make one, and to the wheel
 │   │     a press on the background, esc or the picked card's close lets the pick go; its controls stay in the window at any size
 │   │     W and S walk the list beside it, the map gliding to each, A and D out and in; the arrows move around, as a camera pans, Q and E change the shape, = and - zoom, Space fits it all
@@ -597,7 +597,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn only near the view, as a change's are (apps/local/app/store.ts#readFile, apps/local/app/shared/VList.tsx#VList)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)
-│   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope
+│   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope, by a press, Enter or Space
 │   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (apps/local/app/shared/FileSide.tsx#Outline)
 │   │     the outline and history's inner edge a line to drag, a double click putting it back, its width kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     B: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/modules/files/Files.tsx#blameOn)

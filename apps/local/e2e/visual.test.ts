@@ -2044,3 +2044,104 @@ test.describe("color themes, each a palette in light and dark (round 14)", () =>
     });
   });
 });
+
+test.describe("keys and a pointer react-doctor asked for", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a scope held at the code's top goes back to its line on Space, as on Enter", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `#files?entry=commit%3A${process.env.TREEFY_E2E_SHELVES}&file=src%2Fshelves.ts&side=head`
+    );
+    const body = page.locator(".vbody");
+    await page.locator('.vbody .fl[data-line="1"]').waitFor();
+    // Inside the first shelf's put, its class and its method held at the top
+    await body.evaluate((el) => {
+      const row = el.querySelector(".fl")!.getBoundingClientRect().height;
+      el.scrollTop = 10 * row;
+    });
+    const held = page.locator(".ss-l").first();
+    await expect(held).toBeVisible();
+    const line = Number(await held.locator(".ln").textContent());
+    await held.focus();
+    await page.keyboard.press("Space");
+    await expect(page.locator(".ss-l")).toHaveCount(0);
+    const top = await body.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return Number(
+        document
+          .elementFromPoint(b.left + 100, b.top + 4)
+          ?.closest<HTMLElement>(".fl")?.dataset.line
+      );
+    });
+    expect(top).toBe(line);
+  });
+
+  test("the PR atlas stops panning once the browser cancels the pointer", async ({
+    page,
+  }) => {
+    await open(page, "#prs");
+    const stage = page.locator(".atlas-stage");
+    const cam = () =>
+      page.locator(".atlas-stage svg > g").first().getAttribute("transform");
+    // A spot of bare background, which pans: no node, control or panel under it
+    const [x, y] = await stage.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      for (let y = b.bottom - 200; y > b.top; y -= 20) {
+        for (let x = b.left + 200; x < b.right - 200; x += 20) {
+          const at = document.elementFromPoint(x, y);
+          if (
+            el.contains(at) &&
+            !at!.closest(".a-doc, .atlas-float, .atlas-tools, button, input")
+          ) {
+            return [x, y];
+          }
+        }
+      }
+      return [0, 0];
+    });
+    const start = await cam();
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 40, y - 40, { steps: 4 });
+    const panned = await cam();
+    expect(panned).not.toBe(start);
+    await stage.dispatchEvent("pointercancel", {
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    });
+    await page.mouse.move(x + 160, y - 160, { steps: 4 });
+    expect(await cam()).toBe(panned);
+    await page.mouse.up();
+  });
+
+  test("Enter while an IME composes leaves the session's name being typed", async ({
+    page,
+  }) => {
+    await open(page, views.review);
+    await page.locator(".dockfab").click();
+    await page.locator(".dockt").dblclick();
+    const name = page.locator(".dname");
+    await name.fill("お茶");
+    await name.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(name).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
+  test("Enter while an IME composes leaves the box open, its pick not taken", async ({
+    page,
+  }) => {
+    await open(page, views.review);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("Flags");
+    await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^Flags/);
+    await page
+      .locator(".palette input")
+      .dispatchEvent("keydown", { key: "Enter", isComposing: true });
+    await expect(page.locator(".palette")).toBeVisible();
+    await expect(page.locator(".flags")).toHaveCount(0);
+  });
+});

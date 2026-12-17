@@ -768,7 +768,11 @@ export function Palette() {
     }
   }, [scope]);
 
+  // While an IME composes, its keys are its own: Enter takes its word, the arrows walk its candidates
   const keys = (e: KeyboardEvent) => {
+    if (e.isComposing) {
+      return;
+    }
     if (e.key === "ArrowDown") {
       (e.preventDefault(), setAt(Math.min(at + 1, shown.length - 1)));
     } else if (e.key === "ArrowUp") {
@@ -804,7 +808,6 @@ export function Palette() {
       <div ref={box} class="palette" role="dialog" aria-label="Command menu">
         <div class="pin">
           <Search size={18} />
-          {/* oxlint-disable-next-line react-doctor/no-enter-submit-without-ime-composition-guard -- known gap: Enter during IME composition picks */}
           <input
             ref={input}
             value={q}

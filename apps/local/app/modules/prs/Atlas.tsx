@@ -579,7 +579,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             (e.clientY - b.top) / z
           );
         }}
-        // oxlint-disable-next-line react-doctor/pointer-capture-needs-cancel-handler -- known gap: a cancelled pointer keeps panning until the next up
         onPointerDown={(e) => {
           // A press on a node or a control is theirs: only the background pans
           if (
@@ -623,6 +622,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           if (pan.current && !pan.current.moved) {
             connecting ? setConnecting(undefined) : drop();
           }
+          pan.current = null;
+          e.currentTarget.classList.remove("dragging");
+        }}
+        // A pointer the browser takes back (a touch turned into a scroll, a lost window) ends the pan where it is, picking nothing
+        onPointerCancel={(e) => {
           pan.current = null;
           e.currentTarget.classList.remove("dragging");
         }}

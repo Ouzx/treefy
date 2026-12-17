@@ -669,12 +669,15 @@ export function Viewer({
                         <div
                           key={`${s.path}:${s.line}`}
                           class="ss-l"
-                          // oxlint-disable-next-line react-doctor/role-button-requires-complete-keyboard-activation -- known gap: Enter only, Space to come
                           role="button"
                           tabIndex={0}
                           title={`Back to ${s.path}`}
                           onClick={() => toLine(s.line)}
-                          onKeyDown={(e) => e.key === "Enter" && toLine(s.line)}
+                          // Enter or Space, as a button's; Space's own page down kept from the code
+                          onKeyDown={(e) =>
+                            (e.key === "Enter" || e.key === " ") &&
+                            (e.preventDefault(), toLine(s.line))
+                          }
                         >
                           <span class="ln">{s.line}</span>
                           <span class="cov" />
