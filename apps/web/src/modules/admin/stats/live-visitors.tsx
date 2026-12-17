@@ -12,6 +12,7 @@ export const LiveVisitors = () => {
   useEffect(() => {
     const source = new EventSource("/api/live/feed");
     source.addEventListener("presence", (event) => {
+      // oxlint-disable-next-line react-doctor/no-unsafe-json-parse -- the API's own presence events.
       const { visitors } = JSON.parse(event.data) as { visitors: number };
       setCount(visitors);
     });

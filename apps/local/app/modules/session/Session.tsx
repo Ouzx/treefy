@@ -462,6 +462,7 @@ function Dock() {
       <header class="dockh">
         <Message size={15} />
         {naming ? (
+          // oxlint-disable-next-line react-doctor/no-enter-submit-without-ime-composition-guard -- known gap: Enter during IME composition renames
           <input
             ref={nameBox}
             class="input dname"

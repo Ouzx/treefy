@@ -804,6 +804,7 @@ export function Palette() {
       <div ref={box} class="palette" role="dialog" aria-label="Command menu">
         <div class="pin">
           <Search size={18} />
+          {/* oxlint-disable-next-line react-doctor/no-enter-submit-without-ime-composition-guard -- known gap: Enter during IME composition picks */}
           <input
             ref={input}
             value={q}

@@ -669,6 +669,7 @@ export function Viewer({
                         <div
                           key={`${s.path}:${s.line}`}
                           class="ss-l"
+                          // oxlint-disable-next-line react-doctor/role-button-requires-complete-keyboard-activation -- known gap: Enter only, Space to come
                           role="button"
                           tabIndex={0}
                           title={`Back to ${s.path}`}

@@ -182,6 +182,27 @@ const treefyRules = [
     },
   },
   {
+    // Rules new with Ultracite 8 and react-doctor 0.9.23, read against treefy's code and kept off rather than the working, tested code rewritten:
+    // the promises are handled by a rejection callback, a .catch or on purpose left to run; the refs are Preact's own handler tables set in
+    // render and read in events; the Maps and lists are read where a key or match is known to be there; the JSON read is the app's own; the
+    // swaps and drags are written as they read; the app has no server rendering, so its window and navigator are always there.
+    files: treefy,
+    rules: {
+      "promise/always-return": "off",
+      "promise/catch-or-return": "off",
+      "react-doctor/no-boolean-toggle-without-functional-update": "off",
+      "react-doctor/no-floating-then-in-jsx-handler": "off",
+      "react-doctor/no-non-null-assertion-on-maybe-undefined-result": "off",
+      "react-doctor/no-ref-current-in-render": "off",
+      "react-doctor/no-set-state-after-await-in-effect": "off",
+      "react-doctor/no-side-effect-in-state-updater-function": "off",
+      "react-doctor/no-unguarded-browser-global-at-module-scope": "off",
+      "react-doctor/no-unguarded-browser-global-in-render-or-hook-init": "off",
+      "react-doctor/no-unsafe-json-parse": "off",
+      "unicorn/no-unreadable-array-destructuring": "off",
+    },
+  },
+  {
     // treefy's tests as written: `test` at the top, many expects to a case, expects in branches and loops, a message after
     // the value; toEqual, toBe(true) and expect(await …) kept, as toStrictEqual, toBeTruthy and .resolves test something else.
     // The mod's tests are claude plugin test's, with a test and an expect of their own.

@@ -26,12 +26,12 @@ export const slugify = (input: string): string =>
   input
     .toLocaleLowerCase("tr")
     .normalize("NFKD")
-    .replace(COMBINING_MARKS, "")
+    .replaceAll(COMBINING_MARKS, "")
     .replaceAll(
       /\P{ASCII}/gu,
       (character) => TRANSLITERATIONS[character] ?? "-"
     )
-    .replace(NON_ALPHANUMERIC, "-")
-    .replace(EDGE_DASHES, "")
+    .replaceAll(NON_ALPHANUMERIC, "-")
+    .replaceAll(EDGE_DASHES, "")
     .slice(0, SLUG_MAX_LENGTH)
-    .replace(EDGE_DASHES, "");
+    .replaceAll(EDGE_DASHES, "");

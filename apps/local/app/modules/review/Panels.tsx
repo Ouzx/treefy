@@ -524,9 +524,11 @@ export function Panels({
     // The arrows, the changes whichever side the keys are on
     here.right = () => chgRef.current;
     return () =>
-      void ((here.note = undefined),
-      (here.pane = undefined),
-      (here.right = undefined));
+      void (
+        (here.note = undefined),
+        (here.pane = undefined),
+        (here.right = undefined)
+      );
   });
   // The card heading the changes' pane, under its held header: the change the keys start from when none is picked
   const inView = () => {

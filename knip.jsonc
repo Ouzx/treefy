@@ -44,5 +44,9 @@
     "packages/auth": {
       "entry": ["auth.cli.ts"],
     },
+    // Paraglide reads its config by convention, never through an import (Orkide ADR-022).
+    "packages/i18n": {
+      "entry": ["project.inlang/paraglide.config.ts"],
+    },
   },
 }

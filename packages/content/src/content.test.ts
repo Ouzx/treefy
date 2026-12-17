@@ -352,7 +352,7 @@ describe(hasMergedCells, () => {
 describe(fromMarkdown, () => {
   it("reads a video image as an embed and plain Markdown as blocks", () => {
     const document = fromMarkdown(
-      "# Title\n\n![Demo](https://vimeo.com/76979871)\n\n![Shot](/api/media/a.png)"
+      "## Title\n\n![Demo](https://vimeo.com/76979871)\n\n![Shot](/api/media/a.png)"
     );
 
     expect(document.content.map((node) => node.type)).toStrictEqual([

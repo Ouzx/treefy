@@ -292,9 +292,11 @@ function Cards({
     here.pane = () => pane.current;
     here.right = () => pane.current;
     return () =>
-      void ((here.note = undefined),
-      (here.pane = undefined),
-      (here.right = undefined));
+      void (
+        (here.note = undefined),
+        (here.pane = undefined),
+        (here.right = undefined)
+      );
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
   // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks

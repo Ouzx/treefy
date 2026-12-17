@@ -774,6 +774,7 @@ test.describe("side panels resize as Review's tree does: dragged, put back by a 
 
 test.describe("Review's header: the change and its progress, the rest a setting, keys or the box (round 11)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
   const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
 
   test("its title, its facts and its progress ring; no verdict, tabs, rounds, GitHub link or read-first row", async ({
@@ -874,6 +875,7 @@ test.describe("a selection's other matches on a long card's minimap (round 11)",
 
 test.describe("Review's PR view: the PR's own description, then treefy's part (round 12)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
+
   const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
 
   test("Q and E and the box reach it; a branch with no PR says so, and still shows its flows, flags and files, each file opening in Diff", async ({
@@ -1392,7 +1394,9 @@ test.describe("zen mode and auto zen (round 13)", () => {
   for (const width of [390, 1440]) {
     test.describe(`${width}px`, () => {
       const height = width < 900 ? 844 : 900;
+
       test.use({ viewport: { width, height } });
+
       const hidden = (page: Page) =>
         page.evaluate(
           () =>

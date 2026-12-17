@@ -268,9 +268,11 @@ function Walk({
     // The arrows, the step's cards whichever side the keys are on
     here.right = () => document.querySelector(".wmain");
     return () =>
-      void ((here.note = undefined),
-      (here.pane = undefined),
-      (here.right = undefined));
+      void (
+        (here.note = undefined),
+        (here.pane = undefined),
+        (here.right = undefined)
+      );
   });
   useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
   // A rewritten change opens old beside new where the step's pane is wide enough

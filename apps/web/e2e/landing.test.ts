@@ -518,6 +518,7 @@ test("the page's rail checks a part as you pass it, and the visitor's press chec
     (page.viewportSize()?.width ?? 0) < 768,
     "the rail shows from 768 px"
   );
+
   // Opened at a part: the parts above it start unchecked
   await page.goto("/#claude");
   const dot = (id: string) => page.locator(`#${id} .sec-head .node .tm`);

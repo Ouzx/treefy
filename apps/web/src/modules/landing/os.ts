@@ -15,6 +15,7 @@ const systemOf = (agent: string) =>
  * the panels each shows (data-for: the systems a panel serves, one or more). The visitor's OS is picked first, on their side only:
  * the page itself is the same for everyone.
  */
+// oxlint-disable-next-line react-doctor/no-unguarded-browser-global-at-module-scope -- a client script, imported only in the browser.
 const mine = systemOf(navigator.userAgent);
 for (const box of document.querySelectorAll<HTMLElement>("[data-os-switch]")) {
   const seg = box.querySelector<HTMLElement>("[data-os-seg]");
