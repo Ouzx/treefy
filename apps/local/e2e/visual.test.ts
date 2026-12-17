@@ -1991,6 +1991,8 @@ test.describe("color themes, each a palette in light and dark (round 14)", () =>
       const pick = (name: string) =>
         page.locator(".swpick .seg button", { hasText: name });
       await expect(pick("treefy")).toHaveAttribute("aria-pressed", "true");
+      // The dialog done opening first: a click while it moves in has Playwright scroll its body
+      await page.waitForTimeout(400);
       await pick("Kiln").click();
       await expect(html).toHaveAttribute("data-colors", "kiln");
       await expect(pick("Kiln")).toHaveAttribute("aria-pressed", "true");
