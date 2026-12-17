@@ -1,12 +1,12 @@
-import { readFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import {
-  body,
   catalog,
   doubtsIn,
   idOf,
+  parts,
   quiet,
   review,
   targetOf,
@@ -27,7 +27,7 @@ import {
 } from "@treefy/local/shared/notes";
 
 import pkg from "./package.json";
-import { linkedAt, targetIn, topOf } from "./shared/repo";
+import { elsewhereOf, linkedAt, prsOf, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
 import { cleanOf, removeOf, terminal } from "./verbs/clean";
 import { commitFlags } from "./verbs/commit";
@@ -55,6 +55,35 @@ const SHOWN = 40;
 /** `treefy review`'s modes; any other word names what to review. */
 const mode = (arg: string) => arg === "--json" || arg === "--body";
 
+/**
+ * The PR body and the comments its flows continue in, for what a word names in the repo around here (ADR-128): its doubts, and on a
+ * branch across a workspace, each other repo with a PR of its own for it left to that PR, as treefy ready reads them.
+ */
+async function prPartsOf(word?: string) {
+  const root = topOf(".");
+  const r = await review(
+    io,
+    root,
+    await targetIn(root, word),
+    await linkedAt(root)
+  );
+  const { store } = await home(io, root);
+  const t = r.target;
+  return parts(
+    r,
+    doubtsIn(r.files, doubts(store)),
+    t.kind === "branch"
+      ? elsewhereOf(
+          prsOf(
+            root,
+            r.repos.filter((x) => x.path),
+            t.name
+          )
+        )
+      : {}
+  );
+}
+
 try {
   if (command === "--version" && !args.length) {
     process.stdout.write(`${pkg.version}\n`);
@@ -75,6 +104,19 @@ try {
         args.map((p) => relative(top, resolve(p)).replaceAll("\\", "/"))
       )
     );
+  } else if (
+    command === "review" &&
+    args[0] === "--comments" &&
+    (args.length === 2 || args.length === 3)
+  ) {
+    // Each comment the PR's flows continue in, a file in the folder: their paths, none when the body holds them all
+    const { comments } = await prPartsOf(args[2]);
+    mkdirSync(args[1]!, { recursive: true });
+    for (const [i, text] of comments.entries()) {
+      const file = join(args[1]!, `flow-${i + 1}.md`);
+      writeFileSync(file, text);
+      process.stdout.write(`${file}\n`);
+    }
   } else if (command === "review" && args.filter((a) => !mode(a)).length <= 1) {
     const word = args.find((a) => !mode(a));
     const root = topOf(".");
@@ -85,9 +127,7 @@ try {
         `${JSON.stringify({ ...(await of()), ...(await catalog(io, root)) }, null, 2)}\n`
       );
     } else if (args.includes("--body")) {
-      const r = await of();
-      const { store } = await home(io, root);
-      process.stdout.write(body(r, doubtsIn(r.files, doubts(store))));
+      process.stdout.write((await prPartsOf(word)).body);
     } else {
       process.stdout.write(await reviewText(".", word));
     }
@@ -400,6 +440,7 @@ function usage(): never {
       "       treefy files <base> <url> [<body.md>]",
       "       treefy docs [<path>...]",
       "       treefy review [<branch> | <worktree> | <commit>] [--json | --body]",
+      "       treefy review --comments <folder> [<branch> | <worktree> | <commit>]   (the comments a PR's flows continue in past its body, a file each: their paths)",
       "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
       '       treefy check --commit <message file>   (the commit-msg hook: the flags of what\'s staged, each fixed or answered under "Flags answered:")',
       "       treefy next [<branch> | <worktree> | <commit>] [--json]   (what to do now: the open notes, the doubts, what treefy ready lists, each with the command that settles it)",

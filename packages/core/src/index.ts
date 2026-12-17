@@ -1,9 +1,11 @@
 export {
   answered,
-  body,
+  carries,
+  CONTINUED,
   flagged,
   flows,
   header,
+  parts,
   quiet,
   unanswered,
   WORD,

@@ -1,6 +1,6 @@
 import type { Hunk } from "./git";
 import type { Doubted } from "./notes";
-import type { Review } from "./review/types";
+import type { DocChange, Review } from "./review/types";
 
 // A PR body, pure text: the CLI writes it and checks it, the app shows it and reads its answers back
 
@@ -23,24 +23,27 @@ export const WORD = { "+": "added", "-": "removed", "~": "changed" } as const;
 export const quiet = (text: string) =>
   text.replaceAll(/(`[^`]*`)|@/g, (_, code?: string) => code ?? "@<!-- -->");
 
-/** Each tree doc a review shows, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
+/** A tree doc as a review shows it, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
+const flow = (d: DocChange, level: string, q = (x: string) => x) => [
+  `${level} ${q(`${d.path}: ${d.title}`)} (${d.status}${d.from ? ` from ${q(d.from)}` : ""})`,
+  "",
+  d.tree.trimEnd(),
+  "",
+  ...d.sections.flatMap((s) =>
+    s.change
+      ? [
+          `#### ${q(s.heading) || "(under the tree)"} (${WORD[s.change]})`,
+          "",
+          ...fenced(s.lines),
+          "",
+        ]
+      : []
+  ),
+];
+
+/** Each tree doc a review shows (`flow`). */
 export const flows = (r: Review, level: string, q = (x: string) => x) =>
-  r.docs.flatMap((d) => [
-    `${level} ${q(`${d.path}: ${d.title}`)} (${d.status}${d.from ? ` from ${q(d.from)}` : ""})`,
-    "",
-    d.tree.trimEnd(),
-    "",
-    ...d.sections.flatMap((s) =>
-      s.change
-        ? [
-            `#### ${q(s.heading) || "(under the tree)"} (${WORD[s.change]})`,
-            "",
-            ...fenced(s.lines),
-            "",
-          ]
-        : []
-    ),
-  ]);
+  r.docs.flatMap((d) => flow(d, level, q));
 
 /** The flags, one a line: a PR body answers each after an arrow. */
 export const flagged = (r: Review, q = (x: string) => x) => [
@@ -64,12 +67,95 @@ const doubted = (list: Doubted[]) =>
       ]
     : [];
 
+/** GitHub's cap on a PR body, and on a comment, in characters. */
+const LIMIT = 65_536;
+
+/** How each comment a PR's flows continue in starts, then its number of all of them: `## Flow, continued (1/2)`. */
+export const CONTINUED = "## Flow, continued";
+
 /**
- * A PR body's parts: the flows under `## Flow` (none when the change touches no flow), the flags to answer, the doubts it holds,
- * and the heading `treefy files` writes under.
+ * A PR body and the comments its flows continue in (ADR-128). The body: the flows under `## Flow` (none when the change touches no
+ * flow), the flags to answer, the doubts it holds, and the heading `treefy files` writes under. It holds the docs, in order, while it
+ * stays within half GitHub's limit, the other half the room for what its author adds: why, the answers, the changed files. The docs
+ * past it go in comments headed `CONTINUED`, as many as fit each, a doc never cut, and the body names them. A doc of a repo whose own
+ * PR shows it (`elsewhere`, the repo's path to that PR's URL: a workspace's PR, the others of its branch) is left to that PR, a line
+ * linking it in its place.
  */
-export const body = (r: Review, doubts: Doubted[] = []) =>
-  `${[...(r.docs.length ? ["## Flow", "", ...flows(r, "###", quiet)] : []), ...flagged(r, quiet), ...doubted(doubts), "## Changed files"].join("\n")}\n`;
+export const parts = (
+  r: Review,
+  doubts: Doubted[] = [],
+  elsewhere: Readonly<Record<string, string>> = {}
+) => {
+  const away = Object.entries(elsewhere);
+  const docs = r.docs
+    .filter((d) => !away.some(([path]) => d.path.startsWith(`${path}/`)))
+    .map((d) => ({ path: d.path, lines: flow(d, "###", quiet) }));
+  const rest = [...flagged(r, quiet), ...doubted(doubts), "## Changed files"];
+  const size = (lines: string[]) => lines.join("\n").length;
+  // The comments the docs past the body's first n continue in: as many as fit each, under its heading's room
+  const comments = (n: number) =>
+    docs.slice(n).reduce<string[][]>((all, d) => {
+      const last = all.at(-1);
+      if (last && size([...last, ...d.lines]) + 64 <= LIMIT) {
+        last.push(...d.lines);
+      } else {
+        all.push([...d.lines]);
+      }
+      return all;
+    }, []);
+  const body = (n: number) =>
+    `${[
+      ...(r.docs.length
+        ? [
+            "## Flow",
+            "",
+            ...away.map(
+              ([path, url]) => `- ${path}: its flows are in its own PR, ${url}`
+            ),
+            ...(away.length ? [""] : []),
+            ...(n < docs.length
+              ? [
+                  `_The flows of ${docs
+                    .slice(n)
+                    .map((d) => `\`${d.path}\``)
+                    .join(
+                      ", "
+                    )} are in the comments below, each headed Flow, continued: a PR body holds at most 65,536 characters._`,
+                  "",
+                ]
+              : []),
+            ...docs.slice(0, n).flatMap((d) => d.lines),
+          ]
+        : []),
+      ...rest,
+    ].join("\n")}\n`;
+  let n = docs.length;
+  while (n && body(n).length > LIMIT / 2) {
+    n -= 1;
+  }
+  const more = comments(n);
+  return {
+    body: body(n),
+    comments: more.map(
+      (lines, i) =>
+        `${[`${CONTINUED} (${i + 1}/${more.length})`, "", ...lines].join("\n").trimEnd()}\n`
+    ),
+  };
+};
+
+/**
+ * Whether a PR shows a doc's flows as they are now (ADR-128): one of its texts, its body or a comment they continue in, holds them
+ * whole, as `parts` writes them, with no section after them that only an older copy has.
+ */
+export const carries = (texts: readonly string[], d: DocChange) => {
+  const now = flow(d, "###", quiet).join("\n").trimEnd();
+  return texts.some((x) =>
+    x
+      .split(now)
+      .slice(1)
+      .some((after) => !after.startsWith("\n\n#### "))
+  );
+};
 
 /** Each flag's answer a PR body gives, by the flag's text: a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
 export const answered = (r: Review, body: string) => {

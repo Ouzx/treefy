@@ -68,10 +68,13 @@ Every PR you open carries the flows it changes as diff trees, the flags each wit
    treefy check "$body" &&
    url=$(gh pr create --base main --title "<title>" --body-file "$body") &&
    treefy files origin/main "$url/files" "$body" &&
-   gh pr edit "$url" --body-file "$body"
+   gh pr edit "$url" --body-file "$body" &&
+   for part in $(treefy review --comments /path/to/flows); do gh pr comment "$url" --body-file "$part"; done
    ```
 
-A PR stacked on another branch: `--base <branch>`, `treefy review --body commit:<branch>..HEAD`, `treefy check "$body" commit:<branch>..HEAD` and `treefy files <branch> …`. To update a PR, rebuild its body the same way, keeping the answers that still hold.
+   GitHub takes at most 65,536 characters in a body: flows past half of that continue in comments, which `treefy review --comments <folder>` writes, a file each, nothing when the body holds them all. In a workspace, run these from its top with the branch's name: its PR answers the whole change's flags and links each repo's own PR for their flows.
+
+A PR stacked on another branch: `--base <branch>`, `treefy review --body commit:<branch>..HEAD` (and `--comments <folder> commit:<branch>..HEAD`), `treefy check "$body" commit:<branch>..HEAD` and `treefy files <branch> …`. To update a PR, rebuild its body the same way, keeping the answers that still hold, and edit its `## Flow, continued` comments in place with the new parts: `gh api -X PATCH "repos/{owner}/{repo}/issues/comments/<id>" -F body=@<part>`, the id the number its link ends in.
 
 ## Notes, tours and pre-reviews
 

@@ -1,4 +1,4 @@
-import { body as prBody, quiet, unanswered, WORD } from "@treefy/core";
+import { parts, quiet, unanswered, WORD } from "@treefy/core";
 import type { Flag, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
@@ -25,7 +25,7 @@ import { LOOSE, nextFlag } from "./Review";
 
 /** The PR body treefy writes, each flag's line with your answer after its arrow, as the PR carries them. */
 export function withAnswers(review: Review, a: Record<string, string>) {
-  const lines = prBody(review).split("\n");
+  const lines = parts(review).body.split("\n");
   const by = new Map(
     review.flags.map((f) => [`- ${quiet(f.text)}`, a[f.text]?.trim()])
   );

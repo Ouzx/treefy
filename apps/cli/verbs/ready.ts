@@ -1,8 +1,7 @@
-import { execFileSync } from "node:child_process";
 import { basename, join } from "node:path";
 
 import {
-  flows,
+  carries,
   idOf,
   integration,
   placeText,
@@ -16,30 +15,13 @@ import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
 
-import { changeAt, git } from "../shared/repo";
-
-/** A branch's open PR, as gh reads it from GitHub: the branch it merges into, and its body; none without gh, GitHub or an open PR. */
-function prOf(top: string, branch: string) {
-  try {
-    const pr = JSON.parse(
-      execFileSync(
-        "gh",
-        ["pr", "view", branch, "--json", "baseRefName,body,state"],
-        { cwd: top, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }
-      )
-    ) as { baseRefName: string; body: string; state: string };
-    return pr.state === "OPEN"
-      ? { base: pr.baseRefName, body: pr.body.replaceAll("\r\n", "\n") }
-      : undefined;
-  } catch {
-    return undefined;
-  }
-}
+import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
 
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
  * as the core reviews it from the home's top: a branch in every repo that has it. In each repo, the flags its own open PR's body
- * doesn't answer (a stacked PR's read since its base) and that body's flows once out of date; one tour and one pre-review for all of
+ * doesn't answer (a stacked PR's read since its base) and its flows once that PR doesn't show them all as they are now, in its body
+ * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; the notes
  * open on it. Its entry, nothing left once it's ready, and the whole change's review.
  */
@@ -52,11 +34,14 @@ export async function readyOf(dir: string, word?: string) {
   const repos = name ? whole.repos : [{ path: "" }];
   const list = (head: string, items: string[]) =>
     items.length ? [`- ${head}`, ...items.map((x) => `  - ${x}`)] : [];
-  // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change
+  const prs = prsOf(root, repos, name);
+  // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change, but for the flows
+  // another of its PRs shows
+  const elsewhere = Object.keys(elsewhereOf(prs));
   const parts = await Promise.all(
     repos.map(async ({ path }) => {
       const at = join(root, path);
-      const pr = name ? prOf(at, name) : undefined;
+      const pr = prs.get(path);
       // A PR stacked on another branch is read since that branch, as treefy check reads its body: origin's, which GitHub compares
       // against, else the local one
       const from =
@@ -81,6 +66,9 @@ export async function readyOf(dir: string, word?: string) {
             ? await review(io, at, target, linked)
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
+      const word = from
+        ? ` ${idOf({ kind: "commit", from, rev: name as string })}`
+        : "";
       const open = pr ? unanswered(r, pr.body) : r.flags;
       return [
         ...list(
@@ -88,10 +76,13 @@ export async function readyOf(dir: string, word?: string) {
           open.map((f) => quiet(f.text))
         ),
         ...(pr &&
-        r.docs.length &&
-        !pr.body.includes(flows(r, "###", quiet).join("\n").trimEnd())
+        r.docs.some(
+          (d) =>
+            !(path ? [] : elsewhere).some((p) => d.path.startsWith(`${p}/`)) &&
+            !carries(pr.texts, d)
+        )
           ? [
-              `- The PR body's flows${where} are out of date: write it again with treefy review --body${from ? ` ${idOf({ kind: "commit", from, rev: name as string })}` : ""}, keep the answers that still hold, then gh pr edit`,
+              `- The PR's flows${where} are out of date: write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
             ]
           : []),
       ];

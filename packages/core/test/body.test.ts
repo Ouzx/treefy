@@ -1,7 +1,16 @@
 import { describe, expect, test } from "vitest";
 
-import { answered, body, flows, header, quiet, unanswered } from "../src";
-import type { Doubted, Review } from "../src";
+import {
+  answered,
+  carries,
+  CONTINUED,
+  flows,
+  header,
+  parts,
+  quiet,
+  unanswered,
+} from "../src";
+import type { DocChange, Doubted, Review } from "../src";
 
 // A PR body, written by the CLI and read back by the app: its parts here, the CLI's treefy review --body and check in its own tests
 
@@ -66,8 +75,9 @@ describe("body: a PR body's parts", () => {
       },
       { file: "src/log.ts", hunk: 0, lines: [7, 7], doubt: { why: "kept?" } },
     ] as unknown as Doubted[];
-    expect(body(changed, doubts)).toBe(
-      [
+    expect(parts(changed, doubts)).toEqual({
+      comments: [],
+      body: [
         "## Flow",
         "",
         "### docs/brew.md: Brewing @<!-- -->home (renamed from docs/tea.md)",
@@ -102,8 +112,8 @@ describe("body: a PR body's parts", () => {
         "",
         "## Changed files",
         "",
-      ].join("\n")
-    );
+      ].join("\n"),
+    });
     // Printed as a review, not a PR body: the words as written
     expect(flows(changed, "##")[0]).toBe(
       "## docs/brew.md: Brewing @home (renamed from docs/tea.md)"
@@ -111,9 +121,9 @@ describe("body: a PR body's parts", () => {
   });
 
   test("no flow touched, no ## Flow; no flag, None.", () => {
-    expect(body({ ...review, flags: [], docs: [] } as unknown as Review)).toBe(
-      "## Flags\n\nNone.\n\n## Changed files\n"
-    );
+    expect(
+      parts({ ...review, flags: [], docs: [] } as unknown as Review).body
+    ).toBe("## Flags\n\nNone.\n\n## Changed files\n");
   });
 
   test("an @ mentions no one, a code span kept as written; a hunk's header as git writes it", () => {
@@ -123,5 +133,81 @@ describe("body: a PR body's parts", () => {
     expect(header({ old: 3, oldLines: 1, new: 3, newLines: 2 } as never)).toBe(
       "@@ -3 +3,2 @@"
     );
+  });
+});
+
+describe("a PR's flows past GitHub's 65,536 characters (ADR-128)", () => {
+  /** A doc added with a tree of about `size` characters. */
+  const big = (path: string, size: number) =>
+    ({
+      path,
+      title: path,
+      status: "added",
+      tree: `${"+├── a step of the flow → src/x.ts\n".repeat(Math.ceil(size / 34))}`,
+      sections: [],
+    }) as unknown as DocChange;
+  const of = (...docs: DocChange[]) => ({ ...review, docs }) as Review;
+  const shown = (d: DocChange) =>
+    flows(of(d), "###", quiet).join("\n").trimEnd();
+
+  test("the body holds the docs, in order, while it stays within half the limit, the other half for the author's words, answers and changed files; the rest continue in comments, each within the limit, a doc never cut", () => {
+    const [a, b, c, d, e] = [
+      big("docs/a.md", 20_000),
+      big("docs/b.md", 20_000),
+      big("docs/c.md", 20_000),
+      big("docs/d.md", 30_000),
+      big("docs/e.md", 70_000),
+    ];
+    const { body, comments } = parts(of(a, b, c, d, e));
+    expect(body.length).toBeLessThanOrEqual(65_536 / 2);
+    expect(body).toContain(shown(a));
+    expect(body).toContain(
+      "_The flows of `docs/b.md`, `docs/c.md`, `docs/d.md`, `docs/e.md` are in the comments below, each headed Flow, continued: a PR body holds at most 65,536 characters._"
+    );
+    expect(body.indexOf("## Flags")).toBeGreaterThan(body.indexOf(shown(a)));
+    expect(comments.map((x) => x.split("\n")[0])).toEqual([
+      `${CONTINUED} (1/3)`,
+      `${CONTINUED} (2/3)`,
+      `${CONTINUED} (3/3)`,
+    ]);
+    expect(comments[0]).toContain(`${shown(b)}\n\n${shown(c)}`);
+    expect(comments[1]).toContain(shown(d));
+    // A doc past the limit alone has a comment of its own, which GitHub refuses: that doc wants splitting
+    expect(comments[2]).toBe(`${CONTINUED} (3/3)\n\n${shown(e)}\n`);
+    expect(comments.slice(0, 2).every((x) => x.length <= 65_536)).toBe(true);
+    // Every doc is shown whole, once, by the body or one comment
+    expect([a, b, c, d, e].every((x) => carries([body, ...comments], x))).toBe(
+      true
+    );
+  });
+
+  test("a workspace's own PR leaves a repo whose own PR shows its flows to that PR, a line linking it", () => {
+    const own = big("docs/index.md", 100);
+    const lib = big("lib/docs/job.md", 100);
+    const { body } = parts(of(own, lib), [], {
+      lib: "https://github.com/o/lib/pull/7",
+    });
+    expect(body).toContain(
+      "## Flow\n\n- lib: its flows are in its own PR, https://github.com/o/lib/pull/7\n\n### docs/index.md"
+    );
+    expect(body).not.toContain("lib/docs/job.md");
+  });
+
+  test("a PR shows a doc's flows as they are now when its body or one comment holds them whole, with no section after them only an older copy has", () => {
+    const d = {
+      ...big("docs/a.md", 100),
+      sections: [{ heading: "send it", change: "+", lines: ["+One."] }],
+    } as unknown as DocChange;
+    const now = shown(d);
+    expect(carries([`Why.\n\n## Flow\n\n${now}\n\n## Flags\n`], d)).toBe(true);
+    expect(carries(["Why.", `${CONTINUED} (1/1)\n\n${now}\n`], d)).toBe(true);
+    // An older copy: its tree, or a section the doc no longer changes after it
+    expect(carries([now.replace("a step", "one step")], d)).toBe(false);
+    expect(
+      carries([`${now}\n\n#### pour (added)\n\n\`\`\`diff\n+Hot.\n\`\`\`\n`], d)
+    ).toBe(false);
+    // Cut across two comments, it isn't shown whole
+    const half = now.length / 2;
+    expect(carries([now.slice(0, half), now.slice(half)], d)).toBe(false);
   });
 });

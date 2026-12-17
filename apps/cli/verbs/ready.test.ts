@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { realpathSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 
 import type { Tour, TourStep } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
@@ -17,23 +18,25 @@ import { CLI } from "../shared/fixture";
 import { run, workspace, note, TOUR, PRE } from "../shared/workspace";
 
 describe("treefy notes and treefy tour", () => {
-  /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and treefy ready, run with it from `cwd`. */
+  /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and the CLI and treefy ready, run with it from `cwd`. */
   const faked = (cwd: string) => {
     const bin = fx.scratch();
     writeFileSync(
       `${bin}/gh`,
-      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,state" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
+      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,comments,state,url" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
       { mode: 0o755 }
     );
-    const ready = (words: string[] = [], at = cwd) => {
-      const done = spawnSync("bun", [`${CLI}`, "ready", ...words], {
+    const cli = (words: string[], at = cwd) => {
+      const done = spawnSync("bun", [`${CLI}`, ...words], {
         cwd: at,
         encoding: "utf-8",
         env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
       });
       return [done.status, done.stdout + done.stderr];
     };
-    return { bin, ready };
+    const ready = (words: string[] = [], at = cwd) =>
+      cli(["ready", ...words], at);
+    return { bin, cli, ready };
   };
 
   test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {
@@ -118,10 +121,16 @@ describe("treefy notes and treefy tour", () => {
       `- ${FLAG}`,
       `- ${FLAG} → the script only calls it`
     );
-    const opened = (text: string, base = "main") =>
+    const opened = (text: string, base = "main", comments: string[] = []) =>
       writeFileSync(
         pr,
-        JSON.stringify({ baseRefName: base, body: text, state: "OPEN" })
+        JSON.stringify({
+          baseRefName: base,
+          body: text,
+          comments: comments.map((x) => ({ body: x })),
+          state: "OPEN",
+          url: "https://github.com/o/lib/pull/1",
+        })
       );
     opened(body.replace("send it", "send"));
     writeFileSync(file, TOUR);
@@ -136,7 +145,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR body's flows are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit",
+        "- The PR's flows are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
         ""
       ),
     ]);
@@ -146,6 +155,19 @@ describe("treefy notes and treefy tour", () => {
       "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.\n",
     ];
     expect(ready()).toEqual(NOTHING);
+    // Flows past a body's room continue in comments headed Flow, continued (ADR-128): each doc shown whole in the body or one of
+    // them counts; a comment headed otherwise doesn't
+    const [at, end] = [body.indexOf("### "), body.indexOf("## Flags")];
+    const shown = body.slice(at, end);
+    const rest = body.slice(0, at) + body.slice(end);
+    opened(rest, "main", [
+      "Looks good",
+      `## Flow, continued (1/1)\r\n\r\n${shown}`,
+    ]);
+    expect(ready()).toEqual(NOTHING);
+    opened(rest, "main", [`Older notes\n\n${shown}`]);
+    expect(ready()[1]).toContain("- The PR's flows are out of date");
+    opened(body);
     // One tour and one pre-review cover the branch in every repo of the workspace: written by another repo's agent with no step in lib,
     // they miss lib's part
     const [whole, judged] = [
@@ -189,14 +211,14 @@ describe("treefy notes and treefy tour", () => {
     fx.git(wt, "update-ref", "refs/remotes/origin/wt/old", "main");
     opened(answers, "wt/old");
     expect(ready()[1]).toContain(
-      "write it again with treefy review --body commit:origin/wt/old..wt/send, keep"
+      "write its body again with treefy review --body commit:origin/wt/old..wt/send, keep"
     );
     opened(answers);
     expect(ready()).toEqual([
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR body's flows are out of date: write it again with treefy review --body, keep the answers that still hold, then gh pr edit",
+        "- The PR's flows are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
         ""
       ),
     ]);
@@ -219,7 +241,7 @@ describe("treefy notes and treefy tour", () => {
     fx.commit(ws, {}, "add app");
     fx.git(`${ws}/app`, "checkout", "-qb", "wt/send");
     fx.commit(`${ws}/app`, { "src/app.ts": "run(1)\n" }, "run one");
-    const { bin, ready } = faked(wt);
+    const { bin, cli, ready } = faked(wt);
     const APP = "src/app.ts: 1 hunk no node explains";
     expect(ready()).toEqual([
       1,
@@ -241,7 +263,9 @@ describe("treefy notes and treefy tour", () => {
       JSON.stringify({
         baseRefName: "main",
         body: `- ${APP} → a call only`,
+        comments: [],
         state: "OPEN",
+        url: "https://github.com/o/app/pull/2",
       })
     );
     const lib = {
@@ -276,9 +300,64 @@ describe("treefy notes and treefy tour", () => {
       ),
     ]);
     both([lib, app]);
-    expect(ready()).toEqual([
+    const NOTHING = [
       0,
       "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.\n",
+    ];
+    expect(ready()).toEqual(NOTHING);
+
+    // The workspace on the branch too: its own PR answers the whole change's flags, and shows the flows no other PR of the branch
+    // does (ADR-128): lib's, which has no PR, linking app's in place of its flows
+    fx.git(ws, "checkout", "-qb", "wt/send");
+    fx.commit(ws, { "notes.txt": "x\n" }, "a note");
+    both([lib, app, { title: "Note", at: { file: "notes.txt" }, text: "" }]);
+    const home = `${bin}/${basename(realpathSync(ws))}.json`;
+    const said = (text: string) =>
+      writeFileSync(
+        home,
+        JSON.stringify({
+          baseRefName: "main",
+          body: text,
+          comments: [],
+          state: "OPEN",
+          url: "https://github.com/o/ws/pull/3",
+        })
+      );
+    const whole = (cli(["review", "--body", "wt/send"], ws)[1] as string)
+      .replace(`- app/${APP}`, `- app/${APP} → a call only`)
+      .replace(/^(- notes\.txt: .*)$/m, "$1 → a note");
+    expect(whole).toContain(
+      "## Flow\n\n- app: its flows are in its own PR, https://github.com/o/app/pull/2\n\n### lib/docs/job.md"
+    );
+    said(whole);
+    expect(ready()).toEqual(NOTHING);
+    const without = whole.replace(
+      /### lib\/docs\/job\.md[^]*?(?=## Flags)/,
+      ""
+    );
+    said(without);
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        `- The PR's flows in ${basename(ws)} are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>`,
+        ""
+      ),
     ]);
+    // Once lib's own PR shows its flows, the workspace's needn't
+    writeFileSync(
+      `${bin}/lib.json`,
+      JSON.stringify({
+        baseRefName: "main",
+        body: cli(["review", "--body"])[1],
+        comments: [],
+        state: "OPEN",
+        url: "https://github.com/o/lib/pull/1",
+      })
+    );
+    expect(ready()).toEqual(NOTHING);
+    expect(cli(["review", "--body", "wt/send"], ws)[1]).not.toContain(
+      "### lib/docs/job.md"
+    );
   });
 });

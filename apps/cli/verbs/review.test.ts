@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync, symlinkSync } from "node:fs";
+import { readFileSync, writeFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 
 import * as fx from "@treefy/core/test/fixture";
@@ -102,6 +102,35 @@ describe("treefy review", () => {
     expect(treefy(["review", "typo", "--body"], dir)).toBe(
       t("## Flags", "", "None.", "", "## Changed files", "")
     );
+  });
+
+  test("flows past half a PR body's room continue in comments (ADR-128): --body names them, --comments <folder> writes each and prints its path", () => {
+    const dir = fx.repo({ "src/job.ts": job });
+    // Two flows of some 24,000 characters each: the body holds one
+    const long = (name: string) =>
+      `# ${name}\n\n\`\`\`text\n${name}\n${Array.from({ length: 900 }, (_, i) => `├── step ${i} of the flow`).join("\n")}\n└── the end\n\`\`\`\n`;
+    fx.branch(dir, "wt/big", {
+      "docs/a.md": long("A"),
+      "docs/b.md": long("B"),
+    });
+    const body = treefy(["review", "--body", "wt/big"], dir);
+    expect(body).toContain(
+      "## Flow\n\n_The flows of `docs/b.md` are in the comments below, each headed Flow, continued: a PR body holds at most 65,536 characters._\n\n### docs/a.md: A (added)"
+    );
+    expect(body).not.toContain("### docs/b.md");
+    const out = fx.scratch();
+    expect(treefy(["review", "--comments", out, "wt/big"], dir)).toBe(
+      `${out}/flow-1.md\n`
+    );
+    const comment = readFileSync(`${out}/flow-1.md`, "utf-8");
+    expect(comment).toMatch(
+      /^## Flow, continued \(1\/1\)\n\n### docs\/b\.md: B \(added\)\n/
+    );
+    // None when the body holds them all
+    fx.branch(dir, "wt/small", {
+      "docs/c.md": "# C\n\n```text\nC\n└── one\n```\n",
+    });
+    expect(treefy(["review", "--comments", out, "wt/small"], dir)).toBe("");
   });
 
   test("treefy check passes a PR body that answers every flag of the branch here, and fails naming each one it leaves unanswered", () => {
