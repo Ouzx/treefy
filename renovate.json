@@ -22,7 +22,12 @@
     },
     {
       "description": "Held back until their blockers clear (see docs/roadmap.md).",
-      "matchPackageNames": ["typescript", "vitest"],
+      "matchPackageNames": [
+        "typescript",
+        "vitest",
+        "@cloudflare/vite-plugin",
+        "@astrojs/cloudflare"
+      ],
       "matchUpdateTypes": ["major"],
       "enabled": false
     }
