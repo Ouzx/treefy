@@ -8,7 +8,7 @@ type RateLimiterBinding = "RATE_LIMIT_API" | "RATE_LIMIT_STRICT";
 
 /**
  * Throttles requests with a Workers Rate Limiting binding, keyed by client IP and route scope.
- * Limits are configured per binding in `wrangler.jsonc`.
+ * Limits are configured per binding in `cloudflare.config.ts`.
  *
  * Invariant: the edge stamps `cf-connecting-ip` on every request to either public host, so a
  * visitor cannot omit it. The web Worker also forwards it explicitly (`forwardToApi`). A request without it never came

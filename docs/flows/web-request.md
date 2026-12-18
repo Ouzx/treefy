@@ -16,7 +16,7 @@ A page request: the web Worker owns every request, sends API calls and downloads
 │   └── Errors → the 404 and 500 pages → apps/web/src/pages/404.astro
 └── 9. The strict policy → no inline `style` attributes, no `define:vars` scripts, no server-rendered React form action; the one inline script is hashed into the CSP ← see [[docs/site]]
     ├── The hash → computed at build time from the theme script's text → apps/web/astro.config.ts#themeScriptHash
-    └── Bindings → the API Service Binding, assets, the public origin and the workers.dev host → apps/web/wrangler.jsonc
+    └── Bindings → the API Service Binding, assets, the public origin and the workers.dev host → apps/web/cloudflare.config.ts
 ```
 
 Whole files, for a change outside the symbols the nodes name:

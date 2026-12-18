@@ -52,4 +52,4 @@ Counts must use `SUM(_sample_interval)`: Analytics Engine samples at high volume
 
 ## Queried
 
-The dataset is `orkide_events` (`apps/api/wrangler.jsonc`). The SQL API needs `CLOUDFLARE_ACCOUNT_ID` and the secret `ANALYTICS_API_TOKEN`; without the token stats and vitals stay empty (`docs/operations.md`).
+The dataset is `orkide_events` (`apps/api/cloudflare.config.ts`). The SQL API needs `CLOUDFLARE_ACCOUNT_ID` and the secret `ANALYTICS_API_TOKEN`; without the token stats and vitals stay empty (`docs/operations.md`).

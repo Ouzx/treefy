@@ -15,7 +15,7 @@ Jobs: work that must not delay a response goes on a queue as a validated message
 ├── 5. Sent → an email is rendered, then handed to the provider with an idempotency key, so a retry never sends twice → apps/api/src/shared/mailer.ts#send
 │   ├── Permanent → the provider's rejections that will never succeed become a `PermanentJobError`
 │   └── Transient → anything else is retried
-├── 6. Failed for good → after five retries the message lands in the dead-letter queue → apps/api/wrangler.jsonc
+├── 6. Failed for good → after five retries the message lands in the dead-letter queue → apps/api/cloudflare.config.ts
 └── 7. Rendered → the email package turns typed props into a subject, HTML and plain text in the right language
     ├── The registry → packages/email/src/index.ts#emails
     ├── The shell → a single centred column, pixel-based Tailwind for email clients, the language on `<html lang>` → packages/email/src/layout.tsx#Layout
@@ -33,7 +33,7 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## Consumed
 
-The queue, its dead-letter queue and the retry settings are in `apps/api/wrangler.jsonc` (`max_batch_size` 10, `max_retries` 5). Failed deliveries to inspect are in the dead-letter queue.
+The queue, its dead-letter queue and the retry settings are in `apps/api/cloudflare.config.ts` (`maxBatchSize` 10, `maxRetries` 5). Failed deliveries to inspect are in the dead-letter queue.
 
 ## Sent
 

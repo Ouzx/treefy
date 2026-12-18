@@ -3,11 +3,13 @@ import { describe, expect, it, vi } from "vitest";
 
 import { ORIGIN, request, signInAs } from "../../../test/helpers.ts";
 import { MAX_SOCKETS_PER_VISITOR } from "./live-visitors.ts";
+import type { LiveVisitors } from "./live-visitors.ts";
 
 /** Without the abort, a stream that never yields bytes would hang the suite instead of failing. */
 const FIRST_CHUNK_TIMEOUT_MS = 3000;
 
-const room = () => env.LIVE_VISITORS.get(env.LIVE_VISITORS.idFromName("site"));
+const live = env.LIVE_VISITORS as DurableObjectNamespace<LiveVisitors>;
+const room = () => live.get(live.idFromName("site"));
 
 const wsHeaders = (ip: string) => ({
   "cf-connecting-ip": ip,

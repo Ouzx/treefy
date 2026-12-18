@@ -173,8 +173,10 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-124 · Color themes: treefy's own and four palettes of the app's, each light and dark; code colored by role → apps/local/app/shared/palettes.css
 ├── The owner's fifteenth review round, 2026-12-15
 │   └── ADR-125 · The minimap Auto, On or Off; its strip's foot in one place, whatever moves; Alt and the wheel, change to change → apps/local/app/shared/minimap.ts#reach
-└── A change past GitHub's limit, 2026-12-17
-    └── ADR-128 · Flows past a PR body's room continue in comments, checked a doc at a time; a workspace's PR links its repos' own → packages/core/src/body.ts#parts
+├── A change past GitHub's limit, 2026-12-17
+│   └── ADR-128 · Flows past a PR body's room continue in comments, checked a doc at a time; a workspace's PR links its repos' own → packages/core/src/body.ts#parts
+└── The cf CLI, from Orkide, 2026-12-18
+    └── ADR-129 · ① `cloudflare.config.ts` per mode, deployed with `cf` (Orkide's ADR-049; supersedes ADR-002) → apps/api/cloudflare.config.ts
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -190,6 +192,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the `cf` CLI (typed `cloudflare.config.ts`) entered open beta on 2026-09-28 without `tail`, `secret put`, rollback or documented monorepo support.
 - **Decision:** stay on Wrangler config, build every Worker through the Vite plugin.
 - **Consequences:** `cf migrate` converts Vite-based Workers automatically once `cf` is stable (tracked in the roadmap).
+- **Superseded** on 2026-12-17 by ADR-129 (Orkide's ADR-049): cf 1.0 shipped, and the Vite plugin 2 and the Astro adapter 15 read only its config.
 
 ## ADR-003 · pnpm strict catalog
 
@@ -287,6 +290,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** both Workers live in one repository and `web` reaches `api` through a Service Binding.
 - **Decision:** Workers Builds (Cloudflare's Git integration) builds each Worker from `main` with watch paths (`apps/<app>/*`, `packages/*`, lockfile, workspace and turbo config; `*.md` and `docs/*` excluded). The API build also runs `d1 migrations apply --remote` before `wrangler deploy`. CI (GitHub Actions) only verifies; it holds no Cloudflare credentials.
 - **Consequences:** a change to `packages/*` triggers both builds in parallel, so a breaking API change must stay backward compatible for the length of one deploy. Deploys are gated by Cloudflare's builds, not by CI; a failing CI run on `main` does not roll back a deploy.
+- **Update 2026-12-17:** the deploy commands run each app's `deploy` script, `cf deploy --prebuilt --mode production`, and the migrations go through `cf d1 migrations apply` (ADR-129).
 
 ## ADR-021 · CI hygiene: Sherif, Knip, grouped Renovate
 
@@ -305,7 +309,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** unit tests cannot see CSP violations, hydration failures, layout overflow or contrast problems, and the layouts are fluid from phone to 4K.
 - **Decision:** Playwright (`apps/web/e2e`) drives the real build of both Workers locally (`vite preview` + `astro preview`, joined by the same Service Binding as in production) against a throwaway D1 database migrated and seeded by `pnpm e2e:prepare` (`apps/api/seed/e2e.sql`). One Chromium project per width (375, 768, 1440, 2560 px); every public page, the 404 and the admin sign-in run axe-core (WCAG 2.0 to 2.2 A/AA plus best practices) in light and dark, assert no horizontal scroll, and the key pages assert a clean console (which is where CSP violations surface). Violations are fixed, never suppressed.
-- **Consequences:** `pnpm build` must precede `pnpm test:e2e`. CI runs the suite in its own job with a placeholder `.dev.vars` (`.github/actions/local-stack`). The API's per-IP rate limits are skipped when `ENVIRONMENT=development`, and for calls without `cf-connecting-ip` (the web Worker's server-side renders over the Service Binding, which would otherwise share one key and throttle every visitor together).
+- **Consequences:** `pnpm build` must precede `pnpm test:e2e`. CI runs the suite in its own job with a placeholder `.dev.vars` (`.github/actions/local-stack`). Since ADR-129 the API side is an `e2e`-mode build that its `preview` makes, because a production build takes its local values as text and declares only `BETTER_AUTH_SECRET`, so `.dev.vars` could not fill the rest. The API's per-IP rate limits are skipped when `ENVIRONMENT=development`, and for calls without `cf-connecting-ip` (the web Worker's server-side renders over the Service Binding, which would otherwise share one key and throttle every visitor together).
 
 ## ADR-024 · Lighthouse CI with honest budgets
 
@@ -323,6 +327,8 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Consequences:** a dependency bump that grows a bundle fails the Bundle size job and must either be justified by raising the number in the same PR, or fixed.
 - **Update 2026-10-18:** the hero-scene budget went with the scene; a budget for the skin's motion and front panel (8 kB) was added and all client JavaScript lowered to 380 kB (ADR-031).
 - **Update 2026-11-29 (treefy):** the landing page (ADR-039, ADR-040) left the Blueprint motion and the Tiptap editor behind: their budgets went, a budget for the public pages' own scripts (2.5 kB) and one for Web Vitals (3.2 kB) came, and all client JavaScript fell from 354 kB to 192 kB, so its budget is 210 kB. The dashboard's shell chunk grew from 48 kB to 69 kB, as the code its screens shared went with them: what the shell loads at first fell from 24 chunks (134 kB) to 5 (121 kB), so its budget is 75 kB. The demos' small scripts are inlined into the page, under Vite's 4 kB limit, and count with its HTML.
+- **Update 2026-12-18 (treefy):** the Astro adapter 15 (ADR-129) builds into `.cloudflare/output/v1/workers/default/assets`, not `dist/client`, so every budget's path moved there; the budgets stay.
+
 
 ## ADR-026 · Treat Workers Rate Limiting as best-effort
 
@@ -996,3 +1002,9 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, the parts:** `treefy review --body` holds the docs in order while the body stays within half the limit, the other half the room for what its author adds, why, the answers and the changed files' tree, whose sizes it can't know; the docs past it go in comments packed in order, each within the limit, headed `## Flow, continued (<i>/<n>)`, and the body names them. `treefy review --comments <folder>` writes those comments, a file each, and prints their paths, so no one splits a body by hand (packages/core/src/body.ts#parts, apps/cli/treefy.ts#prPartsOf).
 - **Decision, a workspace's PR:** it still answers the whole change's flags, but leaves each repo with an open PR of its own for the branch to that PR: a line links it under `## Flow` in place of its flows, which `treefy ready` checks there (apps/cli/shared/repo.ts#elsewhereOf). A repo of the change with no PR of its own keeps its flows in the workspace's.
 - **Consequences:** a change of any size passes once each part is posted, and a workspace's PR is the size of its own docs and the answers. A body that fit in one piece before but passes half the limit now puts its last docs in a comment. A doc whose flows alone pass 65,536 characters gets a comment of its own, which GitHub refuses: that doc wants splitting. Updating a PR's flows means editing its comments in place; an older comment left beside the new ones doesn't fail the check, as an extra copy in a body never did. The app reads flags' answers from the body alone, as before.
+
+## ADR-129 · `cloudflare.config.ts` per mode, deployed with `cf`
+
+- **Context:** Orkide's ADR-049, taken with the merge of 2026-12-18. `cf` 1.0 shipped on 2026-12-08, and the Cloudflare Vite plugin 2 and the Astro adapter 15 read only its `cloudflare.config.ts`. The plugin fills `.dev.vars` values only into bindings the config declares with `bindings.secret()`, and never overrides a text value. `cf deploy` refuses while a declared secret is unset on the Worker and keeps the ones the config leaves out. A preview serves the config recorded in the build output, not the config file.
+- **Decision:** each Worker has a typed `cloudflare.config.ts` (the `wrangler.jsonc` files are gone) and builds through the Vite plugin 2 or the Astro adapter 15. The API's config is a function of the mode. In `production`, the mode `vite build` records, its local values are text and its only declared secret is `BETTER_AUTH_SECRET`, which the API cannot start without and a first deploy can carry with `--secrets-file`. Every other mode (`vite dev`, Vitest, cf's own commands, the `e2e` build) declares every secret and takes `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` from `.dev.vars` too. The API's `preview` rebuilds it in the `e2e` mode. Both apps deploy with `cf deploy --prebuilt --mode production`, which refuses a build recorded in any other mode, so the `e2e` build a local preview leaves in `.cloudflare/output` cannot ship. D1 migrations and SQL go through `apps/api/scripts/d1.ts` (`cf d1 migrations apply`, `cf d1 raw --batch`).
+- **Consequences:** the other secrets are typed by hand (`apps/api/src/secrets.d.ts`) and put with `cf workers secrets update`. A deploy without `--mode` skips the mode check, so every deploy goes through the apps' `deploy` script, the Workers Builds deploy commands included. cf takes SQL only as one argument, so `d1.ts` sends statements in batches under Linux's 128 KiB limit for one, each batch its own transaction, and refuses a single statement over it. The entrypoint stays a path, because `d1.ts` imports the config in Node, which refuses cf's typed-entrypoint import: the Worker's own `exports` are untyped, and the tests cast `exports.default`. Local state moved from `.wrangler/state` to `.cloudflare/state`, in the same layout. cf has no `tail` and no D1 export: `cf observability tail` and a one-off Wrangler cover them ([[docs/operations]]). The Durable Object is declared through `exports` instead of Wrangler's migrations; the first deploy checks that it keeps its storage (roadmap #9). In treefy the production secrets are put already; the move changes no resource, only the deploy commands in the Workers Builds dashboard ([[docs/flows/ci-deploy]]).

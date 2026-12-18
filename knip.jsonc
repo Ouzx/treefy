@@ -41,6 +41,11 @@
         "scripts/preview/tea-timer.ts",
       ],
     },
+    // cf reads `cloudflare.config.ts` by convention and the Worker's entry from it; Knip has no
+    // plugin for it (the API's config is imported by `scripts/d1.ts`, which its entry covers).
+    "apps/web": {
+      "entry": ["cloudflare.config.ts", "src/worker.ts"],
+    },
     "packages/auth": {
       "entry": ["auth.cli.ts"],
     },

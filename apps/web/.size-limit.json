@@ -2,34 +2,34 @@
   {
     "name": "Public pages' own scripts (theme, header, copy, download, beacon)",
     "path": [
-      "dist/client/_astro/BaseLayout.astro_*.js",
-      "dist/client/_astro/beacon.*.js",
-      "dist/client/_astro/seg.*.js",
-      "dist/client/_astro/SiteHeader.astro_*.js",
-      "dist/client/_astro/ThemeSeg.astro_*.js",
-      "dist/client/_astro/CopyLine.astro_*.js",
-      "dist/client/_astro/Download.astro_*.js"
+      ".cloudflare/output/v1/workers/default/assets/_astro/BaseLayout.astro_*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/beacon.*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/seg.*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/SiteHeader.astro_*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/ThemeSeg.astro_*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/CopyLine.astro_*.js",
+      ".cloudflare/output/v1/workers/default/assets/_astro/Download.astro_*.js"
     ],
     "limit": "2.5 kB"
   },
   {
     "name": "Web Vitals (public pages' field data)",
-    "path": "dist/client/_astro/web-vitals.*.js",
+    "path": ".cloudflare/output/v1/workers/default/assets/_astro/web-vitals.*.js",
     "limit": "3.2 kB"
   },
   {
     "name": "React runtime (the dashboard only)",
-    "path": "dist/client/_astro/client.*.js",
+    "path": ".cloudflare/output/v1/workers/default/assets/_astro/client.*.js",
     "limit": "60 kB"
   },
   {
     "name": "Admin app shell",
-    "path": "dist/client/_astro/admin-app.*.js",
+    "path": ".cloudflare/output/v1/workers/default/assets/_astro/admin-app.*.js",
     "limit": "75 kB"
   },
   {
     "name": "All client JavaScript",
-    "path": "dist/client/_astro/*.js",
+    "path": ".cloudflare/output/v1/workers/default/assets/_astro/*.js",
     "limit": "210 kB"
   }
 ]

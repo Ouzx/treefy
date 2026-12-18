@@ -29,7 +29,7 @@ Workspace: a pnpm monorepo run by Turborepo, with every external version in one 
 ├── 5. Rules → everything except the UI package runs on Workers, browsers and React Native, so no DOM or Node-only APIs there
 │   ├── Unused code → Knip, with the parked shadcn set ignored → ./knip.jsonc
 │   ├── Lint and format ← see [[docs/flows/commit-checks]] → ./oxlint.config.ts
-│   └── Generated files are never edited → the Better Auth tables, the Paraglide output, the Wrangler types, the migrations and the skin's tokens
+│   └── Generated files are never edited → the Better Auth tables, the Paraglide output, the Worker types, the migrations and the skin's tokens
 ├── 6. Toolchain → Node from one file, the pnpm version pinned in the root manifest → `./.node-version`
 ├── 7. Editor → the extensions the project recommends, and format on save through Oxc
 │   ├── Extensions → .vscode/extensions.json

@@ -20,17 +20,18 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     treefy clean and remove: the store kept, what's stale listed and deleted with --yes, the store removed once confirmed (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
-└── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
-      the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
-      the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
-      pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
-      before each push the git hooks run CI's steps here, in order: lint, the catalog, knip, typecheck, test with coverage, build, size; the app's look and speed when what's pushed changes what it's built from; the mod's tests and typecheck where claude is (./lefthook.yml, ./scripts/app-checks.sh, ./scripts/mod-checks.sh)
-      the treefy packages' tests with coverage, each with thresholds just under today's numbers (packages/core/vitest.config.ts, apps/cli/vitest.config.ts, apps/local/vitest.config.ts)
-      on CI, one backstop job, a clean install, build and test, for a hook skipped; the site's end-to-end run by hand on a local stack (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
-      linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
-      commits in Conventional Commits, their scopes the packages', the mod's and the repo's own (./commitlint.config.ts)
-      unused files and dependencies found by knip, told the mod's entries and the words the CLI's tests run (./knip.jsonc)
-      treefy's Markdown left as written: Oxfmt's printer breaks its tables and its fences in fences (./oxfmt.config.ts)
+├── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
+│     the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
+│     the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
+│     pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
+│     before each push the git hooks run CI's steps here, in order: lint, the catalog, knip, typecheck, test with coverage, build, size; the app's look and speed when what's pushed changes what it's built from; the mod's tests and typecheck where claude is (./lefthook.yml, ./scripts/app-checks.sh, ./scripts/mod-checks.sh)
+│     the treefy packages' tests with coverage, each with thresholds just under today's numbers (packages/core/vitest.config.ts, apps/cli/vitest.config.ts, apps/local/vitest.config.ts)
+│     on CI, one backstop job, a clean install, build and test, for a hook skipped; the site's end-to-end run by hand on a local stack (./.github/workflows/ci.yml, ./.github/actions/local-stack/action.yml)
+│     linted and formatted by Ultracite on Orkide's rules, some off for treefy's folders, each with its reason (./oxlint.config.ts)
+│     commits in Conventional Commits, their scopes the packages', the mod's and the repo's own (./commitlint.config.ts)
+│     unused files and dependencies found by knip, told the mod's entries and the words the CLI's tests run (./knip.jsonc)
+│     treefy's Markdown left as written: Oxfmt's printer breaks its tables and its fences in fences (./oxfmt.config.ts)
+└── 4. Orkide's merges → Orkide's main merged into an integration branch, a merge commit, never a squash; who wins in each area ← see [[docs/decisions]] → ./pnpm-workspace.yaml
 ```
 
 The app's files that other docs name by symbol only, whole, for a change outside those symbols:
@@ -66,3 +67,14 @@ Bun stays the runtime of the CLI and the local server: `bun apps/cli/treefy.ts`,
 ## treefy's parts
 
 The plugin installs from the repo itself (`.claude-plugin/marketplace.json`'s source is `./`), so `mod/`, `hooks/`, `skills/` and `.claude-plugin/` stay at the root. The mod imports the core by its relative path (`packages/core/src`), as Claude Code loads it with no packages installed; `pnpm test:mod` copies those four folders and the core's source to a temporary folder and runs `claude plugin test` there. The PR body is the core's (`packages/core/src/body.ts`), as the CLI writes it and the app reads it; how a review prints stays the CLI's (`apps/cli/shared/body.ts`).
+
+## Orkide's merges
+
+treefy takes Orkide's `main` as the workspace's `sync-upstream` skill does: fetched from the local Orkide checkout into `upstream/main`, merged into `wt/sync-upstream` with `git merge --no-ff`, checked, then merged into `main`. Never a squash or a rebase: the next merge starts from this one's history.
+
+- **Last merged:** Orkide `d5d50b4` (2026-12-18): the dependency update, the bundle budget, the move to the cf CLI (ADR-129, Orkide's ADR-049) and the remote-import fix. No range was recorded with `-s ours`.
+- **treefy wins:** its site (the landing, its pages, `brand.ts`, `capture.ts`, `media.ts`, the README and its pictures), its CI (one backstop job, ADR-114), its tree docs (Orkide's code facts carried into them), its decision log (Orkide's ADRs renumbered), and every Cloudflare name, id, domain and value in `apps/api/cloudflare.config.ts` and `apps/web/cloudflare.config.ts`.
+- **Kept dropped:** what treefy removed stays removed: the blog, portfolio and contact pages and their docs, the owner setup token (`SETUP_TOKEN`, Orkide's ADR-043), the derive script, Turnstile's site key, Orkide's README photographs, and the catalog entries only those used (`feed`, `@tiptap/react`, `@tiptap/extensions`).
+- **Orkide wins:** fixes, helpers, packages and tooling (`turbo.json`, `knip.jsonc`'s entries, the scripts in `apps/api/scripts`, `renovate.json`), with treefy's own lines kept inside them.
+- **The catalog:** Orkide's, plus treefy's own entries (`preact`, `@preact/signals`, `shiki`, `marked`, `@vitest/coverage-v8` pinned to Vitest's version). After a catalog change, rebuild the lock from scratch and check that pnpm installed one variant each of `drizzle-orm` and `hono`.
+- **The cf config:** the API's secrets outside production are the keys of `apps/api/.dev.vars.example`, and `src/secrets.d.ts` types the same ones; production declares only `BETTER_AUTH_SECRET`. The queue keeps treefy's batch of 10 (it draws no link previews).

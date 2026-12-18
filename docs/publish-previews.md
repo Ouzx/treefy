@@ -9,7 +9,7 @@ Publishing the previews: at each release the sample repos are snapshotted, check
 │   └── `--no-upload` → builds and checks only
 ├── 2. Built → the local app first, then each repo snapshotted into one HTML page that holds the app and the repo's data, PRs read through `gh` ← see [[docs/web]]
 ├── 3. ① Checked → a page that holds a path of the machine, or a token (GitHub's, the mail provider's) or a secret's value, is refused and never uploaded; the one value let through is the made-up secret in treefy's own CI workflow → scripts/preview/publish.sh
-├── 4. ① Uploaded → an object named for the repo's folder, under the `previews` prefix of the media bucket, remote, with its content type; the `try` page is the one named `try` → scripts/preview/publish.sh
+├── 4. ① Uploaded → an object named for the repo's folder, under the `previews` prefix of the media bucket, remote through cf (signed in with `cf auth login`), with its content type; the `try` page is the one named `try` → scripts/preview/publish.sh
 ├── 5. Purged → the upload alone clears the cached pages, within seconds ← see [[docs/flows/jobs]]
 │   ├── The bucket → its event notification for `previews/` (created or deleted) goes to the jobs queue
 │   ├── The consumer → tells the notice from a job and purges the `previews` tag; it logs `preview snapshot changed` → apps/api/src/queue.ts#queue
