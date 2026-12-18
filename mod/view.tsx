@@ -19,17 +19,30 @@ type Els = Pick<Elements["mobile"], "Box" | "Text" | "Button" | "Svg" | "Code">;
 /** Changes the view's state: applied to the latest state, wherever it is kept. */
 type Act = (fn: (s: View) => View) => void;
 
-/** A node with its id (its path of child indexes) and depth. */
-type Item = { id: string; node: Node; depth: number; kids: Item[] };
+/** A node with its id (its path of child indexes), depth, and the hue of the nearest step or option at or above it. */
+type Item = {
+  id: string;
+  node: Node;
+  depth: number;
+  hue?: string;
+  kids: Item[];
+};
 /** One drawn line: a node, a note of it (`note`, its index), or a gap before it, after its rails as Tidy draws them. */
 type Line = { rails: string; it: Item; note?: number; gap?: true };
 
 type Look = Pick<
   TextProps,
-  "color" | "dimColor" | "italic" | "mono" | "size" | "strikethrough"
+  | "color"
+  | "dimColor"
+  | "italic"
+  | "mono"
+  | "size"
+  | "strikethrough"
+  | "tabular"
+  | "weight"
 >;
-/** A stretch of a line in one look. */
-type Run = { text: string; look: Look };
+/** A stretch of a line in one look, and the kind of span it came from. */
+type Run = { text: string; look: Look; kind?: Span["kind"] };
 type Ref = Extract<Span, { kind: "coderef" }>;
 
 /** A node row's first line in CSS pixels, its dot in the middle: room around a line of text. */
@@ -107,7 +120,14 @@ export const CHANGE: Record<Diff, string> = {
   "-": "diffRemovedDimmed",
 };
 /** A marker's hue, by its number: none of the diff's green, red or amber, nor the highlight's clay first. */
-const HUES = ["#4f86e0", "#9b6bd6", "#22998c", "#d0608f", "#c9774f", "#7b8798"];
+export const HUES = [
+  "#4f86e0",
+  "#9b6bd6",
+  "#22998c",
+  "#d0608f",
+  "#c9774f",
+  "#7b8798",
+];
 /** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
 export const OPTION_HUES = [
   "#4f86e0",
@@ -119,6 +139,31 @@ export const OPTION_HUES = [
   "#6b7bd6",
   "#7b8798",
 ];
+/**
+ * A step's hue, by its number: its badge and the dots of the lines under it. The option palette in another order, so no step
+ * shares the hue of the marker with its number.
+ */
+export const STEP_HUES = [
+  "#2b9fc9",
+  "#b55fc0",
+  "#6b7bd6",
+  "#22998c",
+  "#d0608f",
+  "#4f86e0",
+  "#9b6bd6",
+  "#7b8798",
+];
+/** A badge's hue: a step's by its number, an option's by its letter. */
+const hueOf = (s?: Span) =>
+  s?.kind === "step"
+    ? STEP_HUES[(Number(s.text.replace(".", "")) + 7) % STEP_HUES.length]
+    : s?.kind === "option"
+      ? OPTION_HUES[s.text.charCodeAt(0) - 65]
+      : undefined;
+/** A pull request, branch or repo by its notation (pr#42, branch#wt/upload, repo#owner/name): its icon and name, in one hue. */
+export const REF_HUE = "#4f86e0";
+const GH = /^(pr|branch|repo)#(.+)$/;
+const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
 /** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
 const SPAN = "\u2007".repeat(160);
 
@@ -128,12 +173,16 @@ const QUIET: Partial<Record<Span["kind"], Look>> = {
   xref: { italic: true },
 };
 
-const item = (node: Node, id: string, depth: number): Item => ({
-  id,
-  node,
-  depth,
-  kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1)),
-});
+const item = (node: Node, id: string, depth: number, up?: string): Item => {
+  const hue = hueOf(node.spans[0]) ?? up;
+  return {
+    id,
+    node,
+    depth,
+    hue,
+    kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1, hue)),
+  };
+};
 const flat = (it: Item): Item[] => [it, ...it.kids.flatMap(flat)];
 
 /** The ids of the lines above one, root first. */
@@ -219,7 +268,9 @@ const runs = (
 ): Run[] =>
   spans.flatMap((s): Run[] => {
     const l = { ...look, ...table[s.kind] };
-    return "spans" in s ? runs(s.spans, table, l) : [{ text: s.text, look: l }];
+    return "spans" in s
+      ? runs(s.spans, table, l)
+      : [{ text: s.text, look: l, kind: s.kind }];
   });
 
 /** A span that holds no words: what brackets or commas leave once the code they held is out. */
@@ -333,6 +384,8 @@ type Rails = {
     /** Closed over children; and a change inside them. */
     shut: boolean;
     inside: boolean;
+    /** Its step's or option's hue, on its ring. */
+    hue?: string;
   };
   /** The column whose line runs down from the dot (or the top, where there is none) to the bottom. */
   down?: number;
@@ -421,7 +474,8 @@ function dotSvg(r: Rails): string {
   const cy = r.h / 2;
   const out: string[] = [];
   if (r.dot) {
-    const { col, kind, shut, inside } = r.dot;
+    const { col, kind, shut, inside, hue } = r.dot;
+    const ink = hue ?? "currentColor";
     const cx = r.g + col * TW + TL + 0.5;
     const rad = kind === "root" ? 5 : 4;
     const fill =
@@ -433,10 +487,10 @@ function dotSvg(r: Rails): string {
             ? `fill="none" stroke="${RED}" stroke-width="1.5"`
             : inside
               ? `fill="${AMBER}"`
-              : `fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.5"`;
+              : `fill="none" stroke="${ink}" stroke-opacity="${hue ? 1 : 0.55}" stroke-width="1.5"`;
     if (shut) {
       out.push(
-        `<circle cx="${cx}" cy="${cy}" r="${rad + 3.5}" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2"/>`
+        `<circle cx="${cx}" cy="${cy}" r="${rad + 3.5}" fill="none" stroke="${ink}" stroke-opacity=".2" stroke-width="2"/>`
       );
     }
     out.push(`<circle cx="${cx}" cy="${cy}" r="${rad}" ${fill}/>`);
@@ -449,30 +503,16 @@ function dotSvg(r: Rails): string {
   return picture(r.w, r.h, out.join(""));
 }
 
-/** A step's badge: a rounded square, in the middle of a picture as tall as the row's first line; in clay on the row highlighted. */
-const stepSvg = (step: string, on: boolean) => {
-  const w = badge(step);
+/** A step's number or an option's letter: a rounded square tinted in its hue, the number or letter in it; solid on the row highlighted. */
+const badgeSvg = (text: string, hue: string, on: boolean) => {
+  const w = badge(text);
   const y = (H - BH) / 2;
   return picture(
     w,
     H,
     [
-      `<rect x="0" y="${y}" width="${w}" height="${BH}" rx="5" fill="${on ? ACCENT : "currentColor"}"${on ? "" : ` fill-opacity=".09"`}/>`,
-      `<text x="${w / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="600" fill="${on ? "#fff" : "currentColor"}"${on ? "" : ` fill-opacity=".75"`}>${esc(step)}</text>`,
-    ].join("")
-  );
-};
-
-/** An option's chip: a square tinted in its letter's hue, the letter in it; solid on the row highlighted. */
-const optionSvg = (letter: string, on: boolean) => {
-  const hue = OPTION_HUES[letter.charCodeAt(0) - 65]!;
-  const y = (H - BH) / 2;
-  return picture(
-    BH,
-    H,
-    [
-      `<rect x=".5" y="${y + 0.5}" width="${BH - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${on ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${on ? 1 : 0.45}"/>`,
-      `<text x="${BH / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : hue}">${letter}</text>`,
+      `<rect x=".5" y="${y + 0.5}" width="${w - 1}" height="${BH - 1}" rx="5" fill="${hue}" fill-opacity="${on ? 1 : 0.16}" stroke="${hue}" stroke-opacity="${on ? 1 : 0.45}"/>`,
+      `<text x="${w / 2}" y="${H / 2}" text-anchor="middle" dominant-baseline="central" font-size="11" font-weight="700" fill="${on ? "#fff" : hue}">${esc(text)}</text>`,
     ].join("")
   );
 };
@@ -514,6 +554,24 @@ const REF = picture(
   `<path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`
 );
 
+/** A pull request's, branch's and repo's icon, drawn as the app draws them (apps/local/app/shared/icons.tsx), a repo as a book. */
+const GH_ICON: Record<string, string> = {
+  pr: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="19" r="2.2"/><path d="M6 7.2v9.6M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5"/>`,
+  branch: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11.2 8"/>`,
+  repo: `<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20M9 2v7l2.5-2L14 9V2"/>`,
+};
+const ghSvg = (kind: string, size: number) =>
+  picture(
+    size,
+    size,
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="${REF_HUE}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${GH_ICON[kind]}</svg>`
+  );
+const GH_ALT: Record<string, string> = {
+  pr: "pull request",
+  branch: "branch",
+  repo: "repo",
+};
+
 const isDiff = (src: string) => /^\s*(?:`{3,}|~{3,})\s*diff(?!\S)/.test(src);
 /** A diff tree as one unified-diff hunk, so a code block draws its added and removed lines. */
 const hunk = (text: string) => {
@@ -552,6 +610,69 @@ export function view(
           : r.text}
       </Text>
     ));
+  /**
+   * A row's words in one Text; with a pull request, branch or repo in them, each word an item that wraps as words do, a
+   * space apart, and the reference its icon and its name in their hue, no chip under them.
+   */
+  const prose = (list: Run[], look: Look = {}) => {
+    if (!list.some(isGh)) {
+      return <Text {...look}>{texts(list)}</Text>;
+    }
+    const words: Run[][] = [[]];
+    for (const r of list) {
+      for (const w of r.text.split(/(\s+)/)) {
+        if (/^\s+$/.test(w)) {
+          words.push([]);
+        } else if (w) {
+          words.at(-1)!.push({ ...r, text: w, look: { ...look, ...r.look } });
+        }
+      }
+    }
+    const piece = (r: Run) => {
+      const [, kind = "", name = ""] = isGh(r) ? GH.exec(r.text)! : [];
+      if (!kind) {
+        return <Text {...r.look}>{r.text}</Text>;
+      }
+      const size = r.look.size === "footnote" ? 12 : 14;
+      return (
+        <Box flexDirection="row" alignItems="center" columnGap={0.25}>
+          <Svg
+            source={ghSvg(kind, size)}
+            alt={GH_ALT[kind]!}
+            width={size}
+            height={size}
+          />
+          <Text {...r.look} dimColor={false} color={REF_HUE} weight="medium">
+            {kind === "pr" ? `#${name}` : name}
+          </Text>
+        </Box>
+      );
+    };
+    return (
+      <Box
+        flexDirection="row"
+        flexWrap="wrap"
+        alignItems="center"
+        columnGap={0.5}
+        flexShrink={1}
+        minWidth={0}
+      >
+        {words
+          .filter((w) => w.length)
+          .map((w) =>
+            w.some(isGh) ? (
+              <Box flexDirection="row" alignItems="center">
+                {w.map(piece)}
+              </Box>
+            ) : w.length > 1 ? (
+              <Text>{w.map(piece)}</Text>
+            ) : (
+              piece(w[0]!)
+            )
+          )}
+      </Box>
+    );
+  };
   /** A picture with a press over it, the press drawn as nothing but the pointer's tint. */
   const pressable = (
     pic: RenderElement,
@@ -745,7 +866,7 @@ export function view(
       w,
       g,
       pass: [...passing(line.rails.slice(0, -4)), ...(own ? [depth - 1] : [])],
-      dot: { col: depth, kind, shut, inside },
+      dot: { col: depth, kind, shut, inside, hue: it.hue },
       down: open ? depth : undefined,
       on,
       sign: n.diff,
@@ -756,7 +877,7 @@ export function view(
     );
     const step = p.step !== undefined && (
       <Svg
-        source={p.option ? optionSvg(p.step, on) : stepSvg(p.step, on)}
+        source={badgeSvg(p.step, it.hue!, on)}
         alt={`${p.option ? "option" : "step"} ${p.step}`}
         width={badge(p.step)}
         height={H}
@@ -820,24 +941,32 @@ export function view(
           rowGap={0.25}
           paddingY={0.25}
         >
-          <Text>
-            <Text {...gone}>{texts(runs(p.name, QUIET))}</Text>
-            {/* What a fold hides sits by the name. */}
-            {shut && (
-              <Text dimColor size="footnote" tabular>{` +${count(n)}`}</Text>
-            )}
-            {inside && (
-              <Text color="warning" weight="semibold">
-                {" ±"}
-              </Text>
-            )}
-            {p.desc.length > 0 && <Text dimColor>{" · "}</Text>}
-            {p.desc.length > 0 && (
-              <Text dimColor {...gone}>
-                {texts(runs(p.desc, QUIET))}
-              </Text>
-            )}
-          </Text>
+          {prose([
+            ...runs(p.name, QUIET, gone),
+            // What a fold hides sits by the name.
+            ...(shut
+              ? [
+                  {
+                    text: ` +${count(n)}`,
+                    look: { dimColor: true, size: "footnote", tabular: true },
+                  } as const,
+                ]
+              : []),
+            ...(inside
+              ? [
+                  {
+                    text: " ±",
+                    look: { color: "warning", weight: "semibold" },
+                  } as const,
+                ]
+              : []),
+            ...(p.desc.length > 0
+              ? [
+                  { text: " · ", look: { dimColor: true } },
+                  ...runs(p.desc, QUIET, { dimColor: true, ...gone }),
+                ]
+              : []),
+          ])}
           {p.refs.map((ref, i) => chip(ref, `${k}/c:${it.id}:${i}`))}
         </Box>
       </Box>
@@ -879,13 +1008,11 @@ export function view(
         </Box>
         {pills(marks, HN)}
         <Box flexGrow={1} flexShrink={1} minWidth={0} paddingY={0.125}>
-          <Text
-            dimColor
-            size="footnote"
-            {...(note.diff === "-" && { strikethrough: true })}
-          >
-            {texts(runs(words, QUIET))}
-          </Text>
+          {prose(runs(words, QUIET), {
+            dimColor: true,
+            size: "footnote",
+            ...(note.diff === "-" && { strikethrough: true }),
+          })}
         </Box>
       </Box>
     );

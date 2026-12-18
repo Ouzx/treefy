@@ -155,6 +155,24 @@ describe("inline marks", () => {
     ]);
   });
 
+  test("reference: a pull request, branch or repo by its notation, pr#, branch#, repo#", () => {
+    expect(
+      spans("pr#542, branch#wt/sync-upstream. on repo#Ouzx/treefy; apr#7 pr#x")
+    ).toEqual([
+      { kind: "ref", text: "pr#542" },
+      text(", "),
+      { kind: "ref", text: "branch#wt/sync-upstream" },
+      text(". on "),
+      { kind: "ref", text: "repo#Ouzx/treefy" },
+      text("; apr"),
+      { kind: "ref", text: "#7" },
+      text(" pr#x"),
+    ]);
+    expect(spans("branch#fix/job.ts")).toEqual([
+      { kind: "ref", text: "branch#fix/job.ts" },
+    ]);
+  });
+
   test("code reference: a file at a line or symbol, bare or in backticks", () => {
     expect(spans("see src/job.ts:120, job.ts#retry.")).toEqual([
       text("see "),

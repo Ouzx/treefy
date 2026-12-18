@@ -3,7 +3,16 @@ import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
 import { DRAW } from "./register";
-import { ACCENT, CHANGE, H, OPTION_HUES, SEL } from "./view";
+import {
+  ACCENT,
+  CHANGE,
+  H,
+  HUES,
+  OPTION_HUES,
+  REF_HUE,
+  SEL,
+  STEP_HUES,
+} from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
@@ -121,9 +130,12 @@ const named = async (ui: Reply, id: string, block = "t0") => {
       ? el
       : ((el as FoundElement).children ?? []).map(text).join("");
   const r = await ui.find({ key: `${block}/r:${id}` });
-  // Past the rails and the badges, in the row's words: the name first in them
-  const name = words(r?.children.at(-1) as FoundElement)?.children[0];
-  return name && text(name);
+  // Past the rails and the badges, in the row's words: the name first in them, up to what a fold hides or what it says
+  const said = (words(r?.children.at(-1) as FoundElement)?.children ?? []).map(
+    text
+  );
+  const end = said.findIndex((w) => /^ (?:·|\+\d|±)/.test(w));
+  return said.slice(0, end === -1 ? undefined : end).join("") || undefined;
 };
 
 /** A node's row: its rails, its words. */
@@ -291,10 +303,9 @@ test("each node is a row with room around its words: its dot a picture of fixed 
     expect((await rails(ui, "0.0"))?.alt).toBe("a node, step 1");
     expect((await rails(ui, "0.1.0"))?.alt).toBe("a node");
     for (const id of ["0", "0.0", "0.0.1", "0.1.0"]) {
-      const svg = await rails(ui, id);
-      expect(typeof svg?.width).toBe("number");
-      expect(svg?.source).toContain("currentColor");
+      expect(typeof (await rails(ui, id))?.width).toBe("number");
     }
+    expect((await rails(ui, "0"))?.source).toContain("currentColor");
     expect(
       (await ui.find({ type: "Text", text: /^mark files copied$/ }))?.props
     ).toMatchObject({ dimColor: true });
@@ -554,7 +565,7 @@ test("with a Legend line, its markers are the filters, each named by its legend 
   }
 });
 
-test("a click anywhere on a row highlights it: one row a tree, in Claude's clay, its badge too; a second click clears it", async ($) => {
+test("a click anywhere on a row highlights it: one row a tree, in Claude's clay, its badge solid in its hue; a second click clears it", async ($) => {
   const two = t(fenced(SMALL), fenced(SMALL));
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(two), surface });
@@ -566,7 +577,7 @@ test("a click anywhere on a row highlights it: one row a tree, in Claude's clay,
     expect((await lines(ui, "t0/r:0.0"))?.source).not.toContain(ACCENT);
     await ui.press({ key: "t0/n:0.0" });
     expect(await lit(ui)).toEqual(["0.0"]);
-    expect((await pics(ui, "0.0"))[1]?.source).toContain(ACCENT);
+    expect((await pics(ui, "0.0"))[1]?.source).toContain('fill-opacity="1"');
     // Its notes go with it
     await ui.press({ key: "t0/n:0.1.0" });
     expect(
@@ -776,6 +787,128 @@ test("an option's letter, A. to H. at the start of a node, draws as a chip in it
   expect(new Set(OPTION_HUES).size).toBe(8);
   for (const hue of ["#3fa55b", "#e5484d", "#d99a1e", ACCENT]) {
     expect(OPTION_HUES).not.toContain(hue);
+  }
+});
+
+test("a step's badge and the dots of the lines under it take the step's hue, the nearest step's; the lines stay in the host's ink", async ($) => {
+  const tree = t(
+    "Root",
+    "├── 1. first",
+    "│   ├── child",
+    "│   │   └── grandchild",
+    "│   └── 3. a step inside it",
+    "│       └── under it",
+    "├── 2. second",
+    "│   └── kid",
+    "└── plain",
+    "    └── kid two"
+  );
+  const [one, two, three] = STEP_HUES as [string, string, string];
+  const any = new RegExp(STEP_HUES.join("|"));
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    expect((await pics(ui, "0.0"))[1]?.source).toContain(one);
+    expect((await pics(ui, "0.1"))[1]?.source).toContain(two);
+    for (const [id, hue] of [
+      ["0.0", one],
+      ["0.0.0", one],
+      ["0.0.0.0", one],
+      ["0.0.1", three],
+      ["0.0.1.0", three],
+      ["0.1.0", two],
+    ] as const) {
+      expect((await rails(ui, id))?.source).toContain(`stroke="${hue}"`);
+    }
+    for (const id of ["0", "0.2", "0.2.0"]) {
+      expect(String((await rails(ui, id))?.source)).not.toMatch(any);
+    }
+    // Only the dots: the branches and the lines past them stay in the host's ink
+    for (const id of ["0.0", "0.0.0", "0.0.0.0", "0.1.0"]) {
+      expect(String((await lines(ui, `t0/r:${id}`))?.source)).not.toMatch(any);
+    }
+    // Highlighted, its badge is solid in its hue; folded, its dot's second ring is in its hue too
+    await ui.press({ key: "t0/n:0.1" });
+    expect((await pics(ui, "0.1"))[1]?.source).toContain('fill-opacity="1"');
+    await ui.press({ key: "t0/f:0.1" });
+    expect(
+      String((await rails(ui, "0.1"))?.source).split(`stroke="${two}"`)
+    ).toHaveLength(3);
+    await ui.unmount();
+  }
+  // Every step its own hue, never the hue of the marker of its number, nor the diff's green, red or amber, nor Claude's clay
+  expect(new Set(STEP_HUES).size).toBe(8);
+  STEP_HUES.forEach((hue, i) => expect(hue).not.toBe(HUES[i % HUES.length]));
+  for (const hue of ["#3fa55b", "#e5484d", "#d99a1e", ACCENT]) {
+    expect(STEP_HUES).not.toContain(hue);
+  }
+});
+
+test("a pull request, branch or repo written pr#, branch# or repo# draws as its icon and its name in one hue, no chip under it, a word among the row's words", async ($) => {
+  const tree = t(
+    "Session story",
+    "├── update-module · back pr#541 (rotation), front pr#695",
+    "│     merged into branch#wt/sync-upstream on repo#Ouzx/treefy",
+    "└── `pr#12` stays code; #42 and pr#x stay text"
+  );
+  const KINDS = ["pull request", "branch", "repo"];
+  type El = {
+    type?: string;
+    props?: Record<string, unknown>;
+    children?: unknown[];
+  };
+  /** The Boxes that hold a reference's icon. */
+  const holders = (el: El): El[] => [
+    ...(el.type === "Box" &&
+    (el.children ?? []).some(
+      (c) =>
+        (c as El)?.type === "Svg" &&
+        KINDS.includes(String((c as El).props?.alt))
+    )
+      ? [el]
+      : []),
+    ...(el.children ?? []).flatMap((c) =>
+      c && typeof c === "object" ? holders(c as El) : []
+    ),
+  ];
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const icons = pictures(await ui.drawn())
+      .map((p) => p.props)
+      .filter((p) => KINDS.includes(String(p.alt)));
+    expect(icons.map((p) => p.alt)).toEqual([
+      "pull request",
+      "pull request",
+      "branch",
+      "repo",
+    ]);
+    for (const icon of icons) {
+      expect(icon.source).toContain(REF_HUE);
+    }
+    // A note's are a note's size
+    expect(icons.map((p) => p.width)).toEqual([14, 14, 12, 12]);
+    for (const name of ["#541", "#695", "wt/sync-upstream", "Ouzx/treefy"]) {
+      expect(
+        (await ui.find({ type: "Text", text: new RegExp(`^${name}$`) }))?.props
+      ).toMatchObject({ color: REF_HUE, dimColor: false, weight: "medium" });
+    }
+    const boxes = holders((await ui.drawn()) as El);
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.props?.backgroundColor).toBeUndefined();
+    }
+    // Each word an item, a mark that follows a word without a space kept with it
+    for (const word of [/^back$/, /^\(rotation\),$/, /^front$/, /^into$/]) {
+      expect(await ui.find({ type: "Text", text: word })).toBeTruthy();
+    }
+    expect(
+      (await ui.find({ type: "Text", text: /^into$/ }))?.props
+    ).toMatchObject({ dimColor: true, size: "footnote" });
+    // Code stays code, and a bare number or an unknown notation stays text
+    expect(
+      (await ui.find({ type: "Text", text: /^pr#12$/ }))?.props
+    ).toMatchObject({ mono: true });
+    expect((await row(ui, "0.1"))?.text).toContain("#42 and pr#x stay text");
+    await ui.unmount();
   }
 });
 
