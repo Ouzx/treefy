@@ -25,4 +25,4 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## Counted
 
-`count()` is read over RPC by the feed. A close with the reserved code 1005 is answered with a normal close, as echoing it would throw. The Durable Object class is declared in `apps/api/wrangler.jsonc` (`LIVE_VISITORS`, migration `v1`).
+`count()` is read over RPC by the feed. A close with the reserved code 1005 is answered with a normal close, as echoing it would throw. The Durable Object class is declared in `apps/api/cloudflare.config.ts`: the `LiveVisitors` export with SQLite storage, and the `LIVE_VISITORS` binding to it, which cf leaves untyped (`live.routes.ts` names its class). Wrangler's migration `v1` created it.

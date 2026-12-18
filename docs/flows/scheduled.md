@@ -22,7 +22,7 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## Fired
 
-The expression is mirrored from `triggers.crons` in `apps/api/wrangler.jsonc` as `CRON`. The cron cannot purge the web Worker's cache, which is why pages stay fresh for only five minutes ([[docs/flows/http-cache]]).
+The expression is mirrored from `triggers.scheduled` in `apps/api/cloudflare.config.ts` as `CRON`. The cron cannot purge the web Worker's cache, which is why pages stay fresh for only five minutes ([[docs/flows/http-cache]]).
 
 ## The roll-up
 

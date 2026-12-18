@@ -7,6 +7,7 @@ import { createRouter } from "../../core/factory.ts";
 import { requireFlag } from "../../core/flags.ts";
 import { requirePermission } from "../../core/middleware/auth.ts";
 import { problems } from "../../core/responses.ts";
+import type { LiveVisitors } from "./live-visitors.ts";
 
 /** One global presence room. */
 const ROOM = "site";
@@ -19,8 +20,12 @@ const ROOM = "site";
 const SITE_ORIGIN = new URL(env.BETTER_AUTH_URL).origin;
 const FEED_INTERVAL_MS = 5000;
 
+/** The binding reaches this Worker's own class, which cf leaves untyped. */
+const presence = (bindings: Env) =>
+  bindings.LIVE_VISITORS as DurableObjectNamespace<LiveVisitors>;
+
 const presenceStub = (bindings: Env) =>
-  bindings.LIVE_VISITORS.get(bindings.LIVE_VISITORS.idFromName(ROOM));
+  presence(bindings).get(presence(bindings).idFromName(ROOM));
 
 const connect = createRoute({
   description:

@@ -8,10 +8,10 @@ Legend: ① must read
 │   ├── 2. Web Worker → workers.dev redirect first, security headers, hashed CSP → apps/web/src/worker.ts
 │   └── 3. API Worker, through the Service Binding → no public address: RBAC, CSRF, body cap, rate limits, Turnstile → apps/api/src/app.ts
 ├── In code ... what every product inherits
-│   ├── The API has no public address → apps/api/wrangler.jsonc
+│   ├── The API has no public address → apps/api/cloudflare.config.ts
 │   ├── The workers.dev redirect runs first → apps/web/src/worker.ts ← see [[docs/flows/web-request]]
 │   │   └── The target is built on the public origin → apps/web/src/shared/site.ts#onSite
-│   ├── No preview URLs for the web Worker → apps/web/wrangler.jsonc
+│   ├── No preview URLs for the web Worker → apps/web/cloudflare.config.ts
 │   ├── Security headers → apps/web/src/worker.ts, apps/api/src/core/middleware/security.ts#security
 │   ├── Hashed CSP → apps/web/astro.config.ts
 │   ├── Auth and roles → packages/auth/src/permissions.ts, apps/api/src/core/middleware/auth.ts#requirePermission ← see [[docs/flows/auth]]
@@ -50,9 +50,9 @@ The gates that protect Orkide and every product derived from it: what lives in c
 
 | Gate | Where | Notes |
 | --- | --- | --- |
-| The API has no public address | `apps/api/wrangler.jsonc` (`workers_dev: false`, `preview_urls: false`) | The Service Binding is its only door, so nothing reaches it around the zone's rules. ADR-035. |
+| The API has no public address | `apps/api/cloudflare.config.ts` (`workersDev: false`, `previewUrls: false`) | The Service Binding is its only door, so nothing reaches it around the zone's rules. ADR-035. |
 | workers.dev redirect runs first | `apps/web/src/worker.ts`, `onSite()` in `shared/site.ts` | Every request on the web Worker's workers.dev address moves to the public origin (301 for GET/HEAD, 308 otherwise). The path is set, not resolved, so a path that begins with two slashes can't become another host. |
-| No preview URLs for the web Worker | `apps/web/wrangler.jsonc` (`preview_urls: false`) | Branch builds upload versions without a reachable URL; they would run with production bindings. Protect previews with Cloudflare Access if a product needs them. |
+| No preview URLs for the web Worker | `apps/web/cloudflare.config.ts` (`previewUrls: false`) | Branch builds upload versions without a reachable URL; they would run with production bindings. Protect previews with Cloudflare Access if a product needs them. |
 | Security headers | `apps/web/src/worker.ts` (`secureHeaders`), `apps/api/src/core/middleware/security.ts` | HSTS (2 years, `includeSubDomains`, `preload`), `X-Frame-Options: DENY`, COOP/CORP, `nosniff`, Permissions-Policy; the API sends `default-src 'none'`. |
 | Hashed CSP | Astro `security.csp` (ADR-015) | No inline `style` attributes, no `define:vars` scripts; scripts only from the origin and `challenges.cloudflare.com`. |
 | Auth and roles | `packages/auth` (Better Auth), `requirePermission` on every admin route | GitHub OAuth and passkeys, sign-up closed to `ADMIN_EMAILS`, roles `owner` / `editor` / `viewer`. A product with password sign-in limits attempts in D1 (`rateLimit.customRules`). |

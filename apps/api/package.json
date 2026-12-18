@@ -13,18 +13,19 @@
   "scripts": {
     "dev": "node scripts/require-dev-vars.ts && vite dev",
     "build": "vite build",
-    "preview": "node scripts/require-dev-vars.ts dist/treefy_api/.dev.vars && vite preview",
-    "deploy": "wrangler deploy",
-    "cf-typegen": "wrangler types --strict-vars=false --env-file .dev.vars.example",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local",
-    "db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+    "preview": "node scripts/require-dev-vars.ts && vite build --mode e2e && vite preview",
+    "deploy": "cf deploy --prebuilt --mode production",
+    "cf-typegen": "cf workers types",
+    "db:migrate:local": "node scripts/d1.ts migrate --local",
+    "db:migrate:remote": "node scripts/d1.ts migrate --remote",
     "db:rerender": "node scripts/rerender-documents.ts",
     "content:import": "node scripts/content.ts import",
     "content:export": "node scripts/content.ts export",
+    "db:previews": "node scripts/d1.ts execute --local --command \"DELETE FROM link_preview\"",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "types": "tsc -p tsconfig.types.json",
-    "db:seed:e2e": "wrangler d1 execute DB --local --file seed/e2e.sql && wrangler r2 object put treefy-media/previews/hyper-sync.html --local --file seed/preview.html --content-type text/html && wrangler r2 object put treefy-media/previews/try.html --local --file seed/preview.html --content-type text/html"
+    "db:seed:e2e": "node scripts/d1.ts execute --local --file seed/e2e.sql && cf r2 objects put previews/hyper-sync.html --bucket-name treefy-media --local --file seed/preview.html --content-type text/html && cf r2 objects put previews/try.html --bucket-name treefy-media --local --file seed/preview.html --content-type text/html"
   },
   "dependencies": {
     "@hono/zod-openapi": "catalog:",
@@ -48,9 +49,9 @@
     "@orkide/config": "workspace:*",
     "@types/node": "catalog:",
     "better-auth": "catalog:",
+    "cf": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "wrangler": "catalog:"
+    "vitest": "catalog:"
   }
 }

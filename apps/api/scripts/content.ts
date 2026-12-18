@@ -5,7 +5,7 @@
  *   node scripts/content.ts import <dir> [--remote]   # Markdown files → posts and projects
  *   node scripts/content.ts export <dir> [--remote] [--force]   # posts and projects → Markdown files
  *
- * The local Miniflare database is the default. Import validates every document with the API's own
+ * The local database (`.cloudflare/state`) is the default. Import validates every document with the API's own
  * input schemas and renders it with `renderDocument`; a document is a draft unless its front
  * matter says otherwise. It is idempotent by slug and language, and never overwrites a translation
  * saved after the last import or export to that database: `<dir>/.content-state.json` keeps the
@@ -14,18 +14,14 @@
  * there too), unless `--force`, and leaves out a document whose table merges cells, which
  * Markdown cannot hold.
  */
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
-  rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import path from "node:path";
 
 import {
@@ -41,7 +37,8 @@ import {
   projectInputSchema,
 } from "@orkide/validators/content";
 
-import { parseWranglerJson } from "./wrangler-json.ts";
+import { query } from "./d1.ts";
+import type { Row } from "./d1.ts";
 
 const [command, folder, ...flags] = process.argv.slice(2);
 if (
@@ -57,28 +54,11 @@ if (
   );
   process.exit(1);
 }
-const target = flags.includes("--remote") ? "--remote" : "--local";
 // `pnpm content:import <dir>` runs here, in apps/api; the folder is relative to where it was typed.
 const root = path.resolve(process.env.INIT_CWD ?? process.cwd(), folder);
 
-const wrangler = (...args: string[]) =>
-  execFileSync(
-    "pnpm",
-    ["exec", "wrangler", "d1", "execute", "DB", target, "--json", ...args],
-    {
-      cwd: path.resolve(import.meta.dirname, ".."),
-      encoding: "utf-8",
-      maxBuffer: 512 * 1024 * 1024,
-    }
-  );
-
-/** Rows of each `;`-separated SELECT, in order. */
-const select = (sql: string) =>
-  (parseWranglerJson(wrangler("--command", sql)) as { results: Row[] }[]).map(
-    (result) => result.results
-  );
-
-type Row = Record<string, string | number | null>;
+/** Rows of each SELECT, in order. */
+const select = (sql: readonly string[]) => query(sql, flags);
 
 const kinds = ["post", "project"] as const;
 type Kind = (typeof kinds)[number];
@@ -93,7 +73,7 @@ interface State {
   remote?: Record<string, number>;
 }
 const statePath = path.join(root, ".content-state.json");
-const database = target === "--remote" ? "remote" : "local";
+const database = flags.includes("--remote") ? "remote" : "local";
 const sha256 = (text: string) =>
   createHash("sha256").update(text).digest("hex");
 const readState = (): State =>
@@ -161,19 +141,6 @@ const quote = (value: unknown): string => {
   return `'${String(value).replaceAll("'", "''")}'`;
 };
 
-const runStatements = (statements: string[]) => {
-  const temporary = mkdtempSync(path.join(tmpdir(), "content-"));
-  const file = path.join(temporary, "content.sql");
-  writeFileSync(file, statements.join("\n"));
-  try {
-    return parseWranglerJson(wrangler("--file", file)) as {
-      results: unknown[];
-    }[];
-  } finally {
-    rmSync(temporary, { recursive: true });
-  }
-};
-
 // Lookups: every term, project, series, media file and translation, in one round trip.
 const [
   categoryRows,
@@ -186,20 +153,18 @@ const [
   projectRows,
   projectTranslationRows,
   projectTagRows,
-] = select(
-  [
-    "SELECT category_id AS id, locale, slug FROM category_translation",
-    "SELECT tag_id AS id, locale, slug FROM tag_translation",
-    "SELECT series_id AS id, locale, slug FROM series_translation",
-    "SELECT id, key, width, height FROM media",
-    "SELECT * FROM post",
-    `SELECT post_id AS id, locale, slug, title, summary, content, seo_title, seo_description, updated_at FROM post_translation`,
-    "SELECT post_id AS id, tag_id FROM post_tag",
-    "SELECT * FROM project",
-    `SELECT project_id AS id, locale, slug, title, summary, content, seo_title, seo_description, updated_at FROM project_translation`,
-    "SELECT project_id AS id, tag_id FROM project_tag",
-  ].join(";\n")
-) as Row[][] as [
+] = select([
+  "SELECT category_id AS id, locale, slug FROM category_translation",
+  "SELECT tag_id AS id, locale, slug FROM tag_translation",
+  "SELECT series_id AS id, locale, slug FROM series_translation",
+  "SELECT id, key, width, height FROM media",
+  "SELECT * FROM post",
+  `SELECT post_id AS id, locale, slug, title, summary, content, seo_title, seo_description, updated_at FROM post_translation`,
+  "SELECT post_id AS id, tag_id FROM post_tag",
+  "SELECT * FROM project",
+  `SELECT project_id AS id, locale, slug, title, summary, content, seo_title, seo_description, updated_at FROM project_translation`,
+  "SELECT project_id AS id, tag_id FROM project_tag",
+]) as Row[][] as [
   Row[],
   Row[],
   Row[],
@@ -585,12 +550,10 @@ const importFiles = () => {
     process.stdout.write(`Nothing to write; ${skipped} file(s) skipped.\n`);
     return;
   }
-  const results = runStatements(statements);
-  // The local runtime answers per statement; the remote import may only answer with a summary.
-  const perStatement = results.length === statements.length;
+  const results = query(statements, flags);
   let imported = 0;
   for (const [index, { key, file }] of written) {
-    if (perStatement && (results[index]?.results.length ?? 0) === 0) {
+    if ((results[index]?.length ?? 0) === 0) {
       skipped += 1;
       process.stdout.write(`- ${file}: skipped, saved while importing\n`);
     } else {

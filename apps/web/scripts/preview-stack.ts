@@ -1,7 +1,8 @@
 /**
- * Serves the production build of both Workers locally (Miniflare, same Service Binding as in
- * production): the API on :8788 and the web Worker on :4322. Used by Lighthouse CI; Playwright
- * starts the same two servers itself.
+ * Serves both Workers locally (Miniflare, same Service Binding as in production): the API on :8788,
+ * rebuilt by its `preview` in the `e2e` mode so that its secrets come from `.dev.vars`, and the web
+ * Worker's production build on :4322. Used by Lighthouse CI; Playwright starts the same two
+ * servers itself.
  *
  * A third listener on :4323 stands in for the Cloudflare edge, which compresses text responses
  * (Miniflare does not): Lighthouse measures that port so its transfer sizes match production. Run `pnpm build` and `pnpm e2e:prepare` first.

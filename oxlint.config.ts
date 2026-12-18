@@ -12,7 +12,7 @@ const jsPlugins = selectJsPlugins(["react-doctor"]);
 const generated = [
   "packages/db/src/schema/auth.ts",
   "packages/i18n/src/paraglide/**",
-  "**/worker-configuration.d.ts",
+  "**/.cloudflare/**",
   "packages/ui/src/tokens/tokens.ts",
   "apps/local/app/shared/charmed.ts",
 ];

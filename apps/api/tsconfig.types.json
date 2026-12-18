@@ -9,5 +9,9 @@
     "outDir": "./dist/types",
     "rootDir": "../.."
   },
-  "include": ["src/client.ts", "worker-configuration.d.ts"]
+  "include": [
+    "src/client.ts",
+    "src/secrets.d.ts",
+    ".cloudflare/types/index.d.ts"
+  ]
 }

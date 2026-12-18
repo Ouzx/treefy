@@ -57,7 +57,7 @@ The order matters: the request id comes first (an incoming `x-request-id` is kep
 
 ## Throttle and session
 
-`rateLimit(binding, scope)` keys a Workers Rate Limiting binding by client IP and scope. Two bindings exist: `RATE_LIMIT_API` for all traffic and `RATE_LIMIT_STRICT` for all of `/api/auth/*` (sign-in, sign-out, passkeys, sessions), uploads and the contact form (limits in `apps/api/wrangler.jsonc`).
+`rateLimit(binding, scope)` keys a Workers Rate Limiting binding by client IP and scope. Two bindings exist: `RATE_LIMIT_API` for all traffic and `RATE_LIMIT_STRICT` for all of `/api/auth/*` (sign-in, sign-out, passkeys, sessions), uploads and the contact form (limits in `apps/api/cloudflare.config.ts`).
 
 | Request | Counted? |
 | --- | --- |

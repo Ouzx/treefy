@@ -4,7 +4,7 @@ import { publishDue as publishDueProjects } from "./modules/project/project.serv
 import { isoDay, rollup } from "./modules/stats/stats.service.ts";
 
 /**
- * The one cron expression, mirrored from `triggers.crons` in `wrangler.jsonc`. The Workers Free
+ * The one cron expression, mirrored from `triggers.scheduled` in `cloudflare.config.ts`. The Workers Free
  * plan allows five cron triggers per account, so every product built on Orkide uses a single one.
  */
 export const CRON = "*/5 * * * *";

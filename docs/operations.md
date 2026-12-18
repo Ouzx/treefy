@@ -3,7 +3,7 @@
 ```tree
 Legend: ① must read
 Operations: how treefy.ouzx.me runs in production, how to run it locally, what waits on the owner and the day-to-day work
-├── Production → treefy.ouzx.me on the ouzx.me zone, its Workers and its own Cloudflare resources → apps/web/wrangler.jsonc, apps/api/wrangler.jsonc
+├── Production → treefy.ouzx.me on the ouzx.me zone, its Workers and its own Cloudflare resources → apps/web/cloudflare.config.ts, apps/api/cloudflare.config.ts
 ├── Local setup ← see [[docs/flows/local-setup]] → apps/api/.dev.vars.example
 ├── Claude Code on the web → cloud sessions start from the orkide-solutions workspace, whose docs folder has an `agent-setup.md` for them
 ├── Pending production setup → what waits on the owner; none is set to a placeholder, the API starts without them
@@ -12,19 +12,18 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 │   └── 3. `RESEND_API_KEY` → optional, only if a mail is ever added back (ADR-027) → apps/api/src/shared/mailer.ts
 ├── The preview's snapshots → rebuilt and uploaded at each release by one command ← see [[docs/publish-previews]] → scripts/preview/publish.sh
 ├── ① Day to day → deploys, migrations, secrets and the remote cache
-│   ├── Deploys → from `main` through Workers Builds, one build per Worker; manually the API first, then the web → apps/api/package.json
+│   ├── Deploys → from `main` through Workers Builds, one build per Worker; manually the API first, then the web; production builds only (ADR-129) → apps/api/package.json
 │   ├── Remote migrations → the API's Workers Builds command runs them before every deploy; a manual `deploy` does not → apps/api/package.json
-│   ├── ① Backups → `wrangler d1 export` refuses the database once the search migration's FTS5 table exists; the restore path is D1 Time Travel, which rolls back the whole database → packages/db/migrations/20261202015933_search/migration.sql
-│   ├── Secrets → `wrangler secret put <NAME>` inside `apps/api`, never in git; the vars are in apps/api/wrangler.jsonc
+│   ├── ① Backups → cf has no D1 export, and Wrangler's refuses the database once the search migration's FTS5 table exists; the restore path is D1 Time Travel, which rolls back the whole database → packages/db/migrations/20261202015933_search/migration.sql
+│   ├── Secrets → `cf workers secrets update <NAME> --type secret_text` inside `apps/api`, never in git; production declares only `BETTER_AUTH_SECRET` (ADR-129) → apps/api/cloudflare.config.ts
 │   ├── Content in and out as Markdown → `pnpm content:import <dir>` and `pnpm content:export <dir>`, local unless `--remote` (Orkide's ADR-042); treefy keeps no documents, so it has nothing to move today → apps/api/scripts/content.ts
-│   │   └── Wrangler's answer → its `--json` output is read from the first line that opens an array or an object: with `--remote --file` upload progress comes first; `db:rerender` reads it the same way → apps/api/scripts/wrangler-json.ts#parseWranglerJson
 │   └── Turborepo Remote Cache → the repo secret `TURBO_TOKEN` and the variable `TURBO_TEAM` → .github/workflows/ci.yml
 └── Rate limiting is approximate → soft abuse damping, not a guarantee → apps/api/src/core/middleware/rate-limit.ts
 ```
 
 ## Production
 
-Production is `https://treefy.ouzx.me` (first deployed on 2026-11-29): the web Worker `treefy-web` serves it as its custom domain on the `ouzx.me` zone (`routes` in `apps/web/wrangler.jsonc`), and its workers.dev address `https://treefy-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`; as on every Orkide site, a page already in the Worker's cache is served on either host, since Workers Cache keys by path). The API Worker `treefy-api` has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021, the preview's in ADR-041; the security gates in code and at the edge are in `security.md`.
+Production is `https://treefy.ouzx.me` (first deployed on 2026-11-29): the web Worker `treefy-web` serves it as its custom domain on the `ouzx.me` zone (`domains` in `apps/web/cloudflare.config.ts`), and its workers.dev address `https://treefy-web.ouzx.workers.dev` redirects there (`WORKERS_DEV_HOST`; as on every Orkide site, a page already in the Worker's cache is served on either host, since Workers Cache keys by path). The API Worker `treefy-api` has no public address (no workers.dev, no preview URLs, ADR-035) and is reached only through the Service Binding: the browser only talks to web, and `/api/*` is forwarded. Decisions behind this setup: ADR-019 to ADR-021, the preview's in ADR-041; the security gates in code and at the edge are in `security.md`.
 
 Own resources, all on the account that holds the `ouzx.me` zone (`55e0c641ab2a26144df0acd1b4ce3371`), none shared with Orkide, ouzx.me or AbanTCon:
 
@@ -58,12 +57,12 @@ The site, the stats beacon, the downloads and the preview work without these; ea
 
 1. **GitHub sign-in** (needed to sign in to `/admin`; set on 2026-12-01): an **OAuth App** (GitHub -> Settings -> Developer settings -> OAuth Apps -> New), not a GitHub App, which shares the verified email sign-in checks only with an extra permission. Homepage `https://treefy.ouzx.me`, callback `https://treefy.ouzx.me/api/auth/callback/github` (update both whenever the public origin changes). Then, from `apps/api`:
    ```bash
-   pnpm exec wrangler secret put GITHUB_CLIENT_ID
-   pnpm exec wrangler secret put GITHUB_CLIENT_SECRET
+   pnpm exec cf workers secrets update GITHUB_CLIENT_ID --type secret_text
+   pnpm exec cf workers secrets update GITHUB_CLIENT_SECRET --type secret_text
    ```
    Both, or sign-in stays off. The first sign-in with an `ADMIN_EMAILS` address creates the `owner` account (sign-up is otherwise closed); add a passkey afterwards.
-2. **`ANALYTICS_API_TOKEN`** (needed to read the stats page; set on 2026-12-01): create an API token with _Account Analytics: Read_ on this account, then `pnpm exec wrangler secret put ANALYTICS_API_TOKEN` from `apps/api`. Events are written from the first visit on; only reading them waits for the token.
-3. **`RESEND_API_KEY`** (optional): nothing sends mail since the contact page went. Set it (`pnpm exec wrangler secret put RESEND_API_KEY` from `apps/api`) only if a mail is ever added back (ADR-027).
+2. **`ANALYTICS_API_TOKEN`** (needed to read the stats page; set on 2026-12-01): create an API token with _Account Analytics: Read_ on this account, then `pnpm exec cf workers secrets update ANALYTICS_API_TOKEN --type secret_text` from `apps/api`. Events are written from the first visit on; only reading them waits for the token.
+3. **`RESEND_API_KEY`** (optional): nothing sends mail since the contact page went. Set it (`pnpm exec cf workers secrets update RESEND_API_KEY --type secret_text` from `apps/api`) only if a mail is ever added back (ADR-027).
 
 ## The preview's snapshots
 
@@ -76,14 +75,14 @@ scripts/preview/publish.sh [--no-upload] [--try <clone>]... <out-dir> <clone>...
 # (treefy is a fresh clone of the public repo, gh repo clone Ouzx/treefy, made again at each release; --no-upload builds and checks only)
 ```
 
-It builds the local app, snapshots each repo named last (`apps/local/snapshot.ts`, its PRs read through `gh`) and the `--try` repos together, refuses a page that holds a path or a token of the machine, and uploads each as `previews/<repo folder>.html`, the `--try` page as `try.html`. The tea-timer clone is the app's tour sample made as a repo: `bun scripts/preview/tea-timer.ts ../.prototypes/treefy-samples` makes it (once; `apps/local/sample.ts` builds it there and keeps it), its agent's tour in its git folder. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec wrangler r2 object delete treefy-media/previews/<sample>.html --remote` from `apps/api`.
+It builds the local app, snapshots each repo named last (`apps/local/snapshot.ts`, its PRs read through `gh`) and the `--try` repos together, refuses a page that holds a path or a token of the machine, and uploads each as `previews/<repo folder>.html`, the `--try` page as `try.html`. The tea-timer clone is the app's tour sample made as a repo: `bun scripts/preview/tea-timer.ts ../.prototypes/treefy-samples` makes it (once; `apps/local/sample.ts` builds it there and keeps it), its agent's tour in its git folder. The upload alone purges the cached preview pages, within seconds (the bucket's event notification reaches the API's queue consumer, which purges the `previews` tag; it logs `preview snapshot changed`). A new sample is a new upload; its link on the landing page is a code change. To take one down: `pnpm exec cf r2 objects delete previews/<sample>.html --bucket-name treefy-media` from `apps/api`.
 
 ## Day to day
 
-- Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app: `apps/<app>/*`, `packages/*` and the workspace files, never Markdown or `docs/`); other branches upload a version without a public URL. Build `pnpm turbo run build --filter=@orkide/<app>...`; deploy `pnpm --filter @orkide/api run db:migrate:remote && pnpm --filter @orkide/api run deploy` for the API, `pnpm --filter @orkide/web run deploy` for the web. Manual deploy: the same two commands, API first.
-- Backups: from the deploy that applies `20261202015933_search`, `wrangler d1 export` refuses treefy's database (D1 cannot export a database holding an FTS5 virtual table). Restoring is D1 Time Travel (`wrangler d1 time-travel restore`), which rolls back the whole database to a point in time.
+- Deploys happen from `main` through Workers Builds (one build per Worker, watch paths per app: `apps/<app>/*`, `packages/*` and the workspace files, never Markdown or `docs/`); other branches upload a version without a public URL. Build `pnpm turbo run build --filter=@orkide/<app>...`; deploy `pnpm --filter @orkide/api run db:migrate:remote && pnpm --filter @orkide/api run deploy` for the API, `pnpm --filter @orkide/web run deploy` for the web. Manual deploy: the same two commands, API first. Each app's `deploy` is `cf deploy --prebuilt --mode production`, which refuses a build recorded in another mode, such as the `e2e` build a local preview leaves (ADR-129); never a bare `cf deploy --prebuilt`, which skips that check. Other branches upload with `pnpm --filter @orkide/<app> exec cf workers versions create --prebuilt --mode production`.
+- Backups: cf has no D1 export, and from the deploy that applies `20261202015933_search` Wrangler's refuses treefy's database (D1 cannot export a database holding an FTS5 virtual table). Restoring is D1 Time Travel (`cf d1 time-travel restore`), which rolls back the whole database to a point in time.
 - Remote migrations: `pnpm --filter @orkide/api db:migrate:remote`. The API's build command in the Workers Builds dashboard runs it before every deploy (ADR-020); `package.json`'s `build` and `deploy` don't, so run it first before a manual deploy.
-- Secrets: `wrangler secret put <NAME>` inside `apps/api`; values never go in git. Set: `BETTER_AUTH_SECRET` (generated at the first deploy; changing it signs everyone out and resets the day's visitor hashes). `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (an OAuth App's) and `ANALYTICS_API_TOKEN` since 2026-12-01. Pending: optionally `RESEND_API_KEY` (above). `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` are vars in `apps/api/wrangler.jsonc`.
+- Secrets: `pnpm exec cf workers secrets update <NAME> --type secret_text` inside `apps/api` (it asks for the value); values never go in git. Production declares only `BETTER_AUTH_SECRET` in `cloudflare.config.ts`, so a deploy refuses to run without it and keeps every other secret (ADR-129). Set: `BETTER_AUTH_SECRET` (generated at the first deploy; changing it signs everyone out and resets the day's visitor hashes). `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` (an OAuth App's) and `ANALYTICS_API_TOKEN` since 2026-12-01. Pending: optionally `RESEND_API_KEY` (above). `ENVIRONMENT`, `LOG_LEVEL` and `BETTER_AUTH_URL` are text values in production's config (`apps/api/cloudflare.config.ts`), and secrets from `.dev.vars` in every other mode.
 - Turborepo Remote Cache in CI: set repo secret `TURBO_TOKEN` and variable `TURBO_TEAM`.
 
 ## Rate limiting is approximate

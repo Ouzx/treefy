@@ -7,9 +7,16 @@ import { env, exports } from "cloudflare:workers";
 
 export const ORIGIN = "http://localhost:4321";
 
+/**
+ * The Worker's own fetch handler. cf types `exports` from the config, whose entrypoint is a path
+ * (`scripts/d1.ts` imports the config in Node, which refuses cf's typed-entrypoint import), so it
+ * cannot know the module has a default export.
+ */
+const worker = exports.default as Fetcher;
+
 /** Sends a request through the Worker's real fetch handler (full middleware stack). */
 export const request = (path: string, init: RequestInit = {}) =>
-  exports.default.fetch(new Request(`${ORIGIN}${path}`, init));
+  worker.fetch(new Request(`${ORIGIN}${path}`, init));
 
 /** GETs `path` and parses the JSON body. */
 export const getJson = async <T = unknown>(path: string): Promise<T> => {

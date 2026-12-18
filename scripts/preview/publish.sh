@@ -39,8 +39,8 @@ publish() {
   fi
   echo "$name: $(du -h "$file" | cut -f1)"
   if ((upload)); then
-    pnpm --filter @orkide/api exec wrangler r2 object put "treefy-media/previews/$name.html" \
-      --remote --file "$file" --content-type "text/html; charset=utf-8"
+    pnpm --filter @orkide/api exec cf r2 objects put "previews/$name.html" --bucket-name treefy-media \
+      --file "$file" --content-type "text/html; charset=utf-8"
   fi
 }
 

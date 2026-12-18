@@ -17,7 +17,7 @@ const file = path.resolve(
 
 const fail = (reason: string): never => {
   process.stderr.write(
-    `${reason}\nCreate apps/api/.dev.vars from apps/api/.dev.vars.example (BETTER_AUTH_SECRET needs 32+ characters; any value works locally, GitHub values may be left empty, Resend values may be placeholders) and rebuild with \`pnpm build\`. See docs/operations.md, "Local setup".\n`
+    `${reason}\nCreate apps/api/.dev.vars from apps/api/.dev.vars.example (BETTER_AUTH_SECRET needs 32+ characters; any value works locally, GitHub values may be left empty, Resend values may be placeholders); it is read when the server starts. See docs/operations.md, "Local setup".\n`
   );
   process.exit(1);
 };

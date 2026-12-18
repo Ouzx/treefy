@@ -71,7 +71,7 @@ const sqlResponseSchema = <T extends z.ZodType>(row: T) =>
 const log = logger.child({ module: "analytics" });
 
 /**
- * The SQL API needs an account id and an API token. The id ships in `wrangler.jsonc`; the token is
+ * The SQL API needs an account id and an API token. The id ships in `cloudflare.config.ts`; the token is
  * a secret that is empty (`ANALYTICS_API_TOKEN=`) or unset wherever it was never provisioned, e.g. local dev.
  */
 export const isQueryConfigured = (): boolean =>
