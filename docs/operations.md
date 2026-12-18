@@ -17,6 +17,7 @@ Operations: how treefy.ouzx.me runs in production, how to run it locally, what w
 │   ├── ① Backups → `wrangler d1 export` refuses the database once the search migration's FTS5 table exists; the restore path is D1 Time Travel, which rolls back the whole database → packages/db/migrations/20261202015933_search/migration.sql
 │   ├── Secrets → `wrangler secret put <NAME>` inside `apps/api`, never in git; the vars are in apps/api/wrangler.jsonc
 │   ├── Content in and out as Markdown → `pnpm content:import <dir>` and `pnpm content:export <dir>`, local unless `--remote` (Orkide's ADR-042); treefy keeps no documents, so it has nothing to move today → apps/api/scripts/content.ts
+│   │   └── Wrangler's answer → its `--json` output is read from the first line that opens an array or an object: with `--remote --file` upload progress comes first; `db:rerender` reads it the same way → apps/api/scripts/wrangler-json.ts#parseWranglerJson
 │   └── Turborepo Remote Cache → the repo secret `TURBO_TOKEN` and the variable `TURBO_TEAM` → .github/workflows/ci.yml
 └── Rate limiting is approximate → soft abuse damping, not a guarantee → apps/api/src/core/middleware/rate-limit.ts
 ```

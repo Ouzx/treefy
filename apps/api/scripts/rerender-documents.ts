@@ -14,6 +14,8 @@ import path from "node:path";
 
 import { renderDocument } from "@orkide/content/render";
 
+import { parseWranglerJson } from "./wrangler-json.ts";
+
 const target = process.argv.at(2);
 if (target !== "--local" && target !== "--remote") {
   process.stderr.write(
@@ -47,7 +49,7 @@ const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 const statements = (["post", "project"] as const).flatMap((kind) => {
   const table = `${kind}_translation`;
-  const [result] = JSON.parse(
+  const [result] = parseWranglerJson(
     wrangler(
       "--json",
       "--command",
@@ -75,7 +77,7 @@ if (statements.length === 0) {
 const folder = mkdtempSync(path.join(tmpdir(), "rerender-"));
 const file = path.join(folder, "rerender.sql");
 writeFileSync(file, statements.join("\n"));
-const results = JSON.parse(wrangler("--json", "--file", file)) as {
+const results = parseWranglerJson(wrangler("--json", "--file", file)) as {
   results: unknown[];
 }[];
 rmSync(folder, { recursive: true });

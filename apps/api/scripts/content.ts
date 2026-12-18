@@ -41,6 +41,8 @@ import {
   projectInputSchema,
 } from "@orkide/validators/content";
 
+import { parseWranglerJson } from "./wrangler-json.ts";
+
 const [command, folder, ...flags] = process.argv.slice(2);
 if (
   (command !== "import" && command !== "export") ||
@@ -72,7 +74,7 @@ const wrangler = (...args: string[]) =>
 
 /** Rows of each `;`-separated SELECT, in order. */
 const select = (sql: string) =>
-  (JSON.parse(wrangler("--command", sql)) as { results: Row[] }[]).map(
+  (parseWranglerJson(wrangler("--command", sql)) as { results: Row[] }[]).map(
     (result) => result.results
   );
 
@@ -164,7 +166,9 @@ const runStatements = (statements: string[]) => {
   const file = path.join(temporary, "content.sql");
   writeFileSync(file, statements.join("\n"));
   try {
-    return JSON.parse(wrangler("--file", file)) as { results: unknown[] }[];
+    return parseWranglerJson(wrangler("--file", file)) as {
+      results: unknown[];
+    }[];
   } finally {
     rmSync(temporary, { recursive: true });
   }
