@@ -176,6 +176,14 @@
   padding: 0 12px;
   font-size: var(--text-md);
 }
+/* An icon alone, as square as it is tall: its name in its tooltip and for a screen reader */
+.btn.square {
+  width: 32px;
+  padding: 0;
+}
+.btn.small.square {
+  width: 28px;
+}
 .btn[disabled] {
   opacity: 0.45;
   cursor: default;

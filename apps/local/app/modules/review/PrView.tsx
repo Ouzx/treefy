@@ -11,8 +11,8 @@ import { prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
-import { answers, go, name, src } from "../../store";
-import type { Entry } from "../../types";
+import { answers, go, loadMessage, messages, name, src } from "../../store";
+import type { Entry, Pr } from "../../types";
 import { WORD } from "../prs/Prs";
 import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
@@ -33,40 +33,26 @@ export function PrView({
   entry?: Entry;
 }) {
   const pr = entry && prsHere().get(entry.id);
-  const at = name.value;
-  // Its description: the copy the server kept at once, the one read behind it when it differs; null when it couldn't be read
-  const [body, setBody] = useState<{ n: number; text: string | null }>();
-  useEffect(() => {
-    const n = pr?.number;
-    if (!n || !src.value.prBody) {
-      return;
-    }
-    const put = (text: string | null) =>
-      name.value === at && setBody({ n, text });
-    src.value.prBody(at, n, put).then(put, () => put(null));
-  }, [at, pr?.number]);
-  const shown = pr && body && body.n === pr.number ? body.text : undefined;
-  const md = useMemo(() => (shown ? prParts(shown) : []), [shown]);
+  const shown = usePrBody(pr);
+  const id = entry?.id ?? "";
+  // The review message its agent saved for this change, if any: shown in place of the PR's description (round 17)
+  useEffect(() => void (id && loadMessage(id)), [id]);
+  const msg = messages.value.get(id);
   // Each flag's answer: the description's, else the one written here
   const a = { ...answers.value, ...answered(review, shown ?? "") };
   const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
   // A flag with no answer of its own: the PR body it would write leaves it unanswered (PrView.test.ts)
   const open = review.flags.filter((f) => !a[f.text]?.trim());
-  const id = entry?.id ?? "";
-  // A code reference in the description opens its file on the change's side
-  const onProse = (e: MouseEvent) => {
-    const ref = (e.target as HTMLElement).closest<HTMLElement>("[data-path]");
-    if (ref) {
-      go({
-        view: "files",
-        file: ref.dataset.path!,
-        line: ref.dataset.line ? Number(ref.dataset.line) : undefined,
-        symbol: ref.dataset.symbol,
-        entry: id,
-        side: "head",
-      });
-    }
-  };
+  const tag = msg && (
+    <span
+      class="prd-msg"
+      {...tip(
+        "Its agent's message for this review, in place of the PR's description: Diff shows the PR's"
+      )}
+    >
+      Review message
+    </span>
+  );
   return (
     <div class="prview">
       <div class="prview-in">
@@ -85,6 +71,7 @@ export function PrView({
                     {pr.head} → {pr.base}
                   </span>
                 </span>
+                {tag}
                 {pr.url && (
                   <button
                     type="button"
@@ -97,52 +84,21 @@ export function PrView({
                 )}
               </>
             ) : (
-              <span class="prd-title">
-                {entry?.label ?? "This change"}{" "}
-                <span class="faint">has no PR yet</span>
-              </span>
+              <>
+                <span class="prd-title">
+                  {entry?.label ?? "This change"}{" "}
+                  <span class="faint">has no PR yet</span>
+                </span>
+                {tag}
+              </>
             )}
           </div>
-          <div
-            class="prd-body article prose mdv"
-            onClick={onProse as unknown as (e: Event) => void}
-          >
-            {pr ? (
+          <div class="prd-body article prose mdv">
+            {msg ? (
+              <Md text={msg.text} entry={id} />
+            ) : pr ? (
               src.value.prBody ? (
-                shown === undefined ? (
-                  <p class="faint">Reading its description from GitHub…</p>
-                ) : shown === null ? (
-                  <p class="faint">
-                    Its description couldn't be read from GitHub.
-                  </p>
-                ) : md.length ? (
-                  md.map((p, i) =>
-                    "tree" in p ? (
-                      <div class="treecard" key={i}>
-                        <FlowTree
-                          tree={model(p.tree).tree}
-                          onRef={(pl) =>
-                            go({
-                              view: "files",
-                              file: pl.path,
-                              line: pl.line,
-                              symbol: pl.symbol,
-                              entry: id,
-                              side: "head",
-                            })
-                          }
-                        />
-                      </div>
-                    ) : (
-                      <div
-                        key={i}
-                        dangerouslySetInnerHTML={{ __html: p.html }}
-                      />
-                    )
-                  )
-                ) : (
-                  <p class="faint">No description.</p>
-                )
+                <PrText text={shown} entry={id} />
               ) : (
                 <p class="faint">
                   This page holds no description: treefy app reads it from
@@ -187,6 +143,81 @@ export function PrView({
           />
         </section>
       </div>
+    </div>
+  );
+}
+
+/**
+ * A PR's description as its author wrote it, read from GitHub through the server (ADR-118): the copy it kept at once, the one read
+ * behind it when it differs; undefined while it's read or with no PR, null when it couldn't be read. Review's PR view and Diff's.
+ */
+export function usePrBody(pr: Pr | undefined) {
+  const at = name.value;
+  const [body, setBody] = useState<{ n: number; text: string | null }>();
+  useEffect(() => {
+    const n = pr?.number;
+    if (!n || !src.value.prBody) {
+      return;
+    }
+    const put = (text: string | null) =>
+      name.value === at && setBody({ n, text });
+    src.value.prBody(at, n, put).then(put, () => put(null));
+  }, [at, pr?.number]);
+  return pr && body && body.n === pr.number ? body.text : undefined;
+}
+
+/** A PR's description as it's read: a line while it's read or when it couldn't be, else its Markdown. */
+export const PrText = ({
+  text,
+  entry,
+}: {
+  text: string | null | undefined;
+  entry: string;
+}) =>
+  text === undefined ? (
+    <p class="faint">Reading its description from GitHub…</p>
+  ) : text === null ? (
+    <p class="faint">Its description couldn't be read from GitHub.</p>
+  ) : (
+    <Md text={text} entry={entry} />
+  );
+
+/**
+ * Markdown as a PR's description reads (ADR-122): through the app's renderer, treefy's own sections left out, its fenced trees drawn
+ * as the app draws trees; a code reference, in a tree or the prose, opens its file on the change's side.
+ */
+function Md({ text, entry }: { text: string; entry: string }) {
+  const md = useMemo(() => prParts(text), [text]);
+  const toFile = (file: string, line?: number, symbol?: string) =>
+    go({ view: "files", file, line, symbol, entry, side: "head" });
+  if (!md.length) {
+    return <p class="faint">No description.</p>;
+  }
+  return (
+    <div
+      class="md-parts"
+      onClick={(e) => {
+        const ref = (e.target as HTMLElement).closest<HTMLElement>(
+          "[data-path]"
+        );
+        if (ref) {
+          const { path, line, symbol } = ref.dataset;
+          toFile(path!, line ? Number(line) : undefined, symbol);
+        }
+      }}
+    >
+      {md.map((p, i) =>
+        "tree" in p ? (
+          <div class="treecard" key={i}>
+            <FlowTree
+              tree={model(p.tree).tree}
+              onRef={(pl) => toFile(pl.path, pl.line, pl.symbol)}
+            />
+          </div>
+        ) : (
+          <div key={i} dangerouslySetInnerHTML={{ __html: p.html }} />
+        )
+      )}
     </div>
   );
 }

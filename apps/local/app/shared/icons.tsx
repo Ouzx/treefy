@@ -195,6 +195,15 @@ export const Code = (p: P) =>
   svg(<path d="m8 7-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16" />, p);
 export const Check = (p: P) =>
   svg(<path d="m5 12.5 4.5 4.5L19 7.5" />, { size: 12, ...p });
+/** Two checks, every change at once: Diff's Check all, apart from Approve's one (round 17). */
+export const CheckAll = (p: P) =>
+  svg(
+    <>
+      <path d="M18 6 7 17l-5-5" />
+      <path d="m22 10-7.5 7.5L13 16" />
+    </>,
+    p
+  );
 export const CopyIcon = (p: P) =>
   svg(
     <>

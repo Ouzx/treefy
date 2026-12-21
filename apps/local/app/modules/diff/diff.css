@@ -40,17 +40,21 @@
   margin-left: auto;
   gap: 8px;
 }
+/* The verdict and the tools as one: a narrow window moves them to the next line whole (round 17) */
+.dbar .dtools {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 .dbar .ring {
   width: 20px;
   height: 20px;
 }
-/* A phone's two lines: the change and its progress, then the verdict and the tools, a little tighter, their words without icons */
+/* A phone's two lines: the change and its progress, then the verdict and the tools, the filter's a little tighter (round 17: the
+   others are icons alone) */
 @media (max-width: 480px) {
-  .dbar .btn.small {
+  .dbar .nfilt {
     padding-inline: 8px;
-  }
-  .dbar .btn.small:not(.nfilt) > svg {
-    display: none;
   }
 }
 /* The cards' headers hold at the pane's top: no pane header above them any more */
@@ -73,6 +77,97 @@
 .diffpanes > :is(.filespane, .sideline) {
   grid-column: 2;
   grid-row: 1;
+}
+/* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut; in the column
+   the cards take when the content is centered */
+.dmsg {
+  margin: 16px 16px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  overflow: clip;
+  interpolate-size: allow-keywords;
+}
+.centered .dmsg {
+  margin-inline: max(16px, calc((100% - 1008px) / 2));
+}
+.dmsg::details-content {
+  block-size: 0;
+  overflow-y: clip;
+  transition:
+    block-size var(--duration-medium) var(--ease-smooth-out),
+    content-visibility var(--duration-medium) allow-discrete;
+}
+.dmsg[open]::details-content {
+  block-size: auto;
+}
+.dmsg-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 14px;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  font-size: var(--text-md);
+  color: var(--fg-2);
+  transition: background var(--duration-quick) var(--ease-smooth-out);
+}
+.dmsg-head::-webkit-details-marker {
+  display: none;
+}
+.dmsg-head:hover {
+  background: var(--hover);
+}
+.dmsg[open] > .dmsg-head {
+  border-bottom: 1px solid var(--border);
+}
+.dmsg-head > svg:not(.dmsg-chev) {
+  flex: none;
+  color: var(--green);
+}
+.dmsg-chev {
+  flex: none;
+  color: var(--fg-3);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.dmsg[open] > .dmsg-head .dmsg-chev {
+  transform: rotate(90deg);
+}
+.dmsg-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 500;
+}
+.dmsg-ref {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+  color: var(--fg-3);
+}
+.dmsg-body {
+  margin: 0;
+  padding: 16px;
+  font-size: var(--text-base);
+}
+@media (max-width: 480px) {
+  .dmsg-ref {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dmsg::details-content,
+  .dmsg-chev {
+    transition: none;
+  }
 }
 /* No tree docs: a quiet line over the cards, and the button that asks your agent to set them up */
 .nodocs {

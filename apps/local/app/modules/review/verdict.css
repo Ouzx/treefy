@@ -76,6 +76,12 @@
   border-color: color-mix(in srgb, var(--red) 40%, transparent);
   color: var(--red);
 }
+/* Its icon pops as the verdict is given */
+@media (prefers-reduced-motion: no-preference) {
+  .vbtn.on > svg {
+    animation: pr-pop var(--duration-medium) var(--ease-bounce);
+  }
+}
 .nkinds {
   display: flex;
   flex-wrap: wrap;

@@ -36,15 +36,33 @@
 .prd-gh {
   margin-left: auto;
 }
+/* The agent's review message shown in place of the PR's description, said so (round 17) */
+.prd-msg {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prd-msg {
+    animation: pr-pop var(--duration-medium) var(--ease-bounce);
+  }
+}
 .prview .prd-body {
   margin: 0;
   padding: 16px;
   font-size: var(--text-base);
 }
-.prd-body > :first-child > :first-child {
+.md-parts > :first-child > :first-child {
   margin-top: 0;
 }
-.prd-body > :last-child > :last-child {
+.md-parts > :last-child > :last-child {
   margin-bottom: 0;
 }
 /* treefy's part: the PR body as Flags shows it, at its whole height here, the page scrolling it */

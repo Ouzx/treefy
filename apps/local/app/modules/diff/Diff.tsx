@@ -14,7 +14,10 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
   Check,
+  CheckAll,
+  ChevronRight,
   Diff as DiffIcon,
+  External,
   FileIcon,
   Minus,
   PanelRight,
@@ -40,7 +43,13 @@ import {
   useGenerated,
 } from "../../shared/NoiseMenu";
 import { entryIn, prsHere } from "../../shared/prs";
-import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
+import {
+  flash,
+  landFirst,
+  reveal,
+  revealCard,
+  unreveal,
+} from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
@@ -59,21 +68,24 @@ import {
   route,
   sessionOpen,
   settings,
+  src,
   toast,
   writeNote,
 } from "../../store";
-import type { Entry } from "../../types";
+import type { Entry, Pr } from "../../types";
 import { findOpen } from "../find/FindBar";
 import { InitNow } from "../overview/Overview";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FilesPane } from "../review/FilesPane";
+import { PrText, usePrBody } from "../review/PrView";
 import {
   check,
   flipSince,
   hunkIn,
   openMore,
+  openPr,
   said,
   titlesOf,
   what,
@@ -184,6 +196,12 @@ function Cards({
   const pane = useRef<HTMLElement>(null);
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
+  // Its PR's message over the cards, open or folded as you left it (round 17)
+  const pr = prsHere().get(id);
+  const [msgOpen, setMsgOpen] = useState(() =>
+    kept.get("treefy:diff-message", true)
+  );
+  const msgShown = Boolean(pr?.number && src.value.prBody && msgOpen);
   // The card a check just marked, kept in sight above the next; a press that waits for its second, and the word that a lone one didn't do it
   const acted = useRef<string>(undefined);
   const space = useRef<{ what: string; at: number }>(undefined);
@@ -191,12 +209,19 @@ function Cards({
   const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
-  // Opened with no card picked, the first card's first change in view, not its file's first line
+  // Opened with no card picked, the first card's first change in view, not its file's first line; with its PR's message open over
+  // them, the pane at its top, the message first, as a PR's page opens on its description, the PR read late too
   useLayoutEffect(() => {
-    if (!sel) {
+    if (!sel && !msgShown) {
       landFirst(pane.current);
     }
   }, []);
+  useLayoutEffect(() => {
+    if (!sel && msgShown && pane.current) {
+      unreveal(pane.current);
+      pane.current.scrollTop = 0;
+    }
+  }, [pr?.number]);
   // What the keys pick heads the pane, the card a check marked above it, shut; a press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -322,6 +347,7 @@ function Cards({
         "rightPanel",
         "approve",
         "changes",
+        "github",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -431,6 +457,8 @@ function Cards({
         );
       } else if (k === "filter") {
         pressKey(k, document);
+      } else if (k === "github") {
+        openPr(pr?.url);
       } else if (k === "approve" || k === "changes") {
         // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
         judgeKey(k, id, review);
@@ -442,7 +470,6 @@ function Cards({
     return () => document.removeEventListener("keydown", keys);
   });
   const repo = review.repos[0];
-  const pr = prsHere().get(id);
   // A repo with tree docs: no flows here, but the chips to the nodes that explain a change; with none, a line offers to set them up
   const docs = p.catalog.flows.length > 0;
   return (
@@ -479,51 +506,77 @@ function Cards({
             {done}/{byFile.size}
           </span>
         </span>
-        <VerdictBar entry={id} r={review} />
-        {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
-        {left && items.length > 1 && (
+        {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
+        <span class="dtools">
+          <VerdictBar entry={id} r={review} />
+          {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
+          {left && items.length > 1 && (
+            <button
+              type="button"
+              class="btn small ghost square"
+              aria-label={left === "done" ? "Uncheck all" : "Check all"}
+              {...tip(
+                left === "done"
+                  ? "Uncheck all: mark every change listed not reviewed"
+                  : "Check all: mark every change listed reviewed; a must-read one is left for its own check"
+              )}
+              onClick={() =>
+                check(keysOf(items, u), left !== "done", u, titles, "code")
+              }
+            >
+              {left === "done" ? <Minus size={14} /> : <CheckAll size={15} />}
+            </button>
+          )}
+          {/* Its PR on GitHub, in a new tab: Shift and G, as in Review */}
+          {pr?.url && (
+            <button
+              type="button"
+              class="btn small ghost square"
+              aria-label="Open its PR in a new tab"
+              {...tip("Open its PR on GitHub in a new tab", "github")}
+              onClick={() => openPr(pr.url)}
+            >
+              <External size={14} />
+            </button>
+          )}
+          <NoiseMenu
+            counts={tally(
+              all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
+              gen
+            )}
+            off={all.length - items.length}
+            what="changes"
+          />
           <button
             type="button"
-            class="btn small ghost"
+            class="iconbtn ptoggle"
+            onClick={() => setShowFiles(!showFiles)}
+            aria-pressed={showFiles}
+            aria-label="The changed files' list"
             {...tip(
-              left === "done"
-                ? "Mark every change listed not reviewed"
-                : "Mark every change listed reviewed; a must-read one is left for its own check"
+              showFiles
+                ? "The changed files' list is on: hide it"
+                : "Show the changed files' list",
+              "rightPanel"
             )}
-            onClick={() =>
-              check(keysOf(items, u), left !== "done", u, titles, "code")
-            }
           >
-            {left === "done" ? <Minus size={13} /> : <Check size={13} />}
-            {left === "done" ? "Uncheck all" : "Check all"}
+            <PanelRight />
           </button>
-        )}
-        <NoiseMenu
-          counts={tally(
-            all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
-            gen
-          )}
-          off={all.length - items.length}
-          what="changes"
-        />
-        <button
-          type="button"
-          class="iconbtn ptoggle"
-          onClick={() => setShowFiles(!showFiles)}
-          aria-pressed={showFiles}
-          aria-label="The changed files' list"
-          {...tip(
-            showFiles
-              ? "The changed files' list is on: hide it"
-              : "Show the changed files' list",
-            "rightPanel"
-          )}
-        >
-          <PanelRight />
-        </button>
+        </span>
       </div>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
+          {pr?.number && src.value.prBody && (
+            <PrMessage
+              pr={pr}
+              entry={id}
+              open={msgOpen}
+              onToggle={(on) => {
+                setMsgOpen(on);
+                kept.set("treefy:diff-message", on);
+              }}
+            />
+          )}
           {!docs && (
             <div class="ncunder faint nodocs">
               No tree docs here yet, so the changes read file by file. Set
@@ -594,5 +647,41 @@ function Cards({
         )}
       </div>
     </div>
+  );
+}
+
+/** Its PR's message over the cards, as Review's PR view draws a description, folded and opened on its header (round 17). */
+function PrMessage({
+  pr,
+  entry,
+  open,
+  onToggle,
+}: {
+  pr: Pr;
+  entry: string;
+  open: boolean;
+  onToggle: (open: boolean) => void;
+}) {
+  const text = usePrBody(pr);
+  return (
+    <details
+      class="dmsg"
+      open={open}
+      onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}
+    >
+      <summary class="dmsg-head">
+        <ChevronRight size={14} class="dmsg-chev" />
+        <PullRequest size={14} />
+        <span class="dmsg-title">
+          <span class="faint">#{pr.number}</span> {pr.title}
+        </span>
+        <span class="dmsg-ref mono">
+          {pr.head} → {pr.base}
+        </span>
+      </summary>
+      <div class="dmsg-body article prose mdv">
+        <PrText text={text} entry={entry} />
+      </div>
+    </details>
   );
 }

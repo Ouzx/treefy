@@ -990,6 +990,107 @@ test.describe("Review's PR view: the PR's own description, then treefy's part (r
   }
 });
 
+test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press away, its message over the cards (round 17)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const WHY =
+    "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n";
+  const withPr = async (page: Page) => {
+    await fakePrs(page, {
+      "wt/steep-alarm": {
+        number: 12,
+        state: "open",
+        title: "A reminder a minute before",
+      },
+    });
+    await page.route(/\/api\/pr\?/, (route) =>
+      route.fulfill({ json: { body: WHY } })
+    );
+  };
+
+  test("Approve, Request changes and Check all are icons alone, each named; a button opens the PR in a new tab", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    const bar = page.locator(".dbar");
+    for (const name of ["Approve", "Request changes", "Check all"]) {
+      const b = bar.getByRole("button", { name, exact: true });
+      await expect(b).toBeVisible();
+      await expect(b).toHaveText("");
+    }
+    await page.evaluate(() => {
+      window.open = (url) => {
+        document.body.dataset.opened = String(url);
+        return null;
+      };
+    });
+    await bar.getByRole("button", { name: "Open its PR in a new tab" }).click();
+    await expect(page.locator("body")).toHaveAttribute(
+      "data-opened",
+      "https://example.com/12"
+    );
+  });
+
+  test("its PR's message over the cards, as Markdown, its trees drawn, the pane at its top; folded, it stays folded", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    const msg = page.locator(".chgpane .dmsg");
+    await expect(msg).toContainText("#12");
+    await expect(msg.locator("h2", { hasText: "Why" })).toBeVisible();
+    await expect(msg.locator("strong")).toHaveText("a minute");
+    await expect(msg.locator(".treecard .ftree")).toBeVisible();
+    expect(
+      await page.locator(".diffpanes > .chgpane").evaluate((p) => p.scrollTop)
+    ).toBe(0);
+    await msg.locator("summary").click();
+    await expect(msg.locator("h2")).toBeHidden();
+    await open(page, views.diff);
+    await expect(page.locator(".chgpane .dmsg")).toBeVisible();
+    await expect(page.locator(".chgpane .dmsg h2")).toBeHidden();
+  });
+
+  test("a branch with no PR has no message and no PR button", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    await expect(page.locator(".chgpane .dmsg")).toHaveCount(0);
+    await expect(
+      page.locator(".dbar").getByRole("button", {
+        name: "Open its PR in a new tab",
+      })
+    ).toHaveCount(0);
+  });
+
+  test("Review's PR view shows the review message its agent saved in place of the PR's, and says so; with none, the PR's", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await page.route(/\/api\/message\?/, (route) =>
+      route.fulfill({
+        json: {
+          entry: "branch:wt/steep-alarm",
+          text: "Read **the alarm** first: the rest follows from it.",
+          written: "2026-12-01T11:00:00Z",
+        },
+      })
+    );
+    await open(page, views.pr);
+    const prd = page.locator(".prview .prd");
+    await expect(prd.locator("strong")).toHaveText("the alarm");
+    await expect(prd).not.toContainText("before the tea is ready");
+    await expect(prd.locator(".prd-msg")).toHaveText("Review message");
+    await page.unroute(/\/api\/message\?/);
+    await open(page, views.pr);
+    await expect(page.locator(".prview .prd")).toContainText(
+      "before the tea is ready"
+    );
+    await expect(page.locator(".prview .prd .prd-msg")).toHaveCount(0);
+  });
+});
+
 /** A PR body treefy wrote, made up: the author's words, a details block, a script; then treefy's Flow, Flags and Changed files. */
 const TREEFY_BODY = [
   "Steeping now rings a minute early, so the tea never sits past its time.",

@@ -450,7 +450,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
 │   │   │     a branch's rounds: Shift+C diffs the revision you last marked at with now, again the one before, and on round; no chips (apps/local/app/modules/review/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
-│   │   │     its bar, the turn with it, in Diff's header alone; R and ⇧R in Review too (apps/local/app/modules/diff/Diff.tsx)
+│   │   │     its bar, the turn with it, in Diff's header alone, icons alone; R and ⇧R in Review too (apps/local/app/modules/diff/Diff.tsx)
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens the session on a must-fix; each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     on a PR's change, sent to GitHub as your review, the setting Send my verdict to GitHub: ask each time (the default), always, never (apps/local/app/modules/review/github.ts#onGitHub)
 │   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first, not the app's own asks to your agent; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
@@ -476,12 +476,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/shared/prs.ts#prAsk)
 │   │   └── PR → the PR as GitHub opens on it: its own description as its author wrote it, then treefy's part, a page of its own (ADR-118) → apps/local/app/modules/review/PrView.tsx#PrView
 │   │         reached by Q and E after Flags, the box's PR, or the row naming the PR atop the left column (apps/local/app/modules/review/RootPane.tsx#RootPane)
-│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts)
+│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrView.tsx#usePrBody)
 │   │         its author's words alone: the Flow, Flags and Changed files treefy wrote into it, and the tree of links under Changed files, left out, as its part draws them (ADR-122)
 │   │         GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
 │   │         treefy's part as Flags shows the PR body: the flows it changes as diff trees, each flag with its answer, then the changed files, each opening in Diff (apps/local/app/modules/review/FlagsView.tsx#PrBody, apps/local/app/modules/review/FlagsView.tsx#withAnswers)
 │   │         a flag's answer the description's, where it gives one, else yours (packages/core/src/body.ts#answered)
 │   │         a branch with no PR says so, and still shows treefy's part; in a column that reads, its look in its own part of the stylesheet (apps/local/app/modules/review/pr-view.css)
+│   │         the review message its agent saved in place of the description, said so, as Markdown the same way; Diff shows the PR's (ADR-130, apps/local/app/modules/review/PrView.tsx#Md, apps/local/app/modules/review/PrView.tsx#PrText)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, every node with something to review → apps/local/app/modules/wizard/Wizard.tsx
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
 │   │     back and next at a step's top, and its bar held at the bottom of the screen; a step picked shows at once (apps/local/app/styles.css)
@@ -616,8 +617,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── Diff → a plain review: a change file by file, as GitHub's Files changed, with Review's cards, marks and keys, no tree docs needed → apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/diff/diff.ts#diffItems
 │   │     the last tab, 7; its change picked as Review's, the card picked the route's file and hunk, a note written there saying Diff (apps/local/app/shared/prs.ts#viewOn, apps/local/app/shared/from.ts#fromRoute)
 │   │     its cards in the order its files' list shows them, folders first; each Review's change card whole, its check Review's marks, so reviewing in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
-│   │     one slim bar over them (ADR-120): the branch, or #N for a PR, its lines and files, the SHAs in its tooltip; the files reviewed, Approve, Request changes, Check all or Uncheck all, Review's noise filter and the files' list's button
-│   │     wrapped on a phone, its buttons' words without icons; nothing past the window's edge, a long title, a commit's whole SHA, cut short first (apps/local/app/modules/diff/diff.css)
+│   │     one slim bar over them (ADR-120): the branch, or #N for a PR, its lines and files, the SHAs in its tooltip; the files reviewed, Approve, Request changes, Check all or Uncheck all, its PR in a new tab, Review's noise filter and the files' list's button
+│   │     Approve, Request changes, Check all and the PR's button icons alone, each named in its tooltip and for a screen reader; the PR's ⇧G too (ADR-130)
+│   │     wrapped on a phone; nothing past the window's edge, a long title, a commit's whole SHA, cut short first (apps/local/app/modules/diff/diff.css)
+│   │     its PR's message over the cards, as the PR view draws a description, folded on its header and kept so; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     beside them Review's files' list, on at first, X or the bar's button hiding it, gone on a narrow screen, a slim title and one fold over it, each file's circle checking all of its changes (apps/local/app/modules/review/FilesPane.tsx#FilesPane)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)
 │   │     the list's inner edge a line to drag, wider for long names, a double click putting it back; its width kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)

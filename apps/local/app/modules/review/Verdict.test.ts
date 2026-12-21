@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { revOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
+import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import type { PrGraph, Source } from "../../types";
@@ -17,8 +18,14 @@ import type { PrGraph, Source } from "../../types";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { askingVerdict, judgeKey, sendVerdict, tellViewed, verdicts } =
-  await import("./Verdict");
+const {
+  askingVerdict,
+  judgeKey,
+  sendVerdict,
+  tellViewed,
+  VerdictBar,
+  verdicts,
+} = await import("./Verdict");
 const { name, reviewed, reviews, settings, src, toasts } =
   await import("../../store");
 const { graph } = await import("../../shared/prs");
@@ -55,6 +62,31 @@ test("Shift and R asks for changes, and pressed again takes it back; asked after
   expect(verdicts.value[ENTRY]).toMatchObject({ kind: "changes" });
   judgeKey("changes", ENTRY, r);
   expect(verdicts.value[ENTRY]).toBeUndefined();
+});
+
+test("Approve and Request changes are icons alone, each named for what it does, pressed or not", () => {
+  type Btn = VNode<Record<string, unknown> & { children: unknown }>;
+  const buttons = () =>
+    (VerdictBar({ entry: ENTRY, r }) as VNode<{ children: Btn[] }>).props
+      .children;
+  const words = (b: Btn) =>
+    [b.props.children].flat().filter((c) => typeof c === "string" && c.trim());
+  for (const kind of [undefined, "approve", "changes"] as const) {
+    if (kind) {
+      judgeKey(kind, ENTRY, r);
+    }
+    expect(verdicts.value[ENTRY]?.kind).toBe(
+      kind && { approve: "approved", changes: "changes" }[kind]
+    );
+    expect(buttons().map((b) => b.props["aria-label"])).toEqual([
+      "Approve",
+      "Request changes",
+    ]);
+    expect(buttons().flatMap(words)).toEqual([]);
+    if (kind) {
+      judgeKey(kind, ENTRY, r);
+    }
+  }
 });
 
 test("the verdict is the change's, kept by its entry: given in Diff, it is Review's, and taken back in Review, Diff's", () => {

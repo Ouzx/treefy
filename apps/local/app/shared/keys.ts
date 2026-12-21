@@ -569,6 +569,7 @@ export const HELP: [
       ["The files' list", ["rightPanel"]],
       ["Approve the change, or take it back", ["approve"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
+      ["Open its PR on GitHub, in a new tab", ["github"]],
     ],
   ],
   [

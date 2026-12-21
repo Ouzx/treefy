@@ -421,9 +421,11 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
   const approved = v?.kind === "approved" && v.rev === revOf(r);
   return (
     <span class="verdict">
+      {/* Icons alone, their names for a screen reader, their state in the tooltip (round 17) */}
       <button
         type="button"
-        class={`btn small vbtn ok ${approved ? "on" : ""}`}
+        class={`btn small square vbtn ok ${approved ? "on" : ""}`}
+        aria-label="Approve"
         aria-pressed={approved}
         {...tip(
           approved ? "Approved: press to take it back" : "Approve this change",
@@ -431,11 +433,12 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         )}
         onClick={() => judgeKey("approve", entry, r)}
       >
-        <Check size={13} /> {approved ? "Approved" : "Approve"}
+        <Check size={14} />
       </button>
       <button
         type="button"
-        class={`btn small vbtn ask ${v?.kind === "changes" ? "on" : ""}`}
+        class={`btn small square vbtn ask ${v?.kind === "changes" ? "on" : ""}`}
+        aria-label="Request changes"
         aria-pressed={v?.kind === "changes"}
         {...tip(
           v?.kind === "changes"
@@ -445,8 +448,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         )}
         onClick={() => judgeKey("changes", entry, r)}
       >
-        <Message size={13} />{" "}
-        {v?.kind === "changes" ? "Changes requested" : "Request changes"}
+        <Message size={14} />
       </button>
     </span>
   );
