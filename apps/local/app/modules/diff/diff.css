@@ -158,6 +158,16 @@
   padding: 16px;
   font-size: var(--text-base);
 }
+/* A table in it as wide as the card, its columns sharing the room; its words kept to the prose's measure (round 17) */
+.dmsg .dmsg-body {
+  max-width: none;
+}
+.dmsg-body :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) {
+  max-width: 860px;
+}
+.dmsg-body table {
+  width: 100%;
+}
 @media (max-width: 480px) {
   .dmsg-ref {
     display: none;

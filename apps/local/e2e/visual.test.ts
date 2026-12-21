@@ -1064,6 +1064,64 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     ).toHaveCount(0);
   });
 
+  test("the PR view is left by the mouse's back button, to the view before it, or by its Flows button at its top", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm"));
+    await page.keyboard.press("KeyE");
+    await expect(page.locator(".map")).toBeVisible();
+    const toPr = async () => {
+      await page.keyboard.press("Control+Shift+KeyP");
+      await page.keyboard.type("PR:");
+      await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^PR: /);
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".prview")).toBeVisible();
+    };
+    await toPr();
+    // A real side button through Chrome's input, as a mouse sends it: its release goes back a step
+    const cdp = await page.context().newCDPSession(page);
+    for (const type of ["mousePressed", "mouseReleased"] as const) {
+      await cdp.send("Input.dispatchMouseEvent", {
+        type,
+        x: 700,
+        y: 500,
+        button: "back",
+        clickCount: 1,
+      });
+    }
+    await expect(page.locator(".prview")).toHaveCount(0);
+    await expect(page.locator(".map")).toBeVisible();
+    await toPr();
+    const out = page.getByRole("button", { name: "Back to the flows" });
+    await expect(out).toBeVisible();
+    await out.click();
+    await expect(page.locator(".prview")).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => location.hash))
+      .not.toContain("mode=pr");
+    await expect(page.locator(".flowpane")).toBeVisible();
+  });
+
+  test("Diff's PR message draws a table as wide as its card", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await page.unroute(/\/api\/pr\?/);
+    await page.route(/\/api\/pr\?/, (route) =>
+      route.fulfill({
+        json: { body: "| # | Fix |\n| --- | --- |\n| 1 | trim the name |\n" },
+      })
+    );
+    await open(page, views.diff);
+    const card = page.locator(".dmsg");
+    const table = card.locator("table");
+    await expect(table).toBeVisible();
+    const [c, t] = await Promise.all([card.boundingBox(), table.boundingBox()]);
+    // The card's border and its body's padding on each side, and nothing more, whatever the prose's measure
+    expect(Math.round(t!.width)).toBe(Math.round(c!.width) - 2 - 32);
+  });
+
   test("Review's PR view shows the review message its agent saved in place of the PR's, and says so; with none, the PR's", async ({
     page,
   }) => {

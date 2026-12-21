@@ -11,6 +11,17 @@
   display: grid;
   gap: 24px;
 }
+/* Its way out at its top, to the flows: its arrow leans the way it goes as the pointer comes (round 17) */
+.prv-back {
+  justify-self: start;
+  margin: -12px 0 -12px -12px;
+}
+.prv-back > svg {
+  transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+.prv-back:hover > svg {
+  transform: translateX(-3px);
+}
 .prd-head {
   display: flex;
   flex-wrap: wrap;
