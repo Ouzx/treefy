@@ -32,7 +32,7 @@ const calls = (list: [string, Record<string, unknown>][]) => {
 };
 
 describe("treefy notes and treefy tour", () => {
-  test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review and docs", () => {
+  test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review, docs and message", () => {
     const { ws, wt, store } = workspace();
     saveNote(store, note("n-1", "s1", 1, { text: "Say why." }));
     activate(store, "s1");
@@ -52,6 +52,8 @@ describe("treefy notes and treefy tour", () => {
       ["prereview", { repo: wt, markdown: PRE }],
       ["link", { repo: wt, name: "lib", path: `${ws}/lib` }],
       ["link", { repo: wt }],
+      ["message", { repo: wt, markdown: "Read **the guard** first.\n" }],
+      ["message", { repo: wt }],
     ];
     const lines = [
       {
@@ -102,6 +104,7 @@ describe("treefy notes and treefy tour", () => {
       "docs",
       "doubt",
       "prereview",
+      "message",
       "link",
       "doc",
       "section",
@@ -151,6 +154,8 @@ describe("treefy notes and treefy tour", () => {
       `Linked lib → ${ws}/lib: a link whose first folder is lib opens a tree doc there.\n`
     );
     expect(text(14)).toBe(`lib → ${ws}/lib\n`);
+    expect(text(15)).toBe("Saved the review message for branch:wt/send.");
+    expect(text(16)).toBe("Read **the guard** first.\n");
     expect(out.at(-1).error.code).toBe(-32_601);
   });
 

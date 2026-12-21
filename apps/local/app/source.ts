@@ -14,6 +14,7 @@ import type {
   Review,
   ReviewChange,
   Reviewed,
+  ReviewMessage,
   Session,
   Side,
   Snapshot,
@@ -349,6 +350,12 @@ export function api(key?: string): Source {
         ? undefined
         : ((await ok(r)).json() as Promise<Tour>);
     },
+    async message(name, entry) {
+      const r = await fetch(`/api/message?${of(name)}&entry=${enc(entry)}`);
+      return r.status === 404
+        ? undefined
+        : ((await ok(r)).json() as Promise<ReviewMessage>);
+    },
     doubts: async (name) =>
       (await ok(await fetch(`/api/doubts?${of(name)}`))).json() as Promise<
         Doubt[]
@@ -557,6 +564,7 @@ export function snapshot(s: Snapshot): Source {
       ),
     tour: async (name, entry) => p(name).tours?.[entry],
     prereview: async (name, entry) => p(name).prereviews?.[entry],
+    message: async (name, entry) => p(name).messages?.[entry],
     doubts: async (name) => p(name).doubts ?? [],
     reviewed: async (name) => review(name),
     async saveReview(name, c: ReviewChange) {

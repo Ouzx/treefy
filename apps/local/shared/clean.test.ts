@@ -55,6 +55,8 @@ function fixture() {
     [`tours/${at("branch:wt/old")}`]: "{}",
     [`prereviews/${at("branch:wt/old")}`]: "{}",
     [`prereviews/${at(`worktree:${deleted}`)}`]: "{}",
+    [`messages/${at("branch:wt/old")}`]: "{}",
+    [`messages/${at("branch:wt/send")}`]: "{}",
     "tours/notes.txt": "not a tour",
     "tours/%E0%A4%A.json": "{}",
     "cache/v1/r1/review-a.json": review({ kind: "branch", name: "wt/old" }),
@@ -120,6 +122,11 @@ describe("stale: what no change here uses any more, and what's never touched", (
         at: expect.any(Number),
       },
       {
+        path: `messages/${at("branch:wt/old")}`,
+        why: "the review message of branch:wt/old, a branch that's gone",
+        at: expect.any(Number),
+      },
+      {
         path: "doubts.json",
         doubt: "old",
         why: "doubt old on src/job.ts:2, which no change here holds",
@@ -175,6 +182,7 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
             `tours/${at("branch:wt/old")}`,
             `prereviews/${at("branch:wt/old")}`,
             `prereviews/${at(`worktree:${deleted}`)}`,
+            `messages/${at("branch:wt/old")}`,
             "sessions/empty.json",
             "cache/v1/r1/review-a.json",
           ].includes(f)

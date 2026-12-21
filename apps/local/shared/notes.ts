@@ -24,6 +24,7 @@ import {
 import type {
   Doubt,
   Io,
+  ReviewMessage,
   ReviewNote as Note,
   Session,
   Tour,
@@ -464,6 +465,15 @@ export const prereview = (store: string, entry: string): Tour | undefined =>
 
 export const savePrereview = (store: string, t: Tour) =>
   put(tourFile(store, t.entry, "prereviews"), t);
+
+/** The review message an agent saved for an entry, if any: kept as a tour is, a file each (round 17). */
+export const message = (
+  store: string,
+  entry: string
+): ReviewMessage | undefined => got(tourFile(store, entry, "messages"));
+
+export const saveMessage = (store: string, m: ReviewMessage) =>
+  put(tourFile(store, m.entry, "messages"), m);
 
 // Doubts: where agents were unsure as they worked, one file for the home, the newest 500 kept
 const doubtFile = (store: string) => join(store, "doubts.json");

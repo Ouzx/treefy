@@ -12,6 +12,7 @@ import {
   noteById,
   notes,
   renameSession,
+  message,
   prereview,
   saveNote,
   sessions,
@@ -379,6 +380,13 @@ export async function notesRoutes(
       return t
         ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
         : fail(404, `no ${pre ? "pre-review" : "tour"} for ${q("entry")}`);
+    }
+    // The review message its agent saved for an entry: Markdown, its references read as the PR's description reads them (round 17)
+    case "GET /api/message": {
+      const m = message(await store(), q("entry"));
+      return m
+        ? Response.json(m)
+        : fail(404, `no review message for ${q("entry")}`);
     }
     // Every doubt the home holds: each from its own repo's top, which a review's path is or ends with (packages/core/src/notes.ts#doubtsIn)
     case "GET /api/doubts": {

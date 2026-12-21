@@ -40,6 +40,7 @@ import { files, into } from "./verbs/files";
 import { initOf } from "./verbs/init";
 import { linkOf } from "./verbs/link";
 import { mcp } from "./verbs/mcp";
+import { messageOf } from "./verbs/message";
 import { nextOf, nextText } from "./verbs/next";
 import { notesText } from "./verbs/notes";
 import { readyOf } from "./verbs/ready";
@@ -349,6 +350,26 @@ try {
     if (values.write === undefined) {
       process.stdout.write(out);
     }
+  } else if (command === "message") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { write: { type: "string" } },
+    });
+    if (positionals.length > 1) {
+      throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
+    }
+    // A message written prints nothing, as a tour does; without --write, the one saved
+    const out = await messageOf(
+      ".",
+      positionals[0],
+      values.write === undefined
+        ? undefined
+        : readFileSync(values.write === "-" ? 0 : values.write, "utf-8")
+    );
+    if (values.write === undefined) {
+      process.stdout.write(out);
+    }
   } else if (command === "doubt") {
     // Only a leading --drop is an option: the words after the place are why, quoted or not, whatever they look like
     const drop =
@@ -451,6 +472,7 @@ function usage(): never {
       "       treefy notes --sessions",
       "       treefy notes --resolve <id> [--reply <text>]",
       "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md> | --write -]   (-: on stdin)",
+      "       treefy message [<branch> | <worktree> | <commit>] [--write <message.md> | --write -]   (the review message, Markdown: shown in treefy app's PR view in place of the PR's description)",
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
       "       treefy link [<name> <path> | --remove <name>]   (the repos this project's tree docs link into, each by the first folder of the links into it; kept out of the repo)",
@@ -460,7 +482,7 @@ function usage(): never {
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
       "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions and copies of changes that are gone; --yes deletes them, never marks or notes)",
       "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
-      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, link, doc, section and next, each on the repo it names)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, link, doc, section and next, each on the repo it names)",
     ].join("\n")
   );
   process.exit(2);

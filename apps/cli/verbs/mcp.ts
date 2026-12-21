@@ -13,6 +13,7 @@ import { doubtOf, dropOf } from "./doubt";
 import { linkOf } from "./link";
 import { TOOLS } from "./mcp.tools";
 import type { ToolInput } from "./mcp.tools";
+import { messageOf } from "./message";
 import { nextOf, nextText } from "./next";
 import { notesText } from "./notes";
 import { reviewText } from "./review";
@@ -102,6 +103,9 @@ export async function tool(
   }
   if (name === "tour" || name === "prereview") {
     return tourOf(dir, a.target, a.markdown, name === "prereview");
+  }
+  if (name === "message") {
+    return messageOf(dir, a.target, a.markdown);
   }
   if (name === "doubt") {
     return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);

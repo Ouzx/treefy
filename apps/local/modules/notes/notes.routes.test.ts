@@ -12,6 +12,7 @@ import {
   notes,
   resolveNote,
   saveDoubt,
+  saveMessage,
   savePrereview,
   saveTour,
   tourFor,
@@ -501,6 +502,24 @@ describe("notes and tours", () => {
     saveTour(`${dir}/.git/treefy`, tour);
     expect(await json("/api/tour?entry=branch%3Awt%2Fsend")).toEqual(tour);
     expect((await get("/api/tour?entry=branch%3Aother")).status).toBe(404);
+  });
+
+  test("/api/message: the review message the store holds for an entry, else 404 (round 17)", async () => {
+    const dir = fixture();
+    const { get, json } = await start(dir);
+    const none = await get("/api/message?entry=branch%3Awt%2Fsend");
+    expect([none.status, (await none.json()).error]).toEqual([
+      404,
+      "no review message for branch:wt/send",
+    ]);
+    const msg = {
+      entry: "branch:wt/send",
+      text: "Read the guard first.",
+      written: "2026-11-25T10:00:00.000Z",
+    };
+    saveMessage(`${dir}/.git/treefy`, msg);
+    expect(await json("/api/message?entry=branch%3Awt%2Fsend")).toEqual(msg);
+    expect((await get("/api/message?entry=branch%3Aother")).status).toBe(404);
   });
 
   test("/api/prereview: the pre-review the store holds for an entry, else 404; /api/doubts: every doubt the store holds", async () => {

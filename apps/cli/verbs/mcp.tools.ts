@@ -126,6 +126,20 @@ export const TOOLS = [
     },
   },
   {
+    name: "message",
+    description:
+      "Saves the review message of a change, or, without markdown, gives back the one saved. It is what you tell the person reviewing it in the treefy app, as Markdown: where to start, what is risky, what you weren't sure of, in a few short paragraphs. The app shows it in its PR view in place of the PR's description, which stays written for GitHub; it never goes to GitHub.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        target,
+        markdown: { type: "string", description: "The message, to save." },
+      },
+      required: ["repo"],
+    },
+  },
+  {
     name: "link",
     description:
       "The repos this project's tree docs link into, each by the name a link's path starts with: [[billing/docs/pay]] opens docs/pay.md in the repo linked as billing, and the review checks it there. Kept for this project, out of its repo. Given name and path, links the repo at that path under the name, or moves the name to it; given remove, a name, unlinks it; given neither, lists them. When a doc you write or read points into another repo, link that repo.",

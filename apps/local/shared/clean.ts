@@ -64,6 +64,7 @@ export async function stale(
   for (const [folder, what] of [
     ["tours", "the tour of"],
     ["prereviews", "the pre-review of"],
+    ["messages", "the review message of"],
   ] as const) {
     for (const name of names(join(store, folder))) {
       const entry =

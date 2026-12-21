@@ -164,6 +164,17 @@ export interface Tour {
 }
 
 /**
+ * What an agent tells its reviewer of a whole change (`treefy message --write`), as Markdown: Review's PR view shows it in place of the
+ * PR's own description, which is written for GitHub (round 17).
+ */
+export interface ReviewMessage {
+  entry: string;
+  text: string;
+  /** ISO 8601. */
+  written: string;
+}
+
+/**
  * Where an agent was unsure as it worked, recorded for its reviewer (`treefy doubt`): a file's lines as they read then, and why.
  * Kept by their words, not their place, so a doubt follows its lines from the uncommitted changes to the branch and its PR.
  */

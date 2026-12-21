@@ -2,7 +2,7 @@
 
 ```tree
 Legend: ① must read
-Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review, review message and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. ① The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first, its name, and when treefy notes last read it → apps/local/shared/notes.ts#notes, apps/local/shared/notes.ts#sessionFile
@@ -10,6 +10,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/shared/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
+│   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
@@ -17,7 +18,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
 │   │     never marks, notes, the active session, linked repos or PR links ← see [[design/v3-managed]]
@@ -84,7 +85,12 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         its places from the repo's top, as a tour's (apps/local/shared/notes.ts#tourIn) ← see [[docs/review]]
 │         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
-└── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
+├── 5. Review messages: what the agent tells its reviewer of the whole change → treefy message --write <message.md>, or - on stdin → apps/cli/verbs/message.ts#messageOf
+│   ├── Markdown, its words kept as written, an empty one refused; never sent to GitHub → apps/local/shared/notes.ts#saveMessage
+│   ├── treefy message → printed back, to edit and write again; treefy mcp's message tool the same → apps/cli/verbs/mcp.ts
+│   └── The app reads it → GET /api/message, or the ones a snapshot page holds → apps/local/snapshot.ts
+│         Review's PR view shows it in place of the PR's description, said so; Diff shows the PR's (ADR-130) ← see [[docs/web]]
+└── 6. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs/doubt.ts#dropOf
