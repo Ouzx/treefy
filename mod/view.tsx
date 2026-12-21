@@ -160,7 +160,10 @@ const hueOf = (s?: Span) =>
     : s?.kind === "option"
       ? OPTION_HUES[s.text.charCodeAt(0) - 65]
       : undefined;
-/** A pull request, branch or repo by its notation (pr#42, branch#wt/upload, repo#owner/name): its icon and name, in one hue. */
+/**
+ * A pull request, branch or repo by its notation (pr#42, branch#wt/upload, repo#owner/name; a pull request with its source branch,
+ * pr#42@wt/upload): its icon and name, in one hue.
+ */
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
@@ -634,17 +637,35 @@ export function view(
         return <Text {...r.look}>{r.text}</Text>;
       }
       const size = r.look.size === "footnote" ? 12 : 14;
+      // A pull request with its source branch, pr#42@wt/upload: its number, then the branch's icon and name (round 17)
+      const [ref = "", from] = kind === "pr" ? name.split("@") : [name];
+      const icon = (k: string) => (
+        <Svg
+          source={ghSvg(k, size)}
+          alt={GH_ALT[k]!}
+          width={size}
+          height={size}
+        />
+      );
       return (
         <Box flexDirection="row" alignItems="center" columnGap={0.25}>
-          <Svg
-            source={ghSvg(kind, size)}
-            alt={GH_ALT[kind]!}
-            width={size}
-            height={size}
-          />
+          {icon(kind)}
           <Text {...r.look} dimColor={false} color={REF_HUE} weight="medium">
-            {kind === "pr" ? `#${name}` : name}
+            {kind === "pr" ? `#${ref}` : ref}
           </Text>
+          {from && (
+            <Box
+              flexDirection="row"
+              alignItems="center"
+              columnGap={0.25}
+              paddingLeft={0.5}
+            >
+              {icon("branch")}
+              <Text {...r.look} dimColor={false} color={REF_HUE}>
+                {from}
+              </Text>
+            </Box>
+          )}
         </Box>
       );
     };

@@ -40,7 +40,7 @@ const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`;
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
   String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   "g"
 );
 /** In backticks the whole span is the reference, so its path may hold any character. */

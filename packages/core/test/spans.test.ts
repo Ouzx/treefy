@@ -173,6 +173,22 @@ describe("inline marks", () => {
     ]);
   });
 
+  test("reference: a pull request with its source branch, pr#42@wt/upload, is one reference; a branch starts and ends in a word character (round 17)", () => {
+    expect(
+      spans("pr#42@wt/upload, pr#7@fix/job.ts. pr#8@ pr#9@-x pr#5@a")
+    ).toEqual([
+      { kind: "ref", text: "pr#42@wt/upload" },
+      text(", "),
+      { kind: "ref", text: "pr#7@fix/job.ts" },
+      text(". "),
+      { kind: "ref", text: "pr#8" },
+      text("@ "),
+      { kind: "ref", text: "pr#9" },
+      text("@-x "),
+      { kind: "ref", text: "pr#5@a" },
+    ]);
+  });
+
   test("code reference: a file at a line or symbol, bare or in backticks", () => {
     expect(spans("see src/job.ts:120, job.ts#retry.")).toEqual([
       text("see "),

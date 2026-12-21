@@ -843,6 +843,38 @@ test("a step's badge and the dots of the lines under it take the step's hue, the
   }
 });
 
+test("a pull request written with its source branch, pr#42@wt/upload, draws its icon and number, then the branch's icon and name, in one hue (round 17)", async ($) => {
+  const tree = t(
+    "Stack",
+    "├── pr#42@wt/upload on top of pr#41",
+    "│     its base branch#main"
+  );
+  const KINDS = ["pull request", "branch", "repo"];
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const icons = pictures(await ui.drawn())
+      .map((p) => p.props)
+      .filter((p) => KINDS.includes(String(p.alt)));
+    expect(icons.map((p) => p.alt)).toEqual([
+      "pull request",
+      "branch",
+      "pull request",
+      "branch",
+    ]);
+    for (const icon of icons) {
+      expect(icon.source).toContain(REF_HUE);
+    }
+    for (const name of ["#42", "wt/upload", "#41", "main"]) {
+      expect(
+        (await ui.find({ type: "Text", text: new RegExp(`^${name}$`) }))?.props
+      ).toMatchObject({ color: REF_HUE, dimColor: false });
+    }
+    // The notation never shows as written
+    expect(await ui.find({ type: "Text", text: /@/ })).toBeFalsy();
+    await ui.unmount();
+  }
+});
+
 test("a pull request, branch or repo written pr#, branch# or repo# draws as its icon and its name in one hue, no chip under it, a word among the row's words", async ($) => {
   const tree = t(
     "Session story",

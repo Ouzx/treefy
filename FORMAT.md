@@ -47,7 +47,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Quote | `"nothing sent"` | `quote`, quotes included |
 | Alternatives | `landed: read it │ not landed: send it` | `alt`, the bar with a space each side |
 | Marker | ① to ⑳ | `marker`, named by the legend |
-| Reference | `#42`, `90210`; a pull request, branch or repo as `pr#42`, `branch#wt/upload`, `repo#owner/name` | `ref`: `#` and digits, or a number of 4 or more digits; or `pr#` and digits, `branch#` or `repo#` and a name of letters, digits, `_`, `.`, `/` and `-` that ends in a letter, digit or `_` |
+| Reference | `#42`, `90210`; a pull request, branch or repo as `pr#42`, `branch#wt/upload`, `repo#owner/name`; a pull request with its source branch as `pr#42@wt/upload` | `ref`: `#` and digits, or a number of 4 or more digits; or `pr#` and digits, `branch#` or `repo#` and a name of letters, digits, `_`, `.`, `/` and `-` that ends in a letter, digit or `_`; after `pr#` and digits, `@` and such a name that starts with a letter, digit or `_` |
 
 Every other character is a `text` span. Spans keep every character: `textOf(spans)` gives the line back.
 
