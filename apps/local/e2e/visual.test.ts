@@ -1064,7 +1064,7 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     ).toHaveCount(0);
   });
 
-  test("the PR view is left by the mouse's back button, to the view before it, or by its Flows button at its top", async ({
+  test("the PR view is left by the mouse's back button or the close button in its header, each to the view before it", async ({
     page,
   }) => {
     await withPr(page);
@@ -1093,14 +1093,69 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     await expect(page.locator(".prview")).toHaveCount(0);
     await expect(page.locator(".map")).toBeVisible();
     await toPr();
-    const out = page.getByRole("button", { name: "Back to the flows" });
-    await expect(out).toBeVisible();
-    await out.click();
+    // No other way out on the page: the close button sits in the description's header
+    await expect(
+      page.getByRole("button", { name: "Back to the flows" })
+    ).toHaveCount(0);
+    const close = page
+      .locator(".prview .prd-head")
+      .getByRole("button", { name: "Close the PR view" });
+    await expect(close).toBeVisible();
+    await expect(close).toHaveText("");
+    await close.click();
     await expect(page.locator(".prview")).toHaveCount(0);
-    await expect
-      .poll(() => page.evaluate(() => location.hash))
-      .not.toContain("mode=pr");
+    await expect(page.locator(".map")).toBeVisible();
+    // Opened from the flows, it closes to them
+    await page.keyboard.press("KeyQ");
     await expect(page.locator(".flowpane")).toBeVisible();
+    await toPr();
+    await close.click();
+    await expect(page.locator(".flowpane")).toBeVisible();
+  });
+
+  test("Shift and P shows or hides the PR's description: Diff's message card folds; Review's PR view opens, and closes to the view before", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    const why = page.locator(".dmsg h2");
+    await expect(why).toBeVisible();
+    await page.keyboard.press("Shift+KeyP");
+    await expect(why).toBeHidden();
+    await page.keyboard.press("Shift+KeyP");
+    await expect(why).toBeVisible();
+    await open(page, views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm"));
+    await page.keyboard.press("KeyE");
+    await expect(page.locator(".map")).toBeVisible();
+    await page.keyboard.press("Shift+KeyP");
+    await expect(page.locator(".prview")).toBeVisible();
+    await page.keyboard.press("Shift+KeyP");
+    await expect(page.locator(".prview")).toHaveCount(0);
+    await expect(page.locator(".map")).toBeVisible();
+  });
+
+  test("a card shows the lines around its changes by default; Alt and V switches the whole file in and out, and says so", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      views.diff.replace("steep-alarm", "big"),
+      "dark",
+      undefined,
+      undefined,
+      true,
+      {}
+    );
+    const more = page.locator(".chgpane .cmore");
+    await expect(more.first()).toBeVisible();
+    await page.keyboard.press("Alt+KeyV");
+    await expect(page.locator(".toast").last()).toContainText("Whole file");
+    await expect(more).toHaveCount(0);
+    await page.keyboard.press("Alt+KeyV");
+    await expect(page.locator(".toast").last()).toContainText(
+      "Around the changes"
+    );
+    await expect(more.first()).toBeVisible();
   });
 
   test("Diff's PR message draws a table as wide as its card", async ({

@@ -35,6 +35,10 @@ export const KEYS = {
   searchCode: ["Mod+F"],
   close: ["Escape"],
   details: ["Shift+E"],
+  // A card's lines, the whole file or around the changes, as V and Shift and V set how its code reads (round 17)
+  wholeFile: ["Alt+V"],
+  // The PR's description: Diff's message card folded or open; Review's PR view opened, or closed to the view before (round 17)
+  description: ["Shift+P"],
   // Zen mode: the top bar and the tabs folded away (ADR-120); Z and Shift and Z fold a review's panels, so Alt and Z the app's bars
   zen: ["Alt+Z"],
   // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
@@ -348,6 +352,10 @@ export const HELP: [
       ["Center the content, or let it fill the pane", ["center"]],
       ["Every node in full, or each on one line", ["details"]],
       [
+        "A card's whole file, or only the lines around its changes",
+        ["wholeFile"],
+      ],
+      [
         "Zen mode: fold the top bar and the tabs away, or bring them back",
         ["zen"],
       ],
@@ -422,6 +430,10 @@ export const HELP: [
       ["Your last round of it, then the one before, against now", ["rounds"]],
       ["Approve the change, or take it back", ["approve"]],
       ["Open its PR on GitHub", ["github"]],
+      [
+        "Its PR's description: its view, or back to the view before",
+        ["description"],
+      ],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
       ["The branch above or below in its stack", ["stackUp", "stackDown"]],
     ],
@@ -570,6 +582,7 @@ export const HELP: [
       ["Approve the change, or take it back", ["approve"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
       ["Open its PR on GitHub, in a new tab", ["github"]],
+      ["Show or hide its PR's message", ["description"]],
     ],
   ],
   [

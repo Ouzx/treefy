@@ -550,14 +550,14 @@ function SystemTab() {
       <h4>Reading code</h4>
       <Row
         label="Unchanged lines"
-        hint="The whole file after the change, its changes in it, or only the lines around the changes, a row opening the rest."
+        hint="Only the lines around the changes, a row opening the rest, or the whole file after the change, its changes in it. Alt and V switch them."
       >
         <Seg
-          value={s.unchanged}
-          onChange={(unchanged) => set({ unchanged })}
+          value={s.lines}
+          onChange={(lines) => set({ lines })}
           options={[
-            { value: "whole", label: "Whole file" },
             { value: "around", label: "Around the changes" },
+            { value: "whole", label: "Whole file" },
           ]}
         />
       </Row>

@@ -1,7 +1,7 @@
 import { doubtsIn, revOf } from "@treefy/core";
 import type { Catalog, Doubt, Doubted, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo } from "preact/hooks";
+import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, flagAfter, stats } from "../../shared/derive";
@@ -323,6 +323,11 @@ function Workspace({
   // Its PR, when its branch has one: the title and number first, the branch after
   const pr = entry && prsHere().get(entry.id);
   const mode: Mode = r.mode ?? "split";
+  // The view the PR view was opened from, which its close button goes back to (round 17)
+  const before = useRef<Mode>("split");
+  if (mode !== "pr") {
+    before.current = mode;
+  }
   const st = useMemo(() => stats(review), [review]);
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
   const done = filesDone(u.files, marks.value);
@@ -340,7 +345,8 @@ function Workspace({
     [whole, review]
   );
   // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; R approves, Shift and R asks for
-  // changes, each pressed again taking it back, the verdict's bar Diff's; Shift and G opens its PR on GitHub
+  // changes, each pressed again taking it back, the verdict's bar Diff's; Shift and G opens its PR on GitHub; Shift and P its view, or
+  // back to the view before
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // Nothing open over the page, but C closing the commits picker it opened
@@ -357,6 +363,7 @@ function Workspace({
         "approve",
         "changes",
         "github",
+        "description",
         ...(mode === "flags" ? (["up", "down", "showFlag"] as const) : []),
       ]);
       if (!k) {
@@ -365,6 +372,9 @@ function Workspace({
       e.preventDefault();
       if (k === "github") {
         openPr(pr?.url);
+      } else if (k === "description") {
+        // The PR view, or back to the view it was opened from, as its close button; by the route's mode now, as Q and E go
+        patch({ mode: route.value.mode === "pr" ? before.current : "pr" });
       } else if (k === "prevTab" || k === "nextTab") {
         // The mode as the route has it now: a press before this view drew the last one goes on from it
         const i = MODES.indexOf(route.value.mode ?? "split");
@@ -441,7 +451,12 @@ function Workspace({
       ) : mode === "flags" ? (
         <FlagsView review={review} views={views} />
       ) : mode === "pr" ? (
-        <PrView review={review} views={views} entry={entry} />
+        <PrView
+          review={review}
+          views={views}
+          entry={entry}
+          onClose={() => patch({ mode: before.current })}
+        />
       ) : (
         <Panels review={review} views={views} u={u} />
       )}

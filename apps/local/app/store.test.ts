@@ -290,8 +290,8 @@ test("a change's check sits at its header's right by default, where GitHub's Vie
   expect(store.DEFAULTS.check).toBe("right");
 });
 
-test("a card shows the whole file by default, a minimap on a long one; around the changes and no minimap are settings (round 10)", () => {
-  expect(store.DEFAULTS.unchanged).toBe("whole");
+test("a card shows the lines around the changes by default again, a minimap on a long one; the whole file is a setting and Alt and V (round 17)", () => {
+  expect(store.DEFAULTS.lines).toBe("around");
   expect(store.DEFAULTS.minimap).toBe("auto");
 });
 

@@ -210,6 +210,7 @@ export function Shell() {
               "mute",
               "editor",
               "details",
+              "wholeFile",
               "zen",
             ] as const)),
       ]);
@@ -258,6 +259,14 @@ export function Shell() {
         cycleTheme();
       } else if (a === "details") {
         set({ details: !settings.value.details });
+      } else if (a === "wholeFile") {
+        const lines = settings.value.lines === "whole" ? "around" : "whole";
+        set({ lines });
+        toast(
+          lines === "whole"
+            ? "Whole file: every card's file whole, its changes in it"
+            : "Around the changes: a row opens the lines between them"
+        );
       } else if (a === "center") {
         set({ centered: !settings.value.centered });
       } else if (a === "mute") {

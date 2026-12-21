@@ -29,13 +29,13 @@ const lines = new WeakMap<FileChange, Read>();
 const NONE: string[][] = [];
 
 /**
- * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", its
- * default), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
+ * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", or Alt
+ * and V), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
  * for a file the change modified; one that can't be read is said only when asked for. Read as the card first draws either way, so
  * its lines take their colors from the file whole on each side, its side before the change rebuilt from it (ADR-123).
  */
 export function useGaps(f: FileChange, ix: readonly number[]) {
-  const whole = settings.value.unchanged !== "around";
+  const whole = settings.value.lines === "whole";
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
   // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
   const now = f.hunks

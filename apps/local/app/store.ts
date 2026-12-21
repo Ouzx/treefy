@@ -167,8 +167,12 @@ export interface Settings {
   dedent: boolean;
   /** Space pressed twice on a reviewed change or node unmarks it, beside Ctrl and Space. */
   doubleSpace: boolean;
-  /** A card's unchanged lines: the whole file after the change with its changes in it, or only the lines around the changes. */
-  unchanged: "whole" | "around";
+  /**
+   * A card's lines: only those around the changes, a row opening the rest, or the whole file after the change with its changes in it.
+   * Kept under a new name in round 17, when around the changes became the default again, so a whole file kept as round 10's default
+   * reads as the new one; Alt and V switch it.
+   */
+  lines: "around" | "whole";
   /** A thin map at a card's right edge, its changes and your agent's marks, the view's place, a press going there: on a long card, every card, or none. */
   minimap: "auto" | "on" | "off";
   /** A PR's verdict given here sent to GitHub as your review: asked each time, always, or never (ADR-113). */
@@ -201,7 +205,7 @@ export const DEFAULTS: Settings = {
   tabWidth: 4,
   dedent: true,
   doubleSpace: false,
-  unchanged: "whole",
+  lines: "around",
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,

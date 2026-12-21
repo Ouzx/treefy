@@ -348,6 +348,7 @@ function Cards({
         "approve",
         "changes",
         "github",
+        "description",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -459,6 +460,16 @@ function Cards({
         pressKey(k, document);
       } else if (k === "github") {
         openPr(pr?.url);
+      } else if (k === "description") {
+        // Its PR's message folded or open, as its header does; a change with none says so
+        if (pr?.number && src.value.prBody) {
+          setMsgOpen((was) => {
+            kept.set("treefy:diff-message", !was);
+            return !was;
+          });
+        } else {
+          toast("This change has no PR message");
+        }
       } else if (k === "approve" || k === "changes") {
         // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
         judgeKey(k, id, review);

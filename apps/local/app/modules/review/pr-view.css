@@ -11,17 +11,6 @@
   display: grid;
   gap: 24px;
 }
-/* Its way out at its top, to the flows: its arrow leans the way it goes as the pointer comes (round 17) */
-.prv-back {
-  justify-self: start;
-  margin: -12px 0 -12px -12px;
-}
-.prv-back > svg {
-  transition: transform var(--duration-quick) var(--ease-smooth-out);
-}
-.prv-back:hover > svg {
-  transform: translateX(-3px);
-}
 .prd-head {
   display: flex;
   flex-wrap: wrap;
@@ -46,6 +35,27 @@
 }
 .prd-gh {
   margin-left: auto;
+}
+/* Its way out, the header's last: the GitHub button beside it, or the right edge alone with no PR; its × turns as the pointer comes
+   (round 17) */
+.prd-close {
+  width: 28px;
+  height: 28px;
+  margin: -4px -6px -4px 0;
+}
+.prd-head > :not(.prd-gh) + .prd-close {
+  margin-left: auto;
+}
+.prd-close > svg {
+  transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+.prd-close:hover > svg {
+  transform: rotate(90deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .prd-close > svg {
+    transition: none;
+  }
 }
 /* The agent's review message shown in place of the PR's description, said so (round 17) */
 .prd-msg {

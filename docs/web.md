@@ -401,8 +401,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     (apps/local/app/modules/review/ChangeCard.tsx#ChangeCard, apps/local/app/shared/lines.ts#indentOf, apps/local/app/shared/lines.ts#columns, apps/local/app/store.ts#Settings)
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
 │   │   │   │     (apps/local/app/shared/Hunk.tsx#dragLines, apps/local/app/shared/lines.ts#pin, apps/local/app/shared/lines.ts#positions)
-│   │   │   │     the whole file by default, the setting Unchanged lines: its text after the change with its changes in it, old beside new too, read as the card draws, no gap or row left (apps/local/app/shared/lines.ts#startAsk)
-│   │   │   │     around the changes, a row at its edges and between them opens all of a gap at once, read from its file after the change, as far as its start and end; its whole file opens in Files (apps/local/app/shared/lines.ts#ALL)
+│   │   │   │     around the changes by default again since round 17, a row at its edges and between them opening all of a gap at once, read from its file after the change, as far as its start and end; its whole file opens in Files (apps/local/app/shared/lines.ts#ALL)
+│   │   │   │     the whole file, the setting Unchanged lines or Alt and V, which says which: its text after the change with its changes in it, old beside new too, read as the card draws, no gap or row left (apps/local/app/shared/lines.ts#startAsk, apps/local/app/modules/shell/Shell.tsx)
 │   │   │   │     a card's minimap, the setting Minimap: Auto, on a long card, at first, On on every card, Off on none; a switch kept from before reads as Auto or Off (apps/local/app/store.ts#minimapOf)
 │   │   │   │     a thin strip at its right edge held as you read, its changes and your agent's marks by call, the view's place; a press or a drag goes there (apps/local/app/shared/Minimap.tsx#Minimap, apps/local/app/shared/minimap.ts#mapMarks, apps/local/app/modules/review/ChangeCard.tsx)
 │   │   │   │     a selection's other matches beside its changes, in the highlight's accent: its changes' lines and those opened around them (apps/local/app/shared/minimap.ts#matchMarks, apps/local/app/modules/review/gaps.tsx#useGaps)
@@ -476,7 +476,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     Add to the review session: a note asks your agent to answer the open flags, keeping yours, and open or update the PR (apps/local/app/shared/prs.ts#prAsk)
 │   │   └── PR → the PR as GitHub opens on it: its own description as its author wrote it, then treefy's part, a page of its own (ADR-118) → apps/local/app/modules/review/PrView.tsx#PrView
 │   │         reached by Q and E after Flags, the box's PR, or the row naming the PR atop the left column (apps/local/app/modules/review/RootPane.tsx#RootPane)
-│   │         left by the mouse's back button, to the view before it, Q and E, or the Flows button at its top (apps/local/app/modules/review/PrView.tsx#PrView)
+│   │         left by the mouse's back button, the × at its header's end or Shift and P, each to the view before it; Q and E too (apps/local/app/modules/review/PrView.tsx#PrView, apps/local/app/modules/review/Review.tsx)
 │   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrView.tsx#usePrBody)
 │   │         its author's words alone: the Flow, Flags and Changed files treefy wrote into it, and the tree of links under Changed files, left out, as its part draws them (ADR-122)
 │   │         GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
@@ -623,6 +623,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     wrapped on a phone; nothing past the window's edge, a long title, a commit's whole SHA, cut short first (apps/local/app/modules/diff/diff.css)
 │   │     its PR's message over the cards, as the PR view draws a description, folded on its header and kept so; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     a table in it as wide as the card, its words kept to the prose's measure (apps/local/app/modules/diff/diff.css)
+│   │     Shift and P folds it or opens it, as its header does; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
 │   │     beside them Review's files' list, on at first, X or the bar's button hiding it, gone on a narrow screen, a slim title and one fold over it, each file's circle checking all of its changes (apps/local/app/modules/review/FilesPane.tsx#FilesPane)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)
 │   │     the list's inner edge a line to drag, wider for long names, a double click putting it back; its width kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)

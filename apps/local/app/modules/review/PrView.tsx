@@ -5,21 +5,13 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { Badge } from "../../shared/bits";
 import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
-import { ArrowLeft, Check, External, PullRequest } from "../../shared/icons";
+import { Check, External, PullRequest, X } from "../../shared/icons";
 import { prParts } from "../../shared/md";
 import { prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
-import {
-  answers,
-  go,
-  loadMessage,
-  messages,
-  name,
-  patch,
-  src,
-} from "../../store";
+import { answers, go, loadMessage, messages, name, src } from "../../store";
 import type { Entry, Pr } from "../../types";
 import { WORD } from "../prs/Prs";
 import { PrBody } from "./FlagsView";
@@ -35,10 +27,13 @@ export function PrView({
   review,
   views,
   entry,
+  onClose,
 }: {
   review: Review;
   views: DocView[];
   entry?: Entry;
+  /** Back to the view it was opened from. */
+  onClose: () => void;
 }) {
   const pr = entry && prsHere().get(entry.id);
   const shown = usePrBody(pr);
@@ -64,18 +59,6 @@ export function PrView({
   return (
     <div class="prview">
       <div class="prview-in">
-        {/* Its way out, as the mouse's back button and Q and E are: to the flows (round 17) */}
-        <button
-          type="button"
-          class="btn small ghost prv-back"
-          aria-label="Back to the flows"
-          {...tip(
-            "Back to the flows; the mouse's back button goes back a step, and Q and E switch Review's views"
-          )}
-          onClick={() => patch({ mode: "split" })}
-        >
-          <ArrowLeft size={14} /> Flows
-        </button>
         <section class="card prd">
           <div class="prd-head">
             <PullRequest size={16} />
@@ -112,6 +95,18 @@ export function PrView({
                 {tag}
               </>
             )}
+            {/* Its way out, as the mouse's back button is: to the view it was opened from (round 17) */}
+            <button
+              type="button"
+              class="iconbtn prd-close"
+              aria-label="Close the PR view"
+              {...tip(
+                "Close the PR view, back to the view before it; the mouse's back button does it too"
+              )}
+              onClick={onClose}
+            >
+              <X size={15} />
+            </button>
           </div>
           <div class="prd-body article prose mdv">
             {msg ? (
