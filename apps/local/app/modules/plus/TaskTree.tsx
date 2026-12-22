@@ -9,7 +9,13 @@ import type { Decor } from "../../shared/FlowTree";
 import { Message, PathIcon } from "../../shared/icons";
 import { shareOf, stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
-import { bareOf, needCount, needsOf, touchedIn } from "../../shared/needs";
+import {
+  bareOf,
+  flowsOf,
+  needCount,
+  needsOf,
+  touchedIn,
+} from "../../shared/needs";
 import type { Bare, Needs } from "../../shared/needs";
 import { asked, excusedIn, explainAsk } from "../../shared/prs";
 import { plural, splitPath } from "../../shared/util";
@@ -52,6 +58,9 @@ interface TreeProps extends Drawn {
 /** How many files no node explains a change lists at first. */
 const FEW = 8;
 
+/** What a call where nothing changed is lit by. */
+export const callKey = ({ title }: { title: string }) => `call ${title}`;
+
 /**
  * A change by its trees (ADR-137): each flow it touches with the nodes it changed, or whose code it did, the rest of the flow folded to
  * a line; the places that need you marked (shared/needs.ts); under them the code no node explains. A press on one goes to it. The
@@ -60,7 +69,18 @@ const FEW = 8;
 export function TaskTree(p: TreeProps) {
   const { entry, review, views, u, needs, onGo } = p;
   const [every, setEvery] = useState(false);
-  const flows = views.filter((v) => touchedIn(v, u).size > 0);
+  const [others, setOthers] = useState(false);
+  const at = useMemo(
+    () => flowsOf(views, u, needs, p.lit),
+    [views, u, needs, p.lit]
+  );
+  // The flows that wait, once asked for, each by its root till it's opened
+  const flows = others
+    ? views.flatMap((v) => {
+        const its = at.flows.find((x) => x.v === v);
+        return its ?? (at.rest.includes(v) ? { v, first: new Set(["0"]) } : []);
+      })
+    : at.flows;
   const several = review.repos.some((r) => r.path);
   const repoOf = (path: string) =>
     review.repos
@@ -74,6 +94,8 @@ export function TaskTree(p: TreeProps) {
       (a, b) =>
         Number(needs.files.has(b.f.path)) - Number(needs.files.has(a.f.path))
     );
+  // One read now among those past the first few shows too
+  const far = files.find((b) => p.lit?.has(b.f.path));
   const spare = bare.filter((b) => !files.includes(b));
   const kinds = [...new Set(spare.map((b) => b.why!))];
   const n = needCount(needs);
@@ -85,26 +107,40 @@ export function TaskTree(p: TreeProps) {
         </p>
       )}
       {flows.length ? (
-        flows.map((v, k) => {
+        flows.map(({ v, first }, k) => {
           const repo = repoOf(v.doc.path);
           return (
             <div key={v.doc.path}>
-              {several && (!k || repo !== repoOf(flows[k - 1]!.doc.path)) && (
+              {several && (!k || repo !== repoOf(flows[k - 1]!.v.doc.path)) && (
                 <h4 class="tt-repo">{repo || "The workspace"}</h4>
               )}
-              <Flow {...p} v={v} />
+              <Flow {...p} v={v} first={first} />
             </div>
           );
         })
       ) : (
         <NoTree entry={entry} review={review} />
       )}
+      {at.rest.length > 0 && (
+        <button
+          type="button"
+          class="linkish tt-more tt-others"
+          aria-expanded={others}
+          onClick={() => setOthers(!others)}
+        >
+          {others
+            ? "Fewer flows"
+            : `${plural(at.rest.length, "more flow", "more flows")} changed`}
+        </button>
+      )}
       {files.length > 0 && (
         <>
           <h4 class="tt-repo">No node explains</h4>
-          {(every ? files : files.slice(0, FEW)).map((b) => (
-            <BareFile key={b.f.path} {...p} b={b} />
-          ))}
+          {files
+            .filter((b, i) => every || i < FEW || b === far)
+            .map((b) => (
+              <BareFile key={b.f.path} {...p} b={b} />
+            ))}
           {files.length > FEW && (
             <button
               type="button"
@@ -120,7 +156,10 @@ export function TaskTree(p: TreeProps) {
         </>
       )}
       {needs.rest.map((s) => (
-        <div key={s.title} class="tt-file need">
+        <div
+          key={s.title}
+          class={`tt-file need ${p.lit?.has(callKey(s)) ? "on" : ""}`}
+        >
           <button
             type="button"
             class="tt-go"
@@ -152,19 +191,26 @@ export function TaskTree(p: TreeProps) {
 const keysOf = (u: Units, { f, hunks }: Bare) =>
   hunks.flatMap((i) => u.change.get(hk(f.path, i)) ?? []);
 
-/** One flow: the nodes the change touches with those above them; the rest a press away. */
+/** One flow: the nodes shown at first (`first`), then all the change touches with those above them, then the whole flow, a press each. */
 function Flow({
   v,
+  first,
   u,
   needs,
   lit,
   sel,
   onGo,
   onCheck,
-}: TreeProps & { v: DocView }) {
-  const [all, setAll] = useState(false);
-  const kept = useMemo(() => touchedIn(v, u), [v, u]);
-  const more = v.m.order.length - kept.size;
+}: TreeProps & { v: DocView; first: ReadonlySet<string> }) {
+  const [asked, setAsked] = useState<"first" | "touched" | "all">("first");
+  const touched = useMemo(() => touchedIn(v, u), [v, u]);
+  const show =
+    asked === "first" && first.size === touched.size ? "touched" : asked;
+  const kept = show === "first" ? first : touched;
+  const [more, words] =
+    show === "first"
+      ? [touched.size - first.size, "changed"]
+      : [v.m.order.length - touched.size, "unchanged"];
   const keyOf = (id: string) => `${v.doc.path}#${id}`;
   const m = marks.value;
   const changed = useMemo(() => new Set(v.changed), [v]);
@@ -188,7 +234,7 @@ function Flow({
       <FlowTree
         tree={v.m.tree}
         doc={v.doc.path}
-        keep={all ? undefined : (id) => kept.has(id)}
+        keep={show === "all" ? undefined : (id) => kept.has(id)}
         sel={v.m.order.find((id) => keyOf(id) === sel)}
         linked={new Set(v.m.order.filter((id) => lit?.has(keyOf(id))))}
         decor={decor}
@@ -206,16 +252,20 @@ function Flow({
         onCheck={onCheck && ((id) => onCheck(u.node.get(keyOf(id))!, "tree"))}
         dense
       />
-      {more > 0 && (
+      {(more > 0 || show === "all") && (
         <button
           type="button"
           class="linkish tt-more"
-          aria-expanded={all}
-          onClick={() => setAll(!all)}
+          aria-expanded={show === "all"}
+          onClick={() =>
+            setAsked(
+              show === "all" ? "first" : show === "first" ? "touched" : "all"
+            )
+          }
         >
-          {all
+          {show === "all"
             ? "Only what changed"
-            : `${plural(more, "more node", "more nodes")}, unchanged`}
+            : `${plural(more, "more node", "more nodes")}, ${words}`}
         </button>
       )}
     </>

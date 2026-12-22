@@ -96,6 +96,45 @@ export function touchedIn(v: DocView, u: Pick<Units, "node">) {
   return new Set(mine.flatMap((id) => [...ancestors(id), id]));
 }
 
+/** Nodes a change's trees show at first, at most, before they show only what needs you: about a screen of them. */
+export const MANY = 40;
+
+/**
+ * A change's trees as they show at first: each flow it touches, with the nodes shown (`first`). Past MANY nodes in all, only the flows
+ * that need you, or hold what's read now (`lit`), by those nodes and the ones above them, else the first flow's root; the others wait
+ * (`rest`).
+ */
+export function flowsOf(
+  views: readonly DocView[],
+  u: Pick<Units, "node">,
+  needs: Needs,
+  lit?: ReadonlySet<string>
+) {
+  const all = views.flatMap((v) => {
+    const touched = touchedIn(v, u);
+    return touched.size ? [{ v, first: touched }] : [];
+  });
+  if (all.reduce((n, { first }) => n + first.size, 0) <= MANY) {
+    return { flows: all, rest: [] };
+  }
+  const flows = all.flatMap(({ v }) => {
+    const ids = v.m.order.filter((id) => {
+      const at = `${v.doc.path}#${id}`;
+      return needs.nodes.has(at) || lit?.has(at);
+    });
+    const first = new Set(ids.flatMap((id) => [...ancestors(id), id]));
+    return ids.length ? [{ v, first }] : [];
+  });
+  const shown = flows.length
+    ? flows
+    : all.slice(0, 1).map(({ v }) => ({ v, first: new Set(["0"]) }));
+  const has = new Set(shown.map(({ v }) => v));
+  return {
+    flows: shown,
+    rest: all.flatMap(({ v }) => (has.has(v) ? [] : [v])),
+  };
+}
+
 /** A file with code no node explains: its changes there, by their places in it, and why it needs no node, where it needs none. */
 export interface Bare {
   f: FileChange;

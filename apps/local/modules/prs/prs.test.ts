@@ -89,6 +89,9 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ]);
     }
     expect(await lead("x".repeat(400))).toHaveLength(300);
+    // Cut at a word's end, and said so
+    expect(await lead("word ".repeat(100))).toMatch(/^(word ){10,}word…$/);
+    expect(await lead("word ".repeat(20))).toMatch(/word$/);
     expect(await lead("## Only a heading")).toBeUndefined();
   });
 

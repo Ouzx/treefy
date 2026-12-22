@@ -1,9 +1,9 @@
 import type { Call, Doubted, Review, Tour } from "@treefy/core";
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 
 import { docView } from "./derive";
 import { units } from "./marks";
-import { bareOf, needCount, needsOf, touchedIn } from "./needs";
+import { bareOf, flowsOf, MANY, needCount, needsOf, touchedIn } from "./needs";
 
 const hunk = (n: number) => ({
   old: n,
@@ -166,4 +166,79 @@ test("bareOf: the code no node explains by file, those that miss their node firs
     ["src/a.test.ts", [0], "a test"],
     ["src/wire.ts", [0], "a call only"],
   ]);
+});
+
+describe("flowsOf: how much of a change's trees shows at first", () => {
+  /** A flow of a root and `n` nodes, each naming a changed file of its own. */
+  const flow = (path: string, n: number) => ({
+    path,
+    status: "unchanged",
+    title: path,
+    tree: `${path}: a flow\n${Array.from({ length: n }, (_, i) => `${i === n - 1 ? "└──" : "├──"} step ${i} → ${path}/${i}.ts`).join("\n")}\n`,
+    sections: [],
+    attach: [],
+  });
+  const change = (...sizes: number[]) => {
+    const docs = sizes.map((n, k) => flow(`f${k}`, n));
+    const names = docs.flatMap((d, k) =>
+      Array.from({ length: sizes[k]! }, (_, i) => [d.path, i] as const)
+    );
+    const r = {
+      ...review,
+      docs,
+      files: names.map(([p, i]) => ({
+        path: `${p}/${i}.ts`,
+        status: "modified",
+        hunks: [hunk(1)],
+      })),
+      links: names.map(([p, i]) => link(p, `0.${i}`, `${p}/${i}.ts`, 0)),
+    } as unknown as Review;
+    const all = r.docs.map((d) => docView(r, d));
+    return { r, all, u: units(r, all) };
+  };
+  const shown = (
+    { r, all, u }: ReturnType<typeof change>,
+    calls: Tour | null = null,
+    lit?: ReadonlySet<string>
+  ) => {
+    const x = flowsOf(all, u, needsOf(r, all, calls, []), lit);
+    return {
+      flows: x.flows.map(({ v, first }) => [v.doc.path, [...first]]),
+      rest: x.rest.map((v) => v.doc.path),
+    };
+  };
+
+  test("few nodes: every flow, each with all it touches", () => {
+    expect(shown(change(2, 1))).toEqual({
+      flows: [
+        ["f0", ["0", "0.0", "0.1"]],
+        ["f1", ["0", "0.0"]],
+      ],
+      rest: [],
+    });
+  });
+
+  test("many: only the flows that need you, by the nodes that do and those above them; the others wait behind a line", () => {
+    const big = change(MANY, 2, 1);
+    const calls = pre(["?", { doc: "f0", node: "step 3" }]);
+    expect(shown(big, calls)).toEqual({
+      flows: [["f0", ["0", "0.3"]]],
+      rest: ["f1", "f2"],
+    });
+    // What's read now shows too, wherever it is
+    expect(shown(big, calls, new Set(["f1#0.1"]))).toEqual({
+      flows: [
+        ["f0", ["0", "0.3"]],
+        ["f1", ["0", "0.1"]],
+      ],
+      rest: ["f2"],
+    });
+  });
+
+  test("many, and none needs you: the first flow, by its root alone, so the card is never empty", () => {
+    expect(shown(change(MANY, 2))).toEqual({
+      flows: [["f0", ["0"]]],
+      rest: ["f1"],
+    });
+  });
 });

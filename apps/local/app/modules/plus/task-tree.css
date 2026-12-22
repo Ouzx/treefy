@@ -1,6 +1,7 @@
 /* A change by its trees (modules/plus/TaskTree.tsx): on the queue's card, and down Review+'s side */
 .ttree {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   min-width: 0;
 }

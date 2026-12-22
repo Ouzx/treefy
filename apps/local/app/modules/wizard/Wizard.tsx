@@ -81,7 +81,7 @@ import {
 } from "../plus/parts";
 import { plusSteps, stepAt } from "../plus/steps";
 import type { Place } from "../plus/steps";
-import { TaskTree } from "../plus/TaskTree";
+import { callKey, TaskTree } from "../plus/TaskTree";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
@@ -430,7 +430,9 @@ function Walk({
   // pressed while it's among them, else the step's own node
   const [gone, setGone] = useState<string>();
   const read = useMemo(() => {
-    const its = card && !card.fold ? card.its : (step?.items ?? []);
+    const folded = step?.folds?.flatMap((f) => f.items) ?? [];
+    const its =
+      card && !card.fold ? card.its : [...(step?.items ?? []), ...folded];
     const keys = new Set([
       ...(card ? [] : (step?.keys ?? [])),
       ...its.flatMap((x) => u.change.get(x.key) ?? []),
@@ -442,6 +444,8 @@ function Walk({
             ks.some((k) => keys.has(k)) ? [at] : []
           )),
       ...its.map((x) => x.f.path),
+      // A call where nothing changed has a line of its own
+      ...(step && !step.stop && !step.keys.length ? [callKey(step)] : []),
     ]);
     const node =
       card && step?.parts

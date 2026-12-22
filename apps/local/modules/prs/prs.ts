@@ -143,16 +143,21 @@ function checksOf(list: GhCheck[] | null | undefined): Checks | undefined {
   return c;
 }
 
+/** Words in 300 characters at most, cut at a word's end. */
+const short = (s: string) =>
+  s.length > 300 ? `${s.slice(0, 299).replace(/\s+\S*$/, "")}…` : s;
+
 /** The first paragraph of words in a PR's description, its first 300 characters: a heading, a list, a fence and HTML aren't one. */
 const leadOf = (body: string) =>
   emojify(
-    body
-      .replaceAll(/^(```|~~~)[^]*?^\1.*$|<!--[^]*?-->/gm, "")
-      .split(/\r?\n\s*\r?\n/)
-      .map((p) => p.trim())
-      .find((p) => p && !/^([#>|<-]|\d+\.\s|[*+]\s)/.test(p))
-      ?.replaceAll(/\s+/g, " ")
-      .slice(0, 300) ?? ""
+    short(
+      body
+        .replaceAll(/^(```|~~~)[^]*?^\1.*$|<!--[^]*?-->/gm, "")
+        .split(/\r?\n\s*\r?\n/)
+        .map((p) => p.trim())
+        .find((p) => p && !/^([#>|<-]|\d+\.\s|[*+]\s)/.test(p))
+        ?.replaceAll(/\s+/g, " ") ?? ""
+    )
   );
 
 const REVIEW: Record<string, Pr["review"]> = {

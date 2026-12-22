@@ -19,7 +19,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Its part in each repo → the lines it changes there, its PR with what its description answers, its worktree → apps/local/modules/tasks/tasks.ts#partsOf
 │   ├── Its card, the runs behind it, its tour and pre-review → apps/local/shared/ready.ts#checked ← see [[docs/notes]]
 │   │     a joined branch reads its task's card, its own while the task has none, and a run on any of its branches counts (apps/local/shared/ready.ts#cardEntry, apps/local/shared/ready.ts#runsOf, apps/local/shared/ready.ts#currentRuns)
-│   │     with no card, its PR's title, read as a sentence, and the first paragraph of its description; with no PR either, its branch's name (apps/local/modules/tasks/tasks.ts#plain, apps/local/modules/prs/prs.ts#leadOf)
+│   │     with no card, its PR's title, read as a sentence, and the first paragraph of its description, cut at a word's end past 300 characters (apps/local/modules/prs/prs.ts#leadOf); with no PR either, its branch's name (apps/local/modules/tasks/tasks.ts#plain, apps/local/modules/prs/prs.ts#leadOf)
 │   ├── No open PR, where GitHub has its repo → not up for review: last in the list, in no one's order or clashes, as the branch the others merge into is → apps/local/modules/tasks/tasks.ts#readTask, apps/local/app/types.ts#Task
 │   │     a repo GitHub can't be asked of has only branches, so none there is held against one
 │   ├── What's left for its agent → what treefy ready lists: open flags, tour, pre-review, card, runs, notes; and its PRs' failing checks and conflicts → apps/local/modules/tasks/tasks.ts#blocked, apps/local/shared/ready.ts#flagsLeft, packages/core/src/card.ts#Left ← see [[docs/pr]]
@@ -53,6 +53,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Its card → what it does, what it asks, where it is; beside them does it work, its PR in each repo, what holds its merge, its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
 │   │   ├── Where it is → its trees across its repos, a branch's review each, read as the card is shown (ADR-137) → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/modules/plus/TaskTree.tsx#CardTrees
 │   │   │   ├── A flow → the nodes the change touched with those above them; the rest one line, a press away → apps/local/app/shared/needs.ts#touchedIn, apps/local/app/modules/plus/TaskTree.tsx#Flow
+│   │   │   ├── Past 40 nodes in all → only the flows that need you, by the nodes that do and what's read now, the others one line; a press at a time shows more → apps/local/app/shared/needs.ts#flowsOf, apps/local/app/shared/needs.ts#MANY
 │   │   │   ├── Needs you, edged → a ✗, a ?, a doubt or must-read code, each on one place: the node it names, or the first that explains its code; the queue counts the same places → apps/local/app/shared/needs.ts#needsOf, apps/local/app/shared/needs.ts#needCount
 │   │   │   ├── Code no node explains → by file under the trees; what needs none in one line, with why → apps/local/app/shared/needs.ts#bareOf, apps/local/app/modules/plus/TaskTree.tsx#BareFile
 │   │   │   ├── No flow covers it → said so, and one press asks its agent for the nodes → apps/local/app/modules/plus/TaskTree.tsx#NoTree
@@ -75,7 +76,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 └── 7. Review+, beside Review → one task walked on one page: its card, what needs you, the walk, what's folded, your verdict → apps/local/app/modules/plus/steps.ts#plusSteps
       the Wizard under another head: its steps, cards, marks and keys, so a mark made in either is the other's (apps/local/app/modules/wizard/Wizard.tsx#Wizard, apps/local/app/modules/wizard/steps.ts#Step) ← see [[docs/web]]
     ├── Its card, the first stop → as the queue shows it; until the tasks are read, how far that is → apps/local/app/modules/plus/parts.tsx#CardStop
-    ├── Down its side, the same trees → what's read now lit, a check on each node; a press goes there, while W, S, next and back keep the reading order → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/modules/plus/steps.ts#stepAt
+    ├── Down its side, the same trees → what's read now lit, a call's own line (apps/local/app/modules/plus/TaskTree.tsx#callKey), a file and the folded ones too, a check on each node; a press goes there, while W, S, next and back keep the reading order → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/modules/plus/steps.ts#stepAt
     ├── Needs you first → the steps with a ✗, a ?, a doubt or a must-read change, a tour's too; and the pre-review's own, where nothing changed → apps/local/app/modules/wizard/walk.ts#urgent, apps/local/app/modules/wizard/steps.ts#fromTour
     ├── One line on top → the task, its PR in each repo with its checks, the files reviewed, the verdict; in zen, slim as Review's → apps/local/app/modules/plus/parts.tsx#PlusHead ← see [[docs/web]]
     ├── Your verdict, the last stop → the steps not read yet, each a press away, and the open must-fix notes; given, the next task that waits → apps/local/app/modules/plus/parts.tsx#VerdictStop
