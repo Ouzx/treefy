@@ -9,6 +9,7 @@ import type { Anchor, Call, Doubted, Tour } from "../../types";
 import { changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { short } from "../review/Review";
+import type { Fold } from "./walk";
 
 /** One stop of a walk through a change: the words for it, the node it is about, the changes to read, and the marks that review it. */
 export interface Step {
@@ -25,6 +26,13 @@ export interface Step {
   group?: string;
   /** The pre-review's call on it: on its node, else the worst on its changes. */
   call?: Call;
+  /** A doubt of the agent's sits in it, or a must-read change. */
+  doubt?: boolean;
+  must?: boolean;
+  /** A flow's step (walk.ts): its nodes read in it, by id, each with its own changes. */
+  parts?: { node: string; items: Item[] }[];
+  /** The closing step's groups, each folded to a line (walk.ts). */
+  folds?: Fold[];
 }
 
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
@@ -110,10 +118,8 @@ export function fromTour(
   });
 }
 
-/** The chapter after a written tour: what none of its steps marks. */
 /** The pick that stands for a step's own words above its cards; no change's key looks so. */
 export const HEAD = "@head";
-export const LEFT_OUT = "Not in your agent's tour";
 const GROUPS: Record<Weight, string> = {
   core: "The core, most changed first",
   doc: "Docs alone",
@@ -201,8 +207,8 @@ export function autoTour(
     const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
     const first = firstOf(items, keys, u, pre, doubted);
     out.push({
-      title: `${path.split("/").pop()}: code no node explains`,
-      text: `${w.why} No tree doc names this code: decide whether a node should, or answer its flag in the review.`,
+      title: `${path.split("/").pop()}: code with no node`,
+      text: `${w.why} No tree doc names this code.`,
       at: { file: path },
       items,
       keys,

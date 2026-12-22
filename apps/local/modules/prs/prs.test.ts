@@ -20,7 +20,7 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
           mergedAt: "2026-11-25T12:00:00Z",
         }),
         pr(2, "retry", "main", {
-          body: "Builds on #1; see also #9, which is not here.",
+          body: "Builds on #1; see also #9, which is not here.\r\n\r\n## Flags\r\n\r\n- src/a.ts: 1 hunk no node explains → a log line\r\n- src/b.ts: 1 hunk no node explains",
         }),
         pr(3, "retry-ui", "retry", { isDraft: true, title: "Retry UI (#2)" }),
         pr(4, "refunds", "main", {
@@ -37,6 +37,13 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["pr:2", "open", undefined, ["pr:1"]],
       ["pr:3", "draft", "pr:2", ["pr:2"]],
       ["pr:4", "closed", undefined, []],
+    ]);
+    // The answers an open one's body gives its flags, and no more of it
+    expect(g.prs.map((p) => p.said)).toEqual([
+      undefined,
+      "- src/a.ts: 1 hunk no node explains → a log line",
+      undefined,
+      undefined,
     ]);
     expect(g.prs[0]).toEqual({
       id: "pr:1",

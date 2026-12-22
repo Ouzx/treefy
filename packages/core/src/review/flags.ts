@@ -1,10 +1,14 @@
 import { docDiff, label } from "../doc";
 import type { TreeDoc } from "../doc";
-import type { FileChange, Io } from "../git";
+import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
+import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
 import { symbolLines } from "../symbols";
+import { mustRead } from "../view";
 import type { Loaded } from "./load";
+import { generated, needless } from "./needless";
+import type { Needless, NeedlessKind } from "./needless";
 import { resolve } from "./paths";
 import { name, walk } from "./refs";
 import type { Ref } from "./refs";
@@ -12,54 +16,83 @@ import { EMPTY, baseOf, uncommitted, worktrees, z } from "./repo";
 import type { Flag, Link } from "./types";
 import type { Far, Shelved, Workspace } from "./workspace";
 
-export const isTest = (path: string) =>
-  /(^|[/.])(tests?|__tests__|__snapshots__|spec)\//i.test(path) ||
-  /[._-](test|spec)\.[^/]+$/i.test(path) ||
-  /(^|\/)test_[^/]*$/i.test(path);
 export const plural = (n: number, word: string) =>
   `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** A submodule's pointer: each line its change adds or removes is a `Subproject commit`. */
-const pointer = (f: FileChange) =>
-  f.hunks.length > 0 &&
-  f.hunks.every((h) =>
-    h.lines.every((l) => !/^[-+]/.test(l) || /^[-+]Subproject commit /.test(l))
+/** The files a doc's must-read nodes name: code in one is read by its node, never waved through. */
+const guarded = ({ files, docs }: Loaded) =>
+  new Set(
+    docs.flatMap(({ doc, refs }) =>
+      [...mustRead(parse(doc.tree))].flatMap((id) =>
+        (refs.get(id) ?? []).flatMap((r) => {
+          const hit = r.path ? resolve(files["+"], doc.path, r.path) : [];
+          return hit.length === 1 ? hit : [];
+        })
+      )
+    )
   );
 
-/** Code changes no node explains: code only, not tests, Markdown, a submodule's pointer or `.gitmodules`. */
-export function unexplained({ code, out }: Loaded, links: Link[]): Flag[] {
-  return code.flatMap((f): Flag[] => {
-    if (
-      /\.md$/i.test(f.path) ||
-      isTest(f.path) ||
-      f.path === ".gitmodules" ||
-      pointer(f)
-    ) {
-      return [];
-    }
+/**
+ * Code changes no node explains, told in two: the ones that need none, by rule (`needless`), each with why; and the ones that miss
+ * theirs, each file a flag.
+ */
+export async function unexplained(
+  c: Loaded,
+  links: Link[]
+): Promise<{ flags: Flag[]; needless: Needless[] }> {
+  const { p, at, files, code, out } = c;
+  const must = guarded(c);
+  const gen = generated(
+    await Promise.all(
+      [...files["+"]]
+        .filter((f) => /(^|\/)\.gitattributes$/.test(f))
+        .map(async (f): Promise<[string, string]> => [
+          f.replace(/\/?\.gitattributes$/, ""),
+          (await at(p.head, f)) ?? "",
+        ])
+    )
+  );
+  const flags: Flag[] = [];
+  const spare: Needless[] = [];
+  for (const f of code) {
     const linked = new Set(
       links.filter((l) => l.file === out(f.path)).map((l) => l.hunk)
     );
-    const loose = f.hunks.length
-      ? f.hunks.map((_, i) => i).filter((i) => !linked.has(i))
-      : linked.has(-1)
-        ? []
-        : [-1];
-    if (!loose.length) {
-      return [];
+    const missing: number[] = [];
+    const whys = new Map<NeedlessKind, number[]>();
+    for (const i of f.hunks.length ? f.hunks.keys() : [-1]) {
+      if (linked.has(i)) {
+        continue;
+      }
+      const why = needless(f, i, gen);
+      if (why) {
+        whys.set(why, [...(whys.get(why) ?? []), i]);
+      } else {
+        missing.push(i);
+      }
     }
-    const what = f.hunks.length
-      ? `${plural(loose.length, "hunk")} no node explains`
-      : "no node explains the change";
-    return [
-      {
+    for (const [why, hunks] of whys) {
+      spare.push({
+        file: out(f.path),
+        hunks: hunks.filter((i) => i >= 0),
+        why,
+      });
+    }
+    if (missing.length) {
+      flags.push({
         kind: "unexplained",
         file: out(f.path),
-        hunks: loose.filter((i) => i >= 0),
-        text: `${out(f.path)}: ${what}`,
-      },
-    ];
-  });
+        hunks: missing.filter((i) => i >= 0),
+        text: `${out(f.path)}: ${
+          f.hunks.length
+            ? `${plural(missing.length, "hunk")} no node explains`
+            : "no node explains the change"
+        }${must.has(f.path) ? ", beside must-read code: it needs its node" : ""}`,
+        ...(must.has(f.path) && { must: true as const }),
+      });
+    }
+  }
+  return { flags, needless: spare };
 }
 
 /** The ids of the nodes above one, nearest first. */

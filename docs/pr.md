@@ -24,7 +24,8 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
     ├── In each repo: a doc whose flows its PR doesn't show as they are now, whole in its body or a comment they continue in → write them again → packages/core/src/body.ts#carries
     ├── No tour or pre-review, one older than the change's last commit, or one with no step in one of its repos
     ├── The places a current pre-review calls ✗
-    └── The notes open on the change, in any session
+    ├── The notes open on the change, in any session
+    └── Apart from what's left, passing or not: the code that needs no node, counted by rule and by kind, then each file its agent excused, with why → apps/cli/verbs/ready.ts#spared
 ```
 
 ## The flows and the flags

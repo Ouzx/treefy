@@ -1,0 +1,276 @@
+import { describe, expect, test } from "vitest";
+
+import { excused, generated, openFlags, review, unanswered } from "../src";
+import type { Review } from "../src";
+import { branch, io, repo, t } from "./fixture";
+import { doc, flags, JOB, NODES } from "./review-helpers";
+
+/** What a branch's changes need no node for, by kind: `file[hunks]` each. */
+const kinds = (r: Review) =>
+  Object.fromEntries(
+    Object.entries(Object.groupBy(r.needless ?? [], (n) => n.why)).map(
+      ([why, all]) => [why, all.map((n) => `${n.file}[${n.hunks.join(",")}]`)]
+    )
+  );
+const wide = (...lines: string[]) =>
+  t(
+    ...lines,
+    "",
+    ...Array.from({ length: 12 }, (_, i) => `const x${i} = ${i};`),
+    ""
+  );
+
+describe("code that needs no node, by rule, told apart from code with none", () => {
+  test("tests, plain docs, styles, generated files, imports and version bumps are listed with their kind, never flagged", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": doc(...NODES),
+      ".gitattributes": "src/gen/** linguist-generated\n",
+      "src/gen/api.ts": "export const a = 1\n",
+      "app/page.css": "a{color:red}\n",
+      "package.json":
+        '{\n  "version": "1.0.0",\n  "dependencies": {\n    "zod": "^4.1.0"\n  }\n}\n',
+      "pnpm-lock.yaml": "a: 1\n",
+      "src/other.ts": wide(
+        'import { a } from "./a";',
+        "import {",
+        "  b,",
+        "  c,",
+        '} from "./b";'
+      ),
+      "README.md": "r\n",
+    });
+    branch(dir, "wt/all", {
+      "test/job.test.ts": "x\n",
+      "README.md": "s\n",
+      "src/gen/api.ts": "export const a = 2\n",
+      "app/page.css": "a{color:blue}\n",
+      "package.json":
+        '{\n  "version": "1.1.0",\n  "dependencies": {\n    "zod": "^4.2.0"\n  }\n}\n',
+      "pnpm-lock.yaml": "a: 2\n",
+      "src/other.ts": wide(
+        'import { a, z } from "./a";',
+        "import {",
+        "  b,",
+        "  type D as E,",
+        "  c,",
+        '} from "./b";'
+      ),
+    });
+    const r = await review(io, dir, { kind: "branch", name: "wt/all" });
+    expect(kinds(r)).toEqual({
+      tests: ["test/job.test.ts[0]"],
+      docs: ["README.md[0]"],
+      generated: ["pnpm-lock.yaml[0]", "src/gen/api.ts[0]"],
+      styles: ["app/page.css[0]"],
+      versions: ["package.json[0]"],
+      imports: ["src/other.ts[0]"],
+    });
+    expect(flags(r)).toEqual([]);
+  });
+
+  test("a hunk that changes more than its imports is still missing a node, the file's import hunk not", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": doc(...NODES),
+      "src/other.ts": wide('import { a } from "./a";'),
+    });
+    branch(dir, "wt/more", {
+      "src/other.ts": wide('import { a, b } from "./a";').replace(
+        "x11 = 11",
+        "x11 = b(11)"
+      ),
+    });
+    const r = await review(io, dir, { kind: "branch", name: "wt/more" });
+    expect(kinds(r)).toEqual({ imports: ["src/other.ts[0]"] });
+    expect(r.flags).toEqual([
+      {
+        kind: "unexplained",
+        file: "src/other.ts",
+        hunks: [1],
+        text: "src/other.ts: 1 hunk no node explains",
+      },
+    ]);
+  });
+
+  test("a new dependency is no version bump: it needs its node", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": doc(...NODES),
+      "package.json": '{\n  "dependencies": {\n    "zod": "^4.1.0"\n  }\n}\n',
+    });
+    branch(dir, "wt/dep", {
+      "package.json":
+        '{\n  "dependencies": {\n    "left-pad": "^1.0.0",\n    "zod": "^4.1.0"\n  }\n}\n',
+    });
+    const r = await review(io, dir, { kind: "branch", name: "wt/dep" });
+    expect(kinds(r)).toEqual({});
+    expect(flags(r)).toEqual(["package.json: 1 hunk no node explains"]);
+  });
+});
+
+describe("code beside a must-read node", () => {
+  test("a file a must-read node names says so in its flag, and no answer in a PR body closes it, only the reviewer's own", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": t(
+        "# Uploads",
+        "",
+        "```text",
+        "Upload job",
+        "├── 1. pick the batch → src/job.ts#pick ①",
+        "└── 2. the rest → src/rest.ts",
+        "",
+        "Legend: ① must read",
+        "```",
+        ""
+      ),
+    });
+    branch(dir, "wt/send", {
+      "src/job.ts": JOB.replace("batch.length", "batch.length > 0"),
+    });
+    const r = await review(io, dir, { kind: "branch", name: "wt/send" });
+    const text =
+      "src/job.ts: 1 hunk no node explains, beside must-read code: it needs its node";
+    expect(flags(r, "unexplained")).toEqual([text]);
+    const body = `- ${text} → a small thing\n`;
+    expect(unanswered(r, body).map((f) => f.text)).toContain(text);
+    expect(excused(r, { "": body })).toEqual([]);
+    expect(openFlags(r, { "": body }).map((f) => f.text)).toContain(text);
+    expect(openFlags(r, {}, { [text]: "seen" })).not.toContainEqual(
+      expect.objectContaining({ text })
+    );
+  });
+});
+
+describe("a flag is open until someone answers it", () => {
+  const r = {
+    flags: [
+      {
+        kind: "unexplained",
+        file: "a.ts",
+        hunks: [0],
+        text: "a.ts: 1 hunk no node explains",
+      },
+      {
+        kind: "unexplained",
+        file: "lib/b.ts",
+        hunks: [0],
+        text: "lib/b.ts: 1 hunk no node explains",
+      },
+      {
+        kind: "orphan",
+        doc: "lib/d.md",
+        heading: "X",
+        text: 'lib/d.md: the section "X" names no node',
+      },
+    ],
+    repos: [
+      { path: "", base: "", head: "" },
+      { path: "lib", base: "", head: "" },
+    ],
+  } as unknown as Review;
+
+  test("by the reviewer's answers, or in the body of its own repo's PR, where its path starts at that repo", () => {
+    expect(openFlags(r).map((f) => f.text)).toEqual(r.flags.map((f) => f.text));
+    const said = {
+      "": "- a.ts: 1 hunk no node explains → one log line\n",
+      lib: "- b.ts: 1 hunk no node explains → moved here as it was\n",
+    };
+    expect(openFlags(r, said).map((f) => f.text)).toEqual([r.flags[2]!.text]);
+    expect(openFlags(r, said, { [r.flags[2]!.text]: "left over" })).toEqual([]);
+  });
+
+  test("code an agent excused is what it answered for: the file and its reason", () => {
+    expect(
+      excused(r, {
+        "": "- a.ts: 1 hunk no node explains → one log line\n- lib/b.ts: 1 hunk no node explains → as it was\n",
+      })
+    ).toEqual([
+      { file: "a.ts", why: "one log line" },
+      { file: "lib/b.ts", why: "as it was" },
+    ]);
+  });
+});
+
+describe("generated: a path made by a tool, which a review can hide", () => {
+  test("a lockfile, at any depth", () => {
+    const gen = generated([]);
+    for (const p of [
+      "bun.lock",
+      "web/bun.lock",
+      "package-lock.json",
+      "a/yarn.lock",
+      "pnpm-lock.yaml",
+      "Cargo.lock",
+      "go.sum",
+      "poetry.lock",
+      "Gemfile.lock",
+    ]) {
+      expect([p, gen(p)]).toEqual([p, true]);
+    }
+    for (const p of [
+      "src/lock.ts",
+      "bun.locked",
+      "docs/package-lock.json.md",
+    ]) {
+      expect([p, gen(p)]).toEqual([p, false]);
+    }
+  });
+
+  test("linguist-generated in .gitattributes, as git reads its patterns: a name at any depth, a path from its folder, ** for any folders", () => {
+    const gen = generated([
+      [
+        "",
+        [
+          "# made by the build",
+          "src/gen/** linguist-generated",
+          "*.pb.go linguist-generated=true",
+          "/dist/*.js linguist-generated",
+          "**/fixtures/*.json linguist-generated",
+        ].join("\n"),
+      ],
+    ]);
+    for (const p of [
+      "src/gen/a.ts",
+      "src/gen/deep/b.ts",
+      "api/v1/user.pb.go",
+      "dist/app.js",
+      "fixtures/a.json",
+      "test/fixtures/b.json",
+    ]) {
+      expect([p, gen(p)]).toEqual([p, true]);
+    }
+    for (const p of [
+      "src/a.ts",
+      "gen/a.ts",
+      "lib/dist/app.js",
+      "dist/deep/app.js",
+      "test/fixtures/deep/c.json",
+    ]) {
+      expect([p, gen(p)]).toEqual([p, false]);
+    }
+  });
+
+  test("a later line, or a .gitattributes deeper in, unsets it", () => {
+    const gen = generated([
+      [
+        "",
+        "gen/** linguist-generated\ngen/keep.ts -linguist-generated\nlib/** linguist-generated",
+      ],
+      ["lib", "hand/*.ts linguist-generated=false"],
+    ]);
+    expect(
+      ["gen/a.ts", "gen/keep.ts", "lib/x.ts", "lib/hand/y.ts"].map(gen)
+    ).toEqual([true, false, true, false]);
+  });
+
+  test("a submodule's .gitattributes reads its paths from its own folder", () => {
+    const gen = generated([["lib", "/out/** linguist-generated"]]);
+    expect(["lib/out/a.js", "out/a.js", "lib/src/out/a.js"].map(gen)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+  });
+});

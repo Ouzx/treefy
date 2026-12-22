@@ -13,6 +13,7 @@ import type { Shape } from "../../shared/graph";
 import { Fit, Minus, Plus, Search, X } from "../../shared/icons";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
 import { outline } from "../../shared/outline";
+import { openIn } from "../../shared/prs";
 import { reveal } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
@@ -876,12 +877,12 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
                 <Badge tone="amber">
                   {plural(changed.length, "flow")} changed
                 </Badge>
-                {review.flags.length ? (
+                {openIn(entry!, review).length ? (
                   <Badge tone="red">
-                    {plural(review.flags.length, "flag")}
+                    {plural(openIn(entry!, review).length, "open flag")}
                   </Badge>
                 ) : (
-                  <Badge tone="green">no flags</Badge>
+                  <Badge tone="green">no open flag</Badge>
                 )}
                 <button
                   type="button"

@@ -1,0 +1,117 @@
+/* The Wizard's closing step: a line a group of what needs no reading of its own; open, its reasons and its changes under it */
+.wfolds {
+  display: grid;
+  gap: 8px;
+}
+.wfold {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color var(--duration-quick) var(--ease-smooth-out);
+}
+.wfold:hover {
+  border-color: var(--border-2);
+}
+.wfold.sel {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+.wfold-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 12px;
+}
+.wfold-b {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-base);
+  text-align: left;
+}
+.wfold-b:active {
+  transform: scale(var(--scale-small));
+}
+.wfold-b > * {
+  flex: none;
+}
+.wfold-b > .faint {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+}
+.wfold-b .num {
+  color: var(--fg-2);
+  font-size: var(--text-md);
+}
+.wfold-b > svg {
+  color: var(--fg-3);
+  transition: rotate var(--duration-fast) var(--ease-smooth-out);
+}
+.wfold.open .wfold-b > svg {
+  rotate: 90deg;
+}
+.wfold-in {
+  padding: 0 12px 12px;
+  display: grid;
+  gap: 12px;
+  animation: wfold-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes wfold-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-micro)));
+  }
+}
+.wfold-in .chglist {
+  margin: 0;
+  padding: 0;
+}
+.wsaid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+  font-size: var(--text-md);
+}
+.wsaid > li {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+}
+.wsaid .mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A flow's step: its nodes one under another, each with its own words and changes */
+.wpart {
+  display: grid;
+  gap: 8px;
+}
+.wpart > h3 {
+  font-size: var(--text-lg);
+  letter-spacing: -0.015em;
+}
+.wpart > .nodecard,
+.wpart > .chglist {
+  margin: 0;
+  padding: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wfold-in {
+    animation: none;
+  }
+}

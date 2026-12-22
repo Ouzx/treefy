@@ -149,11 +149,16 @@ try {
         : nextText(entry, next)
     );
   } else if (command === "ready" && args.length <= 1) {
-    const { entry, left } = await readyOf(".", args[0]);
+    const { entry, left, spare } = await readyOf(".", args[0]);
     process.stdout.write(
-      left.length
-        ? `${[`Left in ${entry}:`, ...left].join("\n")}\n`
-        : `Nothing left in ${entry}: no open flag, its tour and pre-review current, no open note.\n`
+      `${[
+        ...(left.length
+          ? [`Left in ${entry}:`, ...left]
+          : [
+              `Nothing left in ${entry}: no open flag, its tour and pre-review current, no open note.`,
+            ]),
+        ...spare,
+      ].join("\n")}\n`
     );
     if (left.length) {
       process.exitCode = 1;

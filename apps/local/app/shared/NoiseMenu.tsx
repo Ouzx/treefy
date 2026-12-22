@@ -1,11 +1,12 @@
 import { effect, signal } from "@preact/signals";
+import { generated } from "@treefy/core";
 import type { FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { readFile, shown } from "../store";
 import { Check } from "./icons";
 import { Menu } from "./Menu";
-import { generated, NOISE, noiseOf } from "./noise";
+import { NOISE, noiseOf } from "./noise";
 import type { Noise } from "./noise";
 import { tip } from "./Tip";
 import { store as kept, plural } from "./util";

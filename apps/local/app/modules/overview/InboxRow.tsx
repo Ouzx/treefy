@@ -10,6 +10,7 @@ import {
 } from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
+import { openIn } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { ago, plural } from "../../shared/util";
 import {
@@ -75,7 +76,7 @@ export function InboxRow({
 }) {
   const { entry: e, pr, sorted } = row;
   const r = e && reviews.value.get(e.id);
-  const s = r && stats(r);
+  const s = r && stats(r, openIn(e.id, r));
   const failed = e && errors.value.get(e.id);
   // A merged PR opens on its card in the PR atlas, where what merged and what's left to clean up are
   const entry = e?.id ?? (pr?.state === "merged" ? undefined : pr?.entry);
@@ -308,7 +309,7 @@ function NextAction({
 /** A recent commit's row: its review's numbers once read; `i`, its place on its page, staggers its rise as a page shows. */
 export function EntryRow({ e, i = 0 }: { e: Entry; i?: number }) {
   const r = reviews.value.get(e.id);
-  const s = r && stats(r);
+  const s = r && stats(r, openIn(e.id, r));
   const failed = errors.value.get(e.id);
   return (
     <button

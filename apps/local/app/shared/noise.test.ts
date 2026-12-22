@@ -1,7 +1,8 @@
+import { generated } from "@treefy/core";
 import type { FileChange } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import { generated, tally } from "./noise";
+import { tally } from "./noise";
 
 describe("tally: how many of a list are each kind of noise", () => {
   test("reviewed, tests, generated and deleted, a file counted under each it is", () => {
@@ -51,87 +52,5 @@ describe("tally: how many of a list are each kind of noise", () => {
     expect(
       tally([[{ ...f, hunks: [f.hunks[0]!] }, false]], generated([])).space
     ).toBe(1);
-  });
-});
-
-describe("generated: a path made by a tool, which a review can hide", () => {
-  test("a lockfile, at any depth", () => {
-    const gen = generated([]);
-    for (const p of [
-      "bun.lock",
-      "web/bun.lock",
-      "package-lock.json",
-      "a/yarn.lock",
-      "pnpm-lock.yaml",
-      "Cargo.lock",
-      "go.sum",
-      "poetry.lock",
-      "Gemfile.lock",
-    ]) {
-      expect([p, gen(p)]).toEqual([p, true]);
-    }
-    for (const p of [
-      "src/lock.ts",
-      "bun.locked",
-      "docs/package-lock.json.md",
-    ]) {
-      expect([p, gen(p)]).toEqual([p, false]);
-    }
-  });
-
-  test("linguist-generated in .gitattributes, as git reads its patterns: a name at any depth, a path from its folder, ** for any folders", () => {
-    const gen = generated([
-      [
-        "",
-        [
-          "# made by the build",
-          "src/gen/** linguist-generated",
-          "*.pb.go linguist-generated=true",
-          "/dist/*.js linguist-generated",
-          "**/fixtures/*.json linguist-generated",
-        ].join("\n"),
-      ],
-    ]);
-    for (const p of [
-      "src/gen/a.ts",
-      "src/gen/deep/b.ts",
-      "api/v1/user.pb.go",
-      "dist/app.js",
-      "fixtures/a.json",
-      "test/fixtures/b.json",
-    ]) {
-      expect([p, gen(p)]).toEqual([p, true]);
-    }
-    for (const p of [
-      "src/a.ts",
-      "gen/a.ts",
-      "lib/dist/app.js",
-      "dist/deep/app.js",
-      "test/fixtures/deep/c.json",
-    ]) {
-      expect([p, gen(p)]).toEqual([p, false]);
-    }
-  });
-
-  test("a later line, or a .gitattributes deeper in, unsets it", () => {
-    const gen = generated([
-      [
-        "",
-        "gen/** linguist-generated\ngen/keep.ts -linguist-generated\nlib/** linguist-generated",
-      ],
-      ["lib", "hand/*.ts linguist-generated=false"],
-    ]);
-    expect(
-      ["gen/a.ts", "gen/keep.ts", "lib/x.ts", "lib/hand/y.ts"].map(gen)
-    ).toEqual([true, false, true, false]);
-  });
-
-  test("a submodule's .gitattributes reads its paths from its own folder", () => {
-    const gen = generated([["lib", "/out/** linguist-generated"]]);
-    expect(["lib/out/a.js", "out/a.js", "lib/src/out/a.js"].map(gen)).toEqual([
-      true,
-      false,
-      false,
-    ]);
   });
 });

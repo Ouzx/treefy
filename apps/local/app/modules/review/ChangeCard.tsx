@@ -1,11 +1,11 @@
-import { nodes, parse } from "@treefy/core";
+import { nodes, parse, excused } from "@treefy/core";
 import type { Hunk, Link, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { Badge, Seg, useFold } from "../../shared/bits";
-import { body } from "../../shared/derive";
+import { body, NEEDLESS, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { codeCalls, placeCalls } from "../../shared/first";
 import { CheckButton } from "../../shared/FlowTree";
@@ -31,6 +31,7 @@ import { between, columns, indentOf } from "../../shared/lines";
 import { span, where } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
+import { bodiesOf } from "../../shared/prs";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, plural, splitPath } from "../../shared/util";
@@ -205,6 +206,18 @@ export function ChangeCard({
     return [...seen.values()];
   }, [review, f, ix.join(","), names]);
   const loose = unexplained && !explains.length;
+  // Why no node needs to: what the change is, by rule; else its agent's word, its flag answered in the PR
+  const spare = useMemo(() => {
+    const by = needlessOf(review);
+    const why = its.map((x) => by.get(x.key));
+    return why.every(Boolean) ? NEEDLESS[why[0]!] : undefined;
+  }, [review, its]);
+  const said =
+    loose && !spare
+      ? excused(review, bodiesOf(shown.value ?? "")).find(
+          (x) => x.file === f.path
+        )?.why
+      : undefined;
   const links = explains.filter(
     (l) => !(here && l.doc === here.doc && l.node === here.id)
   );
@@ -502,11 +515,23 @@ export function ChangeCard({
                     {short(names.get(l.doc)?.get(l.node) ?? l.node)}
                   </button>
                 ))}
-                {loose && (
-                  <span class="chip flag">
-                    <Alert size={11} /> no node explains it
-                  </span>
-                )}
+                {loose &&
+                  (spare || said ? (
+                    <span
+                      class={`chip ${said ? "agt" : ""}`}
+                      title={
+                        said
+                          ? "Its agent answered its flag: no node is missing"
+                          : undefined
+                      }
+                    >
+                      needs no node: {spare ?? said}
+                    </span>
+                  ) : (
+                    <span class="chip flag">
+                      <Alert size={11} /> no node explains it
+                    </span>
+                  ))}
               </div>
             )}
             {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}

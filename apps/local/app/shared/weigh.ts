@@ -1,4 +1,4 @@
-import { isTest } from "@treefy/core";
+import { GLUE, isTest } from "@treefy/core";
 
 import { respaced } from "./moves";
 import { plural } from "./util";
@@ -7,9 +7,6 @@ import { plural } from "./util";
 export type Weight = "core" | "doc" | "wiring" | "tests";
 const RANK: Record<Weight, number> = { core: 0, doc: 1, wiring: 2, tests: 3 };
 
-/** A line that only wires code together: blank, an import, an export from elsewhere, a require, an include or a use. */
-const GLUE =
-  /^\s*$|^\s*(import\b|export\s+(type\s+)?(\*|\{[^}]*\})\s+from\b|from\s+\S+\s+import\b|(const|let|var)\s+.+=\s*require\(|#include\b|use\s+[\w:{}, ]+;?\s*$)/;
 /** A file that configures, not code: JSON, YAML, TOML, lockfiles and the like. */
 const CONFIG =
   /\.(json|ya?ml|toml|lock|ini|cfg|conf)$|(^|\/)(\.gitattributes|\.gitignore|\.editorconfig|Dockerfile|Makefile)$/i;

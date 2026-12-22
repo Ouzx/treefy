@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 
+import { answerLines } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { holds } from "../../app/shared/inbox";
@@ -235,6 +236,7 @@ export async function prGraph(
       const auto = METHODS.find(
         (m) => m === p.autoMergeRequest?.mergeMethod?.toLowerCase()
       );
+      const said = p.state === "OPEN" ? answerLines(p.body ?? "") : "";
       return {
         id: `pr:${p.number}`,
         number: p.number,
@@ -267,6 +269,7 @@ export async function prGraph(
         ]
           .filter((n) => n !== p.number && numbers.has(n))
           .map((n) => `pr:${n}`),
+        ...(said && { said }),
         // A fork's PR comes from no branch here, whatever its name, but one checked out here at its head, as gh pr checkout leaves it
         ...(here.has(p.headRefName) &&
           (!p.isCrossRepository ||

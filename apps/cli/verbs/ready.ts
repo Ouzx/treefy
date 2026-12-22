@@ -2,6 +2,7 @@ import { basename, join } from "node:path";
 
 import {
   carries,
+  excused,
   idOf,
   integration,
   placeText,
@@ -10,12 +11,43 @@ import {
   review,
   unanswered,
 } from "@treefy/core";
-import type { Tour } from "@treefy/core";
+import type { Bodies, NeedlessKind, Review, Tour } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
 
 import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
+
+/** What each kind of code that needs no node is, counted. */
+const KIND: Record<NeedlessKind, string> = {
+  tests: "test",
+  docs: "plain doc",
+  submodules: "submodule",
+  styles: "stylesheet",
+  generated: "generated file",
+  versions: "version bump",
+  imports: "import change",
+};
+
+/** The code no node explains nor needs to, apart from what's left: how many files a rule spares, by kind, and each one the agent excused in a PR body, with its reason. */
+export function spared(whole: Review, bodies: Bodies) {
+  const rule = whole.needless ?? [];
+  const said = excused(whole, bodies);
+  const kinds = [...Map.groupBy(rule, (n) => n.why)].map(([why, all]) =>
+    plural(all.length, KIND[why])
+  );
+  return rule.length || said.length
+    ? [
+        `Needs no node: ${[
+          ...(kinds.length ? [`${kinds.join(", ")}, by rule`] : []),
+          ...(said.length
+            ? [`${plural(said.length, "file")} excused by its agent:`]
+            : []),
+        ].join("; ")}`,
+        ...said.map((x) => `  - ${x.file} → ${x.why}`),
+      ]
+    : [];
+}
 
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
@@ -23,7 +55,7 @@ import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
  * doesn't answer (a stacked PR's read since its base) and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; the notes
- * open on it. Its entry, nothing left once it's ready, and the whole change's review.
+ * open on it. Its entry, nothing left once it's ready, the whole change's review, and the code that needs no node (`spared`).
  */
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
@@ -166,5 +198,8 @@ export async function readyOf(dir: string, word?: string) {
       notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
     ),
   ];
-  return { entry, left, whole };
+  const bodies = Object.fromEntries(
+    [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
+  );
+  return { entry, left, whole, spare: spared(whole, bodies) };
 }

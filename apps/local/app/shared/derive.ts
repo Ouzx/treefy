@@ -4,6 +4,7 @@ import type {
   DocChange,
   Flag,
   Link,
+  NeedlessKind,
   Review,
   SectionChange,
 } from "@treefy/core";
@@ -131,8 +132,35 @@ export function docView(r: Review, doc: DocChange): DocView {
   };
 }
 
-/** A review in numbers: flows it changed, files, lines added and removed, and flags by kind. */
-export function stats(r: Review) {
+/** What each kind of code that needs no node is, for people. */
+export const NEEDLESS: Record<NeedlessKind, string> = {
+  tests: "a test",
+  docs: "words alone",
+  submodules: "a submodule's pointer",
+  styles: "styles",
+  generated: "generated",
+  versions: "versions alone",
+  imports: "imports alone",
+};
+const spared = new WeakMap<Review, Map<string, NeedlessKind>>();
+/** Why each change that needs no node needs none, by the change's key. */
+export function needlessOf(r: Review) {
+  let by = spared.get(r);
+  if (!by) {
+    by = new Map(
+      (r.needless ?? []).flatMap((n) =>
+        (n.hunks.length ? n.hunks : [-1]).map(
+          (i) => [hk(n.file, i), n.why] as const
+        )
+      )
+    );
+    spared.set(r, by);
+  }
+  return by;
+}
+
+/** A review in numbers: flows it changed, files, lines added and removed, and its flags by kind: the `open` ones, all unless given. */
+export function stats(r: Review, open: readonly Flag[] = r.flags) {
   let added = 0;
   let removed = 0;
   for (const f of r.files) {
@@ -147,7 +175,7 @@ export function stats(r: Review) {
     }
   }
   const flags: Partial<Record<FlagKind, number>> = {};
-  for (const f of r.flags) {
+  for (const f of open) {
     flags[f.kind] = (flags[f.kind] ?? 0) + 1;
   }
   return {
@@ -157,7 +185,7 @@ export function stats(r: Review) {
     added,
     removed,
     flags,
-    flagCount: r.flags.length,
+    flagCount: open.length,
   };
 }
 

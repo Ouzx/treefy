@@ -9,7 +9,7 @@ import { count, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { prsHere } from "../../shared/prs";
+import { openIn, prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { marks, patch, project, route } from "../../store";
 import { check, LOOSE } from "./Review";
@@ -62,6 +62,10 @@ export function RootPane({
     [p, changed, explains]
   );
   const loose = stateOf(u.loose, m);
+  // Amber while some of it misses its node; the rest needs none, or its agent said why
+  const missing = openIn(route.value.entry ?? "", review).some(
+    (f) => f.kind === "unexplained"
+  );
   const pr = prsHere().get(route.value.entry ?? "");
   return (
     <div class="rtree">
@@ -129,7 +133,9 @@ export function RootPane({
             onKeyDown={(e) => enterOpens(e, () => onOpen(LOOSE))}
           >
             <div class="gl">
-              <span class="gt">Code no node explains</span>
+              <span class="gt">
+                {missing ? "Code no node explains" : "Code that needs no node"}
+              </span>
               <span class="gside">
                 {loose !== "done" && (
                   <span class="rn num">
@@ -151,7 +157,7 @@ export function RootPane({
             </div>
             <span class="guides">
               <span
-                class={`tm ${loose === "done" ? "done" : "warn"}`}
+                class={`tm ${loose === "done" ? "done" : missing ? "warn" : ""}`}
                 style={{ "--k": 0 }}
               >
                 {loose === "done" && <Check size={9} />}

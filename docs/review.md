@@ -36,6 +36,11 @@ Legend: ① must read
 │   └── By path ..... else the nodes that name its whole file, or a line in it
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
+│   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)
+│   │   │     tests, plain docs, submodule pointers, generated files, styles, import lines alone, version numbers alone
+│   │   ├── Needs none, says its agent → its flag answered in the PR body, the reason shown to the reviewer (packages/core/src/body.ts#excused)
+│   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)
+│   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
 │   ├── A stale reference → packages/core/src/review/flags.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
@@ -88,7 +93,11 @@ A definition opens on its keyword (`function`, `def`, `fn`, `fun`, `func`, `clas
 
 ## A change no node explains
 
-Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules` and a submodule's pointer need no node: a pointer is a change whose lines are all `Subproject commit`, wherever the review runs.
+Code with no node is in one of three states (ADR-131), and only the last is a flag anyone has to act on.
+
+- **Needs none, by rule.** By its file: tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, or a `.test.` or `.spec.` name), Markdown, `.gitmodules`, a submodule's pointer (a change whose lines are all `Subproject commit`, wherever the review runs), stylesheets, and generated files (a lockfile by its name, or what `.gitattributes` marks `linguist-generated`). By its lines: a hunk that changes import lines alone, the names inside an import's braces too, or a hunk of a manifest that moves the version of something it named already. A new dependency is no version bump, and a config file is code. The review lists each with its kind (`needless`), so what was waved through is always counted and one press away.
+- **Needs none, says its agent.** The flag stays, answered in the PR body as `- <flag> → <reason>`; every view shows the reason with the file.
+- **Missing.** Everything else. In a file a must-read node names, an answer in a PR body doesn't count, and the flag says so: that code gets its node, or the reviewer answers it themself.
 
 ## A node change with no code behind it
 

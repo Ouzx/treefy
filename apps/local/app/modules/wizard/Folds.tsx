@@ -1,0 +1,88 @@
+import type { ComponentChildren } from "preact";
+
+import { CheckButton } from "../../shared/FlowTree";
+import { ChevronRight } from "../../shared/icons";
+import { shareOf, stateOf } from "../../shared/marks";
+import { plural, splitPath } from "../../shared/util";
+import { marks } from "../../store";
+import type { Item } from "../review/cards";
+import type { Fold } from "./walk";
+
+/** A group's key among the step's stops: no change's key starts so. */
+export const FOLD = "@fold:";
+export const foldKey = (f: Fold) => `${FOLD}${f.title}`;
+
+/**
+ * The closing step: everything that needs no reading of its own, a line a group that says why, with its own check; open, the reasons
+ * your agent gave and the changes, as cards.
+ */
+export function Folds({
+  folds,
+  open,
+  pick,
+  onFold,
+  onCheck,
+  draw,
+}: {
+  folds: Fold[];
+  open: ReadonlySet<string>;
+  pick?: string;
+  onFold: (f: Fold) => void;
+  onCheck: (f: Fold) => void;
+  draw: (items: Item[]) => ComponentChildren;
+}) {
+  const m = marks.value;
+  return (
+    <div class="wfolds">
+      {folds.map((f) => {
+        const on = open.has(f.title);
+        const said = f.files.filter((x) => x.why);
+        return (
+          <section
+            class={`wfold ${on ? "open" : ""} ${pick === foldKey(f) ? "sel" : ""}`}
+            key={f.title}
+            data-fold={foldKey(f)}
+          >
+            <div class="wfold-h">
+              <button
+                type="button"
+                class="wfold-b"
+                aria-expanded={on}
+                onClick={() => onFold(f)}
+              >
+                <ChevronRight size={14} />
+                <b>{f.title}</b>
+                <span class="num">{plural(f.files.length, "file")}</span>
+                <span class="faint">{f.why}</span>
+              </button>
+              <CheckButton
+                state={stateOf(f.keys, m) ?? "todo"}
+                share={shareOf(f.keys, m)}
+                label={f.title.toLowerCase()}
+                onClick={() => onCheck(f)}
+              />
+            </div>
+            {on && (
+              <div class="wfold-in">
+                {said.length > 0 && (
+                  <ul class="wsaid">
+                    {said.map((x) => (
+                      <li key={x.path}>
+                        <span class="mono">
+                          <span class="faint">{splitPath(x.path).dir}</span>
+                          {splitPath(x.path).name}
+                        </span>
+                        <span>{x.why}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {draw(f.items)}
+              </div>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}

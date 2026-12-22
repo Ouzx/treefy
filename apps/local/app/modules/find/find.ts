@@ -90,6 +90,9 @@ export interface StepLike {
   v?: { doc: { path: string } };
   node?: string;
   items: { f: { path: string }; i: number }[];
+  /** A flow's step: its nodes; the closing step's groups. */
+  parts?: { node: string }[];
+  folds?: { items: { f: { path: string }; i: number }[] }[];
 }
 
 /** The lines of the Wizard's steps, in order, each with its step: its title and words, its node's lines, its changes' lines. */
@@ -111,10 +114,15 @@ export function stepLines(r: Review, steps: readonly StepLike[]): Line[] {
         step,
       })),
     ...[
-      ...(s.v && s.node !== undefined
-        ? (by.get(`${s.v.doc.path}#${s.node}`) ?? [])
+      ...(s.v
+        ? [
+            ...(s.node === undefined ? [] : [s.node]),
+            ...(s.parts ?? []).map((x) => x.node),
+          ].flatMap((n) => by.get(`${s.v!.doc.path}#${n}`) ?? [])
         : []),
-      ...s.items.flatMap((x) => by.get(hk(x.f.path, x.i)) ?? []),
+      ...[...s.items, ...(s.folds ?? []).flatMap((f) => f.items)].flatMap(
+        (x) => by.get(hk(x.f.path, x.i)) ?? []
+      ),
     ].map((l) => ({ ...l, step })),
   ]);
 }

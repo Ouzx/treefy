@@ -1,6 +1,6 @@
 import type { Hunk } from "./git";
 import type { Doubted } from "./notes";
-import type { DocChange, Review } from "./review/types";
+import type { DocChange, Flag, Review } from "./review/types";
 
 // A PR body, pure text: the CLI writes it and checks it, the app shows it and reads its answers back
 
@@ -157,16 +157,31 @@ export const carries = (texts: readonly string[], d: DocChange) => {
   );
 };
 
-/** Each flag's answer a PR body gives, by the flag's text: a line of it, `- <flag> → <answer>`, the flag written as the body writes it. */
+/** The answer a body's lines give a flag, worded `text`: `- <flag> → <answer>`, the flag written as the body writes it. Code beside must-read code takes none: it needs its node. */
+const answerOf = (lines: readonly string[], f: Flag, text = f.text) => {
+  if (f.kind === "unexplained" && f.must) {
+    return undefined;
+  }
+  const head = `- ${quiet(text)} → `;
+  return lines
+    .find((l) => l.startsWith(head) && l.slice(head.length).trim())
+    ?.slice(head.length)
+    .trim();
+};
+
+/** The lines of a PR body that answer something, `- … → …`: all an app needs of it to know its flags' answers. */
+export const answerLines = (body: string) =>
+  body
+    .split(/\r?\n/)
+    .filter((l) => /^- .+ → ./.test(l))
+    .join("\n");
+
+/** Each flag's answer a PR body gives, by the flag's text (`answerOf`). */
 export const answered = (r: Review, body: string) => {
   const lines = body.split("\n");
   return Object.fromEntries(
     r.flags.flatMap((f) => {
-      const head = `- ${quiet(f.text)} → `;
-      const said = lines
-        .find((l) => l.startsWith(head) && l.slice(head.length).trim())
-        ?.slice(head.length)
-        .trim();
+      const said = answerOf(lines, f);
       return said ? [[f.text, said]] : [];
     })
   );
@@ -177,3 +192,38 @@ export const unanswered = (r: Review, body: string) => {
   const said = answered(r, body);
   return r.flags.filter((f) => !said[f.text]);
 };
+
+/** What each repo's PR body says, by the repo's path in the review ("" for its own). */
+export type Bodies = Readonly<Record<string, string>>;
+
+/** The answer a flag of a whole change has: in its own repo's PR body, as that repo's review words it, or in the change's own. */
+function saidOf(r: Pick<Review, "repos">, f: Flag, bodies: Bodies) {
+  const path = f.kind === "unexplained" ? f.file : f.doc;
+  const repo = r.repos
+    .map((x) => x.path)
+    .filter((x) => x && path.startsWith(`${x}/`))
+    .sort((a, b) => b.length - a.length)[0];
+  const inBody = (body: string | undefined, text: string) =>
+    body ? answerOf(body.split("\n"), f, text) : undefined;
+  return (
+    inBody(bodies[""], f.text) ??
+    (repo
+      ? (inBody(bodies[repo], f.text.slice(repo.length + 1)) ??
+        inBody(bodies[repo], f.text.replaceAll(`${repo}/`, "")))
+      : undefined)
+  );
+}
+
+/** A change's flags no one answered: neither the PR of the repo each is in, nor the reviewer (`mine`, by the flag's text). */
+export const openFlags = (
+  r: Pick<Review, "repos" | "flags">,
+  bodies: Bodies = {},
+  mine: Readonly<Record<string, string>> = {}
+) => r.flags.filter((f) => !mine[f.text]?.trim() && !saidOf(r, f, bodies));
+
+/** The code an agent says needs no node, answering its flag in a PR body: each file, and the agent's reason. */
+export const excused = (r: Pick<Review, "repos" | "flags">, bodies: Bodies) =>
+  r.flags.flatMap((f) => {
+    const why = f.kind === "unexplained" && saidOf(r, f, bodies);
+    return why ? [{ file: f.file, why }] : [];
+  });

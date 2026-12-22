@@ -154,6 +154,8 @@ export interface Pr {
   files: string[];
   /** The PRs its title or body names (#n). */
   mentions: string[];
+  /** The lines of an open one's body that answer a flag (`- <flag> → <answer>`). */
+  said?: string;
   /** Its review entry, when its branch is here. */
   entry?: string;
   /** The commit its branch here points at. */

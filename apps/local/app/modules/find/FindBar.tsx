@@ -47,7 +47,13 @@ export const findOpen = signal(false);
 const query = signal("");
 /** The Wizard's steps as it walks them, for its find: modules/wizard/Wizard.tsx#Walk sets them while it shows. */
 export const walked = signal<
-  { review: Review; steps: readonly StepLike[] } | undefined
+  | {
+      review: Review;
+      steps: readonly StepLike[];
+      /** Opens the closing step's group a change is folded in. */
+      open: (key: string) => void;
+    }
+  | undefined
 >(undefined);
 
 /**
@@ -507,6 +513,7 @@ async function linesIn(
 ) {
   const me = walking;
   const key = hk(file, hunk);
+  walked.value?.open(key);
   const card = await until(() => cardIn(view, file, key));
   if (!card || me !== walking) {
     return undefined;

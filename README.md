@@ -266,7 +266,7 @@ and flags what doesn't match:
 
 | Flag | When |
 | --- | --- |
-| unexplained | A change to code links to no node; tests and Markdown need none |
+| unexplained | A change to code links to no node; tests, Markdown, styles, generated files, imports and version bumps need none |
 | unbacked | A node added, removed or changed has no code change behind it |
 | stale | A reference names a file, symbol, line, tree doc or node that isn't there |
 | orphan | A section names no node |

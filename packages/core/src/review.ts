@@ -28,8 +28,9 @@ async function one(
   changed: ReadonlySet<string>
 ) {
   const links = await linksOf(c);
+  const loose = await unexplained(c, links);
   const flags = [
-    ...unexplained(c, links),
+    ...loose.flags,
     ...unbacked(c, links),
     ...(await stale(c, ws, far, changed)),
     ...orphans(c),
@@ -68,6 +69,7 @@ async function one(
     })),
     links,
     flags,
+    needless: loose.needless,
   };
 }
 
@@ -137,6 +139,9 @@ export async function review(
     out.files.push(...r.files);
     out.links.push(...r.links);
     out.flags.push(...r.flags);
+    if (r.needless.length) {
+      out.needless = [...(out.needless ?? []), ...r.needless];
+    }
   }
   // A doc of a repo the review left out: one its root reached before the change and can't after it, and a link of it the change broke
   for (const { path } of others) {

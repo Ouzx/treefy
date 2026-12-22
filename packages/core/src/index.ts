@@ -1,10 +1,14 @@
 export {
   answered,
+  answerLines,
+  type Bodies,
   carries,
   CONTINUED,
+  excused,
   flagged,
   flows,
   header,
+  openFlags,
   parts,
   quiet,
   unanswered,
@@ -99,7 +103,13 @@ export {
   type Tree,
 } from "./parse";
 export { catalog, crumbs, docsNaming } from "./review/catalog";
-export { isTest } from "./review/flags";
+export {
+  generated,
+  GLUE,
+  isTest,
+  type Needless,
+  type NeedlessKind,
+} from "./review/needless";
 export { gone, unheld } from "./review/gone";
 export { LIVE } from "./review/diff-options";
 export { branchOf, integration, linkedDir, worktrees } from "./review/repo";

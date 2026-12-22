@@ -6,6 +6,7 @@ The design: why treefy is built the way it is, version by version
 ├── v2 → PR reviews: the problem, the idea, the plan and its status → [[design/v2-pr-reviews]]
 ├── v3 → agents write through treefy, and a plain review: the owner's plan of 2026-12-13, step by step → [[design/v3-managed]]
 ├── Round 10 → the owner's review of v0.28.0: keys for one hand, the whole file, GitHub, hooks, the agent's tools → [[design/round-10]]
+├── Tasks → round 18: many changes reviewed as answers: the task card, proof, the queue, Review+ → [[design/tasks]]
 ├── The web UI → each feedback round and what it became → [[design/web-ui]]
 ├── Ideas → a brainstorm of what treefy could become, nothing decided → [[design/ideas]]
 ├── Borrow → what treefy can take from the tools people manage code in, each with its source → [[design/borrow]]

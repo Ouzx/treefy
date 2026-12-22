@@ -1,7 +1,8 @@
 import { signal } from "@preact/signals";
-import type { Review } from "@treefy/core";
+import { openFlags } from "@treefy/core";
+import type { Bodies, Review } from "@treefy/core";
 
-import { name } from "../store";
+import { name, reviewed } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
@@ -167,6 +168,16 @@ export const graph = signal<{ at: string; g: PrGraph } | undefined>(undefined);
 /** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
 export const prsHere = () =>
   prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
+
+/** What the PR of each repo a change is in answers its flags with, by the repo's path in the change: read as `openFlags` does. */
+export const bodiesOf = (entry: string): Bodies => {
+  const said = prsHere().get(entry)?.said;
+  return said ? { "": said } : {};
+};
+
+/** A change's flags no one answered yet: not in its PR's body, nor by you. What a red number counts. */
+export const openIn = (entry: string, r: Pick<Review, "repos" | "flags">) =>
+  openFlags(r, bodiesOf(entry), reviewed.value[entry]?.answers);
 
 /** Each change's PR: a branch's own, and a worktree's its branch's, the branch checked out in that worktree. */
 export function withWorktrees(

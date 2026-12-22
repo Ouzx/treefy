@@ -74,6 +74,7 @@
 @import "./shared/keyside.css";
 @import "./modules/help/shortcuts.css";
 @import "./modules/wizard/step-check.css";
+@import "./modules/wizard/folds.css";
 @import "./modules/shell/unreached.css";
 @import "./modules/shell/switcher.css";
 @import "./modules/review/left-out.css";

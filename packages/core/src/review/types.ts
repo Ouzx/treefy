@@ -1,6 +1,7 @@
 import type { DocDiff } from "../doc";
 import type { FileChange, Status } from "../git";
 import type { Diff } from "../parse";
+import type { Needless } from "./needless";
 
 /**
  * What to review: a branch's commits since it left its base (in the repo and each submodule that has it), a worktree's uncommitted
@@ -52,7 +53,14 @@ export interface Link {
 
 /** What a machine can tell before anyone reads; `text` says it in a line. */
 export type Flag =
-  | { kind: "unexplained"; file: string; hunks: number[]; text: string }
+  | {
+      kind: "unexplained";
+      file: string;
+      hunks: number[];
+      text: string;
+      /** A must-read node names the file: no answer in a PR body closes it. */
+      must?: true;
+    }
   | { kind: "unbacked"; doc: string; node: string; text: string }
   | { kind: "stale"; doc: string; node: string; ref: string; text: string }
   | { kind: "orphan"; doc: string; heading: string; text: string }
@@ -65,7 +73,7 @@ export type Flag =
       text: string;
     };
 
-/** One review: the tree docs a change touches, its code changes, the links between them, and the flags. */
+/** One review: the tree docs a change touches, its code changes, the links between them, the flags, and the code no node explains nor needs to. */
 export interface Review {
   target: Target;
   repos: Repo[];
@@ -73,6 +81,8 @@ export interface Review {
   files: FileChange[];
   links: Link[];
   flags: Flag[];
+  /** Left out when there is none. */
+  needless?: Needless[];
 }
 
 /** Something to review here: a branch (across the repo and its submodules) or a worktree with uncommitted changes, and the tree docs it changes. */
