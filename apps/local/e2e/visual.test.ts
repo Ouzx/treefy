@@ -3264,6 +3264,28 @@ test.describe("the queue (ADR-133)", () => {
     );
   });
 
+  test("a file pressed in Review+'s side puts the keys on its card, that once: gone and come back to by the keys, they walk the steps", async ({
+    page,
+  }) => {
+    await openQuay(page, "#plus?entry=branch%3Awt%2Fbell-names");
+    const keys = page.locator(".rplus .wizard");
+    await page.locator(".wside .tt-go").click();
+    await expect(keys).toHaveAttribute("data-keys", "change");
+    // Each key once the page has drawn what the one before did
+    const press = async (key: string) => {
+      await page.waitForTimeout(200);
+      await page.keyboard.press(key);
+    };
+    await press("a");
+    await expect(keys).toHaveAttribute("data-keys", "node");
+    await press("w");
+    await expect(page.locator(".rp-stop.on")).toContainText("The task");
+    await press("s");
+    await expect(page.locator(".wside .tt-file.on")).toBeVisible();
+    await page.waitForTimeout(200);
+    await expect(keys).toHaveAttribute("data-keys", "node");
+  });
+
   test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({
     page,
   }) => {

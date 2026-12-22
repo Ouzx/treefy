@@ -396,10 +396,11 @@ function Walk({
   useEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(
-      (land.current?.step === i ? land.current.pick : undefined) ??
-        (go ? HEAD : undefined)
-    );
+    const there = land.current?.step === i ? land.current : undefined;
+    if (there) {
+      land.current = undefined;
+    }
+    setPick(there?.pick ?? (go ? HEAD : undefined));
   }, [i]);
   /** Goes to a place of the trees: the step that reads it, at its change there. */
   const goTo = (
