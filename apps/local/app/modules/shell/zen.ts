@@ -8,35 +8,39 @@ import { zoomOf } from "../../shared/util";
 export const DOWN = 48;
 export const UP = 12;
 
-/** Where a main area last stood, and how far it moved since the way last turned: down positive, up negative. */
+/** Where a main area last stood, how far it moved since the way last turned, down positive, up negative, and how tall its page was. */
 export interface Run {
   top: number;
   run: number;
+  height?: number;
 }
 
 /**
  * Auto zen's rule (ADR-120): a page's main area scrolled to `top`, from where it last stood (`last`), gives whether the bars are
  * folded away. At the top they show, however it got there. Otherwise only a scroll an input made (`user`) turns them, and never
- * while a field takes what you type: a run of DOWN down folds them, a run of UP up brings them back.
+ * while a field takes what you type: a run of DOWN down folds them, a run of UP up brings them back. A pane moved by as much as its
+ * page's `height` changed is the browser holding your place as cards above it are measured: no scroll of yours.
  */
 export function zenStep(
   zen: boolean,
   last: Run,
   top: number,
-  { user, typing }: { user: boolean; typing: boolean }
+  { user, typing, height }: { user: boolean; typing: boolean; height?: number }
 ): { zen: boolean; at: Run } {
   const dy = top - last.top;
+  const grew = (height ?? 0) - (last.height ?? height ?? 0);
+  const held = grew !== 0 && Math.abs(dy - grew) <= 2;
   const run =
-    dy === 0
+    dy === 0 || held
       ? last.run
       : Math.sign(dy) === Math.sign(last.run)
         ? last.run + dy
         : dy;
-  const at = { top, run };
+  const at: Run = { top, run, ...(height !== undefined && { height }) };
   if (top <= 0) {
     return { zen: false, at };
   }
-  if (!user || typing) {
+  if (!user || typing || held) {
     return { zen, at };
   }
   return { zen: run >= DOWN ? true : run <= -UP ? false : zen, at };
@@ -272,6 +276,7 @@ export function watchZen(on: () => boolean) {
       {
         user: performance.now() - input < LATE && performance.now() >= still,
         typing: takesText(document.activeElement),
+        height: el.scrollHeight,
       }
     );
     runs.set(el, r.at);

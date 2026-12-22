@@ -47,6 +47,28 @@ describe("auto zen: a page's main area scrolled, the bars folded away or brought
     expect(through([900, 300], { zen: true, user: false })).toBe(true);
   });
 
+  test("a pane moved by its own height, cards above it drawn shorter or taller than guessed, is no scroll of yours: no turn, no run", () => {
+    const at = { top: 600, run: 200, height: 9000 };
+    const go = (top: number, height: number) =>
+      zenStep(true, at, top, { user: true, typing: false, height });
+    // The browser held your place: the page 67 px shorter above it, the pane 67 px less scrolled (a pixel off by rounding)
+    expect(go(533, 8934)).toEqual({
+      zen: true,
+      at: { top: 533, run: 200, height: 8934 },
+    });
+    // Up by hand still brings them back, whatever the height did below
+    expect(go(600 - UP, 9000).zen).toBe(false);
+    expect(go(600 - UP, 9400).zen).toBe(false);
+    // And taller above is no run down
+    expect(
+      zenStep(false, { top: 600, run: 0, height: 9000 }, 700, {
+        user: true,
+        typing: false,
+        height: 9100,
+      }).zen
+    ).toBe(false);
+  });
+
   test("a main area never scrolled before starts at its top: a first scroll down is a run down", () => {
     expect(through([0, DOWN])).toBe(true);
     expect(through([0, DOWN - 1])).toBe(false);
