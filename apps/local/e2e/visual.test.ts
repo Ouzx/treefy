@@ -1,3 +1,5 @@
+import { readFileSync, statSync } from "node:fs";
+
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -2932,6 +2934,140 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(said.nth(1)).toContainText("What #5 does in quay-web.");
     await expect(said.nth(0)).toHaveAttribute("open");
   });
+});
+
+test("the recorder: off at first, turned on in the settings; what was done is in its file, by names from the app's code, and none of the repo's names, paths or typed words are", async ({
+  page,
+}) => {
+  await quayPrs(page);
+  const { origin, headers } = server();
+  const state = async () =>
+    (await (
+      await page.request.get(`${origin}/api/record`, { headers })
+    ).json()) as { on: boolean; path: string; bytes: number };
+  expect(await state()).toMatchObject({ on: false, bytes: 0 });
+  await openQuay(page, "#queue");
+  // Off: nothing leaves the page for it
+  const sent: string[] = [];
+  page.on(
+    "request",
+    (r) =>
+      r.method() === "POST" &&
+      r.url().includes("/api/record") &&
+      sent.push(r.url())
+  );
+  await page.locator(".qu-row").first().click();
+  await page.keyboard.press("s");
+  await page.keyboard.press("p");
+  const row = page.locator(".srow", { hasText: "Record how I use treefy" });
+  await expect(row).toContainText("nothing is sent");
+  const { path } = await state();
+  await expect(row.locator(".rec-path")).toHaveText(path);
+  expect(sent).toEqual([]);
+  await row.locator("[role=switch]").click();
+  await expect(row.locator("[role=switch]")).toHaveAttribute(
+    "aria-checked",
+    "true"
+  );
+  await page.keyboard.press("Escape");
+  // A round of the app over names that tell: tasks, trees, a menu left, a search, a note, Diff, a page error
+  await page.locator(".qu-row", { hasText: "No bell between" }).click();
+  await page.locator(".ttree .grp.press").nth(3).click();
+  await expect(page.locator(".wcard h2").first()).toContainText("The bells");
+  await page.keyboard.press("s");
+  await page.locator("[aria-label='Switch the change under review']").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+k");
+  await page.locator(".palette input").fill("prs: sam bells");
+  await expect(page.locator(".palette .pi")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("7");
+  await page.locator(".chg[data-hunk] .ch").first().click();
+  await page.keyboard.press("f");
+  await page.locator(".dockc textarea").fill("Ring the harbor master");
+  await page.locator(".dockh").first().click();
+  await page.evaluate(() =>
+    reportError(
+      new TypeError("no berth for wt/quiet-bells in quay-api/src/bells.ts")
+    )
+  );
+  await page.goBack();
+  await expect
+    .poll(
+      async () => ((await state()).bytes ? readFileSync(path, "utf-8") : ""),
+      { timeout: 15_000 }
+    )
+    .toContain('"history"');
+  expect(statSync(path).mode & 0o777).toBe(0o600);
+  const lines = readFileSync(path, "utf-8")
+    .trimEnd()
+    .split("\n")
+    .map((l) => JSON.parse(l) as Record<string, unknown>);
+  const of = (t: string) => lines.filter((l) => l.t === t);
+  expect(new Set(lines.map((l) => l.s)).size).toBe(1);
+  expect(of("page").map((l) => l.page)).toEqual(
+    expect.arrayContaining(["queue", "plus", "diff"])
+  );
+  expect(of("press").map((l) => l.what)).toEqual(
+    expect.arrayContaining(["qu-row", "grp", "ch"])
+  );
+  expect(of("key").map((l) => l.what)).toEqual(
+    expect.arrayContaining(["down", "box", "diff", "note"])
+  );
+  expect(of("menu")).toMatchObject([{ what: "change", picked: false }]);
+  expect(of("search")).toMatchObject([
+    { where: "prs", chars: 9, found: 1, picked: true, rank: 0 },
+  ]);
+  expect(of("history")).toMatchObject([{ way: "back" }]);
+  expect(of("error")).toMatchObject([{ name: "TypeError" }]);
+  expect(of("time").every((l) => Number(l.ms) > 0)).toBe(true);
+  expect(of("open").find((l) => l.kind === "change")).toMatchObject({
+    lane: "look",
+    code: expect.any(Number),
+  });
+  // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids are drawn at random
+  const said = JSON.stringify(
+    lines.map(({ s: _, id: _id, ...l }) => l)
+  ).toLowerCase();
+  for (const word of [
+    "quay",
+    "bell",
+    "berth",
+    "quiet",
+    "wt/",
+    "tide",
+    "sam",
+    "robin",
+    "Lee",
+    "docs",
+    "src",
+    ".ts",
+    ".md",
+    "harbor",
+    "Ring",
+    "between",
+  ]) {
+    expect([word, said.includes(word.toLowerCase())]).toEqual([word, false]);
+  }
+  // Deleted from the settings, and off again: gone, and nothing more is written
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("F2");
+  await page
+    .locator(".srow", { hasText: "What was recorded" })
+    .locator("button")
+    .click();
+  await row.locator("[role=switch]").click();
+  await expect(row.locator("[role=switch]")).toHaveAttribute(
+    "aria-checked",
+    "false"
+  );
+  await page.request.delete(`${origin}/api/record`, {
+    headers: { ...headers, "content-type": "application/json" },
+  });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("1");
+  await page.waitForTimeout(4500);
+  expect(await state()).toMatchObject({ on: false, bytes: 0 });
 });
 
 test.describe("the queue (ADR-133)", () => {

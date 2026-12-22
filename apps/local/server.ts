@@ -32,6 +32,7 @@ import { overviewRoutes } from "./modules/overview/overview.routes";
 import { gh as ghCli } from "./modules/prs/prs";
 import type { Gh } from "./modules/prs/prs";
 import { prsRoutes } from "./modules/prs/prs.routes";
+import { recordRoutes } from "./modules/record/record.routes";
 import { pickFolder } from "./modules/repos/pick";
 import { repoAt } from "./modules/repos/repo";
 import type { Repo, Served } from "./modules/repos/repo";
@@ -303,7 +304,13 @@ export async function serve({
       return fail(415, "send it as application/json");
     }
     const ask = { req, url, q };
-    for (const routes of [reposRoutes, appRoutes, liveRoutes, drawRoutes]) {
+    for (const routes of [
+      reposRoutes,
+      appRoutes,
+      liveRoutes,
+      drawRoutes,
+      recordRoutes,
+    ]) {
       const answer = await routes(ask, served);
       if (answer) {
         return answer;

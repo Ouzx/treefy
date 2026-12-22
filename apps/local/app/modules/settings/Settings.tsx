@@ -26,6 +26,7 @@ import {
   version,
 } from "../../store";
 import type { Settings } from "../../store";
+import { drop, load, recorded, turn } from "../record/recorder";
 import { askLink, linked, loadLinked, needLink, unlinked } from "./LinkedRepos";
 
 /** A switch: on or off. */
@@ -717,6 +718,7 @@ function SystemTab() {
           {on("sound", "Chime when you check")}
         </span>
       </Row>
+      <Recording />
       <h4>Start over</h4>
       <Row label="Settings" hint="Every setting here as it came.">
         <button
@@ -736,6 +738,47 @@ function SystemTab() {
         </button>
       </Row>
     </>
+  );
+}
+
+/** Whether treefy writes down how you use it (ADR-138): what, and where; and what it wrote, to delete. */
+function Recording() {
+  const r = recorded.value;
+  // Its size as the dialog opens
+  useEffect(() => void load(), []);
+  return (
+    r && (
+      <>
+        <h4>Your own use</h4>
+        <Row
+          label="Record how I use treefy"
+          hint={
+            <>
+              Writes what you press, where you go and for how long, never a
+              name, a path or a word you type, to{" "}
+              <span class="mono rec-path">{r.path}</span>. It stays on this
+              computer: nothing is sent.
+            </>
+          }
+        >
+          <Toggle
+            on={r.on}
+            label="Record how I use treefy"
+            onChange={(on) => void turn(on)}
+          />
+        </Row>
+        {r.bytes > 0 && (
+          <Row
+            label="What was recorded"
+            hint={`${Math.max(1, Math.round(r.bytes / 1000))} kB.`}
+          >
+            <button type="button" class="btn small" onClick={() => void drop()}>
+              Delete
+            </button>
+          </Row>
+        )}
+      </>
+    )
   );
 }
 

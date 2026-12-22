@@ -277,6 +277,49 @@ export interface Far {
   of?: number;
 }
 
+/** What the recorder keeps of how you use treefy (ADR-138), an event each: what was done, never on what. */
+export type Used =
+  | { t: "start"; version?: string }
+  /** Time on the page, idle time left out, since the last one said. */
+  | { t: "time"; ms: number }
+  | { t: "page" }
+  /** A control pressed, by its name in the app's own code. */
+  | { t: "press"; what: string; by: "mouse" | "key" }
+  /** A key's action (shared/keys.ts#KEYS). */
+  | { t: "key"; what: string }
+  /** What was gone to: by a random id that holds for this page load alone, or a step's place in its walk. */
+  | {
+      t: "open";
+      kind: "change" | "node" | "file" | "step";
+      id?: string;
+      n?: number;
+      lane?: Cost;
+      code?: number;
+      files?: number;
+    }
+  | { t: "history"; way: "back" | "forward" }
+  /** A menu closed: whether anything in it was picked, and how long it was open. */
+  | { t: "menu"; what: string; picked: boolean; ms: number }
+  /** A search ended: where, how long it was, how much it found, and which of those was picked. */
+  | {
+      t: "search";
+      where: string;
+      chars: number;
+      found: number;
+      picked: boolean;
+      rank?: number;
+    }
+  /** A failure of the page: the error's name, and its place in the built page. */
+  | { t: "error"; name: string; place?: string };
+/** An event as written: when, in which page load, a random id, and on which page. */
+export type UsedLine = Used & { at: string; s: string; page: string };
+/** Whether treefy records how you use it, the file it writes to, and that file's size. */
+export interface Recorded {
+  on: boolean;
+  path: string;
+  bytes: number;
+}
+
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */
 export type Method = "merge" | "squash" | "rebase";
 
@@ -698,6 +741,14 @@ export interface Source {
   tasksFar?(name: string): Promise<Far>;
   /** The server only: makes a branch part of another's task, or with none, a task of its own again. */
   linkTask?(name: string, branch: string, other?: string): Promise<unknown>;
+  /** The server only: whether it records how you use treefy, and where. */
+  recorded?(): Promise<Recorded>;
+  /** The server only: records from now on, or no longer. */
+  setRecorded?(on: boolean): Promise<Recorded>;
+  /** The server only: writes events down; refused while it doesn't record. */
+  record?(events: UsedLine[]): Promise<void>;
+  /** The server only: deletes what was recorded. */
+  dropRecorded?(): Promise<void>;
   /** The server only: an action on the PRs, its input as JSON, in one of the workspace's repos by its path, or its own; what it did, else it rejects with why it was refused. */
   act?(
     name: string,

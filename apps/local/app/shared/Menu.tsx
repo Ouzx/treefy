@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { inField, which } from "./keys";
 import { useLayer, walk } from "./Modal";
+import { used } from "./used";
 import { inView, zoomOf } from "./util";
 
 /** A popover menu under its trigger: closes on a click outside or Escape, when it's the top layer. */
@@ -11,13 +12,32 @@ export function Menu({
   children,
   align = "left",
   label,
+  name,
 }: {
   trigger: (open: boolean) => ComponentChildren;
   children: (close: () => void) => ComponentChildren;
   align?: "left" | "right";
   label: string;
+  /** What it is, in the recorder's words: its label may name a file. */
+  name: "change" | "project" | "task" | "noise" | "beside" | "symbols";
 }) {
   const [open, setOpen] = useState(false);
+  // Told as it closes: whether anything in it was picked
+  const picked = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const at = performance.now();
+    picked.current = false;
+    return () =>
+      used({
+        t: "menu",
+        what: name,
+        picked: picked.current,
+        ms: Math.round(performance.now() - at),
+      });
+  }, [open]);
   const ref = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   useLayer(open, () => setOpen(false), ref);
@@ -84,7 +104,7 @@ export function Menu({
               : { left: 0, top: "calc(100% + 6px)" }
           }
         >
-          {children(() => setOpen(false))}
+          {children(() => ((picked.current = true), setOpen(false)))}
         </div>
       )}
     </div>

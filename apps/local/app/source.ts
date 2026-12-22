@@ -11,6 +11,7 @@ import type {
   Placed,
   Pr,
   PrGraph,
+  Recorded,
   PrLink,
   Project,
   Review,
@@ -416,6 +417,25 @@ export function api(key?: string): Source {
     tasks: (name, fresh, again) =>
       kept<Tasks>(`/api/tasks?${of(name)}${again ? "&again=1" : ""}`, fresh),
     tasksFar: (name) => json<Far>(`/api/tasks?${of(name)}&far=1`),
+    recorded: () => json<Recorded>("/api/record"),
+    setRecorded: (on) =>
+      json<Recorded>("/api/record", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ on }),
+      }),
+    // Outlives the page it leaves, so its last events are kept too
+    record: async (events) =>
+      void (await ok(
+        await fetch("/api/record", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(events),
+          keepalive: true,
+        })
+      )),
+    dropRecorded: async () =>
+      void (await ok(await fetch("/api/record", { method: "DELETE" }))),
     linkTask: (name, branch, other) =>
       json(`/api/tasks?${of(name)}`, {
         method: "POST",

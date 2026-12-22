@@ -25,6 +25,7 @@ import { useLayer } from "../../shared/Modal";
 import { hidden } from "../../shared/NoiseMenu";
 import { flash, reveal, scrollerOf, unreveal } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
+import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
 import { patch, reviews, route, shown, walks } from "../../store";
@@ -182,7 +183,9 @@ function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
   const re = pattern(q);
   const { found, more } = got.current;
   const n = found.length;
+  const picked = useSearched("find", { chars: q.length, found: n });
   const open = (k: number, list = found) => {
+    picked(k);
     setCur(k);
     setPick(-1);
     if (review && re) {

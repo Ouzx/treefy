@@ -65,6 +65,7 @@ import {
 import { taskAt, tasksHere } from "../../shared/tasks";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
+import { useSearched } from "../../shared/used";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import { openInEditor, openOnGitHub } from "../../shared/where";
 import {
@@ -826,10 +827,15 @@ export function Palette() {
     ]);
   }, [scope, q, text, items, away, named, outline, defs, recents, open, found]);
 
-  const pick = (i: Item) => {
+  const picked = useSearched(scope, {
+    chars: text.length,
+    found: shown.length,
+  });
+  const pick = (i: Item, n: number) => {
     if (i.group === "Prefixes") {
       return i.run?.();
     }
+    picked(n);
     const next = remember(
       recents,
       i.kept ??
@@ -892,7 +898,7 @@ export function Palette() {
     } else if (e.key === "ArrowUp") {
       (e.preventDefault(), setAt(Math.max(at - 1, 0)));
     } else if (e.key === "Enter") {
-      (e.preventDefault(), shown[at] && pick(shown[at]!.i));
+      (e.preventDefault(), shown[at] && pick(shown[at]!.i, at));
     } else if (e.key === "Tab") {
       (e.preventDefault(), setQ(cycle(q, e.shiftKey)));
     }
@@ -966,7 +972,7 @@ export function Palette() {
                   role="option"
                   aria-selected={n === at}
                   onMouseMove={() => n !== at && setAt(n)}
-                  onClick={() => pick(i)}
+                  onClick={() => pick(i, n)}
                 >
                   <span class="pic">{i.icon}</span>
                   <span class="pl">{mark(i.label, hits)}</span>

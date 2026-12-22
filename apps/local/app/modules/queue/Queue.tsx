@@ -165,6 +165,7 @@ function Same({ t, all }: { t: Task; all: readonly Task[] }) {
   return (
     <Menu
       align="right"
+      name="task"
       label="More for this task"
       trigger={() => (
         <span class="btn small ghost square" {...tip("One task with another")}>

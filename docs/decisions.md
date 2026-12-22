@@ -186,7 +186,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-134 · Review+, a task on one page beside Review: its card, what needs you, the walk, the verdict → apps/local/app/modules/plus/steps.ts#plusSteps
     ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
     ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
-    └── ADR-137 · A task's trees are its card's body, and Review+'s side → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/shared/needs.ts#needsOf
+    ├── ADR-137 · A task's trees are its card's body, and Review+'s side → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/shared/needs.ts#needsOf
+    └── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1103,3 +1104,11 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one place for each thing that needs you:** a ✗, a `?`, a doubt or a must-read change marks one node, the one it names or the first that explains its code, else the file, else a line of its own where nothing changed (apps/local/app/shared/needs.ts#needsOf). The queue's count is the number of those marks, worked out by the server from the same function, so the two can't differ.
 - **Decision, no tree says so:** a change no flow covers has "No tree covers this yet", its files, and a press that asks its agent for the nodes.
 - **Consequences:** the queue reads the picked task's review, which its card didn't need before. A step of a tour about code the change leaves alone is on no tree: the keys reach it.
+
+## ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words
+
+- **Context:** the owner wants to learn from their own behavior where the app is hard to use, and to read it with their agent. treefy collects nothing, and says so in its README.
+- **Decision, yours, and only when you ask:** a setting, "Record how I use treefy", off at first. On, the page tells the app's own server, on 127.0.0.1, what was done, and the server writes a line of JSON an event to one file in treefy's data folder that only you can read. It is sent nowhere. Off, the page has no listener, and the server refuses events, so an old tab can't go on. The setting says what is written and where, and deletes it.
+- **Decision, what was done, never on what:** names come from the app's code: a key's action, a control's class (apps/local/app/modules/record/names.ts#nameOf). A change, a node and a file get a random id for that page load, so their order and the way back can be read, not which they were. A search is its scope, its length, how much it found and which was picked. The server takes only events of known shapes and no text with a slash, a dot or a space (apps/local/modules/record/record.ts#isUsed), and a test goes round the app over a repo of telling names and finds none of them in the file.
+- **Decision, a file and no screen:** no summary in the app and no verb for it. What to ask of it isn't known yet, and lines of JSON answer any question put to them.
+- **Consequences:** the file holds at most 5 MB, the oldest lines dropped. A page open as it is turned on elsewhere records from its next load. What was typed can't be read back, so why a search failed has to be asked of its owner.

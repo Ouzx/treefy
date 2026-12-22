@@ -85,6 +85,7 @@ export function NoiseMenu({
   const hide = hidden.value;
   return (
     <Menu
+      name="noise"
       label={`Hide ${what}: reviewed, tests, generated, deleted`}
       align="right"
       trigger={(open) => (

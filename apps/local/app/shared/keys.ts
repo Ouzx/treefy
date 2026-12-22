@@ -197,9 +197,17 @@ export function matches(e: KeyboardEvent, chord: string) {
   );
 }
 
+/** The action a key press was last found to be, before anything took it: what the recorder names it by (modules/record/recorder.ts). */
+export const takenAs = new WeakMap<Event, Action>();
+
 /** Whether a key press is the action's, by any of its keys. */
-export const hit = (e: KeyboardEvent, a: Action) =>
-  KEYS[a].some((c) => matches(e, c));
+export function hit(e: KeyboardEvent, a: Action) {
+  const is = KEYS[a].some((c) => matches(e, c));
+  if (is && !e.defaultPrevented) {
+    takenAs.set(e, a);
+  }
+  return is;
+}
 
 /** The first action of `of` the key press is, if any. */
 export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>

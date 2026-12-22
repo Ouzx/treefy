@@ -2,6 +2,7 @@ import { effect } from "@preact/signals";
 import { render } from "preact";
 
 import { keepSynced } from "./modules/prs/Prs";
+import { load } from "./modules/record/recorder";
 import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
@@ -11,6 +12,7 @@ import { lightSelections } from "./shared/lit";
 import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
 import type { Spots } from "./shared/nav";
 import { wake } from "./shared/sound";
+import { used } from "./shared/used";
 import { store as kept } from "./shared/util";
 import { api, runKey, snapshot } from "./source";
 import {
@@ -185,6 +187,10 @@ if (data) {
       return;
     }
     save(at);
+    used({
+      t: "history",
+      way: id !== undefined && id < at ? "back" : "forward",
+    });
     at = id ?? made++;
     if (id === undefined) {
       // A hash typed by hand: a step of its own, with an id now
@@ -230,6 +236,8 @@ void (async () => {
     .then((n) => (startedWith.value = n))
     .catch(() => {});
   render(<Shell />, document.getElementById("app")!);
+  // How you use it, written down while you ask for it (ADR-138)
+  void load();
   // ?perf: each move's time against 100 ms, in a corner
   if (new URLSearchParams(location.search).has("perf")) {
     void import("./modules/perf/Perf").then((perf) => perf.start());

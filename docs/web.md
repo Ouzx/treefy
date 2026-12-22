@@ -45,6 +45,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   │     /api/projects/order: GET them in your order, each with the served repo it's a submodule of; PUT {"names"} keeps an order (apps/local/modules/repos/order.ts#orderOf)
 │   │   │     kept as their folders in order.json beside repos.json, the names it was given first, the rest after as they were (apps/local/modules/repos/order.ts#orderFile)
+│   │   ├── /api/record ..... how you use treefy, while you ask for it (ADR-138): GET says whether it records, where and how much; PUT turns it on or off; POST writes events down; DELETE drops them → apps/local/modules/record/record.routes.ts#recordRoutes
+│   │   │     one file for every app of yours, usage.jsonl in treefy's data folder, only yours to read; past 5 MB the oldest lines go (apps/local/modules/record/record.ts#record, apps/local/modules/record/record.ts#CAP)
+│   │   │     off, a POST is refused; on, only events of a known shape: no key more, no text that could be a path or a sentence (apps/local/modules/record/record.ts#isUsed, apps/local/app/types.ts#Used)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is (none in a repo with no commit yet, or on an orphan branch), the catalog, and what there is to review → apps/local/shared/data.ts#project
@@ -552,6 +555,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     reading code: its size, a tab's width, long lines wrapped, the indentation every shown line shares left out
 │   │     the review: going on after a check, Double Space, reviewed changes folded, a file split by its changes, Review's read-first row, where a change's check sits; the sound: the chime
 │   │     each group's title over its rows, plain to see: a step larger than their words, bolder, in the text's own colour (apps/local/app/modules/settings/settings.css)
+│   │     Record how I use treefy, off at first, says what it writes and where; what was recorded, its size and Delete (apps/local/app/modules/settings/Settings.tsx#Recording)
 │   │     Project: the repos linked to it, and its review marks cleared; opened from a link, a badge or the Overview's notice, Settings opens there (apps/local/app/modules/settings/Settings.tsx#ProjectTab)
 │   │     Linked repos, for the project open: each by its name and folder, to remove, and a name and a path to link one; a refusal said in place (apps/local/app/modules/settings/Settings.tsx#LinkedRepos, apps/local/app/modules/settings/LinkedRepos.tsx#loadLinked)
 │   │     Needs linking first: each repo the docs link into that isn't linked, its links and the docs they're in; one press links the folder found, else Browse… picks it and links it; or "Not a repo I have" dismisses it (apps/local/app/modules/settings/Settings.tsx)
@@ -561,6 +565,14 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/shared/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/shared/util.ts#autoSize, apps/local/app/shared/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/shared/util.ts#codeSize)
+│   ├── The recorder → how you use the app, told to the server while it's on, every four seconds and as the window hides (ADR-138) → apps/local/app/modules/record/recorder.ts#start, apps/local/app/modules/record/recorder.ts#turn
+│   │     off, no listener and nothing kept; a snapshot page has none, as its Source can't record (apps/local/app/modules/record/recorder.ts#load, apps/local/app/shared/used.ts#used)
+│   │     a control pressed by the name it has in the code, its key's action or its class, never its words; a link in an author's text by none (apps/local/app/modules/record/names.ts#nameOf)
+│   │     a key by its action, once something took it (apps/local/app/shared/keys.ts#takenAs)
+│   │     a change, a node or a file opened by a random id that holds for one page load; a change's lane and size; a step's place
+│   │     the time on each page, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
+│   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched); a step back or forward (apps/local/app/main.tsx)
+│   │     a failure of the page by the error's name and its place in the built page (apps/local/app/modules/record/names.ts#placeOf)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo
 │   │     caught on a press wherever the link is drawn, a tree or a doc's prose, by its data-doc (apps/local/app/modules/settings/LinkedRepos.tsx); a snapshot reads no links, so its links stay as they were
 │   │     from a branch's review, it opens that repo's review of the branch, or of its worktree on it, when it has one (apps/local/app/modules/settings/linked.ts#entryFor)

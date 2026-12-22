@@ -7,6 +7,7 @@ import { finder, search } from "../../shared/box";
 import type { Naming } from "../../shared/FileSide";
 import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
 import { light } from "../../shared/lit";
+import { useSearched } from "../../shared/used";
 import { plural, splitPath } from "../../shared/util";
 import { fill, go, name, readFile, reviews, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
@@ -106,6 +107,7 @@ export function SearchPane({
     };
   }, [q, side, r.entry]);
   const hits = typeof found === "object" ? found.hits : [];
+  const picked = useSearched("code", { chars: q.length, found: hits.length });
   const files = useMemo(() => [...Map.groupBy(hits, (h) => h.path)], [found]);
 
   // By node: the nodes that name each hit's file, line or symbol; a symbol's lines read from its file where the search ran
@@ -201,7 +203,7 @@ export function SearchPane({
             key={`${h.path}:${h.line}`}
             class={`sx-h ${r.file === h.path && r.line === h.line ? "on" : ""}`}
             title={`${h.path}:${h.line}`}
-            onClick={() => open(h)}
+            onClick={() => (picked(hits.indexOf(h)), open(h))}
           >
             <span class="ln">{h.line}</span>
             <span

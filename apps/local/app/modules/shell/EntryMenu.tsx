@@ -34,6 +34,7 @@ export function EntryMenu({
   const now = current && titleOf(current, by.get(current.id), reposOf(current));
   return (
     <Menu
+      name="change"
       label="Switch the change under review"
       trigger={() => (
         <button type="button" class="switch" title={now?.sub}>

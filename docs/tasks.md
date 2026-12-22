@@ -8,6 +8,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 ├── 1. What one task is → a branch name, in every repo of the workspace that has it
 │     the branches the project lists: here, with changes of their own (apps/local/shared/data.ts#project)
 │   ├── Two names, one piece of work → linked by hand: treefy task <branch> --with <branch>, or POST /api/tasks → apps/local/shared/tasks.ts#joinTask, apps/cli/verbs/task.ts#taskText
+│   │     in the queue, the menu beside a task's verdict (apps/local/app/modules/queue/Queue.tsx#Same)
 │   │     the task keeps the second one's name, and that branch's card; what had joined the first goes with it
 │   ├── --alone → a task of its own again, the ones that had joined it staying together → apps/local/shared/tasks.ts#aloneTask
 │   ├── Every PR of it merged, and no work left without one, in any repo that has it → listed apart, to clean up → apps/local/modules/tasks/tasks.ts#readTask

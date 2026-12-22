@@ -517,7 +517,12 @@ export default async function setup() {
       repo,
     ],
     {
-      env: { ...process.env, XDG_CONFIG_HOME: join(dir, "cfg") },
+      // Its config and its data here too, never yours: what a test records goes to the second
+      env: {
+        ...process.env,
+        XDG_CONFIG_HOME: join(dir, "cfg"),
+        XDG_DATA_HOME: join(dir, "data"),
+      },
     }
   );
   process.env.TREEFY_E2E_URL = await new Promise<string>((ok, no) => {

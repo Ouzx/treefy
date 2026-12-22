@@ -1,0 +1,65 @@
+// What the recorder may say of what you did (ADR-138): names from the app's own code, and times; never words, code, paths or names
+
+/** An element as its name is read from: its tag, the keys its tooltip names (shared/Tip.tsx#tip), its classes. */
+export interface Named {
+  tag: string;
+  keys?: string;
+  classes: readonly string[];
+}
+
+/** Classes that say how a control looks or stands, not which it is. */
+const GENERAL = new Set(
+  "btn small ghost primary square vivid sm iconbtn roomy linkish chip cm input on off open shut sel done todo part press grow num mono faint muted plus minus add del wrap agt has both kb".split(
+    " "
+  )
+);
+const own = ({ classes }: Named) =>
+  classes.find((c) => /^[a-z][\w-]{1,30}$/.test(c) && !GENERAL.has(c));
+
+/** A control's name, from it and the elements around it, its own first: the first action of its keys, else its class, else the part it's in and what it is. */
+export function nameOf(chain: readonly Named[]) {
+  const [it, ...around] = chain;
+  const key = it?.keys?.split(",")[0];
+  if (!it || key) {
+    return key;
+  }
+  const name = own(it);
+  if (name) {
+    return name;
+  }
+  const what = it.classes.find((c) => GENERAL.has(c)) ?? it.tag;
+  const part = around.map(own).find(Boolean);
+  return part ? `${part}>${what}` : what;
+}
+
+/** How long nothing may come from you before you're away, in ms. */
+export const IDLE = 60_000;
+
+/** The time spent on a page, by the signs of you: a stretch between two of them longer than IDLE isn't counted. */
+export class Spent {
+  private sum = 0;
+  private last: number;
+  constructor(now: number) {
+    this.last = now;
+  }
+  saw(now: number) {
+    const gap = now - this.last;
+    this.sum += gap <= IDLE ? gap : 0;
+    this.last = now;
+  }
+  /** Counted from now: the window was hidden. */
+  back(now: number) {
+    this.last = now;
+  }
+  /** The time since the last take. */
+  take(now: number) {
+    this.saw(now);
+    const { sum } = this;
+    this.sum = 0;
+    return Math.round(sum);
+  }
+}
+
+/** Where an error was thrown, in the built page: the first of its stack's places in it. */
+export const placeOf = (stack: string | undefined) =>
+  /\/assets\/([\w-]+(?:\.[\w-]+)*\.js:\d+:\d+)/.exec(stack ?? "")?.[1];

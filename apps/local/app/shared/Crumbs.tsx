@@ -53,6 +53,7 @@ export function Crumbs({
         <Fragment key={i}>
           {i > 0 && <ChevronRight size={12} class="bc-sep" />}
           <Menu
+            name="beside"
             label={`What is beside ${part}`}
             trigger={(open) => (
               <button
@@ -79,6 +80,7 @@ export function Crumbs({
         <Fragment key={s.path}>
           <ChevronRight size={12} class="bc-sep" />
           <Menu
+            name="symbols"
             label={`The symbols beside ${s.name}`}
             trigger={(open) => (
               <button type="button" class={`bc-i sym ${open ? "on" : ""}`}>

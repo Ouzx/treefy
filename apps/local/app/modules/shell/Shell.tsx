@@ -424,6 +424,7 @@ export function Shell() {
           {names.value.length > 0 && <span class="slash">/</span>}
           {names.value.length > 0 && (
             <Menu
+              name="project"
               label="Switch project"
               trigger={() => (
                 <button
