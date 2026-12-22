@@ -1,6 +1,6 @@
 {
   "name": "@treefy/cli",
-  "version": "0.38.0",
+  "version": "0.38.1",
   "private": true,
   "bin": {
     "treefy": "./treefy.ts"
