@@ -303,7 +303,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
 │   │     none, or one the server no longer keeps: a box to paste one in
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
-│   ├── Queue → the app's first page: the tasks that wait for you, what each needs, the one picked judged on its card (ADR-133) → apps/local/app/modules/queue/Queue.tsx#Queue, apps/local/app/modules/queue/TaskCard.tsx#TaskCard ← see [[docs/tasks]]
+│   ├── Queue → the second tab, after Overview, which the app opens on: the tasks that wait for you, what each needs, the one picked judged on its card (ADR-133) → apps/local/app/modules/queue/Queue.tsx#Queue, apps/local/app/modules/queue/TaskCard.tsx#TaskCard ← see [[docs/tasks]]
 │   │     its tab and Review+'s only where the work is read as tasks, so a snapshot and the tours' sample keep the seven they had (apps/local/app/store.ts#offered)
 │   │     a judged task's row leaves in 420 ms, the ones under it closing up, the count popping; at once with less motion (apps/local/app/modules/queue/queue.css)
 │   │     its marks and colors the legend's own place, Review+'s the Wizard's (apps/local/app/modules/help/places.ts#PLACES); its card scrolls by the arrows and folds the bars in auto zen as any page read does (apps/local/app/shared/nav.ts#PANES, apps/local/app/modules/shell/zen.ts#MAIN)

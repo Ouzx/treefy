@@ -420,10 +420,8 @@ export async function redo() {
 }
 
 export const go = (r: Route) => (route.value = r);
-/** The page the app opens on, and treefy's mark goes to: the queue; Overview on a snapshot page, which reads no tasks. */
-export const home = (): Route => ({
-  view: src.value.tasks ? "queue" : "overview",
-});
+/** The page the app opens on, and treefy's mark goes to. */
+export const home = (): Route => ({ view: "overview" });
 /** Whether a view has a tab here: the queue and Review+ only where the source reads the work as tasks. */
 export const offered = (view: View) =>
   (view !== "queue" && view !== "plus") || !!src.value.tasks;

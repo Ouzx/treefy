@@ -1064,6 +1064,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, sample is hard to get:** the first rule, 12 files with 30 lines in the middle one, called features to be sampled: most files of a feature change a little, and the few that hold the work are what to read. One to sample now has 20 files at least and 25 lines on average, and nothing marked in it; over 400 lines, anything else is deep (packages/core/src/card.ts#sampled).
 - **Decision, a verdict is the task's:** on each of its branches, at the revision its card was read at, and to each open PR of it as the setting says (apps/local/app/modules/review/Verdict.tsx#judgeTask). It is one step to undo, as the next task is already in front of you. A commit after it makes it nothing.
 - **Consequences:** the first read of a workspace costs a review for each branch and one ask of GitHub for each repo; after it, the kept copies answer and only branches that moved are read again. A task with no card still shows, by its PR's title and first paragraph, with the card in what's left for its agent.
+- **Update 2026-12-22, Overview first again:** the owner tried it on their own backlog and wants the app to open where it did: Overview is the first tab, the queue the second (apps/local/app/store.ts#home). Every view keeps its number key.
 
 ## ADR-134 · Review+, a task on one page beside Review: its card, what needs you, the walk, the verdict
 

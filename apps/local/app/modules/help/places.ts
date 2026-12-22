@@ -1,13 +1,13 @@
 /** The legend's places: what every page shows, then each page's own, in the views' order (modules/help/Legend.tsx). */
 export const PLACES = [
   { value: "all", label: "Everywhere" },
+  { value: "overview", label: "Overview" },
   { value: "queue", label: "Queue" },
   { value: "review", label: "Review" },
   { value: "wizard", label: "Wizard" },
   { value: "prs", label: "PRs" },
   { value: "files", label: "Files" },
   { value: "docs", label: "Docs" },
-  { value: "overview", label: "Overview" },
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 

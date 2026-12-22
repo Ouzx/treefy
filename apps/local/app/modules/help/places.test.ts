@@ -5,13 +5,13 @@ import { PLACES, placeOf } from "./places";
 test("the legend's places: everywhere's first, then each page's, in the views' order", () => {
   expect(PLACES.map((p) => p.label)).toEqual([
     "Everywhere",
+    "Overview",
     "Queue",
     "Review",
     "Wizard",
     "PRs",
     "Files",
     "Docs",
-    "Overview",
   ]);
 });
 

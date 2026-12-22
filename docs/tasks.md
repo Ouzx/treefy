@@ -39,8 +39,8 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   └── The same number for two migrations in one folder → git merges them, and one never runs, or out of order → apps/local/modules/tasks/order.ts#numbered
 ├── 5. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace>, once for each part → apps/local/modules/prs/prs.routes.ts#prsRoutes
 │     one of the submodules here, else 400; gh runs there, on that repo's own PRs
-├── 6. The queue, the app's first page → how many tasks wait for you, what each needs, and the one picked judged on its card → apps/local/app/modules/queue/Queue.tsx#Queue
-│     the app opens on it wherever the work is read as tasks; a snapshot has none, and opens on Overview (apps/local/app/store.ts#home, apps/local/app/store.ts#offered)
+├── 6. The queue, the second tab → how many tasks wait for you, what each needs, and the one picked judged on its card → apps/local/app/modules/queue/Queue.tsx#Queue
+│     the app opens on Overview, the tab before it; a snapshot page, which reads no tasks, has neither it nor Review+ (apps/local/app/store.ts#home, apps/local/app/store.ts#offered)
 │     read as the page opens, and again as the server tells a change, once in three seconds at most (apps/local/app/shared/tasks.ts#useTasks)
 │     a project's first read takes seconds, GitHub's answers most of them: the page says what's being read, and how much of it is done (apps/local/app/shared/queue.ts#farWords, apps/local/app/shared/tasks.ts#far)
 │   ├── Whose each is → yours; its agent's, while anything is left before you look or once you sent it back; approved, on every branch of it as it stands; no one's with no PR yet → apps/local/app/shared/queue.ts#standOf

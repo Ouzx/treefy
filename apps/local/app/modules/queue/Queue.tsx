@@ -211,7 +211,7 @@ function Same({ t, all }: { t: Task; all: readonly Task[] }) {
 }
 
 /**
- * The app's first page (ADR-133): how many tasks wait for you, what each asks of you, from what costs least; and the one picked, its
+ * What waits for you (ADR-133): how many tasks wait for you, what each asks of you, from what costs least; and the one picked, its
  * card beside the list, judged there when the card is enough. What isn't ready, approved or merged is folded beneath.
  */
 export function Queue() {

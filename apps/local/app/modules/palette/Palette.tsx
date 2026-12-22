@@ -121,8 +121,8 @@ interface Item extends Found {
 }
 
 const VIEWS: [Tab, string, ComponentChildren][] = [
-  ["queue", "Queue", <Inbox />],
   ["overview", "Overview", <Pulse />],
+  ["queue", "Queue", <Inbox />],
   ["review", "Review", <Columns />],
   ["plus", "Review+", <ReviewPlus />],
   ["wizard", "Wizard", <Wand />],

@@ -2935,10 +2935,15 @@ test.describe("the queue (ADR-133)", () => {
     expect((await done).ok()).toBe(true);
   };
 
-  test("the app opens on it: how many tasks wait, those its card is enough for first; an approved one leaves and the next is picked, and undo brings it back", async ({
+  test("the second tab, after Overview, which the app opens on: how many tasks wait, those its card is enough for first; an approved one leaves and the next is picked, and undo brings it back", async ({
     page,
   }) => {
     await openQuay(page, "");
+    await expect(page.locator(".hero h1")).toHaveText("quay");
+    const tabs = page.locator("nav.tabs .tab");
+    await expect(tabs.nth(0)).toHaveAttribute("aria-current", "page");
+    await expect(tabs.nth(0)).toHaveText("Overview");
+    await tabs.nth(1).click();
     await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
     const all = await titles(page);
     expect(all).toEqual([

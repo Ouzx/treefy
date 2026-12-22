@@ -92,8 +92,8 @@ import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, watchZen, zen } from "./zen";
 
 const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
-  { view: "queue", label: "Queue", icon: <Inbox size={15} /> },
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
+  { view: "queue", label: "Queue", icon: <Inbox size={15} /> },
   { view: "review", label: "Review", icon: <Columns size={15} /> },
   { view: "plus", label: "Review+", icon: <ReviewPlus size={15} /> },
   { view: "wizard", label: "Wizard", icon: <Wand size={15} /> },
