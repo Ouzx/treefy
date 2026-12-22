@@ -7,10 +7,11 @@ Round 18: the owner's month of agents' work reviewed as tasks, agreed 2026-12-22
 ├── 2. The task card → what it does, does it work, needs you, merge order: one fixed format an agent fills
 ├── 3. Proof → treefy runs the repo's own command and keeps what it said with the code it ran on
 ├── 4. A task → one branch name in every repo of the workspace, or names linked by hand
-├── 5. The queue → the home page: tasks by what they cost you, yours once nothing is left for the agent
-├── 6. Review+ → a layout beside Review, on the same marks, notes and verdicts: what needs you, the walk, the rest folded
+├── 5. The queue → the second tab, after Overview: tasks by what they cost you, yours once nothing is left for the agent; each card its trees
+├── 6. Review+ → a layout beside Review, on the same marks, notes and verdicts: the task's trees down its side, what needs you first, the walk, the rest folded
 ├── 7. The Wizard shorter → the agent's tour, then one closing step; with no tour, a step per flow
 ├── 8. Zen, slim → the headers of what you read cut to one line each, a hover bringing them back
+├── 9. A recorder → how the owner uses the app, in a file of theirs, read together later to see where it is hard
 └── Left out → merging a task by treefy, a gate on plans, notes turned to rules, time measured
 ```
 
