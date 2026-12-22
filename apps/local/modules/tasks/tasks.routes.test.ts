@@ -1,6 +1,6 @@
 import { cardFor } from "@treefy/core";
 import { branch, commit, git, repo, t, write } from "@treefy/core/test/fixture";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type { Task, Tasks } from "../../app/types";
 import { DOC, JOB, MAIL, PR, start } from "../../shared/fixture";
@@ -309,6 +309,42 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     });
     const y: Tasks = await off.json("/api/tasks?again=1");
     expect(y.tasks.filter((t) => t.early)).toEqual([]);
+  });
+
+  test("while the first answer is read, how far it is: the repos' PRs, then the tasks; nothing once it's there", async () => {
+    const ws = workspace();
+    const ask = from(prs(ws));
+    let go = () => {};
+    const held = new Promise<void>((resolve) => (go = resolve));
+    const { json } = await start(ws, {
+      gh: async (args: string[], cwd: string) => {
+        if (args[1] === "list" && cwd.endsWith("/web")) {
+          await held;
+        }
+        return ask(args, cwd);
+      },
+    });
+    const far = () => json("/api/tasks?far=1");
+    expect(await far()).toEqual({});
+    const first = json("/api/tasks");
+    await vi.waitFor(async () =>
+      expect(await far()).toEqual({ step: "prs", done: 2, of: 3 })
+    );
+    go();
+    const seen: string[] = [];
+    void (async () => {
+      for (;;) {
+        const { step, done, of } = await far();
+        if (!step) {
+          break;
+        }
+        seen.push(`${step} ${done}/${of}`);
+      }
+    })();
+    const x: Tasks = await first;
+    expect(x.tasks).toHaveLength(4);
+    expect(seen.some((s) => /^tasks \d\/5$/.test(s))).toBe(true);
+    expect(await far()).toEqual({});
   });
 
   test("a task's clashes come in one order, by name, so an answer that says the same is the same", async () => {

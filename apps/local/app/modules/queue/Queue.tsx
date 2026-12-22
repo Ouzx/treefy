@@ -18,6 +18,7 @@ import { Menu } from "../../shared/Menu";
 import { covered } from "../../shared/Modal";
 import {
   asksOf,
+  farWords,
   held,
   holdsOf,
   LANE,
@@ -27,7 +28,7 @@ import {
   saidOf,
 } from "../../shared/queue";
 import { flash, reveal } from "../../shared/scroll";
-import { readTasks, useTasks } from "../../shared/tasks";
+import { far, readTasks, useTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { copy, plural } from "../../shared/util";
 import {
@@ -350,7 +351,7 @@ export function Queue() {
         {read.failed}
       </Empty>
     ) : (
-      <Loading text="Reading what waits for you…" />
+      <Loading text={farWords(far.value)} />
     );
   }
   if (!tasks.length && !all.merged.length) {

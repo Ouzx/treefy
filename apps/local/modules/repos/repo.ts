@@ -4,7 +4,7 @@ import { review, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { SYNC_EVERY } from "../../app/types";
-import type { PrGraph, Synced } from "../../app/types";
+import type { Far, PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
@@ -166,8 +166,14 @@ export const repoAt = (
     return r;
   };
   // The work here as tasks, across its repos (ADR-133): read again behind the copy kept, as a project is
+  let far: Far = {};
   const tasks = keep(
-    () => tasksOf(io, { top, store, path, project, reviewOf, prsIn }),
+    () =>
+      tasksOf(
+        io,
+        { top, store, path, project, reviewOf, prsIn },
+        (now) => (far = now)
+      ).finally(() => (far = {})),
     0,
     disk("tasks")
   );
@@ -216,6 +222,7 @@ export const repoAt = (
     prs,
     prsIn,
     tasks,
+    far: () => far,
     prBody,
     sync,
     lanes,

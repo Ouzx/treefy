@@ -3,6 +3,7 @@
 ```tree
 Tasks: the work here, one piece at a time, whatever repos it's in → apps/local/modules/tasks/tasks.ts#tasksOf
 │     read by the app from GET /api/tasks, kept as a project is and read again behind the copy (apps/local/modules/tasks/tasks.routes.ts#tasksRoutes)
+│     how far a read of them is, from ?far=1: which repo's PRs, which task's code, which pairs (apps/local/modules/tasks/tasks.ts#counted, apps/local/modules/repos/repo.ts#repoAt)
 │     the workspace read once for all of them: its repos, their branches and PRs, your marks, where there are uncommitted changes (apps/local/modules/tasks/tasks.ts#hereOf, apps/local/modules/tasks/tasks.ts#Here)
 ├── 1. What one task is → a branch name, in every repo of the workspace that has it
 │     the branches the project lists: here, with changes of their own (apps/local/shared/data.ts#project)
@@ -41,6 +42,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 ├── 6. The queue, the app's first page → how many tasks wait for you, what each needs, and the one picked judged on its card → apps/local/app/modules/queue/Queue.tsx#Queue
 │     the app opens on it wherever the work is read as tasks; a snapshot has none, and opens on Overview (apps/local/app/store.ts#home, apps/local/app/store.ts#offered)
 │     read as the page opens, and again as the server tells a change, once in three seconds at most (apps/local/app/shared/tasks.ts#useTasks)
+│     a project's first read takes seconds, GitHub's answers most of them: the page says what's being read, and how much of it is done (apps/local/app/shared/queue.ts#farWords, apps/local/app/shared/tasks.ts#far)
 │   ├── Whose each is → yours; its agent's, while anything is left before you look or once you sent it back; approved, on every branch of it as it stands; no one's with no PR yet → apps/local/app/shared/queue.ts#standOf
 │   │     a card, or the runs behind it, missing alone holds nothing back here, though treefy ready asks for both (apps/local/app/shared/queue.ts#held, apps/local/shared/ready.ts#ofCard)
 │   ├── Yours, by lane, the cheapest first: Quick, Look, Sample, Deep, each saying what it takes → apps/local/app/shared/queue.ts#queueOf, apps/local/app/shared/queue.ts#LANE
@@ -60,6 +62,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   └── Keys → W and S the tasks, Space its next question, R and Shift+R the verdict, C the prompt, D or Enter its code in Review+ → apps/local/app/modules/queue/Queue.tsx#Queue, apps/local/app/modules/queue/Queue.tsx#open
 └── 7. Review+, beside Review → one task walked on one page: its card, what needs you, the walk, what's folded, your verdict → apps/local/app/modules/plus/steps.ts#plusSteps
       the Wizard under another head: its steps, cards, marks and keys, so a mark made in either is the other's (apps/local/app/modules/wizard/Wizard.tsx#Wizard, apps/local/app/modules/wizard/steps.ts#Step) ← see [[docs/web]]
+    ├── Its card, the first stop → as the queue shows it; until the tasks are read, how far that is → apps/local/app/modules/plus/parts.tsx#CardStop
     ├── Needs you first → the steps with a ✗, a ?, a doubt or a must-read change, a tour's too; and the pre-review's own, where nothing changed → apps/local/app/modules/wizard/walk.ts#urgent, apps/local/app/modules/wizard/steps.ts#fromTour
     ├── One line on top → the task, its PR in each repo with its checks, the files reviewed, the verdict; in zen, slim as Review's → apps/local/app/modules/plus/parts.tsx#PlusHead ← see [[docs/web]]
     ├── Your verdict, the last stop → the steps not read yet, each a press away, and the open must-fix notes; given, the next task that waits → apps/local/app/modules/plus/parts.tsx#VerdictStop

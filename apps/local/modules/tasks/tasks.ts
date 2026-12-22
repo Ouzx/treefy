@@ -14,6 +14,7 @@ import type { FileChange, Io, Left, Review, Reviewed } from "@treefy/core";
 import { benched, byRank } from "../../app/shared/inbox";
 import type {
   Entry,
+  Far,
   Merged,
   Pr,
   PrGraph,
@@ -58,6 +59,15 @@ interface Here {
   dirty: Set<string | undefined>;
 }
 
+/** Told how far the read is, as it goes. */
+type Say = (far: Far) => void;
+/** Says a step begins, then, each time it's called, that one more of it is done. */
+function counted(say: Say, step: NonNullable<Far["step"]>, of: number) {
+  let done = 0;
+  say({ step, done, of });
+  return () => say({ step, done: ++done, of });
+}
+
 /** A branch of a task. */
 interface Named {
   name: string;
@@ -89,7 +99,8 @@ const prOf = ({ at }: Here, repo: string, branch: string) =>
 async function hereOf(
   io: Io,
   from: From,
-  { head, entries }: Project
+  { head, entries }: Project,
+  say: Say
 ): Promise<Here> {
   const [store, path, inside] = await Promise.all([
     from.store(),
@@ -97,6 +108,7 @@ async function hereOf(
     submodules(io, from.top),
   ]);
   const repos = ["", ...inside.map(([, prefix]) => prefix.slice(0, -1))];
+  const read = counted(say, "prs", repos.length);
   const at = await each(repos, 4, async (repo) => {
     const [refs, graph] = await Promise.all([
       io
@@ -113,6 +125,7 @@ async function hereOf(
         .now()
         .catch(() => undefined),
     ]);
+    read();
     const tips = refs
       .split("\n")
       .filter(Boolean)
@@ -405,21 +418,26 @@ async function colliding(
  * with, in the order they're best merged; one with no open PR last, clashing with none and holding none. A branch no longer anyone's turn, as the inbox has it, is none, unless a PR of it is open;
  * one whose PRs all merged is listed apart, to clean up.
  */
-export async function tasksOf(io: Io, from: From): Promise<Tasks> {
+export async function tasksOf(
+  io: Io,
+  from: From,
+  say: Say = () => {}
+): Promise<Tasks> {
   const project = await from.project.now();
-  const here = await hereOf(io, from, project);
+  const here = await hereOf(io, from, project, say);
   const links = joined(here.store);
   const named = project.entries.flatMap((entry): Named[] =>
     entry.target.kind === "branch" ? [{ name: entry.target.name, entry }] : []
   );
   const groups = Map.groupBy(named, (b) => taskOf(links, b.name));
+  const told = counted(say, "tasks", groups.size);
   const read = await each([...groups], 4, async ([id, all]) => {
     const branches = all.sort(
       (a, b) => Number(b.name === id) - Number(a.name === id)
     );
-    return readTask(here, id, branches).catch((e: unknown) =>
-      unread(here, id, branches, e)
-    );
+    return readTask(here, id, branches)
+      .catch((e: unknown) => unread(here, id, branches, e))
+      .finally(told);
   });
   const found = read.flatMap((x) => (x && "task" in x ? [x] : []));
 
@@ -442,11 +460,14 @@ export async function tasksOf(io: Io, from: From): Promise<Tasks> {
   const pairs = up.flatMap((a, i) =>
     up.slice(i + 1).map((b) => [a, b] as const)
   );
+  const looked = counted(say, "clashes", pairs.length);
   await each(pairs, 6, async ([a, b]) => {
     if (a.task.after.includes(b.task.id) || b.task.after.includes(a.task.id)) {
+      looked();
       return;
     }
     const files = await colliding(here, a, b);
+    looked();
     for (const [me, other] of [
       [a, b],
       [b, a],

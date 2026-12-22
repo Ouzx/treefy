@@ -4,6 +4,7 @@ import { applied, fileKey, newestFirst, resolvedAs, summary } from "./types";
 import type {
   About,
   Commit,
+  Far,
   Lanes,
   Linked,
   Note,
@@ -411,6 +412,7 @@ export function api(key?: string): Source {
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name, fresh, again) =>
       kept<Tasks>(`/api/tasks?${of(name)}${again ? "&again=1" : ""}`, fresh),
+    tasksFar: (name) => json<Far>(`/api/tasks?${of(name)}&far=1`),
     linkTask: (name, branch, other) =>
       json(`/api/tasks?${of(name)}`, {
         method: "POST",

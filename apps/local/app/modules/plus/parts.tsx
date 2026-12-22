@@ -5,8 +5,8 @@ import { Loading, Ring } from "../../shared/bits";
 import { Alert, Arrow, Check, PrIcon } from "../../shared/icons";
 import { filesDone } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
-import { nextOf, queueOf } from "../../shared/queue";
-import { taskAt, tasksHere, useTasks } from "../../shared/tasks";
+import { farWords, nextOf, queueOf } from "../../shared/queue";
+import { far, taskAt, tasksHere, useTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { plural } from "../../shared/util";
 import { go, marks, notes } from "../../store";
@@ -135,7 +135,7 @@ export function CardStop({ entry }: { entry: string }) {
       its code all the same.
     </p>
   ) : (
-    <Loading text="Reading its card…" />
+    <Loading text={farWords(far.value)} />
   );
 }
 

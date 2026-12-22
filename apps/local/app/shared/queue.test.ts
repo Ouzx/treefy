@@ -5,6 +5,7 @@ import type { Task } from "../types";
 import {
   askReady,
   asksOf,
+  farWords,
   holdsOf,
   nextOf,
   promptFor,
@@ -194,6 +195,22 @@ test("what holds its merge: the tasks before it, and what it collides over, each
     docs: [{ files: ["docs/log.md"], number: false, tasks: [c, d, e] }],
   });
   expect(holdsOf(a!, all)).toEqual({ after: [], code: [], docs: [] });
+});
+
+test("how far the first read is, in words", () => {
+  expect(farWords({})).toBe("Reading what waits for you…");
+  expect(farWords({ step: "prs", done: 2, of: 5 })).toBe(
+    "Reading the PRs of 5 repos from GitHub: 2 read"
+  );
+  expect(farWords({ step: "prs", done: 0, of: 1 })).toBe(
+    "Reading the PRs of 1 repo from GitHub: 0 read"
+  );
+  expect(farWords({ step: "tasks", done: 7, of: 20 })).toBe(
+    "Reading each task's code: 7 of 20"
+  );
+  expect(farWords({ step: "clashes", done: 30, of: 190 })).toBe(
+    "Looking for tasks that collide: 30 of 190 pairs"
+  );
 });
 
 describe("the note that asks an agent to finish what's left", () => {

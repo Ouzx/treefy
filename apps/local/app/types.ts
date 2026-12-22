@@ -259,6 +259,13 @@ export interface Tasks {
   merged: Merged[];
 }
 
+/** How far a read of the tasks is: what it reads now, and how much of it is done; nothing when none is under way. */
+export interface Far {
+  step?: "prs" | "tasks" | "clashes";
+  done?: number;
+  of?: number;
+}
+
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */
 export type Method = "merge" | "squash" | "rebase";
 
@@ -674,6 +681,8 @@ export interface Source {
     fresh?: (t: Tasks) => void,
     again?: boolean
   ): Promise<Tasks>;
+  /** The server only: how far the read of the tasks is. */
+  tasksFar?(name: string): Promise<Far>;
   /** The server only: makes a branch part of another's task, or with none, a task of its own again. */
   linkTask?(name: string, branch: string, other?: string): Promise<unknown>;
   /** The server only: an action on the PRs, its input as JSON, in one of the workspace's repos by its path, or its own; what it did, else it rejects with why it was refused. */

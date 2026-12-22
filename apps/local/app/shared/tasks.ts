@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
 import { changes, name, src } from "../store";
-import type { Tasks } from "../types";
+import type { Far, Tasks } from "../types";
 import { paced } from "./util";
 
 // The work here as tasks (modules/tasks/tasks.ts on the server), read by the queue and Review+, and kept while the project is open
@@ -36,6 +36,9 @@ export async function readTasks(again = false) {
 }
 const follow = paced(() => void readTasks(), 3000);
 
+/** How far the project's first read is, asked while there are no tasks to show yet: on a big workspace it takes seconds. */
+export const far = signal<Far>({});
+
 /** The tasks for a page that shows them: read as it opens, and again as the server tells a change. */
 export function useTasks() {
   const at = name.value;
@@ -46,5 +49,23 @@ export function useTasks() {
       follow();
     }
   }, [told]);
+  const waits = !ofHere();
+  useEffect(() => {
+    if (!waits) {
+      return;
+    }
+    const t = setInterval(
+      () =>
+        void src.value.tasksFar?.(at).then(
+          (now) => name.value === at && (far.value = now),
+          () => {}
+        ),
+      300
+    );
+    return () => {
+      clearInterval(t);
+      far.value = {};
+    };
+  }, [at, waits]);
   return ofHere();
 }

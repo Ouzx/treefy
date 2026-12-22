@@ -1,7 +1,7 @@
 import { leftLines, plural } from "@treefy/core";
 import type { Lane, Left, Verdict } from "@treefy/core";
 
-import type { Task, TaskPart } from "../types";
+import type { Far, Task, TaskPart } from "../types";
 
 // The queue's own reading of the tasks (modules/tasks/tasks.ts reads them): whose each one is, what it asks of you in a few words,
 // and what it asks of its agent. No store here, as the server's order reads the lanes too
@@ -161,6 +161,24 @@ export function holdsOf(t: Task, all: readonly Task[]) {
     code: code!,
     docs: docs!,
   };
+}
+
+/** How far the first read of the tasks is, in words. */
+export function farWords({ step, done = 0, of = 0 }: Far) {
+  switch (step) {
+    case "prs": {
+      return `Reading the PRs of ${plural(of, "repo")} from GitHub: ${done} read`;
+    }
+    case "tasks": {
+      return `Reading each task's code: ${done} of ${of}`;
+    }
+    case "clashes": {
+      return `Looking for tasks that collide: ${done} of ${plural(of, "pair")}`;
+    }
+    default: {
+      return "Reading what waits for you…";
+    }
+  }
 }
 
 /** The note that asks an agent to finish what's left of a task, with how to settle each. */

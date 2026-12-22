@@ -3,7 +3,7 @@ import type { Ask } from "../../shared/http";
 import { aloneTask, joinTask } from "../../shared/tasks";
 import type { Repo } from "../repos/repo";
 
-/** The work here as tasks (tasks.ts#tasksOf), and two branch names made one task, or apart again. */
+/** The work here as tasks (tasks.ts#tasksOf), how far a read of them is, and two branch names made one task, or apart again. */
 export async function tasksRoutes(
   { req, url, q }: Ask,
   repo: Repo
@@ -12,6 +12,9 @@ export async function tasksRoutes(
     return undefined;
   }
   if (req.method === "GET") {
+    if (q("far")) {
+      return Response.json(repo.far());
+    }
     try {
       return await repo.tasks.answer(q("after"), q("again") === "1");
     } catch (e) {
