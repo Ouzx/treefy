@@ -57,6 +57,9 @@ const list = (text: string, how: string, items: string[]): Left[] =>
 const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
 
+/** What's left of the card's own: it holds nothing back in the app by itself. */
+const ofCard = (left: Left[]) => left.map((l): Left => ({ ...l, card: true }));
+
 /** The flags still open, as what's left: in which repo, when there are several. */
 export const flagsLeft = (flags: string[], where = "") =>
   list(
@@ -370,9 +373,18 @@ export async function checked(
     commands: commandsIn(w.text, runs),
   }));
   const size = sizeOf(whole);
-  const must = mustReads(whole).size > 0;
   const calls = (call: string) =>
     pre?.steps.filter((s) => s.call === call).length ?? 0;
+  const [must, wrongs, looks] = [
+    mustReads(whole).size > 0,
+    calls("✗"),
+    calls("?"),
+  ];
+  const found = {
+    must,
+    wrong: wrongs,
+    looks: looks + (mine?.needs.length ?? 0),
+  };
   const claims = works.filter((w) => w.state in SAID && w.commands.length);
   const left = [
     ...one(!walk, "No tour", "write one with treefy tour --write <tour.md>"),
@@ -401,28 +413,32 @@ export async function checked(
       `The pre-review has no step in ${unjudged.join(", ")}`,
       "one covers the whole change, so have a fresh agent add its calls there"
     ),
-    ...one(
-      !mine,
-      "No task card",
-      "write one with treefy card --write <card.md>, the four things the reviewer reads first"
+    ...ofCard(
+      one(
+        !mine,
+        "No task card",
+        "write one with treefy card --write <card.md>, the four things the reviewer reads first"
+      )
     ),
     ...one(
       mine && old(mine),
       "The task card is older than the change's last commit",
       "check it still holds, then write it again with treefy card --write <card.md>"
     ),
-    ...list(
-      `${plural(claims.length, "proven line")} on the card with no passing run on this code`,
-      'run each command with treefy proof -- <command>, or say "not proven"',
-      claims.map((w) => `${w.text}: ${SAID[w.state]!(w.run)}`)
-    ),
+    ...ofCard([
+      ...list(
+        `${plural(claims.length, "proven line")} on the card with no passing run on this code`,
+        'run each command with treefy proof -- <command>, or say "not proven"',
+        claims.map((w) => `${w.text}: ${SAID[w.state]!(w.run)}`)
+      ),
+      ...one(
+        mine && works.every((w) => w.state === "said" && !w.commands.length),
+        "Nothing on the card is backed by a run",
+        "keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
+      ),
+    ]),
     ...one(
-      mine && works.every((w) => w.state === "said" && !w.commands.length),
-      "Nothing on the card is backed by a run",
-      "keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
-    ),
-    ...one(
-      mine && deep(size, must) && mine.reviews.length < 2,
+      mine && deep(size, found) && mine.reviews.length < 2,
       `Deep, without both reviews (${must ? "must-read code" : `${size.code} lines of code to read`})`,
       "have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews"
     ),
@@ -444,8 +460,8 @@ export async function checked(
     ...(mine && { card: mine }),
     old: !!mine && old(mine),
     works,
-    wrong: calls("✗"),
-    looks: calls("?"),
+    wrong: wrongs,
+    looks,
     must,
   };
 }

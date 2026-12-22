@@ -200,6 +200,11 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       "have a",
       "write one",
     ]);
+    // The card's own, apart: it holds nothing back by itself
+    expect(left.map((l) => l.card)).toEqual([
+      ...Array(4).fill(undefined),
+      true,
+    ]);
     expect(by(x, "wt/send").left[1]!.items).toEqual(["test"]);
     expect(by(x, "wt/send").open).toBe(2);
   });

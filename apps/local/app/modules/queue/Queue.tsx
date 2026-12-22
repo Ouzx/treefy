@@ -20,6 +20,7 @@ import { asked } from "../../shared/prs";
 import {
   askReady,
   asksOf,
+  held,
   holdsOf,
   LANE,
   nextOf,
@@ -277,7 +278,8 @@ export function Queue() {
     if (ask) {
       ask.click();
     } else if (
-      picked?.left.length &&
+      picked &&
+      held(picked) &&
       !asked(notes.value, entry!, askReady([picked]))
     ) {
       void askLeft([picked]);
@@ -377,9 +379,10 @@ export function Queue() {
         waits={waits?.(t)}
       />
     ));
-  const unready = now.agent.filter((t) => t.left.length);
+  const unready = now.agent.filter(held);
   const n = now.yours.length;
-  const enough = picked?.lane === "quick" && !picked.left.length;
+  const waits = !!picked && held(picked);
+  const enough = picked?.lane === "quick" && !waits;
   return (
     <div class="queue">
       <div class="qu-list" ref={list}>
@@ -435,7 +438,7 @@ export function Queue() {
                     ? `after ${h.task.title}`
                     : `collides with ${h.task.title}`
                 ),
-                ...t.left.map((l) => l.text),
+                ...t.left.flatMap((l) => (l.card ? [] : l.text)),
               ].join(" · ") || "ready to merge"
           )}
         </Fold>
@@ -470,22 +473,18 @@ export function Queue() {
               <div class="qu-meta">
                 <span
                   class="qu-lane"
-                  data-lane={picked.left.length ? undefined : picked.lane}
+                  data-lane={waits ? undefined : picked.lane}
                 >
-                  {picked.left.length
-                    ? "Your agent's turn"
-                    : LANE[picked.lane].label}
+                  {waits ? "Your agent's turn" : LANE[picked.lane].label}
                 </span>
-                {picked.lane === "quick" && !picked.left.length && (
-                  <span>{LANE.quick.about}</span>
-                )}
+                {enough && <span>{LANE.quick.about}</span>}
                 <Asks t={picked} />
               </div>
               <h2>{picked.title}</h2>
               <Judge stands={stands} lead={enough} onJudge={judge}>
                 <button
                   type="button"
-                  class={`btn qu-open ${enough || stands || picked.left.length ? "" : "primary"}`}
+                  class={`btn qu-open ${enough || stands || waits ? "" : "primary"}`}
                   {...tip("Walk its code, what needs you first", "in")}
                   onClick={() => open(picked)}
                 >

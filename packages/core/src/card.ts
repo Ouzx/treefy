@@ -348,34 +348,50 @@ export function sizeOf(
 export type Lane = "quick" | "look" | "sample" | "deep";
 const QUICK = 60;
 const DEEP = 400;
-const MANY = 12;
+const MANY = 20;
+/** The most lines a file has as a rule in a change to sample, and on average: a few big files among many small ones are the change. */
 const EACH = 30;
+const MEAN = 25;
 
-/** Whether a change is one rule over many files, as a rename or a rollout is: a few of them say what the rest do. */
-const wide = (s: Size) => s.files >= MANY && s.median <= EACH;
+/** What's found in a change: must-read code, ✗ calls, and things to look at (?, doubts, questions). */
+export interface Found {
+  must: boolean;
+  wrong: number;
+  looks: number;
+}
+
+/** Whether a change is one rule over many files, as a rename or a rollout is, with nothing marked in it: a few of them say what the rest do. */
+const sampled = (s: Size, { must, wrong, looks }: Found) =>
+  !must &&
+  !wrong &&
+  !looks &&
+  s.files >= MANY &&
+  s.median <= EACH &&
+  s.code <= s.files * MEAN;
 
 /** Whether a change wants both reviews before the person's: must-read code in it, or a lot of code that isn't one rule repeated. */
-export const deep = (s: Size, must: boolean) =>
-  must || (s.code > DEEP && !wide(s));
+export const deep = (s: Size, found: Found) =>
+  found.must || (s.code > DEEP && !sampled(s, found));
 
-/** The lane of a change, by its size and what's found in it: must-read code, ✗ calls, and things to look at (?, doubts, questions). */
-export const laneOf = (
-  s: Size,
-  found: { must: boolean; wrong: number; looks: number }
-): Lane =>
-  found.wrong || deep(s, found.must)
+/** The lane of a change, by its size and what's found in it; quick only with a card, which is all it asks you to read. */
+export const laneOf = (s: Size, found: Found & { card: boolean }): Lane =>
+  found.wrong || deep(s, found)
     ? "deep"
-    : wide(s)
+    : sampled(s, found)
       ? "sample"
-      : s.code <= QUICK && !found.looks
+      : s.code <= QUICK && !found.looks && found.card
         ? "quick"
         : "look";
 
-/** One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. */
+/**
+ * One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. One about its `card`
+ * alone, missing or with no run behind it, is asked for by treefy ready and holds nothing back in the app.
+ */
 export interface Left {
   text: string;
   how?: string;
   items?: string[];
+  card?: true;
 }
 
 /** What's left as an agent reads it (`treefy ready`, and the queue's asks): a line a thing, with how to settle it, and what it's about under it. */

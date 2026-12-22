@@ -285,6 +285,7 @@ async function readTask(
         must,
         wrong,
         looks: looks + (card?.needs.length ?? 0),
+        card: !!card,
       }),
       size,
       must,

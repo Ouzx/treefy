@@ -261,19 +261,44 @@ describe("what a change costs its reviewer", () => {
     ).toEqual({ code: 500, files: 1, lines: 590, median: 500 });
   });
 
-  test("lanes: deep for must-read code, a wrong call or a lot of code; quick for a small one with nothing to ask; sample for one rule over many files", () => {
-    const small = { code: 40, files: 2, lines: 40, median: 20 };
-    const none = { must: false, wrong: 0, looks: 0 };
+  const none = { must: false, wrong: 0, looks: 0, card: true };
+  const small = { code: 40, files: 2, lines: 40, median: 20 };
+
+  test("lanes: deep for must-read code, a wrong call or a lot of code; quick for a small one whose card is enough, with nothing to ask", () => {
     expect(laneOf(small, none)).toBe("quick");
+    expect(laneOf(small, { ...none, card: false })).toBe("look");
     expect(laneOf(small, { ...none, looks: 1 })).toBe("look");
     expect(laneOf(small, { ...none, must: true })).toBe("deep");
     expect(laneOf(small, { ...none, wrong: 1 })).toBe("deep");
     expect(laneOf({ ...small, code: 401 }, none)).toBe("deep");
-    const wide = { code: 900, files: 60, lines: 900, median: 12 };
-    expect(laneOf(wide, none)).toBe("sample");
-    expect(laneOf(wide, { ...none, must: true })).toBe("deep");
-    expect(deep({ ...small, code: 401 }, false)).toBe(true);
-    expect(deep(wide, false)).toBe(false);
-    expect(deep(small, true)).toBe(true);
+    expect(deep({ ...small, code: 401 }, none)).toBe(true);
+    expect(deep(small, { ...none, must: true })).toBe(true);
+  });
+
+  test("sample: one rule over many files, each changed a little, with nothing in it to look at; else a lot of code is deep", () => {
+    const rollout = sizeOf(
+      r(Array.from({ length: 60 }, (_, i) => file(`src/${i}.ts`, 12)))
+    );
+    expect(laneOf(rollout, none)).toBe("sample");
+    expect(deep(rollout, none)).toBe(false);
+    for (const found of [{ must: true }, { wrong: 1 }, { looks: 1 }]) {
+      expect(laneOf(rollout, { ...none, ...found })).toBe("deep");
+    }
+    // A feature, as they come: many files changed a little beside a few that hold the work
+    const feature = sizeOf(
+      r([
+        ...Array.from({ length: 40 }, (_, i) => file(`src/${i}.ts`, 6)),
+        ...[310, 280, 450].map((n, i) => file(`src/work-${i}.ts`, n)),
+      ])
+    );
+    expect([feature.median, feature.files, feature.code]).toEqual([
+      6, 43, 1280,
+    ]);
+    expect(laneOf(feature, none)).toBe("deep");
+    expect(deep(feature, none)).toBe(true);
+    // Under twenty files, there is little to sample
+    const few = { code: 190, files: 19, lines: 190, median: 10 };
+    expect(laneOf(few, none)).toBe("look");
+    expect(laneOf({ ...few, files: 20, code: 200 }, none)).toBe("sample");
   });
 });

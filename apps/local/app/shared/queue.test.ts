@@ -40,6 +40,14 @@ describe("whose a task is: yours once nothing is left for its agent, till you ju
     );
   });
 
+  test("a card or its runs missing hold nothing back by themselves: yours; its agent's with anything else left", () => {
+    const card = { text: "No task card", card: true as const };
+    expect(standOf(task("a", { left: [card] }), none)).toBe("yours");
+    expect(
+      standOf(task("a", { left: [{ text: "No tour" }, card] }), none)
+    ).toBe("agent");
+  });
+
   test("approved at its revision, whatever is left; sent back, its agent's; a commit after either makes it yours again", () => {
     const left = { left: [{ text: "app #7: its checks fail" }] };
     const at = (kind: Verdict["kind"], rev: string) =>

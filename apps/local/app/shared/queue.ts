@@ -33,12 +33,15 @@ export function saidOf(t: Task, said: Said): Verdict["kind"] | undefined {
       : undefined;
 }
 
-/** Whose a task is: approved, once you said so; its agent's, while anything is left before you look, or once you sent it back; else yours. */
+/** Whether anything but its card is left for a task's agent: a card, or the runs behind it, missing alone holds nothing back. */
+export const held = (t: Task) => t.left.some((l) => !l.card);
+
+/** Whose a task is: approved, once you said so; its agent's, while it's held before you look, or once you sent it back; else yours. */
 export function standOf(t: Task, said: Said): "yours" | "agent" | "approved" {
   const now = saidOf(t, said);
   return now === "approved"
     ? now
-    : t.left.length || now === "changes"
+    : held(t) || now === "changes"
       ? "agent"
       : "yours";
 }

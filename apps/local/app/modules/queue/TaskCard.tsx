@@ -17,7 +17,7 @@ import {
 } from "../../shared/icons";
 import { hit } from "../../shared/keys";
 import { asked } from "../../shared/prs";
-import { askReady, holdsOf } from "../../shared/queue";
+import { askReady, held, holdsOf } from "../../shared/queue";
 import { tasksHere } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { ago, copy, plural } from "../../shared/util";
@@ -290,6 +290,30 @@ function LeftList({ t }: { t: Task }) {
   );
 }
 
+/** That its agent wrote no card, said quietly: its PR's words stand in, and it's yours all the same. One press asks for the card, while nothing else is left. */
+function NoCard({ t }: { t: Task }) {
+  const done = asked(notes.value, t.branches[0]!.entry, askReady([t]));
+  return (
+    <p class="faint">
+      {t.lead ? "From its PR, no card yet." : "No card yet."}
+      {!held(t) && (
+        <>
+          {" "}
+          <button
+            type="button"
+            class="linkish"
+            disabled={done}
+            {...tip("A note in the session: write its card")}
+            onClick={() => void askLeft([t])}
+          >
+            {done ? "Asked for one" : "Ask for one"}
+          </button>
+        </>
+      )}
+    </p>
+  );
+}
+
 const STATE = { open: "", draft: "draft", merged: "merged", closed: "closed" };
 
 /** A task's part in one repo: its PR, one press from GitHub, with its state, checks and lines; or its branch, with no PR yet. */
@@ -397,26 +421,21 @@ export function TaskCard({ t }: { t: Task }) {
   return (
     <div class="tcard">
       <div class="tc-main">
-        {t.left.length > 0 && <LeftList t={t} />}
-        {(card || t.lead) && (
-          <section class="tc-s">
-            <h3>What it does</h3>
+        {held(t) && <LeftList t={t} />}
+        <section class="tc-s">
+          <h3>What it does</h3>
+          {(card || t.lead) && (
             <p class="tc-does">
               <Ticks text={card?.does ?? t.lead!} />
             </p>
-            {!card && (
-              <p class="faint">
-                From its PR: your agent wrote no card for it yet.
-              </p>
-            )}
-            {t.old && (
-              <p class="faint">
-                The card was written before the last commit: it may have moved
-                on.
-              </p>
-            )}
-          </section>
-        )}
+          )}
+          {!card && <NoCard t={t} />}
+          {t.old && (
+            <p class="faint">
+              The card was written before the last commit: it may have moved on.
+            </p>
+          )}
+        </section>
         {card && (
           <section class="tc-s">
             <h3>Does it work</h3>

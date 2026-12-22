@@ -22,6 +22,9 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   │     each in two: what's left, in a few words, which you read; how to settle it, which the agent does (packages/core/src/card.ts#leftLines)
 │   │     but one: a PR whose flows are out of date, as its comments aren't read here
 │   └── What it costs to review, all its branches together, each by its own review → a lane: quick, look, sample or deep → apps/local/modules/tasks/tasks.ts#readTask, packages/core/src/card.ts#laneOf, packages/core/src/card.ts#sizeOf
+│         quick → 60 lines at most, nothing asked, and a card, as its card is all it asks you to read
+│         sample → 20 files at least, 30 lines in each as a rule and 25 on average, nothing marked in it (packages/core/src/card.ts#sampled, packages/core/src/card.ts#Found)
+│         deep → a ✗, must-read code, or over 400 lines that aren't one to sample (packages/core/src/card.ts#deep)
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered
 │     after what each waits on: the task its PR or its branch is stacked on, and the ones its card's Merge order names
 │     of those free to go, the simplest first: by lane, then by the lines of code to read (apps/local/app/shared/queue.ts#LANES)
@@ -36,9 +39,11 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │     the app opens on it wherever the work is read as tasks; a snapshot has none, and opens on Overview (apps/local/app/store.ts#home, apps/local/app/store.ts#offered)
 │     read as the page opens, and again as the server tells a change, once in three seconds at most (apps/local/app/shared/tasks.ts#useTasks)
 │   ├── Whose each is → yours; its agent's, while anything is left before you look or once you sent it back; approved, on every branch of it as it stands → apps/local/app/shared/queue.ts#standOf
+│   │     a card, or the runs behind it, missing alone holds nothing back here, though treefy ready asks for both (apps/local/app/shared/queue.ts#held, apps/local/shared/ready.ts#ofCard)
 │   ├── Yours, by lane, the cheapest first: Quick, Look, Sample, Deep, each saying what it takes → apps/local/app/shared/queue.ts#queueOf, apps/local/app/shared/queue.ts#LANE
 │   │     a row: its title, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at (apps/local/app/shared/queue.ts#asksOf)
 │   ├── Its card → what it does; does it work; what needs you; its PR in each repo; what holds its merge; its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
+│   │   ├── No card yet → its PR's first paragraph in its place, said quietly, with one press that asks its agent for a card → apps/local/app/modules/queue/TaskCard.tsx#NoCard
 │   │   ├── Does it work → each line by its run: passed, passed on code that changed since, failed, the agent's word alone, not proven; pressed, what the run printed → apps/local/app/modules/queue/TaskCard.tsx#PROOF
 │   │   ├── A question → what its agent goes on with if you say nothing, picked already; Answer otherwise keeps yours and writes it as a must-fix note → apps/local/app/modules/queue/TaskCard.tsx#answerWith
 │   │   │     an answer and its taking back told one after the other, so an undo at once leaves no note behind
