@@ -2982,6 +2982,14 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.locator(".palette input").fill("prs: sam bells");
   await expect(page.locator(".palette .pi")).toHaveCount(1);
   await page.keyboard.press("Enter");
+  // Searches that find nothing, though the box still offers a row: a command that holds their letters, a branch for a PR, a number
+  for (const nothing of ["sworn", "prs: bell-na", "9999"]) {
+    await page.keyboard.press("Control+k");
+    await page.locator(".palette input").fill(nothing);
+    await expect(page.locator(".palette .pi").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".palette")).toHaveCount(0);
+  }
   await page.keyboard.press("7");
   await page.locator(".chg[data-hunk] .ch").first().click();
   await page.keyboard.press("f");
@@ -3018,6 +3026,9 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(of("menu")).toMatchObject([{ what: "change", picked: false }]);
   expect(of("search")).toMatchObject([
     { where: "prs", chars: 9, found: 1, picked: true, rank: 0 },
+    { where: "all", chars: 5, found: 0, picked: false },
+    { where: "prs", chars: 7, found: 0, picked: false },
+    { where: "pr", chars: 4, found: 0, picked: false },
   ]);
   expect(of("history")).toMatchObject([{ way: "back" }]);
   expect(of("error")).toMatchObject([{ name: "TypeError" }]);

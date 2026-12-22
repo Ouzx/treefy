@@ -608,8 +608,14 @@ export function Palette() {
     return () => clearTimeout(t);
   }, [scope, q]);
 
-  // Each row: its item, the places in its label to mark, and what its hint says in place of its own, when that's what found it
-  const shown = useMemo((): { i: Item; hits: number[]; hint?: string }[] => {
+  // Each row: its item, the places in its label to mark, and what its hint says in place of its own, when that's what found it; `near`,
+  // one the search didn't find: its letters alone, a branch for a PR, another search
+  const shown = useMemo((): {
+    i: Item;
+    hits: number[];
+    hint?: string;
+    near?: boolean;
+  }[] => {
     // Every word of it, in the label or in what else it's found by
     const byWords = (pool: Item[]) =>
       pool.flatMap((i) => {
@@ -629,19 +635,24 @@ export function Palette() {
     const byLetters = (pool: Item[]) =>
       pool.flatMap((i) => {
         const m = !wordsIn(text, i) && fuzzy(text, i.label);
-        return m ? [{ i, hint: i.hint, ...m }] : [];
+        return m ? [{ i, hint: i.hint, near: true, ...m }] : [];
       });
-    const best = (list: ReturnType<typeof byWords>, max: number) =>
+    const best = (
+      list: (ReturnType<typeof byWords>[number] & { near?: boolean })[],
+      max: number
+    ) =>
       list
         .sort((a, b) => b.score - a.score)
         .slice(0, max)
-        .map(({ i, hits, hint }) => ({ i, hits, hint }));
+        .map(({ score: _, ...row }) => row);
     const match = (pool: Item[], max = 60) =>
       best([...byWords(pool), ...byLetters(pool)], max);
     const plain = (pool: Item[]) =>
       pool.map((i) => ({ i, hits: [] as number[] }));
+    const near = (pool: Item[]) =>
+      plain(pool).map((x) => ({ ...x, near: true }));
     if (scope === "help") {
-      return plain([
+      return near([
         ...SCOPES.filter((s) => s.prefix).map((s): Item => ({
           group: "Prefixes",
           label: `${s.prefix}  ${s.label}`,
@@ -763,6 +774,7 @@ export function Palette() {
         ? [
             {
               ...none,
+              near: true,
               i: { ...none.i, group: "No PR matches, but a branch does" },
             },
           ]
@@ -772,9 +784,9 @@ export function Palette() {
       const list = allPrs.value
         .filter((x) => x.number && String(x.number).startsWith(text))
         .sort((a, b) => a.number! - b.number!);
-      return plain(
-        list.length
-          ? list.slice(0, 40).map((x): Item => ({
+      return list.length
+        ? plain(
+            list.slice(0, 40).map((x): Item => ({
               ...awayItem(x),
               group: "PRs",
               // One in a repo inside, with its branch here: its review
@@ -785,15 +797,15 @@ export function Palette() {
                   route: { view: "review", entry: x.entry },
                 }),
             }))
-          : [
-              {
-                group: "PRs",
-                label: `#${text}${prsRead() ? " is not in the list" : ""}`,
-                icon: <PullRequest />,
-                route: { view: "prs", pr: `pr:${text}` },
-              },
-            ]
-      );
+          )
+        : near([
+            {
+              group: "PRs",
+              label: `#${text}${prsRead() ? " is not in the list" : ""}`,
+              icon: <PullRequest />,
+              route: { view: "prs", pr: `pr:${text}` },
+            },
+          ]);
     }
     if (text) {
       // A kind's word alone, as pr, commits or repos: that kind first, then what else it finds
@@ -829,7 +841,7 @@ export function Palette() {
 
   const picked = useSearched(scope, {
     chars: text.length,
-    found: shown.length,
+    found: shown.filter((x) => !x.near).length,
   });
   const pick = (i: Item, n: number) => {
     if (i.group === "Prefixes") {

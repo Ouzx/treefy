@@ -571,7 +571,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a key by its action, once something took it (apps/local/app/shared/keys.ts#takenAs)
 │   │     a change, a node or a file opened by a random id that holds for one page load; a change's lane and size; a step's place
 │   │     the time on each page, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
-│   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched); a step back or forward (apps/local/app/main.tsx)
+│   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched), a row the box offers when it found nothing not counted: one by its letters alone, a branch for a PR, another search (apps/local/app/modules/palette/Palette.tsx#Palette); a step back or forward (apps/local/app/main.tsx)
 │   │     a failure of the page by the error's name and its place in the built page (apps/local/app/modules/record/names.ts#placeOf)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo
 │   │     caught on a press wherever the link is drawn, a tree or a doc's prose, by its data-doc (apps/local/app/modules/settings/LinkedRepos.tsx); a snapshot reads no links, so its links stay as they were
