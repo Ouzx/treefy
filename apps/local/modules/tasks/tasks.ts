@@ -48,7 +48,10 @@ interface Here {
   from: From;
   store: string;
   repos: string[];
-  at: Map<string, { tips: Map<string, string>; prs: Pr[] }>;
+  at: Map<
+    string,
+    { tips: Map<string, string>; prs: Pr[]; source?: PrGraph["source"] }
+  >;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
   /** The branches checked out where there are uncommitted changes. */
@@ -117,7 +120,10 @@ async function hereOf(
         const i = l.indexOf(" ");
         return [l.slice(i + 1), l.slice(0, i)];
       });
-    return [repo, { tips: new Map(tips), prs: graph?.prs ?? [] }] as const;
+    return [
+      repo,
+      { tips: new Map(tips), prs: graph?.prs ?? [], source: graph?.source },
+    ] as const;
   });
   return {
     io,
@@ -193,6 +199,17 @@ function blocked({ name, pr }: TaskPart): Left[] {
   ];
 }
 
+const EMOJI =
+  /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|\s)+/u;
+/** A PR's title as a sentence, so a list of them reads as one: no emoji or `type(scope):` before it, its first letter up. */
+export function plain(title: string) {
+  const words = title
+    .replace(EMOJI, "")
+    .replace(/^(?:[a-z][\w-]*|\w[\w-]*\([^)]*\))!?:\s+(?=\S)/, "")
+    .replace(EMOJI, "");
+  return words ? words[0]!.toUpperCase() + words.slice(1) : title;
+}
+
 /** One task, its own name's branch first: read whole while it's open; none once no one's turn, as the inbox has it. */
 async function readTask(
   here: Here,
@@ -207,7 +224,7 @@ async function readTask(
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const base = {
     id,
-    title: prs[0]?.title ?? id,
+    title: prs[0] ? plain(prs[0].title) : id,
     ...(date && { date }),
   };
   if (!prs.some(live)) {
@@ -240,6 +257,14 @@ async function readTask(
       return undefined;
     }
   }
+  // Where GitHub has none open for it, in a repo of it: a repo GitHub can't be asked of has only branches
+  const early =
+    !prs.some(live) &&
+    branches.some(({ name }) =>
+      [...here.at.values()].some(
+        (x) => x.source === "github" && x.tips.has(name)
+      )
+    );
   const views = await Promise.all(
     branches.map(async (branch) => {
       const r = await current(here, branch);
@@ -280,6 +305,7 @@ async function readTask(
       parts,
       ...(card ? { card, title: card.title } : lead && { lead }),
       ...(views.some((v) => v.own.old) && { old: true }),
+      ...(early && { early }),
       works,
       lane: laneOf(size, {
         must,
@@ -376,7 +402,7 @@ async function colliding(
 /**
  * The work here as tasks (ADR-133): each branch name with changes in the workspace's repos, or several linked by hand, is one, with
  * its parts and their PRs, its card, what it costs to review, what's left for its agent, what merges before it and what it collides
- * with, in the order they're best merged. A branch no longer anyone's turn, as the inbox has it, is none, unless a PR of it is open;
+ * with, in the order they're best merged; one with no open PR last, clashing with none and holding none. A branch no longer anyone's turn, as the inbox has it, is none, unless a PR of it is open;
  * one whose PRs all merged is listed apart, to clean up.
  */
 export async function tasksOf(io: Io, from: From): Promise<Tasks> {
@@ -398,7 +424,8 @@ export async function tasksOf(io: Io, from: From): Promise<Tasks> {
   const found = read.flatMap((x) => (x && "task" in x ? [x] : []));
 
   // What each is built on, as its PRs or its branches say, and what its card names
-  const ids = new Set(found.map((x) => x.task.id));
+  const up = found.filter((x) => !x.task.early);
+  const ids = new Set(up.map((x) => x.task.id));
   for (const { task } of found) {
     const names = new Set(task.branches.map((b) => b.name));
     const under = [...here.at.values()].flatMap(({ prs }) =>
@@ -412,8 +439,8 @@ export async function tasksOf(io: Io, from: From): Promise<Tasks> {
     ].filter((id) => id !== task.id && ids.has(id));
   }
 
-  const pairs = found.flatMap((a, i) =>
-    found.slice(i + 1).map((b) => [a, b] as const)
+  const pairs = up.flatMap((a, i) =>
+    up.slice(i + 1).map((b) => [a, b] as const)
   );
   await each(pairs, 6, async ([a, b]) => {
     if (a.task.after.includes(b.task.id) || b.task.after.includes(a.task.id)) {
@@ -434,6 +461,10 @@ export async function tasksOf(io: Io, from: From): Promise<Tasks> {
       }
     }
   });
+  // The pairs end in any order: an answer that says the same as before is the same
+  for (const { task } of up) {
+    task.clashes.sort((a, b) => (a.with < b.with ? -1 : 1));
+  }
   return {
     tasks: ordered(found.map((x) => x.task)),
     merged: read.flatMap((x) => (x && "merged" in x ? [x.merged] : [])),

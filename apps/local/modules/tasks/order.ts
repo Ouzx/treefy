@@ -3,15 +3,16 @@ import type { FileChange } from "@treefy/core";
 import { LANES } from "../../app/shared/queue";
 import type { Task } from "../../app/types";
 
-type Placed = Pick<Task, "id" | "lane" | "size" | "after">;
+type Placed = Pick<Task, "id" | "lane" | "size" | "after" | "early">;
 
 /**
  * The order tasks are best merged in: each after the ones it waits on, and of those free to go, the simplest first, by lane, then by
- * the code to read. Tasks that wait on each other come as if they didn't.
+ * the code to read; one with no PR yet last. Tasks that wait on each other come as if they didn't.
  */
 export function ordered<T extends Placed>(tasks: readonly T[]): T[] {
   const left = [...tasks].sort(
     (a, b) =>
+      Number(!!a.early) - Number(!!b.early) ||
       LANES.indexOf(a.lane) - LANES.indexOf(b.lane) ||
       a.size.code - b.size.code ||
       (a.id < b.id ? -1 : 1)

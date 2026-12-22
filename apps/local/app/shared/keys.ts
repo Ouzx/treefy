@@ -95,6 +95,8 @@ export const KEYS = {
   split: ["V"],
   space: ["Shift+V"],
   commits: ["C"],
+  // The queue's: one prompt for all that isn't ready
+  copyPrompt: ["C"],
   approve: ["R"],
   changes: ["Shift+R"],
   stackUp: ["PageUp"],
@@ -387,6 +389,10 @@ export const HELP: [
       [
         "Answer its next question; ask its agent for what's left, when it isn't ready",
         ["act"],
+      ],
+      [
+        "Copy one prompt for all that isn't ready: each task, what's left of it, and what to run",
+        ["copyPrompt"],
       ],
       ["Approve it, or take it back", ["approve"]],
       [

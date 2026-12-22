@@ -21,7 +21,7 @@ const CARD = t(
 
 /**
  * A workspace of two repos: wt/send in both, wt/form in app touching the same line and giving a migration the same number, wt/stack
- * in app on wt/send, wt/form-web in web, and wt/done, merged.
+ * in app on wt/send, wt/form-web in web, with no PR, and wt/done, merged.
  */
 function workspace() {
   const app = repo({
@@ -77,6 +77,12 @@ const prs = (ws: string): Record<string, object[]> => ({
     },
     {
       ...PR,
+      number: 9,
+      title: "✨ feat(app)!: the form's `batch` field",
+      headRefName: "wt/form",
+    },
+    {
+      ...PR,
       number: 6,
       title: "Done",
       headRefName: "wt/done",
@@ -122,6 +128,7 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     expect(send.card).toBeUndefined();
     // With no card and no PR its branch names it: its newest commit says what was done last, not what it is
     expect(by(x, "wt/form-web").title).toBe("wt/form-web");
+    expect(by(x, "wt/form").title).toBe("The form's `batch` field");
     expect(
       send.parts.map((p) => [p.repo, p.name, p.branch, p.pr?.number])
     ).toEqual([
@@ -268,6 +275,64 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     ]);
     expect(by(x, "wt/form").clashes.map((c) => [c.with, c.numbers])).toEqual([
       ["wt/send", ["app/db/migrations/0002_form.sql"]],
+    ]);
+  });
+
+  test("a task with no open PR, where GitHub has the others', isn't up for review: last, clashing with none and holding none", async () => {
+    const ws = workspace();
+    // The branch the others' PRs merge into, with commits of its own, and one that gives a migration their number
+    branch(`${ws}/app`, "wt/all", {
+      "src/job.ts": JOB.replace("batch.length", "batch.length * 2"),
+      "db/migrations/0002_all.sql": "all\n",
+    });
+    const all = prs(ws);
+    all[`${ws}/app`] = all[`${ws}/app`]!.map((p) =>
+      "number" in p && p.number === 7 ? { ...p, baseRefName: "wt/all" } : p
+    );
+    const { json } = await start(ws, { gh: from(all) });
+    const x: Tasks = await json("/api/tasks");
+    expect(x.tasks.map((t) => [t.id, t.early])).toEqual([
+      ["wt/form", undefined],
+      ["wt/send", undefined],
+      ["wt/stack", undefined],
+      ["wt/form-web", true],
+      ["wt/all", true],
+    ]);
+    expect(by(x, "wt/all").clashes).toEqual([]);
+    expect(by(x, "wt/send").after).toEqual([]);
+    expect(by(x, "wt/send").clashes.map((c) => c.with)).toEqual(["wt/form"]);
+    // Where no GitHub can say, a branch is all there is to go by
+    const off = await start(ws, {
+      gh: async () => {
+        throw new Error("no gh here");
+      },
+    });
+    const y: Tasks = await off.json("/api/tasks?again=1");
+    expect(y.tasks.filter((t) => t.early)).toEqual([]);
+  });
+
+  test("a task's clashes come in one order, by name, so an answer that says the same is the same", async () => {
+    const ws = workspace();
+    branch(`${ws}/app`, "wt/early", {
+      "src/job.ts": JOB.replace("batch.length", "batch.length + 11"),
+    });
+    branch(`${ws}/web`, "wt/zed", { "src/zed.ts": FORM });
+    const all = prs(ws);
+    all[`${ws}/app`]!.push({ ...PR, number: 21, headRefName: "wt/early" });
+    const { json, send } = await start(ws, { gh: from(all) });
+    // One task under the later name, read in the earlier one's place
+    await send(
+      "POST",
+      "/api/tasks",
+      JSON.stringify({ branch: "wt/early", with: "wt/zed" }),
+      JSONLY
+    );
+    // Asked again, git's answers are kept, and only the order they're listed in is left to say which comes first
+    await json("/api/tasks?again=1");
+    const x: Tasks = await json("/api/tasks?again=1");
+    expect(by(x, "wt/send").clashes.map((c) => c.with)).toEqual([
+      "wt/form",
+      "wt/zed",
     ]);
   });
 

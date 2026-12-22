@@ -9,34 +9,32 @@ import {
   Branch,
   Check,
   ChevronRight,
+  CopyIcon,
   Inbox,
-  Message,
   More,
 } from "../../shared/icons";
 import { controlOf, inField, keyName, which } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { covered } from "../../shared/Modal";
-import { asked } from "../../shared/prs";
 import {
-  askReady,
   asksOf,
   held,
   holdsOf,
   LANE,
   nextOf,
+  promptFor,
   queueOf,
   saidOf,
 } from "../../shared/queue";
 import { flash, reveal } from "../../shared/scroll";
 import { readTasks, useTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
-import { plural } from "../../shared/util";
+import { copy, plural } from "../../shared/util";
 import {
   fill,
   go,
   here,
   name,
-  notes,
   route,
   src,
   toast,
@@ -46,7 +44,7 @@ import type { Merged, Task } from "../../types";
 import { askCleanup, Broom } from "../prs/actions";
 import { judgeTask, verdicts } from "../review/Verdict";
 import { Judge } from "./Judge";
-import { askLeft, TaskCard } from "./TaskCard";
+import { askedLeft, askLeft, TaskCard } from "./TaskCard";
 
 const said = (entry: string) => verdicts.value[entry];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -230,13 +228,15 @@ export function Queue() {
     tasks.find((t) => t.branches.some((b) => b.entry === at)) ??
     now.yours[0] ??
     now.agent[0] ??
-    now.approved[0];
+    now.approved[0] ??
+    now.early[0];
   const entry = picked?.branches[0]?.entry;
   useEffect(() => {
     if (entry && !picked!.branches.some((b) => b.entry === at)) {
       fill({ entry });
     }
   }, [entry, at]);
+  const unready = now.agent.filter(held);
   const list = useSlide<HTMLDivElement>(
     `${entry}${now.yours.length}`,
     ".qu-row.on"
@@ -277,12 +277,8 @@ export function Queue() {
     const ask = main.current?.querySelector<HTMLElement>("[data-asks]");
     if (ask) {
       ask.click();
-    } else if (
-      picked &&
-      held(picked) &&
-      !asked(notes.value, entry!, askReady([picked]))
-    ) {
-      void askLeft([picked]);
+    } else if (picked?.left.length && !askedLeft(picked)) {
+      void askLeft(picked);
     } else {
       toast(
         `Nothing to answer here: ${keyName("approve")} approves it, ${keyName("in")} opens its code`,
@@ -305,6 +301,7 @@ export function Queue() {
         "in",
         "approve",
         "changes",
+        "copyPrompt",
         ...(control ? [] : (["act", "open"] as const)),
       ]);
       if (!k) {
@@ -315,6 +312,8 @@ export function Queue() {
         open(picked);
       } else if (k === "act") {
         act();
+      } else if (k === "copyPrompt") {
+        void copyPrompt(unready);
       } else if (k === "approve") {
         judge("approved");
       } else if (k === "changes") {
@@ -379,7 +378,6 @@ export function Queue() {
         waits={waits?.(t)}
       />
     ));
-  const unready = now.agent.filter(held);
   const n = now.yours.length;
   const waits = !!picked && held(picked);
   const enough = picked?.lane === "quick" && !waits;
@@ -412,11 +410,7 @@ export function Queue() {
           title="Not ready yet"
           n={drawn.agent.length}
           opens={!n}
-          action={
-            unready.length > 0 && (
-              <AskAll key={unready.map((t) => t.id).join(",")} of={unready} />
-            )
-          }
+          action={unready.length > 0 && <CopyPrompt of={unready} />}
         >
           {rows(drawn.agent, (t) =>
             saidOf(t, said) === "changes"
@@ -433,13 +427,21 @@ export function Queue() {
             drawn.approved,
             (t) =>
               [
-                ...holdsOf(t, tasks).map((h) =>
-                  h.kind === "after"
-                    ? `after ${h.task.title}`
-                    : `collides with ${h.task.title}`
-                ),
+                ...holds(t, tasks),
                 ...t.left.flatMap((l) => (l.card ? [] : l.text)),
               ].join(" · ") || "ready to merge"
+          )}
+        </Fold>
+        <Fold
+          title="No PR yet"
+          n={drawn.early.length}
+          about="not up for review"
+          opens={!n && !now.agent.length}
+        >
+          {rows(drawn.early, (t) =>
+            saidOf(t, said) === "changes"
+              ? "you sent it back"
+              : t.parts.map((p) => p.name).join(" · ")
           )}
         </Fold>
         <Fold
@@ -473,9 +475,13 @@ export function Queue() {
               <div class="qu-meta">
                 <span
                   class="qu-lane"
-                  data-lane={waits ? undefined : picked.lane}
+                  data-lane={waits || picked.early ? undefined : picked.lane}
                 >
-                  {waits ? "Your agent's turn" : LANE[picked.lane].label}
+                  {picked.early
+                    ? "No PR yet"
+                    : waits
+                      ? "Your agent's turn"
+                      : LANE[picked.lane].label}
                 </span>
                 {enough && <span>{LANE.quick.about}</span>}
                 <Asks t={picked} />
@@ -521,24 +527,51 @@ const LaneOf = ({
   </section>
 );
 
-/** One note for every task that isn't ready: what's left of each, asked of your agent at once. */
-function AskAll({ of }: { of: readonly Task[] }) {
-  const done = asked(
-    notes.value,
-    of.length === 1 ? of[0]!.branches[0]!.entry : "",
-    askReady(of)
+/** One prompt for all that isn't ready, copied for your agent; whether it was. */
+async function copyPrompt(of: readonly Task[]) {
+  const done = of.length > 0 && (await copy(promptFor(of)));
+  toast(
+    done
+      ? `Copied, for ${plural(of.length, "task")}: paste it to your agent`
+      : of.length
+        ? "The browser didn't let it copy: press the button"
+        : "Everything up for review is ready",
+    done ? undefined : "edge"
   );
+  return done;
+}
+function CopyPrompt({ of }: { of: readonly Task[] }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    const t = done ? setTimeout(() => setDone(false), 2000) : undefined;
+    return () => clearTimeout(t);
+  }, [done]);
   return (
     <button
       type="button"
       class="btn small"
-      disabled={done}
       {...tip(
-        `One note in the session: what's left of ${of.length === 1 ? "it" : plural(of.length, "task")}`
+        `One prompt for your agent: ${of.length === 1 ? "the task" : `each of the ${of.length} tasks`}, what's left of it, and what to run`,
+        "copyPrompt"
       )}
-      onClick={(e) => (e.preventDefault(), void askLeft(of))}
+      onClick={(e) => (e.preventDefault(), void copyPrompt(of).then(setDone))}
     >
-      <Message size={14} /> {done ? "Asked" : "Ask your agent"}
+      {done ? <Check size={14} /> : <CopyIcon size={14} />}{" "}
+      {done ? "Copied" : "Copy the prompt"}
     </button>
   );
+}
+
+/** What holds a task's merge, a few words each; what it collides with only in code. */
+function holds(t: Task, all: readonly Task[]) {
+  const { after, code } = holdsOf(t, all);
+  const met = [...new Set(code.flatMap((c) => c.tasks))];
+  return [
+    ...after.map((x) => `after ${x.title}`),
+    ...(met.length
+      ? [
+          `collides with ${met.length === 1 ? met[0]!.title : `${met.length} tasks`}`,
+        ]
+      : []),
+  ];
 }

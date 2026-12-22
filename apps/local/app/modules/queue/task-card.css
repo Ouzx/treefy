@@ -229,7 +229,7 @@ a.tc-part:hover > svg:last-child {
   display: flex;
   gap: 8px;
 }
-.tc-order svg {
+.tc-order li > svg {
   flex: none;
   margin-top: 3px;
   color: var(--amber);
@@ -240,6 +240,30 @@ a.tc-part:hover > svg:last-child {
 .tc-order .tc-how,
 .tc-side li > .tc-how {
   display: block;
+}
+/* A file many tasks change, said once: the tasks folded under it, and docs under a line of their own */
+.tc-side summary {
+  cursor: pointer;
+  list-style: none;
+}
+.tc-side summary::-webkit-details-marker {
+  display: none;
+}
+.tc-side summary .tc-chev {
+  display: inline-block;
+  vertical-align: -1px;
+}
+.tc-order ul {
+  display: grid;
+  gap: 4px;
+  padding: 6px 0 2px;
+}
+.tc-docs {
+  margin-top: 8px;
+  color: var(--fg-2);
+}
+.tc-docs > .tc-order {
+  padding-top: 8px;
 }
 .tc-copy {
   display: flex;

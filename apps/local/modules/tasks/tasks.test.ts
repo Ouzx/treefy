@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { numbered, ordered } from "./order";
+import { plain } from "./tasks";
 
 describe("the order tasks are best merged in", () => {
   const task = (id: string, code: number, more: object = {}) => ({
@@ -33,6 +34,14 @@ describe("the order tasks are best merged in", () => {
     ).toEqual(["b", "base", "a"]);
   });
 
+  test("one with no PR yet comes last", () => {
+    expect(
+      ordered([task("early", 1, { early: true }), task("b", 900)]).map(
+        (t) => t.id
+      )
+    ).toEqual(["b", "early"]);
+  });
+
   test("two that wait on each other still come, the simpler first", () => {
     expect(
       ordered([
@@ -41,6 +50,23 @@ describe("the order tasks are best merged in", () => {
       ]).map((t) => t.id)
     ).toEqual(["b", "a"]);
   });
+});
+
+test("a PR's title read as a sentence: no type or scope, no emoji before it, its first letter up", () => {
+  for (const [title, words] of [
+    ["feat(web): the menu slides", "The menu slides"],
+    ["fix!: a crash", "A crash"],
+    ["✨ feat(web,api)!: new menu", "New menu"],
+    ["feat: 🎉 new menu", "New menu"],
+    ["🧑‍💻 ⚡️ faster", "Faster"],
+    ["harbor-api(db): a table", "A table"],
+    ["`send` skips an empty batch", "`send` skips an empty batch"],
+    ["Note: 3 files moved", "Note: 3 files moved"],
+    ["2 menus: one is new", "2 menus: one is new"],
+    ["feat:", "Feat:"],
+  ] as const) {
+    expect(plain(title)).toBe(words);
+  }
 });
 
 describe("migrations two tasks give one number", () => {

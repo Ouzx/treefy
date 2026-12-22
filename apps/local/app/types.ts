@@ -247,7 +247,10 @@ export interface Task extends Merged {
   left: Left[];
   /** The tasks here to merge before it: one it's stacked on, or its card names. */
   after: string[];
+  /** By the other task's name. */
   clashes: TaskClash[];
+  /** With no open PR, on GitHub: not up for review yet, so it holds and clashes with none. */
+  early?: true;
 }
 
 /** The work here as tasks, in the order they're best merged; and the ones already in, whose branches are still here. */

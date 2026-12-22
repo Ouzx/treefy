@@ -1,7 +1,7 @@
 import { leftLines, plural } from "@treefy/core";
-import type { Lane, Verdict } from "@treefy/core";
+import type { Lane, Left, Verdict } from "@treefy/core";
 
-import type { Task } from "../types";
+import type { Task, TaskPart } from "../types";
 
 // The queue's own reading of the tasks (modules/tasks/tasks.ts reads them): whose each one is, what it asks of you in a few words,
 // and what it asks of its agent. No store here, as the server's order reads the lanes too
@@ -36,14 +36,16 @@ export function saidOf(t: Task, said: Said): Verdict["kind"] | undefined {
 /** Whether anything but its card is left for a task's agent: a card, or the runs behind it, missing alone holds nothing back. */
 export const held = (t: Task) => t.left.some((l) => !l.card);
 
-/** Whose a task is: approved, once you said so; its agent's, while it's held before you look, or once you sent it back; else yours. */
-export function standOf(t: Task, said: Said): "yours" | "agent" | "approved" {
+/** Whose a task is: approved, once you said so; no one's yet with no PR; its agent's, while it's held before you look, or once you sent it back; else yours. */
+export function standOf(
+  t: Task,
+  said: Said
+): "yours" | "agent" | "approved" | "early" {
   const now = saidOf(t, said);
-  return now === "approved"
-    ? now
-    : held(t) || now === "changes"
-      ? "agent"
-      : "yours";
+  if (now === "approved") {
+    return now;
+  }
+  return t.early ? "early" : held(t) || now === "changes" ? "agent" : "yours";
 }
 
 /** The task that takes a judged one's place: the one after it in your list, else the one before. */
@@ -52,7 +54,7 @@ export const nextOf = (yours: readonly Task[], t: Task) => {
   return i === -1 ? undefined : (yours[i + 1] ?? yours[i - 1]);
 };
 
-/** The tasks as the queue lists them, each list in the order they're best merged: yours, whole and by lane; the agent's; the approved. */
+/** The tasks as the queue lists them, each list in the order they're best merged: yours, whole and by lane; the agent's; the approved; and those with no PR yet. */
 export function queueOf(tasks: readonly Task[], said: Said) {
   const by = Map.groupBy(tasks, (t) => standOf(t, said));
   const yours = by.get("yours") ?? [];
@@ -65,6 +67,7 @@ export function queueOf(tasks: readonly Task[], said: Said) {
     yours: lanes.flatMap(([, of]) => of),
     agent: by.get("agent") ?? [],
     approved: by.get("approved") ?? [],
+    early: by.get("early") ?? [],
   };
 }
 
@@ -112,31 +115,94 @@ export function asksOf(
   ];
 }
 
-/** What holds a task's merge: each task here to merge before it, then each it collides with, and where. */
-export const holdsOf = (t: Task, all: readonly Task[]) => {
-  const of = (id: string) => all.filter((x) => x.id === id);
-  return [
-    ...t.after.flatMap((id) =>
-      of(id).map((task) => ({ kind: "after" as const, task }))
-    ),
-    ...t.clashes.flatMap(({ with: id, files, numbers }) =>
-      of(id).map((task) => ({ kind: "clash" as const, task, files, numbers }))
-    ),
-  ];
-};
+/** What a task collides over: files git can't merge, or migrations whose number another takes too, and every task it meets there. */
+export interface Clash {
+  files: string[];
+  number: boolean;
+  tasks: Task[];
+}
 
-/** The note that asks an agent to finish what's left: one task's in full, with how to settle each; several in one note, each by its branch. */
-export const askReady = (tasks: readonly Task[]) =>
-  tasks.length === 1
-    ? [
-        "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
-        "",
-        ...leftLines(tasks[0]!.left),
-      ].join("\n")
-    : [
-        `${tasks.length} tasks aren't ready for my review yet. For each, run treefy ready <branch> and settle what it lists:`,
-        "",
-        ...tasks.map(
-          (t) => `- ${t.id}: ${t.left.map((l) => l.text).join("; ")}`
-        ),
-      ].join("\n");
+const DOC = /\.mdx?$/i;
+/**
+ * What holds a task's merge: each task here to merge before it, then what it collides over, in code or a migration's number, and in
+ * docs. Files with the same tasks are one, so a file every task changes is said once, not once a task.
+ */
+export function holdsOf(t: Task, all: readonly Task[]) {
+  const by = new Map(all.map((x) => [x.id, x]));
+  const met = new Map<string, Clash>();
+  for (const { with: id, files, numbers } of t.clashes) {
+    const task = by.get(id);
+    if (task) {
+      for (const [paths, number] of [
+        [files, false],
+        [numbers, true],
+      ] as const) {
+        for (const p of paths) {
+          const key = `${number} ${p}`;
+          const c = met.get(key) ?? { files: [p], number, tasks: [] };
+          c.tasks.push(task);
+          met.set(key, c);
+        }
+      }
+    }
+  }
+  const [docs, code] = [true, false].map((doc) => {
+    const same = Map.groupBy(
+      [...met.values()].filter((c) => DOC.test(c.files[0]!) === doc),
+      (c) => [c.number, ...c.tasks.map((x) => x.id)].join("\n")
+    );
+    return [...same.values()].map((cs): Clash => ({
+      ...cs[0]!,
+      files: cs.flatMap((c) => c.files),
+    }));
+  });
+  return {
+    after: t.after.flatMap((id) => by.get(id) ?? []),
+    code: code!,
+    docs: docs!,
+  };
+}
+
+/** The note that asks an agent to finish what's left of a task, with how to settle each. */
+export const askReady = (t: Task) =>
+  [
+    "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
+    "",
+    ...leftLines(t.left),
+  ].join("\n");
+
+/** Where a part's branch is worked on: its worktree, from the workspace's folder when it's inside a repo's, or none. */
+const placeOf = ({ repo, name, worktree }: TaskPart) =>
+  worktree
+    ? `${name}, in ${repo && !/^(\/|[a-z]:)/i.test(worktree) ? `${repo}/` : ""}${worktree}`
+    : `${name}, with no worktree`;
+
+/** What's left, in a line: with what it's about when that's short; `treefy next` says it all. */
+const leftLine = ({ text, items }: Left) =>
+  items && items.length <= 3 ? `${text}: ${items.join(", ")}` : text;
+
+/** One prompt for an agent to make every one of these tasks ready: each by its branch and where it's worked on, what's left, and what to run. */
+export const promptFor = (tasks: readonly Task[]) =>
+  [
+    `${
+      tasks.length === 1
+        ? "This task isn't ready for my review yet. In its worktree,"
+        : `These ${tasks.length} tasks aren't ready for my review yet. Take them one at a time, each in its worktree:`
+    } run treefy next <branch>, do what it says, and go on until treefy ready <branch> lists nothing.`,
+    "",
+    ...tasks.flatMap((t, i) => [
+      `${i + 1}. ${t.title}`,
+      ...t.branches.map((b) =>
+        [
+          `   Branch ${b.name}`,
+          t.parts
+            .filter((p) => p.branch === b.name)
+            .map(placeOf)
+            .join("; "),
+        ]
+          .filter(Boolean)
+          .join(": ")
+      ),
+      ...t.left.map((l) => `   - ${leftLine(l)}`),
+    ]),
+  ].join("\n");

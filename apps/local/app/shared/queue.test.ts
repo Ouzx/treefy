@@ -2,7 +2,15 @@ import type { Verdict } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Task } from "../types";
-import { askReady, asksOf, holdsOf, nextOf, queueOf, standOf } from "./queue";
+import {
+  askReady,
+  asksOf,
+  holdsOf,
+  nextOf,
+  promptFor,
+  queueOf,
+  standOf,
+} from "./queue";
 
 const task = (id: string, more: Partial<Task> = {}): Task => ({
   id,
@@ -56,6 +64,9 @@ describe("whose a task is: yours once nothing is left for its agent, till you ju
     expect(standOf(task("a"), at("changes", "a-1"))).toBe("agent");
     expect(standOf(task("a"), at("approved", "a-0"))).toBe("yours");
     expect(standOf(task("a"), at("changes", "a-0"))).toBe("yours");
+    const early = task("a", { early: true });
+    expect(standOf(early, at("changes", "a-1"))).toBe("early");
+    expect(standOf(early, at("approved", "a-1"))).toBe("approved");
   });
 
   test("a task of two branches is approved once both are", () => {
@@ -90,6 +101,8 @@ test("the queue: yours by lane, from what costs least, each lane in the order th
     task("b", { lane: "quick", after: ["d"] }),
     task("c", { left: [{ text: "No tour" }] }),
     task("e", { lane: "look" }),
+    task("f", { early: true }),
+    task("g", { early: true, left: [{ text: "No tour" }] }),
   ];
   const q = queueOf(all, said({ "branch:e": ["approved", "e-1"] }));
   expect(q.lanes.map(([l, ts]) => [l, ts.map((t) => t.id)])).toEqual([
@@ -99,6 +112,8 @@ test("the queue: yours by lane, from what costs least, each lane in the order th
   expect(q.yours.map((t) => t.id)).toEqual(["a", "b", "d"]);
   expect(q.agent.map((t) => t.id)).toEqual(["c"]);
   expect(q.approved.map((t) => t.id)).toEqual(["e"]);
+  // With no PR yet, no one's turn, whatever is left of it
+  expect(q.early.map((t) => t.id)).toEqual(["f", "g"]);
 });
 
 describe("what a task asks of you, in a few words", () => {
@@ -147,20 +162,38 @@ describe("what a task asks of you, in a few words", () => {
   });
 });
 
-test("what holds its merge: the tasks before it, by their titles, and the ones it collides with", () => {
+test("what holds its merge: the tasks before it, and what it collides over, each file said once with every task it meets there; docs apart", () => {
+  const clash = (id: string, files: string[], numbers: string[] = []) => ({
+    with: id,
+    files,
+    numbers,
+  });
   const all = [
     task("a"),
     task("b", {
       after: ["a"],
-      clashes: [{ with: "c", files: ["src/x.ts"], numbers: [] }],
+      clashes: [
+        clash("c", ["docs/log.md", "src/routes.ts", "src/x.ts"]),
+        clash("d", ["docs/log.md", "src/routes.ts"]),
+        clash("e", ["docs/log.md"], ["db/migrations/0007_b.sql"]),
+        clash("gone", ["src/y.ts"]),
+      ],
     }),
     task("c"),
+    task("d"),
+    task("e"),
   ];
-  expect(holdsOf(all[1]!, all)).toEqual([
-    { kind: "after", task: all[0] },
-    { kind: "clash", task: all[2], files: ["src/x.ts"], numbers: [] },
-  ]);
-  expect(holdsOf(all[0]!, all)).toEqual([]);
+  const [a, b, c, d, e] = all;
+  expect(holdsOf(b!, all)).toEqual({
+    after: [a],
+    code: [
+      { files: ["src/routes.ts"], number: false, tasks: [c, d] },
+      { files: ["src/x.ts"], number: false, tasks: [c] },
+      { files: ["db/migrations/0007_b.sql"], number: true, tasks: [e] },
+    ],
+    docs: [{ files: ["docs/log.md"], number: false, tasks: [c, d, e] }],
+  });
+  expect(holdsOf(a!, all)).toEqual({ after: [], code: [], docs: [] });
 });
 
 describe("the note that asks an agent to finish what's left", () => {
@@ -170,7 +203,7 @@ describe("the note that asks an agent to finish what's left", () => {
   ];
 
   test("one task's: each thing left with how to settle it", () => {
-    expect(askReady([task("a", { left })])).toBe(
+    expect(askReady(task("a", { left }))).toBe(
       [
         "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
         "",
@@ -181,16 +214,41 @@ describe("the note that asks an agent to finish what's left", () => {
     );
   });
 
-  test("several, one note for all: each by its branch, with what's left; how, treefy ready says", () => {
+  test("the prompt for all that isn't ready: each by its branch and worktrees, what's left in a line each, and the commands to run", () => {
+    const part = (branch: string, repo: string, worktree?: string) =>
+      ({
+        repo,
+        name: repo,
+        branch,
+        entry: `branch:${branch}`,
+        worktree,
+      }) as never;
     expect(
-      askReady([task("a", { left }), task("b", { left: [left[0]!] })])
+      promptFor([
+        task("a", {
+          left,
+          parts: [
+            part("a", "app", "/ws/worktrees/a"),
+            part("a", "web", "worktrees/a"),
+          ],
+        }),
+        task("b", { left: [left[0]!], parts: [part("b", "app")] }),
+      ])
     ).toBe(
       [
-        "2 tasks aren't ready for my review yet. For each, run treefy ready <branch> and settle what it lists:",
+        "These 2 tasks aren't ready for my review yet. Take them one at a time, each in its worktree: run treefy next <branch>, do what it says, and go on until treefy ready <branch> lists nothing.",
         "",
-        "- a: No tour; app #7: its checks fail",
-        "- b: No tour",
+        "1. The a task",
+        "   Branch a: app, in /ws/worktrees/a; web, in web/worktrees/a",
+        "   - No tour",
+        "   - app #7: its checks fail: test",
+        "2. The b task",
+        "   Branch b: app, with no worktree",
+        "   - No tour",
       ].join("\n")
+    );
+    expect(promptFor([task("a", { left })])).toMatch(
+      /^This task isn't ready for my review yet\. In its worktree, run/
     );
   });
 });

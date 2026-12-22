@@ -18,6 +18,7 @@ import {
 import { hit } from "../../shared/keys";
 import { asked } from "../../shared/prs";
 import { askReady, held, holdsOf } from "../../shared/queue";
+import type { Clash } from "../../shared/queue";
 import { tasksHere } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { ago, copy, plural } from "../../shared/util";
@@ -235,24 +236,22 @@ function Question({
   );
 }
 
-/** Asks your agent to finish what's left of these tasks, as one note; the asks it holds already aren't sent again. */
-export async function askLeft(tasks: readonly Task[]) {
-  await askAgent(
-    askReady(tasks),
-    {},
-    "must-fix",
-    tasks.length === 1 ? tasks[0]!.branches[0]!.entry : ""
-  );
+/** Asks your agent to finish what's left of a task, in a note; nothing when it holds that ask already. */
+export async function askLeft(t: Task) {
+  await askAgent(askReady(t), {}, "must-fix", t.branches[0]!.entry);
   toast(
-    tasks.length === 1
+    held(t)
       ? "Asked: it comes back to you once nothing is left"
-      : `Asked for ${tasks.length} tasks: each comes back to you once nothing is left`
+      : "Asked your agent"
   );
 }
+/** Whether your agent is asked for what's left of a task already. */
+export const askedLeft = (t: Task) =>
+  asked(notes.value, t.branches[0]!.entry, askReady(t));
 
 /** What's left for its agent, and one press that asks for it. */
 function LeftList({ t }: { t: Task }) {
-  const done = asked(notes.value, t.branches[0]!.entry, askReady([t]));
+  const done = askedLeft(t);
   return (
     <section class="tc-s tc-left">
       <h3>Not ready yet</h3>
@@ -281,7 +280,7 @@ function LeftList({ t }: { t: Task }) {
         class="btn small primary"
         disabled={done}
         {...tip("A note in the session: settle each of these", "act")}
-        onClick={() => void askLeft([t])}
+        onClick={() => void askLeft(t)}
       >
         <Message size={14} />
         {done ? "Asked your agent" : "Ask your agent"}
@@ -290,27 +289,22 @@ function LeftList({ t }: { t: Task }) {
   );
 }
 
-/** That its agent wrote no card, said quietly: its PR's words stand in, and it's yours all the same. One press asks for the card, while nothing else is left. */
-function NoCard({ t }: { t: Task }) {
-  const done = asked(notes.value, t.branches[0]!.entry, askReady([t]));
+/** The card, or the runs behind it, asked of its agent in a press, said quietly: with nothing else left, the task is yours all the same. */
+function AskCard({ t, what }: { t: Task; what: string }) {
+  const done = askedLeft(t);
   return (
-    <p class="faint">
-      {t.lead ? "From its PR, no card yet." : "No card yet."}
-      {!held(t) && (
-        <>
-          {" "}
-          <button
-            type="button"
-            class="linkish"
-            disabled={done}
-            {...tip("A note in the session: write its card")}
-            onClick={() => void askLeft([t])}
-          >
-            {done ? "Asked for one" : "Ask for one"}
-          </button>
-        </>
-      )}
-    </p>
+    !held(t) &&
+    t.left.length > 0 && (
+      <button
+        type="button"
+        class="linkish"
+        disabled={done}
+        {...tip(`A note in the session: ${t.left[0]!.how}`, "act")}
+        onClick={() => void askLeft(t)}
+      >
+        {done ? "Asked your agent" : what}
+      </button>
+    )
   );
 }
 
@@ -359,53 +353,95 @@ function Part({ p }: { p: TaskPart }) {
   );
 }
 
-/** What merges before it and what it collides with, each one press from its own card; else any order. */
+const Titled = ({ t }: { t: Task }) => (
+  <button
+    type="button"
+    class="linkish"
+    onClick={() => fill({ entry: t.branches[0]!.entry })}
+  >
+    {t.title}
+  </button>
+);
+
+/** What a task collides over, said once: with the task it meets there, or, folded, with each of them. */
+function Meets({ files, number, tasks }: Clash) {
+  const over =
+    files.length === 1
+      ? files[0]!.split("/").at(-1)!
+      : plural(files.length, number ? "migration" : "file");
+  const how = (
+    <span class="tc-how" title={files.join("\n")}>
+      {number ? "the same number on" : "the same lines in"} {over}
+    </span>
+  );
+  return tasks.length === 1 ? (
+    <span>
+      Collides with <Titled t={tasks[0]!} />
+      {how}
+    </span>
+  ) : (
+    <details>
+      <summary>
+        Collides with {tasks.length} tasks{" "}
+        <ChevronRight size={12} class="tc-chev" />
+        {how}
+      </summary>
+      <ul>
+        {tasks.map((x) => (
+          <li key={x.id}>
+            <Titled t={x} />
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** What merges before it and what it collides with, each one press from its own card, a clash in docs folded last; else any order. */
 function Order({ t }: { t: Task }) {
-  const holds = holdsOf(t, tasksHere()?.tasks ?? []);
+  const { after, code, docs } = holdsOf(t, tasksHere()?.tasks ?? []);
   const why = (id: string) => t.card?.order.find((o) => o.after === id)?.why;
+  const keyOf = (c: Clash) => `${c.number}${c.files[0]}`;
   return (
     <section class="tc-s">
       <h3>Merge order</h3>
-      {holds.length ? (
+      {after.length || code.length ? (
         <ul class="tc-order">
-          {holds.map((h) => (
-            <li key={`${h.kind}${h.task.id}`} class={h.kind}>
-              {h.kind === "clash" && <Alert size={13} />}
+          {after.map((x) => (
+            <li key={x.id}>
               <span>
-                {h.kind === "after" ? "After " : "Collides with "}
-                <button
-                  type="button"
-                  class="linkish"
-                  onClick={() => fill({ entry: h.task.branches[0]!.entry })}
-                >
-                  {h.task.title}
-                </button>
-                {h.kind === "after"
-                  ? why(h.task.id) && `: ${why(h.task.id)}`
-                  : null}
-                {h.kind === "clash" && (
-                  <span
-                    class="tc-how"
-                    title={[...h.files, ...h.numbers].join("\n")}
-                  >
-                    {[
-                      ...(h.files.length
-                        ? [
-                            `the same lines in ${plural(h.files.length, "file")}`,
-                          ]
-                        : []),
-                      ...(h.numbers.length
-                        ? ["the same number on two migrations"]
-                        : []),
-                    ].join("; ")}
-                  </span>
-                )}
+                After <Titled t={x} />
+                {why(x.id) && `: ${why(x.id)}`}
               </span>
+            </li>
+          ))}
+          {code.map((c) => (
+            <li key={keyOf(c)}>
+              <Alert size={13} />
+              <Meets {...c} />
             </li>
           ))}
         </ul>
       ) : (
         <p class="faint">Any order.</p>
+      )}
+      {docs.length > 0 && (
+        <details class="tc-docs">
+          <summary>
+            {plural(
+              docs.reduce((n, c) => n + c.files.length, 0),
+              "doc"
+            )}{" "}
+            to merge by hand <ChevronRight size={12} class="tc-chev" />
+          </summary>
+          <ul class="tc-order">
+            {docs.map((c) => (
+              <li key={keyOf(c)}>
+                <Meets {...c} />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );
@@ -429,7 +465,12 @@ export function TaskCard({ t }: { t: Task }) {
               <Ticks text={card?.does ?? t.lead!} />
             </p>
           )}
-          {!card && <NoCard t={t} />}
+          {!card && (
+            <p class="faint">
+              {t.lead ? "From its PR, no card yet." : "No card yet."}{" "}
+              <AskCard t={t} what="Ask for one" />
+            </p>
+          )}
           {t.old && (
             <p class="faint">
               The card was written before the last commit: it may have moved on.
@@ -444,6 +485,9 @@ export function TaskCard({ t }: { t: Task }) {
                 <Line key={w.text} w={w} />
               ))}
             </div>
+            <p class="faint">
+              <AskCard t={t} what="Ask for its runs" />
+            </p>
           </section>
         )}
         {card && (
