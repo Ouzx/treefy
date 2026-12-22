@@ -97,7 +97,9 @@
   transform-origin: right center;
   animation: pop-in var(--duration-fast) var(--ease-spring);
 }
+/* Words with keys among them: lines, never a row of pieces */
 .tour-offer[role="status"] {
+  display: block;
   border-radius: var(--radius-l);
   padding: 8px 16px;
   color: var(--fg-2);

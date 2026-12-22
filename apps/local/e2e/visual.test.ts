@@ -2813,6 +2813,25 @@ async function quayPrs(page: Page) {
   });
 }
 
+test("the tour declined, the hint of where it is later reads in whole lines, at a big screen's size too", async ({
+  browser,
+}) => {
+  const page = await browser.newPage({
+    viewport: { width: 1920, height: 1080 },
+    screen: { width: 1920, height: 1080 },
+  });
+  await open(page, "#overview", "light", undefined, undefined, true, {
+    toured: false,
+  });
+  await page.locator(".tour-offer button", { hasText: "No" }).click();
+  const hint = page.locator(".tour-offer[role=status]");
+  await expect(hint).toContainText("You can find it later in the box");
+  const { width, height } = (await hint.boundingBox())!;
+  expect(width).toBeGreaterThan(300);
+  expect(height).toBeLessThan(90);
+  await page.close();
+});
+
 test.describe("a workspace's PRs, in the repos inside it", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

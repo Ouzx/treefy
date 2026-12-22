@@ -230,11 +230,14 @@ function notAsks(l: Left): Left[] {
 
 const EMOJI =
   /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u200D|\uFE0F|\s)+/u;
-/** A PR's title as a sentence, so a list of them reads as one: no emoji or `type(scope):` before it, its first letter up. */
+/** A PR's title as a sentence, so a list of them reads as one: no emoji, `type(scope):` or `(scope)` before it, its first letter up. */
 export function plain(title: string) {
   const words = title
     .replace(EMOJI, "")
-    .replace(/^(?:[a-z][\w-]*|\w[\w-]*\([^)]*\))!?:\s+(?=\S)/, "")
+    .replace(
+      /^(?:(?:[a-z][\w-]*|\w[\w-]*\([^)]*\))!?:|\([A-Za-z][\w ,/-]*\):?)\s+(?=\S)/,
+      ""
+    )
     .replace(EMOJI, "");
   return words ? words[0]!.toUpperCase() + words.slice(1) : title;
 }
