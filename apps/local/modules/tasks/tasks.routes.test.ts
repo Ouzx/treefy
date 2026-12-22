@@ -49,7 +49,9 @@ function workspace() {
     "src/job.ts": JOB.replace("batch.length", "batch.length + 1"),
     "db/migrations/0002_form.sql": "form\n",
   });
-  branch(`${ws}/web`, "wt/form-web", { "src/form.ts": FORM });
+  git(`${ws}/web`, "checkout", "-qb", "wt/form-web");
+  commit(`${ws}/web`, { "src/form.ts": FORM }, "fix: lint");
+  git(`${ws}/web`, "checkout", "-q", "main");
   branch(`${ws}/app`, "wt/done", { "src/done.ts": FORM });
   git(`${ws}/app`, "checkout", "-qb", "wt/stack", "wt/send");
   commit(`${ws}/app`, { "src/stack.ts": FORM }, "stacked");
@@ -118,6 +120,8 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       branches: [{ name: "wt/send", entry: "branch:wt/send" }],
     });
     expect(send.card).toBeUndefined();
+    // With no card and no PR its branch names it: its newest commit says what was done last, not what it is
+    expect(by(x, "wt/form-web").title).toBe("wt/form-web");
     expect(
       send.parts.map((p) => [p.repo, p.name, p.branch, p.pr?.number])
     ).toEqual([

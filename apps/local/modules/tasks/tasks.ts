@@ -197,7 +197,7 @@ async function readTask(
     .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
   const base = {
     id,
-    title: prs[0]?.title ?? branches[0]!.entry.subject ?? id,
+    title: prs[0]?.title ?? id,
     ...(date && { date }),
   };
   if (!prs.some(live)) {
@@ -306,7 +306,7 @@ const unread = (
   files: [],
   task: {
     id,
-    title: branches[0]!.entry.subject ?? id,
+    title: id,
     branches: branches.map(({ name, entry }) => ({
       name,
       entry: entry.id,

@@ -16,7 +16,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Its part in each repo → the lines it changes there, its PR, its worktree
 │   ├── Its card, the runs behind it, its tour and pre-review → apps/local/shared/ready.ts#checked ← see [[docs/notes]]
 │   │     a joined branch reads its task's card, and a run on any of its branches counts (apps/local/shared/ready.ts#cardEntry, apps/local/shared/ready.ts#runsOf, apps/local/shared/ready.ts#currentRuns)
-│   │     with no card, its PR's title and the first paragraph of its description (apps/local/modules/prs/prs.ts#leadOf)
+│   │     with no card, its PR's title and the first paragraph of its description; with no PR either, its branch's name (apps/local/modules/prs/prs.ts#leadOf, apps/local/modules/tasks/tasks.ts#readTask)
 │   ├── What's left for its agent → what treefy ready lists: open flags, tour, pre-review, card, runs, notes; and its PRs' failing checks and conflicts → apps/local/modules/tasks/tasks.ts#blocked, apps/local/shared/ready.ts#flagsLeft, packages/core/src/card.ts#Left ← see [[docs/pr]]
 │   │     each in two: what's left, in a few words, which you read; how to settle it, which the agent does (packages/core/src/card.ts#leftLines)
 │   │     but one: a PR whose flows are out of date, as its comments aren't read here
