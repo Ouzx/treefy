@@ -3127,6 +3127,36 @@ test.describe("the queue (ADR-133)", () => {
     await expect.poll(() => titles(page)).toEqual(all);
   });
 
+  test("R held down judges one task, not the next as it comes; in Review+ it doesn't take its verdict back", async ({
+    page,
+  }) => {
+    const { keyboard } = page;
+    await openQuay(page, "#queue");
+    await page.locator(".qu-row").first().waitFor();
+    await keyboard.down("r");
+    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
+    // Down already, so this is the key's repeat
+    await page.waitForTimeout(300);
+    await keyboard.down("r");
+    await page.waitForTimeout(300);
+    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
+    await keyboard.up("r");
+    await kept(page, "Control+z");
+    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
+    await openQuay(page, "#plus?entry=branch%3Awt%2Fquiet-bells");
+    const approve = page.locator(".rp-head .vbtn.ok");
+    await approve.waitFor({ timeout: 10_000 });
+    await keyboard.down("r");
+    await expect(approve).toHaveAttribute("aria-pressed", "true");
+    await page.waitForTimeout(300);
+    await keyboard.down("r");
+    await page.waitForTimeout(300);
+    await expect(approve).toHaveAttribute("aria-pressed", "true");
+    await keyboard.up("r");
+    await kept(page, "r");
+    await expect(approve).toHaveAttribute("aria-pressed", "false");
+  });
+
   test("with less motion a judged task is gone at once, no row on its way out", async ({
     page,
   }) => {

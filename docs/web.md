@@ -247,6 +247,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a key whose button is elsewhere presses the first one shown that names it, as a click would (apps/local/app/shared/Tip.tsx#pressKey)
 │   │     a letter or digit by where it sits, the rest by what it types; none while typing in a field (apps/local/app/shared/keys.ts#matches, apps/local/app/shared/keys.ts#inField)
 │   │     Space and Enter press a focused control only when the keys focused it; after a click they're the pick's (apps/local/app/shared/keys.ts#controlOf)
+│   │     a verdict takes a press of its own: R held down gives none, or it would judge each task as it comes next (apps/local/app/shared/keys.ts#which)
 │   │     every key drawn one way, caps as the OS labels them, ⌘ ⌥ ⇧ on a Mac: the keys' dialog, the box, the tour, tooltips, toasts; a bracketed word that names no action stays words (apps/local/app/shared/Tip.tsx#Keys, apps/local/app/shared/keys.ts#caps, apps/local/app/shared/keys.ts#keyed)
 │   │     the keys' dialog searched by the start of a key's words or its caps, every word typed (apps/local/app/shared/keys.ts#findKeys)
 │   │     it opens with the tree motions, the keys that move the same way everywhere, by that name (apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)

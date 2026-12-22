@@ -20,6 +20,7 @@ import {
   takesText,
   ticks,
   twice,
+  which,
 } from "./keys";
 import type { Action } from "./keys";
 
@@ -115,6 +116,16 @@ describe("the keys, as a game lays them out", () => {
     expect(hit(press("r", "KeyR"), "approve")).toBe(true);
     expect(hit(press("R", "KeyR", { shiftKey: true }), "approve")).toBe(false);
     expect(hit(press("R", "KeyR", { shiftKey: true }), "changes")).toBe(true);
+  });
+
+  test("a verdict takes a press of its own, never its key held down; W held down walks on", () => {
+    const of = ["up", "approve", "changes"] as const;
+    expect(which(press("r", "KeyR"), of)).toBe("approve");
+    expect(which(press("r", "KeyR", { repeat: true }), of)).toBeUndefined();
+    expect(
+      which(press("R", "KeyR", { shiftKey: true, repeat: true }), of)
+    ).toBeUndefined();
+    expect(which(press("w", "KeyW", { repeat: true }), of)).toBe("up");
   });
 
   test("Mod is Ctrl or ⌘; a letter with Ctrl is never the bare letter's", () => {

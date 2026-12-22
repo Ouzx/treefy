@@ -209,9 +209,11 @@ export function hit(e: KeyboardEvent, a: Action) {
   return is;
 }
 
-/** The first action of `of` the key press is, if any. */
+/** The first action of `of` the key press is, if any; a verdict only by a press of its own, never by its key held down. */
 export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
-  of.find((a) => hit(e, a));
+  of.find(
+    (a) => hit(e, a) && !(e.repeat && (a === "approve" || a === "changes"))
+  );
 
 /** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
 export const inField = (e: Event) => {
