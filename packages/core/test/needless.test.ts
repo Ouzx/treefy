@@ -95,9 +95,12 @@ describe("code that needs no node, by rule, told apart from code with none", () 
   });
 
   test("imports alone, in the ways languages write them: whole lines, and names in the braces an import or an export from elsewhere opens or closes", () => {
-    /** Why a hunk of these lines needs no node; undefined when it needs one. */
-    const why = (...lines: string[]) =>
-      needless(
+    /** Why a hunk of these lines needs no node, @ the line git's header names before it; undefined when it needs one. */
+    const why = (...all: string[]) => {
+      const [context, lines] = all[0]!.startsWith("@")
+        ? [all[0]!.slice(1), all.slice(1)]
+        : ["", all];
+      return needless(
         {
           path: "src/a.ts",
           status: "modified",
@@ -105,6 +108,7 @@ describe("code that needs no node, by rule, told apart from code with none", () 
             {
               old: { start: 1, count: 1 },
               new: { start: 1, count: 1 },
+              context,
               lines,
             },
           ],
@@ -112,6 +116,7 @@ describe("code that needs no node, by rule, told apart from code with none", () 
         0,
         () => false
       );
+    };
     for (const lines of [
       ['+import "./styles";'],
       ['+import a, { b, type C as D } from "./a";'],
@@ -130,6 +135,8 @@ describe("code that needs no node, by rule, told apart from code with none", () 
       ["+  a,", ' } from "./a";'],
       [" export {", "+  a,", ' } from "./a";'],
       [" export type {", "+  A,"],
+      ["@import {", "   a,", "+  b,", "   c,"],
+      ["@import type {", "+  A,", ' } from "./a";', '+import b from "./b";'],
     ]) {
       expect([lines, why(...lines)]).toEqual([lines, "imports"]);
     }
@@ -143,6 +150,8 @@ describe("code that needs no node, by rule, told apart from code with none", () 
       [" export enum Kind {", "+  Refund,", " }"],
       [" export const actions = {", "-  charge,", " };"],
       [" export {", "+  charge,", " };"],
+      ["@export const actions = {", "   a,", "+  charge,", "   c,"],
+      ["@import {", "   a,", ' } from "./a";', " run(", "+  charge,"],
       ['+import("./x").then(charge);'],
       ['+const rows = require("./db").query("delete");'],
       ['+import "./x"; charge();'],

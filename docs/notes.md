@@ -11,9 +11,9 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
 │   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
-│   ├── cards/<entry> ....... one task card each, kept as a tour is → apps/local/shared/notes.ts#card
-│   ├── proofs/<entry> ...... the commands treefy ran for a change, the last run of each in each repo, fifty at most → apps/local/shared/notes.ts#saveProof
-│   ├── tasks.json .......... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
+│   ├── cards/<entry> ........ one task card each, kept as a tour is → apps/local/shared/notes.ts#card
+│   ├── proofs/<entry> ....... the commands treefy ran for a change, the last run of each in each folder it ran in, fifty at most → apps/local/shared/notes.ts#saveProof
+│   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
@@ -99,10 +99,14 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── One left out or empty → every problem listed with the format, nothing saved
 │   ├── Saved under its entry, with the Claude session that wrote it → apps/local/shared/notes.ts#saveCard
 │   ├── treefy card → printed back, to edit and write again; none, the format; treefy mcp's card tool the same → packages/core/src/card.ts#cardText
-│   └── A proven line → the command it ends with, in backticks, and the run behind it → packages/core/src/card.ts#provenBy
+│   └── A proven line → the command it ends with, in backticks, and the last run behind it in each folder it ran in, the worst of them → packages/core/src/card.ts#provenBy, packages/core/src/card.ts#placeOfRun
 │       ├── treefy proof -- <command> → run here, its output and exit code passed through, then kept with the tree of the files it ran on → apps/cli/verbs/proof.ts#proofOf
 │       │     the files as they are, uncommitted ones too, so a run before the commit is still of the commit's code (apps/local/shared/ready.ts#treeHere)
-│       ├── On this code → the tree of one of the change's repos at its head, or one that differs in Markdown alone; for a worktree, its files as they are → apps/local/shared/ready.ts#runsOf
+│       │     where a repo inside has code its commit here doesn't hold, no tree does: kept as of no code, and it says to run it there (apps/cli/verbs/proof.ts#proofOf)
+│       │     kept with its repo's name and its folder there, which treefy proof lists (packages/core/src/card.ts#Proof, apps/local/shared/ready.ts#repoName, apps/cli/verbs/proof.ts#proofsText)
+│       ├── On this code → the tree of one of the change's repos at its head, or one that differs in Markdown alone; for a worktree, its files as they are → apps/local/shared/ready.ts#runsOf, apps/local/shared/ready.ts#currentRuns
+│       │     a repo that holds another of the change's at an older commit: its runs are of older code
+│       │     git asked once of the same trees, and only for the runs the card names (apps/local/shared/known.ts#known, apps/local/shared/ready.ts#docsAlone)
 │       └── Ran, ran on older code, failed, only said by the agent, or openly not proven → packages/core/src/card.ts#ProofState
 └── 7. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
@@ -188,9 +192,9 @@ The Claude session is the one Claude Code names in its shell (`CLAUDE_CODE_SESSI
 
 ## A proven line
 
-A line is as good as the run behind it, and a run is of the code it ran on, not of a moment. treefy keeps the tree of the repo's files as they were, written through a copy of git's index so the index itself stays as it was. The run holds while a repo of the change has that same tree at its head, or one that differs from it only in `.md` files: writing the docs after the tests doesn't ask for the tests again. Any other commit makes it old.
+A line is as good as the run behind it, and a run is of the code it ran on, not of a moment. treefy keeps the tree of the repo's files as they were, written through a copy of git's index so the index itself stays as it was. The run holds while a repo of the change has that same tree at its head, or one that differs from it only in `.md` files: writing the docs after the tests doesn't ask for the tests again. Any other commit makes it old. A workspace's tree holds its repos by their commits alone. So a run at its top is of no code treefy can name while one of them has changes, or commits, the workspace doesn't point at, and is old once one goes on; run each command in the repo it tests.
 
-The commands of a line are the backticks it ends with, and any treefy ran: "`send` skips an empty batch: `pnpm test send`" names one command. With several, the line is as good as the worst of them. One word with spaces is run as a shell's line; several are a program and its arguments, as `treefy proof -- pnpm test` gives them.
+The commands of a line are the backticks it ends with, and any treefy ran: "`send` skips an empty batch: `pnpm test send`" names one command. With several, the line is as good as the worst of them. The same command in two repos, or in two folders of one, is two runs: it failed in `api` though it passed in `web` later. One word with spaces is run as a shell's line; several are a program and its arguments, as `treefy proof -- pnpm test` gives them.
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 

@@ -232,12 +232,13 @@ export const cardText = (c: TaskCard) =>
 
 /** A command treefy ran for a task (`treefy proof -- <command>`), and the code it ran on. */
 export interface Proof {
-  /** The repo it ran in, by its folder's name. */
+  /** The repo it ran in, by its folder's name, and the folder in it, by its path from the repo's top; none, its top. */
   repo: string;
+  dir?: string;
   command: string;
   /** Its exit code. */
   code: number;
-  /** The tree of the files it ran on, uncommitted ones too: committed as they were, still the same tree. */
+  /** The tree of the files it ran on, uncommitted ones too: committed as they were, still the same tree; "" when no tree holds them. */
   tree: string;
   ms: number;
   /** ISO 8601. */
@@ -245,6 +246,9 @@ export interface Proof {
   /** The end of what it printed. */
   tail: string;
 }
+
+/** Where a run was: its repo, and its folder there. */
+export const placeOfRun = (p: Proof) => (p.dir ? `${p.repo}/${p.dir}` : p.repo);
 
 /**
  * How good a card's line is: its command `ran` on this code and passed, ran on code that has changed since (`old`), `failed`, is only
@@ -266,7 +270,10 @@ export const commandsIn = (text: string, runs: readonly Proof[]) => {
   );
 };
 
-/** A line's state by the runs kept, `now` saying whether a run's code is the change's as it stands; several commands, the worst. */
+/**
+ * A line's state by the runs kept, `now` saying whether a run's code is the change's as it stands: of each command the last run in
+ * each folder it ran in, and of them all, the worst.
+ */
 export function provenBy(
   line: Works,
   runs: readonly Proof[],
@@ -277,13 +284,19 @@ export function provenBy(
   }
   return (
     commandsIn(line.text, runs)
-      .map((command): { state: ProofState; run?: Proof } => {
-        const run = runs
-          .filter((p) => p.command === command)
-          .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-        return run
-          ? { state: run.code ? "failed" : now(run) ? "ran" : "old", run }
-          : { state: "said" };
+      .flatMap((command): { state: ProofState; run?: Proof }[] => {
+        const last = new Map(
+          runs
+            .filter((p) => p.command === command)
+            .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+            .map((p) => [placeOfRun(p), p])
+        );
+        return last.size
+          ? [...last.values()].map((run) => ({
+              state: run.code ? "failed" : now(run) ? "ran" : "old",
+              run,
+            }))
+          : [{ state: "said" }];
       })
       .sort((a, b) => WORST.indexOf(a.state) - WORST.indexOf(b.state))[0] ?? {
       state: "said",

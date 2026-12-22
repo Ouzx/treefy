@@ -174,9 +174,12 @@ const OPENS =
 const EXPORTS = /^\s*export\s+(type\s+)?\{\s*$/;
 const CLOSES = new RegExp(String.raw`^\s*\}\s*from\s*${ENDS}`);
 
-/** Whether a hunk changes imports alone: whole lines, and the names inside an import's braces, opened or closed in the hunk. */
+/**
+ * Whether a hunk changes imports alone: whole lines, and the names inside an import's braces, opened or closed in the hunk, or
+ * opened before it, as its header says.
+ */
 function importsOnly(h: Hunk) {
-  const text = h.lines.map((l) => l.slice(1));
+  const text = [h.context, ...h.lines.map((l) => l.slice(1))];
   const inside = new Set<number>();
   /** The lines from one on, that way, that are names, and the line that ends them; none at the hunk's end. */
   const names = (from: number, by: 1 | -1) => {
@@ -207,7 +210,7 @@ function importsOnly(h: Hunk) {
   const own = changedLines(h);
   return (
     own.some((l) => l.text.trim()) &&
-    own.every((l) => GLUE.test(l.text) || inside.has(l.i))
+    own.every((l) => GLUE.test(l.text) || inside.has(l.i + 1))
   );
 }
 

@@ -1,13 +1,17 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
-import { basename } from "node:path";
 import { stripVTControlCharacters } from "node:util";
 
-import { idOf, review } from "@treefy/core";
+import { idOf, placeOfRun, review } from "@treefy/core";
 import type { Proof } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { saveProof } from "@treefy/local/shared/notes";
-import { branchAt, runsOf, treeHere } from "@treefy/local/shared/ready";
+import {
+  branchAt,
+  repoName,
+  runsOf,
+  treeHere,
+} from "@treefy/local/shared/ready";
 
 import { changeAt, git, topOf } from "../shared/repo";
 
@@ -42,13 +46,11 @@ export async function proofOf(
 ) {
   const { store, entry } = await runEntry(dir, word);
   const top = topOf(dir);
-  // The repo by its name, a worktree's by its main one's: its git folder is <repo>/.git, or <home>/.git/modules/<path>
-  const repo = basename(
-    git("-C", top, "rev-parse", "--path-format=absolute", "--git-common-dir")
-      .trim()
-      .replace(/\/\.git$/, "")
-  );
-  const tree = treeHere(top);
+  const repo = await repoName(io, top);
+  const inside = git("-C", dir, "rev-parse", "--show-prefix")
+    .trim()
+    .replace(/\/$/, "");
+  const { tree, apart } = treeHere(top);
   const command = shown(words);
   const start = performance.now();
   let tail = "";
@@ -80,6 +82,7 @@ export async function proofOf(
   });
   const run: Proof = {
     repo,
+    ...(inside && { dir: inside }),
     command,
     code,
     tree,
@@ -88,9 +91,12 @@ export async function proofOf(
     tail: stripVTControlCharacters(tail).trim().slice(-TAIL),
   };
   saveProof(store, entry, run);
+  const kept = `treefy: kept for ${entry}: ${command}, ${code ? `exit ${code}` : "passed"}, ${(run.ms / 1000).toFixed(1)} s`;
   return {
     code,
-    said: `treefy: kept for ${entry}: ${command}, ${code ? `exit ${code}` : "passed"}, ${(run.ms / 1000).toFixed(1)} s. End its line of the task card with it, in backticks.`,
+    said: apart.length
+      ? `${kept}, but it proves nothing: ${apart.join(", ")} ${apart.length > 1 ? "have" : "has"} code this repo's commits don't hold. Run it there.`
+      : `${kept}. End its line of the task card with it, in backticks.`,
   };
 }
 
@@ -103,7 +109,7 @@ export async function proofsText(dir: string, word?: string) {
     ? `${runs
         .map(
           (p) =>
-            `- ${p.code ? `failed, exit ${p.code}` : now(p) ? "passed on this code" : "passed, but not on this code"}: ${p.command} (${p.repo}, ${p.at})`
+            `- ${p.code ? `failed, exit ${p.code}` : now(p) ? "passed on this code" : "passed, but not on this code"}: ${p.command} (${placeOfRun(p)}, ${p.at})`
         )
         .join("\n")}\n`
     : `No run kept for ${idOf(target)}: treefy proof -- <command> runs one and keeps it.\n`;

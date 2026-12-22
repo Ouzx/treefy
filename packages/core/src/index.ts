@@ -26,6 +26,7 @@ export {
   laneOf,
   type Proof,
   type ProofState,
+  placeOfRun,
   provenBy,
   type Size,
   sizeOf,

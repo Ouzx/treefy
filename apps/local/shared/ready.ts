@@ -7,8 +7,8 @@ import {
   commandsIn,
   deep,
   idOf,
-  laneOf,
   mustReads,
+  placeOfRun,
   placeText,
   plural,
   provenBy,
@@ -17,17 +17,16 @@ import {
 } from "@treefy/core";
 import type {
   Io,
-  Lane,
   Left,
   Proof,
   ProofState,
   Review,
-  Size,
   TaskCard,
   Tour,
   Works,
 } from "@treefy/core";
 
+import { known } from "./known";
 import { card, notes, prereview, proofs, sessions, tour } from "./notes";
 import { branchesOf, joined, taskOf } from "./tasks";
 
@@ -47,8 +46,6 @@ export interface Checked {
   /** Written before the change's last commit. */
   old: boolean;
   works: Shown[];
-  size: Size;
-  lane: Lane;
   /** The pre-review's ✗ and ? calls, current or not. */
   wrong: number;
   looks: number;
@@ -76,11 +73,28 @@ export const branchAt = async (io: Pick<Io, "git">, dir: string) =>
       .catch(() => "")
   ).trim() || undefined;
 
+/** A repo's name, a worktree's its main one's: its git folder is <repo>/.git, or <home>/.git/modules/<path>. */
+export const repoName = async (io: Pick<Io, "git">, top: string) =>
+  basename(
+    (
+      await io.git([
+        "-C",
+        top,
+        "rev-parse",
+        "--path-format=absolute",
+        "--git-common-dir",
+      ])
+    )
+      .trim()
+      .replace(/\/\.git$/, "")
+  );
+
 /**
  * The tree of a repo's files as they are, uncommitted ones too, with git's index left as it was: written from a copy of it. So a run
- * before the commit is still of the code the commit holds.
+ * before the commit is still of the code the commit holds. A tree has of a submodule its commit alone: with one changed in its own
+ * files, or off that commit, no tree holds what's here, "", and `apart` names each.
  */
-export function treeHere(top: string) {
+export function treeHere(top: string): { tree: string; apart: string[] } {
   const at = mkdtempSync(join(tmpdir(), "treefy-proof-"));
   const index = join(at, "index");
   const git = (args: string[], env = process.env) =>
@@ -90,6 +104,20 @@ export function treeHere(top: string) {
       maxBuffer: Infinity,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
+  // Each line of a submodule says S and what's off: its commit, its files, its new files
+  const apart = git([
+    "status",
+    "--porcelain=v2",
+    "--ignore-submodules=none",
+    "--untracked-files=no",
+  ])
+    .split("\n")
+    .flatMap(
+      (l) => /^1 \S+ S(?!\.\.\.)\S+(?: \S+){5} (.+)$/.exec(l)?.[1] ?? []
+    );
+  if (apart.length) {
+    return { tree: "", apart };
+  }
   try {
     const own = git([
       "rev-parse",
@@ -102,15 +130,24 @@ export function treeHere(top: string) {
     }
     const env = { ...process.env, GIT_INDEX_FILE: index };
     git(["add", "-A"], env);
-    return git(["write-tree"], env);
+    return { tree: git(["write-tree"], env), apart };
   } finally {
     rmSync(at, { recursive: true, force: true });
   }
 }
 
+// What git says of commits and trees by their ids: a commit's tree and time, the commit a repo holds of one inside it, and whether
+// two trees of a repo differ in Markdown alone
+const trees = known<string>();
+const times = known<number>();
+const pointers = known<string>();
+const docsAlone = known<boolean>();
+const repoNames = known<string>();
+
 /**
  * Whether a run's code is the change's as it stands: the tree it ran on is one of the change's repos' at its head, or differs from it
- * in Markdown alone, as a commit of docs after the tests leaves it.
+ * in Markdown alone, as a commit of docs after the tests leaves it. A repo's tree holds the ones inside it by their commits, so its
+ * runs are of the change only while those commits are the change's too.
  */
 async function currentRuns(
   io: Pick<Io, "git">,
@@ -119,50 +156,104 @@ async function currentRuns(
   runs: readonly Proof[],
   names: readonly string[]
 ) {
+  const now = new Set<Proof>();
+  if (!runs.length) {
+    return () => false;
+  }
   const git = (at: string, ...args: string[]) =>
-    io.git(["-C", at, ...args]).catch(() => undefined);
-  const now = new Set<string>();
-  const treeAt = async (path: string, rev: string) => {
-    const at = join(root, path);
-    const tree = await git(at, "rev-parse", "-q", "--verify", `${rev}^{tree}`);
-    return { at, tree: tree?.trim() };
+    io.git(["-C", at, ...args]).then(
+      (out) => out.trim(),
+      () => undefined
+    );
+  type At = Pick<Review["repos"][number], "path" | "head">;
+  const under = (a: At, b: At) =>
+    a.path !== b.path && (!a.path || b.path.startsWith(`${a.path}/`));
+  /** Whether each of a change's repos under one is at the commit the innermost of them around it holds of it. */
+  const held = async (top: At, all: readonly At[]) => {
+    const same = await Promise.all(
+      all
+        .filter((x) => under(top, x))
+        .map(async (x) => {
+          const by = all
+            .filter((y) => under(y, x))
+            .sort((a, b) => b.path.length - a.path.length)[0]!;
+          const spec = `${by.head}:${x.path.slice(by.path ? by.path.length + 1 : 0)}`;
+          const commit = await pointers(spec, () =>
+            git(join(root, by.path), "rev-parse", "-q", "--verify", spec)
+          );
+          return commit === x.head;
+        })
+    );
+    return same.every(Boolean);
   };
+  const treesOf = (all: readonly At[]) =>
+    Promise.all(
+      all.map(async (x) => {
+        const at = join(root, x.path);
+        const spec = `${x.head}^{tree}`;
+        const tree = (await held(x, all))
+          ? await trees(spec, () =>
+              git(at, "rev-parse", "-q", "--verify", spec)
+            )
+          : undefined;
+        return { at, tree };
+      })
+    );
   // A worktree's files as they are; else each repo at the change's head, and at each other branch of its task
-  let heads: { at: string; tree?: string }[] = [];
-  if (runs.length && target.kind === "worktree") {
-    heads = [{ at: target.path, tree: treeHere(target.path) }];
-  } else if (runs.length) {
+  const heads: { at: string; tree?: string }[] = [];
+  if (target.kind === "worktree") {
+    heads.push({ at: target.path, tree: treeHere(target.path).tree });
+  } else {
     const others = names.filter(
       (b) => target.kind === "branch" && b !== target.name
     );
     const inside = others.length ? await submodules(io, root) : [];
-    heads = await Promise.all([
-      ...repos.map(({ path, head }) => treeAt(path, head)),
-      ...["", ...inside.map(([, prefix]) => prefix)].flatMap((path) =>
-        others.map((b) => treeAt(path, `refs/heads/${b}`))
-      ),
-    ]);
+    const paths = ["", ...inside.map(([, prefix]) => prefix.slice(0, -1))];
+    const more = await Promise.all(
+      others.map(async (b) => {
+        const all = await Promise.all(
+          paths.map(async (path): Promise<At[]> => {
+            const head = await git(
+              join(root, path),
+              "rev-parse",
+              "-q",
+              "--verify",
+              `refs/heads/${b}`
+            );
+            return head ? [{ path, head }] : [];
+          })
+        );
+        return all.flat();
+      })
+    );
+    for (const all of [repos, ...more]) {
+      heads.push(...(await treesOf(all)));
+    }
   }
   for (const { at, tree } of heads) {
-    for (const old of new Set(runs.map((p) => p.tree))) {
-      if (!(tree && /^[0-9a-f]{40,64}$/.test(old))) {
-        continue;
-      }
-      const moved =
-        old === tree
-          ? ""
-          : await git(at, "diff", "--name-only", "-z", old, tree);
-      if (
-        moved
+    const name =
+      tree &&
+      (await repoNames(at, () => repoName(io, at).catch(() => undefined)));
+    // By the run too: made again, a tree git had dropped is there once more
+    const docs = ({ at: ran, tree: old }: Proof) =>
+      docsAlone(`${ran} ${old} ${tree}`, async () => {
+        const moved = await git(at, "diff", "--name-only", "-z", old, tree!);
+        return !!moved
           ?.split("\0")
           .filter(Boolean)
-          .every((f) => /\.md$/i.test(f))
+          .every((f) => /\.md$/i.test(f));
+      });
+    for (const p of runs) {
+      if (
+        name === p.repo &&
+        /^[0-9a-f]{40,64}$/.test(p.tree) &&
+        (p.tree === tree || (await docs(p)))
       ) {
-        now.add(old);
+        now.add(p);
       }
     }
   }
-  return (p: Proof) => now.has(p.tree);
+  return (p: Proof) => now.has(p);
 }
 
 /** The entry whose card a change has: its own, or for a branch linked to another's task, that task's. */
@@ -171,12 +262,13 @@ export const cardEntry = (store: string, entry: string) =>
     ? `branch:${taskOf(joined(store), entry.slice("branch:".length))}`
     : entry;
 
-/** The runs kept for a change, each with whether it's of the change's code as it stands. */
+/** The runs kept for a change, or only those these lines of its card name, and whether each is of the change's code as it stands. */
 export async function runsOf(
   io: Pick<Io, "git">,
   store: string,
   root: string,
-  whole: Pick<Review, "target" | "repos">
+  whole: Pick<Review, "target" | "repos">,
+  works?: readonly Works[]
 ) {
   const { target } = whole;
   const branch =
@@ -186,17 +278,19 @@ export async function runsOf(
         ? target.name
         : undefined;
   const names = branch ? branchesOf(store, branch) : [];
-  const runs = [
+  const all = [
     ...(target.kind === "branch" ? [] : proofs(store, idOf(target))),
     ...names.flatMap((b) => proofs(store, `branch:${b}`)),
   ];
+  const named = works && new Set(works.flatMap((w) => commandsIn(w.text, all)));
+  const runs = named ? all.filter((p) => named.has(p.command)) : all;
   return { runs, now: await currentRuns(io, root, whole, runs, names) };
 }
 
 const SAID: Record<string, (p?: Proof) => string> = {
   said: () => "never run with treefy proof",
   old: () => "ran on code that has changed since",
-  failed: (p) => `failed, exit ${p?.code}`,
+  failed: (p) => `failed, exit ${p?.code}, in ${p && placeOfRun(p)}`,
 };
 
 /**
@@ -212,26 +306,27 @@ export async function checked(
 ): Promise<Checked> {
   const entry = idOf(whole.target);
   // The change's last commit, in ms; none for uncommitted changes
-  const last = Math.max(
-    0,
-    ...(await Promise.all(
-      whole.repos
-        .filter((x) => x.head)
-        .map(
-          async (x) =>
+  const committed = await Promise.all(
+    whole.repos
+      .filter((x) => x.head)
+      .map(({ path, head }) =>
+        times(
+          head,
+          async () =>
             Number(
               await io.git([
                 "-C",
-                join(root, x.path),
+                join(root, path),
                 "log",
                 "-1",
                 "--format=%ct",
-                x.head,
+                head,
               ])
             ) * 1000
         )
-    ))
+      )
   );
+  const last = Math.max(0, ...committed.map((t) => t ?? 0));
   const old = (x: { written: string }) => Date.parse(x.written) < last;
   // One tour and one pre-review cover the whole change: each of its repos needs a step there, as another repo's agent may write over
   // its part. A place is in a submodule by its path; in the home's own repo, outside them all
@@ -261,7 +356,7 @@ export async function checked(
     .filter((n) => n.entry === entry && !n.resolved);
   // A branch linked to another's task has that task's card
   const mine = card(store, cardEntry(store, entry));
-  const { runs, now } = await runsOf(io, store, root, whole);
+  const { runs, now } = await runsOf(io, store, root, whole, mine?.works ?? []);
   const works = (mine?.works ?? []).map((w): Shown => ({
     ...w,
     ...provenBy(w, runs, now),
@@ -342,12 +437,6 @@ export async function checked(
     ...(mine && { card: mine }),
     old: !!mine && old(mine),
     works,
-    size,
-    lane: laneOf(size, {
-      must,
-      wrong: calls("✗"),
-      looks: calls("?") + (mine?.needs.length ?? 0),
-    }),
     wrong: calls("✗"),
     looks: calls("?"),
     must,

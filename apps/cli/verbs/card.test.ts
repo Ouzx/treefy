@@ -134,4 +134,48 @@ describe("treefy proof: a command run and kept with the code it ran on", () => {
     fx.commit(wt, { "src/job.ts": "export const a = 2\n" }, "again");
     expect(last()).toContain("passed, but not on this code: true");
   });
+
+  test("a command is kept once in each folder it runs in: failed in one and passed in another, its line failed", () => {
+    const { wt, store } = workspace();
+    fx.write(wt, { "a/ok": "", "b/no": "" });
+    const works = "- proven: It is there: `test -f ok`";
+    run(["card", "--write", "-"], wt, CARD.replace(/- proven: .*/, works));
+    expect(run(["proof", "--", "test", "-f", "ok"], `${wt}/b`)[0]).toBe(1);
+    expect(run(["proof", "--", "test", "-f", "ok"], `${wt}/a`)[0]).toBe(0);
+    expect(
+      proofs(store, "branch:wt/send").map((p) => [p.repo, p.dir, p.code])
+    ).toEqual([
+      ["lib", "b", 1],
+      ["lib", "a", 0],
+    ]);
+    expect(run(["proof"], wt)[1]).toContain(
+      "- failed, exit 1: test -f ok (lib/b, "
+    );
+    expect(run(["ready"], wt)[1]).toContain(
+      "It is there: `test -f ok`: failed, exit 1, in lib/b"
+    );
+  });
+
+  test("a run at the top of a workspace whose repos have code its commits don't hold proves nothing, and says to run it there", () => {
+    const { ws } = workspace();
+    fx.git(ws, "checkout", "-qb", "wt/top");
+    fx.git(`${ws}/lib`, "checkout", "-qb", "wt/top");
+    const proof = () => run(["proof", "--", "true"], ws)[1];
+    const now = () => run(["proof"], ws)[1];
+    const loose =
+      "but it proves nothing: lib has code this repo's commits don't hold. Run it there.";
+    fx.write(`${ws}/lib`, { "src/job.ts": "export const a = 1\n" });
+    expect(proof()).toContain(loose);
+    expect(now()).toContain("passed, but not on this code: true");
+    // Committed there, and its pointer still where it was
+    fx.commit(`${ws}/lib`, {}, "the job");
+    expect(proof()).toContain(loose);
+    fx.commit(ws, {}, "the job's pointer");
+    expect(now()).toContain("passed, but not on this code: true");
+    expect(proof()).not.toContain("proves nothing");
+    expect(now()).toContain("passed on this code: true");
+    // The repo inside goes on: the top's tree says the same, the code isn't what ran
+    fx.commit(`${ws}/lib`, { "src/job.ts": "export const a = 2\n" }, "again");
+    expect(now()).toContain("passed, but not on this code: true");
+  });
 });

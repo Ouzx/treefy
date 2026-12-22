@@ -8,6 +8,7 @@ import { holds } from "../../app/shared/inbox";
 import type { Checks, Method, Pr, PrGraph } from "../../app/types";
 import { isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
+import { known } from "../../shared/known";
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -609,11 +610,9 @@ const PAIRED = 10;
  * What git's merge-tree finds conflicting between two commits, kept by their ids, since the answer never changes; none when git
  * can't merge them at all (no history in common).
  */
-const clashes = new Map<string, string[]>();
-export async function clash(io: Io, root: string, a: string, b: string) {
-  const key = [a, b].sort().join(" ");
-  let files = clashes.get(key);
-  if (!files) {
+const clashes = known<string[]>();
+export const clash = async (io: Io, root: string, a: string, b: string) =>
+  (await clashes([a, b].sort().join(" "), async () => {
     // The tree a merge would write, then the files that conflict; nothing checked out, no ref moved
     const out = await io
       .git([
@@ -628,14 +627,5 @@ export async function clash(io: Io, root: string, a: string, b: string) {
         b,
       ])
       .catch(() => undefined);
-    if (out === undefined) {
-      return [];
-    }
-    files = out.split("\0").slice(1).filter(Boolean);
-    if (clashes.size >= 5000) {
-      clashes.delete(clashes.keys().next().value!);
-    }
-    clashes.set(key, files);
-  }
-  return files;
-}
+    return out?.split("\0").slice(1).filter(Boolean);
+  })) ?? [];

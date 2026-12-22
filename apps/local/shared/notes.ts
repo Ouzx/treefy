@@ -18,6 +18,7 @@ import {
   ID,
   listing as listingOf,
   newestFirst,
+  placeOfRun,
   reviewFile,
   summary,
 } from "@treefy/core";
@@ -498,11 +499,13 @@ export const cards = (store: string): TaskCard[] => {
 export const proofs = (store: string, entry: string): Proof[] =>
   got(tourFile(store, entry, "proofs")) ?? [];
 
-/** Keeps a run: the last of each command in each repo, fifty at most. */
+/** Keeps a run: the last of each command in each folder it ran in, fifty at most. */
 export const saveProof = (store: string, entry: string, p: Proof) =>
   edit<Proof[]>(tourFile(store, entry, "proofs"), (all = []) =>
     [
-      ...all.filter((x) => x.command !== p.command || x.repo !== p.repo),
+      ...all.filter(
+        (x) => x.command !== p.command || placeOfRun(x) !== placeOfRun(p)
+      ),
       p,
     ].slice(-50)
   );

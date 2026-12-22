@@ -204,6 +204,21 @@ describe("a line of the card is as good as the run behind it", () => {
         now
       ).state
     ).toBe("ran");
+    // The same command elsewhere is another run: a pass in one place says nothing of another's failure
+    const later = "2026-12-22T01:00:00.000Z";
+    for (const place of [{ repo: "web" }, { dir: "apps/b" }]) {
+      const failed = run({ code: 1 });
+      expect(
+        provenBy(line, [failed, run({ ...place, at: later })], now)
+      ).toEqual({ state: "failed", run: failed });
+      expect(
+        provenBy(
+          line,
+          [failed, run({ ...place, at: later }), run({ at: later })],
+          now
+        ).state
+      ).toBe("ran");
+    }
     const two = { proven: true, text: "`pnpm test retry` and `pnpm check`" };
     expect(provenBy(two, [run()], now).state).toBe("said");
     expect(
