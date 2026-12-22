@@ -2381,6 +2381,71 @@ test.describe("the change switcher, hybrid: here, origin or both (round 13)", ()
 const wide = (file: string) =>
   `#diff?entry=commit%3A${process.env.TREEFY_E2E_WIDE}&file=${encodeURIComponent(file)}&hunk=0`;
 
+test.describe("a file with no change of lines, and a card that can't be drawn", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const moved = `commit%3A${process.env.TREEFY_E2E_MOVED}`;
+
+  for (const view of ["diff", "review"]) {
+    test(`${view}: a file moved as it is, one made executable and a picture each draw their card`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await open(page, `#${view}?entry=${moved}`);
+      await expect(page.locator(".chg[data-hunk]")).toHaveCount(5);
+      for (const says of [
+        "renamed from docs/guide.md",
+        "renamed from src/rooms/tea/leaf.ts",
+        "binary",
+      ]) {
+        await expect(
+          page.locator(".chg[data-hunk]", { hasText: says })
+        ).toHaveCount(1);
+      }
+      expect(errors).toEqual([]);
+    });
+  }
+
+  test("a card that fails to draw says so in its place, the rest of the page as it was; the picker opens whole over a short page", async ({
+    page,
+  }) => {
+    // A call no version of treefy writes: the card it's on can't draw it
+    await page.route(/\/api\/prereview\?/, (r) =>
+      r.fulfill({
+        json: {
+          entry: "",
+          title: "",
+          written: "2026-11-30T10:00:00Z",
+          steps: [
+            { title: "x", text: "x", call: "!", at: { file: "src/leaf.ts" } },
+          ],
+        },
+      })
+    );
+    await open(page, `#diff?entry=${moved}`);
+    const broken = page.locator(".chg[data-hunk]", { hasText: "src/leaf.ts" });
+    await expect(broken).toContainText("can't be drawn");
+    await expect(page.locator(".chg[data-hunk]")).toHaveCount(5);
+    await expect(
+      page.locator(".chg[data-hunk]", { hasNotText: "can't be drawn" })
+    ).toHaveCount(4);
+    // A page with nothing under the bar: the menu isn't cut at the bar's foot
+    await page.locator("main").evaluate((m) => m.replaceChildren());
+    await page.locator("[aria-label='Switch the change under review']").click();
+    const menu = page.locator(".menu");
+    await expect(menu).toBeVisible();
+    expect(
+      await menu.evaluate((m) => {
+        const r = m.getBoundingClientRect();
+        return m.contains(
+          document.elementFromPoint(r.x + r.width / 2, r.bottom - 8)
+        );
+      })
+    ).toBe(true);
+  });
+});
+
 for (const width of [390, 1440]) {
   test.describe(`a card's code scrolls sideways as one, ${width}px (round 14)`, () => {
     test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });

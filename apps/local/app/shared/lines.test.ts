@@ -49,6 +49,10 @@ describe("gapsOf: what a file's card leaves out around its hunks", () => {
     ]);
   });
 
+  test("a file with no hunk, renamed or made executable, has none", () => {
+    expect(gapsOf([], [-1])).toEqual([]);
+  });
+
   test("a file the change emptied (+0,0) leaves nothing out: no gap to open, so no line numbered 0", () => {
     expect(gapsOf([hunk(1, 5, 0, 0)], [0])).toEqual([]);
   });

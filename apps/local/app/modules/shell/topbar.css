@@ -103,7 +103,9 @@
 .topbar + main {
   margin-top: calc(var(--top) - 101px);
 }
-/* The page slid down past the window's foot is cut there, so it never makes the window scroll */
+/* The page slid down past the window's foot is cut there, so it never makes the window scroll; as tall as the window, so a short page
+   never cuts a menu off */
 .shell {
+  min-height: calc(100 * var(--vh));
   overflow-y: clip;
 }

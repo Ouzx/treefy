@@ -28,12 +28,16 @@ export interface Gap {
 
 /**
  * The gaps around a card's hunks, `ix` their places among the file's `hunks` in order: above its first, between its hunks, below its
- * last. A hunk of the file the card leaves out bounds the gaps beside it, which then open only from the card's side.
+ * last. A hunk of the file the card leaves out bounds the gaps beside it, which then open only from the card's side. A file with no
+ * hunk, moved as it is, has none: its card's place is -1.
  */
 export function gapsOf(hunks: readonly Hunk[], ix: readonly number[]): Gap[] {
   const gaps: Gap[] = [];
   ix.forEach((i, k) => {
-    const h = hunks[i]!;
+    const h = hunks[i];
+    if (!h) {
+      return;
+    }
     const prev = hunks[i - 1];
     const next = hunks[i + 1];
     if (ix[k - 1] !== i - 1) {

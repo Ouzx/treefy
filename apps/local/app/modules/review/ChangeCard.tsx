@@ -9,6 +9,7 @@ import { body, NEEDLESS, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { codeCalls, placeCalls } from "../../shared/first";
 import { CheckButton } from "../../shared/FlowTree";
+import { Guard } from "../../shared/Guard";
 import {
   priorOf,
   revertHunk,
@@ -80,11 +81,47 @@ export const pressed = () => {
   return was;
 };
 
+/** A change's card (Card); one that fails to draw says so in its place, its file a press away, the others as they were. */
+export function ChangeCard(p: Parameters<typeof Card>[0]) {
+  const { f, key } = p.its[0]!;
+  return (
+    <Guard
+      of={p.review}
+      instead={(why) => (
+        <div class="chg" data-hunk={key}>
+          <div class="ch">
+            <div class="chin">
+              <PathIcon path={f.path} size={14} />
+              <span class="fp" title={f.path}>
+                {f.path}
+              </span>
+            </div>
+          </div>
+          <div class="cx">
+            <Alert size={13} /> This card can't be drawn: {why}
+            <button
+              type="button"
+              class="btn small"
+              onClick={() =>
+                go({ view: "files", file: f.path, entry: shown.value })
+              }
+            >
+              Open the file
+            </button>
+          </div>
+        </div>
+      )}
+    >
+      <Card {...p} />
+    </Guard>
+  );
+}
+
 /**
  * A file's changes in one card, or one change when the settings split files by their changes: its file and lines, the nodes that
  * explain them, the pre-review's calls (on lines under them), its check; folded to its header once reviewed.
  */
-export function ChangeCard({
+function Card({
   its: group,
   review,
   u,

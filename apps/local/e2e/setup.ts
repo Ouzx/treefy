@@ -1,5 +1,11 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -212,6 +218,16 @@ export default async function setup() {
   git("add", "-A");
   git("commit", "-qm", "feat: a room for tea");
   process.env.TREEFY_E2E_DEEP = String(git("rev-parse", "HEAD")).trim();
+  // Files with no hunk at all beside one with its own: docs moved as they are, a script made executable, a picture
+  execFileSync("mkdir", ["-p", join(repo, "archive/docs")]);
+  git("mv", "docs/guide.md", "archive/docs/guide.md");
+  git("mv", "src/rooms/tea/leaf.ts", "archive/docs/leaf.ts");
+  chmodSync(join(repo, "src/steps.ts"), 0o755);
+  writeFileSync(join(repo, "archive/cup.png"), Buffer.from([137, 80, 0, 1]));
+  writeFileSync(join(repo, "src/leaf.ts"), "export const leaf = 7;\n");
+  git("add", "-A");
+  git("commit", "-qm", "chore: the old docs to the archive");
+  process.env.TREEFY_E2E_MOVED = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
   // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot

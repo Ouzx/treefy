@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 
 import { Avatar, Empty, Loading, useSlide } from "../../shared/bits";
+import { Guard } from "../../shared/Guard";
 import {
   Alert,
   Branch,
@@ -513,7 +514,17 @@ export function Shell() {
       </header>
       <main>
         {p ? (
-          <Page view={r.view} />
+          // A page that fails to draw says so under the bar, which still goes everywhere
+          <Guard
+            of={`${name.value} ${r.view} ${r.entry}`}
+            instead={(why) => (
+              <Empty icon={<Alert />} title="This page can't be drawn">
+                {why}
+              </Empty>
+            )}
+          >
+            <Page view={r.view} />
+          </Guard>
         ) : failure.value ? (
           <Empty icon={<Alert />} title="This repo can't be read">
             {failure.value}
