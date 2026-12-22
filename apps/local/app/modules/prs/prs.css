@@ -110,9 +110,6 @@ a.pfail:hover {
   }
 }
 /* The stack over a stacked review, from the bottom up; the one shown lit, popping in as Shift+J and Shift+K walk it */
-.review:has(> .pstack) {
-  grid-template-rows: auto auto minmax(0, 1fr);
-}
 .pstack {
   display: flex;
   align-items: center;

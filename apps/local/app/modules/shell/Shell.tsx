@@ -376,9 +376,13 @@ export function Shell() {
 
   // Zen mode (ADR-120): the bars folded away as auto zen or the key says; a new page, or auto zen turned off, opens with them
   useEffect(() => watchZen(() => settings.value.autoZen), []);
-  useEffect(() => zen.subscribe(slide), []);
-  const auto = settings.value.autoZen;
-  useEffect(() => void (zen.value = false), [r.view, auto]);
+  useEffect(
+    () =>
+      zen.subscribe((on) => slide(on, settings.peek().zenHeader === "slim")),
+    []
+  );
+  const { autoZen: auto, zenHeader } = settings.value;
+  useEffect(() => void (zen.value = false), [r.view, auto, zenHeader]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;

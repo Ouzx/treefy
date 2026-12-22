@@ -92,6 +92,7 @@ import {
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
+import { ZenHead } from "../review/ZenHead";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 
@@ -487,94 +488,106 @@ function Cards({
     <div class="review">
       {/* One slim bar: the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on
           the right. On a narrow screen it wraps, nothing past the window's edge (ADR-120) */}
-      <div class="dbar">
-        <span
-          class="dtitle"
-          title={
-            repo
-              ? `${pr ? `#${pr.number} ${pr.title}\n` : ""}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
-              : undefined
-          }
-        >
-          {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} />}
-          <span class="mono">
-            {pr ? `#${pr.number}` : (entry?.label ?? what(review))}
+      <ZenHead
+        review={review}
+        entry={entry}
+        where={r.file}
+        done={done}
+        total={byFile.size}
+      >
+        <div class="dbar">
+          <span
+            class="dtitle"
+            title={
+              repo
+                ? `${pr ? `#${pr.number} ${pr.title}\n` : ""}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
+                : undefined
+            }
+          >
+            {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} />}
+            <span class="mono">
+              {pr ? `#${pr.number}` : (entry?.label ?? what(review))}
+            </span>
           </span>
-        </span>
-        <span class="dfacts">
-          <span class="plus">+{st.added}</span>{" "}
-          <span class="minus">−{st.removed}</span>
-          <span>{plural(byFile.size, "file")}</span>
-        </span>
-        <span
-          class="progress"
-          {...tip(
-            "Files reviewed: a file counts once every change in it is marked, here or in Review"
-          )}
-        >
-          <Ring done={done} total={byFile.size} />
-          <span class="num">
-            {done}/{byFile.size}
+          <span class="dfacts">
+            <span class="plus">+{st.added}</span>{" "}
+            <span class="minus">−{st.removed}</span>
+            <span>{plural(byFile.size, "file")}</span>
           </span>
-        </span>
-        {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
-        <span class="dtools">
-          <VerdictBar entry={id} r={review} />
-          {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
-          {left && items.length > 1 && (
-            <button
-              type="button"
-              class="btn small ghost square"
-              aria-label={left === "done" ? "Uncheck all" : "Check all"}
-              {...tip(
-                left === "done"
-                  ? "Uncheck all: mark every change listed not reviewed"
-                  : "Check all: mark every change listed reviewed; a must-read one is left for its own check"
-              )}
-              onClick={() =>
-                check(keysOf(items, u), left !== "done", u, titles, "code")
-              }
-            >
-              {left === "done" ? <Minus size={14} /> : <CheckAll size={15} />}
-            </button>
-          )}
-          {/* Its PR on GitHub, in a new tab: Shift and G, as in Review */}
-          {pr?.url && (
-            <button
-              type="button"
-              class="btn small ghost square"
-              aria-label="Open its PR in a new tab"
-              {...tip("Open its PR on GitHub in a new tab", "github")}
-              onClick={() => openPr(pr.url)}
-            >
-              <External size={14} />
-            </button>
-          )}
-          <NoiseMenu
-            counts={tally(
-              all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
-              gen
-            )}
-            off={all.length - items.length}
-            what="changes"
-          />
-          <button
-            type="button"
-            class="iconbtn ptoggle"
-            onClick={() => setShowFiles(!showFiles)}
-            aria-pressed={showFiles}
-            aria-label="The changed files' list"
+          <span
+            class="progress"
             {...tip(
-              showFiles
-                ? "The changed files' list is on: hide it"
-                : "Show the changed files' list",
-              "rightPanel"
+              "Files reviewed: a file counts once every change in it is marked, here or in Review"
             )}
           >
-            <PanelRight />
-          </button>
-        </span>
-      </div>
+            <Ring done={done} total={byFile.size} />
+            <span class="num">
+              {done}/{byFile.size}
+            </span>
+          </span>
+          {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
+          <span class="dtools">
+            <VerdictBar entry={id} r={review} />
+            {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
+            {left && items.length > 1 && (
+              <button
+                type="button"
+                class="btn small ghost square"
+                aria-label={left === "done" ? "Uncheck all" : "Check all"}
+                {...tip(
+                  left === "done"
+                    ? "Uncheck all: mark every change listed not reviewed"
+                    : "Check all: mark every change listed reviewed; a must-read one is left for its own check"
+                )}
+                onClick={() =>
+                  check(keysOf(items, u), left !== "done", u, titles, "code")
+                }
+              >
+                {left === "done" ? <Minus size={14} /> : <CheckAll size={15} />}
+              </button>
+            )}
+            {/* Its PR on GitHub, in a new tab: Shift and G, as in Review */}
+            {pr?.url && (
+              <button
+                type="button"
+                class="btn small ghost square"
+                aria-label="Open its PR in a new tab"
+                {...tip("Open its PR on GitHub in a new tab", "github")}
+                onClick={() => openPr(pr.url)}
+              >
+                <External size={14} />
+              </button>
+            )}
+            <NoiseMenu
+              counts={tally(
+                all.map((it) => [
+                  it.f,
+                  m.has(u.change.get(it.key) ?? ""),
+                  it.i,
+                ]),
+                gen
+              )}
+              off={all.length - items.length}
+              what="changes"
+            />
+            <button
+              type="button"
+              class="iconbtn ptoggle"
+              onClick={() => setShowFiles(!showFiles)}
+              aria-pressed={showFiles}
+              aria-label="The changed files' list"
+              {...tip(
+                showFiles
+                  ? "The changed files' list is on: hide it"
+                  : "Show the changed files' list",
+                "rightPanel"
+              )}
+            >
+              <PanelRight />
+            </button>
+          </span>
+        </div>
+      </ZenHead>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
           {pr?.number && src.value.prBody && (

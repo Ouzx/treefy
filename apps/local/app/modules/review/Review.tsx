@@ -49,6 +49,7 @@ import { PrView } from "./PrView";
 import { ReadFirst } from "./ReadFirst";
 import { Rounds } from "./Rounds";
 import { judgeKey, useLooked, useViewed } from "./Verdict";
+import { ZenHead } from "./ZenHead";
 
 /** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -329,6 +330,10 @@ function Workspace({
     before.current = mode;
   }
   const st = useMemo(() => stats(review), [review]);
+  const titles = useMemo(
+    () => titlesOf(project.value!.catalog, review),
+    [project.value, review]
+  );
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
   const done = filesDone(u.files, marks.value);
   const repo = review.repos[0];
@@ -406,46 +411,54 @@ function Workspace({
   });
   return (
     <div class="review">
-      <PrStack entry={entry?.id} />
-      <div class="rhead">
-        <div class="rtitle">
-          <ChangeTitle review={review} entry={entry}>
-            {entry?.target.kind === "branch" && <Commits entry={id} />}
-          </ChangeTitle>
-          <div class="l2">
-            {repo && (
-              <span>
-                <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
-                <span class="sha">
-                  {repo.head ? repo.head.slice(0, 7) : "working tree"}
+      <ZenHead
+        review={review}
+        entry={entry}
+        where={mode === "split" ? titles.get(r.doc ?? "") : undefined}
+        done={done}
+        total={u.files.size}
+      >
+        <PrStack entry={entry?.id} />
+        <div class="rhead">
+          <div class="rtitle">
+            <ChangeTitle review={review} entry={entry}>
+              {entry?.target.kind === "branch" && <Commits entry={id} />}
+            </ChangeTitle>
+            <div class="l2">
+              {repo && (
+                <span>
+                  <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
+                  <span class="sha">
+                    {repo.head ? repo.head.slice(0, 7) : "working tree"}
+                  </span>
                 </span>
+              )}
+              <span>{plural(st.flows, "flow")} changed</span>
+              <span>{plural(u.files.size, "file")}</span>
+              <span>
+                <span class="plus">+{st.added}</span>{" "}
+                <span class="minus">−{st.removed}</span>
               </span>
-            )}
-            <span>{plural(st.flows, "flow")} changed</span>
-            <span>{plural(u.files.size, "file")}</span>
-            <span>
-              <span class="plus">+{st.added}</span>{" "}
-              <span class="minus">−{st.removed}</span>
-            </span>
-            {entry?.subject && <span class="faint">{entry.subject}</span>}
+              {entry?.subject && <span class="faint">{entry.subject}</span>}
+            </div>
+            <Rounds review={review} />
           </div>
-          <Rounds review={review} />
-        </div>
-        <div class="tools">
-          <span
-            class="progress"
-            {...tip(
-              "Files reviewed: a file counts once every change in it is marked, a tree doc's changes no code backs included"
-            )}
-          >
-            <Ring done={done} total={u.files.size} />
-            <span class="num">
-              {done}/{u.files.size} files reviewed
+          <div class="tools">
+            <span
+              class="progress"
+              {...tip(
+                "Files reviewed: a file counts once every change in it is marked, a tree doc's changes no code backs included"
+              )}
+            >
+              <Ring done={done} total={u.files.size} />
+              <span class="num">
+                {done}/{u.files.size} files reviewed
+              </span>
             </span>
-          </span>
+          </div>
+          <ReadFirst review={review} u={u} id={id} />
         </div>
-        <ReadFirst review={review} u={u} id={id} />
-      </div>
+      </ZenHead>
       {mode === "map" ? (
         <MapView review={review} views={views} u={u} />
       ) : mode === "flags" ? (

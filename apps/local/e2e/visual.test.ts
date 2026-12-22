@@ -1619,7 +1619,7 @@ test.describe("zen mode and auto zen (round 13)", () => {
         );
       const barTop = (page: Page) =>
         page
-          .locator(".dbar")
+          .locator(".zhead")
           .evaluate((el) => Math.round(el.getBoundingClientRect().top));
       const wheel = async (page: Page, dy: number) => {
         const box = (await page
@@ -1755,10 +1755,13 @@ test.describe("zen mode and auto zen (round 13)", () => {
     await page.waitForTimeout(900);
     for (const to of [0, 101]) {
       const frames = await slide();
-      // Mid-slide frames, the bars partly away: the cards come with them, and fill the window to its foot
+      // Mid-slide frames, the bars partly away: the cards come with them, and the 12 px Diff's header is cut by, and fill the window
+      // to its foot
       expect(frames.some((f) => f.bar > 5 && f.bar < 96)).toBe(true);
       for (const f of frames) {
-        expect(f.line - f.bar).toBeCloseTo(frames[0]!.line - frames[0]!.bar, 0);
+        expect(
+          Math.abs(f.line - f.bar - (frames[0]!.line - frames[0]!.bar))
+        ).toBeLessThanOrEqual(12.5);
         expect(f.foot).toBeGreaterThanOrEqual(900);
         expect(f.top).toBe(frames[0]!.top);
       }
@@ -1806,6 +1809,243 @@ test.describe("zen mode and auto zen (round 13)", () => {
       await expect(page).toHaveScreenshot(`zen-hidden-${theme}.png`);
     });
   }
+});
+
+test.describe("slim headers in zen (ADR-135)", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  const PANE = ".chgpane, .wmain";
+  /** Where the bars over what you read stand, from the window's top in the app's pixels; one out of sight left out. */
+  const bars = (page: Page) =>
+    page.evaluate(() => {
+      const z = Number(document.documentElement.style.zoom || 1);
+      const foot = (s: string) =>
+        [...document.querySelectorAll(s)]
+          .flatMap((el) => {
+            const r = el.getBoundingClientRect();
+            const top = document.elementFromPoint(
+              r.left + r.width / 2,
+              r.bottom - 3
+            );
+            return top && el.contains(top) ? [Math.round(r.bottom / z)] : [];
+          })
+          .sort((a, b) => a - b)[0] ?? 0;
+      return {
+        line: foot(".zline"),
+        full: foot(".zfull"),
+        pane: foot(".chgpane > .phead"),
+        file: foot(".chg > .ch"),
+      };
+    });
+  /** The first line of code in sight at the pane's middle, and where it stands. */
+  const line = (page: Page) =>
+    page.evaluate((s) => {
+      const r = document.querySelector(s)!.getBoundingClientRect();
+      const el = document
+        .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)!
+        .closest(".cl")!;
+      return [el.textContent, el.getBoundingClientRect().top];
+    }, PANE);
+  const down = async (page: Page) => {
+    const box = (await page.locator(PANE).first().boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 700);
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.classList.contains("zen"))
+      )
+      .toBe(true);
+    // Deep in a card, its bar held at the pane's top
+    await page.locator(PANE).evaluate((el) => {
+      const c = [...el.querySelectorAll<HTMLElement>(".chg")].at(-1)!;
+      const by = c.getBoundingClientRect().top - el.getBoundingClientRect().top;
+      el.scrollTop += Math.max(0, by + 300);
+    });
+    await page.waitForTimeout(900);
+  };
+  const state = (page: Page) =>
+    page.evaluate(() => document.documentElement.dataset.zen);
+  const long = (view: string) =>
+    `${view}?entry=commit%3A${process.env.TREEFY_E2E_MANY}`;
+
+  for (const [name, view, full] of [
+    ["Review", "#review", { full: 69, pane: 125, file: 168 }],
+    ["Diff", "#diff", { full: 45, pane: 0, file: 89 }],
+  ] as const) {
+    test(`${name}: one line and a file bar of 29 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
+      page,
+    }) => {
+      await open(page, long(view), "dark", undefined, undefined, false);
+      await down(page);
+      expect(await bars(page)).toEqual({
+        line: 33,
+        full: 0,
+        pane: 0,
+        file: 62,
+      });
+      const was = await line(page);
+      await page.mouse.move(1200, 20);
+      await page.waitForTimeout(500);
+      expect(await state(page)).toBe("peek");
+      expect(await bars(page)).toEqual({ line: 0, ...full });
+      expect(await line(page)).toEqual(was);
+      // Down to its last bar it stays; out of it, it slims again
+      await page.mouse.move(1200, (full.pane || full.full) * 1.1 - 8);
+      await page.waitForTimeout(400);
+      expect(await state(page)).toBe("peek");
+      await page.mouse.move(1200, 700);
+      await expect.poll(() => state(page)).toBe("slim");
+      await page.waitForTimeout(400);
+      expect(await bars(page)).toEqual({
+        line: 33,
+        full: 0,
+        pane: 0,
+        file: 62,
+      });
+      expect(await line(page)).toEqual(was);
+    });
+  }
+
+  test("the flow's own bar, in sight at its tree's top, opens nothing: a button under the pointer stays there", async ({
+    page,
+  }) => {
+    await open(page, long("#review"), "dark", undefined, undefined, false);
+    await down(page);
+    const button = page.locator(".flowpane .phead button").last();
+    const was = await button.boundingBox();
+    await button.hover();
+    await page.waitForTimeout(500);
+    expect(await state(page)).toBe("slim");
+    expect(await button.boundingBox()).toEqual(was);
+  });
+
+  test("the Wizard has no header over what you read: its file bar alone, 29 px", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `${long("#wizard")}&step=0`,
+      "dark",
+      undefined,
+      undefined,
+      false
+    );
+    await down(page);
+    expect((await bars(page)).file).toBe(29);
+  });
+
+  test("Tab into the header brings it back, out of it slims it; the commits' picker opened by its key shows its header", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md",
+      "dark",
+      undefined,
+      undefined,
+      false
+    );
+    await down(page);
+    const was = await line(page);
+    await page
+      .locator(".chgpane .phead button")
+      .first()
+      .evaluate((el) => {
+        // As Tab moves it: a key pressed, then the focus
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+        (el as HTMLElement).focus();
+      });
+    await expect.poll(() => state(page)).toBe("peek");
+    await page.waitForTimeout(400);
+    expect(await line(page)).toEqual(was);
+    await page
+      .locator(".flowpane .grp button")
+      .first()
+      .evaluate((el) => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
+        (el as HTMLElement).focus();
+      });
+    await expect.poll(() => state(page)).toBe("slim");
+    // Its picker, by its key, in a header that shows while it's open
+    await page.keyboard.press("KeyC");
+    await page.waitForTimeout(400);
+    expect(
+      await page
+        .locator(".zfull")
+        .evaluate((el) => getComputedStyle(el).opacity)
+    ).toBe("1");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    expect(
+      await page
+        .locator(".zfull")
+        .evaluate((el) => getComputedStyle(el).opacity)
+    ).toBe("0");
+  });
+
+  test("every frame of the fold and of the way back, a line of code goes one way, no step past the slide's own", async ({
+    page,
+  }) => {
+    await open(page, long("#review"), "dark", undefined, undefined, false);
+    await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 5000));
+    await page.waitForTimeout(900);
+    for (const folded of [true, false]) {
+      const tops = await page.evaluate(
+        () =>
+          new Promise<number[]>((done) => {
+            const r = document
+              .querySelector(".chgpane")!
+              .getBoundingClientRect();
+            const el = document
+              .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)!
+              .closest(".cl")!;
+            const out: number[] = [];
+            const t0 = performance.now();
+            document.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "z",
+                code: "KeyZ",
+                altKey: true,
+                bubbles: true,
+              })
+            );
+            const step = () => {
+              out.push(el.getBoundingClientRect().top);
+              if (performance.now() - t0 < 500) {
+                requestAnimationFrame(step);
+              } else {
+                done(out);
+              }
+            };
+            requestAnimationFrame(step);
+          })
+      );
+      const way = folded ? -1 : 1;
+      tops.slice(1).forEach((t, i) => {
+        expect((t - tops[i]!) * way).toBeGreaterThanOrEqual(-0.5);
+      });
+      // The app's bars, 101 px, and the header's 69 cut to 33
+      expect((tops.at(-1)! - tops[0]!) * way).toBeGreaterThan(100);
+      expect((tops.at(-1)! - tops[0]!) * way).toBeLessThan(138 * 1.1);
+      await page.waitForTimeout(900);
+    }
+  });
+
+  test("Settings' Header in zen at Full keeps the headers as they are", async ({
+    page,
+  }) => {
+    await open(page, long("#review"), "dark", undefined, undefined, false, {
+      zenHeader: "full",
+    });
+    await down(page);
+    expect(await state(page)).toBeUndefined();
+    expect(await bars(page)).toEqual({
+      line: 0,
+      full: 69,
+      pane: 125,
+      file: 168,
+    });
+  });
 });
 
 /** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */

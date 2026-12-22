@@ -101,6 +101,7 @@ export function Minimap({
         h: `${Math.max(2, box.h * k)}px`,
       };
     };
+    const heldAt = () => Number(getComputedStyle(w).top.replace("px", ""));
     // Every read first, then the writes
     const place = () => {
       if (!strip) {
@@ -125,7 +126,7 @@ export function Minimap({
       }
       // Under the card's header where it sticks, down to above the review session's button, which floats over the window's foot: a
       // change near a long file's end is marked there; a short card's as long as the card
-      const hold = Number(getComputedStyle(w).top.replace("px", ""));
+      const hold = heldAt();
       const next = reach(hold, pane.clientHeight, height);
       const z = zoomOf();
       const top = el.getBoundingClientRect().top;
@@ -215,7 +216,12 @@ export function Minimap({
         return;
       }
       if (s) {
-        const now = new DOMMatrix(getComputedStyle(s.page).transform).m42;
+        // A slim header holds it higher (zen-head.css)
+        held = heldAt();
+        const now = s.page.reduce(
+          (y, el) => y + new DOMMatrix(getComputedStyle(el).transform).m42,
+          0
+        );
         const still = where(-now);
         c.style.transform = still.strip;
         v.style.transform = still.frame;

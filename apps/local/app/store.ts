@@ -183,6 +183,8 @@ export interface Settings {
   readFirst: boolean;
   /** Auto zen: the top bar and the tabs slide away as you scroll down what you read, and back as you scroll up (ADR-120). */
   autoZen: boolean;
+  /** What zen leaves over what you read: its headers cut to one line each, a hover bringing them back, or as they are (ADR-135). */
+  zenHeader: "full" | "slim";
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -211,6 +213,7 @@ export const DEFAULTS: Settings = {
   ghViewed: true,
   readFirst: false,
   autoZen: true,
+  zenHeader: "slim",
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
 export const minimapOf = (

@@ -241,37 +241,39 @@ export function NamedCode({
   return (
     <div class="chg named-code">
       <div class="ch">
-        <PathIcon path={place.path} size={14} />
-        <span class="fp">
-          <span class="dir">{splitPath(place.path).dir}</span>
-          {splitPath(place.path).name}
-        </span>
-        <span class="where">
-          {place.symbol
-            ? `#${place.symbol}`
-            : place.line
-              ? `line ${place.line}`
-              : ""}
-        </span>
-        <span class="spacer" />
-        <button
-          type="button"
-          class="iconbtn"
-          style={{ width: "24px", height: "24px" }}
-          title="Open the whole file"
-          onClick={() =>
-            go({
-              view: "files",
-              file: place.path,
-              line: place.line,
-              symbol: place.symbol,
-              entry: route.value.entry,
-              side: "head",
-            })
-          }
-        >
-          <External size={13} />
-        </button>
+        <div class="chin">
+          <PathIcon path={place.path} size={14} />
+          <span class="fp">
+            <span class="dir">{splitPath(place.path).dir}</span>
+            {splitPath(place.path).name}
+          </span>
+          <span class="where">
+            {place.symbol
+              ? `#${place.symbol}`
+              : place.line
+                ? `line ${place.line}`
+                : ""}
+          </span>
+          <span class="spacer" />
+          <button
+            type="button"
+            class="iconbtn"
+            style={{ width: "24px", height: "24px" }}
+            title="Open the whole file"
+            onClick={() =>
+              go({
+                view: "files",
+                file: place.path,
+                line: place.line,
+                symbol: place.symbol,
+                entry: route.value.entry,
+                side: "head",
+              })
+            }
+          >
+            <External size={13} />
+          </button>
+        </div>
       </div>
       {text === null ? (
         <div
