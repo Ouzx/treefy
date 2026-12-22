@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import { graph, headOf, prsHere, repoName } from "../../shared/prs";
+import { graph, headOf, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { store as kept } from "../../shared/util";
 import {
@@ -104,7 +104,9 @@ async function onPr(
   r: Pick<Review, "repos">
 ) {
   const at = name.value;
-  if (graph.value?.at !== at && src.value?.act) {
+  // A workspace's own may be read before those of the repos in it
+  const read = graph.value?.at === at && inside.value?.at === at;
+  if (!read && src.value?.act) {
     await readPrs().catch(() => {});
   }
   if (name.value !== at) {

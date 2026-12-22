@@ -267,6 +267,24 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     );
   });
 
+  test("a workspace's PRs not all read yet: they're read before the verdict goes, to the one in each repo", async () => {
+    const act = async (...all: unknown[]) => posted.push(all);
+    const web = { ...G.prs[0]!, repo: "web", number: 3, title: "In web" };
+    src.value = {
+      ...src.value,
+      act,
+      prsInside: async () => [web],
+    } as unknown as Source;
+    judgeKey("approve", ENTRY, {
+      ...r,
+      repos: [...r.repos, { path: "web", base: "b", head: "beef" }],
+    });
+    await settle();
+    expect(posted.map((p) => (p[2] as { number: number }).number)).toEqual([
+      7, 3,
+    ]);
+  });
+
   const task = {
     title: "Steep the alarm",
     branches: [{ name: "wt/steep-alarm", entry: ENTRY, rev: revOf(r) }],
