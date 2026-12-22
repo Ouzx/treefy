@@ -171,6 +171,19 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     ]);
   });
 
+  test("a part with work and no PR says so, where GitHub has the repo's others", async () => {
+    const ws = workspace();
+    const all = prs(ws);
+    const { json } = await start(ws, {
+      gh: from({ ...all, [`${ws}/web`]: [] }),
+    });
+    const x: Tasks = await json("/api/tasks");
+    expect(by(x, "wt/send").parts.map((p) => [p.name, p.early])).toEqual([
+      ["app", undefined],
+      ["web", true],
+    ]);
+  });
+
   test("a task merged in one repo stays one while its work in another has no PR; merged in both, it's to clean up", async () => {
     const ws = workspace();
     squash(`${ws}/app`, "wt/done");

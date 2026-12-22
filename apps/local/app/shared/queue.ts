@@ -163,13 +163,20 @@ export function holdsOf(t: Task, all: readonly Task[]) {
   };
 }
 
-/** What an approved task still waits for, a few words each: what it collides with only in code, and all that's left but its card. */
+/** What an approved task still waits for, a few words each: a part with no PR or a draft, what it collides with only in code, and all that's left but its card. */
 export function waitsFor(t: Task, all: readonly Task[]) {
   const { after, code } = holdsOf(t, all);
   const met = [...new Set(code.flatMap((c) => c.tasks))];
   return (
     [
       ...(t.early ? ["no PR yet"] : []),
+      ...t.parts.flatMap(({ name, pr, early }) =>
+        pr?.state === "draft"
+          ? `${name} #${pr.number} is a draft`
+          : early && !t.early
+            ? `no PR in ${name}`
+            : []
+      ),
       ...after.map((x) => `after ${x.title}`),
       ...(met.length
         ? [

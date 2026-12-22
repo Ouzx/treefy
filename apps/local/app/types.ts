@@ -205,6 +205,8 @@ export interface TaskPart {
   added: number;
   removed: number;
   pr?: Omit<Pr, "files" | "mentions" | "lead" | "conflicts">;
+  /** It has no PR, where GitHub has the repo's others. */
+  early?: true;
   /** The worktree it's checked out in, by its folder. */
   worktree?: string;
 }

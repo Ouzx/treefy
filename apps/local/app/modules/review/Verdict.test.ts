@@ -257,6 +257,24 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     );
   });
 
+  test("a task's draft PR gets its verdict as an open one's does; a merged one none", async () => {
+    const [one, two] = task.parts;
+    judgeTask(
+      {
+        ...task,
+        parts: [
+          { ...one!, pr: { ...one!.pr!, state: "draft" } },
+          { ...two!, pr: { ...two!.pr!, state: "merged" } },
+        ],
+      },
+      "approved"
+    );
+    await settle();
+    expect(posted.map((p) => p[2])).toEqual([
+      { number: 7, verdict: "approve", sha: HEAD },
+    ]);
+  });
+
   test("a task's verdict is a step: undo puts back what you said before, redo says it again", async () => {
     settings.value = { ...settings.value, ghVerdict: "never" };
     judgeTask(task, "changes");

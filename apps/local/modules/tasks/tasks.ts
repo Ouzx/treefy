@@ -210,7 +210,9 @@ const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
         entry: entry.id,
         added,
         removed,
-        ...(own && { pr: { ...brief, ...(head && { tip: head }) } }),
+        ...(own
+          ? { pr: { ...brief, ...(head && { tip: head }) } }
+          : here.at.get(repo)!.source === "github" && { early: true as const }),
         ...(own?.worktree && { worktree: own.worktree }),
       },
     ];

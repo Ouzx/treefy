@@ -27,7 +27,7 @@ import {
   step,
   toast,
 } from "../../store";
-import type { Task } from "../../types";
+import type { Pr, Task } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
@@ -50,6 +50,8 @@ interface GhVerdict {
   kind: Verdict["kind"];
   words: string;
 }
+/** Whether a PR takes a verdict: one still open, a draft too. */
+const takes = (state?: Pr["state"]) => state === "open" || state === "draft";
 const prWord = (p: GhPr) => `${p.name ? `${p.name} ` : ""}#${p.number}`;
 
 /** A verdict waiting for your yes before it goes to GitHub, with what will be posted. */
@@ -115,7 +117,7 @@ async function onPr(
     kind,
     prs.flatMap(({ repo = "", number, title, state }) => {
       const sha = r.repos.find((x) => x.path === repo)?.head;
-      return number && sha && (state === "open" || state === "draft")
+      return number && sha && takes(state)
         ? [
             {
               repo,
@@ -355,7 +357,7 @@ export function judge(
 
 /**
  * A task judged, from its card or from Review+: approved, sent back, or a verdict taken back, on each of its branches at the revision
- * its card was read at, and to the open PR of each of its repos as the setting says. Judging it is looking at it. A step undo takes
+ * its card was read at, and to the PR of each of its repos, open or a draft, as the setting says. Judging it is looking at it. A step undo takes
  * back, since the next task is already in front of you.
  */
 export function judgeTask(
@@ -379,7 +381,7 @@ export function judgeTask(
     kind,
     t.parts.flatMap(({ repo, name: folder, pr }) => {
       const sha = pr?.tip ?? pr?.sha;
-      return pr?.number && pr.state === "open" && sha
+      return pr?.number && takes(pr.state) && sha
         ? [
             {
               repo,

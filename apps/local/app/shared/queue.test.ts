@@ -210,6 +210,23 @@ test("what an approved task waits for, in words: no PR yet, what merges first, w
   const words = (more: Partial<Task>) => waitsFor(task("x", more), all);
   expect(words({})).toBe("ready to merge");
   expect(words({ early: true })).toBe("no PR yet");
+  // One of its repos has none, or a draft: not to merge yet, whatever the others are
+  const part = (name: string, more: object) =>
+    ({ repo: name, name, branch: "x", ...more }) as Task["parts"][number];
+  const open = part("app", { pr: { number: 7, state: "open" } });
+  expect(words({ parts: [open] })).toBe("ready to merge");
+  expect(
+    words({
+      parts: [
+        open,
+        part("web", { early: true }),
+        part("api", { pr: { number: 9, state: "draft" } }),
+      ],
+    })
+  ).toBe("no PR in web · api #9 is a draft");
+  expect(words({ early: true, parts: [part("web", { early: true })] })).toBe(
+    "no PR yet"
+  );
   expect(words({ clashes: [clash("a", "docs/log.md")] })).toBe(
     "ready to merge"
   );
