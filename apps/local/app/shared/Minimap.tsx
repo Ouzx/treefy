@@ -271,6 +271,9 @@ export function Minimap({
     // a pixel that no scroll event says, and with the card's top in sight would leave the foot that far off
     let settle = 0;
     const scrolled = () => {
+      // Scrolled while a slide moves it: its motion was for the place it left, so each frame places it instead
+      moving?.cancel();
+      moving = undefined;
       if (!near || settle) {
         return;
       }

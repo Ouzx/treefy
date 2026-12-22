@@ -265,7 +265,8 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
     test(`at ${size * 100}%: 88 px over the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
       page,
     }) => {
-      await open(page, LONG_CARD);
+      // On the browser's own frames, which place the strip as the page scrolls
+      await open(page, LONG_CARD, "dark", undefined, undefined, false);
       await page.evaluate((scale) => {
         const k = JSON.parse(localStorage.getItem("treefy:settings")!);
         localStorage.setItem(
@@ -393,6 +394,15 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
           document.documentElement.classList.contains("zen")
         )
       ).toBe(true);
+      // From the card's top, the wheel going on through the slide: the card moves up under the strip meanwhile
+      await page.locator(".chgpane").evaluate((p) => (p.scrollTop = 0));
+      await page.waitForTimeout(700);
+      await slide(async () => {
+        for (let i = 0; i < 6; i++) {
+          await page.mouse.wheel(0, 40);
+          await page.waitForTimeout(40);
+        }
+      }, false);
       // At the card's end, it goes up with the end, its foot 4 px over it
       await page
         .locator(".chgpane")
