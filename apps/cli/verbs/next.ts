@@ -1,7 +1,8 @@
-import { doubtsIn, kindWord } from "@treefy/core";
-import { active, doubts, notes } from "@treefy/local/shared/notes";
+import { doubtsIn, kindWord, plural } from "@treefy/core";
+import { active, doubts, notes, sessions } from "@treefy/local/shared/notes";
+import { branchesOf } from "@treefy/local/shared/tasks";
 
-import { changeAt } from "../shared/repo";
+import { changeAt, topOf } from "../shared/repo";
 import { readyOf } from "./ready";
 
 /** One thing to do now: what it is, in a line, and the command that settles it; ready's, the line as `treefy ready` words it. */
@@ -14,20 +15,44 @@ export interface Step {
 }
 
 /**
- * What to do now in the change where it runs, in one call, a step each with the command that settles it (ADR-115): the open notes of
- * the review session the app shows, the change's doubts, then what `treefy ready` lists, its notes on the change left out as said.
+ * What to do now in the change where it runs, in one call, a step each with the command that settles it (ADR-115): the open notes on
+ * the change, its task's other branches too, in whichever review session, and those on no change in the one the app shows; how many
+ * there are on other changes, whose own agents have them; the change's doubts; then what `treefy ready` lists, its notes on the
+ * change left out as said.
  */
 export async function nextOf(dir: string, word?: string) {
   const { entry, left, whole } = await readyOf(dir, word);
   const { store } = await changeAt(dir, word);
-  const id = active(store);
-  const steps: Step[] = (id ? notes(store, id) : [])
-    .filter((n) => !n.resolved)
+  const shown = active(store);
+  const own = new Set([
+    entry,
+    ...(entry.startsWith("branch:")
+      ? branchesOf(store, entry.slice("branch:".length)).map(
+          (b) => `branch:${b}`
+        )
+      : []),
+    ...(word ? [] : [`worktree:${topOf(dir)}`]),
+  ]);
+  const open = sessions(store)
+    .flatMap((s) => notes(store, s.id))
+    .filter((n) => !n.resolved);
+  const steps: Step[] = open
+    .filter((n) => (n.entry ? own.has(n.entry) : n.session === shown))
     .map((n) => ({
       kind: "note",
       text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${n.text.split("\n")[0]!.trim()}`,
       command: `treefy notes --resolve ${n.id} --reply "<what you did>"`,
     }));
+  const others = open.filter(
+    (n) => n.session === shown && n.entry && !own.has(n.entry)
+  );
+  if (others.length) {
+    steps.push({
+      kind: "note",
+      text: `${plural(others.length, "open note")} on other changes`,
+      command: "treefy notes lists them",
+    });
+  }
   for (const d of doubtsIn(whole.files, doubts(store))) {
     const [a, b] = d.lines;
     steps.push({
@@ -60,7 +85,7 @@ export const nextText = (entry: string, next: readonly Step[]) =>
     ? `${[
         `Next in ${entry}:`,
         ...next.flatMap((s) => [
-          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy ") ? `act on it, then ${s.command}` : s.command}` : ""}`,
+          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy notes --") ? `act on it, then ${s.command}` : s.command}` : ""}`,
           ...(s.items ?? []).map((x) => `  - ${x}`),
         ]),
       ].join("\n")}\n`

@@ -64,6 +64,31 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     );
   });
 
+  test("each agent gets its own: the notes on this change, in whichever session, and those on none in the one shown; the others' only counted", () => {
+    const { wt, store } = workspace();
+    const on = (id: string, session: string, entry?: string) =>
+      saveNote(store, note(id, session, 1, { entry, text: `Do ${id}` }));
+    on("n-mine", "s1", "branch:wt/send");
+    on("n-other", "s1", "branch:wt/other");
+    on("n-any", "s1");
+    on("n-older", "s0", "branch:wt/send");
+    on("n-elsewhere", "s0");
+    activate(store, "s1");
+    const { next } = JSON.parse(run(["next", "--json"], wt)[1]) as {
+      next: { kind: string; text: string; command?: string }[];
+    };
+    const said = next.filter((x) => x.kind === "note");
+    expect(said.map((x) => x.text).sort()).toEqual([
+      "1 open note on other changes",
+      "Note n-any: Do n-any",
+      "Note n-mine: Do n-mine",
+      "Note n-older: Do n-older",
+    ]);
+    expect(said.find((x) => x.text.startsWith("1 "))?.command).toBe(
+      "treefy notes lists them"
+    );
+  });
+
   test("a change with no note or doubt: what treefy ready lists", () => {
     const { ws } = workspace();
     const [status, out] = run(["next", `worktree:${ws}/lib`], `${ws}/lib`);

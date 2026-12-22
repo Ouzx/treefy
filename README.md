@@ -292,7 +292,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy doc edit <path> [--title <title>]` | A tree doc's tree, from stdin, as Tidy draws it; its words and sections stay as they are, byte for byte, and its title too unless `--title` gives one. With `--title` and nothing on stdin, the title alone |
 | `treefy section set <path>#[<label>]` | A node's section, `## <label>`, set to the words on stdin, a new one where the tree's order puts it; with no label (`<path>#`), the root's words, between the tree and the first section; nothing on stdin removes them |
 | `treefy diff <before> <after>` | A diff tree for each tree that changed between two files, or two `<rev>:<path>` |
-| `treefy next [<branch> \| <worktree> \| <commit>] [--json]` | What to do now, one call: the open notes, the change's doubts and what `treefy ready` lists, each with the command that settles it; MCP's `next` too |
+| `treefy next [<branch> \| <worktree> \| <commit>] [--json]` | What to do now, one call: the open notes on the change, its doubts and what `treefy ready` lists, each with the command that settles it; MCP's `next` too |
 | `treefy notes [--session <id> \| --all] [--json]` | The open notes of the review session open in the app; `--sessions` lists the sessions |
 | `treefy notes --resolve <id> [--reply <text>]` | Marks a note resolved, with the reply the app shows beside it |
 | `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md> \| --write -]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
