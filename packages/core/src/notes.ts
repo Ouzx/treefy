@@ -37,6 +37,7 @@ export interface Anchor {
 export interface NoteFrom {
   /** The view, or one of the app's tours. */
   view:
+    | "queue"
     | "overview"
     | "review"
     | "wizard"

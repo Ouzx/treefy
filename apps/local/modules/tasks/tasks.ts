@@ -146,7 +146,7 @@ const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
     if (!added && !removed && !own) {
       return [];
     }
-    const { files: _, mentions: _m, said: _s, lead: _l, ...pr } = own ?? {};
+    const { files: _, mentions: _m, lead: _l, ...pr } = own ?? {};
     const { conflicts: _c, ...brief } = pr as Pr;
     return [
       {

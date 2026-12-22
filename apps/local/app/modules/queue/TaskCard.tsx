@@ -1,0 +1,493 @@
+import { hash } from "@treefy/core";
+import type { ComponentChildren } from "preact";
+import { useState } from "preact/hooks";
+
+import { Badge } from "../../shared/bits";
+import {
+  Alert,
+  Check,
+  ChevronRight,
+  CopyIcon,
+  External,
+  Message,
+  Pencil,
+  PrIcon,
+  Tilde,
+  X,
+} from "../../shared/icons";
+import { hit } from "../../shared/keys";
+import { asked } from "../../shared/prs";
+import { askReady, holdsOf } from "../../shared/queue";
+import { tasksHere } from "../../shared/tasks";
+import { tip } from "../../shared/Tip";
+import { ago, copy, plural } from "../../shared/util";
+import {
+  askAgent,
+  changeReview,
+  dropNote,
+  fill,
+  fromHere,
+  newSessionId,
+  notes,
+  putNote,
+  reviewed,
+  sessionId,
+  step,
+  toast,
+} from "../../store";
+import type { Shown, Task, TaskPart } from "../../types";
+import { CheckDot } from "../prs/Prs";
+
+/** Words with code between backticks, drawn as code. */
+const Ticks = ({ text }: { text: string }) => (
+  <>
+    {text
+      .split(/`([^`]+)`/)
+      .map((s, i) => (i % 2 ? <code key={i}>{s}</code> : s))}
+  </>
+);
+
+/** How good a line of "Does it work" is, in a word or two; the look of each is task-card.css's. */
+export const PROOF: Record<
+  Shown["state"],
+  { icon: ComponentChildren; words: (w: Shown) => string }
+> = {
+  ran: {
+    icon: <Check size={12} />,
+    words: ({ run }) => `ran ${ago(run!.at)}, passed`,
+  },
+  old: {
+    icon: <Tilde size={12} />,
+    words: ({ run }) => `passed ${ago(run!.at)}, on code that changed since`,
+  },
+  failed: {
+    icon: <X size={12} />,
+    words: ({ run }) => `failed ${ago(run!.at)}, exit ${run!.code}`,
+  },
+  said: { icon: <Message size={11} />, words: () => "your agent's word alone" },
+  not: { icon: null, words: () => "not proven" },
+};
+
+/** A line of "Does it work": proven or not, by what run; pressed, what that run printed. */
+function Line({ w }: { w: Shown }) {
+  const { icon, words } = PROOF[w.state];
+  const line = (
+    <>
+      <span class={`tc-mark ${w.state}`}>{icon}</span>
+      <span class="tc-words">
+        <span>
+          <Ticks text={w.text} />
+        </span>
+        <span class="tc-how">{words(w)}</span>
+      </span>
+    </>
+  );
+  return w.run?.tail ? (
+    <details class="tc-run">
+      <summary class="tc-line">
+        {line}
+        <ChevronRight size={13} class="tc-chev" />
+      </summary>
+      <pre>
+        $ {w.run.command}
+        {"\n"}
+        {w.run.tail}
+      </pre>
+    </details>
+  ) : (
+    <div class="tc-line">{line}</div>
+  );
+}
+
+/** A question's note, one for each question of a task, so an answer said again takes its place. */
+const noteOf = (entry: string, question: string) =>
+  `n${hash(`${entry}\n${question}`)}`;
+
+/** The last answer's word to the agent, on its way or there. */
+let told: Promise<void> = Promise.resolve();
+/**
+ * Answers a question of the card otherwise than its agent would go on with: kept with your review, and a must-fix for the agent, as
+ * its work stands on the other answer. No words take it back: the agent goes on as it said. A step undo takes back.
+ */
+export async function answerWith(t: Task, question: string, text: string) {
+  const { entry } = t.branches[0]!;
+  const was = reviewed.value[entry]?.answers[question] ?? "";
+  const words = text.trim();
+  if (words === was) {
+    return;
+  }
+  const id = noteOf(entry, question);
+  const tell = async (now: string) => {
+    if (now) {
+      const from = fromHere();
+      await putNote({
+        id,
+        session: (sessionId.value ??= newSessionId()),
+        entry,
+        at: {},
+        kind: "must-fix",
+        text: `You asked: ${question}\nMy answer: ${now}`,
+        created: new Date().toISOString(),
+        ...(from && { from }),
+      });
+    } else {
+      await dropNote(id);
+    }
+  };
+  const say = (now: string) => {
+    changeReview({ answers: { [question]: now } }, entry);
+    // One after another: an answer taken back at once waits for its note to be kept before it takes it away
+    told = told.catch(() => {}).then(() => tell(now));
+    return told;
+  };
+  step(
+    words ? `answered: ${question}` : `its agent's answer: ${question}`,
+    () => say(was),
+    () => say(words)
+  );
+  await say(words).catch((e: unknown) =>
+    toast(
+      `Your agent wasn't told: ${e instanceof Error ? e.message : String(e)}`
+    )
+  );
+}
+
+/** A question of the card: what its agent goes on with if you say nothing, picked already; your own answer in its place, once you give one. */
+function Question({
+  t,
+  question,
+  answer,
+}: {
+  t: Task;
+  question: string;
+  answer: string;
+}) {
+  const yours = reviewed.value[t.branches[0]!.entry]?.answers[question];
+  const [open, setOpen] = useState(false);
+  const send = (text: string) => {
+    setOpen(false);
+    void answerWith(t, question, text);
+  };
+  return (
+    <li class="tc-ask">
+      <p>
+        <Ticks text={question} />
+      </p>
+      <div class={`tc-answer ${yours ? "off" : "on"}`}>
+        <Check size={13} />
+        <span>
+          <Ticks text={answer} />
+        </span>
+        <span class="tc-how">
+          {yours ? "its agent's" : "goes on with this if you say nothing"}
+        </span>
+      </div>
+      {yours && !open && (
+        <div class="tc-answer on yours">
+          <Check size={13} />
+          <span>{yours}</span>
+          <span class="tc-how">yours, sent to your agent</span>
+        </div>
+      )}
+      {open ? (
+        <form
+          class="tc-field"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send(new FormData(e.currentTarget).get("answer") as string);
+          }}
+        >
+          <input
+            class="input"
+            name="answer"
+            autocomplete="off"
+            defaultValue={yours ?? ""}
+            placeholder="Your answer, then Enter"
+            aria-label={`Your answer: ${question}`}
+            ref={(el) => el?.focus()}
+            onBlur={(e) => !e.currentTarget.value.trim() && setOpen(false)}
+            onKeyDown={(e) => {
+              if (hit(e, "close")) {
+                e.stopPropagation();
+                setOpen(false);
+              }
+            }}
+          />
+        </form>
+      ) : (
+        <button
+          type="button"
+          class="linkish tc-other"
+          data-asks={yours ? undefined : ""}
+          {...tip(
+            yours
+              ? "Change your answer; empty, your agent goes on with its own"
+              : "Another answer: your agent changes it",
+            "act"
+          )}
+          onClick={() => setOpen(true)}
+        >
+          <Pencil size={12} />
+          {yours ? "Change it" : "Answer otherwise"}
+        </button>
+      )}
+    </li>
+  );
+}
+
+/** Asks your agent to finish what's left of these tasks, as one note; the asks it holds already aren't sent again. */
+export async function askLeft(tasks: readonly Task[]) {
+  await askAgent(
+    askReady(tasks),
+    {},
+    "must-fix",
+    tasks.length === 1 ? tasks[0]!.branches[0]!.entry : ""
+  );
+  toast(
+    tasks.length === 1
+      ? "Asked: it comes back to you once nothing is left"
+      : `Asked for ${tasks.length} tasks: each comes back to you once nothing is left`
+  );
+}
+
+/** What's left for its agent, and one press that asks for it. */
+function LeftList({ t }: { t: Task }) {
+  const done = asked(notes.value, t.branches[0]!.entry, askReady([t]));
+  return (
+    <section class="tc-s tc-left">
+      <h3>Not ready yet</h3>
+      <ul>
+        {t.left.map((l) => (
+          <li key={l.text}>
+            {l.items?.length ? (
+              <details>
+                <summary>
+                  {l.text} <ChevronRight size={12} class="tc-chev" />
+                </summary>
+                <ul>
+                  {l.items.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              l.text
+            )}
+          </li>
+        ))}
+      </ul>
+      <button
+        type="button"
+        class="btn small primary"
+        disabled={done}
+        {...tip("A note in the session: settle each of these", "act")}
+        onClick={() => void askLeft([t])}
+      >
+        <Message size={14} />
+        {done ? "Asked your agent" : "Ask your agent"}
+      </button>
+    </section>
+  );
+}
+
+const STATE = { open: "", draft: "draft", merged: "merged", closed: "closed" };
+
+/** A task's part in one repo: its PR, one press from GitHub, with its state, checks and lines; or its branch, with no PR yet. */
+function Part({ p }: { p: TaskPart }) {
+  const { pr } = p;
+  const words = (
+    <>
+      <span class="ix-state" data-pr={pr?.number ? pr.state : undefined}>
+        <PrIcon state={pr?.number ? pr.state : "draft"} />
+      </span>
+      <b>{p.name}</b>
+      {pr?.number ? (
+        <span class="num">#{pr.number}</span>
+      ) : (
+        <span class="faint">no PR yet</span>
+      )}
+      {pr?.number && STATE[pr.state as keyof typeof STATE] && (
+        <span class="faint">{pr.state}</span>
+      )}
+      {pr?.merge === "conflicts" && <Badge tone="red">conflicts</Badge>}
+      {pr?.state !== "merged" && <CheckDot c={pr?.checks} />}
+      <span class="tc-lines num">
+        <span class="plus">+{p.added}</span>{" "}
+        <span class="minus">−{p.removed}</span>
+      </span>
+    </>
+  );
+  return pr?.url ? (
+    <a
+      class="tc-part"
+      href={pr.url}
+      target="_blank"
+      rel="noreferrer noopener"
+      title={`${pr.title}: open it on GitHub`}
+    >
+      {words}
+      <External size={12} />
+    </a>
+  ) : (
+    <div class="tc-part" title={p.branch}>
+      {words}
+    </div>
+  );
+}
+
+/** What merges before it and what it collides with, each one press from its own card; else any order. */
+function Order({ t }: { t: Task }) {
+  const holds = holdsOf(t, tasksHere()?.tasks ?? []);
+  const why = (id: string) => t.card?.order.find((o) => o.after === id)?.why;
+  return (
+    <section class="tc-s">
+      <h3>Merge order</h3>
+      {holds.length ? (
+        <ul class="tc-order">
+          {holds.map((h) => (
+            <li key={`${h.kind}${h.task.id}`} class={h.kind}>
+              {h.kind === "clash" && <Alert size={13} />}
+              <span>
+                {h.kind === "after" ? "After " : "Collides with "}
+                <button
+                  type="button"
+                  class="linkish"
+                  onClick={() => fill({ entry: h.task.branches[0]!.entry })}
+                >
+                  {h.task.title}
+                </button>
+                {h.kind === "after"
+                  ? why(h.task.id) && `: ${why(h.task.id)}`
+                  : null}
+                {h.kind === "clash" && (
+                  <span
+                    class="tc-how"
+                    title={[...h.files, ...h.numbers].join("\n")}
+                  >
+                    {[
+                      ...(h.files.length
+                        ? [
+                            `the same lines in ${plural(h.files.length, "file")}`,
+                          ]
+                        : []),
+                      ...(h.numbers.length
+                        ? ["the same number on two migrations"]
+                        : []),
+                    ].join("; ")}
+                  </span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p class="faint">Any order.</p>
+      )}
+    </section>
+  );
+}
+
+/**
+ * A task as its reviewer reads it first (ADR-133): the four questions of its card, each always in the same place, whether each line of
+ * it is proven, and its parts across the repos; what's left for its agent on top while anything is. The queue shows it whole.
+ */
+export function TaskCard({ t }: { t: Task }) {
+  const { card } = t;
+  return (
+    <div class="tcard">
+      <div class="tc-main">
+        {t.left.length > 0 && <LeftList t={t} />}
+        {(card || t.lead) && (
+          <section class="tc-s">
+            <h3>What it does</h3>
+            <p class="tc-does">
+              <Ticks text={card?.does ?? t.lead!} />
+            </p>
+            {!card && (
+              <p class="faint">
+                From its PR: your agent wrote no card for it yet.
+              </p>
+            )}
+            {t.old && (
+              <p class="faint">
+                The card was written before the last commit: it may have moved
+                on.
+              </p>
+            )}
+          </section>
+        )}
+        {card && (
+          <section class="tc-s">
+            <h3>Does it work</h3>
+            <div class="tc-works">
+              {t.works.map((w) => (
+                <Line key={w.text} w={w} />
+              ))}
+            </div>
+          </section>
+        )}
+        {card && (
+          <section class="tc-s">
+            <h3>Needs you</h3>
+            {card.needs.length ? (
+              <ul class="tc-asks">
+                {card.needs.map((n) => (
+                  <Question
+                    key={`${t.id}${n.question}`}
+                    t={t}
+                    question={n.question}
+                    answer={n.default}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p class="faint">Nothing to decide.</p>
+            )}
+          </section>
+        )}
+      </div>
+      <aside class="tc-side">
+        <section class="tc-s">
+          <h3>{plural(t.parts.length, "repo")}</h3>
+          <div class="tc-parts">
+            {t.parts.map((p) => (
+              <Part key={`${p.repo}${p.branch}`} p={p} />
+            ))}
+          </div>
+        </section>
+        <Order t={t} />
+        {card && card.reviews.length > 0 && (
+          <section class="tc-s">
+            <h3>Reviews</h3>
+            <ul>
+              {card.reviews.map((r) => (
+                <li key={r.by}>
+                  {r.by}: {r.found} found, {r.fixed} fixed
+                  {r.text && <span class="tc-how">{r.text}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {card?.session && (
+          <section class="tc-s">
+            <h3>Talk to its agent</h3>
+            <button
+              type="button"
+              class="tc-copy mono"
+              {...tip("Copy the command that opens its session again")}
+              onClick={() =>
+                void copy(`claude --resume ${card.session}`).then(() =>
+                  toast("Copied: run it in the repo's folder")
+                )
+              }
+            >
+              <span>claude --resume {card.session}</span>
+              <CopyIcon size={13} />
+            </button>
+          </section>
+        )}
+      </aside>
+    </div>
+  );
+}

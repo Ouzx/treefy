@@ -15,6 +15,8 @@ export const KEYS = {
   files: ["5"],
   docs: ["6"],
   diff: ["7"],
+  // Round 18's, so every view keeps its number
+  queue: ["Shift+1"],
   // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
@@ -324,6 +326,7 @@ export const HELP: [
         "Overview, Review, Wizard, PRs, Files, Docs, Diff",
         ["overview", "review", "wizard", "prs", "files", "docs", "diff"],
       ],
+      ["The queue: what waits for you", ["queue"]],
       ["The box: anything a few keys away", ["box"]],
       [
         "Twice: the box at prs:, to switch to a PR; three times, at projects:",
@@ -372,6 +375,22 @@ export const HELP: [
       [
         "In the review session: start a new one; copy its open notes",
         ["newSession", "copyNotes"],
+      ],
+    ],
+  ],
+  [
+    "Queue",
+    [
+      ["Up or down the tasks", ["up", "down"]],
+      ["Open the task picked in Review", ["in", "open"]],
+      [
+        "Answer its next question; ask its agent for what's left, when it isn't ready",
+        ["act"],
+      ],
+      ["Approve it, or take it back", ["approve"]],
+      [
+        "Send it back: a must-fix to write in the session; or take that back",
+        ["changes"],
       ],
     ],
   ],

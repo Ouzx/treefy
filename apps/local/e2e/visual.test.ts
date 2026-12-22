@@ -2647,3 +2647,117 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     await expect(page.locator(".flags")).toHaveCount(0);
   });
 });
+
+/** Serves quay, a workspace whose work is three tasks (e2e/setup.ts), and opens it at a route. */
+async function openQuay(page: Page, hash: string, theme?: "light" | "dark") {
+  const { origin, headers } = server();
+  const r = await page.request.post(`${origin}/api/projects`, {
+    data: { path: process.env.TREEFY_E2E_QUAY },
+    headers,
+  });
+  expect(r.ok()).toBe(true);
+  await open(page, hash, theme, "quay");
+}
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of widths) {
+    test.describe(`the tasks, ${width}px, ${theme}`, () => {
+      test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
+
+      for (const [name, hash, at] of [
+        ["queue", "#queue?entry=branch%3Awt%2Fquiet-bells", ".tcard"],
+      ] as const) {
+        test(`${name}: nothing past the window's edge, and as it looked`, async ({
+          page,
+        }) => {
+          await openQuay(page, hash, theme);
+          await page.locator(at).first().waitFor();
+          expect(await overflow(page)).toEqual([]);
+          await expect(page).toHaveScreenshot(`${name}-${width}-${theme}.png`);
+        });
+      }
+    });
+  }
+}
+
+test.describe("the queue (ADR-133)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const titles = (page: Page) =>
+    page.locator("section .qu-row .qu-t").allTextContents();
+
+  /** Presses a key, and waits till the server has what it did: a page closed sooner takes it along, and the next test starts from there. */
+  const kept = async (
+    page: Page,
+    key: string,
+    method = "POST",
+    path = "/api/marks"
+  ) => {
+    const done = page.waitForResponse(
+      (r) => r.request().method() === method && r.url().includes(path)
+    );
+    await page.keyboard.press(key);
+    expect((await done).ok()).toBe(true);
+  };
+
+  test("the app opens on it: how many tasks wait, those its card is enough for first; an approved one leaves and the next is picked, and undo brings it back", async ({
+    page,
+  }) => {
+    await openQuay(page, "");
+    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
+    const all = await titles(page);
+    expect(all).toEqual([
+      "An empty berth says it is empty",
+      "No bell between ten and six",
+    ]);
+    await expect(page.locator(".qu-card h2").first()).toHaveText(all[0]!);
+    await kept(page, "r");
+    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
+    await expect(page.locator(".qu-card h2").first()).toHaveText(all[1]!);
+    await expect.poll(() => titles(page)).toEqual([all[1]]);
+    await kept(page, "Control+z");
+    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
+    await expect.poll(() => titles(page)).toEqual(all);
+  });
+
+  test("with less motion a judged task is gone at once, no row on its way out", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await openQuay(page, "#queue");
+    await page.locator(".qu-row").first().waitFor();
+    await page.evaluate(() => {
+      const seen = new MutationObserver(() => {
+        if (document.querySelector("[data-going]")) {
+          document.title = "a row went slowly";
+        }
+      });
+      seen.observe(document.body, {
+        attributes: true,
+        childList: true,
+        subtree: true,
+      });
+    });
+    await kept(page, "r");
+    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
+    expect(await page.title()).not.toBe("a row went slowly");
+    await kept(page, "Control+z");
+    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
+  });
+
+  test("Space answers the task's question otherwise, Enter keeps it, and undo gives its agent's answer back", async ({
+    page,
+  }) => {
+    await openQuay(page, "#queue?entry=branch%3Awt%2Fquiet-bells");
+    await page.locator(".tc-ask").waitFor();
+    await page.keyboard.press("Space");
+    await page.keyboard.type("Yes, fog too");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".tc-answer.yours")).toContainText(
+      "Yes, fog too"
+    );
+    // Its note to the agent goes too, so the task is yours again
+    await kept(page, "Control+z", "DELETE", "/api/notes");
+    await expect(page.locator(".tc-answer.yours")).toHaveCount(0);
+  });
+});

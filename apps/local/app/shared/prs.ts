@@ -6,6 +6,7 @@ import { name, reviewed } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
+import { taskAt } from "./tasks";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -172,7 +173,16 @@ export const prsHere = () =>
 /** What the PR of each repo a change is in answers its flags with, by the repo's path in the change: read as `openFlags` does. */
 export const bodiesOf = (entry: string): Bodies => {
   const said = prsHere().get(entry)?.said;
-  return said ? { "": said } : {};
+  // The other repos of its task, once the tasks are read
+  const parts = taskAt(entry)?.parts ?? [];
+  return {
+    ...Object.fromEntries(
+      parts.flatMap((p) =>
+        p.entry === entry && p.pr?.said ? [[p.repo, p.pr.said]] : []
+      )
+    ),
+    ...(said && { "": said }),
+  };
 };
 
 /** A change's flags no one answered yet: not in its PR's body, nor by you. What a red number counts. */

@@ -240,7 +240,7 @@ export function slide(on: boolean, slim = false) {
 }
 
 /** A page's main scrolling area, what you read: Review's and Diff's cards, the Wizard's, a file in Files, a doc in Docs. */
-const MAIN = ".chgpane, .vbody, .wmain, .docpanel";
+const MAIN = ".chgpane, .vbody, .wmain, .docpanel, .qu-main";
 
 /** How long after a wheel, a key, a touch or a drag a scroll still counts as yours, a smooth scroll's length. */
 const LATE = 800;

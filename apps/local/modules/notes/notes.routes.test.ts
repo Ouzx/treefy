@@ -63,7 +63,8 @@ describe("notes and tours", () => {
     ]);
     const gone = await send("DELETE", "/api/notes?id=late");
     expect([gone.status, await gone.text()]).toEqual([204, ""]);
-    expect((await send("DELETE", "/api/notes?id=late")).status).toBe(404);
+    // Deleted twice, as from two tabs, it's gone all the same
+    expect((await send("DELETE", "/api/notes?id=late")).status).toBe(204);
     expect(await list("s1")).toEqual([done]);
     expect((await send("GET", "/api/notes?session=..%2Fx")).status).toBe(400);
   });

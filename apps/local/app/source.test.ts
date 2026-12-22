@@ -311,3 +311,38 @@ test("snapshot: a note keeps where in the app it was written, and each of its pl
     resolved: expect.any(String),
   });
 });
+
+test("api: the work as tasks, two names made one task, and an action on a PR of another repo of the workspace, each by its route", async () => {
+  const real = globalThis.fetch;
+  const asked: [string, string, unknown][] = [];
+  globalThis.fetch = async (
+    url: string | URL | Request,
+    init?: RequestInit
+  ) => (
+    asked.push([
+      init?.method ?? "GET",
+      String(url),
+      init?.body && JSON.parse(String(init.body)),
+    ]),
+    Response.json({ tasks: [], merged: [] })
+  );
+  try {
+    const src = api();
+    expect(await src.tasks!("tea")).toEqual({ tasks: [], merged: [] });
+    await src.tasks!("tea", undefined, true);
+    await src.linkTask!("tea", "wt/a-web", "wt/a");
+    await src.linkTask!("tea", "wt/a-web");
+    await src.act!("tea", "review", { number: 7 }, "apps/web");
+    await src.act!("tea", "review", { number: 7 }, "");
+  } finally {
+    globalThis.fetch = real;
+  }
+  expect(asked).toEqual([
+    ["GET", "/api/tasks?project=tea", undefined],
+    ["GET", "/api/tasks?project=tea&again=1", undefined],
+    ["POST", "/api/tasks?project=tea", { branch: "wt/a-web", with: "wt/a" }],
+    ["POST", "/api/tasks?project=tea", { branch: "wt/a-web" }],
+    ["POST", "/api/prs/review?project=tea&repo=apps%2Fweb", { number: 7 }],
+    ["POST", "/api/prs/review?project=tea", { number: 7 }],
+  ]);
+});

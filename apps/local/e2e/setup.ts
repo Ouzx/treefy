@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { fresh } from "../build";
+import { saveCard, savePrereview, saveTour } from "../shared/notes";
 
 const local = join(import.meta.dirname, "..");
 
@@ -387,6 +388,97 @@ export default async function setup() {
     TREEFY_E2E_FERRY: ferry,
     TREEFY_E2E_SCHED: join(ferry, "ferry-tide-window-scheduler"),
   });
+  // quay, a workspace whose work is tasks, for the queue: one in two repos with a question, one its card is enough for,
+  // and one with nothing written for its reviewer yet
+  const quay = join(dir, "quay");
+  const parts = { "quay-api": ["bells", "berths"], "quay-web": ["bells"] };
+  const bell = (part: string, more = "") =>
+    `/** The ${part}, by its id. */\nexport function ${part}(id: string) {\n  return rows.get(id)${more};\n}\n`;
+  for (const [name, has] of Object.entries(parts)) {
+    const at = join(dir, `${name}-seed`);
+    execFileSync("mkdir", ["-p", join(at, "src"), join(at, "docs")]);
+    run(at, {}, "init", "-q", "-b", "main");
+    for (const part of has) {
+      writeFileSync(join(at, `src/${part}.ts`), bell(part));
+    }
+    writeFileSync(
+      join(at, "docs/index.md"),
+      `# ${name}\n\n\`\`\`tree\n${name}: what it reads\n${has.map((part, i) => `${i === has.length - 1 ? "└──" : "├──"} The ${part} → src/${part}.ts`).join("\n")}\n\`\`\`\n`
+    );
+    run(at, {}, "add", "-A");
+    run(at, by("Kit Moss", 4), "commit", "-qm", "chore: a start");
+  }
+  execFileSync("mkdir", ["-p", quay]);
+  run(quay, {}, "init", "-q", "-b", "main");
+  for (const name of Object.keys(parts)) {
+    run(quay, {}, "submodule", "add", "-q", join(dir, `${name}-seed`), name);
+  }
+  run(quay, by("Kit Moss", 4), "commit", "-qm", "chore: its two submodules");
+  const store = join(quay, ".git/treefy");
+  const written = "2026-11-30T10:00:00Z";
+  for (const { id, title, does, at, needs } of [
+    {
+      at: { "quay-api": "bells", "quay-web": "bells" },
+      does: "The quay's bells rest between ten and six, but for a storm.",
+      id: "wt/quiet-bells",
+      needs: [
+        { default: "No, only a storm does", question: "Should fog ring them?" },
+      ],
+      title: "No bell between ten and six",
+    },
+    {
+      at: { "quay-api": "berths" },
+      does: "A berth with no ship says so, in place of nothing.",
+      id: "wt/empty-berth",
+      needs: [],
+      title: "An empty berth says it is empty",
+    },
+    {
+      at: { "quay-web": "bells" },
+      does: "",
+      id: "wt/bell-names",
+      needs: [],
+      title: "",
+    },
+  ]) {
+    for (const [name, part] of Object.entries(at)) {
+      const repo = join(quay, name);
+      run(repo, {}, "checkout", "-q", "-b", id, "main");
+      writeFileSync(
+        join(repo, `src/${part}.ts`),
+        bell(part, ` ?? "${id.slice(3)}"`)
+      );
+      run(repo, by("Sam Lee", 5), "commit", "-qam", `feat: ${id.slice(3)}`);
+      run(repo, {}, "checkout", "-q", "main");
+    }
+    if (!title) {
+      continue;
+    }
+    const entry = `branch:${id}`;
+    const steps = Object.entries(at).map(([name, part]) => ({
+      at: { doc: `${name}/docs/index.md`, node: `The ${part}` },
+      text: "What it reads now, and when there is nothing.",
+      title: `The ${part} in ${name}`,
+    }));
+    saveCard(store, {
+      does,
+      entry,
+      needs,
+      order: [],
+      reviews: [],
+      title,
+      works: [{ proven: false, text: "On a day with two storms" }],
+      written,
+    });
+    saveTour(store, { entry, intro: does, steps, title, written });
+    savePrereview(store, {
+      entry,
+      steps: steps.map((s) => ({ ...s, call: "✓" as const })),
+      title: "Pre-review",
+      written,
+    });
+  }
+  process.env.TREEFY_E2E_QUAY = quay;
   Object.assign(process.env, {
     TREEFY_E2E_ROOT: root,
     TREEFY_E2E_API: api,

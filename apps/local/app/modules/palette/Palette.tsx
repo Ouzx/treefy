@@ -33,6 +33,7 @@ import {
   Fit,
   Gear,
   History,
+  Inbox,
   Message,
   Monitor,
   Orbit,
@@ -61,8 +62,10 @@ import {
   go,
   helpOpen,
   here,
+  home,
   name,
   names,
+  offered,
   open as openProject,
   paletteOpen,
   patch,
@@ -110,6 +113,7 @@ interface Item {
 }
 
 const VIEWS: [Tab, string, ComponentChildren][] = [
+  ["queue", "Queue", <Inbox />],
   ["overview", "Overview", <Pulse />],
   ["review", "Review", <Columns />],
   ["wizard", "Wizard", <Wand />],
@@ -201,7 +205,7 @@ export function Palette() {
       return [];
     }
     const out: Item[] = [];
-    for (const [view, label, icon] of VIEWS) {
+    for (const [view, label, icon] of VIEWS.filter(([v]) => offered(v))) {
       out.push({
         group: "Go to",
         label,
@@ -220,7 +224,7 @@ export function Palette() {
         icon: <Avatar name={n} />,
         run: () => {
           if (n !== name.value) {
-            go({ view: "overview" });
+            go(home());
             void openProject(n);
           }
         },
@@ -364,7 +368,7 @@ export function Palette() {
     if (findHere) {
       act(
         r.view === "wizard"
-          ? "Find in the Wizard's steps"
+          ? "Find in the steps"
           : "Find in this review: its flows and code",
         <Search />,
         () => (findOpen.value = true),

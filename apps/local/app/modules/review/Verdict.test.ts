@@ -6,7 +6,7 @@ import type { Review } from "@treefy/core";
 import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { PrGraph, Source } from "../../types";
+import type { PrGraph, Source, Task } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -21,12 +21,13 @@ import type { PrGraph, Source } from "../../types";
 const {
   askingVerdict,
   judgeKey,
+  judgeTask,
   sendVerdict,
   tellViewed,
   VerdictBar,
   verdicts,
 } = await import("./Verdict");
-const { name, reviewed, reviews, settings, src, toasts } =
+const { name, redo, reviewed, reviews, settings, src, toasts, undo } =
   await import("../../store");
 const { graph } = await import("../../shared/prs");
 
@@ -115,7 +116,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     ],
   } as unknown as PrGraph;
   /** What the page asked the server to do on GitHub: the project, the action and its input; `answer` says how each goes. */
-  let posted: [string, string, unknown][] = [];
+  let posted: unknown[][] = [];
   let answer: () => Promise<object> = async () => ({});
   let reads = 0;
   const settle = () => new Promise((ok) => setTimeout(ok, 0));
@@ -171,12 +172,70 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     judgeKey("approve", ENTRY, r);
     await settle();
     const a = askingVerdict.value!;
-    expect(a).toMatchObject({ at: "tea-timer", number: 7, sha: HEAD });
+    expect(a).toMatchObject({
+      at: "tea-timer",
+      prs: [{ repo: "", number: 7, sha: HEAD }],
+    });
     name.value = "other";
     await sendVerdict(a);
     expect(posted).toEqual([
       ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
     ]);
+  });
+
+  const task = {
+    title: "Steep the alarm",
+    branches: [{ name: "wt/steep-alarm", entry: ENTRY, rev: revOf(r) }],
+    parts: [
+      { repo: "", name: "tea-timer", entry: ENTRY, pr: G.prs[0] },
+      {
+        repo: "web",
+        name: "web",
+        entry: ENTRY,
+        pr: { ...G.prs[0]!, number: 3, title: "In web", tip: "beef" },
+      },
+      { repo: "lib", name: "lib", entry: ENTRY },
+    ],
+  } as unknown as Task;
+  const kind = () => verdicts.value[ENTRY]?.kind;
+
+  test("a task's verdict goes to the PR of each of its repos, at the tip read there; said once, naming each", async () => {
+    src.value = {
+      ...src.value,
+      act: async (...all: unknown[]) => posted.push(all),
+    } as unknown as Source;
+    judgeTask(task, "approved");
+    expect(verdicts.value[ENTRY]).toMatchObject({ kind: "approved" });
+    // Judged from its card alone, it's looked at too
+    expect(reviewed.value[ENTRY]?.seen?.rev).toBe(revOf(r));
+    await settle();
+    expect(posted).toEqual([
+      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }, ""],
+      [
+        "tea-timer",
+        "review",
+        { number: 3, verdict: "approve", sha: "beef" },
+        "web",
+      ],
+    ]);
+    expect(said()).toContain(
+      "Sent to GitHub as your review: tea-timer #7, web #3 approved"
+    );
+  });
+
+  test("a task's verdict is a step: undo puts back what you said before, redo says it again", async () => {
+    settings.value = { ...settings.value, ghVerdict: "never" };
+    judgeTask(task, "changes");
+    judgeTask(task, "approved");
+    expect(kind()).toBe("approved");
+    await undo();
+    expect(kind()).toBe("changes");
+    await undo();
+    expect(kind()).toBeUndefined();
+    await redo();
+    expect(kind()).toBe("changes");
+    judgeTask(task, undefined);
+    expect(kind()).toBeUndefined();
   });
 
   test("Viewed: told with the head reviewed, one post at a time; a failure said once, the rest of that turn not sent", async () => {

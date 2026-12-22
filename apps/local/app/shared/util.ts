@@ -130,6 +130,25 @@ export async function copy(text: string) {
 
 export { plural } from "@treefy/core";
 
+/** `run`, called at most once every `ms` however often it's asked for: at once, then the asks since together, as an agent writing fast tells a change a second. */
+export function paced(run: () => void, ms: number) {
+  let last = 0;
+  let queued: ReturnType<typeof setTimeout> | undefined;
+  const now = () => {
+    last = Date.now();
+    queued = undefined;
+    run();
+  };
+  return () => {
+    const wait = ms - (Date.now() - last);
+    if (wait <= 0) {
+      now();
+    } else {
+      queued ??= setTimeout(now, wait);
+    }
+  };
+}
+
 /** The code sizes the settings offer, whole pixels as the type scale's are. */
 export const CODE_SIZES = [12, 13, 14, 15];
 /** A code size kept from before, on the scale: a half pixel reads as the whole one above it, a size out of range as its nearer end. */

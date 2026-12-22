@@ -1,6 +1,7 @@
 import { computed, signal } from "@preact/signals";
 import { revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
+import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Check, External, Message } from "../../shared/icons";
@@ -23,8 +24,10 @@ import {
   sessionOpen,
   settings,
   src,
+  step,
   toast,
 } from "../../store";
+import type { Task } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
@@ -33,16 +36,23 @@ import { onGitHub, viewedTurns, wordsOf } from "./github";
 const prOf = (entry: string) => prsHere().get(entry);
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** A verdict for GitHub: the project it was given in, its change and PR, the head you reviewed, and what will be posted. */
-interface GhVerdict {
-  at: string;
-  entry: string;
+/** A PR a verdict goes to: its repo by its path in the workspace, "" its own, with its folder's name when the change is in several; and the head you reviewed. */
+interface GhPr {
+  repo: string;
+  name?: string;
   number: number;
   title: string;
   sha: string;
+}
+/** A verdict for GitHub: the project it was given in, its change and PRs, and what will be posted. */
+interface GhVerdict {
+  at: string;
+  entry: string;
+  prs: GhPr[];
   kind: Verdict["kind"];
   words: string;
 }
+const prWord = (p: GhPr) => `${p.name ? `${p.name} ` : ""}#${p.number}`;
 
 /** A verdict waiting for your yes before it goes to GitHub, with what will be posted. */
 export const askingVerdict = signal<GhVerdict | undefined>(undefined);
@@ -55,28 +65,31 @@ const SENT = "treefy:sent-verdicts";
  * Request changes with its words (ADR-113). A PR whose head on GitHub moved is refused, and why is said, as gh's refusal is; the
  * verdict stays here either way.
  */
-export async function sendVerdict({
-  at,
-  entry,
-  number,
-  sha,
-  kind,
-  words,
-}: Omit<GhVerdict, "title">) {
-  try {
-    await src.value!.act!(
-      at,
-      "review",
-      kind === "approved"
-        ? { number, verdict: "approve", sha }
-        : { number, verdict: "changes", body: words, sha }
-    );
+export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
+  const sent: string[] = [];
+  for (const p of prs) {
+    const { number, sha, repo } = p;
+    try {
+      await src.value!.act!(
+        at,
+        "review",
+        kind === "approved"
+          ? { number, verdict: "approve", sha }
+          : { number, verdict: "changes", body: words, sha },
+        repo
+      );
+      sent.push(prWord(p));
+    } catch (e) {
+      toast(
+        `Not sent to GitHub: ${p.name ? `${p.name}: ` : ""}${said(e)}. Your verdict is kept here`
+      );
+    }
+  }
+  if (sent.length) {
     kept.set(SENT, [...new Set([...kept.get<string[]>(SENT, []), entry])]);
     toast(
-      `Sent to GitHub as your review: #${number} ${kind === "approved" ? "approved" : "changes requested"}`
+      `Sent to GitHub as your review: ${sent.join(", ")} ${kind === "approved" ? "approved" : "changes requested"}`
     );
-  } catch (e) {
-    toast(`Not sent to GitHub: ${said(e)}. Your verdict is kept here`);
   }
 }
 
@@ -94,7 +107,21 @@ async function onPr(
     await readPrs().catch(() => {});
   }
   const pr = prOf(entry);
-  if (name.value !== at || !pr?.number || !sha || !src.value?.act) {
+  if (name.value === at && pr?.number && sha) {
+    toGitHub([entry], kind, [
+      { repo: "", number: pr.number, title: pr.title, sha },
+    ]);
+  }
+}
+
+/** A verdict on a change's PRs, or one taken back, as the setting says: `entries` the branches its words are read from, the first its own. */
+function toGitHub(
+  entries: string[],
+  kind: Verdict["kind"] | undefined,
+  prs: GhPr[]
+) {
+  const entry = entries[0]!;
+  if (!prs.length || !src.value?.act) {
     return;
   }
   if (!kind) {
@@ -105,9 +132,11 @@ async function onPr(
     }
     return;
   }
-  const words = wordsOf(notes.value, entry);
+  const words = entries
+    .flatMap((e) => wordsOf(notes.value, e) || [])
+    .join("\n");
   const what = onGitHub(settings.value.ghVerdict, kind, words);
-  const v = { at, entry, number: pr.number, title: pr.title, sha, kind, words };
+  const v = { at: name.value, entry, prs, kind, words };
   if (what === "send") {
     void sendVerdict(v);
   } else if (what === "ask") {
@@ -133,8 +162,14 @@ export function GitHubVerdict() {
     >
       <div class="ghv">
         <p>
-          <b>{changes ? "Request changes" : "Approve"}</b> on #{a.number}{" "}
-          {a.title}, posted as your review under your own name on GitHub.
+          <b>{changes ? "Request changes" : "Approve"}</b> on{" "}
+          {a.prs.map((p, i) => (
+            <Fragment key={i}>
+              {i > 0 && ", "}
+              {prWord(p)} {p.title}
+            </Fragment>
+          ))}
+          , posted as your review under your own name on GitHub.
         </p>
         {changes && (
           <textarea
@@ -294,6 +329,70 @@ export function judge(
       : kind === "changes"
         ? "Changes requested: write each must-fix in the session"
         : "Verdict taken back"
+  );
+}
+
+/**
+ * A task judged, from its card: approved, sent back, or a verdict taken back, on each of its branches at the revision
+ * its card was read at, and to the open PR of each of its repos as the setting says. Judging it is looking at it. A step undo takes
+ * back, since the next task is already in front of you.
+ */
+export function judgeTask(
+  t: Pick<Task, "title" | "branches" | "parts">,
+  kind: Verdict["kind"] | undefined
+) {
+  const before = t.branches.map((b) => reviewed.value[b.entry]?.verdict);
+  const give = () => {
+    const at = new Date().toISOString();
+    for (const { entry, rev } of t.branches) {
+      changeReview(
+        { verdict: kind ? { kind, rev, at } : null, seen: { rev, at } },
+        entry
+      );
+    }
+  };
+  give();
+  const several = t.parts.length > 1;
+  toGitHub(
+    t.branches.map((b) => b.entry),
+    kind,
+    t.parts.flatMap(({ repo, name: folder, pr }) => {
+      const sha = pr?.tip ?? pr?.sha;
+      return pr?.number && pr.state === "open" && sha
+        ? [
+            {
+              repo,
+              ...(several && { name: folder }),
+              number: pr.number,
+              title: pr.title,
+              sha,
+            },
+          ]
+        : [];
+    })
+  );
+  if (kind === "changes") {
+    nextKind.value = "must-fix";
+    sessionOpen.value = true;
+  }
+  const did =
+    kind === "approved"
+      ? "Approved"
+      : kind === "changes"
+        ? "Sent back"
+        : "Verdict taken back";
+  step(
+    `${t.title}, ${did.toLowerCase()}`,
+    () => {
+      for (const [i, { entry }] of t.branches.entries()) {
+        changeReview({ verdict: before[i] ?? null }, entry);
+      }
+    },
+    give
+  );
+  toast(
+    `${did}: ${t.title}${kind === "changes" ? ". Write each must-fix in the session" : ""}`,
+    "judged"
   );
 }
 

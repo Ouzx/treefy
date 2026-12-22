@@ -15,11 +15,13 @@ import {
   Wand,
 } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
+import { LANE, LANES } from "../../shared/queue";
 import { Keys, tip } from "../../shared/Tip";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
 import { SECTION } from "../overview/Overview";
 import { LegendLine, LegendMark } from "../prs/GraphLegend";
+import { PROOF } from "../queue/TaskCard";
 import { placeOf, PLACES } from "./places";
 import type { Place } from "./places";
 import { helpTab } from "./Tour";
@@ -361,6 +363,33 @@ function DocsPart() {
   );
 }
 
+/** What a task takes of you, and how good the word for what it says works is. */
+function QueuePart() {
+  return (
+    <>
+      <h4>What a task takes of you</h4>
+      {LANES.map((l) =>
+        row(
+          <span class="qu-lane" data-lane={l} />,
+          `${LANE[l].label}: ${LANE[l].about}`
+        )
+      )}
+      <h4>Does it work</h4>
+      {(
+        [
+          ["ran", "Proven: its command ran on this code, and passed"],
+          ["old", "It passed, on code that changed since"],
+          ["failed", "Its last run failed"],
+          ["said", "Your agent's word alone"],
+          ["not", "Not proven, and it says so"],
+        ] as const
+      ).map(([k, words]) =>
+        row(<span class={`tc-mark ${k}`}>{PROOF[k].icon}</span>, words)
+      )}
+    </>
+  );
+}
+
 /** Whose turn each change is, and where work stands. */
 function OverviewPart() {
   const turn = (k: keyof typeof SECTION, color: string) =>
@@ -416,6 +445,7 @@ function OverviewPart() {
 
 const PARTS: Record<Place, () => ComponentChildren> = {
   all: Everywhere,
+  queue: QueuePart,
   review: ReviewPart,
   wizard: WizardPart,
   prs: PrsPart,

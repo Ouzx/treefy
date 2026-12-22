@@ -199,7 +199,7 @@ export interface TaskPart {
   entry: string;
   added: number;
   removed: number;
-  pr?: Omit<Pr, "files" | "mentions" | "said" | "lead" | "conflicts">;
+  pr?: Omit<Pr, "files" | "mentions" | "lead" | "conflicts">;
   /** The worktree it's checked out in, by its folder. */
   worktree?: string;
 }
@@ -662,11 +662,20 @@ export interface Source {
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
   about?(name: string, fresh?: (a: About) => void): Promise<About>;
-  /** The server only: an action on the PRs, its input as JSON; what it did, else it rejects with why it was refused. */
+  /** The server only: the work here as tasks, in the order they're best merged (ADR-133); kept, as a project is, and read anew when `again`. */
+  tasks?(
+    name: string,
+    fresh?: (t: Tasks) => void,
+    again?: boolean
+  ): Promise<Tasks>;
+  /** The server only: makes a branch part of another's task, or with none, a task of its own again. */
+  linkTask?(name: string, branch: string, other?: string): Promise<unknown>;
+  /** The server only: an action on the PRs, its input as JSON, in one of the workspace's repos by its path, or its own; what it did, else it rejects with why it was refused. */
   act?(
     name: string,
     action: "merge" | "restack" | "cleanup" | "checkout" | "review" | "viewed",
-    input: object
+    input: object,
+    repo?: string
   ): Promise<unknown>;
   /** The connections drawn between PRs. A snapshot keeps them in this browser. */
   links(name: string): Promise<PrLink[]>;

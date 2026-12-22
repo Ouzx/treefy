@@ -24,6 +24,7 @@ import type { Repo } from "../repos/repo";
 
 /** Where in the app a note was written: the views and the tours, and what each keeps of it. */
 const WRITTEN_IN = [
+  "queue",
   "overview",
   "review",
   "wizard",
@@ -368,9 +369,9 @@ export async function notesRoutes(
         : fail(404, `no note ${b.id}`);
     }
     case "DELETE /api/notes": {
-      return deleteNote(await store(), q("id"))
-        ? new Response(null, { status: 204 })
-        : fail(404, `no note ${q("id")}`);
+      // Gone already, by another tab or another page, is gone
+      deleteNote(await store(), q("id"));
+      return new Response(null, { status: 204 });
     }
     case "GET /api/tour":
     case "GET /api/prereview": {

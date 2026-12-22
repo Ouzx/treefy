@@ -11,9 +11,9 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Every PR of it merged, and no work left without one → listed apart, to clean up → apps/local/modules/tasks/tasks.ts#readTask
 │   └── No one's turn, as the inbox has it, and no open PR → no task → apps/local/modules/tasks/tasks.ts#readTask, apps/local/app/shared/inbox.ts#benched
 ├── 2. ① What is read of it, each branch's review as its tips stand now → apps/local/modules/tasks/tasks.ts#current
-│   │     the project and the PRs as they are, never an old copy first; the PRs a minute on (apps/local/modules/repos/keep.ts#keep, apps/local/modules/repos/keep.ts#Kept)
-│   │     each repo of the workspace, by its path (packages/core/src/review/repo.ts#submodules); one that can't be read is listed still, saying why (apps/local/modules/tasks/tasks.ts#unread)
-│   ├── Its part in each repo → the lines it changes there, its PR, its worktree
+│     the project and the PRs as they are, never an old copy first; the PRs a minute on (apps/local/modules/repos/keep.ts#keep, apps/local/modules/repos/keep.ts#Kept)
+│     each repo of the workspace, by its path (packages/core/src/review/repo.ts#submodules); one that can't be read is listed still, saying why (apps/local/modules/tasks/tasks.ts#unread)
+│   ├── Its part in each repo → the lines it changes there, its PR with what its description answers, its worktree → apps/local/modules/tasks/tasks.ts#partsOf
 │   ├── Its card, the runs behind it, its tour and pre-review → apps/local/shared/ready.ts#checked ← see [[docs/notes]]
 │   │     a joined branch reads its task's card, and a run on any of its branches counts (apps/local/shared/ready.ts#cardEntry, apps/local/shared/ready.ts#runsOf, apps/local/shared/ready.ts#currentRuns)
 │   │     with no card, its PR's title and the first paragraph of its description; with no PR either, its branch's name (apps/local/modules/prs/prs.ts#leadOf, apps/local/modules/tasks/tasks.ts#readTask)
@@ -23,12 +23,29 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   └── What it costs to review, all its branches together → a lane: quick, look, sample or deep → apps/local/modules/tasks/tasks.ts#readTask, packages/core/src/card.ts#laneOf
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered
 │     after what each waits on: the task its PR or its branch is stacked on, and the ones its card's Merge order names
-│     of those free to go, the simplest first: by lane, then by the lines of code to read
+│     of those free to go, the simplest first: by lane, then by the lines of code to read (apps/local/app/shared/queue.ts#LANES)
 ├── 4. Which collide → apps/local/modules/tasks/tasks.ts#colliding
 │     only two that change a file both, neither built on the other
 │   ├── The same lines → the files git's merge-tree can't merge, in each repo → apps/local/modules/prs/prs.ts#clash
 │   │     a submodule's pointer both moved is none: whoever merges last sets it again
 │   └── The same number for two migrations in one folder → git merges them, and one never runs, or out of order → apps/local/modules/tasks/order.ts#numbered
-└── 5. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace>, once for each part → apps/local/modules/prs/prs.routes.ts#prsRoutes
-      one of the submodules here, else 400; gh runs there, on that repo's own PRs
+├── 5. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace>, once for each part → apps/local/modules/prs/prs.routes.ts#prsRoutes
+│     one of the submodules here, else 400; gh runs there, on that repo's own PRs
+└── 6. The queue, the app's first page → how many tasks wait for you, what each needs, and the one picked judged on its card → apps/local/app/modules/queue/Queue.tsx#Queue
+      the app opens on it wherever the work is read as tasks; a snapshot has none, and opens on Overview (apps/local/app/store.ts#home, apps/local/app/store.ts#offered)
+      read as the page opens, and again as the server tells a change, once in three seconds at most (apps/local/app/shared/tasks.ts#useTasks)
+    ├── Whose each is → yours; its agent's, while anything is left before you look or once you sent it back; approved, on every branch of it as it stands → apps/local/app/shared/queue.ts#standOf
+    ├── Yours, by lane, the cheapest first: Quick, Look, Sample, Deep, each saying what it takes → apps/local/app/shared/queue.ts#queueOf, apps/local/app/shared/queue.ts#LANE
+    │     a row: its title, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at (apps/local/app/shared/queue.ts#asksOf)
+    ├── Its card → what it does; does it work; what needs you; its PR in each repo; what holds its merge; its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
+    │   ├── Does it work → each line by its run: passed, passed on code that changed since, failed, the agent's word alone, not proven; pressed, what the run printed → apps/local/app/modules/queue/TaskCard.tsx#PROOF
+    │   ├── A question → what its agent goes on with if you say nothing, picked already; Answer otherwise keeps yours and writes it as a must-fix note → apps/local/app/modules/queue/TaskCard.tsx#answerWith
+    │   │     an answer and its taking back told one after the other, so an undo at once leaves no note behind
+    │   └── Not ready yet → what's left for its agent, and one press that asks for all of it → apps/local/app/modules/queue/TaskCard.tsx#askLeft, apps/local/app/shared/queue.ts#askReady
+    ├── Your verdict → on each branch of it at the revision its card was read at, and to the open PR in each repo as the setting says → apps/local/app/modules/review/Verdict.tsx#judgeTask, apps/local/app/modules/queue/Judge.tsx#Judge
+    │     approved, its row leaves and the next task is picked; sent back, it stays picked, for the must-fix; undo takes either back
+    │     a commit after it makes it nothing: the task is yours again, and says it changed since (apps/local/app/shared/queue.ts#saidOf)
+    ├── Folded under yours → Not ready yet, with one note that asks for all of them; Approved, in the order to merge, each with what holds it; Merged → apps/local/app/shared/queue.ts#holdsOf
+    │     Merged's Clean up deletes their branches in every repo, asked once, after a dry run in each (apps/local/app/modules/prs/actions.tsx#askCleanup, apps/local/app/modules/prs/actions.tsx#planOf)
+    └── Keys → W and S the tasks, Space its next question, R and Shift+R the verdict, D or Enter its code in Review → apps/local/app/modules/queue/Queue.tsx#Queue
 ```

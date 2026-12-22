@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Folder, Link, PathIcon } from "../../shared/icons";
 import { Modal } from "../../shared/Modal";
-import { go, name, names, open, src, toast } from "../../store";
+import { go, home, name, names, open, src, toast } from "../../store";
 import { ProjectList } from "./ProjectList";
 
 /** A dialog the connect buttons open: a GitHub link to connect, or the submodules of a repo just connected, to connect as well. */
@@ -23,7 +23,7 @@ async function attach(to: string) {
   const { name: n, submodules } = await s.connect!(to.trim());
   names.value = await s.projects();
   if (n !== name.value) {
-    go({ view: "overview" });
+    go(home());
     void open(n);
   }
   if (submodules.length) {
@@ -44,7 +44,7 @@ export function Projects({
   const pick = (n: string) => {
     close();
     if (n !== name.value) {
-      go({ view: "overview" });
+      go(home());
       void open(n);
     }
   };

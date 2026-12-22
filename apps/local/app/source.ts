@@ -20,6 +20,7 @@ import type {
   Snapshot,
   Source,
   Synced,
+  Tasks,
   Tour,
   Doubt,
 } from "./types";
@@ -408,12 +409,23 @@ export function api(key?: string): Source {
       }),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
-    act: (name, action, input) =>
-      json(`/api/prs/${action}?${of(name)}`, {
+    tasks: (name, fresh, again) =>
+      kept<Tasks>(`/api/tasks?${of(name)}${again ? "&again=1" : ""}`, fresh),
+    linkTask: (name, branch, other) =>
+      json(`/api/tasks?${of(name)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify({ branch, ...(other && { with: other }) }),
       }),
+    act: (name, action, input, repo) =>
+      json(
+        `/api/prs/${action}?${of(name)}${repo ? `&repo=${enc(repo)}` : ""}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(input),
+        }
+      ),
     links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
     async saveLink(name, link) {
       await ok(

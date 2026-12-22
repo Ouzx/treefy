@@ -498,6 +498,8 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       entry: "branch:pour",
     });
     expect(viewOn("files", list, by)).toEqual({ view: "files" });
+    // The queue on the task of the change open, else its own first
+    expect(viewOn("queue", list, by)).toEqual({ view: "queue" });
     // Diff, a plain review, picks its change as Review does
     expect(viewOn("diff", list, by)).toEqual({
       view: "diff",

@@ -5,7 +5,7 @@ import { Pill } from "../../shared/bits";
 import { FlowTree } from "../../shared/FlowTree";
 import { Logo } from "../../shared/icons";
 import { filtered, model } from "../../shared/tree";
-import { draw, drawing, go, route } from "../../store";
+import { draw, drawing, go, home, route } from "../../store";
 
 /** A paste that holds a tree draws it on a page of its own; any other is left to the page. */
 export function pasted(e: ClipboardEvent) {
@@ -47,8 +47,8 @@ export function Draw() {
       <button
         type="button"
         class="brand drawbrand"
-        onClick={() => go({ view: "overview" })}
-        aria-label="treefy, overview"
+        onClick={() => go(home())}
+        aria-label="treefy, home"
       >
         <Logo class="brand-mark" />
         <span class="brand-word">treefy</span>

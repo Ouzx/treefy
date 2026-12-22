@@ -36,7 +36,7 @@ import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
 import { graph, headOf, prsHere } from "../../shared/prs";
 import { pressKey } from "../../shared/Tip";
-import { plural } from "../../shared/util";
+import { paced, plural } from "../../shared/util";
 import {
   changes,
   go,
@@ -118,10 +118,8 @@ function markedAll(entry: string, r: Review) {
   return keys.length > 0 && keys.every((k) => mine.has(k));
 }
 
-// The inbox's last read of the PRs, and the one waiting its turn
-const PASS = 3000;
-let lastPass = 0;
-let queued: ReturnType<typeof setTimeout> | undefined;
+/** The inbox's reads of the PRs, as the server tells changes. */
+const again = paced(() => void readPrs().catch(() => {}), 3000);
 
 export function Overview() {
   const p = project.value!;
@@ -169,20 +167,8 @@ export function Overview() {
   }, [g]);
   const told = changes.value;
   useEffect(() => {
-    if (!told) {
-      return;
-    }
-    // At most a pass every few seconds: an agent writing fast tells a change a second
-    const pass = () => {
-      lastPass = Date.now();
-      queued = undefined;
-      readPrs().catch(() => {});
-    };
-    const wait = PASS - (Date.now() - lastPass);
-    if (wait <= 0) {
-      pass();
-    } else {
-      queued ??= setTimeout(pass, wait);
+    if (told) {
+      again();
     }
   }, [told]);
   // Where the work stands: read with the page, and again as the server tells a change

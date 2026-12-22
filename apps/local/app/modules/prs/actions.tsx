@@ -57,13 +57,16 @@ export const Broom = () => (
 /** An action's dry run: what it would change, and the tag that runs exactly that; its refusal said in a toast. */
 async function planOf<T>(
   action: "restack" | "cleanup" | "checkout",
-  input: object
+  input: object,
+  repo?: string
 ) {
   try {
-    return (await src.value.act!(name.value, action, {
-      ...input,
-      dry: true,
-    })) as { plan: T; tag: string };
+    return (await src.value.act!(
+      name.value,
+      action,
+      { ...input, dry: true },
+      repo
+    )) as { plan: T; tag: string };
   } catch (e) {
     toast(e instanceof Error ? e.message : String(e));
     return undefined;
@@ -120,23 +123,48 @@ export async function askRestack(p: Pr, done: (moved: string[]) => void) {
   };
 }
 
-/** Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why. */
+/**
+ * Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why; in the project's own repo,
+ * or in each of the workspace's repos given (`where`), one ask for them all.
+ */
 export async function askCleanup(
   only: string[] | undefined,
-  done: (moved: string[]) => void
+  done: (moved: string[]) => void,
+  where: { repo: string; name?: string; only?: string[] }[] = [
+    { repo: "", ...(only && { only }) },
+  ]
 ) {
   const at = name.value;
-  const x = await planOf<CleanPlan>("cleanup", only ? { only } : {});
-  if (!x) {
+  const all = (
+    await Promise.all(
+      where.map(async (w) => {
+        const x = await planOf<CleanPlan>(
+          "cleanup",
+          w.only ? { only: w.only } : {},
+          w.repo
+        );
+        return x && { ...w, ...x };
+      })
+    )
+  ).filter((x) => x !== undefined);
+  if (!all.length) {
     return;
   }
-  const n = x.plan.remove.length;
+  const remove = all.flatMap((x) =>
+    x.plan.remove.map((r) => ({ ...r, repo: x.name }))
+  );
+  const kept = all.flatMap((x) =>
+    x.plan.kept.map((k) => ({ ...k, repo: x.name }))
+  );
+  const n = remove.length;
+  const inRepo = (repo?: string) => (repo ? ` in ${repo}` : "");
   asking.value = {
     title: only ? `Delete ${only[0]}?` : "Clean up the merged branches?",
     lines: [
-      ...x.plan.remove.map((r) => (
+      ...remove.map((r) => (
         <>
-          Delete <b>{r.branch}</b>, merged in #{r.pr}
+          Delete <b>{r.branch}</b>
+          {inRepo(r.repo)}, merged in #{r.pr}
           {r.worktree && (
             <>
               , and remove its worktree <span class="mono">{r.worktree}</span>
@@ -145,31 +173,41 @@ export async function askCleanup(
           .
         </>
       )),
-      ...x.plan.kept.map((k) => (
+      ...kept.map((k) => (
         <span class="faint">
-          Keep {k.branch} (#{k.pr}): {k.why}.
+          Keep {k.branch}
+          {inRepo(k.repo)} (#{k.pr}): {k.why}.
         </span>
       )),
     ],
     note: "Runs git worktree remove, which takes only a clean worktree, then git branch -D. Nothing is pushed: the branches on GitHub stay.",
     ...(n ? {} : { blocked: "Nothing to delete." }),
     danger: true,
-    go: n === 1 ? `Delete ${x.plan.remove[0]!.branch}` : `Delete ${n} branches`,
+    go: n === 1 ? `Delete ${remove[0]!.branch}` : `Delete ${n} branches`,
     run: async () => {
-      const r = (await src.value.act!(at, "cleanup", {
-        ...(only && { only }),
-        tag: x.tag,
-      })) as {
-        removed: CleanPlan["remove"];
-        stopped?: { branch: string; error: string };
-      };
-      done(r.removed.map((y) => y.branch));
-      if (r.stopped) {
-        throw new Error(
-          `${r.removed.length ? `Deleted ${r.removed.map((y) => y.branch).join(", ")}; ` : ""}${r.stopped.branch} stays: ${r.stopped.error}`
-        );
+      const gone: string[] = [];
+      try {
+        for (const x of all.filter((y) => y.plan.remove.length)) {
+          const r = (await src.value.act!(
+            at,
+            "cleanup",
+            { ...(x.only && { only: x.only }), tag: x.tag },
+            x.repo
+          )) as {
+            removed: CleanPlan["remove"];
+            stopped?: { branch: string; error: string };
+          };
+          gone.push(...r.removed.map((y) => `${y.branch}${inRepo(x.name)}`));
+          if (r.stopped) {
+            throw new Error(
+              `${gone.length ? `Deleted ${gone.join(", ")}; ` : ""}${r.stopped.branch}${inRepo(x.name)} stays: ${r.stopped.error}`
+            );
+          }
+        }
+      } finally {
+        done(gone);
       }
-      return `Deleted ${r.removed.map((y) => y.branch).join(", ")}: nothing pushed`;
+      return `Deleted ${gone.join(", ")}: nothing pushed`;
     },
   };
 }

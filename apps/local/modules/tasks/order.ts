@@ -1,9 +1,7 @@
-import type { FileChange, Lane } from "@treefy/core";
+import type { FileChange } from "@treefy/core";
 
+import { LANES } from "../../app/shared/queue";
 import type { Task } from "../../app/types";
-
-/** From what costs its reviewer least to what costs most. */
-export const LANES: Lane[] = ["quick", "look", "sample", "deep"];
 
 type Placed = Pick<Task, "id" | "lane" | "size" | "after">;
 

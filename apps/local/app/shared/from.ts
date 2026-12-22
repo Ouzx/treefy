@@ -29,6 +29,7 @@ const KEPT = [
   "pr",
 ] as const;
 const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
+  queue: "Queue",
   overview: "Overview",
   review: "Review",
   wizard: "Wizard",
@@ -94,6 +95,7 @@ export function fromRoute(
     tree && r.node !== undefined ? model(tree).names.get(r.node) : undefined;
   const node = named && nodeWords(named);
   const picks = {
+    queue: [],
     overview: [],
     review: [
       r.mode &&

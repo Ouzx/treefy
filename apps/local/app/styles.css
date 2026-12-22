@@ -80,3 +80,5 @@
 @import "./modules/review/left-out.css";
 @import "./modules/review/zen-head.css";
 @import "./modules/review/pr-view.css";
+@import "./modules/queue/queue.css";
+@import "./modules/queue/task-card.css";

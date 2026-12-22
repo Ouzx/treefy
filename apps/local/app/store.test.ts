@@ -456,3 +456,16 @@ test("a mark made again with what it remembered, as undoing an unmark does, is a
   store.mark(["k"], true, () => ({ file: "a.ts", lines: ["+b"] }), was);
   expect(store.marked.value.k).toEqual(was.k);
 });
+
+test("the app's home is the queue where the server reads the work as tasks; Overview on a snapshot page, which has none", () => {
+  const was = store.src.value;
+  store.src.value = { ...was, tasks: async () => ({ tasks: [], merged: [] }) };
+  expect(store.home()).toEqual({ view: "queue" });
+  store.src.value = { ...was, tasks: undefined };
+  expect(store.home()).toEqual({ view: "overview" });
+  store.src.value = was;
+  expect(store.fromHash("#queue?entry=branch%3Awt%2Fx")).toEqual({
+    view: "queue",
+    entry: "branch:wt/x",
+  });
+});

@@ -16,6 +16,7 @@ import { api, runKey, snapshot } from "./source";
 import {
   active,
   fromHash,
+  home,
   isFilling,
   listen,
   loadReview,
@@ -157,10 +158,7 @@ if (data) {
     }
   });
 } else {
-  const start = fromHash(location.hash);
-  if (start) {
-    route.value = start;
-  }
+  route.value = fromHash(location.hash) ?? home();
   // Each step's id, in its history state: what its scroll is kept under
   let made = Date.now();
   let at: number = history.state?.id ?? made++;

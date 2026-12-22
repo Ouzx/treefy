@@ -33,6 +33,8 @@ export const PANES = [
   ".split2 > .side .body",
   ".vbody",
   ".docpanel",
+  ".qu-list",
+  ".qu-main",
   ".wside",
   ".wmain",
   ".flags",

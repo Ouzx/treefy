@@ -2,7 +2,7 @@ import { batch, computed, effect, signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
-import { codeSize, rowOf, sizeOf, store as kept } from "./shared/util";
+import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -21,6 +21,7 @@ import type {
 } from "./types";
 
 export type View =
+  | "queue"
   | "overview"
   | "review"
   | "wizard"
@@ -33,6 +34,7 @@ export type View =
 export type Tab = Exclude<View, "draw">;
 export type Mode = "split" | "map" | "flags" | "pr";
 const VIEWS: View[] = [
+  "queue",
   "overview",
   "review",
   "wizard",
@@ -416,6 +418,12 @@ export async function redo() {
 }
 
 export const go = (r: Route) => (route.value = r);
+/** The page the app opens on, and treefy's mark goes to: the queue; Overview on a snapshot page, which reads no tasks. */
+export const home = (): Route => ({
+  view: src.value.tasks ? "queue" : "overview",
+});
+/** Whether a view has a tab here: the queue only where the source reads the work as tasks. */
+export const offered = (view: View) => view !== "queue" || !!src.value.tasks;
 
 /** The texts drawn in this page, by id: the server's as read, and a snapshot page's own, which has no server to keep them. */
 const drawings = new Map<string, string>();
@@ -463,11 +471,7 @@ export const changes = signal(0);
 // every few seconds, since an agent writing fast tells a change a second and each pass has the server build again every branch's
 // and worktree's review read here
 const PASS = 3000;
-let lastPass = 0;
-let queued: ReturnType<typeof setTimeout> | undefined;
-const pass = () => {
-  lastPass = Date.now();
-  queued = undefined;
+const pass = paced(() => {
   for (const e of project.value?.entries ?? []) {
     if (
       e.target.kind !== "commit" &&
@@ -477,7 +481,7 @@ const pass = () => {
       reread(e.id);
     }
   }
-};
+}, PASS);
 export function listen() {
   src.value.listen?.((p, marksOnly) => {
     if (p !== name.value) {
@@ -523,12 +527,7 @@ export function changed(p: string) {
     void loadMessage(t, true);
   }
   void loadDoubts();
-  const wait = PASS - (Date.now() - lastPass);
-  if (wait <= 0) {
-    pass();
-  } else {
-    queued ??= setTimeout(pass, wait);
-  }
+  pass();
 }
 
 /**
@@ -891,9 +890,14 @@ export function fromHere(at?: Anchor) {
 }
 
 /** Asks your agent something in the session shown, as a note of its own, and shows it: the app's AI buttons go through here. */
-export async function askAgent(text: string, at: Anchor = {}, kind?: NoteKind) {
+export async function askAgent(
+  text: string,
+  at: Anchor = {},
+  kind?: NoteKind,
+  /** The change it's on; "" for one about several. */
+  entry = route.value.entry
+) {
   const session = (sessionId.value ??= newSessionId());
-  const entry = route.value.entry;
   const from = fromHere(at);
   await putNote({
     id: noteId(),
