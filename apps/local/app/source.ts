@@ -263,9 +263,9 @@ export function api(key?: string): Source {
     },
     async file(name, path, at) {
       const r = await fetch(
-        `/api/file?${of(name)}&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ""}`
+        `/api/file?${of(name)}&maybe=1&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ""}`
       );
-      return r.ok ? r.text() : undefined;
+      return r.ok && r.status !== 204 ? r.text() : undefined;
     },
     image: (name, path, at) =>
       `/api/image?${of(name)}&path=${enc(path)}${side(at)}${key ? `&key=${enc(key)}` : ""}`,
@@ -340,19 +340,19 @@ export function api(key?: string): Source {
     },
     async tour(name, entry) {
       const r = await fetch(`/api/tour?${of(name)}&entry=${enc(entry)}`);
-      return r.status === 404
+      return r.status === 204
         ? undefined
         : ((await ok(r)).json() as Promise<Tour>);
     },
     async prereview(name, entry) {
       const r = await fetch(`/api/prereview?${of(name)}&entry=${enc(entry)}`);
-      return r.status === 404
+      return r.status === 204
         ? undefined
         : ((await ok(r)).json() as Promise<Tour>);
     },
     async message(name, entry) {
       const r = await fetch(`/api/message?${of(name)}&entry=${enc(entry)}`);
-      return r.status === 404
+      return r.status === 204
         ? undefined
         : ((await ok(r)).json() as Promise<ReviewMessage>);
     },

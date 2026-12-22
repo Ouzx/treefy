@@ -75,6 +75,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its review file told apart, {"project", "marks": true}, whoever wrote it, so a page reads your review alone again (apps/local/modules/live/watch.ts#watchReview)
 │   │   │     a submodule served on its own told of its home's store too, outside its git folder: sessions, tours, pre-reviews, doubts (apps/local/modules/live/watch.ts#watchStore)
 │   │   ├── /api/file ....... a file on one side of a review, or in the working tree → apps/local/shared/data.ts#file
+│   │   │     none there → 404; asked with maybe=1, as the app asks, 204: nothing kept is an answer, never an error in the browser's console (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   │   │     a working tree's file read only inside the repo's or the worktree's folder, both with links resolved: a link out of it, to a folder too, reads as no file (apps/local/shared/io.ts#io)
 │   │   │     a binary file's bytes never go out, only its size behind the binary mark, as a snapshot keeps it too (apps/local/app/types.ts#binaryMark, apps/local/app/types.ts#binaryOf, apps/local/shared/data.ts)
 │   │   │     an image's go out by /api/image alone; here an image is never read, its size taken by stat or git cat-file -s,
@@ -111,6 +112,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/modules/notes/notes.routes.ts#flaw ← see [[docs/notes]]
 │   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/shared/notes.ts#setResolved)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/shared/notes.ts#tour
+│   │   │     with none → 204, /api/prereview and /api/message the same (apps/local/modules/notes/notes.routes.ts#notesRoutes)
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/shared/notes.ts#tourIn)
 │   │   ├── /api/prereview  the pre-review a fresh agent wrote for an entry, its places as a tour's → apps/local/shared/notes.ts#prereview
 │   │   ├── /api/doubts ..... every doubt the agents recorded, which each review finds its own among → apps/local/shared/notes.ts#doubts

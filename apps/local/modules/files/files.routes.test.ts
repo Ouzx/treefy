@@ -49,6 +49,8 @@ describe("API", () => {
       [404, "application/json", '{"error":"no file README.md"}']
     );
     expect((await get("/api/file?path=src/none.ts")).status).toBe(404);
+    // Asked whether it is there, as the app does: none is an answer, no error for the console
+    expect((await get("/api/file?path=src/none.ts&maybe=1")).status).toBe(204);
   });
 
   test("/api/file: a path with no folder, missing, is no linked repo's: a repo beside the project named as the path less its last letter isn't linked", async () => {

@@ -98,6 +98,9 @@ export async function filesRoutes(
           : undefined;
       };
       const text = (await file(io, repo.top, path, at)) ?? (await far());
+      if (text === undefined && q("maybe")) {
+        return new Response(null, { status: 204 });
+      }
       return text === undefined
         ? fail(404, `no file ${path}`)
         : new Response(text, {

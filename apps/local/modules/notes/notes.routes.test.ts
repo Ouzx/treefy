@@ -478,7 +478,7 @@ describe("notes and tours", () => {
     ).toBe(200);
   });
 
-  test("/api/tour: the tour the store holds for an entry, else 404", async () => {
+  test("/api/tour: the tour the store holds for an entry, else 204", async () => {
     const dir = fixture();
     const { get, json } = await start(dir);
     const tour: Tour = {
@@ -495,23 +495,19 @@ describe("notes and tours", () => {
       written: "2026-11-25T10:00:00.000Z",
     };
     const none = await get("/api/tour?entry=branch%3Awt%2Fsend");
-    expect([none.status, (await none.json()).error]).toEqual([
-      404,
-      "no tour for branch:wt/send",
-    ]);
+    // Nothing kept is an answer, never an error the browser's console logs on each page load
+    expect(none.status).toBe(204);
     saveTour(`${dir}/.git/treefy`, tour);
     expect(await json("/api/tour?entry=branch%3Awt%2Fsend")).toEqual(tour);
-    expect((await get("/api/tour?entry=branch%3Aother")).status).toBe(404);
+    expect((await get("/api/tour?entry=branch%3Aother")).status).toBe(204);
   });
 
-  test("/api/message: the review message the store holds for an entry, else 404 (round 17)", async () => {
+  test("/api/message: the review message the store holds for an entry, else 204 (round 17)", async () => {
     const dir = fixture();
     const { get, json } = await start(dir);
     const none = await get("/api/message?entry=branch%3Awt%2Fsend");
-    expect([none.status, (await none.json()).error]).toEqual([
-      404,
-      "no review message for branch:wt/send",
-    ]);
+    // Nothing kept is an answer, never an error the browser's console logs on each page load
+    expect(none.status).toBe(204);
     const msg = {
       entry: "branch:wt/send",
       text: "Read the guard first.",
@@ -519,10 +515,10 @@ describe("notes and tours", () => {
     };
     saveMessage(`${dir}/.git/treefy`, msg);
     expect(await json("/api/message?entry=branch%3Awt%2Fsend")).toEqual(msg);
-    expect((await get("/api/message?entry=branch%3Aother")).status).toBe(404);
+    expect((await get("/api/message?entry=branch%3Aother")).status).toBe(204);
   });
 
-  test("/api/prereview: the pre-review the store holds for an entry, else 404; /api/doubts: every doubt the store holds", async () => {
+  test("/api/prereview: the pre-review the store holds for an entry, else 204; /api/doubts: every doubt the store holds", async () => {
     const dir = fixture();
     const { get, json } = await start(dir);
     const pre: Tour = {
@@ -539,10 +535,8 @@ describe("notes and tours", () => {
       written: "2026-11-25T10:00:00.000Z",
     };
     const none = await get("/api/prereview?entry=branch%3Awt%2Fsend");
-    expect([none.status, (await none.json()).error]).toEqual([
-      404,
-      "no pre-review for branch:wt/send",
-    ]);
+    // Nothing kept is an answer, never an error the browser's console logs on each page load
+    expect(none.status).toBe(204);
     savePrereview(`${dir}/.git/treefy`, pre);
     expect(await json("/api/prereview?entry=branch%3Awt%2Fsend")).toEqual(pre);
     expect(await json("/api/doubts")).toEqual([]);
