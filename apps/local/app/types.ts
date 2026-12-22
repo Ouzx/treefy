@@ -4,6 +4,7 @@ import type {
   FileChange,
   Hunk,
   Lane as Cost,
+  Left,
   Marked,
   NoteKind,
   Review,
@@ -19,10 +20,10 @@ import type {
   Verdict,
 } from "@treefy/core";
 
-import type { Left, Shown } from "../shared/ready";
+import type { Shown } from "../shared/ready";
 
 export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
-export type { Left, Shown };
+export type { Shown };
 export {
   newestFirst,
   summary,

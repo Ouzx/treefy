@@ -63,7 +63,7 @@ describe("treefy ready reads the card (ADR-132)", () => {
   test("a deep change wants both reviews on its card: a lot of code, or must-read code", () => {
     const { wt } = workspace();
     save(wt, "- not proven: nothing yet");
-    expect(left(wt)).not.toContain("is deep");
+    expect(left(wt)).not.toContain("Deep,");
     fx.commit(
       wt,
       {
@@ -76,14 +76,14 @@ describe("treefy ready reads the card (ADR-132)", () => {
     );
     save(wt, "- not proven: nothing yet");
     expect(left(wt)).toContain(
-      "- This change is deep (403 lines of code to read): have two fresh reviews of it"
+      "- Deep, without both reviews (403 lines of code to read): have two fresh reviews of it"
     );
     save(
       wt,
       "- not proven: nothing yet",
       "## Reviews\n- regular: 2 found, 2 fixed\n- security and speed: 0 found, 0 fixed\n"
     );
-    expect(left(wt)).not.toContain("is deep");
+    expect(left(wt)).not.toContain("Deep,");
   });
 });
 

@@ -9,12 +9,11 @@ import {
   sizeOf,
   submodules,
 } from "@treefy/core";
-import type { FileChange, Io, Review, Reviewed } from "@treefy/core";
+import type { FileChange, Io, Left, Review, Reviewed } from "@treefy/core";
 
 import { benched, byRank } from "../../app/shared/inbox";
 import type {
   Entry,
-  Left,
   Merged,
   Pr,
   PrGraph,

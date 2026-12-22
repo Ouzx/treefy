@@ -352,3 +352,17 @@ export const laneOf = (
       : s.code <= QUICK && !found.looks
         ? "quick"
         : "look";
+
+/** One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. */
+export interface Left {
+  text: string;
+  how?: string;
+  items?: string[];
+}
+
+/** What's left as an agent reads it (`treefy ready`, and the queue's asks): a line a thing, with how to settle it, and what it's about under it. */
+export const leftLines = (left: readonly Left[]) =>
+  left.flatMap((l) => [
+    `- ${l.text}${l.how ? `: ${l.how}` : ""}`,
+    ...(l.items ?? []).map((x) => `  - ${x}`),
+  ]);

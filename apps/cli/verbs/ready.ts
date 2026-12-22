@@ -5,6 +5,7 @@ import {
   excused,
   idOf,
   integration,
+  leftLines,
   plural,
   quiet,
   review,
@@ -13,7 +14,7 @@ import {
 import type { Bodies, NeedlessKind, Review } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { checked, flagsLeft, leftLines } from "@treefy/local/shared/ready";
+import { checked, flagsLeft } from "@treefy/local/shared/ready";
 
 import { changeAt, elsewhereOf, prsOf } from "../shared/repo";
 

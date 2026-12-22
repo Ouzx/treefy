@@ -18,6 +18,8 @@ export {
   CARD,
   cardFor,
   cardText,
+  leftLines,
+  type Left,
   commandsIn,
   deep,
   type Lane,

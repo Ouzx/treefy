@@ -18,6 +18,7 @@ import {
 import type {
   Io,
   Lane,
+  Left,
   Proof,
   ProofState,
   Review,
@@ -39,13 +40,6 @@ export type Shown = Works & {
   commands: string[];
 };
 
-/** One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. */
-export interface Left {
-  text: string;
-  how?: string;
-  items?: string[];
-}
-
 /** A change's own things, read once: what's left of them, and what the queue shows. */
 export interface Checked {
   left: Left[];
@@ -65,12 +59,6 @@ const list = (text: string, how: string, items: string[]): Left[] =>
   items.length ? [{ text, how, items }] : [];
 const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
-/** What's left as `treefy ready` says it to an agent: a line a thing, with what settles it, and what it's about under it. */
-export const leftLines = (left: readonly Left[]) =>
-  left.flatMap((l) => [
-    `- ${l.text}${l.how ? `: ${l.how}` : ""}`,
-    ...(l.items ?? []).map((x) => `  - ${x}`),
-  ]);
 
 /** The flags still open, as what's left: in which repo, when there are several. */
 export const flagsLeft = (flags: string[], where = "") =>
@@ -333,7 +321,7 @@ export async function checked(
     ),
     ...one(
       mine && deep(size, must) && mine.reviews.length < 2,
-      `This change is deep (${must ? "must-read code" : `${size.code} lines of code to read`})`,
+      `Deep, without both reviews (${must ? "must-read code" : `${size.code} lines of code to read`})`,
       "have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews"
     ),
     ...list(
