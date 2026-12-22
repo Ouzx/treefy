@@ -4,6 +4,7 @@ import {
   each,
   laneOf,
   openFlags,
+  plural,
   quiet,
   revOf,
   sizeOf,
@@ -12,10 +13,12 @@ import {
 import type { FileChange, Io, Left, Review, Reviewed } from "@treefy/core";
 
 import { benched, byRank } from "../../app/shared/inbox";
+import { ASK, askedOf } from "../../app/shared/queue";
 import type {
   Entry,
   Far,
   Merged,
+  Note,
   Pr,
   PrGraph,
   Project,
@@ -25,7 +28,7 @@ import type {
   Tasks,
 } from "../../app/types";
 import { message } from "../../shared/http";
-import { reviewed } from "../../shared/notes";
+import { notes, reviewed, sessions } from "../../shared/notes";
 import { checked, flagsLeft } from "../../shared/ready";
 import { joined, taskOf } from "../../shared/tasks";
 import { clash } from "../prs/prs";
@@ -55,6 +58,8 @@ interface Here {
   >;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
+  /** Every session's notes. */
+  notes: Note[];
   /** The branches checked out where there are uncommitted changes. */
   dirty: Set<string | undefined>;
 }
@@ -145,6 +150,7 @@ async function hereOf(
     repos,
     at: new Map(at),
     mine: reviewed(store, path),
+    notes: sessions(store).flatMap((s) => notes(store, s.id)),
     dirty: new Set([
       ...(head.dirty ? [head.branch] : []),
       ...entries.map((e) => e.branch),
@@ -210,6 +216,16 @@ function blocked({ name, pr }: TaskPart): Left[] {
       ? [{ text: `${name} #${number}: it conflicts with ${base}` }]
       : []),
   ];
+}
+
+/** What's left without the queue's own asks among your notes: the task says apart that it was asked. */
+function notAsks(l: Left): Left[] {
+  const items = l.notes && l.items?.filter((x) => !x.startsWith(ASK));
+  return !items || items.length === l.items!.length
+    ? [l]
+    : items.length
+      ? [{ ...l, items, text: `${plural(items.length, "open note")} on it` }]
+      : [];
 }
 
 const EMOJI =
@@ -296,7 +312,9 @@ async function readTask(
       };
     })
   );
-  const { card, works, left: first } = views[0]!.own;
+  const { card, works } = views[0]!.own;
+  const asked = askedOf(here.notes, branches[0]!.entry.id);
+  const first = views[0]!.own.left.flatMap(notAsks);
   const said = new Set(first.map((l) => JSON.stringify(l)));
   const files = views.flatMap((v) => v.r.files);
   const size = sizeOf(...views.map((v) => v.r));
@@ -332,6 +350,7 @@ async function readTask(
       wrong,
       looks,
       open: flags.length,
+      ...(asked && { asked }),
       left: [
         ...flagsLeft(flags.map((f) => quiet(f.text))),
         ...parts.flatMap(blocked),

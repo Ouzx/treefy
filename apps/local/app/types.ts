@@ -209,6 +209,13 @@ export interface TaskPart {
   worktree?: string;
 }
 
+/** An ask of a task's agent: when, and its answer, once it settled it. */
+export interface Asked {
+  at: string;
+  answered?: string;
+  reply?: string;
+}
+
 /** Another task this one collides with: the files git can't merge, and its migrations whose number the other's take too. */
 export interface TaskClash {
   with: string;
@@ -247,6 +254,8 @@ export interface Task extends Merged {
   open: number;
   /** What's left for its agent before it's yours to look at, each with what settles it. */
   left: Left[];
+  /** When its agent was last asked for that from here, and when it answered, with what. */
+  asked?: Asked;
   /** The tasks here to merge before it: one it's stacked on, or its card names. */
   after: string[];
   /** By the other task's name. */

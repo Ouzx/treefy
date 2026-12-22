@@ -2,9 +2,11 @@ import { cardFor } from "@treefy/core";
 import { branch, commit, git, repo, t, write } from "@treefy/core/test/fixture";
 import { describe, expect, test, vi } from "vitest";
 
+import { askId } from "../../app/shared/queue";
 import type { Task, Tasks } from "../../app/types";
 import { DOC, JOB, MAIL, NOTE, PR, start } from "../../shared/fixture";
 import {
+  resolveNote,
   saveCard,
   saveNote,
   savePrereview,
@@ -268,6 +270,22 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       text: "1 open note on it",
       notes: true,
     });
+    // The queue's own ask is no note of yours: when it went, and what its agent answered, stand on the task
+    saveNote(store, {
+      ...NOTE,
+      id: `${askId("branch:wt/send")}1`,
+      created: "2026-11-26T10:00:00.000Z",
+    });
+    const asked = by(await json("/api/tasks?again=1"), "wt/send");
+    expect(asked.left.at(-1)?.text).toBe("1 open note on it");
+    expect(asked.asked).toEqual({ at: "2026-11-26T10:00:00.000Z" });
+    resolveNote(store, `${askId("branch:wt/send")}1`, "A tour, and the test.");
+    expect(by(await json("/api/tasks?again=1"), "wt/send").asked).toMatchObject(
+      {
+        answered: expect.any(String),
+        reply: "A tour, and the test.",
+      }
+    );
     expect(send.after).toEqual(["wt/form"]);
     expect(by(x, "wt/stack").after).toEqual(["wt/send"]);
     const at = (id: string) => x.tasks.findIndex((y) => y.id === id);

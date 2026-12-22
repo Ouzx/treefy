@@ -9,8 +9,8 @@ import {
   Branch,
   Check,
   ChevronRight,
-  CopyIcon,
   Inbox,
+  Message,
   More,
 } from "../../shared/icons";
 import { controlOf, inField, keyName, which } from "../../shared/keys";
@@ -18,19 +18,20 @@ import { Menu } from "../../shared/Menu";
 import { covered } from "../../shared/Modal";
 import {
   asksOf,
+  canAsk,
   farWords,
   held,
   LANE,
   nextOf,
-  promptFor,
   queueOf,
   saidOf,
   waitsFor,
+  waiting,
 } from "../../shared/queue";
 import { flash, reveal } from "../../shared/scroll";
 import { far, readTasks, useTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
-import { copy, plural } from "../../shared/util";
+import { ago } from "../../shared/util";
 import {
   fill,
   go,
@@ -45,7 +46,7 @@ import type { Merged, Task } from "../../types";
 import { askCleanup, Broom } from "../prs/actions";
 import { judgeTask, verdicts } from "../review/Verdict";
 import { Judge } from "./Judge";
-import { askedLeft, askLeft, TaskCard, Ticks } from "./TaskCard";
+import { askLeft, TaskCard, Ticks } from "./TaskCard";
 
 const said = (entry: string) => verdicts.value[entry];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -280,8 +281,8 @@ export function Queue() {
     const ask = main.current?.querySelector<HTMLElement>("[data-asks]");
     if (ask) {
       ask.click();
-    } else if (picked?.left.length && !askedLeft(picked)) {
-      void askLeft(picked);
+    } else if (picked && canAsk(picked)) {
+      void askLeft([picked]);
     } else {
       toast(
         `Nothing to answer here: ${keyName("approve")} approves it, ${keyName("in")} opens its code`,
@@ -304,7 +305,7 @@ export function Queue() {
         "in",
         "approve",
         "changes",
-        "copyPrompt",
+        "askAll",
         ...(control ? [] : (["act", "open"] as const)),
       ]);
       if (!k) {
@@ -315,8 +316,17 @@ export function Queue() {
         open(picked);
       } else if (k === "act") {
         act();
-      } else if (k === "copyPrompt") {
-        void copyPrompt(unready);
+      } else if (k === "askAll") {
+        if (unready.some(canAsk)) {
+          void askLeft(unready);
+        } else {
+          toast(
+            unready.length
+              ? "Asked already: each ask waits in the review session until its agent answers"
+              : "Everything up for review is ready",
+            "edge"
+          );
+        }
       } else if (k === "approve") {
         judge("approved");
       } else if (k === "changes") {
@@ -413,12 +423,21 @@ export function Queue() {
           title="Not ready yet"
           n={drawn.agent.length}
           opens={!n}
-          action={unready.length > 0 && <CopyPrompt of={unready} />}
+          action={unready.length > 0 && <AskAll of={unready} />}
         >
           {rows(drawn.agent, (t) =>
             saidOf(t, said) === "changes"
               ? "you sent it back"
-              : t.left.map((l) => l.text).join(" · ")
+              : [
+                  ...(t.asked
+                    ? [
+                        waiting(t)
+                          ? `asked ${ago(t.asked.at)}`
+                          : `answered ${ago(t.asked.answered)}`,
+                      ]
+                    : []),
+                  ...t.left.map((l) => l.text),
+                ].join(" · ")
           )}
         </Fold>
         <Fold
@@ -525,37 +544,24 @@ const LaneOf = ({
   </section>
 );
 
-/** One prompt for all that isn't ready, copied for your agent; whether it was. */
-async function copyPrompt(of: readonly Task[]) {
-  const done = of.length > 0 && (await copy(promptFor(of)));
-  toast(
-    done
-      ? `Copied, for ${plural(of.length, "task")}: paste it to your agent`
-      : of.length
-        ? "The browser didn't let it copy"
-        : "Everything up for review is ready",
-    done ? undefined : "edge"
-  );
-  return done;
-}
-function CopyPrompt({ of }: { of: readonly Task[] }) {
-  const [done, setDone] = useState(false);
-  useEffect(() => {
-    const t = done ? setTimeout(() => setDone(false), 2000) : undefined;
-    return () => clearTimeout(t);
-  }, [done]);
-  return (
+/** One press for all that isn't ready: each task's agent asked for what's left of its own, those not asked yet. */
+function AskAll({ of }: { of: readonly Task[] }) {
+  const n = of.filter(canAsk).length;
+  return n ? (
     <button
       type="button"
       class="btn small"
       {...tip(
-        `One prompt for your agent: ${of.length === 1 ? "the task" : `each of the ${of.length} tasks`}, what's left of it, and what to run`,
-        "copyPrompt"
+        "Each task's agent asked for what's left of its own, once, in a note on its branch in the review session",
+        "askAll"
       )}
-      onClick={(e) => (e.preventDefault(), void copyPrompt(of).then(setDone))}
+      onClick={(e) => (e.preventDefault(), void askLeft(of))}
     >
-      {done ? <Check size={14} /> : <CopyIcon size={14} />}{" "}
-      {done ? "Copied" : "Copy the prompt"}
+      <Message size={14} /> Ask {n === 1 ? "its agent" : `${n} agents`}
     </button>
+  ) : (
+    <span class="qu-about">
+      <Check size={12} /> all asked
+    </span>
   );
 }

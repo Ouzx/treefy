@@ -314,7 +314,7 @@ describe("the keys, as a game lays them out", () => {
       "reread",
       "newSession",
       "copyNotes",
-      "copyPrompt",
+      "askAll",
       "note",
       "open",
     ]) {

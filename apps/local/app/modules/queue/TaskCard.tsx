@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals";
 import { hash } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -16,23 +17,21 @@ import {
   X,
 } from "../../shared/icons";
 import { hit } from "../../shared/keys";
-import { asked } from "../../shared/prs";
-import { askReady, held, holdsOf, toAsk } from "../../shared/queue";
+import { askId, askReady, canAsk, held, holdsOf } from "../../shared/queue";
 import type { Clash } from "../../shared/queue";
-import { tasksHere } from "../../shared/tasks";
+import { readTasks, tasksHere } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { ago, copy, plural } from "../../shared/util";
 import {
-  askAgent,
   changeReview,
   dropNote,
   fill,
   fromHere,
   newSessionId,
-  notes,
   putNote,
   reviewed,
   sessionId,
+  sessionOpen,
   step,
   toast,
 } from "../../store";
@@ -104,6 +103,21 @@ function Line({ w }: { w: Shown }) {
 const noteOf = (entry: string, question: string) =>
   `n${hash(`${entry}\n${question}`)}`;
 
+/** A must-fix for a change's agent, in the review session shown. */
+function tell(id: string, entry: string, text: string) {
+  const from = fromHere();
+  return putNote({
+    id,
+    session: (sessionId.value ??= newSessionId()),
+    entry,
+    at: {},
+    kind: "must-fix",
+    text,
+    created: new Date().toISOString(),
+    ...(from && { from }),
+  });
+}
+
 /** The last answer's word to the agent, on its way or there. */
 let told: Promise<void> = Promise.resolve();
 /**
@@ -118,27 +132,14 @@ export async function answerWith(t: Task, question: string, text: string) {
     return;
   }
   const id = noteOf(entry, question);
-  const tell = async (now: string) => {
-    if (now) {
-      const from = fromHere();
-      await putNote({
-        id,
-        session: (sessionId.value ??= newSessionId()),
-        entry,
-        at: {},
-        kind: "must-fix",
-        text: `You asked: ${question}\nMy answer: ${now}`,
-        created: new Date().toISOString(),
-        ...(from && { from }),
-      });
-    } else {
-      await dropNote(id);
-    }
-  };
+  const send = (now: string): Promise<unknown> =>
+    now
+      ? tell(id, entry, `You asked: ${question}\nMy answer: ${now}`)
+      : dropNote(id);
   const say = (now: string) => {
     changeReview({ answers: { [question]: now } }, entry);
     // One after another: an answer taken back at once waits for its note to be kept before it takes it away
-    told = told.catch(() => {}).then(() => tell(now));
+    told = told.catch(() => {}).then(async () => void (await send(now)));
     return told;
   };
   step(
@@ -236,18 +237,86 @@ function Question({
   );
 }
 
-/** Asks your agent to finish what's left of a task, in a note; nothing when it holds that ask already. */
-export async function askLeft(t: Task) {
-  await askAgent(askReady(t), {}, "must-fix", t.branches[0]!.entry);
-  toast("Asked: it comes back to you once nothing is left");
+/** Whether asks are on their way: a second press meanwhile sends none twice. */
+const asking = signal(false);
+/** Asks the agent of each task for what's left of it, once, in a note on its branch in the review session; a step undo takes back. */
+export async function askLeft(ts: readonly Task[]) {
+  const asks = ts.filter(canAsk).map((t) => {
+    const { entry } = t.branches[0]!;
+    const id = `${askId(entry)}${Date.now().toString(36)}`;
+    return { id, entry, text: askReady(t) };
+  });
+  if (!asks.length || asking.value) {
+    return;
+  }
+  asking.value = true;
+  const send = async () => {
+    for (const { id, entry, text } of asks) {
+      await tell(id, entry, text);
+    }
+    await readTasks(true);
+  };
+  step(
+    asks.length === 1
+      ? `asked: ${ts[0]!.title}`
+      : `asked ${asks.length} agents`,
+    async () => {
+      for (const { id } of asks) {
+        await dropNote(id);
+      }
+      await readTasks(true);
+    },
+    send
+  );
+  try {
+    await send();
+    toast(
+      `Asked${asks.length > 1 ? ` ${asks.length} agents` : ""}: ${asks.length > 1 ? "each ask" : "it"} waits in the review session until its agent answers`
+    );
+  } catch (e) {
+    toast(
+      `Your agent wasn't told: ${e instanceof Error ? e.message : String(e)}`
+    );
+  } finally {
+    asking.value = false;
+  }
 }
-/** Whether your agent is asked for what's left of a task already. */
-export const askedLeft = (t: Task) =>
-  !toAsk(t).length || asked(notes.value, t.branches[0]!.entry, askReady(t));
+
+/** When a task's agent was asked for what's left, and that it hasn't answered or what it said. */
+function Told({ t }: { t: Task }) {
+  const a = t.asked;
+  return (
+    a && (
+      <p class="tc-asked faint">
+        {a.answered ? (
+          <>
+            Its agent answered {ago(a.answered)}
+            {a.reply && (
+              <>
+                : <Ticks text={a.reply.split("\n")[0]!} />
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            Asked {ago(a.at)}, no answer yet: it waits in{" "}
+            <button
+              type="button"
+              class="linkish"
+              {...tip("Open it", "session")}
+              onClick={() => (sessionOpen.value = true)}
+            >
+              the review session
+            </button>
+          </>
+        )}
+      </p>
+    )
+  );
+}
 
 /** What's left for its agent, and one press that asks for it. */
 function LeftList({ t }: { t: Task }) {
-  const done = askedLeft(t);
   return (
     <section class="tc-s tc-left">
       <h3>Not ready yet</h3>
@@ -271,34 +340,35 @@ function LeftList({ t }: { t: Task }) {
           </li>
         ))}
       </ul>
-      <button
-        type="button"
-        class="btn small primary"
-        disabled={done}
-        {...tip("A note in the session: settle each of these", "act")}
-        onClick={() => void askLeft(t)}
-      >
-        <Message size={14} />
-        {done ? "Asked your agent" : "Ask your agent"}
-      </button>
+      <Told t={t} />
+      {canAsk(t) && (
+        <button
+          type="button"
+          class="btn small primary"
+          disabled={asking.value}
+          {...tip("A note in the session: settle each of these", "act")}
+          onClick={() => void askLeft([t])}
+        >
+          <Message size={14} /> Ask {t.asked ? "again" : "its agent"}
+        </button>
+      )}
     </section>
   );
 }
 
 /** The card, or the runs behind it, asked of its agent in a press, said quietly: with nothing else left, the task is yours until you ask. */
 function AskCard({ t, what }: { t: Task; what: string }) {
-  const done = askedLeft(t);
   return (
     !held(t) &&
-    t.left.length > 0 && (
+    canAsk(t) && (
       <button
         type="button"
         class="linkish"
-        disabled={done}
+        disabled={asking.value}
         {...tip(`A note in the session: ${t.left[0]!.how}`, "act")}
-        onClick={() => void askLeft(t)}
+        onClick={() => void askLeft([t])}
       >
-        {done ? "Asked your agent" : what}
+        {what}
       </button>
     )
   );

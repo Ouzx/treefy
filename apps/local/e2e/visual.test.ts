@@ -3001,19 +3001,48 @@ test.describe("the queue (ADR-133)", () => {
     await expect(page.locator(".tc-answer.yours")).toHaveCount(0);
   });
 
-  test("C copies one prompt for what isn't ready: its branch, where it is, what's left and what to run", async ({
+  test("one press asks the agent of each task that isn't ready, once; the task says when it was asked, and what its agent answered", async ({
     page,
-    context,
   }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await openQuay(page, "#queue");
-    await page.locator(".qu-row").first().waitFor();
+    const ENTRY = "branch:wt/bell-names";
+    await openQuay(page, `#queue?entry=${encodeURIComponent(ENTRY)}`);
+    const fold = page.locator(".qu-fold", { hasText: "Not ready yet" });
+    await expect(fold.locator("summary .btn")).toHaveText("Ask its agent");
     await page.keyboard.press("c");
-    await expect(page.locator(".toast")).toContainText("Copied, for 1 task");
-    const prompt = await page.evaluate(() => navigator.clipboard.readText());
-    expect(prompt).toContain("treefy next <branch>");
-    expect(prompt).toContain("Branch wt/bell-names: quay-web");
-    expect(prompt).toContain("- No tour");
+    await expect(page.locator(".toast")).toContainText(
+      "waits in the review session until its agent answers"
+    );
+    await expect(page.locator(".tc-asked")).toContainText(
+      "Asked just now, no answer yet"
+    );
+    await expect(fold.locator("summary")).toContainText("all asked");
+    await expect(page.locator(".tc-left .btn")).toHaveCount(0);
+    // Its own agent has it, on its branch, and answers it
+    const { origin, headers } = server();
+    const about = { headers, params: { project: "quay" } };
+    const { active } = await (
+      await page.request.get(`${origin}/api/sessions`, about)
+    ).json();
+    const notes = await (
+      await page.request.get(`${origin}/api/notes`, {
+        headers,
+        params: { project: "quay", session: active },
+      })
+    ).json();
+    const ask = notes.find((n: { entry?: string }) => n.entry === ENTRY);
+    expect(ask.text).toContain("wt/bell-names isn't ready for my review yet");
+    expect(ask.text).toContain("- No tour");
+    const done = await page.request.post(`${origin}/api/notes/resolve`, {
+      ...about,
+      data: { id: ask.id, resolved: true, reply: "A tour is on its way." },
+    });
+    expect(done.ok()).toBe(true);
+    await expect(page.locator(".tc-asked")).toContainText(
+      "A tour is on its way."
+    );
+    await expect(page.locator(".tc-left .btn")).toHaveText("Ask again");
+    await kept(page, "Control+z", "DELETE", "/api/notes");
+    await expect(page.locator(".tc-asked")).toHaveCount(0);
   });
 
   test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({

@@ -1,7 +1,7 @@
-import { leftLines, plural } from "@treefy/core";
-import type { Lane, Left, Verdict } from "@treefy/core";
+import { hash, leftLines, plural } from "@treefy/core";
+import type { Lane, Verdict } from "@treefy/core";
 
-import type { Far, Task, TaskPart } from "../types";
+import type { Asked, Far, Note, Task } from "../types";
 
 // The queue's own reading of the tasks (modules/tasks/tasks.ts reads them): whose each one is, what it asks of you in a few words,
 // and what it asks of its agent. No store here, as the server's order reads the lanes too
@@ -33,8 +33,8 @@ export function saidOf(t: Task, said: Said): Verdict["kind"] | undefined {
       : undefined;
 }
 
-/** Whether anything but its card is left for a task's agent: a card, or the runs behind it, missing alone holds nothing back. */
-export const held = (t: Task) => t.left.some((l) => !l.card);
+/** Whether a task is its agent's: anything but its card is left, as a card, or the runs behind it, missing alone holds nothing back; or it's asked for that, and hasn't answered. */
+export const held = (t: Task) => t.left.some((l) => !l.card) || waiting(t);
 
 /** Whose a task is: approved, once you said so; no one's yet with no PR; its agent's, while it's held before you look, or once you sent it back; else yours. */
 export function standOf(
@@ -199,49 +199,41 @@ export function farWords({ step, done = 0, of = 0 }: Far) {
   }
 }
 
-/** What's left that its agent isn't told of yet: all but your notes on it, so what you asked for once isn't asked for again inside the next ask. */
-export const toAsk = (t: Task) => t.left.filter((l) => !l.notes);
+/** What the id of an ask starts with, a note in the review session as any: the change's own after it, so it's known again. */
+export const ASK = "ask-";
+export const askId = (entry: string) => `${ASK}${hash(entry)}-`;
+
+/** A change's last ask for what's left of it among the notes, and what its agent answered. */
+export function askedOf(
+  notes: readonly Note[],
+  entry: string
+): Asked | undefined {
+  const last = notes
+    .filter((n) => n.id.startsWith(askId(entry)))
+    .sort((a, b) => a.created.localeCompare(b.created))
+    .at(-1);
+  return (
+    last && {
+      at: last.created,
+      ...(last.resolved && { answered: last.resolved }),
+      ...(last.reply && { reply: last.reply }),
+    }
+  );
+}
+
+/** Whether an ask of a task's agent waits for its answer. */
+export const waiting = (t: Task) => !!t.asked && !t.asked.answered;
+
+/** What's left but your notes, which its agent has already. */
+const toAsk = (t: Task) => t.left.filter((l) => !l.notes);
+
+/** Whether there's something to ask of a task's agent: once, till it answers. */
+export const canAsk = (t: Task) => !waiting(t) && toAsk(t).length > 0;
 
 /** The note that asks an agent to finish what's left of a task, with how to settle each. */
 export const askReady = (t: Task) =>
   [
-    "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
+    `${t.branches.map((b) => b.name).join(", ")} isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:`,
     "",
     ...leftLines(toAsk(t)),
-  ].join("\n");
-
-/** Where a part's branch is worked on: its worktree, from the workspace's folder when it's inside a repo's, or none. */
-const placeOf = ({ repo, name, worktree }: TaskPart) =>
-  worktree
-    ? `${name}, in ${repo && !/^(\/|[a-z]:)/i.test(worktree) ? `${repo}/` : ""}${worktree}`
-    : `${name}, with no worktree`;
-
-/** What's left, in a line: with what it's about when that's short, but for your notes; `treefy next` says it all. */
-const leftLine = ({ text, items, notes }: Left) =>
-  items && items.length <= 3 && !notes ? `${text}: ${items.join(", ")}` : text;
-
-/** One prompt for an agent to make every one of these tasks ready: each by its branch and where it's worked on, what's left, and what to run. */
-export const promptFor = (tasks: readonly Task[]) =>
-  [
-    `${
-      tasks.length === 1
-        ? "This task isn't ready for my review yet. In its worktree,"
-        : `These ${tasks.length} tasks aren't ready for my review yet. Take them one at a time, each in its worktree:`
-    } run treefy next <branch>, do what it says, and go on until treefy ready <branch> lists nothing.`,
-    "",
-    ...tasks.flatMap((t, i) => [
-      `${i + 1}. ${t.title}`,
-      ...t.branches.map((b) =>
-        [
-          `   Branch ${b.name}`,
-          t.parts
-            .filter((p) => p.branch === b.name)
-            .map(placeOf)
-            .join("; "),
-        ]
-          .filter(Boolean)
-          .join(": ")
-      ),
-      ...t.left.map((l) => `   - ${leftLine(l)}`),
-    ]),
   ].join("\n");

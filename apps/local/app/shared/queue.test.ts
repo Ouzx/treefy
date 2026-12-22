@@ -1,17 +1,18 @@
 import type { Verdict } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Task } from "../types";
+import type { Note, Task } from "../types";
 import {
+  askedOf,
+  askId,
   askReady,
+  canAsk,
   asksOf,
   farWords,
   holdsOf,
   nextOf,
-  promptFor,
   queueOf,
   standOf,
-  toAsk,
   waitsFor,
 } from "./queue";
 
@@ -244,76 +245,73 @@ test("how far the first read is, in words", () => {
   );
 });
 
-describe("the note that asks an agent to finish what's left", () => {
+describe("what's left of a task, asked of its agent", () => {
   const left = [
     { text: "No tour", how: "write one" },
     { text: "app #7: its checks fail", items: ["test"] },
   ];
+  const notes = {
+    text: "1 open note on it",
+    how: "act on each",
+    items: ["n1: Rename it."],
+    notes: true as const,
+  };
 
-  test("one task's: each thing left with how to settle it", () => {
-    expect(askReady(task("a", { left }))).toBe(
-      [
-        "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
-        "",
-        "- No tour: write one",
-        "- app #7: its checks fail",
-        "  - test",
-      ].join("\n")
-    );
+  test("the ask names its branch, then each thing left with how to settle it; never your notes, which it has already", () => {
+    const words = [
+      "wt/a isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
+      "",
+      "- No tour: write one",
+      "- app #7: its checks fail",
+      "  - test",
+    ].join("\n");
+    const a = task("a", {
+      branches: [{ name: "wt/a", entry: "branch:wt/a", rev: "1" }],
+      left,
+    });
+    expect(askReady(a)).toBe(words);
+    expect(askReady({ ...a, left: [...left, notes] })).toBe(words);
   });
 
-  test("the notes your agent holds already aren't asked for again: an ask kept is the same ask once it is one of them", () => {
-    const notes = {
-      text: "1 open note on it",
-      how: "act on each",
-      items: ["n1: This isn't ready for my review yet."],
-      notes: true as const,
-    };
-    const before = askReady(task("a", { left }));
-    expect(askReady(task("a", { left: [...left, notes] }))).toBe(before);
-    expect(toAsk(task("a", { left: [...left, notes] }))).toEqual(left);
-    expect(toAsk(task("a", { left: [notes] }))).toEqual([]);
-    // In the prompt for them all, that there are some: treefy next lists each
-    expect(promptFor([task("a", { left: [notes] })])).toMatch(
-      / {3}- 1 open note on it$/
+  const at = "2026-12-22T10:00:00.000Z";
+  const later = "2026-12-22T11:00:00.000Z";
+
+  test("asked once: one with an ask its agent hasn't answered, or with nothing left but your notes, isn't asked again", () => {
+    expect(canAsk(task("a", { left }))).toBe(true);
+    expect(canAsk(task("a", { left, asked: { at } }))).toBe(false);
+    expect(canAsk(task("a", { left, asked: { at, answered: later } }))).toBe(
+      true
     );
+    expect(canAsk(task("a", { left: [notes] }))).toBe(false);
+    expect(canAsk(task("a"))).toBe(false);
   });
 
-  test("the prompt for all that isn't ready: each by its branch and worktrees, what's left in a line each, and the commands to run", () => {
-    const part = (branch: string, repo: string, worktree?: string) =>
-      ({
-        repo,
-        name: repo,
-        branch,
-        entry: `branch:${branch}`,
-        worktree,
-      }) as never;
+  test("an ask waiting makes the task its agent's, though only its card is missing; answered, it's by what is left again", () => {
+    const card = [{ text: "No task card", card: true as const }];
+    expect(standOf(task("a", { left: card, asked: { at } }), none)).toBe(
+      "agent"
+    );
     expect(
-      promptFor([
-        task("a", {
-          left,
-          parts: [
-            part("a", "app", "/ws/worktrees/a"),
-            part("a", "web", "worktrees/a"),
-          ],
-        }),
-        task("b", { left: [left[0]!], parts: [part("b", "app")] }),
-      ])
-    ).toBe(
-      [
-        "These 2 tasks aren't ready for my review yet. Take them one at a time, each in its worktree: run treefy next <branch>, do what it says, and go on until treefy ready <branch> lists nothing.",
-        "",
-        "1. The a task",
-        "   Branch a: app, in /ws/worktrees/a; web, in web/worktrees/a",
-        "   - No tour",
-        "   - app #7: its checks fail: test",
-        "2. The b task",
-        "   Branch b: app, with no worktree",
-        "   - No tour",
-      ].join("\n")
-    );
-    expect(promptFor([task("a", { left })])).toMatch(
-      /^This task isn't ready for my review yet\. In its worktree, run/
-    );
+      standOf(task("a", { left: card, asked: { at, answered: later } }), none)
+    ).toBe("yours");
+  });
+
+  test("askedOf: a change's last ask among the notes, and its agent's answer; none for another's, or a note of yours", () => {
+    const note = (id: string, created: string, more: Partial<Note> = {}) =>
+      ({ id, created, session: "s", at: {}, text: "", ...more }) as Note;
+    const [a, b] = [askId("branch:a"), askId("branch:b")];
+    const all = [
+      note(`${a}2`, later),
+      note(`${a}1`, at, { resolved: later }),
+      note(`${b}1`, at, { resolved: later, reply: "Done." }),
+      note("n1", later, { entry: "branch:c" }),
+    ];
+    expect(askedOf(all, "branch:a")).toEqual({ at: later });
+    expect(askedOf(all, "branch:b")).toEqual({
+      at,
+      answered: later,
+      reply: "Done.",
+    });
+    expect(askedOf(all, "branch:c")).toBeUndefined();
   });
 });
