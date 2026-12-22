@@ -1495,6 +1495,12 @@ for (const theme of ["light", "dark"] as const) {
       test("its band, its header and its rows, as they looked", async ({
         page,
       }) => {
+        // As if you had opened none of them yet, whatever the tests before this one opened
+        await page.route(/\/api\/marks\?/, (r) =>
+          r.request().method() === "GET"
+            ? r.fulfill({ json: {} })
+            : r.fallback()
+        );
         await fakePrs(
           page,
           {
