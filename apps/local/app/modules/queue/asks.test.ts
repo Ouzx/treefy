@@ -25,7 +25,7 @@ import type { Note, Source, Task } from "../../types";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { answerWith } = await import("./TaskCard");
+const { answerWith, askLeft } = await import("./TaskCard");
 const { name, loadNotes, notes, openSession, reviewed, src, toasts, undo } =
   await import("../../store");
 
@@ -127,4 +127,15 @@ test("one the agent wasn't told isn't kept as sent: said why, the card on what t
   expect(yours()).toBeUndefined();
   expect(told()).toEqual([]);
   expect(toasts.value.at(-1)!.text).toMatch(/^Your agent wasn't told: text is/);
+});
+
+test("one task's ask refused doesn't stop the others': the rest are asked, and it's named", async () => {
+  refuse = (n) => n.entry === "branch:b";
+  await askLeft([task("a"), task("b"), task("c")]);
+  expect(all().map((n) => n.entry)).toEqual(["branch:a", "branch:c"]);
+  const said = toasts.value.map((t) => t.text);
+  expect(said.at(-2)).toMatch(/^Asked 2 agents: /);
+  expect(said.at(-1)).toBe(
+    "Not asked: The b task: text is at most 20000 characters"
+  );
 });

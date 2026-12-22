@@ -237,10 +237,23 @@ const toAsk = (t: Task) => t.left.filter((l) => !l.notes);
 /** Whether there's something to ask of a task's agent: once, till it answers. */
 export const canAsk = (t: Task) => !waiting(t) && toAsk(t).length > 0;
 
+/** A list as an ask names it: its first 20, then how many more and the command that lists them all, as a note has a longest length. */
+export const few = (items: readonly string[], command: string) =>
+  items.length > 20
+    ? [
+        ...items.slice(0, 20),
+        `and ${items.length - 20} more: \`${command}\` lists them`,
+      ]
+    : [...items];
+
 /** The note that asks an agent to finish what's left of a task, with how to settle each. */
 export const askReady = (t: Task) =>
   [
     `${t.branches.map((b) => b.name).join(", ")} isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:`,
     "",
-    ...leftLines(toAsk(t)),
+    ...leftLines(
+      toAsk(t).map((l) =>
+        l.items ? { ...l, items: few(l.items, "treefy ready") } : l
+      )
+    ),
   ].join("\n");

@@ -290,6 +290,22 @@ describe("what's left of a task, asked of its agent", () => {
     expect(askReady({ ...a, left: [...left, notes] })).toBe(words);
   });
 
+  test("a big task's ask names 20 of a thing and says how many more, so it stays a note the server takes", () => {
+    const items = Array.from(
+      { length: 400 },
+      (_, i) => `src/${"deep/".repeat(12)}${i}.ts: 1 hunk no node explains`
+    );
+    const lines = askReady(
+      task("a", { left: [{ text: "400 open flags", items }] })
+    ).split("\n");
+    expect(lines.slice(3, 23)).toEqual(
+      items.slice(0, 20).map((x) => `  - ${x}`)
+    );
+    expect(lines.slice(23)).toEqual([
+      "  - and 380 more: `treefy ready` lists them",
+    ]);
+  });
+
   const at = "2026-12-22T10:00:00.000Z";
   const later = "2026-12-22T11:00:00.000Z";
 

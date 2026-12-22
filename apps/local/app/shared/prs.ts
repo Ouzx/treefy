@@ -6,6 +6,7 @@ import { name, project, reviewed, walks } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
+import { few } from "./queue";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -111,7 +112,7 @@ export function explainAsk(r: Pick<Review, "flags">) {
         text: [
           "No node in any tree doc explains this code. For each file, point a tree doc's node at it, or add the node to the flow it belongs to, as the treefy skill says, so the review reads it by its flow. Then `treefy review` flags none of it.",
           "",
-          ...files.map((f) => `- ${f}`),
+          ...few(files, "treefy review").map((f) => `- ${f}`),
         ].join("\n"),
       }
     : undefined;

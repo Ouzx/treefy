@@ -256,6 +256,17 @@ describe("explainAsk: the note that asks your agent to explain the code no node 
     expect(ask.text).not.toContain("docs/a.md");
   });
 
+  test("past 20 files, the first 20 and how many more, so it stays a note the server takes", () => {
+    const files = Array.from({ length: 23 }, (_, i) => `src/${10 + i}.ts`);
+    const lines = explainAsk(flags(...files))!
+      .text.split("\n- ")
+      .slice(1);
+    expect(lines).toEqual([
+      ...files.slice(0, 20),
+      "and 3 more: `treefy review` lists them",
+    ]);
+  });
+
   test("none when every change has a node", () => {
     expect(explainAsk(flags())).toBeUndefined();
   });

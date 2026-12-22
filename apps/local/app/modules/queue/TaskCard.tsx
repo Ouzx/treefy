@@ -277,10 +277,15 @@ export async function askLeft(ts: readonly Task[]) {
   }
   asking.value = true;
   const send = async () => {
-    for (const { id, entry, text } of asks) {
-      await tell(id, entry, text);
+    const refused: string[] = [];
+    for (const { id, entry, text, title } of asks) {
+      // One the server won't take leaves the others theirs
+      await tell(id, entry, text).catch((e: unknown) =>
+        refused.push(`${title}: ${why(e)}`)
+      );
     }
     await readTasks(true);
+    return refused;
   };
   step(
     asks.length === 1
@@ -295,14 +300,18 @@ export async function askLeft(ts: readonly Task[]) {
     send
   );
   try {
-    await send();
-    toast(
-      `Asked${asks.length > 1 ? ` ${asks.length} agents` : ""}: ${asks.length > 1 ? "each ask" : "it"} waits in the review session until its agent answers`
-    );
-  } catch (e) {
-    toast(
-      `Your agent wasn't told: ${e instanceof Error ? e.message : String(e)}`
-    );
+    const refused = await send();
+    const sent = asks.length - refused.length;
+    if (sent) {
+      toast(
+        `Asked${sent > 1 ? ` ${sent} agents` : ""}: ${sent > 1 ? "each ask" : "it"} waits in the review session until its agent answers`
+      );
+    }
+    if (refused.length) {
+      toast(
+        `Not asked: ${refused[0]}${refused.length > 1 ? `, and ${refused.length - 1} more` : ""}`
+      );
+    }
   } finally {
     asking.value = false;
   }
