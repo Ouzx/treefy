@@ -1,5 +1,5 @@
 import type { Review } from "@treefy/core";
-import { excused, revOf } from "@treefy/core";
+import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
 import {
   useEffect,
@@ -12,7 +12,7 @@ import {
 import { CallPop } from "../../shared/AgentCall";
 import { Empty, EntryIcon, Loading, Ring, useSlide } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
-import { docView, hk } from "../../shared/derive";
+import { docView, hk, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
 import { FlowTree } from "../../shared/FlowTree";
@@ -39,7 +39,7 @@ import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
-import { bodiesOf, entryIn } from "../../shared/prs";
+import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ancestors } from "../../shared/tree";
@@ -194,15 +194,15 @@ function Walk({
   );
   const pre = prereviews.value.get(id);
   const doubted = doubtsOf(review);
-  const bodies = bodiesOf(id);
+  const excused = excusedIn(id, review);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
   const task = plus && !!entry && entry.target.kind !== "commit";
   const steps = useMemo(() => {
     const walk = walkOf({
       own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
       auto: autoTour(review, views, u, rank, pre, doubted),
-      needless: review.needless ?? [],
-      excused: excused(review, bodies),
+      needless: needlessOf(review),
+      excused,
       keyOf: (x) => u.change.get(x.key),
     });
     const looks = pre?.steps.filter((s) => s.call === "✗" || s.call === "?");
@@ -217,17 +217,7 @@ function Walk({
             : []
         )
       : walk;
-  }, [
-    tour,
-    review,
-    views,
-    u,
-    rank,
-    pre,
-    doubted,
-    JSON.stringify(bodies),
-    task,
-  ]);
+  }, [tour, review, views, u, rank, pre, doubted, excused, task]);
   // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = {

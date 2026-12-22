@@ -1091,7 +1091,8 @@ export function Panels({
             <div class="loosehelp">
               <p>
                 No node in any tree doc names this code, by symbol or by path.
-                Each change here wants a node that explains it, or an answer in{" "}
+                Some of it needs none, by rule or by its agent&apos;s word, and
+                says so. The rest wants a node that explains it, or an answer in{" "}
                 <button
                   type="button"
                   class="linkish"

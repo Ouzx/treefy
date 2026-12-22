@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { openFlags } from "@treefy/core";
+import { excused, openFlags } from "@treefy/core";
 import type { Bodies, Review } from "@treefy/core";
 
 import { name, reviewed, walks } from "../store";
@@ -184,6 +184,25 @@ export const bodiesOf = (entry: string): Bodies => {
     ...(said && { "": said }),
   };
 };
+
+const words = new WeakMap<
+  Review,
+  { bodies: string; by: Map<string, string> }
+>();
+/** Each file of a change its agent says needs no node, and why: worked out once a review, as each of its cards asks. */
+export function excusedIn(entry: string, r: Review) {
+  const bodies = bodiesOf(entry);
+  const key = JSON.stringify(bodies);
+  let said = words.get(r);
+  if (said?.bodies !== key) {
+    said = {
+      bodies: key,
+      by: new Map(excused(r, bodies).map((x) => [x.file, x.why])),
+    };
+    words.set(r, said);
+  }
+  return said.by;
+}
 
 /** A change's flags no one answered yet: not in its PR's body, nor by you. What a red number counts. */
 export const openIn = (entry: string, r: Pick<Review, "repos" | "flags">) =>

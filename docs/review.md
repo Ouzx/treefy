@@ -39,7 +39,7 @@ Legend: ① must read
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)
 │   │   │     tests, plain docs, submodule pointers, generated files, styles, import lines alone, each ending at its path (packages/core/src/review/needless.ts#importsOnly, packages/core/src/review/needless.ts#GLUE), version numbers alone
 │   │   │     generated: a lockfile, or marked so in .gitattributes, read as git reads it, whatever its pattern (packages/core/src/review/needless.ts#generated, packages/core/src/review/needless.ts#glob)
-│   │   ├── Needs none, says its agent → its flag answered in the PR body, the reason shown to the reviewer (packages/core/src/body.ts#excused)
+│   │   ├── Needs none, says its agent → its flag answered in the PR body, the reason shown to the reviewer (packages/core/src/body.ts#excused, apps/local/app/shared/prs.ts#excusedIn)
 │   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)
 │   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked

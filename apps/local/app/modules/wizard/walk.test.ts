@@ -1,4 +1,4 @@
-import type { FileChange, Needless } from "@treefy/core";
+import type { FileChange, NeedlessKind } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Item } from "../review/cards";
@@ -36,12 +36,13 @@ const step = (
   };
 };
 const keyOf = (x: Item) => x.key;
-const needless: Needless[] = [
-  { file: "a.test.ts", hunks: [0], why: "tests" },
-  { file: "b.test.ts", hunks: [0], why: "tests" },
-  { file: "page.css", hunks: [0], why: "styles" },
-  { file: "job.ts", hunks: [0], why: "imports" },
-];
+const needless = new Map<string, NeedlessKind>([
+  ["a.test.ts@0", "tests"],
+  ["b.test.ts@0", "tests"],
+  ["page.css@0", "styles"],
+  ["job.ts@0", "imports"],
+]);
+const excused = new Map<string, string>();
 const auto = [
   step("the guard", [item("pay.ts")], { doc: "docs/pay.md", call: "?" }),
   step("the hold", [item("hold.ts")], { doc: "docs/pay.md", must: true }),
@@ -68,7 +69,7 @@ describe("the walk: what needs you, then the tour or a step per flow, then one c
     const steps = walkOf({
       auto,
       needless,
-      excused: [{ file: "note.ts", why: "one log line" }],
+      excused: new Map([["note.ts", "one log line"]]),
       keyOf,
     });
     expect(brief(steps)).toEqual([
@@ -105,7 +106,7 @@ describe("the walk: what needs you, then the tour or a step per flow, then one c
         doc: "docs/pay.md",
       }),
     ];
-    expect(brief(walkOf({ own, auto, needless, excused: [], keyOf }))).toEqual([
+    expect(brief(walkOf({ own, auto, needless, excused, keyOf }))).toEqual([
       ["Start here", ["pay.ts@0", "log.ts@0"]],
       ["the hold", ["hold.ts@0"]],
       ["Code no node explains", ["job.ts@1", "note.ts@0"]],
@@ -128,8 +129,8 @@ describe("the walk: what needs you, then the tour or a step per flow, then one c
       walkOf({
         own,
         auto: [step("n", [item("a.ts")], { doc: "d.md" })],
-        needless: [],
-        excused: [],
+        needless: new Map(),
+        excused,
         keyOf,
       })
     ).toEqual(own);

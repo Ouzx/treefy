@@ -1,4 +1,4 @@
-import type { Needless, NeedlessKind } from "@treefy/core";
+import type { NeedlessKind } from "@treefy/core";
 
 import { leftOut } from "../../shared/first";
 import type { Item } from "../review/cards";
@@ -55,8 +55,9 @@ export function walkOf({
 }: {
   own?: Step[];
   auto: Step[];
-  needless: readonly Needless[];
-  excused: readonly { file: string; why: string }[];
+  /** Why each change that needs no node by rule needs none, by its key (needlessOf); why each file its agent excused does, by its path. */
+  needless: ReadonlyMap<string, NeedlessKind>;
+  excused: ReadonlyMap<string, string>;
   keyOf: (x: Item) => string | undefined;
 }): Step[] {
   const rest = leftOut(own ?? [], auto, keyOf);
@@ -83,14 +84,8 @@ export function walkOf({
             }
       );
 
-  const kindOf = new Map(
-    needless.flatMap((n) =>
-      (n.hunks.length ? n.hunks : [-1]).map((i) => [`${n.file}:${i}`, n.why])
-    )
-  );
-  const said = new Map(excused.map((x) => [x.file, x.why]));
-  const kind = (x: Item) => kindOf.get(`${x.f.path}:${x.i}`);
-  const missing = loose.filter((x) => !kind(x) && !said.has(x.f.path));
+  const kind = (x: Item) => needless.get(x.key);
+  const missing = loose.filter((x) => !kind(x) && !excused.has(x.f.path));
   const fold = (
     title: string,
     why: string,
@@ -106,7 +101,7 @@ export function walkOf({
             keys,
             files: [...new Set(items.map((x) => x.f.path))].map((path) => ({
               path,
-              ...(said.has(path) && { why: said.get(path)! }),
+              ...(excused.has(path) && { why: excused.get(path)! }),
             })),
           },
         ]
@@ -123,7 +118,7 @@ export function walkOf({
     ...fold(
       "Needs no node, says your agent",
       "Your agent answered their flags: its reasons are below.",
-      loose.filter((x) => !kind(x) && said.has(x.f.path))
+      loose.filter((x) => !kind(x) && excused.has(x.f.path))
     ),
     ...KINDS.flatMap(([k, title, why]) =>
       fold(

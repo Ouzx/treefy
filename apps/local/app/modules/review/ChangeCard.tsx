@@ -1,4 +1,4 @@
-import { nodes, parse, excused } from "@treefy/core";
+import { nodes, parse } from "@treefy/core";
 import type { Hunk, Link, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -31,7 +31,7 @@ import { between, columns, indentOf } from "../../shared/lines";
 import { span, where } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
-import { bodiesOf } from "../../shared/prs";
+import { excusedIn } from "../../shared/prs";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, plural, splitPath } from "../../shared/util";
@@ -214,9 +214,7 @@ export function ChangeCard({
   }, [review, its]);
   const said =
     loose && !spare
-      ? excused(review, bodiesOf(shown.value ?? "")).find(
-          (x) => x.file === f.path
-        )?.why
+      ? excusedIn(shown.value ?? "", review).get(f.path)
       : undefined;
   const links = explains.filter(
     (l) => !(here && l.doc === here.doc && l.node === here.id)

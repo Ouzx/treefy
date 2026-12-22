@@ -317,7 +317,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a PR's title wrapped to three lines at most, whole in its tooltip where it's cut (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
 │   │   │     a PR's state on its glyph, as GitHub draws it: open, a draft, merged or closed, with a title on hover (apps/local/app/shared/icons.tsx#PrIcon)
 │   │   │     its right side three lines centred against its left: source → target, a long branch cut short, whole on hover; its lines and flags; its age right before its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
-│   │   │     its flags the open ones alone: those neither its PR's body nor you answered (apps/local/app/shared/prs.ts#openIn)
+│   │   │     its flags the open ones alone: those neither the PR's body in each of its repos nor you answered (apps/local/app/shared/prs.ts#openIn, apps/local/app/shared/prs.ts#bodiesOf)
 │   │   │     a why that only repeats its section's title left out: waiting on your review, merged (apps/local/app/shared/inbox.ts#echoes)
 │   │   │     a section past five rows shown 5 at first, then 10 a page, as the recent commits are; W and S walk the rows shown
 │   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately (apps/local/app/shared/inbox.ts#OVERVIEW)
@@ -592,7 +592,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     that side's inner edge a line to drag, a double click putting it back, its width kept: the PRs', the docs' list's, a doc read's (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     where W and S walk it, Shift and ← or → move that line a step, as Review's tree's; a narrow window lays the side over the map, as before (apps/local/app/shared/SideLine.tsx#SIDES)
 │   │     with nothing to draw, it says what's missing and how to get some (apps/local/app/modules/prs/AtlasEmpty.tsx#AtlasEmpty)
-│   │     Read again, or R, syncs the repo with its remote, then reads the PRs; beside it, quietly, when it last synced, or Not synced, git's words in its tip, never a toast (apps/local/app/modules/prs/Prs.tsx#sync, apps/local/app/modules/prs/Prs.tsx#SyncedLine)
+│   │     Read again, or R, syncs the repo with its remote, then reads the PRs, and the tasks, for what each repo's PR answers; beside it, quietly, when it last synced, or Not synced, git's words in its tip, never a toast (apps/local/app/modules/prs/Prs.tsx#sync, apps/local/app/modules/prs/Prs.tsx#SyncedLine)
 │   │     the project open synced as it opens, every five minutes, and as the window comes back five minutes or more after the last; the switcher and the PR lists then read again (apps/local/app/modules/prs/sync.ts#syncDue, apps/local/app/modules/prs/Prs.tsx#keepSynced)
 │   │     five minutes counted from the sync's own time; the switcher read again only when the sync moved any of the remote's branches here (apps/local/app/modules/prs/sync.ts#rereads)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide)

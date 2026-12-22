@@ -440,6 +440,19 @@ describe("treefy notes and treefy tour", () => {
     ];
     const DONE = [0, t(NOTHING[1].split("\n")[0]!, ...SPARE, "")];
     expect(ready()).toEqual(DONE);
+    // With no PR of its own, the workspace lists only what no PR answers: app's flag is answered in app's
+    writeFileSync(home, JSON.stringify({ state: "CLOSED" }));
+    expect(ready()).toEqual([
+      1,
+      t(
+        "Left in branch:wt/send:",
+        `- 1 open flag in ${basename(ws)}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+        "  - notes.txt: 1 hunk no node explains",
+        "Needs no node: 1 submodule, by rule; 1 file excused by its agent:",
+        ...EXCUSED.slice(1),
+        ""
+      ),
+    ]);
     const without = whole.replace(
       /### lib\/docs\/job\.md[^]*?(?=## Flags)/,
       ""
