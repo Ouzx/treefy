@@ -3259,6 +3259,53 @@ test.describe("the queue (ADR-133)", () => {
     await expect(lit).toHaveAttribute("data-at", /quay-api\/docs\/index\.md/);
   });
 
+  for (const width of [1920, 1440, 1000]) {
+    test(`${width}px: a task's trees keep to their column, on its card and down Review+'s side: a long label is cut, its marks in sight`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const long = `① The bells ${"of every pier along the quay, ".repeat(12)}rung`;
+      await page.route(/\/api\/review\?/, async (route) => {
+        const r = await route.fetch();
+        return r.status() === 200
+          ? route.fulfill({
+              response: r,
+              body: (await r.text())
+                .replaceAll("The bells →", `${long} →`)
+                .replaceAll(
+                  /(```(?:tree|diff)\\n)( ?)/g,
+                  "$1$2Legend: ① must read\\n$2"
+                ),
+            })
+          : route.fulfill({ response: r });
+      });
+      const ENTRY = "entry=branch%3Awt%2Fquiet-bells";
+      for (const [hash, column] of [
+        [`#queue?${ENTRY}`, ".tc-main"],
+        [`#plus?${ENTRY}`, ".wside"],
+      ] as const) {
+        await openQuay(page, hash);
+        const marks = page.locator(`${column} .ttree .chip.must`);
+        await expect(marks).toHaveCount(2);
+        const at = await page.locator(column).evaluate((box) => {
+          const { right } = box.getBoundingClientRect();
+          const all = (s: string) => [...box.querySelectorAll<HTMLElement>(s)];
+          return {
+            past: all(".ttree .grp, .ttree .gside, .ttree .gside > *")
+              .filter((x) => x.getBoundingClientRect().right > right + 0.5)
+              .map((x) => x.className),
+            cut: all(".ttree .nm").filter(
+              (x) =>
+                x.scrollWidth > x.clientWidth &&
+                getComputedStyle(x).textOverflow === "ellipsis"
+            ).length,
+          };
+        });
+        expect([hash, at]).toEqual([hash, { past: [], cut: 2 }]);
+      }
+    });
+  }
+
   test("a task no tree covers says so, its files under it, and one press asks its agent for the nodes", async ({
     page,
   }) => {
