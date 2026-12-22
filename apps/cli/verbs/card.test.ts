@@ -1,8 +1,15 @@
 import { spawnSync } from "node:child_process";
 
+import { cardFor } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
-import { card, notes, proofs, saveNote } from "@treefy/local/shared/notes";
+import {
+  card,
+  notes,
+  proofs,
+  saveCard,
+  saveNote,
+} from "@treefy/local/shared/notes";
 import { joinTask } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
@@ -83,6 +90,17 @@ describe("treefy card: the task card an agent writes for its reviewer (ADR-132)"
     saveNote(store, note("n-3", "two", 3, { entry: "branch:wt/send-docs" }));
     joinTask(store, "wt/send-docs", "wt/send");
     expect(as("s-1", ["notes", "--mine"], wt)[1]).toContain("n-3");
+    // One with a card of its own is its writer's
+    const other = cardFor(CARD, {
+      entry: "branch:wt/send-docs",
+      session: "s-2",
+      written: "2026-12-22T00:00:00.000Z",
+    });
+    saveCard(store, other);
+    expect(as("s-1", ["notes", "--mine"], wt)[1]).not.toContain("n-3");
+    const [, theirs] = as("s-2", ["notes", "--mine"], wt);
+    expect(theirs).toContain("n-3");
+    expect(theirs).not.toContain("n-1");
   });
 });
 

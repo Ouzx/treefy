@@ -21,7 +21,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, task cards, runs and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, task cards, runs and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
+│   │     a card or runs only once every branch of their task is gone; the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
 │   │     never marks, notes, the active session, linked repos, linked tasks or PR links ← see [[design/v3-managed]]
@@ -54,7 +55,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/shared/notes.ts#sessionList)
 │   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
-│   │     --mine: the open notes on every change whose task card this Claude session wrote, on any branch of its task, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)
+│   │     --mine: the open notes on every change whose task card this Claude session wrote, or a branch of its task with no card of its own, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)
 │   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/shared/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)

@@ -28,7 +28,7 @@ import type {
 
 import { known } from "./known";
 import { card, notes, prereview, proofs, sessions, tour } from "./notes";
-import { branchesOf, joined, taskOf } from "./tasks";
+import { branchesOf } from "./tasks";
 
 // What an agent leaves its reviewer, checked against the change as it stands: the CLI's treefy ready and the app's queue read the same
 
@@ -256,11 +256,18 @@ async function currentRuns(
   return (p: Proof) => now.has(p);
 }
 
-/** The entry whose card a change has: its own, or for a branch linked to another's task, that task's. */
-export const cardEntry = (store: string, entry: string) =>
-  entry.startsWith("branch:")
-    ? `branch:${taskOf(joined(store), entry.slice("branch:".length))}`
-    : entry;
+/** The entry whose card a change has: its own, or for a branch linked to another's task, that task's; with none there, its own, else another branch's of it. */
+export function cardEntry(store: string, entry: string) {
+  if (!entry.startsWith("branch:")) {
+    return entry;
+  }
+  const [task, ...rest] = branchesOf(store, entry.slice("branch:".length)).map(
+    (b) => `branch:${b}`
+  );
+  return (
+    [task!, entry, ...rest].find((e) => card(store, e) !== undefined) ?? task!
+  );
+}
 
 /** The runs kept for a change, or only those these lines of its card name, and whether each is of the change's code as it stands. */
 export async function runsOf(

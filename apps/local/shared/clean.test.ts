@@ -5,6 +5,7 @@ import { describe, expect, test } from "vitest";
 
 import { prune, pruneOld, stale } from "./clean";
 import { doubts, opened, saveNote, STORE } from "./notes";
+import { joined, joinTask } from "./tasks";
 
 const JOB =
   "export function send(batch: string[]) {\n  return batch.length\n}\n";
@@ -175,6 +176,48 @@ describe("stale: what no change here uses any more, and what's never touched", (
       "sessions/empty.json",
       "cache/v1/r1/review-a.json",
     ]);
+  });
+
+  test("a task's card and runs are there while a branch of it is, whichever it's named after; a link of a branch that's gone goes", async () => {
+    const { dir, store } = fixture();
+    const of = async () =>
+      (await stale(store, dir))
+        .filter((s) => /cards|proofs|tasks/.test(s.path))
+        .map((s) => [s.path, s.link, s.why]);
+    // wt/old is merged and deleted; the work it's one task with goes on
+    joinTask(store, "wt/send", "wt/old");
+    joinTask(store, "wt/gone", "wt/old");
+    expect(await of()).toEqual([
+      [
+        "tasks.json",
+        "wt/gone",
+        "the link of wt/gone to wt/old's task, a branch that's gone",
+      ],
+    ]);
+    prune(store, await stale(store, dir));
+    expect(joined(store)).toEqual({ "wt/send": "wt/old" });
+    git(dir, "branch", "-qD", "wt/send");
+    expect((await of()).map(([path, link]) => link ?? path)).toEqual([
+      `cards/${at("branch:wt/old")}`,
+      `cards/${at("branch:wt/send")}`,
+      `proofs/${at("branch:wt/old")}`,
+      `proofs/${at("branch:wt/send")}`,
+      "wt/send",
+    ]);
+    await pruneOld(store, dir);
+    expect(joined(store)).toEqual({});
+  });
+
+  test("the link of a branch that's gone stays while the card its task shows is that branch's", async () => {
+    const { dir, store } = fixture();
+    rmSync(`${store}/cards/${at("branch:wt/send")}`);
+    joinTask(store, "wt/old", "wt/send");
+    const of = async () =>
+      (await stale(store, dir)).map((s) => s.link ?? s.path);
+    expect(await of()).not.toContain("wt/old");
+    expect(await of()).not.toContain(`cards/${at("branch:wt/old")}`);
+    write(store, { [`cards/${at("branch:wt/send")}`]: "{}" });
+    expect(await of()).toContain("wt/old");
   });
 
   test("a store not made yet has nothing stale", async () => {

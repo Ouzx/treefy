@@ -14,16 +14,19 @@ import {
   sessionFile,
   writable,
 } from "./notes";
+import { cardEntry } from "./ready";
+import { aloneTask, branchesOf, joined } from "./tasks";
 
 // Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
 // Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
 
-/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id. */
+/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id, a link by its branch. */
 export interface Stale {
   path: string;
   why: string;
   at: number;
   doubt?: string;
+  link?: string;
 }
 
 /** How long the app leaves what's stale before it prunes it: last written this long ago. */
@@ -49,8 +52,10 @@ const maybe = <T>(read: () => T) => {
 
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
- * pre-review, a message, a card or runs whose entry is gone; a doubt no change holds; a session with no note that isn't the active one; a review's copy whose
- * entry is gone. What's gone is the core's (`gone`, `unheld`).
+ * pre-review or a message whose entry is gone; a card or runs whose task is, each branch of it; a doubt no change holds; a session
+ * with no note that isn't the active one; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a
+ * branch of that name starts its own task; not while the card its task shows is that branch's. What's gone is the core's (`gone`,
+ * `unheld`).
  */
 export async function stale(
   store: string,
@@ -96,14 +101,22 @@ export async function stale(
       }
     }
   }
-  const lost = await gone(
-    io,
-    root,
-    [...files, ...copies].map((f) => f.entry)
-  );
+  const links = joined(store);
+  const lost = await gone(io, root, [
+    ...[...files, ...copies].map((f) => f.entry),
+    ...Object.entries(links)
+      .flat()
+      .map((b) => `branch:${b}`),
+  ]);
+  /** A branch's task has none of its branches any more. */
+  const over = (branch: string) =>
+    branchesOf(store, branch).every((b) => lost.has(`branch:${b}`));
   const of = (list: typeof files) =>
     list.flatMap((f) =>
-      lost.has(f.entry)
+      lost.has(f.entry) &&
+      (!/^(cards|proofs)\//.test(f.path) ||
+        !f.entry.startsWith("branch:") ||
+        over(f.entry.slice("branch:".length)))
         ? [
             {
               path: f.path,
@@ -126,6 +139,19 @@ export async function stale(
               doubt: d.id,
               why: `doubt ${d.id} on ${d.file}:${d.line}, which no change here holds`,
               at: Date.parse(d.created),
+            },
+          ]
+        : []
+    ),
+    ...Object.entries(links).flatMap(([link, task]) =>
+      lost.has(`branch:${link}`) &&
+      (over(link) || cardEntry(store, `branch:${task}`) !== `branch:${link}`)
+        ? [
+            {
+              path: "tasks.json",
+              link,
+              why: `the link of ${link} to ${task}'s task, a branch that's gone`,
+              at: at("tasks.json"),
             },
           ]
         : []
@@ -156,7 +182,8 @@ const empty = (path: string) =>
 
 /**
  * Deletes what `stale` listed, and gives what it deleted: a session only while it's still empty and not the active one, read again
- * under its lock; doubts dropped from doubts.json under its lock, the others kept. A store a newer treefy wrote is never touched.
+ * under its lock; doubts dropped from doubts.json and links from tasks.json under theirs, the others kept. A store a newer treefy
+ * wrote is never touched.
  */
 export function prune(store: string, list: Stale[]): Stale[] {
   writable(store);
@@ -166,6 +193,10 @@ export function prune(store: string, list: Stale[]): Stale[] {
   }
   return list.filter((s) => {
     if (s.doubt) {
+      return true;
+    }
+    if (s.link) {
+      aloneTask(store, s.link);
       return true;
     }
     const path = join(store, s.path);
