@@ -185,7 +185,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge → apps/local/modules/tasks/tasks.ts#tasksOf, apps/local/shared/ready.ts#cardEntry, apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes, apps/local/app/modules/queue/Queue.tsx#Queue
     ├── ADR-134 · Review+, a task on one page beside Review: its card, what needs you, the walk, the verdict → apps/local/app/modules/plus/steps.ts#plusSteps
     ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
-    └── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+    ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+    └── ADR-137 · A task's trees are its card's body, and Review+'s side → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/shared/needs.ts#needsOf
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1093,3 +1094,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, each repo's message:** Review's PR view shows them one after the other; Diff has a card for each over the code, the first as you left it, the others folded to their titles (apps/local/app/modules/review/PrView.tsx#PrView, apps/local/app/modules/diff/Diff.tsx#PrMessage). A switch would hide that there is another one to read.
 - **Decision, a verdict goes where the PRs are:** Approve and Request changes in Review and Diff go to every PR of the change still open, each at the head this review read in its repo, as the task's do (apps/local/app/modules/review/Verdict.tsx#judge). Viewed stays the workspace's own PR's.
 - **Consequences:** the PRs page and Overview's list stay the workspace's own repo's; a PR whose branch isn't here is found by the box alone.
+
+## ADR-137 · A task's trees are its card's body, and Review+'s side
+
+- **Context:** the owner, on their own backlog: a task's card was a sentence over empty space, and Review+'s side a numbered list, while the tree is how they see where a change is. The queue also said "2 places to look at" of a task Review+ listed six for: one counted the pre-review's `?` calls, the other the steps with any reason to stop at.
+- **Decision, the trees are the body:** the card shows each flow the change touched, across its repos, drawn by the parts Review draws its flows with (apps/local/app/shared/FlowTree.tsx#FlowTree). It stays quiet: only the nodes the change touched, with those above them, and the rest of the flow in a line a press opens. The questions come before the trees; whether it works moved beside them, with the PRs and the merge order. A press on a node opens Review+ there.
+- **Decision, the same trees down Review+'s side,** in place of the list of steps, and out of the step's own page, where the flow was drawn once more. The reading order stays the keys': W and S, next and back walk the steps, what needs you first, and the trees light where that is.
+- **Decision, one place for each thing that needs you:** a ✗, a `?`, a doubt or a must-read change marks one node, the one it names or the first that explains its code, else the file, else a line of its own where nothing changed (apps/local/app/shared/needs.ts#needsOf). The queue's count is the number of those marks, worked out by the server from the same function, so the two can't differ.
+- **Decision, no tree says so:** a change no flow covers has "No tree covers this yet", its files, and a press that asks its agent for the nodes.
+- **Consequences:** the queue reads the picked task's review, which its card didn't need before. A step of a tour about code the change leaves alone is on no tree: the keys reach it.

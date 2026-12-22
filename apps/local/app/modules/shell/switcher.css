@@ -2,8 +2,12 @@
 .switch:has(.sw-sub) {
   max-width: 460px;
 }
+/* It gives way before the title does: PRs in several repos make it long */
 .switch .sw-sub {
-  flex: none;
+  flex: 0 1000 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--fg-3);
   font-size: var(--text-sm);
   white-space: nowrap;

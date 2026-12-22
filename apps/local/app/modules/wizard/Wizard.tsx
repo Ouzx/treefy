@@ -1,6 +1,7 @@
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
+import type { ComponentChildren } from "preact";
 import {
   useEffect,
   useLayoutEffect,
@@ -23,6 +24,7 @@ import {
   Arrow,
   ArrowLeft,
   Check,
+  Inbox,
   Message,
   Wand,
 } from "../../shared/icons";
@@ -39,6 +41,7 @@ import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
+import { needsOf } from "../../shared/needs";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
@@ -76,7 +79,9 @@ import {
   standsAt,
   VerdictStop,
 } from "../plus/parts";
-import { plusSteps } from "../plus/steps";
+import { plusSteps, stepAt } from "../plus/steps";
+import type { Place } from "../plus/steps";
+import { TaskTree } from "../plus/TaskTree";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
@@ -185,6 +190,10 @@ function Walk({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
+  // Before any step is picked, the place a link names: a node of the trees, or a file (modules/plus/TaskTree.tsx)
+  const asked = useRef(
+    plus && route.value.step === undefined ? route.value : undefined
+  );
   // A PR's files checked whole here marked Viewed on GitHub
   useViewed(entry?.id, u.files);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
@@ -194,6 +203,10 @@ function Walk({
   );
   const pre = prereviews.value.get(id);
   const doubted = doubtsOf(review);
+  const needs = useMemo(
+    () => needsOf(review, views, pre, doubted),
+    [review, views, pre, doubted]
+  );
   const excused = excusedIn(id, review);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
   const task = plus && !!entry && entry.target.kind !== "commit";
@@ -377,12 +390,66 @@ function Walk({
             `[data-fold="${CSS.escape(key)}"]`
           )
         : hunkIn(main.current, key)?.closest(".chg");
-  // A new step opens on the steps; gone on from among the changes, at its first change left
+  // A new step opens on the steps; gone on from among the changes, at its first change left; gone to from the trees, at the change there
+  const land = useRef<{ step: number; pick?: string }>(undefined);
   useEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(go ? HEAD : undefined);
+    setPick(
+      (land.current?.step === i ? land.current.pick : undefined) ??
+        (go ? HEAD : undefined)
+    );
   }, [i]);
+  /** Goes to a place of the trees: the step that reads it, at its change there. */
+  const goTo = (at: Place, keys: readonly string[]) => {
+    const found = stepAt(steps, (x) => u.change.get(x.key), at, keys);
+    if (!found) {
+      return toast("No step of the walk reads it", "edge");
+    }
+    if (found.fold) {
+      unfold(found.fold, true);
+    }
+    setGone(at.file ?? `${at.doc}#${at.node}`);
+    if (found.step === i) {
+      setPick(found.pick);
+    } else {
+      land.current = found;
+      to(found.step);
+    }
+  };
+  useLayoutEffect(() => {
+    const { doc, node, file } = asked.current ?? {};
+    if (node !== undefined || file) {
+      goTo(
+        { doc, node, file },
+        (file ? u.files.get(file) : u.node.get(`${doc}#${node}`)) ?? []
+      );
+    }
+  }, []);
+  // What the trees light: every place the step's changes are read under, or the picked card's alone; and the one picked, the place
+  // pressed while it's among them, else the step's own node
+  const [gone, setGone] = useState<string>();
+  const read = useMemo(() => {
+    const its = card && !card.fold ? card.its : (step?.items ?? []);
+    const keys = new Set([
+      ...(card ? [] : (step?.keys ?? [])),
+      ...its.flatMap((x) => u.change.get(x.key) ?? []),
+    ]);
+    const lit = new Set([
+      ...(step?.folds && !card
+        ? []
+        : [...u.node].flatMap(([at, ks]) =>
+            ks.some((k) => keys.has(k)) ? [at] : []
+          )),
+      ...its.map((x) => x.f.path),
+    ]);
+    const node =
+      card && step?.parts
+        ? step.parts.find((x) => x.items.some((y) => its.includes(y)))?.node
+        : step?.node;
+    const own = node === undefined ? undefined : `${step!.v!.doc.path}#${node}`;
+    return { lit, sel: gone && lit.has(gone) ? gone : own };
+  }, [step, card, u, gone]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -474,7 +541,7 @@ function Walk({
         return e.preventDefault();
       }
       const atHead = pick === HEAD;
-      const row = () => list.current?.querySelector(".wi.on");
+      const row = () => sideRow();
       const ends = (down: boolean) =>
         toast(down ? "The tour's last step" : "The tour's first step", "edge");
       if ((k === "up" || k === "down") && atHead) {
@@ -614,10 +681,12 @@ function Walk({
   });
   // The step open lit by a pill that slides from the one before, placed again when the steps change; in view in the list as the keys go
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
-  useEffect(
-    () => void reveal(list.current?.querySelector(".wi.on"), false),
-    [i]
-  );
+  /** Where the step open is in the side: its row, or its first node or file in the trees. */
+  const sideRow = () =>
+    document.querySelector<HTMLElement>(
+      ".wside :is(.wi.on, .grp.sel, .tt-file.on)"
+    ) ?? document.querySelector<HTMLElement>(".wside .grp.linked");
+  useEffect(() => void reveal(sideRow(), false), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   const names = useMemo(
@@ -633,6 +702,19 @@ function Walk({
       : s.at.file
         ? (s.at.file.split("/").pop() ?? s.at.file)
         : "The whole change");
+  /** Review+'s first stop or its last, over and under the trees. */
+  const stopRow = (k: number, icon: ComponentChildren) => (
+    <button
+      key={k}
+      type="button"
+      class={`wi rp-stop ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
+      aria-current={k === i ? "step" : undefined}
+      onClick={() => to(k)}
+    >
+      <span class="wn">{doneAt(k) ? <Check size={11} /> : icon}</span>
+      <span class="wt">{steps[k]!.title}</span>
+    </button>
+  );
   const ask = () =>
     void askAgent(ASK).catch((e: unknown) =>
       toast(
@@ -741,44 +823,75 @@ function Walk({
             </div>
           </div>
         )}
-        <ol class="wlist" ref={list}>
-          {steps.map((s, k) => {
-            const head = chapter(s);
-            return (
-              <Fragment key={k}>
-                {head !== (k ? chapter(steps[k - 1]!) : "") && (
-                  <li class="wgrp">{head}</li>
-                )}
-                <li class="wli">
-                  {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
-                  <button
-                    type="button"
-                    class="wck"
-                    aria-label={`${doneAt(k) ? "Mark not done" : "Mark done"}: ${s.title}`}
-                    title={
-                      doneAt(k)
-                        ? "Done: press to mark it not done"
-                        : "Mark it done"
-                    }
-                    onClick={() => flipStep(k)}
-                  />
-                  <button
-                    type="button"
-                    class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
-                    onClick={() => to(k)}
-                    aria-current={k === i ? "step" : undefined}
-                  >
-                    <span class="wn">
-                      {doneAt(k) ? <Check size={11} /> : k + 1}
-                    </span>
-                    <span class="wt">{s.title}</span>
-                    {s.call && <CallMark call={s.call} />}
-                  </button>
-                </li>
-              </Fragment>
-            );
-          })}
-        </ol>
+        {plus && (
+          <div class="rp-side">
+            {steps.map(
+              (s, k) => s.stop === "card" && stopRow(k, <Inbox size={14} />)
+            )}
+            <TaskTree
+              entry={id}
+              review={review}
+              views={views}
+              u={u}
+              needs={needs}
+              lit={read.lit}
+              sel={read.sel}
+              onGo={goTo}
+              onCheck={(keys, kind) =>
+                check(
+                  keys,
+                  !keys.every((k) => marks.value.has(k)),
+                  u,
+                  titles,
+                  kind
+                )
+              }
+            />
+            {steps.map(
+              (s, k) => s.stop === "verdict" && stopRow(k, <Check size={14} />)
+            )}
+          </div>
+        )}
+        {!plus && (
+          <ol class="wlist" ref={list}>
+            {steps.map((s, k) => {
+              const head = chapter(s);
+              return (
+                <Fragment key={k}>
+                  {head !== (k ? chapter(steps[k - 1]!) : "") && (
+                    <li class="wgrp">{head}</li>
+                  )}
+                  <li class="wli">
+                    {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
+                    <button
+                      type="button"
+                      class="wck"
+                      aria-label={`${doneAt(k) ? "Mark not done" : "Mark done"}: ${s.title}`}
+                      title={
+                        doneAt(k)
+                          ? "Done: press to mark it not done"
+                          : "Mark it done"
+                      }
+                      onClick={() => flipStep(k)}
+                    />
+                    <button
+                      type="button"
+                      class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
+                      onClick={() => to(k)}
+                      aria-current={k === i ? "step" : undefined}
+                    >
+                      <span class="wn">
+                        {doneAt(k) ? <Check size={11} /> : k + 1}
+                      </span>
+                      <span class="wt">{s.title}</span>
+                      {s.call && <CallMark call={s.call} />}
+                    </button>
+                  </li>
+                </Fragment>
+              );
+            })}
+          </ol>
+        )}
       </aside>
       <main class="wmain" ref={main}>
         {step ? (
@@ -842,7 +955,8 @@ function Walk({
                     </span>
                   </div>
                 )}
-                {step.v && (step.node !== undefined || step.parts) && (
+                {/* In Review+ the flow is beside it, down the side */}
+                {!plus && step.v && (step.node !== undefined || step.parts) && (
                   <Context
                     v={step.v}
                     ids={step.parts?.map((x) => x.node) ?? [step.node!]}

@@ -130,7 +130,7 @@ export function PlusHead({
 export function CardStop({ entry }: { entry: string }) {
   const t = taskAt(entry);
   return t ? (
-    <TaskCard t={t} />
+    <TaskCard t={t} trees={false} />
   ) : tasksHere() ? (
     <p class="rp-none faint">
       No task here: its work is merged, or it's no one's turn. The steps walk

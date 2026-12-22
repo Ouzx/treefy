@@ -8,6 +8,7 @@ import { DOC, JOB, MAIL, NOTE, PR, start } from "../../shared/fixture";
 import {
   resolveNote,
   saveCard,
+  saveDoubt,
   saveNote,
   savePrereview,
   saveProof,
@@ -263,9 +264,18 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       expect.stringMatching(/^2 open flags/),
       "app #7: its checks fail",
     ]);
-    // A note on it is told apart from the rest: its agent has it already
+    // A note on it is told apart from the rest: its agent has it already. A doubt is one more place to look at, as in Review+
     saveNote(store, NOTE);
+    saveDoubt(store, {
+      id: "d1",
+      file: "web/src/mail.ts",
+      line: 2,
+      lines: ["  return to.trim()"],
+      why: "Can an address hold a space?",
+      created: "2026-11-26T10:00:00Z",
+    });
     const y: Tasks = await json("/api/tasks?again=1");
+    expect(by(y, "wt/send").looks).toBe(2);
     expect(by(y, "wt/send").left.at(-1)).toMatchObject({
       text: "1 open note on it",
       notes: true,

@@ -246,7 +246,7 @@ export interface Task extends Merged {
   works: Shown[];
   lane: Cost;
   size: Size;
-  /** Must-read code in it; the pre-review's ✗ and ? calls. */
+  /** Must-read code in it; the pre-review's ✗ calls; and how many places need you, those, its ? calls and the doubts, as its trees mark them. */
   must: boolean;
   wrong: number;
   looks: number;

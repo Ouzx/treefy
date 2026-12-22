@@ -6,6 +6,7 @@ import { basename, join } from "node:path";
 import {
   commandsIn,
   deep,
+  doubtsIn,
   idOf,
   mustReads,
   placeOfRun,
@@ -27,7 +28,15 @@ import type {
 } from "@treefy/core";
 
 import { known } from "./known";
-import { card, notes, prereview, proofs, sessions, tour } from "./notes";
+import {
+  card,
+  doubts,
+  notes,
+  prereview,
+  proofs,
+  sessions,
+  tour,
+} from "./notes";
 import { branchesOf } from "./tasks";
 
 // What an agent leaves its reviewer, checked against the change as it stands: the CLI's treefy ready and the app's queue read the same
@@ -46,9 +55,8 @@ export interface Checked {
   /** Written before the change's last commit. */
   old: boolean;
   works: Shown[];
-  /** The pre-review's ✗ and ? calls, current or not. */
+  /** The pre-review's ✗ calls, current or not. */
   wrong: number;
-  looks: number;
   must: boolean;
 }
 
@@ -375,15 +383,14 @@ export async function checked(
   const size = sizeOf(whole);
   const calls = (call: string) =>
     pre?.steps.filter((s) => s.call === call).length ?? 0;
-  const [must, wrongs, looks] = [
-    mustReads(whole).size > 0,
-    calls("✗"),
-    calls("?"),
-  ];
+  const [must, wrongs] = [mustReads(whole).size > 0, calls("✗")];
   const found = {
     must,
     wrong: wrongs,
-    looks: looks + (mine?.needs.length ?? 0),
+    looks:
+      calls("?") +
+      doubtsIn(whole.files, doubts(store)).length +
+      (mine?.needs.length ?? 0),
   };
   const claims = works.filter((w) => w.state in SAID && w.commands.length);
   const left = [
@@ -461,7 +468,6 @@ export async function checked(
     old: !!mine && old(mine),
     works,
     wrong: wrongs,
-    looks,
     must,
   };
 }

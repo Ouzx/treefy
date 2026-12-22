@@ -1,6 +1,7 @@
 import { basename, join } from "node:path";
 
 import {
+  doubtsIn,
   each,
   laneOf,
   openFlags,
@@ -10,9 +11,18 @@ import {
   sizeOf,
   submodules,
 } from "@treefy/core";
-import type { FileChange, Io, Left, Review, Reviewed } from "@treefy/core";
+import type {
+  Doubt,
+  FileChange,
+  Io,
+  Left,
+  Review,
+  Reviewed,
+} from "@treefy/core";
 
+import { docView } from "../../app/shared/derive";
 import { benched, byRank } from "../../app/shared/inbox";
+import { needCount, needsOf } from "../../app/shared/needs";
 import { ASK, askedOf } from "../../app/shared/queue";
 import type {
   Entry,
@@ -28,7 +38,13 @@ import type {
   Tasks,
 } from "../../app/types";
 import { message } from "../../shared/http";
-import { notes, reviewed, sessions } from "../../shared/notes";
+import {
+  doubts,
+  notes,
+  prereview,
+  reviewed,
+  sessions,
+} from "../../shared/notes";
 import { checked, flagsLeft } from "../../shared/ready";
 import { joined, taskOf } from "../../shared/tasks";
 import { clash } from "../prs/prs";
@@ -58,8 +74,9 @@ interface Here {
   >;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
-  /** Every session's notes. */
+  /** Every session's notes, and every doubt the agents had. */
   notes: Note[];
+  doubts: Doubt[];
   /** The branches checked out where there are uncommitted changes. */
   dirty: Set<string | undefined>;
 }
@@ -151,6 +168,7 @@ async function hereOf(
     at: new Map(at),
     mine: reviewed(store, path),
     notes: sessions(store).flatMap((s) => notes(store, s.id)),
+    doubts: doubts(store),
     dirty: new Set([
       ...(head.dirty ? [head.branch] : []),
       ...entries.map((e) => e.branch),
@@ -312,6 +330,15 @@ async function readTask(
         parts: partsOf(here, branch, r),
         flags: openFlags(r, bodies, here.mine[branch.entry.id]?.answers),
         own: await checked(here.io, here.store, here.from.top, r),
+        // Counted where the trees mark them (shared/needs.ts#needsOf)
+        looks: needCount(
+          needsOf(
+            r,
+            r.docs.map((d) => docView(r, d)),
+            prereview(here.store, branch.entry.id),
+            doubtsIn(r.files, here.doubts)
+          )
+        ),
       };
     })
   );
@@ -324,7 +351,7 @@ async function readTask(
   const parts = views.flatMap((v) => v.parts);
   const flags = views.flatMap((v) => v.flags);
   const wrong = views.reduce((n, v) => n + v.own.wrong, 0);
-  const looks = views.reduce((n, v) => n + v.own.looks, 0);
+  const looks = views.reduce((n, v) => n + v.looks, 0);
   const must = views.some((v) => v.own.must);
   const lead = prs.find((p) => p.lead)?.lead;
   return {

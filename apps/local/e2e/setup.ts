@@ -460,11 +460,13 @@ export default async function setup() {
     for (const [name, part] of Object.entries(at)) {
       const repo = join(quay, name);
       run(repo, {}, "checkout", "-q", "-b", id, "main");
+      // Where nothing is written for its reviewer, no node names its file either
       writeFileSync(
-        join(repo, `src/${part}.ts`),
+        join(repo, `src/${title ? part : "names"}.ts`),
         bell(part, ` ?? "${id.slice(3)}"`)
       );
-      run(repo, by("Sam Lee", 5), "commit", "-qam", `feat: ${id.slice(3)}`);
+      run(repo, {}, "add", "-A");
+      run(repo, by("Sam Lee", 5), "commit", "-qm", `feat: ${id.slice(3)}`);
       run(repo, {}, "checkout", "-q", "main");
     }
     if (!title) {
@@ -489,7 +491,10 @@ export default async function setup() {
     saveTour(store, { entry, intro: does, steps, title, written });
     savePrereview(store, {
       entry,
-      steps: steps.map((s) => ({ ...s, call: "✓" as const })),
+      steps: steps.map((s) => ({
+        ...s,
+        call: s.title.endsWith("quay-web") ? ("?" as const) : ("✓" as const),
+      })),
       title: "Pre-review",
       written,
     });

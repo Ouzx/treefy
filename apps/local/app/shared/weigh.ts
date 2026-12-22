@@ -1,7 +1,6 @@
-import { GLUE, isTest } from "@treefy/core";
+import { GLUE, isTest, plural } from "@treefy/core";
 
 import { respaced } from "./moves";
-import { plural } from "./util";
 
 /** What a step of a walk is: the core of the change, a node changed in its doc alone, wiring (imports, config), or tests. */
 export type Weight = "core" | "doc" | "wiring" | "tests";

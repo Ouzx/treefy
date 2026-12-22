@@ -1,0 +1,122 @@
+/* A change by its trees (modules/plus/TaskTree.tsx): on the queue's card, and down Review+'s side */
+.ttree {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.tt-need {
+  margin: 0 0 4px;
+  color: var(--amber);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+.tt-repo {
+  margin: 12px 0 2px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.linkish.tt-more {
+  justify-self: start;
+  padding: 2px 0 6px 12px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.linkish.tt-more:hover {
+  color: var(--fg);
+}
+.tt-none {
+  margin: 0;
+}
+.ttree .ftree {
+  overflow: clip;
+  border-radius: var(--radius);
+}
+/* What needs you, edged: beside your agent's own marks, which say why */
+.ttree .grp.need::before,
+.tt-file.need::before {
+  content: "";
+  position: absolute;
+  inset: 4px auto 4px 0;
+  z-index: 3;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--amber);
+}
+.tt-edge {
+  width: 3px;
+  height: 18px;
+  border-radius: 3px;
+  background: var(--amber);
+}
+/* A file no node explains, as a tree's row reads */
+.tt-file {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-md);
+  text-align: left;
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
+}
+.tt-file.faint {
+  color: var(--fg-3);
+}
+.tt-file:hover {
+  background: var(--hover);
+}
+.tt-file.on {
+  background: var(--accent-soft);
+}
+.tt-go {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  align-self: stretch;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.tt-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Down Review+'s side: the card and the verdict's stops over and under the trees */
+.rp-side {
+  display: grid;
+  gap: 8px;
+  padding: 8px 10px 96px;
+}
+.rp-stop {
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.rp-stop.on {
+  background: var(--surface);
+  box-shadow:
+    var(--shadow-2),
+    0 0 0 1px var(--border);
+}
+@media (min-width: 901px) {
+  .rplus > .wizard {
+    grid-template-columns: clamp(336px, 32%, 560px) minmax(0, 1fr);
+  }
+}

@@ -26,6 +26,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   │     but one: a PR whose flows are out of date, as its comments aren't read here
 │   └── What it costs to review, all its branches together, each by its own review → a lane: quick, look, sample or deep → apps/local/modules/tasks/tasks.ts#readTask, packages/core/src/card.ts#laneOf, packages/core/src/card.ts#sizeOf
 │         quick → 60 lines at most, nothing asked, and a card with a run behind what it says works, as its card is all it asks you to read
+│         a doubt is something to look at, as a ? is, here and for treefy ready (apps/local/shared/ready.ts#checked, apps/local/shared/ready.ts#Checked)
 │         sample → 20 files at least, 30 lines in each as a rule and 25 on average, nothing marked in it (packages/core/src/card.ts#sampled, packages/core/src/card.ts#Found)
 │         deep → a ✗, must-read code, or over 400 lines that aren't one to sample (packages/core/src/card.ts#deep)
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered
@@ -47,8 +48,14 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   │     a card, or the runs behind it, missing alone holds nothing back here, though treefy ready asks for both (apps/local/app/shared/queue.ts#held, apps/local/shared/ready.ts#ofCard)
 │   │     asked for, it's its agent's till it answers (apps/local/app/shared/queue.ts#waiting)
 │   ├── Yours, by lane, the cheapest first: Quick, Look, Sample, Deep, each saying what it takes → apps/local/app/shared/queue.ts#queueOf, apps/local/app/shared/queue.ts#LANE
-│   │     a row: its title, the code in it drawn as code, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at (apps/local/app/modules/queue/Queue.tsx#Row, apps/local/app/modules/queue/TaskCard.tsx#Ticks, apps/local/app/shared/queue.ts#asksOf)
-│   ├── Its card → what it does; does it work; what needs you; its PR in each repo; what holds its merge; its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
+│   │     a row: its title, the code in it drawn as code, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at, those of its trees (apps/local/app/shared/needs.ts#needCount, apps/local/app/modules/queue/Queue.tsx#Row, apps/local/app/modules/queue/TaskCard.tsx#Ticks, apps/local/app/shared/queue.ts#asksOf)
+│   ├── Its card → what it does, what it asks, where it is; beside them does it work, its PR in each repo, what holds its merge, its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
+│   │   ├── Where it is → its trees across its repos, a branch's review each, read as the card is shown (ADR-137) → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/modules/plus/TaskTree.tsx#CardTrees
+│   │   │   ├── A flow → the nodes the change touched with those above them; the rest one line, a press away → apps/local/app/shared/needs.ts#touchedIn, apps/local/app/modules/plus/TaskTree.tsx#Flow
+│   │   │   ├── Needs you, edged → a ✗, a ?, a doubt or must-read code, each on one place: the node it names, or the first that explains its code; the queue counts the same places → apps/local/app/shared/needs.ts#needsOf, apps/local/app/shared/needs.ts#needCount
+│   │   │   ├── Code no node explains → by file under the trees; what needs none in one line, with why → apps/local/app/shared/needs.ts#bareOf, apps/local/app/modules/plus/TaskTree.tsx#BareFile
+│   │   │   ├── No flow covers it → said so, and one press asks its agent for the nodes → apps/local/app/modules/plus/TaskTree.tsx#NoTree
+│   │   │   └── A press on any of them → Review+, at the step that reads it → apps/local/app/modules/plus/steps.ts#stepAt
 │   │   ├── No card yet → its PR's first paragraph in its place, said quietly, with one press that asks its agent for a card, or for the runs one lacks → apps/local/app/modules/queue/TaskCard.tsx#AskCard
 │   │   ├── Does it work → each line by its run: passed, passed on code that changed since, failed, the agent's word alone, not proven; pressed, what the run printed → apps/local/app/modules/queue/TaskCard.tsx#PROOF
 │   │   ├── A question → what its agent goes on with if you say nothing, picked already; Answer otherwise keeps yours and writes it as a must-fix note → apps/local/app/modules/queue/TaskCard.tsx#answerWith
@@ -67,6 +74,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 └── 7. Review+, beside Review → one task walked on one page: its card, what needs you, the walk, what's folded, your verdict → apps/local/app/modules/plus/steps.ts#plusSteps
       the Wizard under another head: its steps, cards, marks and keys, so a mark made in either is the other's (apps/local/app/modules/wizard/Wizard.tsx#Wizard, apps/local/app/modules/wizard/steps.ts#Step) ← see [[docs/web]]
     ├── Its card, the first stop → as the queue shows it; until the tasks are read, how far that is → apps/local/app/modules/plus/parts.tsx#CardStop
+    ├── Down its side, the same trees → what's read now lit, a check on each node; a press goes there, while W, S, next and back keep the reading order → apps/local/app/modules/plus/TaskTree.tsx#TaskTree, apps/local/app/modules/plus/steps.ts#stepAt
     ├── Needs you first → the steps with a ✗, a ?, a doubt or a must-read change, a tour's too; and the pre-review's own, where nothing changed → apps/local/app/modules/wizard/walk.ts#urgent, apps/local/app/modules/wizard/steps.ts#fromTour
     ├── One line on top → the task, its PR in each repo with its checks, the files reviewed, the verdict; in zen, slim as Review's → apps/local/app/modules/plus/parts.tsx#PlusHead ← see [[docs/web]]
     ├── Your verdict, the last stop → the steps not read yet, each a press away, and the open must-fix notes; given, the next task that waits → apps/local/app/modules/plus/parts.tsx#VerdictStop

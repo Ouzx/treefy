@@ -1,5 +1,5 @@
 import { textOf } from "@treefy/core";
-import type { Span, TourStep, Tree } from "@treefy/core";
+import type { Doubted, Span, TourStep, Tree } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useRef } from "preact/hooks";
 
@@ -35,6 +35,10 @@ export interface Decor {
   must?: boolean;
   /** The pre-review's calls on it, behind your agent's mark: the worst one's, which shows them hovered and opens them pressed. */
   calls?: readonly TourStep[];
+  /** Your agent's doubts on it, behind the same mark. */
+  doubts?: readonly Doubted[];
+  /** It needs you: edged, in the trees of a task (modules/plus/TaskTree.tsx). */
+  need?: boolean;
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -131,6 +135,7 @@ function Block({
     p.sel === g.id && "sel",
     p.linked?.has(g.id) && "linked",
     d.state === "done" && "done",
+    d.need && "need",
     pressable && "press",
     !classic && (full ? "full" : "short"),
     grow !== undefined && "grow",
@@ -489,7 +494,9 @@ function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
           {d.notes ? <span>{d.notes}</span> : null}
         </button>
       )}
-      {d.calls?.length ? <CallPop calls={d.calls} /> : null}
+      {d.calls?.length || d.doubts?.length ? (
+        <CallPop calls={d.calls} doubts={d.doubts} />
+      ) : null}
       {d.state && p.onCheck ? (
         <CheckButton
           state={d.state}

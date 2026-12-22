@@ -204,6 +204,8 @@ function WizardPart() {
         <CallMark call="?" />,
         "Your agent's calls on the step: the one that weighs most, its words on the step's title"
       )}
+      <h4>Review+'s trees</h4>
+      {needsYou()}
       <h4>Whose walk it is</h4>
       {row(
         <span class="wk agt">
@@ -363,6 +365,13 @@ function DocsPart() {
   );
 }
 
+/** The mark a task's trees put beside what your agent's own marks say, on its card and in Review+. */
+const needsYou = () =>
+  row(
+    <span class="tt-edge" />,
+    "Needs you: a ✗, a ? or a doubt of your agent's, or must-read code"
+  );
+
 /** What a task takes of you, and how good the word for what it says works is. */
 function QueuePart() {
   return (
@@ -374,6 +383,8 @@ function QueuePart() {
           `${LANE[l].label}: ${LANE[l].about}`
         )
       )}
+      <h4>Where it is</h4>
+      {needsYou()}
       <h4>Does it work</h4>
       {(
         [

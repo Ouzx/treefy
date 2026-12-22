@@ -36,6 +36,7 @@ import {
   toast,
 } from "../../store";
 import type { Shown, Task, TaskPart } from "../../types";
+import { CardTrees } from "../plus/TaskTree";
 import { CheckDot } from "../prs/Prs";
 
 /** Words with code between backticks, drawn as code. */
@@ -514,11 +515,11 @@ function Order({ t }: { t: Task }) {
 }
 
 /**
- * A task as its reviewer reads it first (ADR-133): the four questions of its card, each always in the same place, whether each line of
- * it is proven, and its parts across the repos; what's left for its agent on top while anything is. The queue shows it whole, and
- * Review+ opens on it.
+ * A task as its reviewer reads it first (ADR-133): what it does, what it asks, and where it is, its trees across the repos with what
+ * the change touches (ADR-137); beside them whether it works, its PRs and what merges before it. What's left for its agent is on top
+ * while anything is. The queue shows it whole; Review+ opens on it, its trees down the side there (`trees`).
  */
-export function TaskCard({ t }: { t: Task }) {
+export function TaskCard({ t, trees = true }: { t: Task; trees?: boolean }) {
   const { card } = t;
   return (
     <div class="tcard">
@@ -543,6 +544,24 @@ export function TaskCard({ t }: { t: Task }) {
             </p>
           )}
         </section>
+        {!!card?.needs.length && (
+          <section class="tc-s">
+            <h3>Needs you</h3>
+            <ul class="tc-asks">
+              {card.needs.map((n) => (
+                <Question
+                  key={`${t.id}${n.question}`}
+                  t={t}
+                  question={n.question}
+                  answer={n.default}
+                />
+              ))}
+            </ul>
+          </section>
+        )}
+        {trees && <CardTrees t={t} />}
+      </div>
+      <aside class="tc-side">
         {card && (
           <section class="tc-s">
             <h3>Does it work</h3>
@@ -556,27 +575,6 @@ export function TaskCard({ t }: { t: Task }) {
             </p>
           </section>
         )}
-        {card && (
-          <section class="tc-s">
-            <h3>Needs you</h3>
-            {card.needs.length ? (
-              <ul class="tc-asks">
-                {card.needs.map((n) => (
-                  <Question
-                    key={`${t.id}${n.question}`}
-                    t={t}
-                    question={n.question}
-                    answer={n.default}
-                  />
-                ))}
-              </ul>
-            ) : (
-              <p class="faint">Nothing to decide.</p>
-            )}
-          </section>
-        )}
-      </div>
-      <aside class="tc-side">
         <section class="tc-s">
           <h3>{plural(t.parts.length, "repo")}</h3>
           <div class="tc-parts">

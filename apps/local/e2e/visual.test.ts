@@ -3064,6 +3064,63 @@ test.describe("the queue (ADR-133)", () => {
     await expect(page.locator(".tc-asked")).toHaveCount(0);
   });
 
+  test("a task's card is its trees, what the change touched and no more, what needs you marked; a press on a node opens Review+ there, its trees down the side", async ({
+    page,
+  }) => {
+    await openQuay(page, "#queue?entry=branch%3Awt%2Fquiet-bells");
+    const nodes = page.locator(".ttree .grp");
+    const names = () =>
+      nodes.evaluateAll((all) =>
+        all.map((n) => (n as HTMLElement).dataset.name)
+      );
+    await expect
+      .poll(names)
+      .toEqual([
+        "quay-api: what it reads",
+        "The bells",
+        "quay-web: what it reads",
+        "The bells",
+      ]);
+    // The rest of a flow is a press away
+    await page.locator(".tt-more").click();
+    await expect(nodes).toHaveCount(5);
+    await page.locator(".tt-more").click();
+    await expect(nodes).toHaveCount(4);
+    // One place needs you, counted so on its row, and in Review+
+    await expect(page.locator(".ttree .grp.need")).toHaveCount(1);
+    await expect(page.locator(".qu-row.on .qu-asks")).toContainText(
+      "1 place to look at"
+    );
+    await nodes.nth(3).click();
+    const step = page.locator(".wcard h2").first();
+    await expect(step).toContainText("The bells in quay-web");
+    await expect(page.locator(".wside .tt-need")).toHaveText(
+      "1 place to look at"
+    );
+    const lit = page.locator(".wside .ftree:has(.grp.sel)");
+    await expect(lit).toHaveAttribute("data-at", /quay-web\/docs\/index\.md/);
+    // The keys go on in the reading order: what needs you first, so the other repo's bells come after
+    await page.keyboard.press("s");
+    await expect(step).toContainText("The bells in quay-api");
+    await expect(lit).toHaveAttribute("data-at", /quay-api\/docs\/index\.md/);
+  });
+
+  test("a task no tree covers says so, its files under it, and one press asks its agent for the nodes", async ({
+    page,
+  }) => {
+    await openQuay(page, "#queue?entry=branch%3Awt%2Fbell-names");
+    await expect(page.locator(".tt-none")).toContainText(
+      "No tree covers this yet."
+    );
+    await expect(page.locator(".tt-file .tt-name")).toHaveText(
+      "quay-web/src/names.ts"
+    );
+    await page.locator(".tt-none button").click();
+    await expect(page.locator(".tt-none")).toContainText(
+      "Asked its agent for one"
+    );
+  });
+
   test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({
     page,
   }) => {
@@ -3072,9 +3129,9 @@ test.describe("the queue (ADR-133)", () => {
     await expect(page.locator(".rp-head h1")).toHaveText(
       "An empty berth says it is empty"
     );
-    await expect(page.locator(".wi").first()).toContainText("The task");
-    await expect(page.locator(".wi").last()).toContainText("Your verdict");
-    await page.locator(".wi").last().click();
+    await expect(page.locator(".rp-stop").first()).toContainText("The task");
+    await expect(page.locator(".rp-stop").last()).toContainText("Your verdict");
+    await page.locator(".rp-stop").last().click();
     await page.locator(".rp-verdict .ok").click();
     await expect(page.locator(".rp-next")).toContainText(
       "Next: No bell between ten and six"
