@@ -2048,6 +2048,43 @@ test.describe("slim headers in zen (ADR-135)", () => {
   });
 });
 
+test.describe("the changed files' panel at its own width (ADR-135)", () => {
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  for (const view of ["diff", "review"]) {
+    test(`${view}: every file's name reads, however deep`, async ({ page }) => {
+      await open(
+        page,
+        `#${view}?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`
+      );
+      if (view === "review") {
+        await page.keyboard.press("KeyX");
+      }
+      await page.locator(".filespane .xr.file").first().waitFor();
+      const seen = await page.evaluate(() => {
+        const pane = document.querySelector(".filespane")!;
+        const { left } = pane.getBoundingClientRect();
+        const right =
+          left +
+          (pane.clientWidth + 1) *
+            Number(document.documentElement.style.zoom || 1);
+        return [...pane.querySelectorAll(".xr.file")].map((row) => {
+          const n = row.querySelector(".xn")!;
+          return {
+            name: n.textContent,
+            // Whole, or a good part of it: ten letters or more
+            reads: n.scrollWidth <= n.clientWidth || n.clientWidth >= 72,
+            check:
+              row.querySelector(".ck")!.getBoundingClientRect().right <= right,
+          };
+        });
+      });
+      expect(seen.length).toBeGreaterThan(20);
+      expect(seen.filter((x) => !(x.reads && x.check))).toEqual([]);
+    });
+  }
+});
+
 /** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */
 function server() {
   const link = new URL(process.env.TREEFY_E2E_URL!);

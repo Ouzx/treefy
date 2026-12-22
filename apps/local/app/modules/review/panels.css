@@ -134,6 +134,29 @@
   border-left: 1px solid var(--border);
   background: var(--bg-2);
 }
+/* A file's name reads however deep it is (ADR-135): the folders' steps share 48 px at most, and a row keeps its state and its check,
+   its counts only where the name leaves them room, else on a line of their own that the row cuts off */
+.filespane .xtree {
+  --ind: min(16px * var(--indent, 1), 48px / max(1, var(--deep)));
+}
+.filespane .xs {
+  flex: 1 0 58px;
+  flex-flow: row-reverse wrap;
+  height: 20px;
+  overflow: hidden;
+}
+.filespane .xs > * {
+  line-height: 20px;
+}
+.filespane .xs > .ck {
+  order: -1;
+}
+.filespane .xs > .cnt {
+  order: 2;
+}
+.filespane .xs > .dot {
+  order: 1;
+}
 .panes4.noroot > .rootpane {
   display: none;
 }
