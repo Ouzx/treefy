@@ -201,6 +201,38 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     }
   });
 
+  test("a submodule served as a repo of its own counts the places its trees mark: a call written from the workspace's top is on its code", async () => {
+    const ws = workspace();
+    const store = `${ws}/.git/treefy`;
+    // One place: the call and the doubt are on the same change, the doubt's path from its own repo's top
+    savePrereview(store, {
+      entry: "branch:wt/send",
+      title: "Pre-review",
+      intro: "",
+      written: "2026-11-26T10:00:00Z",
+      steps: [
+        {
+          title: "Enough?",
+          text: "Look.",
+          at: { file: "app/src/job.ts" },
+          call: "?",
+        },
+      ],
+    });
+    saveDoubt(store, {
+      id: "d1",
+      file: "src/job.ts",
+      line: 2,
+      lines: ["  return batch.length > 0"],
+      why: "Is an empty batch ever right?",
+      created: "2026-11-26T10:00:00Z",
+    });
+    const { json, connect } = await start(ws, { gh: from(prs(ws)) });
+    expect(by(await json("/api/tasks"), "wt/send").looks).toBe(1);
+    await connect({ path: `${ws}/app` });
+    expect(by(await json("/api/tasks?project=app"), "wt/send").looks).toBe(1);
+  });
+
   test("a part with work and no PR says so, where GitHub has the repo's others", async () => {
     const ws = workspace();
     const all = prs(ws);

@@ -45,6 +45,7 @@ import {
   prereview,
   reviewed,
   sessions,
+  tourIn,
 } from "../../shared/notes";
 import { checked, flagsLeft } from "../../shared/ready";
 import { joined, taskOf } from "../../shared/tasks";
@@ -77,6 +78,8 @@ interface Here {
   >;
   /** The commits a branch is compared with now, by its repo and its PR's base there: read once for all that share them. */
   onto: Map<string, Promise<string[]>>;
+  /** Its path from the top of the repo that keeps the store, "" for its own. */
+  path: string;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
   /** Every session's notes, and every doubt the agents had. */
@@ -172,6 +175,7 @@ async function hereOf(
     repos,
     at: new Map(at),
     onto: new Map(),
+    path: path.replaceAll("\\", "/"),
     mine: reviewed(store, path),
     notes: sessions(store).flatMap((s) => notes(store, s.id)),
     doubts: doubts(store),
@@ -347,6 +351,7 @@ async function readTask(
   const views = await Promise.all(
     branches.map(async (branch) => {
       const r = await current(here, branch);
+      const pre = prereview(here.store, branch.entry.id);
       const bodies = Object.fromEntries(
         here.repos.flatMap((repo) => {
           const pr = prOf(here, repo, branch.name);
@@ -364,7 +369,7 @@ async function readTask(
           needsOf(
             r,
             r.docs.map((d) => docView(r, d)),
-            prereview(here.store, branch.entry.id),
+            pre && tourIn(pre, here.path),
             doubtsIn(r.files, here.doubts)
           )
         ),
