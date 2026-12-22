@@ -15,6 +15,7 @@ import type { DocChange, Doubted, Review } from "../src";
 // A PR body, written by the CLI and read back by the app: its parts here, the CLI's treefy review --body and check in its own tests
 
 const review = {
+  repos: [{ path: "", base: "a", head: "b" }],
   flags: [
     {
       kind: "unexplained",
@@ -40,6 +41,26 @@ test("a PR body's answers (ADR-122): each flag's after its arrow, the flag as th
   expect(unanswered(review, body).map((f) => f.text)).toEqual([
     "docs/brew.md › heat: @kettle backs no code",
   ]);
+});
+
+test("a workspace's flags are answered by the PR of the repo each is in, as that repo's own review words them", () => {
+  const text = "src/log.ts: 1 hunk no node explains";
+  const workspace = {
+    repos: [
+      { path: "", base: "a", head: "b" },
+      { path: "app", base: "a", head: "b" },
+      { path: "web", base: "a", head: "b" },
+    ],
+    flags: ["app", "web"].map((repo) => ({
+      kind: "unexplained",
+      file: `${repo}/src/log.ts`,
+      hunks: [0],
+      text: `${repo}/${text}`,
+    })),
+  } as unknown as Review;
+  expect(
+    answered(workspace, { app: `- ${text} → a debug log`, web: "Words." })
+  ).toEqual({ [`app/${text}`]: "a debug log" });
 });
 
 describe("body: a PR body's parts", () => {
