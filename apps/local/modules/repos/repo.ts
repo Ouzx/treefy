@@ -4,7 +4,7 @@ import { review, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { SYNC_EVERY } from "../../app/types";
-import type { Synced } from "../../app/types";
+import type { PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
@@ -14,7 +14,9 @@ import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanes as lanesOf } from "../prs/lanes";
 import { basesOf, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
+import { tasksOf } from "../tasks/tasks";
 import { keep } from "./keep";
+import type { Kept } from "./keep";
 
 /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
 export const repoAt = (
@@ -25,12 +27,15 @@ export const repoAt = (
     fetch,
     cacheOf,
     tell,
+    prsAt,
   }: {
     gh: Gh;
     /** Fetches the repo's remote, false when it has none (sync.ts#fetchRemote). */
     fetch: (top: string) => Promise<boolean>;
     cacheOf: (store: string) => Promise<string>;
     tell: (project: string, marks?: boolean) => void;
+    /** The PRs of the repo at a top folder, when the server serves it too. */
+    prsAt: (top: string) => Kept<PrGraph> | undefined;
   }
 ) => {
   // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
@@ -49,6 +54,22 @@ export const repoAt = (
   );
   // The PRs, read again behind the graph kept once it is a minute old
   const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
+  // The PRs of each repo in it, by its path: a workspace's tasks have a PR in each; the ones kept where that repo is served too
+  const inside = new Map<string, Kept<PrGraph>>();
+  const prsIn = (at: string): Kept<PrGraph> => {
+    const there = join(top, at);
+    const known = at ? (prsAt(there) ?? inside.get(at)) : prs;
+    if (known) {
+      return known;
+    }
+    const graph = keep(
+      () => prGraph(io, there, gh),
+      60_000,
+      async () => join(await cacheOf(await store()), hashOf(there), "prs.json")
+    );
+    inside.set(at, graph);
+    return graph;
+  };
   // Each PR's description as its author wrote it, read by gh and kept as the graph is: a minute, then read again behind the copy (ADR-118)
   const bodies = new Map<number, ReturnType<typeof keep<{ body: string }>>>();
   const prBody = (n: number) => {
@@ -88,7 +109,9 @@ export const repoAt = (
             (e: unknown) => ((error = message(e)), true)
           );
           const moved = (await branches()) !== before;
-          await prs.again().catch(() => {});
+          await Promise.all(
+            [prs, ...inside.values()].map((g) => g.again().catch(() => {}))
+          );
           return (last = {
             at: new Date().toISOString(),
             remote,
@@ -142,6 +165,12 @@ export const repoAt = (
     }
     return r;
   };
+  // The work here as tasks, across its repos (ADR-133): read again behind the copy kept, as a project is
+  const tasks = keep(
+    () => tasksOf(io, { top, store, path, project, reviewOf, prsIn }),
+    0,
+    disk("tasks")
+  );
   // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
   const ahead = () => {
     void project
@@ -185,6 +214,8 @@ export const repoAt = (
     path,
     project,
     prs,
+    prsIn,
+    tasks,
     prBody,
     sync,
     lanes,

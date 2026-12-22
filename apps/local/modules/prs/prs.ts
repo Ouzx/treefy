@@ -142,6 +142,18 @@ function checksOf(list: GhCheck[] | null | undefined): Checks | undefined {
   return c;
 }
 
+/** The first paragraph of words in a PR's description, its first 300 characters: a heading, a list, a fence and HTML aren't one. */
+const leadOf = (body: string) =>
+  emojify(
+    body
+      .replaceAll(/^(```|~~~)[^]*?^\1.*$|<!--[^]*?-->/gm, "")
+      .split(/\r?\n\s*\r?\n/)
+      .map((p) => p.trim())
+      .find((p) => p && !/^([#>|<-]|\d+\.\s|[*+]\s)/.test(p))
+      ?.replaceAll(/\s+/g, " ")
+      .slice(0, 300) ?? ""
+  );
+
 const REVIEW: Record<string, Pr["review"]> = {
   APPROVED: "approved",
   CHANGES_REQUESTED: "changes",
@@ -237,6 +249,7 @@ export async function prGraph(
         (m) => m === p.autoMergeRequest?.mergeMethod?.toLowerCase()
       );
       const said = p.state === "OPEN" ? answerLines(p.body ?? "") : "";
+      const lead = p.state === "OPEN" ? leadOf(p.body ?? "") : "";
       return {
         id: `pr:${p.number}`,
         number: p.number,
@@ -270,6 +283,7 @@ export async function prGraph(
           .filter((n) => n !== p.number && numbers.has(n))
           .map((n) => `pr:${n}`),
         ...(said && { said }),
+        ...(lead && { lead }),
         // A fork's PR comes from no branch here, whatever its name, but one checked out here at its head, as gh pr checkout leaves it
         ...(here.has(p.headRefName) &&
           (!p.isCrossRepository ||
@@ -596,7 +610,7 @@ const PAIRED = 10;
  * can't merge them at all (no history in common).
  */
 const clashes = new Map<string, string[]>();
-async function clash(io: Io, root: string, a: string, b: string) {
+export async function clash(io: Io, root: string, a: string, b: string) {
   const key = [a, b].sort().join(" ");
   let files = clashes.get(key);
   if (!files) {

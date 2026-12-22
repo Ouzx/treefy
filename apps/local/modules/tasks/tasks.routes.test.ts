@@ -1,0 +1,267 @@
+import { cardFor } from "@treefy/core";
+import { branch, commit, git, repo, t, write } from "@treefy/core/test/fixture";
+import { describe, expect, test } from "vitest";
+
+import type { Task, Tasks } from "../../app/types";
+import { DOC, JOB, MAIL, PR, start } from "../../shared/fixture";
+import { saveCard, savePrereview, saveTour } from "../../shared/notes";
+
+const FORM = "export const form = 1\n";
+const CARD = t(
+  "# Send full batches only",
+  "## What it does",
+  "An empty batch is no longer sent.",
+  "## Does it work",
+  "- not proven: The mail itself",
+  "## Needs you",
+  "- Keep the old name? → Keep it",
+  "## Merge order",
+  "- after wt/form: its field"
+);
+
+/**
+ * A workspace of two repos: wt/send in both, wt/form in app touching the same line and giving a migration the same number, wt/stack
+ * in app on wt/send, wt/form-web in web, and wt/done, merged.
+ */
+function workspace() {
+  const app = repo({
+    "src/job.ts": JOB,
+    "docs/job.md": DOC,
+    "db/migrations/0001_init.sql": "one\n",
+  });
+  const web = repo({ "src/mail.ts": MAIL });
+  const ws = repo({ "README.md": "ws\n" });
+  for (const [path, from] of [
+    ["app", app],
+    ["web", web],
+  ] as const) {
+    git(ws, "submodule", "add", "-q", from, path);
+  }
+  git(ws, "commit", "-qm", "the repos");
+  branch(`${ws}/app`, "wt/send", {
+    "src/job.ts": JOB.replace("batch.length", "batch.length > 0"),
+    "db/migrations/0002_send.sql": "send\n",
+  });
+  branch(`${ws}/web`, "wt/send", {
+    "src/mail.ts": MAIL.replace("return to", "return to.trim()"),
+  });
+  branch(`${ws}/app`, "wt/form", {
+    "src/job.ts": JOB.replace("batch.length", "batch.length + 1"),
+    "db/migrations/0002_form.sql": "form\n",
+  });
+  branch(`${ws}/web`, "wt/form-web", { "src/form.ts": FORM });
+  branch(`${ws}/app`, "wt/done", { "src/done.ts": FORM });
+  git(`${ws}/app`, "checkout", "-qb", "wt/stack", "wt/send");
+  commit(`${ws}/app`, { "src/stack.ts": FORM }, "stacked");
+  git(`${ws}/app`, "checkout", "-q", "main");
+  return ws;
+}
+const prs = (ws: string): Record<string, object[]> => ({
+  [`${ws}/app`]: [
+    {
+      ...PR,
+      title: "Send full batches",
+      body: "Empty batches cost money.\n\nMore words.\n",
+      statusCheckRollup: [
+        { name: "test", status: "COMPLETED", conclusion: "FAILURE" },
+      ],
+    },
+    {
+      ...PR,
+      number: 8,
+      title: "Stacked",
+      headRefName: "wt/stack",
+      baseRefName: "wt/send",
+    },
+    {
+      ...PR,
+      number: 6,
+      title: "Done",
+      headRefName: "wt/done",
+      state: "MERGED",
+      mergedAt: "2026-11-26T10:00:00Z",
+      headRefOid: git(`${ws}/app`, "rev-parse", "wt/done").trim(),
+    },
+  ],
+  [`${ws}/web`]: [{ ...PR, number: 3, title: "Send, in web" }],
+});
+const from =
+  (all: Record<string, object[]>, calls: string[][] = []) =>
+  async (args: string[], cwd: string) => {
+    calls.push([cwd, ...args]);
+    if (args[0] === "pr" && args[1] === "list") {
+      return JSON.stringify(all[cwd] ?? []);
+    }
+    if (args[0] === "pr" && args[1] === "view") {
+      return JSON.stringify({ id: "x", headRefOid: "f".repeat(40) });
+    }
+    return "";
+  };
+const JSONLY = { "content-type": "application/json" };
+const by = (x: Tasks, id: string): Task => x.tasks.find((y) => y.id === id)!;
+
+describe("/api/tasks: the work here as tasks, each a branch name across the workspace's repos (ADR-133)", () => {
+  test("one task for a name in two repos, its parts each with their PR; one merged apart, to clean up", async () => {
+    const ws = workspace();
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    expect(x.tasks.map((y) => y.id).sort()).toEqual([
+      "wt/form",
+      "wt/form-web",
+      "wt/send",
+      "wt/stack",
+    ]);
+    const send = by(x, "wt/send");
+    expect(send).toMatchObject({
+      title: "Send full batches",
+      lead: "Empty batches cost money.",
+      branches: [{ name: "wt/send", entry: "branch:wt/send" }],
+    });
+    expect(send.card).toBeUndefined();
+    expect(
+      send.parts.map((p) => [p.repo, p.name, p.branch, p.pr?.number])
+    ).toEqual([
+      ["app", "app", "wt/send", 7],
+      ["web", "web", "wt/send", 3],
+    ]);
+    expect(send.parts[0]).toMatchObject({ added: 2, removed: 1 });
+    expect(x.merged).toMatchObject([
+      { id: "wt/done", title: "Done", parts: [{ repo: "app" }] },
+    ]);
+  });
+
+  test("a task merged in one repo stays one while its work in another has no PR", async () => {
+    const ws = workspace();
+    branch(`${ws}/web`, "wt/done", { "src/more.ts": FORM });
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    expect(x.merged).toEqual([]);
+    expect(by(x, "wt/done").parts.map((p) => [p.repo, p.pr?.state])).toEqual([
+      ["app", "merged"],
+      ["web", undefined],
+    ]);
+  });
+
+  test("one that can't be read is listed still, saying why, and the others with it", async () => {
+    const ws = workspace();
+    write(`${ws}/.git/treefy/cards`, { "branch%3Awt%2Fform.json": "{" });
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    expect(x.tasks).toHaveLength(4);
+    expect(by(x, "wt/form").left).toEqual([
+      { text: expect.stringMatching(/^It couldn't be read: /) },
+    ]);
+  });
+
+  test("what's left for its agent: open flags, its tour, pre-review and card, failing checks; none once it's all there", async () => {
+    const ws = workspace();
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    const texts = by(x, "wt/send").left.map((l) => l.text);
+    expect(texts).toEqual([
+      expect.stringMatching(/^2 open flags: fix what each points at/),
+      "app #7: its checks fail",
+      expect.stringMatching(/^No tour: /),
+      expect.stringMatching(/^No pre-review: /),
+      expect.stringMatching(/^No task card: /),
+    ]);
+    expect(by(x, "wt/send").left[1]!.items).toEqual(["test"]);
+    expect(by(x, "wt/send").open).toBe(2);
+  });
+
+  test("its card's words, its questions, and the order: after the task its PR is stacked on and the ones its card names", async () => {
+    const ws = workspace();
+    const store = `${ws}/.git/treefy`;
+    const entry = "branch:wt/send";
+    const written = new Date(Date.now() + 1000).toISOString();
+    saveCard(store, cardFor(CARD, { entry, written }));
+    const step = (file: string, call?: "?") => ({
+      title: "Look",
+      at: { file },
+      text: "Words.",
+      ...(call && { call }),
+    });
+    const tour = {
+      entry,
+      title: "Send",
+      intro: "",
+      written,
+      steps: [step("app/src/job.ts"), step("web/src/mail.ts")],
+    };
+    saveTour(store, tour);
+    savePrereview(store, {
+      ...tour,
+      steps: [step("app/src/job.ts", "?"), step("web/src/mail.ts")],
+    });
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    const send = by(x, "wt/send");
+    expect(send.title).toBe("Send full batches only");
+    expect(send.card?.needs).toEqual([
+      { question: "Keep the old name?", default: "Keep it" },
+    ]);
+    expect(send.works).toMatchObject([
+      { state: "not", text: "The mail itself" },
+    ]);
+    expect([send.lane, send.looks]).toEqual(["look", 1]);
+    expect(send.left.map((l) => l.text)).toEqual([
+      expect.stringMatching(/^2 open flags/),
+      "app #7: its checks fail",
+    ]);
+    expect(send.after).toEqual(["wt/form"]);
+    expect(by(x, "wt/stack").after).toEqual(["wt/send"]);
+    const at = (id: string) => x.tasks.findIndex((y) => y.id === id);
+    expect(at("wt/form")).toBeLessThan(at("wt/send"));
+    expect(at("wt/send")).toBeLessThan(at("wt/stack"));
+  });
+
+  test("two tasks that change the same lines, or give a migration the same number, say so on both; a stacked one doesn't clash with its base", async () => {
+    const ws = workspace();
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    const x: Tasks = await json("/api/tasks");
+    expect(by(x, "wt/send").clashes).toEqual([
+      {
+        with: "wt/form",
+        files: ["app/src/job.ts"],
+        numbers: ["app/db/migrations/0002_send.sql"],
+      },
+    ]);
+    expect(by(x, "wt/form").clashes.map((c) => [c.with, c.numbers])).toEqual([
+      ["wt/send", ["app/db/migrations/0002_form.sql"]],
+    ]);
+  });
+
+  test("POST /api/tasks makes two names one task, and apart again; only names of branches here, as JSON", async () => {
+    const ws = workspace();
+    const { json, send } = await start(ws, { gh: from(prs(ws)) });
+    const post = async (body: object) =>
+      (await send("POST", "/api/tasks", JSON.stringify(body), JSONLY)).status;
+    expect(await post({ branch: "wt/form-web", with: "wt/form" })).toBe(200);
+    const x: Tasks = await json("/api/tasks?again=1");
+    expect(x.tasks.map((y) => y.id).sort()).toEqual([
+      "wt/form",
+      "wt/send",
+      "wt/stack",
+    ]);
+    expect(
+      by(x, "wt/form").parts.map((p) => [p.repo, p.branch, p.entry])
+    ).toEqual([
+      ["app", "wt/form", "branch:wt/form"],
+      ["web", "wt/form-web", "branch:wt/form-web"],
+    ]);
+    // What each branch has left, once when both say the same
+    const texts = by(x, "wt/form").left.map((l) => l.text);
+    expect(texts.filter((l) => l.includes("No tour"))).toHaveLength(1);
+    expect(await post({ branch: "wt/form-web" })).toBe(200);
+    expect((await json("/api/tasks?again=1")).tasks).toHaveLength(4);
+    for (const bad of [
+      {},
+      { branch: "nope" },
+      { branch: "wt/form", with: "wt/form" },
+      { branch: "wt/form", with: "nope" },
+      { branch: "wt/form", more: 1 },
+    ]) {
+      expect([bad, await post(bad)]).toEqual([bad, 400]);
+    }
+  });
+});

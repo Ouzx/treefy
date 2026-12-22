@@ -38,10 +38,16 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["pr:3", "draft", "pr:2", ["pr:2"]],
       ["pr:4", "closed", undefined, []],
     ]);
-    // The answers an open one's body gives its flags, and no more of it
+    // The answers an open one's body gives its flags and its first paragraph, and no more of it
     expect(g.prs.map((p) => p.said)).toEqual([
       undefined,
       "- src/a.ts: 1 hunk no node explains → a log line",
+      undefined,
+      undefined,
+    ]);
+    expect(g.prs.map((p) => p.lead)).toEqual([
+      undefined,
+      "Builds on #1; see also #9, which is not here.",
       undefined,
       undefined,
     ]);
@@ -61,6 +67,29 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       files: ["src/job.ts"],
       mentions: [],
     });
+  });
+
+  test("a PR's lead is its first paragraph of words: no heading, list, tree, comment or fence, a blank line in one or not", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    const lead = async (body: string) =>
+      (await prGraph(io, dir, gh([pr(1, "a", "main", { body })]))).prs.find(
+        (p) => p.number === 1
+      )?.lead;
+    const words = "`send` keeps\n  its batch.";
+    for (const before of [
+      "## Why",
+      "- one\n- two",
+      "1. one",
+      "<!-- say why\n\nhere -->",
+      "```text\nUpload job\n\n└── send it\n```",
+    ]) {
+      expect([before, await lead(`${before}\n\n${words}\n\nMore.`)]).toEqual([
+        before,
+        "`send` keeps its batch.",
+      ]);
+    }
+    expect(await lead("x".repeat(400))).toHaveLength(300);
+    expect(await lead("## Only a heading")).toBeUndefined();
   });
 
   test("no PR hangs from itself: one into the base is stacked on none, and bases that go round stack until they would close the loop", async () => {

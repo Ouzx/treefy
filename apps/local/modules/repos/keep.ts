@@ -70,6 +70,13 @@ export function keep<T>(
   return {
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
+    /** As it is now: the copy kept while it's younger than `fresh`, else the build running, else a new one. */
+    now: async () => {
+      await load();
+      return last && Date.now() - last.at < fresh
+        ? last.value
+        : (await (queued ?? running ?? run())).value;
+    },
     /** A build that starts now, or after the one running, however young the copy kept: what it built. */
     again: async () => (await anew()).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
@@ -103,3 +110,6 @@ export function keep<T>(
     },
   };
 }
+
+/** What `keep` gives. */
+export type Kept<T> = ReturnType<typeof keep<T>>;

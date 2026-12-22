@@ -27,4 +27,15 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
       fresh.status === 200 && (await fresh.json()),
     ]).toEqual([200, { state: 2 }]);
   });
+
+  test("now: the copy kept while it's fresh, else a new build, never an old copy first as value gives", async () => {
+    let state = 1;
+    const fresh = keep(async () => state, 60_000);
+    const old = keep(async () => state);
+    expect([await fresh.now(), await old.now()]).toEqual([1, 1]);
+    state = 2;
+    expect([await fresh.now(), await old.value(), await old.now()]).toEqual([
+      1, 1, 2,
+    ]);
+  });
 });

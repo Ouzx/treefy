@@ -158,6 +158,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a branch with no PR on the one whose tip, now or before it moved on, is the nearest under its own, as reflogs say; so a stack outlives its parent moving on
 │   │   │     not the commit it was made from or reset to, nor one it left by a reset, on it or by git branch -f, switch -C or update-ref; reset below where it was made, it's the bottom of the one it was cut from (apps/local/modules/prs/prs.ts#held)
 │   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (apps/local/shared/data.ts#worktrees)
+│   │   ├── /api/tasks ...... the work here as tasks, each a branch name across the workspace's repos, in the order to merge them; POST makes two names one task, or apart again → apps/local/modules/tasks/tasks.routes.ts#tasksRoutes ← see [[docs/tasks]]
+│   │   │     only names of branches here, else 400; the PRs of a repo inside it kept a minute, or that repo's own when it's served too (apps/local/modules/repos/repo.ts#repoAt)
 │   │   ├── /api/links ...... the links drawn between PRs; POST draws one, DELETE removes it → apps/local/shared/notes.ts#saveLink
 │   │   ├── /api/linked ..... the repos linked to the project, by the first folder of the links into them, the folders at its top, and the ones dismissed → apps/local/modules/linked/linked.routes.ts#linkedRoutes
 │   │   │     POST links one by its name and an absolute path in a git repo, its top kept; DELETE ?name= unlinks one, else 404; JSON only (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#nameFlaw)

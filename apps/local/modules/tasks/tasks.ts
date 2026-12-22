@@ -1,0 +1,429 @@
+import { basename, join } from "node:path";
+
+import {
+  each,
+  laneOf,
+  openFlags,
+  quiet,
+  revOf,
+  sizeOf,
+  submodules,
+} from "@treefy/core";
+import type { FileChange, Io, Review, Reviewed } from "@treefy/core";
+
+import { benched, byRank } from "../../app/shared/inbox";
+import type {
+  Entry,
+  Left,
+  Merged,
+  Pr,
+  PrGraph,
+  Project,
+  Task,
+  TaskClash,
+  TaskPart,
+  Tasks,
+} from "../../app/types";
+import { message } from "../../shared/http";
+import { reviewed } from "../../shared/notes";
+import { checked, flagsLeft } from "../../shared/ready";
+import { joined, taskOf } from "../../shared/tasks";
+import { clash } from "../prs/prs";
+import type { Kept } from "../repos/keep";
+import { numbered, ordered } from "./order";
+
+/** A repo as its tasks are read from it (repos/repo.ts#repoAt). */
+interface From {
+  top: string;
+  store: () => Promise<string>;
+  path: () => Promise<string>;
+  project: Kept<Project>;
+  reviewOf: (id: string) => Kept<Review>;
+  /** The PRs of a repo in it, by its path; "" for its own. */
+  prsIn: (path: string) => Kept<PrGraph>;
+}
+
+/** A workspace as its tasks are read, once for all of them: its repos by their paths, "" its own, each one's branches here with their tips, and its PRs. */
+interface Here {
+  io: Io;
+  from: From;
+  store: string;
+  repos: string[];
+  at: Map<string, { tips: Map<string, string>; prs: Pr[] }>;
+  /** What you marked and answered, by entry. */
+  mine: Record<string, Reviewed>;
+}
+
+/** A branch of a task. */
+interface Named {
+  name: string;
+  entry: Entry;
+}
+
+/** A task as it's read: with the files it changes, or merged. */
+type Read = { task: Task; files: FileChange[] } | { merged: Merged };
+
+const live = (p?: Pick<Pr, "state">) =>
+  p?.state === "open" || p?.state === "draft";
+
+const folder = ({ from }: Here, repo: string) => join(from.top, repo);
+
+/** The repo a file of the workspace is in: the innermost that holds it. */
+const repoOf = ({ repos }: Here, path: string) =>
+  repos
+    .filter((r) => !r || path.startsWith(`${r}/`))
+    .sort((a, b) => b.length - a.length)[0]!;
+
+/** A branch's PR in a repo, an open one first; none when it comes from a branch that isn't here. */
+const prOf = ({ at }: Here, repo: string, branch: string) =>
+  at
+    .get(repo)!
+    .prs.filter((p) => p.number && p.head === branch && p.entry)
+    .sort(byRank)[0];
+
+/** The repos of a workspace, each with its branches and PRs; a repo whose PRs can't be read has none. */
+async function hereOf(io: Io, from: From): Promise<Here> {
+  const [store, path, inside] = await Promise.all([
+    from.store(),
+    from.path(),
+    submodules(io, from.top),
+  ]);
+  const repos = ["", ...inside.map(([, prefix]) => prefix.slice(0, -1))];
+  const at = await each(repos, 4, async (repo) => {
+    const [refs, graph] = await Promise.all([
+      io
+        .git([
+          "-C",
+          join(from.top, repo),
+          "for-each-ref",
+          "--format=%(objectname) %(refname:lstrip=2)",
+          "refs/heads",
+        ])
+        .catch(() => ""),
+      from
+        .prsIn(repo)
+        .now()
+        .catch(() => undefined),
+    ]);
+    const tips = refs
+      .split("\n")
+      .filter(Boolean)
+      .map((l): [string, string] => {
+        const i = l.indexOf(" ");
+        return [l.slice(i + 1), l.slice(0, i)];
+      });
+    return [repo, { tips: new Map(tips), prs: graph?.prs ?? [] }] as const;
+  });
+  return {
+    io,
+    from,
+    store,
+    repos,
+    at: new Map(at),
+    mine: reviewed(store, path),
+  };
+}
+
+/** A branch's review as it stands: the copy kept, read again once a repo's branch has moved past it, or another repo has it. */
+async function current(here: Here, { name, entry }: Named) {
+  const kept = here.from.reviewOf(entry.id);
+  const r = await kept.value();
+  const has = here.repos.filter((p) => here.at.get(p)!.tips.has(name));
+  return has.length === r.repos.length &&
+    r.repos.every((x) => here.at.get(x.path)?.tips.get(name) === x.head)
+    ? r
+    : kept.again();
+}
+
+/** A branch's part in each repo it changes or has a PR in. */
+const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
+  here.repos.flatMap((repo): TaskPart[] => {
+    const lines = (r?.files ?? [])
+      .filter((f) => repoOf(here, f.path) === repo)
+      .flatMap((f) => f.hunks.flatMap((h) => h.lines));
+    const count = (mark: string) => lines.filter((l) => l[0] === mark).length;
+    const [added, removed] = [count("+"), count("-")];
+    const own = prOf(here, repo, name);
+    if (!added && !removed && !own) {
+      return [];
+    }
+    const { files: _, mentions: _m, said: _s, lead: _l, ...pr } = own ?? {};
+    const { conflicts: _c, ...brief } = pr as Pr;
+    return [
+      {
+        repo,
+        name: basename(folder(here, repo)),
+        branch: name,
+        entry: entry.id,
+        added,
+        removed,
+        ...(own && { pr: brief }),
+        ...(own?.worktree && { worktree: own.worktree }),
+      },
+    ];
+  });
+
+/** What stops a part's open PR on GitHub, for its agent: checks that fail, a conflict with the branch it merges into. */
+function blocked({ name, pr }: TaskPart): Left[] {
+  if (!live(pr)) {
+    return [];
+  }
+  const { number, checks, merge, base } = pr!;
+  return [
+    ...(checks?.state === "fail"
+      ? [
+          {
+            text: `${name} #${number}: its checks fail`,
+            items: checks.failing.map((c) => c.name),
+          },
+        ]
+      : []),
+    ...(merge === "conflicts"
+      ? [{ text: `${name} #${number}: it conflicts with ${base}` }]
+      : []),
+  ];
+}
+
+/** One task, its own name's branch first: read whole while it's open; none once no one's turn, as the inbox has it. */
+async function readTask(
+  here: Here,
+  id: string,
+  branches: Named[]
+): Promise<Read | undefined> {
+  const prs = branches.flatMap(({ name }) =>
+    here.repos.flatMap((repo) => prOf(here, repo, name) ?? [])
+  );
+  const date = branches
+    .flatMap(({ entry }) => entry.date ?? [])
+    .sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  const base = {
+    id,
+    title: prs[0]?.title ?? branches[0]!.entry.subject ?? id,
+    ...(date && { date }),
+  };
+  if (!prs.some(live)) {
+    // Its work with no PR, in a repo of it, is still to come
+    const more = here.repos.some((repo) =>
+      here.at
+        .get(repo)!
+        .prs.some(
+          (p) =>
+            p.state === "local" && branches.some(({ name }) => name === p.head)
+        )
+    );
+    if (prs.length && !more && prs.every((p) => p.state === "merged")) {
+      return {
+        merged: {
+          ...base,
+          branches: branches.map((b) => ({ name: b.name, entry: b.entry.id })),
+          parts: branches.flatMap((b) => partsOf(here, b)),
+        },
+      };
+    }
+    if (branches.every(({ entry }) => benched({ stale: entry.stale }))) {
+      return undefined;
+    }
+  }
+  const views = await Promise.all(
+    branches.map(async (branch) => {
+      const r = await current(here, branch);
+      const bodies = Object.fromEntries(
+        here.repos.flatMap((repo) => {
+          const pr = prOf(here, repo, branch.name);
+          return pr?.said ? [[repo, pr.said]] : [];
+        })
+      );
+      return {
+        branch,
+        r,
+        parts: partsOf(here, branch, r),
+        flags: openFlags(r, bodies, here.mine[branch.entry.id]?.answers),
+        own: await checked(here.io, here.store, here.from.top, r),
+      };
+    })
+  );
+  const { card, works, left: first } = views[0]!.own;
+  const said = new Set(first.map((l) => JSON.stringify(l)));
+  const files = views.flatMap((v) => v.r.files);
+  const size = sizeOf({
+    files,
+    needless: views.flatMap((v) => v.r.needless ?? []),
+  });
+  const parts = views.flatMap((v) => v.parts);
+  const flags = views.flatMap((v) => v.flags);
+  const wrong = views.reduce((n, v) => n + v.own.wrong, 0);
+  const looks = views.reduce((n, v) => n + v.own.looks, 0);
+  const must = views.some((v) => v.own.must);
+  const lead = prs.find((p) => p.lead)?.lead;
+  return {
+    files,
+    task: {
+      ...base,
+      branches: views.map(({ branch: { name, entry }, r }) => ({
+        name,
+        entry: entry.id,
+        rev: revOf(r),
+      })),
+      parts,
+      ...(card ? { card, title: card.title } : lead && { lead }),
+      ...(views.some((v) => v.own.old) && { old: true }),
+      works,
+      lane: laneOf(size, {
+        must,
+        wrong,
+        looks: looks + (card?.needs.length ?? 0),
+      }),
+      size,
+      must,
+      wrong,
+      looks,
+      open: flags.length,
+      left: [
+        ...flagsLeft(flags.map((f) => quiet(f.text))),
+        ...parts.flatMap(blocked),
+        ...first,
+        // Another branch of it: what the first didn't say already, by its name
+        ...views
+          .slice(1)
+          .flatMap(({ branch, own }) =>
+            own.left
+              .filter((l) => !said.has(JSON.stringify(l)))
+              .map((l) => ({ ...l, text: `${branch.name}: ${l.text}` }))
+          ),
+      ],
+      after: [],
+      clashes: [],
+    },
+  };
+}
+
+/** A task that can't be read, listed still: what's known without its review, and why. */
+const unread = (
+  here: Here,
+  id: string,
+  branches: Named[],
+  e: unknown
+): Read => ({
+  files: [],
+  task: {
+    id,
+    title: branches[0]!.entry.subject ?? id,
+    branches: branches.map(({ name, entry }) => ({
+      name,
+      entry: entry.id,
+      rev: "",
+    })),
+    parts: branches.flatMap((b) => partsOf(here, b)),
+    works: [],
+    lane: "look",
+    size: sizeOf({ files: [] }),
+    must: false,
+    wrong: 0,
+    looks: 0,
+    open: 0,
+    left: [{ text: `It couldn't be read: ${message(e)}` }],
+    after: [],
+    clashes: [],
+  },
+});
+
+/**
+ * The files git can't merge between two tasks, in each repo both have a branch in; only where they change a file both, so few merges
+ * are tried. A submodule's pointer both moved is none: whoever merges last sets it again.
+ */
+async function colliding(
+  here: Here,
+  a: { task: Task; files: FileChange[] },
+  b: { task: Task; files: FileChange[] }
+) {
+  const names = (f: FileChange) => (f.from ? [f.path, f.from] : [f.path]);
+  const theirs = new Set(b.files.flatMap(names));
+  const shared = new Set(
+    a.files
+      .flatMap(names)
+      .filter((p) => theirs.has(p) && !here.repos.includes(p))
+      .map((p) => repoOf(here, p))
+  );
+  const files = new Set<string>();
+  for (const repo of shared) {
+    const tips = ({ branches }: Task) =>
+      branches.flatMap((x) => here.at.get(repo)!.tips.get(x.name) ?? []);
+    for (const x of tips(a.task)) {
+      for (const y of tips(b.task)) {
+        for (const f of await clash(here.io, folder(here, repo), x, y)) {
+          files.add(join(repo, f));
+        }
+      }
+    }
+  }
+  return [...files].filter((f) => !here.repos.includes(f)).sort();
+}
+
+/**
+ * The work here as tasks (ADR-133): each branch name with changes in the workspace's repos, or several linked by hand, is one, with
+ * its parts and their PRs, its card, what it costs to review, what's left for its agent, what merges before it and what it collides
+ * with, in the order they're best merged. A branch no longer anyone's turn, as the inbox has it, is none, unless a PR of it is open;
+ * one whose PRs all merged is listed apart, to clean up.
+ */
+export async function tasksOf(io: Io, from: From): Promise<Tasks> {
+  const [here, project] = await Promise.all([
+    hereOf(io, from),
+    from.project.now(),
+  ]);
+  const links = joined(here.store);
+  const named = project.entries.flatMap((entry): Named[] =>
+    entry.target.kind === "branch" ? [{ name: entry.target.name, entry }] : []
+  );
+  const groups = Map.groupBy(named, (b) => taskOf(links, b.name));
+  const read = await each([...groups], 4, async ([id, all]) => {
+    const branches = all.sort(
+      (a, b) => Number(b.name === id) - Number(a.name === id)
+    );
+    return readTask(here, id, branches).catch((e: unknown) =>
+      unread(here, id, branches, e)
+    );
+  });
+  const found = read.flatMap((x) => (x && "task" in x ? [x] : []));
+
+  // What each is built on, as its PRs or its branches say, and what its card names
+  const ids = new Set(found.map((x) => x.task.id));
+  for (const { task } of found) {
+    const names = new Set(task.branches.map((b) => b.name));
+    const under = [...here.at.values()].flatMap(({ prs }) =>
+      prs
+        .filter((p) => names.has(p.head) && (live(p) || p.state === "local"))
+        .map((p) => p.base)
+    );
+    const said = (task.card?.order ?? []).map((o) => o.after);
+    task.after = [
+      ...new Set([...under, ...said].map((b) => taskOf(links, b))),
+    ].filter((id) => id !== task.id && ids.has(id));
+  }
+
+  const pairs = found.flatMap((a, i) =>
+    found.slice(i + 1).map((b) => [a, b] as const)
+  );
+  await each(pairs, 6, async ([a, b]) => {
+    if (a.task.after.includes(b.task.id) || b.task.after.includes(a.task.id)) {
+      return;
+    }
+    const files = await colliding(here, a, b);
+    for (const [me, other] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const numbers = numbered(me.files, other.files);
+      if (files.length || numbers.length) {
+        me.task.clashes.push({
+          with: other.task.id,
+          files,
+          numbers,
+        } satisfies TaskClash);
+      }
+    }
+  });
+  return {
+    tasks: ordered(found.map((x) => x.task)),
+    merged: read.flatMap((x) => (x && "merged" in x ? [x.merged] : [])),
+  };
+}

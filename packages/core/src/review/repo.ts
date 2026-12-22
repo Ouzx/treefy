@@ -9,7 +9,7 @@ export const z = (out: string) => out.split("\0").filter(Boolean);
 
 /** The repo's initialized submodules, nested ones included: each folder, and its path with a slash. */
 export async function submodules(
-  io: Io,
+  io: Pick<Io, "git">,
   root: string
 ): Promise<[string, string][]> {
   const out = await io.git(["-C", root, "submodule", "status", "--recursive"]);

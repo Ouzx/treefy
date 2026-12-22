@@ -13,6 +13,7 @@ import {
   plural,
   provenBy,
   sizeOf,
+  submodules,
 } from "@treefy/core";
 import type {
   Io,
@@ -27,6 +28,7 @@ import type {
 } from "@treefy/core";
 
 import { card, notes, prereview, proofs, sessions, tour } from "./notes";
+import { branchesOf, joined, taskOf } from "./tasks";
 
 // What an agent leaves its reviewer, checked against the change as it stands: the CLI's treefy ready and the app's queue read the same
 
@@ -37,9 +39,15 @@ export type Shown = Works & {
   commands: string[];
 };
 
+/** One thing left to do before a change is its reviewer's: what, with what settles it, and what it's about. */
+export interface Left {
+  text: string;
+  items?: string[];
+}
+
 /** A change's own things, read once: what's left of them, and what the queue shows. */
 export interface Checked {
-  left: string[];
+  left: Left[];
   card?: TaskCard;
   /** Written before the change's last commit. */
   old: boolean;
@@ -52,8 +60,16 @@ export interface Checked {
   must: boolean;
 }
 
-const list = (head: string, items: string[]) =>
-  items.length ? [`- ${head}`, ...items.map((x) => `  - ${x}`)] : [];
+const list = (text: string, items: string[]): Left[] =>
+  items.length ? [{ text, items }] : [];
+const one = (on: unknown, text: string): Left[] => (on ? [{ text }] : []);
+
+/** The flags still open, as what's left: in which repo, when there are several. */
+export const flagsLeft = (flags: string[], where = "") =>
+  list(
+    `${plural(flags.length, "open flag")}${where}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+    flags
+  );
 
 /** The branch a folder has checked out, if any. */
 export const branchAt = async (io: Pick<Io, "git">, dir: string) =>
@@ -103,28 +119,33 @@ async function currentRuns(
   io: Pick<Io, "git">,
   root: string,
   { target, repos }: Pick<Review, "target" | "repos">,
-  runs: readonly Proof[]
+  runs: readonly Proof[],
+  names: readonly string[]
 ) {
   const git = (at: string, ...args: string[]) =>
     io.git(["-C", at, ...args]).catch(() => undefined);
   const now = new Set<string>();
-  const heads = runs.length
-    ? target.kind === "worktree"
-      ? [{ at: target.path, tree: treeHere(target.path) }]
-      : await Promise.all(
-          repos.map(async ({ path, head }) => {
-            const at = join(root, path);
-            const tree = await git(
-              at,
-              "rev-parse",
-              "-q",
-              "--verify",
-              `${head}^{tree}`
-            );
-            return { at, tree: tree?.trim() };
-          })
-        )
-    : [];
+  const treeAt = async (path: string, rev: string) => {
+    const at = join(root, path);
+    const tree = await git(at, "rev-parse", "-q", "--verify", `${rev}^{tree}`);
+    return { at, tree: tree?.trim() };
+  };
+  // A worktree's files as they are; else each repo at the change's head, and at each other branch of its task
+  let heads: { at: string; tree?: string }[] = [];
+  if (runs.length && target.kind === "worktree") {
+    heads = [{ at: target.path, tree: treeHere(target.path) }];
+  } else if (runs.length) {
+    const others = names.filter(
+      (b) => target.kind === "branch" && b !== target.name
+    );
+    const inside = others.length ? await submodules(io, root) : [];
+    heads = await Promise.all([
+      ...repos.map(({ path, head }) => treeAt(path, head)),
+      ...["", ...inside.map(([, prefix]) => prefix)].flatMap((path) =>
+        others.map((b) => treeAt(path, `refs/heads/${b}`))
+      ),
+    ]);
+  }
   for (const { at, tree } of heads) {
     for (const old of new Set(runs.map((p) => p.tree))) {
       if (!(tree && /^[0-9a-f]{40,64}$/.test(old))) {
@@ -147,6 +168,12 @@ async function currentRuns(
   return (p: Proof) => now.has(p.tree);
 }
 
+/** The entry whose card a change has: its own, or for a branch linked to another's task, that task's. */
+export const cardEntry = (store: string, entry: string) =>
+  entry.startsWith("branch:")
+    ? `branch:${taskOf(joined(store), entry.slice("branch:".length))}`
+    : entry;
+
 /** The runs kept for a change, each with whether it's of the change's code as it stands. */
 export async function runsOf(
   io: Pick<Io, "git">,
@@ -156,12 +183,17 @@ export async function runsOf(
 ) {
   const { target } = whole;
   const branch =
-    target.kind === "worktree" ? await branchAt(io, target.path) : undefined;
+    target.kind === "worktree"
+      ? await branchAt(io, target.path)
+      : target.kind === "branch"
+        ? target.name
+        : undefined;
+  const names = branch ? branchesOf(store, branch) : [];
   const runs = [
-    ...proofs(store, idOf(target)),
-    ...(branch ? proofs(store, `branch:${branch}`) : []),
+    ...(target.kind === "branch" ? [] : proofs(store, idOf(target))),
+    ...names.flatMap((b) => proofs(store, `branch:${b}`)),
   ];
-  return { runs, now: await currentRuns(io, root, whole, runs) };
+  return { runs, now: await currentRuns(io, root, whole, runs, names) };
 }
 
 const SAID: Record<string, (p?: Proof) => string> = {
@@ -230,7 +262,8 @@ export async function checked(
   const notesOn = sessions(store)
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
-  const mine = card(store, entry);
+  // A branch linked to another's task has that task's card
+  const mine = card(store, cardEntry(store, entry));
   const { runs, now } = await runsOf(io, store, root, whole);
   const works = (mine?.works ?? []).map((w): Shown => ({
     ...w,
@@ -243,57 +276,47 @@ export async function checked(
     pre?.steps.filter((s) => s.call === call).length ?? 0;
   const claims = works.filter((w) => w.state in SAID && w.commands.length);
   const left = [
-    ...(walk
-      ? old(walk)
-        ? [
-            "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
-          ]
-        : []
-      : ["- No tour: write one with treefy tour --write <tour.md>"]),
-    ...(unwalked.length
-      ? [
-          `- The tour has no step in ${unwalked.join(", ")}: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again`,
-        ]
-      : []),
-    ...(pre
-      ? old(pre)
-        ? [
-            "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
-          ]
-        : []
-      : [
-          "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
-        ]),
-    ...(unjudged.length
-      ? [
-          `- The pre-review has no step in ${unjudged.join(", ")}: one covers the whole change, so have a fresh agent add its calls there`,
-        ]
-      : []),
-    ...(mine
-      ? [
-          ...(old(mine)
-            ? [
-                "- The task card is older than the change's last commit: check it still holds, then write it again with treefy card --write <card.md>",
-              ]
-            : []),
-          ...list(
-            `${plural(claims.length, "proven line")} on the card with no passing run on this code: run each command with treefy proof -- <command>, or say "not proven"`,
-            claims.map((w) => `${w.text}: ${SAID[w.state]!(w.run)}`)
-          ),
-          ...(works.every((w) => w.state === "said" && !w.commands.length)
-            ? [
-                "- Nothing on the card is backed by a run: keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven",
-              ]
-            : []),
-        ]
-      : [
-          "- No task card: write one with treefy card --write <card.md>, the four things the reviewer reads first",
-        ]),
-    ...(mine && deep(size, must) && mine.reviews.length < 2
-      ? [
-          `- This change is deep (${must ? "must-read code" : `${size.code} lines of code to read`}): have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews`,
-        ]
-      : []),
+    ...one(!walk, "No tour: write one with treefy tour --write <tour.md>"),
+    ...one(
+      walk && old(walk),
+      "The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>"
+    ),
+    ...one(
+      unwalked.length,
+      `The tour has no step in ${unwalked.join(", ")}: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again`
+    ),
+    ...one(
+      !pre,
+      "No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>"
+    ),
+    ...one(
+      pre && old(pre),
+      "The pre-review is older than the change's last commit: have a fresh agent pre-review it again"
+    ),
+    ...one(
+      unjudged.length,
+      `The pre-review has no step in ${unjudged.join(", ")}: one covers the whole change, so have a fresh agent add its calls there`
+    ),
+    ...one(
+      !mine,
+      "No task card: write one with treefy card --write <card.md>, the four things the reviewer reads first"
+    ),
+    ...one(
+      mine && old(mine),
+      "The task card is older than the change's last commit: check it still holds, then write it again with treefy card --write <card.md>"
+    ),
+    ...list(
+      `${plural(claims.length, "proven line")} on the card with no passing run on this code: run each command with treefy proof -- <command>, or say "not proven"`,
+      claims.map((w) => `${w.text}: ${SAID[w.state]!(w.run)}`)
+    ),
+    ...one(
+      mine && works.every((w) => w.state === "said" && !w.commands.length),
+      "Nothing on the card is backed by a run: keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
+    ),
+    ...one(
+      mine && deep(size, must) && mine.reviews.length < 2,
+      `This change is deep (${must ? "must-read code" : `${size.code} lines of code to read`}): have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews`
+    ),
     ...list(
       `${plural(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
       wrong.map(

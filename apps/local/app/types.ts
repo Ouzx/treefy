@@ -3,6 +3,7 @@ import type {
   Doubt,
   FileChange,
   Hunk,
+  Lane as Cost,
   Marked,
   NoteKind,
   Review,
@@ -11,12 +12,17 @@ import type {
   ReviewNote as Note,
   Seen,
   Session,
+  Size,
   Target,
+  TaskCard,
   Tour,
   Verdict,
 } from "@treefy/core";
 
+import type { Left, Shown } from "../shared/ready";
+
 export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
+export type { Left, Shown };
 export {
   newestFirst,
   summary,
@@ -156,6 +162,8 @@ export interface Pr {
   mentions: string[];
   /** The lines of an open one's body that answer a flag (`- <flag> → <answer>`). */
   said?: string;
+  /** An open one's description, its first paragraph, 300 characters at most. */
+  lead?: string;
   /** Its review entry, when its branch is here. */
   entry?: string;
   /** The commit its branch here points at. */
@@ -178,6 +186,70 @@ export interface Pr {
   worktree?: string;
   /** Stacked on a branch here that moved on since: a restack would rebase it onto that branch's new commits. */
   restack?: true;
+}
+
+/** A task's part in one repo of the workspace: its branch there, what it changes, and its PR. */
+export interface TaskPart {
+  /** The repo's path from the workspace's top, "" for its own; and its folder's name. */
+  repo: string;
+  name: string;
+  branch: string;
+  /** The branch's review entry. */
+  entry: string;
+  added: number;
+  removed: number;
+  pr?: Omit<Pr, "files" | "mentions" | "said" | "lead" | "conflicts">;
+  /** The worktree it's checked out in, by its folder. */
+  worktree?: string;
+}
+
+/** Another task this one collides with: the files git can't merge, and its migrations whose number the other's take too. */
+export interface TaskClash {
+  with: string;
+  files: string[];
+  numbers: string[];
+}
+
+/** A task whose work is in: its branches are here still, to clean up. */
+export interface Merged {
+  /** The name its branches share; of names linked by hand, the one the others joined. */
+  id: string;
+  title: string;
+  branches: { name: string; entry: string }[];
+  parts: TaskPart[];
+  /** ISO 8601: its newest commit. */
+  date?: string;
+}
+
+/** One piece of work, across the repos of a workspace (ADR-133): a branch name, or several linked by hand, and all its reviewer needs to know which to open. */
+export interface Task extends Merged {
+  /** Each branch, and the revision its review read (`revOf`): what a verdict is for. */
+  branches: { name: string; entry: string; rev: string }[];
+  /** With no card: the first paragraph of its PR's description. */
+  lead?: string;
+  card?: TaskCard;
+  /** Its card is older than its last commit. */
+  old?: true;
+  works: Shown[];
+  lane: Cost;
+  size: Size;
+  /** Must-read code in it; the pre-review's ✗ and ? calls. */
+  must: boolean;
+  wrong: number;
+  looks: number;
+  /** The flags neither its PRs nor you answered. */
+  open: number;
+  /** What's left for its agent before it's yours to look at, each with what settles it. */
+  left: Left[];
+  /** The tasks here to merge before it: one it's stacked on, or its card names. */
+  after: string[];
+  clashes: TaskClash[];
+}
+
+/** The work here as tasks, in the order they're best merged; and the ones already in, whose branches are still here. */
+export interface Tasks {
+  tasks: Task[];
+  merged: Merged[];
 }
 
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */

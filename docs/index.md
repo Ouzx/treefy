@@ -10,6 +10,7 @@ treefy: review what agents change by the flows it touches, kept as plain-text tr
 ├── ① Reviewing a change → [[docs/review]]
 ├── ① The app → [[docs/web]]
 ├── ① Notes and tours → [[docs/notes]]
+├── ① Tasks: the work here across repos, in the order to merge it → [[docs/tasks]]
 ├── ① Agents' tools: the skill, the CLI and treefy mcp → [[docs/agents]]
 ├── The repo, its parts and their tooling → [[docs/repo]]
 ├── The site at treefy.ouzx.me

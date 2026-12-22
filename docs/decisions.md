@@ -181,7 +181,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
 └── The owner's eighteenth review round, 2026-12-22
     ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless
-    └── ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on → packages/core/src/card.ts#cardFor, apps/cli/verbs/proof.ts#proofOf
+    ├── ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on → packages/core/src/card.ts#cardFor, apps/cli/verbs/proof.ts#proofOf
+    └── ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge → apps/local/modules/tasks/tasks.ts#tasksOf, apps/local/shared/tasks.ts#joinTask
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1042,3 +1043,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, `treefy ready`:** asks for a card, one newer than the last commit, with a passing run behind each command it claims, and with something backed or openly not proven. It asks both reviews of a deep change alone. Its checks that need no GitHub moved to `apps/local/shared/ready.ts#checked`, which the app reads too.
 - **Decision, the card remembers its agent:** the Claude session that wrote it is kept with it, so `treefy notes --mine` gives that session the notes on all of its changes, and the app can say how to resume it.
 - **Consequences:** every open change without a card is not ready any more. Runs are as trustworthy as the machine they ran on: an agent could run `true`, and the card would show that it did. `treefy proof` is a shell verb only: a tool that runs any command for an MCP client would be a door no one asked for.
+
+## ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge
+
+- **Context:** the owner's work spans four repos and more. One piece of it is a branch in each, a PR in each, each with its own page, checks and description, and nothing said which of thirty open PRs were one thing, which to open first, or which would collide once merged.
+- **Decision, what a task is:** the branches of one name in the workspace and its submodules. Agents already name them so, so nothing has to be declared or kept in step. Two names for one piece of work are linked by hand, with `treefy task --with` or in the app, and kept in the store's `tasks.json`; nothing is guessed from words alike.
+- **Decision, read whole and once:** the server reads every task here with what the page needs to say which to open: its parts and PRs, its card, what's left for its agent, what it costs to review, its order and its collisions (apps/local/modules/tasks/tasks.ts#tasksOf). What's left is the CLI's own check (apps/local/shared/ready.ts#checked), so the app and `treefy ready` never disagree on it, but for a PR's flows out of date, which only the PR's comments tell.
+- **Decision, the order:** a task comes after the ones it's stacked on and the ones its card names, then from the simplest to the biggest: by lane, then by lines of code to read. It is shown, never acted on: treefy merges nothing by itself.
+- **Decision, a collision is a fact, not a guess:** git merges the two in memory and names the files it can't. Two migrations with one number in one folder are named too, as git merges those without a word.
+- **Consequences:** the first read of a workspace costs a review for each branch and one ask of GitHub for each repo; after it, the kept copies answer and only branches that moved are read again. A task with no card still shows, by its PR's title and first paragraph, with the card in what's left for its agent.

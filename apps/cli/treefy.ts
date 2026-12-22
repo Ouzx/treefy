@@ -47,6 +47,7 @@ import { mineText, notesText } from "./verbs/notes";
 import { proofOf, proofsText } from "./verbs/proof";
 import { readyOf } from "./verbs/ready";
 import { reviewText } from "./verbs/review";
+import { taskText } from "./verbs/task";
 import { tourOf } from "./verbs/tour";
 
 const [command, ...args] = process.argv.slice(2);
@@ -400,6 +401,21 @@ try {
     if (values.write === undefined) {
       process.stdout.write(out);
     }
+  } else if (command === "task") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { with: { type: "string" }, alone: { type: "boolean" } },
+    });
+    if (positionals.length > 1 || (values.with && values.alone)) {
+      usage();
+    }
+    process.stdout.write(
+      await taskText(".", positionals[0], {
+        other: values.with,
+        alone: values.alone,
+      })
+    );
   } else if (command === "proof") {
     // The words after -- are the command, as written; without it, the runs kept
     const at = args.indexOf("--");
@@ -520,6 +536,7 @@ function usage(): never {
       "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md> | --write -]   (-: on stdin)",
       "       treefy card [<branch> | <worktree> | <commit>] [--write <card.md> | --write -]   (the task card, the first thing its reviewer reads: what it does, does it work, needs you, merge order; without --write, the one saved, or the format)",
       "       treefy proof [<branch> | <worktree> | <commit>] -- <command>   (runs it and keeps what it said with the code it ran on, for the card's proven lines; without --, the runs kept)",
+      "       treefy task [<branch>] [--with <branch> | --alone]   (the branches that are one task: the same name in every repo is one already; --with makes this branch part of that one's task, --alone a task of its own again)",
       "       treefy message [<branch> | <worktree> | <commit>] [--write <message.md> | --write -]   (the review message, Markdown: shown in treefy app's PR view in place of the PR's description)",
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
@@ -530,7 +547,7 @@ function usage(): never {
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
       "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions and copies of changes that are gone; --yes deletes them, never marks or notes)",
       "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
-      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, link, doc, section and next, each on the repo it names)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, card, link, doc, section and next, each on the repo it names)",
     ].join("\n")
   );
   process.exit(2);

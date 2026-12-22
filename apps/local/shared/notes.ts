@@ -177,7 +177,7 @@ export function locked<T>(path: string, change: () => T): T {
 }
 
 /** Reads a JSON file and writes back what `change` makes of it, under its lock; nothing written when `change` gives undefined. */
-const edit = <T>(
+export const edit = <T>(
   path: string,
   change: (data: T | undefined) => T | undefined
 ) =>

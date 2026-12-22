@@ -13,6 +13,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
 │   ├── cards/<entry> ....... one task card each, kept as a tour is → apps/local/shared/notes.ts#card
 │   ├── proofs/<entry> ...... the commands treefy ran for a change, the last run of each in each repo, fifty at most → apps/local/shared/notes.ts#saveProof
+│   ├── tasks.json .......... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
@@ -23,7 +24,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, task cards, runs and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
-│   │     never marks, notes, the active session, linked repos or PR links ← see [[design/v3-managed]]
+│   │     never marks, notes, the active session, linked repos, linked tasks or PR links ← see [[design/v3-managed]]
 │   │   ├── treefy clean → a line each with why; --yes deletes them → apps/cli/verbs/clean.ts#cleanOf, apps/local/shared/clean.ts#prune
 │   │   ├── The app's prune → once a run for each store, after a project in it answers: only what was last written over 30 days ago → apps/local/server.ts#serve, apps/local/shared/clean.ts#pruneOld
 │   │   └── treefy remove → the store folder whole, the cache in it, after a y/N on a terminal or --yes; never a tree doc → apps/cli/verbs/clean.ts#removeOf

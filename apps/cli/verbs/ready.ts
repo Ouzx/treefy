@@ -13,7 +13,8 @@ import {
 import type { Bodies, NeedlessKind, Review } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { checked } from "@treefy/local/shared/ready";
+import { checked, flagsLeft } from "@treefy/local/shared/ready";
+import type { Left } from "@treefy/local/shared/ready";
 
 import { changeAt, elsewhereOf, prsOf } from "../shared/repo";
 
@@ -63,8 +64,6 @@ export async function readyOf(dir: string, word?: string) {
   const whole = await review(io, root, target, linked);
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
-  const list = (head: string, items: string[]) =>
-    items.length ? [`- ${head}`, ...items.map((x) => `  - ${x}`)] : [];
   const prs = prsOf(root, repos, name);
   // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change, but for the flows
   // another of its PRs shows
@@ -102,9 +101,9 @@ export async function readyOf(dir: string, word?: string) {
         : "";
       const open = pr ? unanswered(r, pr.body) : r.flags;
       return [
-        ...list(
-          `${plural(open.length, "open flag")}${where}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
-          open.map((f) => quiet(f.text))
+        ...flagsLeft(
+          open.map((f) => quiet(f.text)),
+          where
         ),
         ...(pr &&
         r.docs.some(
@@ -113,14 +112,19 @@ export async function readyOf(dir: string, word?: string) {
             !carries(pr.texts, d)
         )
           ? [
-              `- The PR's flows${where} are out of date: write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
+              {
+                text: `The PR's flows${where} are out of date: write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
+              },
             ]
           : []),
       ];
     })
   );
   const own = await checked(io, store, root, whole);
-  const left = [...parts.flat(), ...own.left];
+  const left = [...parts.flat(), ...own.left].flatMap((l: Left) => [
+    `- ${l.text}`,
+    ...(l.items ?? []).map((x) => `  - ${x}`),
+  ]);
   const bodies = Object.fromEntries(
     [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
   );

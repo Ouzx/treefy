@@ -1,5 +1,6 @@
 import { CARD, cardFor, cardText, idOf } from "@treefy/core";
 import { card, saveCard } from "@treefy/local/shared/notes";
+import { cardEntry } from "@treefy/local/shared/ready";
 
 import { changeAt } from "../shared/repo";
 
@@ -12,7 +13,7 @@ export const sessionHere = () => process.env.CLAUDE_CODE_SESSION_ID;
  */
 export async function cardOf(dir: string, word?: string, md?: string) {
   const { store, target } = await changeAt(dir, word);
-  const entry = idOf(target);
+  const entry = cardEntry(store, idOf(target));
   if (md !== undefined) {
     const session = sessionHere();
     saveCard(

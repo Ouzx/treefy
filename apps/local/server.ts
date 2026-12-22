@@ -38,6 +38,7 @@ import type { Repo, Served } from "./modules/repos/repo";
 import { reposRoutes } from "./modules/repos/repos.routes";
 import { fetchRemote } from "./modules/repos/sync";
 import { reviewRoutes } from "./modules/review/review.routes";
+import { tasksRoutes } from "./modules/tasks/tasks.routes";
 import { pruneOld } from "./shared/clean";
 import { safe } from "./shared/data";
 import { fail, hashOf, message } from "./shared/http";
@@ -237,7 +238,13 @@ export async function serve({
     for (let i = 2; repos.has(name); i++) {
       name = `${basename(top)}-${i}`;
     }
-    const repo = repoAt(top, name, { gh, fetch, cacheOf, tell });
+    const repo = repoAt(top, name, {
+      gh,
+      fetch,
+      cacheOf,
+      tell,
+      prsAt: (at) => [...repos.values()].find((r) => r.top === at)?.prs,
+    });
     repos.set(name, repo);
     if (warm) {
       repo.ahead();
@@ -325,6 +332,7 @@ export async function serve({
       notesRoutes,
       marksRoutes,
       prsRoutes,
+      tasksRoutes,
       linkedRoutes,
       overviewRoutes,
     ]) {

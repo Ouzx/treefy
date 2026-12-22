@@ -118,7 +118,7 @@ export {
   type Note,
   type Tree,
 } from "./parse";
-export { catalog, crumbs, docsNaming } from "./review/catalog";
+export { catalog, crumbs, docsNaming, each } from "./review/catalog";
 export {
   generated,
   GLUE,
@@ -128,7 +128,13 @@ export {
 } from "./review/needless";
 export { gone, unheld } from "./review/gone";
 export { LIVE } from "./review/diff-options";
-export { branchOf, integration, linkedDir, worktrees } from "./review/repo";
+export {
+  branchOf,
+  integration,
+  linkedDir,
+  submodules,
+  worktrees,
+} from "./review/repo";
 export { idOf, targetOf } from "./review/target";
 export type {
   Attach,
