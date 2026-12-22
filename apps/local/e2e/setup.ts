@@ -26,16 +26,25 @@ export default async function setup() {
     { cwd: local }
   );
   const repo = join(dir, "tea-timer");
-  const git = (...args: string[]) =>
-    execFileSync("git", [
-      "-C",
-      repo,
-      "-c",
-      "user.name=Sample",
-      "-c",
-      "user.email=sample@example.com",
-      ...args,
-    ]);
+  // Each commit on a fixed day, a minute after the one before: Overview says how long ago each was, by the tests' own fixed clock
+  let minute = 0;
+  const git = (...args: string[]) => {
+    const at = `2026-11-28T10:${String(minute).padStart(2, "0")}:00Z`;
+    minute += args[0] === "commit" ? 1 : 0;
+    return execFileSync(
+      "git",
+      [
+        "-C",
+        repo,
+        "-c",
+        "user.name=Sample",
+        "-c",
+        "user.email=sample@example.com",
+        ...args,
+      ],
+      { env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } }
+    );
+  };
   git("checkout", "-q", "-b", "wt/big", "wt/steep-alarm");
   const rows = ["{", ' "tables": {'];
   for (let i = 0; i < 1450; i++) {
