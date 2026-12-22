@@ -324,7 +324,8 @@ async function readTask(
         must,
         wrong,
         looks: looks + (card?.needs.length ?? 0),
-        card: !!card,
+        // One with nothing but its agent's word isn't enough to go by
+        card: !!card && !first.some((l) => l.card),
       }),
       size,
       must,

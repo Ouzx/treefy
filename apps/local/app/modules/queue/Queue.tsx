@@ -45,7 +45,7 @@ import type { Merged, Task } from "../../types";
 import { askCleanup, Broom } from "../prs/actions";
 import { judgeTask, verdicts } from "../review/Verdict";
 import { Judge } from "./Judge";
-import { askedLeft, askLeft, TaskCard } from "./TaskCard";
+import { askedLeft, askLeft, TaskCard, Ticks } from "./TaskCard";
 
 const said = (entry: string) => verdicts.value[entry];
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -88,7 +88,9 @@ function Row({
       onClick={() => fill({ entry: t.branches[0]!.entry })}
       onDblClick={() => open(t)}
     >
-      <span class="qu-t">{t.title}</span>
+      <span class="qu-t">
+        <Ticks text={t.title} />
+      </span>
       <span class="qu-n num">
         <span class="plus">+{lines("added")}</span>{" "}
         <span class="minus">−{lines("removed")}</span>
@@ -487,7 +489,9 @@ export function Queue() {
                 {enough && <span>{LANE.quick.about}</span>}
                 <Asks t={picked} />
               </div>
-              <h2>{picked.title}</h2>
+              <h2>
+                <Ticks text={picked.title} />
+              </h2>
               <Judge stands={stands} lead={enough} onJudge={judge}>
                 <button
                   type="button"
@@ -535,7 +539,7 @@ async function copyPrompt(of: readonly Task[]) {
     done
       ? `Copied, for ${plural(of.length, "task")}: paste it to your agent`
       : of.length
-        ? "The browser didn't let it copy: press the button"
+        ? "The browser didn't let it copy"
         : "Everything up for review is ready",
     done ? undefined : "edge"
   );

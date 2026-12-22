@@ -453,7 +453,7 @@ export async function checked(
       `${plural(notesOn.length, "open note")} on it`,
       'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
       notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
-    ),
+    ).map((l): Left => ({ ...l, notes: true })),
   ];
   return {
     left,

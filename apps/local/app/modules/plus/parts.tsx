@@ -13,7 +13,7 @@ import { go, marks, notes } from "../../store";
 import type { Entry, Task } from "../../types";
 import { CheckDot } from "../prs/Prs";
 import { Judge } from "../queue/Judge";
-import { TaskCard } from "../queue/TaskCard";
+import { TaskCard, Ticks } from "../queue/TaskCard";
 import { judge, judgeTask, verdicts } from "../review/Verdict";
 import { ZenHead } from "../review/ZenHead";
 import type { Step } from "../wizard/steps";
@@ -86,7 +86,9 @@ export function PlusHead({
       total={u.files.size}
     >
       <div class="rp-head">
-        <h1 title={entry?.label}>{t?.title ?? entry?.label}</h1>
+        <h1 title={entry?.label}>
+          {t ? <Ticks text={t.title} /> : entry?.label}
+        </h1>
         {t?.parts.map(
           ({ repo, name, pr }) =>
             pr?.number && (
@@ -205,7 +207,7 @@ export function VerdictStop({
                 go({ view: "queue", entry: next.branches[0]!.entry })
               }
             >
-              Next: {next.title} <Arrow size={14} />
+              Next: <Ticks text={next.title} /> <Arrow size={14} />
             </button>
           ) : (
             <button

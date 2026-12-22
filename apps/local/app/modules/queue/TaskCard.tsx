@@ -17,7 +17,7 @@ import {
 } from "../../shared/icons";
 import { hit } from "../../shared/keys";
 import { asked } from "../../shared/prs";
-import { askReady, held, holdsOf } from "../../shared/queue";
+import { askReady, held, holdsOf, toAsk } from "../../shared/queue";
 import type { Clash } from "../../shared/queue";
 import { tasksHere } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
@@ -40,7 +40,7 @@ import type { Shown, Task, TaskPart } from "../../types";
 import { CheckDot } from "../prs/Prs";
 
 /** Words with code between backticks, drawn as code. */
-const Ticks = ({ text }: { text: string }) => (
+export const Ticks = ({ text }: { text: string }) => (
   <>
     {text
       .split(/`([^`]+)`/)
@@ -239,15 +239,11 @@ function Question({
 /** Asks your agent to finish what's left of a task, in a note; nothing when it holds that ask already. */
 export async function askLeft(t: Task) {
   await askAgent(askReady(t), {}, "must-fix", t.branches[0]!.entry);
-  toast(
-    held(t)
-      ? "Asked: it comes back to you once nothing is left"
-      : "Asked your agent"
-  );
+  toast("Asked: it comes back to you once nothing is left");
 }
 /** Whether your agent is asked for what's left of a task already. */
 export const askedLeft = (t: Task) =>
-  asked(notes.value, t.branches[0]!.entry, askReady(t));
+  !toAsk(t).length || asked(notes.value, t.branches[0]!.entry, askReady(t));
 
 /** What's left for its agent, and one press that asks for it. */
 function LeftList({ t }: { t: Task }) {
@@ -289,7 +285,7 @@ function LeftList({ t }: { t: Task }) {
   );
 }
 
-/** The card, or the runs behind it, asked of its agent in a press, said quietly: with nothing else left, the task is yours all the same. */
+/** The card, or the runs behind it, asked of its agent in a press, said quietly: with nothing else left, the task is yours until you ask. */
 function AskCard({ t, what }: { t: Task; what: string }) {
   const done = askedLeft(t);
   return (
@@ -359,12 +355,12 @@ const Titled = ({ t }: { t: Task }) => (
     class="linkish"
     onClick={() => fill({ entry: t.branches[0]!.entry })}
   >
-    {t.title}
+    <Ticks text={t.title} />
   </button>
 );
 
 /** What a task collides over, said once: with the task it meets there, or, folded, with each of them. */
-function Meets({ files, number, tasks }: Clash) {
+function Meets({ files, number, tasks, opens }: Clash & { opens?: boolean }) {
   const over =
     files.length === 1
       ? files[0]!.split("/").at(-1)!
@@ -380,7 +376,7 @@ function Meets({ files, number, tasks }: Clash) {
       {how}
     </span>
   ) : (
-    <details>
+    <details open={opens}>
       <summary>
         Collides with {tasks.length} tasks{" "}
         <ChevronRight size={12} class="tc-chev" />
@@ -437,7 +433,7 @@ function Order({ t }: { t: Task }) {
           <ul class="tc-order">
             {docs.map((c) => (
               <li key={keyOf(c)}>
-                <Meets {...c} />
+                <Meets {...c} opens={docs.length === 1} />
               </li>
             ))}
           </ul>

@@ -460,6 +460,7 @@
 .loading {
   display: grid;
   place-items: center;
+  align-content: center;
   height: calc(60 * var(--vh));
   color: var(--fg-3);
   gap: 12px;

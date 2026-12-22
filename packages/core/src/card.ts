@@ -373,7 +373,7 @@ const sampled = (s: Size, { must, wrong, looks }: Found) =>
 export const deep = (s: Size, found: Found) =>
   found.must || (s.code > DEEP && !sampled(s, found));
 
-/** The lane of a change, by its size and what's found in it; quick only with a card, which is all it asks you to read. */
+/** The lane of a change, by its size and what's found in it; quick only with a `card` to go by, which is all it asks you to read. */
 export const laneOf = (s: Size, found: Found & { card: boolean }): Lane =>
   found.wrong || deep(s, found)
     ? "deep"
@@ -385,13 +385,15 @@ export const laneOf = (s: Size, found: Found & { card: boolean }): Lane =>
 
 /**
  * One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. One about its `card`
- * alone, missing or with no run behind it, is asked for by treefy ready and holds nothing back in the app.
+ * alone, missing or with no run behind it, is asked for by treefy ready and holds nothing back in the app; the open `notes` on it
+ * its agent has already.
  */
 export interface Left {
   text: string;
   how?: string;
   items?: string[];
   card?: true;
+  notes?: true;
 }
 
 /** What's left as an agent reads it (`treefy ready`, and the queue's asks): a line a thing, with how to settle it, and what it's about under it. */

@@ -11,6 +11,7 @@ import {
   promptFor,
   queueOf,
   standOf,
+  toAsk,
 } from "./queue";
 
 const task = (id: string, more: Partial<Task> = {}): Task => ({
@@ -228,6 +229,23 @@ describe("the note that asks an agent to finish what's left", () => {
         "- app #7: its checks fail",
         "  - test",
       ].join("\n")
+    );
+  });
+
+  test("the notes your agent holds already aren't asked for again: an ask kept is the same ask once it is one of them", () => {
+    const notes = {
+      text: "1 open note on it",
+      how: "act on each",
+      items: ["n1: This isn't ready for my review yet."],
+      notes: true as const,
+    };
+    const before = askReady(task("a", { left }));
+    expect(askReady(task("a", { left: [...left, notes] }))).toBe(before);
+    expect(toAsk(task("a", { left: [...left, notes] }))).toEqual(left);
+    expect(toAsk(task("a", { left: [notes] }))).toEqual([]);
+    // In the prompt for them all, that there are some: treefy next lists each
+    expect(promptFor([task("a", { left: [notes] })])).toMatch(
+      / {3}- 1 open note on it$/
     );
   });
 

@@ -3,8 +3,14 @@ import { branch, commit, git, repo, t, write } from "@treefy/core/test/fixture";
 import { describe, expect, test, vi } from "vitest";
 
 import type { Task, Tasks } from "../../app/types";
-import { DOC, JOB, MAIL, PR, start } from "../../shared/fixture";
-import { saveCard, savePrereview, saveTour } from "../../shared/notes";
+import { DOC, JOB, MAIL, NOTE, PR, start } from "../../shared/fixture";
+import {
+  saveCard,
+  saveNote,
+  savePrereview,
+  saveProof,
+  saveTour,
+} from "../../shared/notes";
 
 const FORM = "export const form = 1\n";
 const CARD = t(
@@ -255,6 +261,13 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       expect.stringMatching(/^2 open flags/),
       "app #7: its checks fail",
     ]);
+    // A note on it is told apart from the rest: its agent has it already
+    saveNote(store, NOTE);
+    const y: Tasks = await json("/api/tasks?again=1");
+    expect(by(y, "wt/send").left.at(-1)).toMatchObject({
+      text: "1 open note on it",
+      notes: true,
+    });
     expect(send.after).toEqual(["wt/form"]);
     expect(by(x, "wt/stack").after).toEqual(["wt/send"]);
     const at = (id: string) => x.tasks.findIndex((y) => y.id === id);
@@ -309,6 +322,35 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     });
     const y: Tasks = await off.json("/api/tasks?again=1");
     expect(y.tasks.filter((t) => t.early)).toEqual([]);
+  });
+
+  test("quick once its card is enough: with a run behind what it says works, not on its agent's word alone", async () => {
+    const ws = workspace();
+    const entry = "branch:wt/form-web";
+    const store = `${ws}/.git/treefy`;
+    const works = [{ proven: true, text: "It sends: `pnpm test form`" }];
+    const base = { title: "The form", does: "It sends.", needs: [], order: [] };
+    saveCard(store, {
+      ...base,
+      entry,
+      works,
+      reviews: [],
+      written: "2026-12-20T10:00:00Z",
+    });
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    expect(by(await json("/api/tasks"), "wt/form-web").lane).toBe("look");
+    saveProof(store, entry, {
+      repo: "web",
+      command: "pnpm test form",
+      code: 0,
+      tree: git(`${ws}/web`, "rev-parse", "wt/form-web^{tree}").trim(),
+      ms: 1,
+      at: "2026-12-20T10:00:00Z",
+      tail: "",
+    });
+    expect(by(await json("/api/tasks?again=1"), "wt/form-web").lane).toBe(
+      "quick"
+    );
   });
 
   test("while the first answer is read, how far it is: the repos' PRs, then the tasks; nothing once it's there", async () => {

@@ -25,7 +25,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   │     each in two: what's left, in a few words, which you read; how to settle it, which the agent does (packages/core/src/card.ts#leftLines)
 │   │     but one: a PR whose flows are out of date, as its comments aren't read here
 │   └── What it costs to review, all its branches together, each by its own review → a lane: quick, look, sample or deep → apps/local/modules/tasks/tasks.ts#readTask, packages/core/src/card.ts#laneOf, packages/core/src/card.ts#sizeOf
-│         quick → 60 lines at most, nothing asked, and a card, as its card is all it asks you to read
+│         quick → 60 lines at most, nothing asked, and a card with a run behind what it says works, as its card is all it asks you to read
 │         sample → 20 files at least, 30 lines in each as a rule and 25 on average, nothing marked in it (packages/core/src/card.ts#sampled, packages/core/src/card.ts#Found)
 │         deep → a ✗, must-read code, or over 400 lines that aren't one to sample (packages/core/src/card.ts#deep)
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered
@@ -33,7 +33,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │     of those free to go, the simplest first: by lane, then by the lines of code to read (apps/local/app/shared/queue.ts#LANES)
 ├── 4. Which collide → apps/local/modules/tasks/tasks.ts#colliding
 │     only two with an open PR that change a file both, neither built on the other; each task's by the other's name, so an answer that says the same is the same
-│     Said by what they collide over, not by each other: a file ten tasks change is one line, the ten folded under it; docs apart, folded last, and never in the list → apps/local/app/shared/queue.ts#holdsOf, apps/local/app/modules/queue/TaskCard.tsx#Meets
+│     Said by what they collide over, not by each other: a file ten tasks change is one line, the ten folded under it; docs apart, folded last, and never in the list → apps/local/app/shared/queue.ts#holdsOf, apps/local/app/modules/queue/TaskCard.tsx#Order, apps/local/app/modules/queue/TaskCard.tsx#Titled, apps/local/app/modules/queue/TaskCard.tsx#Meets
 │   ├── The same lines → the files git's merge-tree can't merge, in each repo → apps/local/modules/prs/prs.ts#clash
 │   │     a submodule's pointer both moved is none: whoever merges last sets it again
 │   └── The same number for two migrations in one folder → git merges them, and one never runs, or out of order → apps/local/modules/tasks/order.ts#numbered
@@ -46,18 +46,18 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Whose each is → yours; its agent's, while anything is left before you look or once you sent it back; approved, on every branch of it as it stands; no one's with no PR yet → apps/local/app/shared/queue.ts#standOf
 │   │     a card, or the runs behind it, missing alone holds nothing back here, though treefy ready asks for both (apps/local/app/shared/queue.ts#held, apps/local/shared/ready.ts#ofCard)
 │   ├── Yours, by lane, the cheapest first: Quick, Look, Sample, Deep, each saying what it takes → apps/local/app/shared/queue.ts#queueOf, apps/local/app/shared/queue.ts#LANE
-│   │     a row: its title, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at (apps/local/app/shared/queue.ts#asksOf)
+│   │     a row: its title, the code in it drawn as code, its lines, and what it asks past its lane: changed since your verdict, wrong calls, must-read code, questions, places to look at (apps/local/app/modules/queue/Queue.tsx#Row, apps/local/app/modules/queue/TaskCard.tsx#Ticks, apps/local/app/shared/queue.ts#asksOf)
 │   ├── Its card → what it does; does it work; what needs you; its PR in each repo; what holds its merge; its agent's session → apps/local/app/modules/queue/TaskCard.tsx#TaskCard
 │   │   ├── No card yet → its PR's first paragraph in its place, said quietly, with one press that asks its agent for a card, or for the runs one lacks → apps/local/app/modules/queue/TaskCard.tsx#AskCard
 │   │   ├── Does it work → each line by its run: passed, passed on code that changed since, failed, the agent's word alone, not proven; pressed, what the run printed → apps/local/app/modules/queue/TaskCard.tsx#PROOF
 │   │   ├── A question → what its agent goes on with if you say nothing, picked already; Answer otherwise keeps yours and writes it as a must-fix note → apps/local/app/modules/queue/TaskCard.tsx#answerWith
 │   │   │     an answer and its taking back told one after the other, so an undo at once leaves no note behind
-│   │   └── Not ready yet → what's left for its agent, and one press that asks for all of it → apps/local/app/modules/queue/TaskCard.tsx#LeftList, apps/local/app/modules/queue/TaskCard.tsx#askLeft, apps/local/app/shared/queue.ts#askReady
+│   │   └── Not ready yet → what's left for its agent, and one press that asks for all of it, once: your notes on it, that ask among them, are never part of the next → apps/local/app/modules/queue/TaskCard.tsx#LeftList, apps/local/app/modules/queue/TaskCard.tsx#askLeft, apps/local/app/shared/queue.ts#askReady, apps/local/app/shared/queue.ts#toAsk
 │   ├── Your verdict → on each branch of it at the revision its card was read at, and to the open PR in each repo as the setting says → apps/local/app/modules/review/Verdict.tsx#judgeTask, apps/local/app/modules/queue/Judge.tsx#Judge
 │   │     approved, its row leaves and the next task is picked; sent back, it stays picked, for the must-fix; undo takes either back
 │   │     a commit after it makes it nothing: the task is yours again, and says it changed since (apps/local/app/shared/queue.ts#saidOf)
 │   ├── Folded under yours → Not ready yet; Approved, in the order to merge, each with what holds it; No PR yet; Merged → apps/local/app/modules/queue/Queue.tsx#holds, apps/local/app/shared/queue.ts#queueOf
-│   │     Not ready yet's Copy the prompt, or C: one prompt for your agent, each task with its branch, its worktrees and what's left in a line each, and treefy next and treefy ready to run (apps/local/app/shared/queue.ts#promptFor, apps/local/app/modules/queue/Queue.tsx#copyPrompt)
+│   │     Not ready yet's Copy the prompt, or C: one prompt for your agent, each task with its branch, its worktrees and what's left in a line each, and treefy next and treefy ready to run (apps/local/app/shared/queue.ts#promptFor, apps/local/app/shared/queue.ts#leftLine, apps/local/app/modules/queue/Queue.tsx#copyPrompt)
 │   │     Merged's Clean up deletes their branches in every repo, asked once, after a dry run in each (apps/local/app/modules/prs/actions.tsx#askCleanup, apps/local/app/modules/prs/actions.tsx#planOf)
 │   └── Keys → W and S the tasks, Space its next question, R and Shift+R the verdict, C the prompt, D or Enter its code in Review+ → apps/local/app/modules/queue/Queue.tsx#Queue, apps/local/app/modules/queue/Queue.tsx#open
 └── 7. Review+, beside Review → one task walked on one page: its card, what needs you, the walk, what's folded, your verdict → apps/local/app/modules/plus/steps.ts#plusSteps

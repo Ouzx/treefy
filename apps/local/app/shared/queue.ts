@@ -181,12 +181,15 @@ export function farWords({ step, done = 0, of = 0 }: Far) {
   }
 }
 
+/** What's left that its agent isn't told of yet: all but your notes on it, so what you asked for once isn't asked for again inside the next ask. */
+export const toAsk = (t: Task) => t.left.filter((l) => !l.notes);
+
 /** The note that asks an agent to finish what's left of a task, with how to settle each. */
 export const askReady = (t: Task) =>
   [
     "This isn't ready for my review yet. Settle what's left, as the treefy skill says, until treefy ready lists nothing:",
     "",
-    ...leftLines(t.left),
+    ...leftLines(toAsk(t)),
   ].join("\n");
 
 /** Where a part's branch is worked on: its worktree, from the workspace's folder when it's inside a repo's, or none. */
@@ -195,9 +198,9 @@ const placeOf = ({ repo, name, worktree }: TaskPart) =>
     ? `${name}, in ${repo && !/^(\/|[a-z]:)/i.test(worktree) ? `${repo}/` : ""}${worktree}`
     : `${name}, with no worktree`;
 
-/** What's left, in a line: with what it's about when that's short; `treefy next` says it all. */
-const leftLine = ({ text, items }: Left) =>
-  items && items.length <= 3 ? `${text}: ${items.join(", ")}` : text;
+/** What's left, in a line: with what it's about when that's short, but for your notes; `treefy next` says it all. */
+const leftLine = ({ text, items, notes }: Left) =>
+  items && items.length <= 3 && !notes ? `${text}: ${items.join(", ")}` : text;
 
 /** One prompt for an agent to make every one of these tasks ready: each by its branch and where it's worked on, what's left, and what to run. */
 export const promptFor = (tasks: readonly Task[]) =>
