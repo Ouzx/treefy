@@ -1262,7 +1262,8 @@ async function fakePrs(
   by: Record<string, { number: number; state: string; title: string }>,
   extra: object[] = []
 ) {
-  await page.route(/\/api\/prs\?/, async (route) => {
+  // The project's own, not those of the repos inside it
+  await page.route(/\/api\/prs\?(?!.*inside=1)/, async (route) => {
     const r = await route.fetch();
     // A copy the same as the page's is none at all
     if (r.status() !== 200) {
