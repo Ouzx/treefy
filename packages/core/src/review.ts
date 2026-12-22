@@ -134,7 +134,12 @@ export async function review(
             ?.path
         : mine;
     const r = await one(c, ws, own, far, changed);
-    out.repos.push({ path: p.prefix.slice(0, -1), base: p.base, head: p.head });
+    out.repos.push({
+      path: p.prefix.slice(0, -1),
+      base: p.base,
+      head: p.head,
+      ...(p.onto && { onto: p.onto }),
+    });
     out.docs.push(...r.docs);
     out.files.push(...r.files);
     out.links.push(...r.links);

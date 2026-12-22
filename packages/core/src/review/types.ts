@@ -18,6 +18,8 @@ export interface Repo {
   path: string;
   base: string;
   head: string;
+  /** A branch's: the commits it was compared with, where the branch it merges into stood (target.ts#ontoOf). */
+  onto?: string[];
 }
 
 /** A node that opens another tree doc in place: its id, the doc's path, and after `#` the label of the one node it opens. */

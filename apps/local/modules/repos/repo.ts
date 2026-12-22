@@ -12,7 +12,7 @@ import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanes as lanesOf } from "../prs/lanes";
-import { basesOf, prGraph } from "../prs/prs";
+import { baseIn, basesOf, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { tasksOf } from "../tasks/tasks";
 import { keep } from "./keep";
@@ -194,7 +194,15 @@ export const repoAt = (
     () =>
       tasksOf(
         io,
-        { top, store, path, project, reviewOf, prsIn },
+        {
+          top,
+          store,
+          path,
+          project,
+          reviewOf,
+          prsIn,
+          baseIn: (at, branch) => baseIn(join(top, at), branch, gh),
+        },
         (now) => (far = now)
       ).finally(() => (far = {})),
     0,

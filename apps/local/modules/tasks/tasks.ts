@@ -4,6 +4,7 @@ import {
   doubtsIn,
   each,
   laneOf,
+  ontoOf,
   openFlags,
   plural,
   quiet,
@@ -60,6 +61,8 @@ interface From {
   reviewOf: (id: string) => Kept<Review>;
   /** The PRs of a repo in it, by its path; "" for its own. */
   prsIn: (path: string) => Kept<PrGraph>;
+  /** The branch a branch's open PR merges into in a repo in it, as its review goes by. */
+  baseIn: (path: string, branch: string) => Promise<string | undefined>;
 }
 
 /** A workspace as its tasks are read, once for all of them: its repos by their paths, "" its own, each one's branches here with their tips, and its PRs. */
@@ -72,6 +75,8 @@ interface Here {
     string,
     { tips: Map<string, string>; prs: Pr[]; source?: PrGraph["source"] }
   >;
+  /** The commits a branch is compared with now, by its repo and its PR's base there: read once for all that share them. */
+  onto: Map<string, Promise<string[]>>;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
   /** Every session's notes, and every doubt the agents had. */
@@ -166,6 +171,7 @@ async function hereOf(
     store,
     repos,
     at: new Map(at),
+    onto: new Map(),
     mine: reviewed(store, path),
     notes: sessions(store).flatMap((s) => notes(store, s.id)),
     doubts: doubts(store),
@@ -176,13 +182,33 @@ async function hereOf(
   };
 }
 
-/** A branch's review as it stands: the copy kept, read again once a repo's branch has moved past it, or another repo has it. */
+/** The commits a branch is compared with in a repo now. */
+async function ontoNow(here: Here, repo: string, name: string) {
+  const base = await here.from.baseIn(repo, name);
+  const key = `${repo}\0${base ?? ""}`;
+  const now =
+    here.onto.get(key) ??
+    ontoOf(here.io, folder(here, repo), base).then((x) => x.tips);
+  here.onto.set(key, now);
+  return now;
+}
+
+/**
+ * A branch's review as it stands: the copy kept, read again once a repo's branch has moved past it, or the branch it merges into has,
+ * or another repo has it.
+ */
 async function current(here: Here, { name, entry }: Named) {
   const kept = here.from.reviewOf(entry.id);
   const r = await kept.value();
   const has = here.repos.filter((p) => here.at.get(p)!.tips.has(name));
-  return has.length === r.repos.length &&
-    r.repos.every((x) => here.at.get(x.path)?.tips.get(name) === x.head)
+  const same = await Promise.all(
+    r.repos.map(
+      async (x) =>
+        here.at.get(x.path)?.tips.get(name) === x.head &&
+        String(await ontoNow(here, x.path, name)) === String(x.onto)
+    )
+  );
+  return has.length === r.repos.length && same.every(Boolean)
     ? r
     : kept.again();
 }

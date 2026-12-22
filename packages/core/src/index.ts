@@ -138,7 +138,7 @@ export {
   submodules,
   worktrees,
 } from "./review/repo";
-export { idOf, targetOf } from "./review/target";
+export { idOf, ontoOf, targetOf } from "./review/target";
 export type {
   Attach,
   Catalog,

@@ -171,6 +171,36 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     ]);
   });
 
+  test("read again when what it's compared with moves, its own head as it was: the branch under it merged, or its PR's base changed", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const ws = workspace();
+      const all = prs(ws);
+      const stacked = all[`${ws}/app`]!.find(
+        (p) => (p as { number: number }).number === 8
+      ) as { baseRefName: string };
+      // Its PR against main at first, so all of the branch under it is in it
+      stacked.baseRefName = "main";
+      const { json } = await start(ws, { gh: from(all) });
+      const added = async (path = "/api/tasks?again=1") =>
+        by(await json(path), "wt/stack").parts[0]!.added;
+      expect(await added("/api/tasks")).toBe(3);
+      // Pointed at that branch on GitHub, read there once a minute
+      stacked.baseRefName = "wt/send";
+      vi.advanceTimersByTime(61_000);
+      expect(await added()).toBe(1);
+      stacked.baseRefName = "main";
+      vi.advanceTimersByTime(61_000);
+      expect(await added()).toBe(3);
+      // The branch under it merged into main, and fetched
+      git(`${ws}/app`, "merge", "-q", "--no-ff", "-m", "merged", "wt/send");
+      git(`${ws}/app`, "update-ref", "refs/remotes/origin/main", "main");
+      expect(await added()).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test("a part with work and no PR says so, where GitHub has the repo's others", async () => {
     const ws = workspace();
     const all = prs(ws);

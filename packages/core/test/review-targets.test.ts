@@ -164,6 +164,8 @@ describe("targets: a branch, a worktree, a commit", () => {
         path: "",
         base: git(dir, "rev-parse", "main~").trim(),
         head: git(dir, "rev-parse", "wt/send").trim(),
+        // Where main stands now, so a review made before it moved is known for one
+        onto: [git(dir, "rev-parse", "main").trim()],
       },
     ]);
     expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
@@ -565,8 +567,10 @@ describe("targets: a branch, a worktree, a commit", () => {
     await expect(wt("wt/theirs")).rejects.toThrow("no branch wt/theirs");
     git(dir, "fetch", "-q", "origin");
     const r = await wt("wt/theirs");
+    const main = git(dir, "rev-parse", "main").trim();
+    // main here, and origin's
     expect(r.repos).toEqual([
-      { path: "", base: git(dir, "rev-parse", "main").trim(), head: tip },
+      { path: "", base: main, head: tip, onto: [main, main] },
     ]);
     expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
     expect(git(dir, "branch", "--format=%(refname:short)").trim()).toBe("main");

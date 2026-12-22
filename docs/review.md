@@ -16,6 +16,7 @@ Legend: ① must read
 ├── 2. The base → packages/core/src/review/repo.ts#baseOf
 │   ├── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
 │   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review/target.ts#prBase
+│         the review names the commits it was compared with, where that branch or main stood, so one made before they moved is known for one (packages/core/src/review/target.ts#ontoOf, packages/core/src/review/target.ts#Part, packages/core/src/review.ts#review, packages/core/src/review/types.ts#Repo)
 │         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts
 ├── 4. The tree docs → packages/core/src/review/load.ts#load

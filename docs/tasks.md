@@ -14,6 +14,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   ├── Every PR of it merged, and no work left without one, in any repo that has it → listed apart, to clean up → apps/local/modules/tasks/tasks.ts#readTask
 │   └── No one's turn, as the inbox has it, in each repo that has it: no open PR, nothing uncommitted → no task → apps/local/modules/tasks/tasks.ts#readTask, apps/local/app/shared/inbox.ts#benched
 ├── 2. ① What is read of it, each branch's review as its tips stand now → apps/local/modules/tasks/tasks.ts#current
+│     read again too once the branch it merges into moves, as the one under a stacked task does when it's merged, or its PR's base changes (apps/local/modules/tasks/tasks.ts#ontoNow, apps/local/modules/tasks/tasks.ts#Here, apps/local/modules/tasks/tasks.ts#From, apps/local/modules/prs/prs.ts#baseIn, apps/local/modules/repos/repo.ts#repoAt)
 │     the project and the PRs as they are, never an old copy first; the PRs a minute on (apps/local/modules/repos/keep.ts#keep, apps/local/modules/repos/keep.ts#Kept)
 │     each repo of the workspace, by its path (packages/core/src/review/repo.ts#submodules); one that can't be read is listed still, saying why (apps/local/modules/tasks/tasks.ts#unread)
 │   ├── Its part in each repo → the lines it changes there, its PR, at the head the review read there, with what its description answers, its worktree → apps/local/modules/tasks/tasks.ts#partsOf

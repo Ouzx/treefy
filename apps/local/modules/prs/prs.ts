@@ -561,6 +561,14 @@ function openIn(dir: string, run: Gh, wait: number) {
   return o.bases;
 }
 
+/** The branch the open PR from `name` merges into in the repo at `dir`, if gh knows of one. */
+export const baseIn = async (
+  dir: string,
+  name: string,
+  run: Gh = gh,
+  wait = 3000
+) => (await openIn(dir, run, wait)).get(name);
+
 /**
  * The branch the open PR from `name` merges into, in each repo of the workspace at `top` that has that branch: by '' for the top,
  * else the submodule's path, as a review names its repos. A repo with no such PR, or no gh, has none.
@@ -596,7 +604,7 @@ export async function basesOf(
           ])
           .catch(() => "")
       ).trim();
-      return [path, has && (await openIn(dir, run, wait)).get(name)] as const;
+      return [path, has && (await baseIn(dir, name, run, wait))] as const;
     })
   );
   return Object.fromEntries(
