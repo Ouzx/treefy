@@ -2052,7 +2052,9 @@ test.describe("the changed files' panel at its own width (ADR-135)", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   for (const view of ["diff", "review"]) {
-    test(`${view}: every file's name reads, however deep`, async ({ page }) => {
+    test(`${view}: every file's name reads, however deep, and the review session's button is over none of its rows`, async ({
+      page,
+    }) => {
       await open(
         page,
         `#${view}?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`
@@ -2081,6 +2083,15 @@ test.describe("the changed files' panel at its own width (ADR-135)", () => {
       });
       expect(seen.length).toBeGreaterThan(20);
       expect(seen.filter((x) => !(x.reads && x.check))).toEqual([]);
+      const over = await page.evaluate(() => {
+        const pane = document.querySelector(".filespane")!;
+        const z = Number(document.documentElement.style.zoom || 1);
+        const foot = pane.getBoundingClientRect().top + pane.clientHeight * z;
+        return (
+          foot - document.querySelector(".dockfab")!.getBoundingClientRect().top
+        );
+      });
+      expect(over).toBeLessThanOrEqual(0);
     });
   }
 });

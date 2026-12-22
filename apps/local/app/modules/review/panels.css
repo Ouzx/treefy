@@ -132,6 +132,8 @@
 }
 .filespane {
   border-left: 1px solid var(--border);
+  /* The review session's round button floats over the panel's foot: its rows end above it (ADR-135) */
+  border-bottom: 84px solid var(--bg-2);
   background: var(--bg-2);
 }
 /* A file's name reads however deep it is (ADR-135): the folders' steps share 48 px at most, and a row keeps its state and its check,
