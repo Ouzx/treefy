@@ -245,7 +245,7 @@ export async function askLeft(ts: readonly Task[]) {
   const asks = ts.filter(canAsk).map((t) => {
     const { entry } = t.branches[0]!;
     const id = `${askId(entry)}${Date.now().toString(36)}`;
-    return { id, entry, text: askReady(t) };
+    return { id, entry, text: askReady(t), title: t.title };
   });
   if (!asks.length || asking.value) {
     return;
@@ -259,7 +259,7 @@ export async function askLeft(ts: readonly Task[]) {
   };
   step(
     asks.length === 1
-      ? `asked: ${ts[0]!.title}`
+      ? `asked: ${asks[0]!.title}`
       : `asked ${asks.length} agents`,
     async () => {
       for (const { id } of asks) {

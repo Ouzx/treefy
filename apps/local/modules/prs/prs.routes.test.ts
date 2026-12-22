@@ -835,6 +835,17 @@ describe("where work stands", () => {
       [["app", 7, "branch:wt/send", "Send"]]
     );
     expect(lists).toBe(before);
+    // Older than a minute, still the copy the tasks and a sync keep: the bell's own polling asks GitHub for none of them
+    const now = Date.now;
+    Date.now = () => now() + 61_000;
+    try {
+      const old = await get("/api/prs?inside=1");
+      const tag = encodeURIComponent(old.headers.get("x-treefy-tag")!);
+      expect((await get(`/api/prs?inside=1&after=${tag}`)).status).toBe(204);
+      expect(lists).toBe(before);
+    } finally {
+      Date.now = now;
+    }
     // The repo's own are apart, as they were
     const own = await json("/api/prs");
     expect(own.prs.map((p: Pr) => [p.repo, p.number])).toEqual([

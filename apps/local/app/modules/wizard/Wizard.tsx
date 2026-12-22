@@ -70,6 +70,7 @@ import {
   tours,
   writeNote,
 } from "../../store";
+import type { Route } from "../../store";
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
 import {
@@ -401,7 +402,11 @@ function Walk({
     );
   }, [i]);
   /** Goes to a place of the trees: the step that reads it, at its change there. */
-  const goTo = (at: Place, keys: readonly string[]) => {
+  const goTo = (
+    at: Place,
+    keys: readonly string[],
+    go: (r: Partial<Route>) => unknown = patch
+  ) => {
     const found = stepAt(steps, (x) => u.change.get(x.key), at, keys);
     if (!found) {
       return toast("No step of the walk reads it", "edge");
@@ -414,7 +419,7 @@ function Walk({
       setPick(found.pick);
     } else {
       land.current = found;
-      to(found.step);
+      go({ step: found.step });
     }
   };
   useLayoutEffect(() => {
@@ -422,7 +427,9 @@ function Walk({
     if (node !== undefined || file) {
       goTo(
         { doc, node, file },
-        (file ? u.files.get(file) : u.node.get(`${doc}#${node}`)) ?? []
+        (file ? u.files.get(file) : u.node.get(`${doc}#${node}`)) ?? [],
+        // The step in the link's place, no step of its own to go back to
+        (r) => fill({ ...r, doc: undefined, node: undefined, file: undefined })
       );
     }
   }, []);

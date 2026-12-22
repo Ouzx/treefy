@@ -3236,6 +3236,12 @@ test.describe("the queue (ADR-133)", () => {
     );
     const lit = page.locator(".wside .ftree:has(.grp.sel)");
     await expect(lit).toHaveAttribute("data-at", /quay-web\/docs\/index\.md/);
+    // One step back is the queue again
+    await page.goBack();
+    await expect(page.locator(".qu-card .ttree")).toBeVisible();
+    await page.goForward();
+    await expect(step).toContainText("The bells in quay-web");
+    await page.waitForTimeout(300);
     // The keys go on in the reading order: what needs you first, so the other repo's bells come after
     await page.keyboard.press("s");
     await expect(step).toContainText("The bells in quay-api");

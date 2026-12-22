@@ -70,14 +70,15 @@ export const repoAt = (
     inside.set(at, graph);
     return graph;
   };
-  // The PRs of all of those, each with the repo it's in: from the reads the tasks share, so GitHub is asked no more often for them
+  // The PRs of all of those, each with the repo it's in: the copies the tasks and a sync keep, however old, so a page that asks for
+  // them every few seconds asks GitHub for none
   const prsInside = keep(
     async () =>
       (
         await each(await submodules(io, top), 4, async ([, prefix]) => {
           const at = prefix.slice(0, -1);
           const g = await prsIn(at)
-            .now()
+            .value()
             .catch(() => undefined);
           return (g?.prs ?? [])
             .filter((p) => p.number)
