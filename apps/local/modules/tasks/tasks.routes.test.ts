@@ -156,6 +156,21 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     git(dir, "commit", "-qm", `${name}, squashed`);
   };
 
+  test("a part's PR is at the head its review read, though the PRs are a minute's: a verdict goes to what the card showed", async () => {
+    const ws = workspace();
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    await json("/api/tasks");
+    git(`${ws}/app`, "checkout", "-q", "wt/send");
+    const head = commit(`${ws}/app`, { "src/late.ts": FORM }, "one more");
+    git(`${ws}/app`, "checkout", "-q", "main");
+    const send = by(await json("/api/tasks?again=1"), "wt/send");
+    expect(send.branches[0]!.rev).toContain(head.slice(0, 7));
+    expect(send.parts.map((p) => p.pr?.tip)).toEqual([
+      head,
+      git(`${ws}/web`, "rev-parse", "wt/send").trim(),
+    ]);
+  });
+
   test("a task merged in one repo stays one while its work in another has no PR; merged in both, it's to clean up", async () => {
     const ws = workspace();
     squash(`${ws}/app`, "wt/done");

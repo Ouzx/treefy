@@ -187,7 +187,7 @@ async function current(here: Here, { name, entry }: Named) {
     : kept.again();
 }
 
-/** A branch's part in each repo it changes or has a PR in. */
+/** A branch's part in each repo it changes or has a PR in; the PR at the head its review read there, what a verdict on it is for. */
 const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
   here.repos.flatMap((repo): TaskPart[] => {
     const lines = (r?.files ?? [])
@@ -201,6 +201,7 @@ const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
     }
     const { files: _, mentions: _m, lead: _l, ...pr } = own ?? {};
     const { conflicts: _c, ...brief } = pr as Pr;
+    const head = r?.repos.find((x) => x.path === repo)?.head;
     return [
       {
         repo,
@@ -209,7 +210,7 @@ const partsOf = (here: Here, { name, entry }: Named, r?: Review) =>
         entry: entry.id,
         added,
         removed,
-        ...(own && { pr: brief }),
+        ...(own && { pr: { ...brief, ...(head && { tip: head }) } }),
         ...(own?.worktree && { worktree: own.worktree }),
       },
     ];
