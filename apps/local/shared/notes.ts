@@ -322,15 +322,17 @@ export function saveNote(store: string, note: Note) {
   return saved;
 }
 
-/** Removes a note from whichever session holds it: false when none does. */
+/** Removes a note from every session that holds it: false when none does. */
 export function deleteNote(store: string, id: string) {
-  return ids(store).some(
-    (s) =>
-      change(store, s, (all) =>
-        all.some((n) => n.id === id)
-          ? all.filter((n) => n.id !== id)
-          : undefined
-      ) !== undefined
+  return (
+    ids(store).filter(
+      (s) =>
+        change(store, s, (all) =>
+          all.some((n) => n.id === id)
+            ? all.filter((n) => n.id !== id)
+            : undefined
+        ) !== undefined
+    ).length > 0
   );
 }
 

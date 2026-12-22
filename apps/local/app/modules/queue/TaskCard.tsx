@@ -27,11 +27,14 @@ import {
   dropNote,
   fill,
   fromHere,
+  name,
   newSessionId,
   putNote,
   reviewed,
   sessionId,
+  sessionList,
   sessionOpen,
+  src,
   step,
   toast,
 } from "../../store";
@@ -119,28 +122,46 @@ function tell(id: string, entry: string, text: string) {
   });
 }
 
+const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
 /** The last answer's word to the agent, on its way or there. */
 let told: Promise<void> = Promise.resolve();
 /**
- * Answers a question of the card otherwise than its agent would go on with: kept with your review, and a must-fix for the agent, as
- * its work stands on the other answer. No words take it back: the agent goes on as it said. A step undo takes back.
+ * Answers a question of the card otherwise than its agent would go on with: a must-fix for the agent, as its work stands on the other
+ * answer, in place of the one before it in any session; kept with your review once it's there, so the card says what the agent has.
+ * No words take it back: the agent goes on as it said, told so if it did yours already. A step undo takes back. False when the agent
+ * wasn't told.
  */
 export async function answerWith(t: Task, question: string, text: string) {
   const { entry } = t.branches[0]!;
   const was = reviewed.value[entry]?.answers[question] ?? "";
   const words = text.trim();
   if (words === was) {
-    return;
+    return true;
   }
   const id = noteOf(entry, question);
-  const send = (now: string): Promise<unknown> =>
-    now
-      ? tell(id, entry, `You asked: ${question}\nMy answer: ${now}`)
-      : dropNote(id);
+  const own = t.card?.needs.find((n) => n.question === question)?.default;
+  const send = async (now: string) => {
+    const at = name.value;
+    const before = await Promise.all(
+      sessionList.value.map((s) => src.value.notes(at, s.id))
+    );
+    const did = before.flat().some((n) => n.id === id && n.resolved);
+    await dropNote(id);
+    let has = "";
+    try {
+      const answer = now || (did && `as you said after all: ${own}`);
+      if (answer) {
+        await tell(id, entry, `You asked: ${question}\nMy answer: ${answer}`);
+        has = now;
+      }
+    } finally {
+      changeReview({ answers: { [question]: has } }, entry);
+    }
+  };
   const say = (now: string) => {
-    changeReview({ answers: { [question]: now } }, entry);
     // One after another: an answer taken back at once waits for its note to be kept before it takes it away
-    told = told.catch(() => {}).then(async () => void (await send(now)));
+    told = told.catch(() => {}).then(() => send(now));
     return told;
   };
   step(
@@ -148,11 +169,13 @@ export async function answerWith(t: Task, question: string, text: string) {
     () => say(was),
     () => say(words)
   );
-  await say(words).catch((e: unknown) =>
-    toast(
-      `Your agent wasn't told: ${e instanceof Error ? e.message : String(e)}`
-    )
-  );
+  try {
+    await say(words);
+    return true;
+  } catch (e) {
+    toast(`Your agent wasn't told: ${why(e)}`);
+    return false;
+  }
 }
 
 /** A question of the card: what its agent goes on with if you say nothing, picked already; your own answer in its place, once you give one. */
@@ -167,9 +190,11 @@ function Question({
 }) {
   const yours = reviewed.value[t.branches[0]!.entry]?.answers[question];
   const [open, setOpen] = useState(false);
-  const send = (text: string) => {
-    setOpen(false);
-    void answerWith(t, question, text);
+  // Its words stay in the field till the agent has them
+  const send = async (text: string) => {
+    if (await answerWith(t, question, text)) {
+      setOpen(false);
+    }
   };
   return (
     <li class="tc-ask">
@@ -197,7 +222,7 @@ function Question({
           class="tc-field"
           onSubmit={(e) => {
             e.preventDefault();
-            send(new FormData(e.currentTarget).get("answer") as string);
+            void send(new FormData(e.currentTarget).get("answer") as string);
           }}
         >
           <input
