@@ -20,12 +20,12 @@ import {
   asksOf,
   farWords,
   held,
-  holdsOf,
   LANE,
   nextOf,
   promptFor,
   queueOf,
   saidOf,
+  waitsFor,
 } from "../../shared/queue";
 import { flash, reveal } from "../../shared/scroll";
 import { far, readTasks, useTasks } from "../../shared/tasks";
@@ -426,14 +426,7 @@ export function Queue() {
           n={drawn.approved.length}
           about="in the order to merge them"
         >
-          {rows(
-            drawn.approved,
-            (t) =>
-              [
-                ...holds(t, tasks),
-                ...t.left.flatMap((l) => (l.card ? [] : l.text)),
-              ].join(" · ") || "ready to merge"
-          )}
+          {rows(drawn.approved, (t) => waitsFor(t, tasks))}
         </Fold>
         <Fold
           title="No PR yet"
@@ -565,18 +558,4 @@ function CopyPrompt({ of }: { of: readonly Task[] }) {
       {done ? "Copied" : "Copy the prompt"}
     </button>
   );
-}
-
-/** What holds a task's merge, a few words each; what it collides with only in code. */
-function holds(t: Task, all: readonly Task[]) {
-  const { after, code } = holdsOf(t, all);
-  const met = [...new Set(code.flatMap((c) => c.tasks))];
-  return [
-    ...after.map((x) => `after ${x.title}`),
-    ...(met.length
-      ? [
-          `collides with ${met.length === 1 ? met[0]!.title : `${met.length} tasks`}`,
-        ]
-      : []),
-  ];
 }

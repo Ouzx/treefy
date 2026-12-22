@@ -2774,6 +2774,21 @@ test.describe("the queue (ADR-133)", () => {
     await expect(page.locator(".tc-answer.yours")).toHaveCount(0);
   });
 
+  test("C copies one prompt for what isn't ready: its branch, where it is, what's left and what to run", async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openQuay(page, "#queue");
+    await page.locator(".qu-row").first().waitFor();
+    await page.keyboard.press("c");
+    await expect(page.locator(".toast")).toContainText("Copied, for 1 task");
+    const prompt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(prompt).toContain("treefy next <branch>");
+    expect(prompt).toContain("Branch wt/bell-names: quay-web");
+    expect(prompt).toContain("- No tour");
+  });
+
   test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({
     page,
   }) => {

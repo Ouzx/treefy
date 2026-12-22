@@ -416,8 +416,8 @@ async function colliding(
 /**
  * The work here as tasks (ADR-133): each branch name with changes in the workspace's repos, or several linked by hand, is one, with
  * its parts and their PRs, its card, what it costs to review, what's left for its agent, what merges before it and what it collides
- * with, in the order they're best merged; one with no open PR last, clashing with none and holding none. A branch no longer anyone's turn, as the inbox has it, is none, unless a PR of it is open;
- * one whose PRs all merged is listed apart, to clean up.
+ * with, in the order they're best merged; one with no open PR last, clashing with none and holding none. A branch no longer
+ * anyone's turn, as the inbox has it, is none, unless a PR of it is open; one whose PRs all merged is listed apart, to clean up.
  */
 export async function tasksOf(
   io: Io,

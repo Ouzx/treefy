@@ -12,6 +12,7 @@ import {
   queueOf,
   standOf,
   toAsk,
+  waitsFor,
 } from "./queue";
 
 const task = (id: string, more: Partial<Task> = {}): Task => ({
@@ -196,6 +197,35 @@ test("what holds its merge: the tasks before it, and what it collides over, each
     docs: [{ files: ["docs/log.md"], number: false, tasks: [c, d, e] }],
   });
   expect(holdsOf(a!, all)).toEqual({ after: [], code: [], docs: [] });
+});
+
+test("what an approved task waits for, in words: no PR yet, what merges first, what it collides with in code, what's left but its card", () => {
+  const clash = (id: string, ...files: string[]) => ({
+    with: id,
+    files,
+    numbers: [],
+  });
+  const all = [task("a"), task("b"), task("c")];
+  const words = (more: Partial<Task>) => waitsFor(task("x", more), all);
+  expect(words({})).toBe("ready to merge");
+  expect(words({ early: true })).toBe("no PR yet");
+  expect(words({ clashes: [clash("a", "docs/log.md")] })).toBe(
+    "ready to merge"
+  );
+  expect(words({ after: ["a"], clashes: [clash("b", "x.ts")] })).toBe(
+    "after The a task · collides with The b task"
+  );
+  expect(words({ clashes: [clash("b", "x.ts"), clash("c", "y.ts")] })).toBe(
+    "collides with 2 tasks"
+  );
+  expect(
+    words({
+      left: [
+        { text: "app #7: its checks fail" },
+        { text: "No task card", card: true },
+      ],
+    })
+  ).toBe("app #7: its checks fail");
 });
 
 test("how far the first read is, in words", () => {

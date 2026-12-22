@@ -163,6 +163,24 @@ export function holdsOf(t: Task, all: readonly Task[]) {
   };
 }
 
+/** What an approved task still waits for, a few words each: what it collides with only in code, and all that's left but its card. */
+export function waitsFor(t: Task, all: readonly Task[]) {
+  const { after, code } = holdsOf(t, all);
+  const met = [...new Set(code.flatMap((c) => c.tasks))];
+  return (
+    [
+      ...(t.early ? ["no PR yet"] : []),
+      ...after.map((x) => `after ${x.title}`),
+      ...(met.length
+        ? [
+            `collides with ${met.length === 1 ? met[0]!.title : `${met.length} tasks`}`,
+          ]
+        : []),
+      ...t.left.flatMap((l) => (l.card ? [] : l.text)),
+    ].join(" · ") || "ready to merge"
+  );
+}
+
 /** How far the first read of the tasks is, in words. */
 export function farWords({ step, done = 0, of = 0 }: Far) {
   switch (step) {
