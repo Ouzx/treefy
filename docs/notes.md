@@ -2,7 +2,7 @@
 
 ```tree
 Legend: ① must read
-Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review, review message and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review, review message, task card and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. ① The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first, its name, and when treefy notes last read it → apps/local/shared/notes.ts#notes, apps/local/shared/notes.ts#sessionFile
@@ -11,6 +11,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
 │   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
+│   ├── cards/<entry> ....... one task card each, kept as a tour is → apps/local/shared/notes.ts#card
+│   ├── proofs/<entry> ...... the commands treefy ran for a change, the last run of each in each repo, fifty at most → apps/local/shared/notes.ts#saveProof
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
@@ -18,7 +20,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, task cards, runs and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
 │   │     never marks, notes, the active session, linked repos or PR links ← see [[design/v3-managed]]
@@ -51,6 +53,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/shared/notes.ts#sessionList)
 │   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
+│   │     --mine: the open notes on every change whose task card this Claude session wrote, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)
 │   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/shared/notes.ts#resolveNote
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)
@@ -90,7 +93,17 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── treefy message → printed back, to edit and write again; treefy mcp's message tool the same → apps/cli/verbs/mcp.ts
 │   └── The app reads it → GET /api/message, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         Review's PR view shows it in place of the PR's description, said so; Diff shows the PR's (ADR-130) ← see [[docs/web]]
-└── 6. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
+├── 6. Task cards: the first thing the reviewer reads, the same questions in the same places → treefy card --write <card.md>, or - on stdin → apps/cli/verbs/card.ts#cardOf
+│   ├── What it does, Does it work, Needs you, Merge order, and Reviews on a deep change → packages/core/src/card.ts#cardFor
+│   ├── One left out or empty → every problem listed with the format, nothing saved
+│   ├── Saved under its entry, with the Claude session that wrote it → apps/local/shared/notes.ts#saveCard
+│   ├── treefy card → printed back, to edit and write again; none, the format; treefy mcp's card tool the same → packages/core/src/card.ts#cardText
+│   └── A proven line → the command it ends with, in backticks, and the run behind it → packages/core/src/card.ts#provenBy
+│       ├── treefy proof -- <command> → run here, its output and exit code passed through, then kept with the tree of the files it ran on → apps/cli/verbs/proof.ts#proofOf
+│       │     the files as they are, uncommitted ones too, so a run before the commit is still of the commit's code (apps/local/shared/ready.ts#treeHere)
+│       ├── On this code → the tree of one of the change's repos at its head, or one that differs in Markdown alone; for a worktree, its files as they are → apps/local/shared/ready.ts#runsOf
+│       └── Ran, ran on older code, failed, only said by the agent, or openly not proven → packages/core/src/card.ts#ProofState
+└── 7. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs/doubt.ts#dropOf
@@ -140,6 +153,43 @@ Meant like Claude Code's `/btw`: a question on the side. The agent answers it br
 ## Where it was written
 
 A note's places say what it is about, for the agent; where it was written says where you were, for you. Each place keeps it as it is added to the composer (a key, a menu, words picked), and the note as it is saved: the view, the change open and its mode, the doc and node picked, the file and hunk, the side and lines in Files, the Wizard's step, the PR, or, during one of the app's tours, the tour and its step; and the part in a few words, which the note shows. Pressing a place goes back there: the same route, kept as it was, never worked out again from what the place points at, so a note written in the middle of a review takes you back into that review, not to a file in Files you weren't reading. There, on Review's flows or in the Wizard, it goes on to the place itself: its lines brought a third down the pane by the list that draws them, however far off, and lit a moment; with no lines, the words it quotes, else its card; its change picked under its node first when that view doesn't list it, and a node picked and lit. A note from before kept none: it goes where it points, on its own change, so its lines open on that change's head side, where the file is, never on the working tree, which may not have it.
+
+## Task cards: the first thing the reviewer reads, the same questions in the same places
+
+````markdown
+# <the task in a few words>
+
+## What it does
+
+<a line or two, 300 characters at most>
+
+## Does it work
+
+- proven: <what you saw work>: `<the command treefy proof ran, last on the line>`
+- not proven: <what you could not try, and why>
+
+## Needs you
+
+- <a real question> → <what you do if they say nothing>
+
+## Merge order
+
+- after <branch>: <why>
+
+## Reviews
+
+- <which review>: <n> found, <n> fixed
+````
+
+With nothing to ask, Needs you says "Nothing."; with nothing to wait for, Merge order says "Any order.". Neither may be left out, so silence is never read as an answer. Reviews is asked of a deep change alone: must-read code in it, or over 400 lines of code to read that aren't one rule over many files (packages/core/src/card.ts#deep). A review that found more than was fixed says why after a second colon.
+
+The Claude session is the one Claude Code names in its shell (`CLAUDE_CODE_SESSION_ID`), so a note can be brought back to the agent that wrote the change: `claude --resume <id>`, or `treefy notes --mine` in it.
+
+## A proven line
+
+A line is as good as the run behind it, and a run is of the code it ran on, not of a moment. treefy keeps the tree of the repo's files as they were, written through a copy of git's index so the index itself stays as it was. The run holds while a repo of the change has that same tree at its head, or one that differs from it only in `.md` files: writing the docs after the tests doesn't ask for the tests again. Any other commit makes it old.
+
+The commands of a line are the backticks it ends with, and any treefy ran: "`send` skips an empty batch: `pnpm test send`" names one command. With several, the line is as good as the worst of them. One word with spaces is run as a shell's line; several are a program and its arguments, as `treefy proof -- pnpm test` gives them.
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 

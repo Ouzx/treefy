@@ -54,6 +54,7 @@ describe("treefy notes and treefy tour", () => {
       ["link", { repo: wt }],
       ["message", { repo: wt, markdown: "Read **the guard** first.\n" }],
       ["message", { repo: wt }],
+      ["card", { repo: wt, markdown: "# Half a card\n" }],
     ];
     const lines = [
       {
@@ -105,6 +106,7 @@ describe("treefy notes and treefy tour", () => {
       "doubt",
       "prereview",
       "message",
+      "card",
       "link",
       "doc",
       "section",
@@ -156,6 +158,12 @@ describe("treefy notes and treefy tour", () => {
     expect(text(14)).toBe(`lib → ${ws}/lib\n`);
     expect(text(15)).toBe("Saved the review message for branch:wt/send.");
     expect(text(16)).toBe("Read **the guard** first.\n");
+    expect([failed(17), text(17)]).toEqual([
+      true,
+      expect.stringMatching(
+        /^the card is not complete:\n- no "## What it does"\n/
+      ),
+    ]);
     expect(out.at(-1).error.code).toBe(-32_601);
   });
 

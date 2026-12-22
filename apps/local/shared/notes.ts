@@ -24,9 +24,11 @@ import {
 import type {
   Doubt,
   Io,
+  Proof,
   ReviewMessage,
   ReviewNote as Note,
   Session,
+  TaskCard,
   Tour,
 } from "@treefy/core";
 
@@ -474,6 +476,36 @@ export const message = (
 
 export const saveMessage = (store: string, m: ReviewMessage) =>
   put(tourFile(store, m.entry, "messages"), m);
+
+/** The task card an agent wrote for an entry, if any: kept as a tour is, a file each (ADR-132). */
+export const card = (store: string, entry: string): TaskCard | undefined =>
+  got(tourFile(store, entry, "cards"));
+
+export const saveCard = (store: string, c: TaskCard) =>
+  put(tourFile(store, c.entry, "cards"), c);
+
+/** Each task card kept. */
+export const cards = (store: string): TaskCard[] => {
+  const dir = join(store, "cards");
+  return existsSync(dir)
+    ? readdirSync(dir).flatMap((f) =>
+        f.endsWith(".json") ? [got(join(dir, f)) as TaskCard] : []
+      )
+    : [];
+};
+
+/** The commands treefy ran for an entry, oldest first. */
+export const proofs = (store: string, entry: string): Proof[] =>
+  got(tourFile(store, entry, "proofs")) ?? [];
+
+/** Keeps a run: the last of each command in each repo, fifty at most. */
+export const saveProof = (store: string, entry: string, p: Proof) =>
+  edit<Proof[]>(tourFile(store, entry, "proofs"), (all = []) =>
+    [
+      ...all.filter((x) => x.command !== p.command || x.repo !== p.repo),
+      p,
+    ].slice(-50)
+  );
 
 // Doubts: where agents were unsure as they worked, one file for the home, the newest 500 kept
 const doubtFile = (store: string) => join(store, "doubts.json");

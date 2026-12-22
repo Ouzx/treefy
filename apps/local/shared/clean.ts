@@ -48,8 +48,8 @@ const maybe = <T>(read: () => T) => {
 };
 
 /**
- * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour or a
- * pre-review whose entry is gone; a doubt no change holds; a session with no note that isn't the active one; a review's copy whose
+ * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
+ * pre-review, a message, a card or runs whose entry is gone; a doubt no change holds; a session with no note that isn't the active one; a review's copy whose
  * entry is gone. What's gone is the core's (`gone`, `unheld`).
  */
 export async function stale(
@@ -65,6 +65,8 @@ export async function stale(
     ["tours", "the tour of"],
     ["prereviews", "the pre-review of"],
     ["messages", "the review message of"],
+    ["cards", "the task card of"],
+    ["proofs", "the runs of"],
   ] as const) {
     for (const name of names(join(store, folder))) {
       const entry =

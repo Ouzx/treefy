@@ -180,7 +180,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 ├── The owner's seventeenth review round, 2026-12-21
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
 └── The owner's eighteenth review round, 2026-12-22
-    └── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless
+    ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless
+    └── ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on → packages/core/src/card.ts#cardFor, apps/cli/verbs/proof.ts#proofOf
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1031,3 +1032,13 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, `treefy ready`:** what's left, as before, then a line that counts what needs no node by kind and lists each file its agent excused with the reason, passing or not, so an agent that excuses too much says so in its own output.
 - **Decision, the Wizard:** an agent's tour is the walk. What it left out keeps a step only when something in it wants a look (✗, ?, a doubt, a must-read change). With no tour, those come first, then one step a flow. Code that misses its node is one step, and one last step folds the rest by why it can be folded, each group with its check (apps/local/app/modules/wizard/walk.ts#walkOf). Checking the last step still marks every change in it, so the Wizard done is still the change reviewed.
 - **Consequences:** a repo that relied on a flag for a new stylesheet no longer gets one. The commit-msg hook uses the same rules, so a commit of imports alone needs no answer. An answer an agent wrote for a flag that a rule now drops is ignored. `isTest` and the generated-file rules moved from the app to the core, one copy for both.
+
+## ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on
+
+- **Context:** of each task the owner asks three things: is it valid, does it work, and what do you need from me. The answers were in PR descriptions of over a thousand words, the proof under a different heading each time, one description a repo, and most of the proof was a sentence saying the tests passed.
+- **Decision, the card:** four headings, always the same and in one order: What it does, Does it work, Needs you, Merge order; a deep change adds Reviews, the two fresh ones the owner runs. An agent writes it as Markdown with `treefy card --write` (packages/core/src/card.ts#cardFor). A card that leaves one out, or says nothing under it, is refused with every problem and the format, so an agent needs no other page to get it right. "Nothing." and "Any order." are said, never implied.
+- **Decision, a question has a default:** each line under Needs you is a question and what the agent does if no one answers. A question with no default is an agent stopping work to ask; one with it can be taken with a key, or ignored.
+- **Decision, proof is a run:** `treefy proof -- <command>` runs the repo's own command and keeps its exit code, the end of its output and the tree of the files it ran on (apps/local/shared/ready.ts#treeHere). A line is proven while that tree is the change's, Markdown apart. No commit or push is asked for first, and committing the files that were just tested keeps the run. What an agent only says is shown as said. treefy doesn't judge whether a command proves the sentence beside it: the reviewer sees both.
+- **Decision, `treefy ready`:** asks for a card, one newer than the last commit, with a passing run behind each command it claims, and with something backed or openly not proven. It asks both reviews of a deep change alone. Its checks that need no GitHub moved to `apps/local/shared/ready.ts#checked`, which the app reads too.
+- **Decision, the card remembers its agent:** the Claude session that wrote it is kept with it, so `treefy notes --mine` gives that session the notes on all of its changes, and the app can say how to resume it.
+- **Consequences:** every open change without a card is not ready any more. Runs are as trustworthy as the machine they ran on: an agent could run `true`, and the card would show that it did. `treefy proof` is a shell verb only: a tool that runs any command for an MCP client would be a door no one asked for.

@@ -5,18 +5,17 @@ import {
   excused,
   idOf,
   integration,
-  placeText,
   plural,
   quiet,
   review,
   unanswered,
 } from "@treefy/core";
-import type { Bodies, NeedlessKind, Review, Tour } from "@treefy/core";
+import type { Bodies, NeedlessKind, Review } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
+import { checked } from "@treefy/local/shared/ready";
 
-import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
+import { changeAt, elsewhereOf, prsOf } from "../shared/repo";
 
 /** What each kind of code that needs no node is, counted. */
 const KIND: Record<NeedlessKind, string> = {
@@ -120,84 +119,8 @@ export async function readyOf(dir: string, word?: string) {
       ];
     })
   );
-  // The change's last commit, in ms; none for uncommitted changes
-  const last = Math.max(
-    0,
-    ...whole.repos
-      .filter((x) => x.head)
-      .map(
-        (x) =>
-          Number(
-            git("-C", join(root, x.path), "log", "-1", "--format=%ct", x.head)
-          ) * 1000
-      )
-  );
-  const old = (x: Tour) => Date.parse(x.written) < last;
-  // One tour and one pre-review cover the whole change: each of its repos needs a step there, as another repo's agent may write over
-  // its part. A place is in a submodule by its path; in the home's own repo, outside them all
-  const inRepo = (p: string, path: string) =>
-    path
-      ? p.startsWith(`${path}/`)
-      : !whole.repos.some((o) => o.path && p.startsWith(`${o.path}/`));
-  const missed = (x?: Tour) =>
-    x && !old(x) && whole.repos.some((o) => o.path)
-      ? whole.repos
-          .filter(
-            ({ path }) =>
-              !x.steps.some((s) =>
-                [s.at.doc, s.at.file].some(
-                  (p) => p !== undefined && inRepo(p, path)
-                )
-              )
-          )
-          .map((o) => o.path || basename(root))
-      : [];
-  const walk = tour(store, entry);
-  const pre = prereview(store, entry);
-  const [unwalked, unjudged] = [missed(walk), missed(pre)];
-  const wrong = pre && !old(pre) ? pre.steps.filter((s) => s.call === "✗") : [];
-  const notesOn = sessions(store)
-    .flatMap((s) => notes(store, s.id))
-    .filter((n) => n.entry === entry && !n.resolved);
-  const left = [
-    ...parts.flat(),
-    ...(walk
-      ? old(walk)
-        ? [
-            "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
-          ]
-        : []
-      : ["- No tour: write one with treefy tour --write <tour.md>"]),
-    ...(unwalked.length
-      ? [
-          `- The tour has no step in ${unwalked.join(", ")}: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again`,
-        ]
-      : []),
-    ...(pre
-      ? old(pre)
-        ? [
-            "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
-          ]
-        : []
-      : [
-          "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
-        ]),
-    ...(unjudged.length
-      ? [
-          `- The pre-review has no step in ${unjudged.join(", ")}: one covers the whole change, so have a fresh agent add its calls there`,
-        ]
-      : []),
-    ...list(
-      `${plural(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
-      wrong.map(
-        (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
-      )
-    ),
-    ...list(
-      `${plural(notesOn.length, "open note")} on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"`,
-      notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
-    ),
-  ];
+  const own = await checked(io, store, root, whole);
+  const left = [...parts.flat(), ...own.left];
   const bodies = Object.fromEntries(
     [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
   );

@@ -14,6 +14,22 @@ export {
   unanswered,
   WORD,
 } from "./body";
+export {
+  CARD,
+  cardFor,
+  cardText,
+  commandsIn,
+  deep,
+  type Lane,
+  laneOf,
+  type Proof,
+  type ProofState,
+  provenBy,
+  type Size,
+  sizeOf,
+  type TaskCard,
+  type Works,
+} from "./card";
 export { blocks, type Block } from "./fences";
 export { diff, merge, type Step } from "./diff";
 export {

@@ -1,11 +1,16 @@
+import { noteText } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
   active,
+  cards,
   home,
   listing,
   markRead,
+  notes,
   sessions,
 } from "@treefy/local/shared/notes";
+
+import { sessionHere } from "./card";
 
 /**
  * The open notes of the session the app shows, or the one named, or every one's, as Markdown; `how` says how to resolve one. The
@@ -28,4 +33,22 @@ export async function notesText(
     list.map((x) => x.id)
   );
   return text;
+}
+
+/** The open notes on every change whose task card this Claude session wrote, whichever review session they're in: what its reviewer answered while it was away. */
+export async function mineText(dir: string) {
+  const { store } = await home(io, dir);
+  const me = sessionHere();
+  const own = new Set(
+    cards(store).flatMap((c) => (me && c.session === me ? [c.entry] : []))
+  );
+  const all = sessions(store);
+  const open = all
+    .flatMap((s) => notes(store, s.id))
+    .filter((n) => !n.resolved && n.entry && own.has(n.entry));
+  if (!open.length) {
+    return "No open note on a change this session wrote the card of.\n";
+  }
+  markRead(store, [...new Set(open.map((n) => n.session))]);
+  return `${open.map(noteText).join("\n\n")}\n\nResolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"\n`;
 }

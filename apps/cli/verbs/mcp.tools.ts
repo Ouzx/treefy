@@ -140,6 +140,20 @@ export const TOOLS = [
     },
   },
   {
+    name: "card",
+    description:
+      'Saves the task card of a change, or, without markdown, gives back the one saved: the first thing the person reviewing reads, always the same four questions. Markdown: "# <title>", then "## What it does" (a line or two, 300 characters at most), "## Does it work" (each line "- proven: <what>: `<command>`", the command last on its line, one that treefy proof -- <command> ran and passed on this code, or "- not proven: <what, and why>"), "## Needs you" ("- <question> → <what you do if they say nothing>", or "Nothing.") and "## Merge order" ("- after <branch>: <why>", or "Any order."); on a deep change, "## Reviews" too ("- <who>: <n> found, <n> fixed"). An incomplete card is refused with every problem, and nothing is saved.',
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        target,
+        markdown: { type: "string", description: "The card, to save." },
+      },
+      required: ["repo"],
+    },
+  },
+  {
     name: "link",
     description:
       "The repos this project's tree docs link into, each by the name a link's path starts with: [[billing/docs/pay]] opens docs/pay.md in the repo linked as billing, and the review checks it there. Kept for this project, out of its repo. Given name and path, links the repo at that path under the name, or moves the name to it; given remove, a name, unlinks it; given neither, lists them. When a doc you write or read points into another repo, link that repo.",
@@ -216,7 +230,7 @@ export const TOOLS = [
   {
     name: "next",
     description:
-      "What to do now in the change where you work, one call: the open notes the person left in the treefy app's review session, the doubts on the change, and what treefy ready lists before it's ready to merge (open flags, the PR body's flows, the tour and pre-review, their ✗ calls), each with the command that settles it.",
+      "What to do now in the change where you work, one call: the open notes the person left in the treefy app's review session, the doubts on the change, and what treefy ready lists before it's ready to merge (open flags, the PR body's flows, the tour, pre-review and task card, the ✗ calls), each with the command that settles it.",
     inputSchema: {
       type: "object",
       properties: { repo, target },

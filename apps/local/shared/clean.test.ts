@@ -57,6 +57,10 @@ function fixture() {
     [`prereviews/${at(`worktree:${deleted}`)}`]: "{}",
     [`messages/${at("branch:wt/old")}`]: "{}",
     [`messages/${at("branch:wt/send")}`]: "{}",
+    [`cards/${at("branch:wt/old")}`]: "{}",
+    [`cards/${at("branch:wt/send")}`]: "{}",
+    [`proofs/${at("branch:wt/old")}`]: "[]",
+    [`proofs/${at("branch:wt/send")}`]: "[]",
     "tours/notes.txt": "not a tour",
     "tours/%E0%A4%A.json": "{}",
     "cache/v1/r1/review-a.json": review({ kind: "branch", name: "wt/old" }),
@@ -103,7 +107,7 @@ const files = (dir: string): string[] =>
     .sort();
 
 describe("stale: what no change here uses any more, and what's never touched", () => {
-  test("tours, pre-reviews and review copies of changes that are gone, doubts no change holds, sessions with no note but the active one", async () => {
+  test("tours, pre-reviews, messages, cards, runs and review copies of changes that are gone, doubts no change holds, sessions with no note but the active one", async () => {
     const { dir, store, deleted } = fixture();
     expect(await stale(store, dir)).toEqual([
       {
@@ -124,6 +128,16 @@ describe("stale: what no change here uses any more, and what's never touched", (
       {
         path: `messages/${at("branch:wt/old")}`,
         why: "the review message of branch:wt/old, a branch that's gone",
+        at: expect.any(Number),
+      },
+      {
+        path: `cards/${at("branch:wt/old")}`,
+        why: "the task card of branch:wt/old, a branch that's gone",
+        at: expect.any(Number),
+      },
+      {
+        path: `proofs/${at("branch:wt/old")}`,
+        why: "the runs of branch:wt/old, a branch that's gone",
         at: expect.any(Number),
       },
       {
@@ -183,6 +197,8 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
             `prereviews/${at("branch:wt/old")}`,
             `prereviews/${at(`worktree:${deleted}`)}`,
             `messages/${at("branch:wt/old")}`,
+            `cards/${at("branch:wt/old")}`,
+            `proofs/${at("branch:wt/old")}`,
             "sessions/empty.json",
             "cache/v1/r1/review-a.json",
           ].includes(f)

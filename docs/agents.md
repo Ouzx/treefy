@@ -10,11 +10,11 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
-│   ├── Notes and tours → treefy next as work starts, treefy notes and notes --resolve as the person reviews, treefy tour --write and treefy message --write once the PR is open ← see [[docs/notes]]
+│   ├── Notes and tours → treefy next as work starts, treefy notes and notes --resolve as the person reviews, treefy tour --write, treefy message --write and treefy card --write once the PR is open ← see [[docs/notes]]
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, card, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
 │   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)
@@ -23,6 +23,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   │     refused, nothing written: no tree, more than one, a diff tree given or one in the doc, a doc already there to add, a file that isn't a tree doc, words for a label no node has, a title that isn't one line
 │   │     and a path outside the repo by its real path, so a link the repo commits can't lead a write out of it; treefy init's too (apps/cli/shared/repo.ts#inRepo)
 │   │     then the review's stale, orphan and unreachable flags on that doc, each with its fix, read in the uncommitted change of the repo or worktree that holds it; none refuses: a flow can come before its code
+│   ├── card → the task card, checked against its format, what's missing listed with the whole of it (ADR-132) → apps/cli/verbs/card.ts#cardOf ← see [[docs/notes]]
 │   ├── next → what to do now in the change where it runs, one call, a line each with the command that settles it (ADR-115) → apps/cli/verbs/next.ts#nextOf
 │   │     the open notes of the session the app shows, the change's doubts, then what treefy ready lists, its notes on the change said once (apps/cli/verbs/next.ts#nextText)
 │   │     --json the same as data: the entry, and each step's kind, words, command and items (apps/cli/verbs/next.ts#Step, apps/cli/verbs/next.ts)
@@ -30,10 +31,11 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
-├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, message, card, proof, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
 │     a doc's tree or a section's words on stdin, doc edit's --title with them or alone; a doc's path from the folder it runs in, a label after the path's first #, none the root's words (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
+│     treefy proof -- <command>: run in that folder and kept for the change checked out there, its exit code the command's; a shell's alone, never an MCP tool, so no client runs commands through treefy (apps/cli/verbs/proof.ts#proofOf)
 │     treefy init: a repo with no tree doc gets its root tree under docs/, linking a first flow, Overview, whose node names the README; the store's folder, stamped with its format's version; what to do next (apps/cli/verbs/init.ts#initOf)
 │     a repo with tree docs is left alone, said with how many and the root; either way, whether the treefy plugin is on, as claude plugin list says, or that there's no claude
 │     treefy clean: what's stale in the store, a line each with why, deleted only with --yes; treefy remove: the store whole, after a y/N on a terminal or --yes, refused with neither (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]

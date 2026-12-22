@@ -6,7 +6,9 @@ import type { Tour, TourStep } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import {
+  card,
   prereview,
+  saveCard,
   saveNote,
   savePrereview,
   saveTour,
@@ -16,6 +18,74 @@ import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
 import { run, workspace, note, TOUR, PRE } from "../shared/workspace";
+
+/** A complete card, openly not proven. */
+const CARD = t(
+  "# Send only full batches",
+  "## What it does",
+  "An empty batch is no longer sent.",
+  "## Does it work",
+  "- not proven: The upload itself, there is no server here",
+  "## Needs you",
+  "Nothing.",
+  "## Merge order",
+  "Any order."
+);
+
+describe("treefy ready reads the card (ADR-132)", () => {
+  const left = (wt: string) => run(["ready"], wt)[1];
+  const save = (wt: string, works: string, more = "") =>
+    run(
+      ["card", "--write", "-"],
+      wt,
+      `${CARD.replace(/- not proven: .*/, works)}\n${more}`
+    );
+
+  test("a proven line names a command that passed on this code; what only the agent says, and what failed or ran on older code, is left to do", () => {
+    const { wt } = workspace();
+    save(wt, "- proven: I tried it by hand");
+    expect(left(wt)).toContain(
+      "- Nothing on the card is backed by a run: keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
+    );
+    save(wt, "- proven: It reads: `test -f src/job.ts`");
+    const ask =
+      '- 1 proven line on the card with no passing run on this code: run each command with treefy proof -- <command>, or say "not proven"\n  - It reads: `test -f src/job.ts`: ';
+    expect(left(wt)).toContain(`${ask}never run with treefy proof`);
+    run(["proof", "--", "test", "-f", "src/job.ts"], wt);
+    expect(left(wt)).not.toContain("proven line");
+    fx.commit(wt, { "src/job.ts": "export const a = 1\n" }, "again");
+    expect(left(wt)).toContain(`${ask}ran on code that has changed since`);
+    fx.commit(wt, { "src/job.ts": null }, "gone");
+    run(["proof", "--", "test", "-f", "src/job.ts"], wt);
+    expect(left(wt)).toContain(`${ask}failed, exit 1`);
+  });
+
+  test("a deep change wants both reviews on its card: a lot of code, or must-read code", () => {
+    const { wt } = workspace();
+    save(wt, "- not proven: nothing yet");
+    expect(left(wt)).not.toContain("is deep");
+    fx.commit(
+      wt,
+      {
+        "src/big.ts": Array.from(
+          { length: 401 },
+          (_, i) => `export const a${i} = ${i}\n`
+        ).join(""),
+      },
+      "a lot"
+    );
+    save(wt, "- not proven: nothing yet");
+    expect(left(wt)).toContain(
+      "- This change is deep (403 lines of code to read): have two fresh reviews of it"
+    );
+    save(
+      wt,
+      "- not proven: nothing yet",
+      "## Reviews\n- regular: 2 found, 2 fixed\n- security and speed: 0 found, 0 fixed\n"
+    );
+    expect(left(wt)).not.toContain("is deep");
+  });
+});
 
 describe("treefy notes and treefy tour", () => {
   /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and the CLI and treefy ready, run with it from `cwd`. */
@@ -58,6 +128,7 @@ describe("treefy notes and treefy tour", () => {
     const NONE = [
       "- No tour: write one with treefy tour --write <tour.md>",
       "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+      "- No task card: write one with treefy card --write <card.md>, the four things the reviewer reads first",
     ];
     expect(ready()).toEqual([
       1,
@@ -77,6 +148,7 @@ describe("treefy notes and treefy tour", () => {
     run(["tour", "--write", file, PATH], `${ws}/lib`);
     writeFileSync(file, PRE);
     run(["prereview", "--write", file], wt);
+    run(["card", "--write", "-"], wt, CARD);
     saveNote(
       store,
       note("n-open", "s1", 1, { text: "Log the skipped batch.\n\nOnce." })
@@ -109,6 +181,10 @@ describe("treefy notes and treefy tour", () => {
     });
     saveTour(store, before(tour(store, "branch:wt/send")!));
     savePrereview(store, before(prereview(store, "branch:wt/send")!));
+    saveCard(store, {
+      ...card(store, "branch:wt/send")!,
+      written: "2000-01-01T00:00:00.000Z",
+    });
     expect(ready()).toEqual([
       1,
       t(
@@ -116,6 +192,7 @@ describe("treefy notes and treefy tour", () => {
         ...flagged,
         "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
         "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
+        "- The task card is older than the change's last commit: check it still holds, then write it again with treefy card --write <card.md>",
         ...NOTED,
         ""
       ),
@@ -145,6 +222,7 @@ describe("treefy notes and treefy tour", () => {
       t("# Fine", "", "## ✓ The guard", "at: docs/job.md › send it", "")
     );
     run(["prereview", "--write", file], wt);
+    run(["card", "--write", "-"], wt, CARD);
     run(["notes", "--resolve", "n-open"], wt);
     expect(ready()).toEqual([
       1,
@@ -159,7 +237,7 @@ describe("treefy notes and treefy tour", () => {
     const NOTHING = [
       0,
       t(
-        "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.",
+        "Nothing left in branch:wt/send: no open flag, its card, tour and pre-review current, no open note.",
         ...EXCUSED,
         ""
       ),
@@ -267,6 +345,7 @@ describe("treefy notes and treefy tour", () => {
         `  - ${APP}`,
         "- No tour: write one with treefy tour --write <tour.md>",
         "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+        "- No task card: write one with treefy card --write <card.md>, the four things the reviewer reads first",
         ""
       ),
     ]);
@@ -305,6 +384,7 @@ describe("treefy notes and treefy tour", () => {
         written,
       });
     };
+    run(["card", "--write", "-"], wt, CARD);
     both([lib]);
     expect(ready()).toEqual([
       1,
@@ -320,7 +400,7 @@ describe("treefy notes and treefy tour", () => {
     const NOTHING: [number, string] = [
       0,
       t(
-        "Nothing left in branch:wt/send: no open flag, its tour and pre-review current, no open note.",
+        "Nothing left in branch:wt/send: no open flag, its card, tour and pre-review current, no open note.",
         ...EXCUSED,
         ""
       ),
@@ -331,6 +411,7 @@ describe("treefy notes and treefy tour", () => {
     // does (ADR-128): lib's, which has no PR, linking app's in place of its flows
     fx.git(ws, "checkout", "-qb", "wt/send");
     fx.commit(ws, { "notes.txt": "x\n" }, "a note");
+    run(["card", "--write", "-"], wt, CARD);
     both([lib, app, { title: "Note", at: { file: "notes.txt" }, text: "" }]);
     const home = `${bin}/${basename(realpathSync(ws))}.json`;
     const said = (text: string) =>

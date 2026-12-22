@@ -7,6 +7,7 @@ import { home, resolveNote } from "@treefy/local/shared/notes";
 
 import pkg from "../package.json";
 import { topOf } from "../shared/repo";
+import { cardOf } from "./card";
 import { docOf, sectionOf } from "./doc";
 import { docs } from "./docs";
 import { doubtOf, dropOf } from "./doubt";
@@ -106,6 +107,9 @@ export async function tool(
   }
   if (name === "message") {
     return messageOf(dir, a.target, a.markdown);
+  }
+  if (name === "card") {
+    return cardOf(dir, a.target, a.markdown);
   }
   if (name === "doubt") {
     return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);

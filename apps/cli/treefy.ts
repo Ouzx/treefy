@@ -29,6 +29,7 @@ import {
 import pkg from "./package.json";
 import { elsewhereOf, linkedAt, prsOf, targetIn, topOf } from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
+import { cardOf } from "./verbs/card";
 import { cleanOf, removeOf, terminal } from "./verbs/clean";
 import { commitFlags } from "./verbs/commit";
 import { compare, trees } from "./verbs/diff";
@@ -42,7 +43,8 @@ import { linkOf } from "./verbs/link";
 import { mcp } from "./verbs/mcp";
 import { messageOf } from "./verbs/message";
 import { nextOf, nextText } from "./verbs/next";
-import { notesText } from "./verbs/notes";
+import { mineText, notesText } from "./verbs/notes";
+import { proofOf, proofsText } from "./verbs/proof";
 import { readyOf } from "./verbs/ready";
 import { reviewText } from "./verbs/review";
 import { tourOf } from "./verbs/tour";
@@ -155,7 +157,7 @@ try {
         ...(left.length
           ? [`Left in ${entry}:`, ...left]
           : [
-              `Nothing left in ${entry}: no open flag, its tour and pre-review current, no open note.`,
+              `Nothing left in ${entry}: no open flag, its card, tour and pre-review current, no open note.`,
             ]),
         ...spare,
       ].join("\n")}\n`
@@ -289,6 +291,7 @@ try {
         sessions: { type: "boolean" },
         resolve: { type: "string" },
         reply: { type: "string" },
+        mine: { type: "boolean" },
       },
     });
     if (positionals.length) {
@@ -297,6 +300,8 @@ try {
     const { store } = await home(io, ".");
     if (values.resolve) {
       resolveNote(store, values.resolve, values.reply);
+    } else if (values.mine) {
+      process.stdout.write(await mineText("."));
     } else if (values.sessions) {
       process.stdout.write(sessionList(store));
     } else if (values.json) {
@@ -374,6 +379,41 @@ try {
     );
     if (values.write === undefined) {
       process.stdout.write(out);
+    }
+  } else if (command === "card") {
+    const { values, positionals } = parseArgs({
+      args,
+      allowPositionals: true,
+      options: { write: { type: "string" } },
+    });
+    if (positionals.length > 1) {
+      throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
+    }
+    // A card written prints nothing, as a tour does; without --write, the one saved
+    const out = await cardOf(
+      ".",
+      positionals[0],
+      values.write === undefined
+        ? undefined
+        : readFileSync(values.write === "-" ? 0 : values.write, "utf-8")
+    );
+    if (values.write === undefined) {
+      process.stdout.write(out);
+    }
+  } else if (command === "proof") {
+    // The words after -- are the command, as written; without it, the runs kept
+    const at = args.indexOf("--");
+    const [names, words] =
+      at === -1 ? [args, []] : [args.slice(0, at), args.slice(at + 1)];
+    if (names.length > 1 || (at !== -1 && !words.length)) {
+      usage();
+    }
+    if (at === -1) {
+      process.stdout.write(await proofsText(".", names[0]));
+    } else {
+      const { code, said } = await proofOf(".", words, names[0]);
+      console.error(said);
+      process.exitCode = code;
     }
   } else if (command === "doubt") {
     // Only a leading --drop is an option: the words after the place are why, quoted or not, whatever they look like
@@ -470,13 +510,16 @@ function usage(): never {
       "       treefy check <body.md> [<branch> | <worktree> | <commit>]   (a stacked PR: commit:<its base>..<its head>)",
       '       treefy check --commit <message file>   (the commit-msg hook: the flags of what\'s staged, each fixed or answered under "Flags answered:")',
       "       treefy next [<branch> | <worktree> | <commit>] [--json]   (what to do now: the open notes, the doubts, what treefy ready lists, each with the command that settles it)",
-      "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls, its open notes)",
+      "       treefy ready [<branch> | <worktree> | <commit>]   (what's left before the change is ready to merge: open flags, its PR body's flows, its tour, pre-review and task card, the card's runs, the ✗ calls, its open notes)",
       "       treefy app [--port N] [--no-open] [--review]   (the app, on the outermost repo around here: a submodule's workspace)",
       "       treefy draw [<file>] [--port N]   (a tree on a page of its own in treefy app; a file of a repo, or the file or review a lone tree's fence names, opened in the app)",
       "       treefy notes [--session <id> | --all] [--json]   (the review session open in treefy app)",
+      "       treefy notes --mine   (the open notes on every change whose card this Claude session wrote)",
       "       treefy notes --sessions",
       "       treefy notes --resolve <id> [--reply <text>]",
       "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md> | --write -]   (-: on stdin)",
+      "       treefy card [<branch> | <worktree> | <commit>] [--write <card.md> | --write -]   (the task card, the first thing its reviewer reads: what it does, does it work, needs you, merge order; without --write, the one saved, or the format)",
+      "       treefy proof [<branch> | <worktree> | <commit>] -- <command>   (runs it and keeps what it said with the code it ran on, for the card's proven lines; without --, the runs kept)",
       "       treefy message [<branch> | <worktree> | <commit>] [--write <message.md> | --write -]   (the review message, Markdown: shown in treefy app's PR view in place of the PR's description)",
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
       "       treefy doubt [<file>:<first>[-<last>] <why> | --drop <id>]   (where you were unsure; with no words, the change's)",
