@@ -29,7 +29,7 @@ const {
 } = await import("./Verdict");
 const { name, redo, reviewed, reviews, settings, src, toasts, undo } =
   await import("../../store");
-const { graph } = await import("../../shared/prs");
+const { graph, inside } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
 const sample = JSON.parse(
@@ -143,6 +143,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     toasts.value = [];
     askingVerdict.value = undefined;
     reviewed.value = {};
+    inside.value = undefined;
   });
   const said = () => toasts.value.map((t) => t.text);
 
@@ -181,6 +182,39 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     expect(posted).toEqual([
       ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
     ]);
+  });
+
+  test("a change with PRs in several repos: its verdict goes to each one still open, at the head reviewed in that repo", async () => {
+    src.value = {
+      ...src.value,
+      act: async (...all: unknown[]) => posted.push(all),
+    } as unknown as Source;
+    const pr = { ...G.prs[0]!, title: "In web", sha: "f00d", tip: "f00d" };
+    inside.value = {
+      at: "tea-timer",
+      prs: [
+        { ...pr, repo: "parts/web", number: 3 },
+        { ...pr, repo: "lib", number: 4, state: "merged" },
+        { ...pr, repo: "elsewhere", number: 5 },
+      ],
+    };
+    const several = {
+      ...r,
+      repos: [
+        ...r.repos,
+        { path: "parts/web", base: "b", head: "beef" },
+        { path: "lib", base: "b", head: "f00d" },
+      ],
+    };
+    judgeKey("approve", ENTRY, several);
+    await settle();
+    expect(posted.map((p) => p.slice(2))).toEqual([
+      [{ number: 7, verdict: "approve", sha: HEAD }, ""],
+      [{ number: 3, verdict: "approve", sha: "beef" }, "parts/web"],
+    ]);
+    expect(said()).toContain(
+      "Sent to GitHub as your review: tea-timer #7, web #3 approved"
+    );
   });
 
   const task = {

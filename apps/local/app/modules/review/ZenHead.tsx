@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { EntryIcon, Ring } from "../../shared/bits";
 import { Alert, ChevronRight, PullRequest } from "../../shared/icons";
-import { openIn, prsHere } from "../../shared/prs";
+import { openIn, prsHere, refsOf } from "../../shared/prs";
 import { project } from "../../store";
 import type { Entry } from "../../types";
 import { what } from "./Review";
@@ -44,7 +44,7 @@ export function ZenHead({
     sized.observe(el);
     return () => sized.disconnect();
   }, []);
-  const pr = entry && prsHere().get(entry.id);
+  const prs = entry && prsHere().get(entry.id);
   // A repo with no tree docs has no node to miss
   const flags = project.value?.catalog.flows.length
     ? openIn(entry?.id ?? "", review).length
@@ -52,12 +52,16 @@ export function ZenHead({
   return (
     <div class="zhead">
       <div class="zline" aria-hidden="true">
-        {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} size={14} />}
+        {prs ? (
+          <PullRequest size={14} />
+        ) : (
+          <EntryIcon entry={entry} size={14} />
+        )}
         <span class="zl-t">
           {title ??
-            (pr ? (
+            (prs ? (
               <>
-                <span class="faint">#{pr.number}</span> {pr.title}
+                <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
               </>
             ) : (
               (entry?.label ?? what(review))

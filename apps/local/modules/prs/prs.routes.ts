@@ -10,6 +10,10 @@ import { deleteLink, links, saveLink } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
 import { act, Refusal } from "./actions";
 
+/** Whether a path is this repo's own, "", or one of its submodules'. */
+const holdsRepo = async ({ top }: Repo, at: string) =>
+  !at || (await submodules(io, top)).some(([, p]) => p === `${at}/`);
+
 /**
  * A repo's PRs, a PR's description and where its work stands, each as kept; the repo synced with its remote; a PR acted on; the
  * links drawn between PRs.
@@ -23,7 +27,11 @@ export async function prsRoutes(
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/prs": {
       try {
-        return await repo.prs.answer(q("after"), q("again") === "1");
+        // Its own, as the graph the PRs page draws; or `inside`, those of the repos in it, each with the repo it's in
+        return await (q("inside") ? repo.prsInside : repo.prs).answer(
+          q("after"),
+          q("again") === "1"
+        );
       } catch (e) {
         return fail(500, `the PRs weren't read: ${message(e)}`);
       }
@@ -34,8 +42,12 @@ export async function prsRoutes(
       if (!/^[1-9]\d*$/.test(n)) {
         return fail(400, "number is a PR's number");
       }
+      const at = q("repo");
+      if (!(await holdsRepo(repo, at))) {
+        return fail(400, `no repo ${at} here`);
+      }
       try {
-        return await repo.prBody(Number(n)).answer(q("after"));
+        return await repo.prBody(Number(n), at).answer(q("after"));
       } catch (e) {
         return fail(500, `the PR's description wasn't read: ${message(e)}`);
       }
@@ -60,10 +72,7 @@ export async function prsRoutes(
       const body: unknown = await req.json().catch(() => undefined);
       // The repo it's in: this one, or one of its submodules, by its path
       const at = q("repo");
-      if (
-        at &&
-        !(await submodules(io, repo.top)).some(([, p]) => p === `${at}/`)
-      ) {
+      if (!(await holdsRepo(repo, at))) {
         return fail(400, `no repo ${at} here`);
       }
       const graph = repo.prsIn(at);

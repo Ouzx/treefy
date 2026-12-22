@@ -15,7 +15,7 @@ import {
   X,
 } from "../../shared/icons";
 import { units } from "../../shared/marks";
-import { graph, headOf } from "../../shared/prs";
+import { graph, headOf, inside } from "../../shared/prs";
 import { readTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
@@ -756,12 +756,21 @@ export function PrSide({
   );
 }
 
-/** Reads the project's PRs: the copy the server kept, at once, then the one built behind it when it differs. */
+/** Reads the project's PRs, and those of the repos inside it: the copies the server kept, at once, then the ones built behind them when they differ. */
 export async function readPrs(again = false) {
   const at = name.value;
   const put = (g: PrGraph) =>
     void (name.value === at && (graph.value = { at, g }));
-  put(await src.value.prs(at, again, put));
+  const putInside = (prs: Pr[]) =>
+    void (name.value === at && (inside.value = { at, prs }));
+  await Promise.all([
+    src.value.prs(at, again, put).then(put),
+    // Not read, what was read before stays; none here before, there are none to wait for
+    (src.value.prsInside?.(at, putInside) ?? Promise.resolve([])).then(
+      putInside,
+      () => inside.value?.at === at || putInside([])
+    ),
+  ]);
 }
 
 /** Each project's last sync as the server said it, and the ones syncing now: the PRs tab says when, quietly. */
@@ -801,7 +810,7 @@ export async function sync(at: string, why: Why) {
   if (name.value === at) {
     await Promise.all([
       readPrs().catch(() => {}),
-      // What each repo's PR answers, which any page counts flags by (shared/prs.ts#bodiesOf)
+      // The tasks, which the queue and Review+ show and the box finds a PR by
       readTasks(),
       rereads(done) &&
         s

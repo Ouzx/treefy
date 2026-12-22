@@ -126,7 +126,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     every open PR, and the hundred newest of any state, each once
 │   │   │     a fork's PR is no branch here of its name, unless that branch is at its head, as gh pr checkout leaves it
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
+│   │   │     inside=1, the PRs of the repos inside a workspace, each with its repo, from the reads the tasks share, so gh is asked no more often (ADR-136, apps/local/modules/repos/repo.ts#repoAt)
 │   │   ├── /api/pr ......... a PR's description as its author wrote it: gh pr view <number> --json body, kept a minute as the PRs are, then read again behind the copy (ADR-118) → apps/local/modules/repos/repo.ts#repoAt
+│   │   │     one in a repo inside a workspace, by repo=<its path>, one of the submodules here, else 400, gh asked there (ADR-136, apps/local/modules/prs/prs.routes.ts#holdsRepo)
 │   │   │     the number a PR's, digits alone, else 400; gh's failure → 500 (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   ├── /api/sync ....... POST syncs the repo with its remote: git fetch --prune, then the PRs read again however young the graph kept, one sync at a time (ADR-117) → apps/local/modules/repos/sync.ts#fetchRemote, apps/local/modules/repos/repo.ts#repoAt
 │   │   │     origin, else the remote it has; a repo with none fetches nothing, its PRs read again all the same (apps/local/modules/repos/keep.ts#keep)
@@ -257,6 +259,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a change picked there opens clean: nothing of the last one's (its commits picked, Wizard step, line, range, symbol, side) carries over (apps/local/app/modules/shell/Shell.tsx#Shell)
 │   │     the commits folded behind Recent commits, which C opens too; open when a commit is the change (apps/local/app/modules/shell/EntryMenu.tsx#Picks)
 │   │     each group saying when it has none: "No pull request", "No other branch", "No commit"; a branch with a PR once, under its PR (apps/local/app/shared/prs.ts#prsByEntry)
+│   │     in a workspace, every repo's PRs, branches and worktrees, each with its repo; a branch with PRs in several, once, each one's repo and number beneath (ADR-136, apps/local/app/shared/prs.ts#titleOf, apps/local/app/shared/prs.ts#reposOf)
 │   │     till gh answers, "Loading PRs…" with a spinner, and no group saying it has none; opened, it asks for them (apps/local/app/modules/shell/EntryMenu.tsx)
 │   │     a project opened says it's loading: a spinner in its switcher till it's read (apps/local/app/modules/shell/Shell.tsx#prsRead, apps/local/app/modules/shell/Shell.tsx#Shell)
 │   │     after a sync, the branches only origin has after the ones here, reviewed as origin has them; each branch marked local, origin or both, ↑ and ↓ when they differ (ADR-121) (apps/local/app/shared/prs.ts#pickerGroups, apps/local/app/shared/prs.ts#placeMark, apps/local/app/shared/prs.ts#entryIn)
@@ -493,13 +496,14 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   └── PR → the PR as GitHub opens on it: its own description as its author wrote it, then treefy's part, a page of its own (ADR-118) → apps/local/app/modules/review/PrView.tsx#PrView
 │   │         reached by Q and E after Flags, the box's PR, or the row naming the PR atop the left column (apps/local/app/modules/review/RootPane.tsx#RootPane)
 │   │         left by the mouse's back button, the × at its header's end or Shift and P, each to the view before it; Q and E too (apps/local/app/modules/review/PrView.tsx#PrView, apps/local/app/modules/review/Review.tsx)
-│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrView.tsx#usePrBody)
+│   │         its description read through the server by gh pr view, kept a minute as the PRs are, as Markdown: its fenced trees drawn as the app draws trees, a code reference opening its file (apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrView.tsx#usePrBodies)
 │   │         its author's words alone: the Flow, Flags and Changed files treefy wrote into it, and the tree of links under Changed files, left out, as its part draws them (ADR-122)
 │   │         GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
 │   │         treefy's part as Flags shows the PR body: the flows it changes as diff trees, each flag with its answer, then the changed files, each opening in Diff (apps/local/app/modules/review/FlagsView.tsx#PrBody, apps/local/app/modules/review/FlagsView.tsx#withAnswers)
 │   │         a flag's answer the description's, where it gives one, else yours (packages/core/src/body.ts#answered)
 │   │         a branch with no PR says so, and still shows treefy's part; in a column that reads, its look in its own part of the stylesheet (apps/local/app/modules/review/pr-view.css)
 │   │         the review message its agent saved in place of the description, said so, as Markdown the same way; Diff shows the PR's (ADR-130, apps/local/app/modules/review/PrView.tsx#Md, apps/local/app/modules/review/PrView.tsx#PrText)
+│   │         PRs in several repos, each repo's, one after the other (ADR-136)
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, what wants a look, then a step a flow; everything else folded in one last step → apps/local/app/modules/wizard/Wizard.tsx
 │   │     each change in one step alone; the last step's groups say why nothing in them needs its own reading, each with its check (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/wizard/Folds.tsx#Folds)
 │   │     left out of the tour, excused by its agent with why, then tests, docs, styles, generated files, versions, imports, submodules; a flow's step draws its nodes one under another
@@ -642,6 +646,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     wrapped on a phone; nothing past the window's edge, a long title, a commit's whole SHA, cut short first (apps/local/app/modules/diff/diff.css)
 │   │     its PR's message over the cards, as the PR view draws a description, folded on its header and kept so; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     a table in it as wide as the card, its words kept to the prose's measure (apps/local/app/modules/diff/diff.css)
+│   │     PRs in several repos, a card each, the first as you left it, the others folded to their titles till you press one, read then (ADR-136, apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     Shift and P folds it or opens it, as its header does; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
 │   │     beside them Review's files' list, on at first, X or the bar's button hiding it, gone on a narrow screen, a slim title and one fold over it, each file's circle checking all of its changes (apps/local/app/modules/review/FilesPane.tsx#FilesPane)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)

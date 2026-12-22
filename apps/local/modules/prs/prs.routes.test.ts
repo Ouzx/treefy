@@ -4,7 +4,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import type { Lane, Lanes } from "../../app/types";
+import type { Lane, Lanes, Pr } from "../../app/types";
 import { start, PR, fixture } from "../../shared/fixture";
 import { io } from "../../shared/io";
 import { lanes } from "./lanes";
@@ -806,6 +806,45 @@ describe("where work stands", () => {
     }
     const l = await lanes(io, dir, 2);
     expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
+  });
+
+  test("GET /api/prs?inside=1: the PRs of the repos inside, each with its repo, from the read the tasks share; GET /api/pr reads one's description there", async () => {
+    const ws = repo({ "README.md": "ws\n" });
+    for (const name of ["app", "web"]) {
+      git(ws, "submodule", "add", "-q", repo({ "a.ts": "a\n" }), name);
+      branch(`${ws}/${name}`, "wt/send", { "a.ts": "b\n" });
+    }
+    git(ws, "commit", "-qm", "the repos");
+    let lists = 0;
+    const { get, json } = await start(ws, {
+      gh: async (args, cwd) => {
+        if (args[1] === "view") {
+          return JSON.stringify({ body: `#${args[2]} in ${cwd}` });
+        }
+        lists += Number(args[1] === "list");
+        return cwd === `${ws}/web`
+          ? "not JSON"
+          : JSON.stringify(cwd === ws ? [{ ...PR, number: 1 }] : [PR]);
+      },
+    });
+    await json("/api/tasks");
+    const before = lists;
+    const inside = await json("/api/prs?inside=1");
+    // A branch with no PR isn't one, and a repo whose PRs can't be read has none
+    expect(inside.map((p: Pr) => [p.repo, p.number, p.entry, p.title])).toEqual(
+      [["app", 7, "branch:wt/send", "Send"]]
+    );
+    expect(lists).toBe(before);
+    // The repo's own are apart, as they were
+    const own = await json("/api/prs");
+    expect(own.prs.map((p: Pr) => [p.repo, p.number])).toEqual([
+      [undefined, 1],
+    ]);
+    expect(await json("/api/pr?number=7&repo=app")).toEqual({
+      body: `#7 in ${ws}/app`,
+    });
+    expect(await json("/api/pr?number=7")).toEqual({ body: `#7 in ${ws}` });
+    expect((await get("/api/pr?number=7&repo=..%2Fapp")).status).toBe(400);
   });
 
   test("an action on the PRs of a workspace's repo names it, repo=<its path>: gh runs there, on its own PRs; only one of the submodules here", async () => {

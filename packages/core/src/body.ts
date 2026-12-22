@@ -176,13 +176,16 @@ export const answerLines = (body: string) =>
     .filter((l) => /^- .+ → ./.test(l))
     .join("\n");
 
-/** Each flag's answer a PR body gives, by the flag's text (`answerOf`). */
-export const answered = (r: Review, body: string) => {
-  const lines = body.split("\n");
+/** Each flag's answer a PR body gives, or the bodies of its PRs, one for each repo, by the flag's text (`saidOf`). */
+export const answered = (
+  r: Pick<Review, "repos" | "flags">,
+  said: string | Bodies
+) => {
+  const bodies = typeof said === "string" ? { "": said } : said;
   return Object.fromEntries(
     r.flags.flatMap((f) => {
-      const said = answerOf(lines, f);
-      return said ? [[f.text, said]] : [];
+      const answer = saidOf(r, f, bodies);
+      return answer ? [[f.text, answer]] : [];
     })
   );
 };

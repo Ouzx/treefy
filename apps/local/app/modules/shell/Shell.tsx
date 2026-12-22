@@ -28,7 +28,14 @@ import {
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
-import { entryIn, graph, leadEntry, prsHere, viewOn } from "../../shared/prs";
+import {
+  entryIn,
+  graph,
+  inside,
+  leadEntry,
+  prsHere,
+  viewOn,
+} from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
 import { Keyed, Keys, Tip, tip } from "../../shared/Tip";
 import { openInEditor } from "../../shared/where";
@@ -99,8 +106,9 @@ const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
 export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
 
-/** Whether gh answered for the project open: until then the change picker says its PRs are loading. */
-export const prsRead = () => graph.value?.at === name.value;
+/** Whether gh answered for the project open, for every repo of it: until then the change picker says its PRs are loading. */
+export const prsRead = () =>
+  graph.value?.at === name.value && inside.value?.at === name.value;
 
 /** Goes to a view, on the change open; Review and the Wizard on the lead one when none is; the PRs on the open change's PR. */
 export const goView = (view: View) => go(viewTo(view));

@@ -170,6 +170,8 @@ export interface Pr {
   lead?: string;
   /** Its review entry, when its branch is here. */
   entry?: string;
+  /** The repo it's in, by its path from the workspace's top; none for the workspace's own. */
+  repo?: string;
   /** The commit its branch here points at. */
   tip?: string;
   /** GitHub's: the commit its head points at. */
@@ -657,13 +659,15 @@ export interface Source {
     again?: boolean,
     fresh?: (g: PrGraph) => void
   ): Promise<PrGraph>;
+  /** The server only: the PRs of the repos inside it, each with its `repo`; kept, as the PRs are. */
+  prsInside?(name: string, fresh?: (prs: Pr[]) => void): Promise<Pr[]>;
   /**
    * The server only: a PR's description as its author wrote it, read from GitHub; kept as the PRs are, the one read behind the copy
    * going to `fresh` when it differs (ADR-118).
    */
   prBody?(
     name: string,
-    number: number,
+    pr: Pick<Pr, "number" | "repo">,
     fresh?: (body: string) => void
   ): Promise<string>;
   /**

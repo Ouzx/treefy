@@ -1,10 +1,10 @@
 import { join, relative } from "node:path";
 
-import { review, targetOf } from "@treefy/core";
+import { each, review, submodules, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { SYNC_EVERY } from "../../app/types";
-import type { Far, PrGraph, Synced } from "../../app/types";
+import type { Far, Pr, PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
@@ -70,24 +70,46 @@ export const repoAt = (
     inside.set(at, graph);
     return graph;
   };
-  // Each PR's description as its author wrote it, read by gh and kept as the graph is: a minute, then read again behind the copy (ADR-118)
-  const bodies = new Map<number, ReturnType<typeof keep<{ body: string }>>>();
-  const prBody = (n: number) => {
-    let b = bodies.get(n);
+  // The PRs of all of those, each with the repo it's in: from the reads the tasks share, so GitHub is asked no more often for them
+  const prsInside = keep(
+    async () =>
+      (
+        await each(await submodules(io, top), 4, async ([, prefix]) => {
+          const at = prefix.slice(0, -1);
+          const g = await prsIn(at)
+            .now()
+            .catch(() => undefined);
+          return (g?.prs ?? [])
+            .filter((p) => p.number)
+            .map((p): Pr => ({ ...p, repo: at }));
+        })
+      ).flat(),
+    0,
+    disk("prs-inside")
+  );
+  // Each PR's description as its author wrote it, in the repo it's in, read by gh and kept as the graph is: a minute, then read again
+  // behind the copy (ADR-118)
+  const bodies = new Map<string, ReturnType<typeof keep<{ body: string }>>>();
+  const prBody = (n: number, at = "") => {
+    const id = at ? `${hashOf(at)}-${n}` : String(n);
+    let b = bodies.get(id);
     if (!b) {
       b = keep(
         async () => ({
           body:
             (
               JSON.parse(
-                await gh(["pr", "view", String(n), "--json", "body"], top)
+                await gh(
+                  ["pr", "view", String(n), "--json", "body"],
+                  join(top, at)
+                )
               ) as { body?: string | null }
             ).body ?? "",
         }),
         60_000,
-        disk(`pr-${n}`)
+        disk(`pr-${id}`)
       );
-      bodies.set(n, b);
+      bodies.set(id, b);
     }
     return b;
   };
@@ -221,6 +243,7 @@ export const repoAt = (
     project,
     prs,
     prsIn,
+    prsInside,
     tasks,
     far: () => far,
     prBody,

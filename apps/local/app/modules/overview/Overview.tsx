@@ -34,7 +34,7 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
-import { graph, headOf, prsHere } from "../../shared/prs";
+import { graph, headOf, prsHere, refsOf } from "../../shared/prs";
 import { pressKey } from "../../shared/Tip";
 import { paced, plural } from "../../shared/util";
 import {
@@ -285,7 +285,7 @@ export function Overview() {
     groups.find(([s]) => s === "yours")?.[1].find((x) => x.entry)?.entry ??
     firstEntry(p.entries.filter((e) => !e.integrated));
   const latest = lead && reviews.value.get(lead.id);
-  const leadPr = lead && prsHere().get(lead.id);
+  const leadPrs = lead && prsHere().get(lead.id);
   const empty = SECTIONS.filter((s) => !groups.some(([x]) => x === s));
   return (
     <>
@@ -302,8 +302,8 @@ export function Overview() {
               >
                 <span class="hero-lead">
                   Review{" "}
-                  {leadPr?.number
-                    ? `#${leadPr.number} ${leadPr.head}`
+                  {leadPrs
+                    ? `${refsOf(leadPrs)} ${leadPrs[0]!.head}`
                     : lead.label}
                 </span>{" "}
                 <Arrow size={15} />

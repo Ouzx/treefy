@@ -339,13 +339,27 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
   const by = prsByEntry(prs);
 
   test("prsByEntry: each branch here's PR, an open or draft one before a merged or closed, the newest first; a branch with none has none", () => {
-    expect(Object.fromEntries([...by].map(([e, p]) => [e, p.number]))).toEqual(
-      Object.fromEntries([
-        ["branch:pour", 12],
-        ["branch:steep", 14],
-        ["branch:gone", 7],
-      ])
-    );
+    expect(
+      Object.fromEntries([...by].map(([e, ps]) => [e, ps.map((p) => p.number)]))
+    ).toEqual({
+      "branch:pour": [12],
+      "branch:steep": [14],
+      "branch:gone": [7],
+    });
+  });
+
+  test("prsByEntry: a branch in several repos has its PR in each, the open ones first, then the repos in their order", () => {
+    const several = prsByEntry([
+      { ...ghPr(3, "pour", "merged"), repo: "kettle" },
+      ghPr(2, "pour", "merged"),
+      { ...ghPr(40, "pour", "open"), repo: "kettle" },
+      { ...ghPr(5, "pour", "open"), repo: "tray" },
+    ]);
+    expect(several.get("branch:pour")!.map((p) => [p.repo, p.number])).toEqual([
+      ["kettle", 40],
+      ["tray", 5],
+      [undefined, 2],
+    ]);
   });
 
   test("prsByEntry: a merged or closed PR counts only while its branch here is where it was; moved on, the branch has none", () => {
@@ -361,7 +375,7 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     };
     const m = prsByEntry([moved, still]);
     expect(m.has("branch:dev")).toBe(false);
-    expect(m.get("branch:fix")?.number).toBe(4);
+    expect(m.get("branch:fix")?.[0]?.number).toBe(4);
   });
 
   test("pickerGroups: the PRs first, each once, then the branches and worktrees with none, then the commits; each says when it has none", () => {
@@ -377,7 +391,7 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       ],
       ["Commits", ["commit:abc"], "No commit"],
     ]);
-    expect(g[0]!.rows[0]!.pr?.number).toBe(12);
+    expect(g[0]!.rows[0]!.prs[0]!.number).toBe(12);
     expect(
       pickerGroups([entry("commit:abc")], new Map()).map((x) => x.rows.length)
     ).toEqual([0, 0, 1]);
@@ -399,10 +413,10 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
   test("pickerGroups: the branches only origin has, after a sync, after the ones here, with no PR; none given, none listed (ADR-121)", () => {
     const theirs = { ...entry("branch:theirs"), place: "origin" as const };
     const g = pickerGroups(entries, by, false, [theirs]);
-    expect(g[1]!.rows.map((r) => [r.entry.id, r.pr])).toEqual([
-      ["branch:wide", undefined],
-      ["worktree:/repo/worktrees/wt-x", undefined],
-      ["branch:theirs", undefined],
+    expect(g[1]!.rows.map((r) => [r.entry.id, r.prs])).toEqual([
+      ["branch:wide", []],
+      ["worktree:/repo/worktrees/wt-x", []],
+      ["branch:theirs", []],
     ]);
     expect(pickerGroups([], new Map(), false, [theirs])[1]!.rows).toHaveLength(
       1
@@ -446,7 +460,7 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       entry("worktree:/repo/worktrees/wt-x"),
     ];
     const g = pickerGroups(list, by);
-    expect(g[0]!.rows.map((r) => [r.entry.id, r.pr?.number])).toEqual([
+    expect(g[0]!.rows.map((r) => [r.entry.id, r.prs[0]!.number])).toEqual([
       ["branch:pour", 12],
       ["worktree:/repo/worktrees/wt-pour", 12],
       ["branch:steep", 14],
@@ -455,7 +469,7 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       "branch:wide",
       "worktree:/repo/worktrees/wt-x",
     ]);
-    expect(withWorktrees(list, by).get(wt.id)?.number).toBe(12);
+    expect(withWorktrees(list, by).get(wt.id)?.[0]!.number).toBe(12);
     // A worktree whose branch has no PR has none
     expect(
       withWorktrees(
@@ -493,6 +507,15 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       entry: "branch:wide",
     });
     expect(viewOn("prs", list, by)).toEqual({ view: "prs" });
+    // One in a repo inside: the PRs page has the project's own alone, so none of its is picked for another repo's number
+    expect(
+      viewOn(
+        "prs",
+        list,
+        prsByEntry([{ ...ghPr(12, "pour", "open"), repo: "kettle" }]),
+        "branch:pour"
+      ).pr
+    ).toBeUndefined();
     expect(viewOn("review", list, by)).toEqual({
       view: "review",
       entry: "branch:pour",
@@ -515,11 +538,30 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
   test("titleOf: a PR's number and title, its branch and the branch it merges into beneath; else the branch and its newest commit's subject", () => {
     expect(titleOf(entries[1]!, by.get("branch:pour"))).toEqual({
       title: "#12 Pour a second cup",
-      sub: `pour → ${by.get("branch:pour")!.base}`,
+      sub: "pour → main",
     });
-    expect(titleOf(entries[0]!, undefined)).toEqual({
+    expect(titleOf(entries[0]!)).toEqual({
       title: "wide",
       sub: "feat: wider",
+    });
+  });
+
+  test("titleOf: in a workspace, the repo it's in; a branch with PRs in several, its first one's title and each one's repo and number", () => {
+    const kettle = { ...ghPr(3, "pour", "open", "Boil"), repo: "parts/kettle" };
+    expect(titleOf(entries[1]!, [kettle], ["kettle"])).toEqual({
+      title: "#3 Boil",
+      sub: "kettle · pour → main",
+    });
+    expect(
+      titleOf(
+        entries[1]!,
+        [kettle, { ...ghPr(9, "pour", "open"), repo: "tray" }],
+        ["kettle", "tray"]
+      )
+    ).toEqual({ title: "Boil", sub: "kettle #3 · tray #9 · pour" });
+    expect(titleOf(entries[0]!, [], ["kettle", "tray"])).toEqual({
+      title: "wide",
+      sub: "kettle, tray · feat: wider",
     });
   });
 
@@ -542,7 +584,7 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     expect(
       leadEntry(
         [old, commit],
-        new Map([["branch:old", ghPr(3, "old", "open")]])
+        prsByEntry([{ ...ghPr(3, "old", "open"), repo: "kettle" }])
       )?.id
     ).toBe("branch:old");
     const busy = { ...old, worktree: "/repo/worktrees/wt-old" };

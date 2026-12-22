@@ -9,7 +9,7 @@ import { count, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { openIn, prsHere } from "../../shared/prs";
+import { openIn, prsHere, refsOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { marks, patch, project, route } from "../../store";
 import { check, LOOSE } from "./Review";
@@ -66,10 +66,10 @@ export function RootPane({
   const missing = openIn(route.value.entry ?? "", review).some(
     (f) => f.kind === "unexplained"
   );
-  const pr = prsHere().get(route.value.entry ?? "");
+  const prs = prsHere().get(route.value.entry ?? "");
   return (
     <div class="rtree">
-      {pr && (
+      {prs && (
         <button
           type="button"
           class={`prrow ${route.value.mode === "pr" ? "on" : ""}`}
@@ -78,7 +78,7 @@ export function RootPane({
         >
           <PullRequest size={14} />
           <span class="prrow-t">
-            <span class="faint">#{pr.number}</span> {pr.title}
+            <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
           </span>
         </button>
       )}

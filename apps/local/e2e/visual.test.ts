@@ -2764,6 +2764,111 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
+/** quay's PRs as GitHub would list them, made up: No bell between ten and six in both of its repos, the empty berth's in one. */
+async function quayPrs(page: Page) {
+  const pr = (
+    repo: string,
+    number: number,
+    head: string,
+    title: string,
+    more: object = {}
+  ) => ({
+    id: `pr:${number}`,
+    number,
+    title,
+    state: "open",
+    base: "main",
+    head,
+    entry: `branch:${head}`,
+    created: "2026-11-28T10:00:00Z",
+    url: `https://example.com/${repo}/${number}`,
+    additions: 3,
+    deletions: 1,
+    files: [],
+    mentions: [],
+    repo,
+    ...more,
+  });
+  const prs = [
+    pr("quay-api", 12, "wt/quiet-bells", "feat: no bell between ten and six", {
+      author: "sam-lee",
+    }),
+    pr("quay-api", 14, "wt/empty-berth", "An empty berth says so", {
+      author: "robin-ash",
+    }),
+    pr("quay-api", 9, "wt/tide-table", "The tide table reads faster", {
+      state: "merged",
+      entry: undefined,
+    }),
+    pr("quay-web", 5, "wt/quiet-bells", "The page's bell rests too", {
+      base: "next",
+    }),
+  ];
+  await page.route(/\/api\/prs\?.*inside=1/, (r) => r.fulfill({ json: prs }));
+  await page.route(/\/api\/pr\?/, (r) => {
+    const q = new URL(r.request().url()).searchParams;
+    return r.fulfill({
+      json: { body: `What #${q.get("number")} does in ${q.get("repo")}.` },
+    });
+  });
+}
+
+test.describe("a workspace's PRs, in the repos inside it", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const BELLS = "entry=branch%3Awt%2Fquiet-bells";
+
+  test("the change picker lists them all: a branch with one in each of two repos once, naming both; each branch its repo", async ({
+    page,
+  }) => {
+    await quayPrs(page);
+    await openQuay(page, `#review?${BELLS}`);
+    await page.locator("[aria-label='Switch the change under review']").click();
+    const row = (text: string) => page.locator(".menu .mi", { hasText: text });
+    const bells = row("feat: no bell between ten and six");
+    await expect(bells).toHaveCount(1);
+    await expect(bells.locator(".sub")).toHaveText(
+      "quay-api #12 · quay-web #5 · wt/quiet-bells"
+    );
+    await expect(row("#14 An empty berth says so").locator(".sub")).toHaveText(
+      "quay-api · wt/empty-berth → main"
+    );
+    await expect(row("wt/bell-names").locator(".sub")).toHaveText(
+      "quay-web · feat: bell-names"
+    );
+    await expect(row("The tide table")).toHaveCount(0);
+  });
+
+  test("Review's PR view shows each repo's message, one after the other", async ({
+    page,
+  }) => {
+    await quayPrs(page);
+    await openQuay(page, `#review?${BELLS}&mode=pr`);
+    const cards = page.locator(".prd");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.nth(0)).toContainText("quay-api #12");
+    await expect(cards.nth(0)).toContainText("What #12 does in quay-api.");
+    await expect(cards.nth(1)).toContainText("quay-web #5");
+    await expect(cards.nth(1)).toContainText("What #5 does in quay-web.");
+    // One way out of the view, on the first
+    await expect(page.locator(".prd-close")).toHaveCount(1);
+  });
+
+  test("Diff has each repo's message over the cards, the first open, the others folded to their titles", async ({
+    page,
+  }) => {
+    await quayPrs(page);
+    await openQuay(page, `#diff?${BELLS}`);
+    const said = page.locator(".dmsg");
+    await expect(said).toHaveCount(2);
+    await expect(said.nth(0)).toContainText("What #12 does in quay-api.");
+    await expect(said.nth(1)).not.toHaveAttribute("open");
+    await said.nth(1).locator("summary").click();
+    await expect(said.nth(1)).toContainText("What #5 does in quay-web.");
+    await expect(said.nth(0)).toHaveAttribute("open");
+  });
+});
+
 test.describe("the queue (ADR-133)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

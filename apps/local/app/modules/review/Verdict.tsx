@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import { graph, headOf, prsHere } from "../../shared/prs";
+import { graph, headOf, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { store as kept } from "../../shared/util";
 import {
@@ -32,8 +32,6 @@ import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
-/** A change's PR, read from gh: a branch's, a PR's own; none for a worktree's or a commit's, which have nothing on GitHub. */
-const prOf = (entry: string) => prsHere().get(entry);
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** A PR a verdict goes to: its repo by its path in the workspace, "" its own, with its folder's name when the change is in several; and the head you reviewed. */
@@ -95,23 +93,41 @@ export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
 
 /**
  * A verdict given or taken back on a PR's change, at the head reviewed, as the setting says: asked first (the default), sent at once,
- * or kept here alone; the PRs read first when nothing has read them yet, and nothing done if another project opened meanwhile.
+ * or kept here alone; the PRs read first when nothing has read them yet, and nothing done if another project opened meanwhile. A
+ * worktree's or a commit's change has none.
  */
 async function onPr(
   entry: string,
   kind: Verdict["kind"] | undefined,
-  sha: string | undefined
+  r: Pick<Review, "repos">
 ) {
   const at = name.value;
   if (graph.value?.at !== at && src.value?.act) {
     await readPrs().catch(() => {});
   }
-  const pr = prOf(entry);
-  if (name.value === at && pr?.number && sha) {
-    toGitHub([entry], kind, [
-      { repo: "", number: pr.number, title: pr.title, sha },
-    ]);
+  if (name.value !== at) {
+    return;
   }
+  // Each repo's still open, at the head this review read there
+  const prs = prsHere().get(entry) ?? [];
+  toGitHub(
+    [entry],
+    kind,
+    prs.flatMap(({ repo = "", number, title, state }) => {
+      const sha = r.repos.find((x) => x.path === repo)?.head;
+      return number && sha && (state === "open" || state === "draft")
+        ? [
+            {
+              repo,
+              ...((repo || prs.length > 1) && { name: repoName(repo) }),
+              number,
+              title,
+              sha,
+            },
+          ]
+        : [];
+    })
+  );
 }
 
 /** A verdict on a change's PRs, or one taken back, as the setting says: `entries` the branches its words are read from, the first its own. */
@@ -244,7 +260,12 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
     if (graph.value?.at !== at) {
       await readPrs().catch(() => {});
     }
-    const pr = name.value === at ? prOf(entry) : undefined;
+    const pr =
+      name.value === at
+        ? prsHere()
+            .get(entry)
+            ?.find((p) => !p.repo)
+        : undefined;
     for (const t of pr?.number ? turns : []) {
       try {
         await act(at, "viewed", { number: pr!.number, sha, ...t });
@@ -318,7 +339,7 @@ export function judge(
     },
     entry
   );
-  void onPr(entry, kind, headOf(r));
+  void onPr(entry, kind, r);
   if (kind === "changes") {
     nextKind.value = "must-fix";
     sessionOpen.value = true;

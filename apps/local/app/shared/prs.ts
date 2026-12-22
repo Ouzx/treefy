@@ -1,12 +1,11 @@
-import { signal } from "@preact/signals";
+import { computed, signal } from "@preact/signals";
 import { excused, openFlags } from "@treefy/core";
 import type { Bodies, Review } from "@treefy/core";
 
-import { name, reviewed, walks } from "../store";
+import { name, project, reviewed, walks } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
-import { taskAt } from "./tasks";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -150,40 +149,73 @@ export function prAsk(
   ].join("\n");
 }
 
-/** Each branch here's PR, by its review entry: an open or draft one before a merged or closed one, the newest first; a merged or closed one only while its branch is where it was then; none for a branch with no PR. */
-export function prsByEntry(prs: readonly Pr[]) {
-  const out = new Map<string, Pr>();
-  for (const p of [...prs]
-    .filter((x) => x.entry && x.number && holds(x))
-    .sort(byRank)) {
-    if (!out.has(p.entry!)) {
-      out.set(p.entry!, p);
+/** Each change's PRs, by its review entry: one in each repo it has one in, the open ones first. */
+type ByEntry = ReadonlyMap<string, readonly Pr[]>;
+
+/**
+ * Each branch here's PRs, one in each repo that has one: there, an open or draft one before a merged or closed one, the newest first;
+ * a merged or closed one only while its branch is where it was then. The open ones first, then in their repos' order; a branch with
+ * no PR has none.
+ */
+export function prsByEntry(prs: readonly Pr[]): ByEntry {
+  const out = new Map<string, Pr[]>();
+  for (const its of Map.groupBy(prs, (p) => p.repo).values()) {
+    const seen = new Set<string>();
+    for (const p of its
+      .filter((x) => x.entry && x.number && holds(x))
+      .sort(byRank)) {
+      if (!seen.has(p.entry!)) {
+        seen.add(p.entry!);
+        out.set(p.entry!, [...(out.get(p.entry!) ?? []), p]);
+      }
     }
+  }
+  for (const its of out.values()) {
+    its.sort((a, b) => Number(live(b)) - Number(live(a)));
   }
   return out;
 }
 
 /** The PR graph outside the atlas, by project: the strip over a stacked review reads it (modules/prs/Prs.tsx#readPrs). */
 export const graph = signal<{ at: string; g: PrGraph } | undefined>(undefined);
+/** The PRs of the repos inside a workspace, each with its `repo`, read with its own. */
+export const inside = signal<{ at: string; prs: Pr[] } | undefined>(undefined);
 
-/** Each branch here's PR, by its review entry, as the PRs last read say; none before they're read. */
-export const prsHere = () =>
-  prsByEntry(graph.value?.at === name.value ? graph.value.g.prs : []);
+/** Every PR of the project's repos last read, its own first; none before they're read. */
+export const allPrs = computed(() => [
+  ...(graph.value?.at === name.value ? graph.value.g.prs : []),
+  ...(inside.value?.at === name.value ? inside.value.prs : []),
+]);
+const byEntry = computed(() => prsByEntry(allPrs.value));
+/** Each branch here's PRs, by its review entry, as the PRs last read say. */
+export const prsHere = () => byEntry.value;
+
+/** A repo's name, by its path from the workspace's top: its folder's; the workspace's own, "", the project's. */
+export const repoName = (path = "") =>
+  path.slice(path.lastIndexOf("/") + 1) || name.value;
+
+/** The names of the repos a change is in, in a workspace of several; none where one repo is all there is. */
+export function reposOf(e: Entry) {
+  const variants = project.value?.catalog.variants ?? [];
+  return variants.some((v) => v.repos.some(Boolean))
+    ? (variants.find((v) => v.id === e.id)?.repos ?? [""]).map(repoName)
+    : [];
+}
+
+/** A PR by its number, with its repo's name when it's in one inside, or when others are beside it (`named`): `#7`, `app #7`. */
+export const refOf = (p: Pr, named = false) =>
+  `${p.repo || named ? `${repoName(p.repo)} ` : ""}#${p.number}`;
+/** A change's PRs so, one after the other: `app #7, web #3`. */
+export const refsOf = (prs: readonly Pr[], sep = ", ") =>
+  prs.map((p) => refOf(p, prs.length > 1)).join(sep);
 
 /** What the PR of each repo a change is in answers its flags with, by the repo's path in the change: read as `openFlags` does. */
-export const bodiesOf = (entry: string): Bodies => {
-  const said = prsHere().get(entry)?.said;
-  // The other repos of its task, once the tasks are read
-  const parts = taskAt(entry)?.parts ?? [];
-  return {
-    ...Object.fromEntries(
-      parts.flatMap((p) =>
-        p.entry === entry && p.pr?.said ? [[p.repo, p.pr.said]] : []
-      )
-    ),
-    ...(said && { "": said }),
-  };
-};
+export const bodiesOf = (entry: string): Bodies =>
+  Object.fromEntries(
+    (prsHere().get(entry) ?? []).flatMap((p) =>
+      p.said ? [[p.repo ?? "", p.said]] : []
+    )
+  );
 
 const words = new WeakMap<
   Review,
@@ -208,11 +240,8 @@ export function excusedIn(entry: string, r: Review) {
 export const openIn = (entry: string, r: Pick<Review, "repos" | "flags">) =>
   openFlags(r, bodiesOf(entry), reviewed.value[entry]?.answers);
 
-/** Each change's PR: a branch's own, and a worktree's its branch's, the branch checked out in that worktree. */
-export function withWorktrees(
-  entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>
-) {
+/** Each change's PRs: a branch's own, and a worktree's its branch's, the branch checked out in that worktree. */
+export function withWorktrees(entries: readonly Entry[], by: ByEntry) {
   const out = new Map(by);
   for (const e of entries) {
     const at = e.target.kind === "worktree" ? e.target.path : undefined;
@@ -231,21 +260,24 @@ export function withWorktrees(
  */
 export function pickerGroups(
   entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>,
+  by: ByEntry,
   loading = false,
   remote: readonly Entry[] = []
 ) {
   const all = withWorktrees(entries, by);
   const rows = (keep: (e: Entry) => boolean) =>
-    entries.filter(keep).map((entry) => ({ entry, pr: all.get(entry.id) }));
+    entries
+      .filter(keep)
+      .map((entry) => ({ entry, prs: all.get(entry.id) ?? [] }));
   const prs = rows((e) => all.has(e.id));
   // A PR's rows together, where its first one stands
-  const ids = prs.map((r) => r.pr!.id);
-  const at = (id: string) => ids.indexOf(id);
+  const firsts = prs.map((r) => r.prs[0]);
   return [
     {
       title: "Pull requests",
-      rows: prs.sort((a, b) => at(a.pr!.id) - at(b.pr!.id)),
+      rows: prs.sort(
+        (a, b) => firsts.indexOf(a.prs[0]) - firsts.indexOf(b.prs[0])
+      ),
       empty: loading ? "Loading PRs…" : "No pull request",
       loading,
     },
@@ -253,7 +285,7 @@ export function pickerGroups(
       title: "Branches and worktrees",
       rows: [
         ...rows((e) => e.target.kind !== "commit" && !all.has(e.id)),
-        ...remote.map((entry) => ({ entry, pr: undefined })),
+        ...remote.map((entry) => ({ entry, prs: [] })),
       ],
       empty: loading ? "" : "No other branch",
       loading: false,
@@ -310,41 +342,50 @@ export function placeMark(e: Entry) {
 }
 
 /** Every change in the picker's order, as the box lists them: the PRs first, then the branches and worktrees with none, then the commits. */
-export const changesOf = (
-  entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>
-) => pickerGroups(entries, by).flatMap((g) => g.rows);
+export const changesOf = (entries: readonly Entry[], by: ByEntry) =>
+  pickerGroups(entries, by).flatMap((g) => g.rows);
 
 /**
- * A change's name as it's read: a PR's number and title, its branch and the one it merges into beneath (`wt/x → main`); else its
- * label and its newest commit's subject.
+ * A change's name as it's read: a PR's number and title, its branch and the one it merges into beneath (`wt/x → main`); PRs in several
+ * repos, the first one's title, each one's repo and number beneath; else its label and its newest commit's subject. In a workspace,
+ * the repos it's in (`repos`, reposOf) first beneath.
  */
-export const titleOf = (e: Entry, pr?: Pr) =>
-  pr?.number
-    ? {
-        title: `#${pr.number} ${pr.title}`,
-        sub: pr.base ? `${e.label} → ${pr.base}` : e.label,
-      }
-    : { title: e.label, sub: e.subject };
+export function titleOf(
+  e: Entry,
+  prs: readonly Pr[] = [],
+  repos: readonly string[] = []
+) {
+  const [pr] = prs;
+  const beneath = (...parts: (string | undefined)[]) =>
+    parts.filter(Boolean).join(" · ") || undefined;
+  return pr && prs.length > 1
+    ? { title: pr.title, sub: beneath(refsOf(prs, " · "), e.label) }
+    : pr
+      ? {
+          title: `#${pr.number} ${pr.title}`,
+          sub: beneath(
+            repos.length ? repoName(pr.repo) : "",
+            pr.base ? `${e.label} → ${pr.base}` : e.label
+          ),
+        }
+      : { title: e.label, sub: beneath(repos.join(", "), e.subject) };
+}
 
 /**
  * The change Review opens on with none picked: the first with an open or draft PR, else the first branch or worktree, else the first
  * commit; never a branch that is no longer anyone's turn, as the inbox leaves it out (`benched`). None when that is all there is.
  */
-export function leadEntry(
-  entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>
-) {
+export function leadEntry(entries: readonly Entry[], by: ByEntry) {
   const ids = new Set(entries.map((e) => e.id));
   const due = (e: Entry) =>
     !benched({
       stale: e.stale,
-      pr: by.get(e.id),
+      pr: by.get(e.id)?.[0],
       dirty: !!e.worktree && ids.has(`worktree:${e.worktree}`),
     });
   return (
     entries.find((e) => {
-      const p = by.get(e.id);
+      const p = by.get(e.id)?.[0];
       return p?.state === "open" || p?.state === "draft";
     }) ??
     entries.find((e) => e.target.kind !== "commit" && due(e)) ??
@@ -356,7 +397,7 @@ export function leadEntry(
 export function viewOn(
   view: View,
   entries: readonly Entry[],
-  by: ReadonlyMap<string, Pr>,
+  by: ByEntry,
   open?: string
 ): Route {
   const entry =
@@ -364,9 +405,12 @@ export function viewOn(
     (view === "review" || walks(view) || view === "diff"
       ? leadEntry(entries, by)?.id
       : undefined);
+  // The PRs page has the project's own alone
   const pr =
     view === "prs" && entry
-      ? withWorktrees(entries, by).get(entry)?.id
+      ? withWorktrees(entries, by)
+          .get(entry)
+          ?.find((p) => !p.repo)?.id
       : undefined;
   return { view, ...(entry && { entry }), ...(pr && { pr }) };
 }

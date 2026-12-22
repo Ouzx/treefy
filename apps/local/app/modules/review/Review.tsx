@@ -13,7 +13,7 @@ import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { entryIn, prsHere } from "../../shared/prs";
+import { entryIn, prsHere, refsOf } from "../../shared/prs";
 import { flash, holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
 import { pressKey, tip } from "../../shared/Tip";
@@ -322,7 +322,7 @@ function Workspace({
   );
   const u = useMemo(() => units(review, views), [review, views]);
   // Its PR, when its branch has one: the title and number first, the branch after
-  const pr = entry && prsHere().get(entry.id);
+  const pr = entry && prsHere().get(entry.id)?.[0];
   const mode: Mode = r.mode ?? "split";
   // The view the PR view was opened from, which its close button goes back to (round 17)
   const before = useRef<Mode>("split");
@@ -493,14 +493,14 @@ export function ChangeTitle({
   entry?: Entry;
   children?: ComponentChildren;
 }) {
-  const pr = entry && prsHere().get(entry.id);
+  const prs = entry && prsHere().get(entry.id);
   return (
     <div class="l1">
-      {pr ? (
+      {prs ? (
         <>
           <PullRequest size={16} />
           <span class="rpr">
-            <span class="faint">#{pr.number}</span> {pr.title}
+            <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
           </span>
           <span class="mono faint rbranch">{entry?.label}</span>
         </>

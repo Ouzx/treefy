@@ -50,7 +50,14 @@ import {
 } from "../../shared/icons";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
-import { changesOf, prsHere, titleOf } from "../../shared/prs";
+import {
+  allPrs,
+  changesOf,
+  prsHere,
+  refOf,
+  reposOf,
+  titleOf,
+} from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
@@ -234,8 +241,9 @@ export function Palette() {
       });
     }
     // The changes as the picker lists them: the PRs first, by number and title, then the branches and worktrees, then the commits
-    for (const { entry: e, pr } of changesOf(p.entries, prsHere())) {
-      const t = titleOf(e, pr);
+    for (const { entry: e, prs } of changesOf(p.entries, prsHere())) {
+      const t = titleOf(e, prs, reposOf(e));
+      const pr = prs.length > 0;
       out.push({
         group: "Changes",
         label: t.title,
@@ -410,13 +418,15 @@ export function Palette() {
       act("PR: its own description, then treefy's part", <PullRequest />, () =>
         patch({ mode: "pr" })
       );
-      const pr = r.entry ? prsHere().get(r.entry) : undefined;
-      if (pr?.url) {
+      const prs = prsHere().get(r.entry ?? "") ?? [];
+      for (const [i, pr] of prs.entries()) {
         act(
-          "Open its PR on GitHub",
+          prs.length > 1
+            ? `Open its PR on GitHub: ${refOf(pr, true)}`
+            : "Open its PR on GitHub",
           <PullRequest />,
           () => openPr(pr.url),
-          "github"
+          i ? undefined : "github"
         );
       }
       act(
@@ -427,7 +437,7 @@ export function Palette() {
       );
     }
     return out;
-  }, [p, reviewsNow, r.entry, r.view]);
+  }, [p, reviewsNow, r.entry, r.view, allPrs.value]);
 
   // The symbols tree docs name, for #
   const named = useMemo<Item[]>(() => {

@@ -2,7 +2,7 @@ import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { SYNC_EVERY } from "../../types";
-import type { PrGraph, Source, Synced, Tasks } from "../../types";
+import type { Pr, PrGraph, Source, Synced } from "../../types";
 import { rereads, syncDue } from "./sync";
 
 describe("when the app syncs a repo with its remote (ADR-117)", () => {
@@ -70,17 +70,10 @@ test("synced, the app knows what the PR in each repo of a change answers, whatev
   const said = "- a.ts: 1 hunk no node explains → a call only";
   src.value = {
     prs: async () => ({ base: "main", source: "github", prs: [] }) as PrGraph,
-    tasks: async () =>
-      ({
-        tasks: [
-          {
-            id: "wt/a",
-            branches: [{ name: "wt/a", entry, rev: "" }],
-            parts: [{ repo: "app", entry, pr: { said } }],
-          },
-        ],
-        merged: [],
-      }) as unknown as Tasks,
+    prsInside: async () =>
+      [
+        { repo: "app", number: 7, state: "open", entry, said },
+      ] as unknown as Pr[],
     sync: async (): Promise<Synced> => ({
       at: new Date().toISOString(),
       remote: true,

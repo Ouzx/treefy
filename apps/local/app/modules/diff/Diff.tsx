@@ -42,7 +42,7 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { entryIn, prsHere } from "../../shared/prs";
+import { entryIn, prsHere, refOf, refsOf } from "../../shared/prs";
 import {
   flash,
   landFirst,
@@ -79,7 +79,7 @@ import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FilesPane } from "../review/FilesPane";
-import { PrText, usePrBody } from "../review/PrView";
+import { PrText, usePrBodies } from "../review/PrView";
 import {
   check,
   flipSince,
@@ -198,7 +198,8 @@ function Cards({
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
   // Its PR's message over the cards, open or folded as you left it (round 17)
-  const pr = prsHere().get(id);
+  const prs = prsHere().get(id) ?? [];
+  const [pr] = prs;
   const [msgOpen, setMsgOpen] = useState(() =>
     kept.get("treefy:diff-message", true)
   );
@@ -500,13 +501,13 @@ function Cards({
             class="dtitle"
             title={
               repo
-                ? `${pr ? `#${pr.number} ${pr.title}\n` : ""}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
+                ? `${prs.map((x) => `${refOf(x, prs.length > 1)} ${x.title}\n`).join("")}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
                 : undefined
             }
           >
             {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} />}
             <span class="mono">
-              {pr ? `#${pr.number}` : (entry?.label ?? what(review))}
+              {pr ? refsOf(prs) : (entry?.label ?? what(review))}
             </span>
           </span>
           <span class="dfacts">
@@ -590,17 +591,23 @@ function Cards({
       </ZenHead>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
-          {pr?.number && src.value.prBody && (
-            <PrMessage
-              pr={pr}
-              entry={id}
-              open={msgOpen}
-              onToggle={(on) => {
-                setMsgOpen(on);
-                kept.set("treefy:diff-message", on);
-              }}
-            />
-          )}
+          {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}
+          {src.value.prBody &&
+            prs.map((x, i) => (
+              <PrMessage
+                key={`${x.repo}#${x.number}`}
+                pr={x}
+                named={prs.length > 1}
+                entry={id}
+                open={i ? undefined : msgOpen}
+                onToggle={(on) => {
+                  if (!i) {
+                    setMsgOpen(on);
+                    kept.set("treefy:diff-message", on);
+                  }
+                }}
+              />
+            ))}
           {!docs && (
             <div class="ncunder faint nodocs">
               No tree docs here yet, so the changes read file by file. Set
@@ -677,27 +684,37 @@ function Cards({
 /** Its PR's message over the cards, as Review's PR view draws a description, folded and opened on its header (round 17). */
 function PrMessage({
   pr,
+  named,
   entry,
-  open,
+  open: asked,
   onToggle,
 }: {
   pr: Pr;
+  /** Beside another repo's: its own repo said too. */
+  named: boolean;
   entry: string;
-  open: boolean;
+  /** Open or folded as its parent keeps it; left out, folded till it's pressed. */
+  open?: boolean;
   onToggle: (open: boolean) => void;
 }) {
-  const text = usePrBody(pr);
+  const [own, setOwn] = useState(false);
+  const open = asked ?? own;
+  const [text] = usePrBodies(open ? [pr] : []);
   return (
     <details
       class="dmsg"
       open={open}
-      onToggle={(e) => onToggle((e.currentTarget as HTMLDetailsElement).open)}
+      onToggle={(e) => {
+        const on = (e.currentTarget as HTMLDetailsElement).open;
+        setOwn(on);
+        onToggle(on);
+      }}
     >
       <summary class="dmsg-head">
         <ChevronRight size={14} class="dmsg-chev" />
         <PullRequest size={14} />
         <span class="dmsg-title">
-          <span class="faint">#{pr.number}</span> {pr.title}
+          <span class="faint">{refOf(pr, named)}</span> {pr.title}
         </span>
         <span class="dmsg-ref mono">
           {pr.head} → {pr.base}

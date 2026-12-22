@@ -8,6 +8,7 @@ import {
   pickerGroups,
   placeMark,
   prsHere,
+  reposOf,
   titleOf,
   withWorktrees,
 } from "../../shared/prs";
@@ -30,7 +31,7 @@ export function EntryMenu({
 }) {
   // A PR is what you review; its branch, its worktree and its commits are how it's made
   const by = withWorktrees(entries, prsHere());
-  const now = current && titleOf(current, by.get(current.id));
+  const now = current && titleOf(current, by.get(current.id), reposOf(current));
   return (
     <Menu
       label="Switch the change under review"
@@ -133,8 +134,9 @@ function Picks({
               </div>
             )}
             {!shut &&
-              g.rows.map(({ entry: e, pr }) => {
-                const t = titleOf(e, pr);
+              g.rows.map(({ entry: e, prs }) => {
+                const t = titleOf(e, prs, reposOf(e));
+                const pr = prs.length > 0;
                 const at = placeMark(e);
                 return (
                   <button
