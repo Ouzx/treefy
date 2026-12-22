@@ -13,12 +13,14 @@ import {
   historyOf,
   kindIn,
   outlineOf,
+  placesOf,
   read,
   remember,
   SCOPE_KIND,
   SCOPES,
+  wordsIn,
 } from "../../shared/box";
-import type { Recent, Scope } from "../../shared/box";
+import type { Found, Recent, Scope } from "../../shared/box";
 import { Kind } from "../../shared/Crumbs";
 import {
   Book,
@@ -48,6 +50,7 @@ import {
   Volume,
   Wand,
 } from "../../shared/icons";
+import { byRank } from "../../shared/inbox";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import {
@@ -55,9 +58,11 @@ import {
   changesOf,
   prsHere,
   refOf,
+  repoName,
   reposOf,
   titleOf,
 } from "../../shared/prs";
+import { taskAt, tasksHere } from "../../shared/tasks";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
@@ -87,22 +92,18 @@ import {
   writeNote,
 } from "../../store";
 import type { Route, Tab } from "../../store";
-import type { Commit, Def, Pr } from "../../types";
+import type { Commit, Def, Entry, Pr } from "../../types";
 import { blameOn, filterFiles } from "../files/Files";
 import { searchCode } from "../files/Search";
 import { findOpen } from "../find/FindBar";
 import { canTour, openTours, startTour } from "../help/Tour";
+import { readPrs } from "../prs/Prs";
 import { openPr } from "../review/Review";
-import { flipMute, viewTo } from "../shell/Shell";
+import { flipMute, prsRead, viewTo } from "../shell/Shell";
 import { zen } from "../shell/zen";
 
-const unmarked = (m?: { score: number } | null | "") =>
-  m ? { score: m.score, hits: [] as number[] } : null;
-
-interface Item {
+interface Item extends Found {
   group: string;
-  label: string;
-  hint?: string;
   /** A command's keys. */
   /** The action whose key does it too, drawn beside it, so the box teaches the keys. */
   keys?: Action;
@@ -113,8 +114,6 @@ interface Item {
   run?: () => void;
   /** The file a place opens. */
   path?: string;
-  /** Another name it's found by, as a PR's branch. */
-  also?: string;
   /** What it is, which prs:, branches:, commits: and projects: search. */
   kind?: "pr" | "branch" | "commit" | "project";
   /** A recent one, as it was kept. */
@@ -133,6 +132,50 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["diff", "Diff", <Diff />],
 ];
 
+/** What a change, or a PR whose branch isn't here, is found by besides its name: its PRs' words, its repos, its last commit's, its task's. */
+function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
+  const t = taskAt(e?.id);
+  return [
+    ...prs.flatMap((p) => [
+      ["PR", refOf(p, true)] as const,
+      ["title", p.title] as const,
+      ["branch", p.head] as const,
+      ["into", p.base] as const,
+      ["repo", p.repo ? repoName(p.repo) : ""] as const,
+      ["author", p.author ?? ""] as const,
+      ["state", p.state] as const,
+    ]),
+    ...(e
+      ? [
+          ...reposOf(e).map((r) => ["repo", r] as const),
+          ["branch", e.label] as const,
+          ["subject", e.subject ?? ""] as const,
+          ["author", e.author ?? ""] as const,
+        ]
+      : []),
+    ...(t
+      ? [
+          ["task", t.title] as const,
+          ...t.branches.map((b) => ["linked branch", b.name] as const),
+        ]
+      : []),
+  ];
+}
+
+/** A PR with no change here to review: the PRs page has the project's own, GitHub the ones of the repos inside. */
+const awayItem = (p: Pr): Item => ({
+  group: "PRs whose branch isn't here",
+  label: `#${p.number} ${p.title}`,
+  hint: [p.state, p.repo && repoName(p.repo), `${p.head} → ${p.base}`]
+    .filter(Boolean)
+    .join(" · "),
+  also: foundBy([p]),
+  icon: p.repo ? <External /> : <PullRequest />,
+  ...(p.repo
+    ? { run: () => openPr(p.url) }
+    : { route: { view: "prs", pr: p.id } }),
+});
+
 /** What each scope's query asks for, said in the box while it's empty. */
 const ASK: Record<Scope, string> = {
   all: "Search changes, flows, nodes, files…",
@@ -142,9 +185,9 @@ const ASK: Record<Scope, string> = {
   line: "Go to a line in this file…",
   history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
-  prs: "A PR by its number, title or branch…",
-  branches: "A branch or a worktree, by its name…",
-  commits: "A commit, by its subject…",
+  prs: "A PR by its number, title, branch, repo, author or state…",
+  branches: "A branch or a worktree, by its name, repo or last commit…",
+  commits: "A commit, by its subject or author…",
   projects: "A project to switch to, by its name…",
   help: "The prefixes, each its own search…",
 };
@@ -248,8 +291,7 @@ export function Palette() {
         group: "Changes",
         label: t.title,
         hint: t.sub,
-        // Found by its other name too: a PR's branch; a branch's or a commit's subject
-        also: pr ? e.label : t.sub,
+        also: foundBy(prs, e),
         kind: pr ? "pr" : e.target.kind === "commit" ? "commit" : "branch",
         icon: pr ? <PullRequest /> : <EntryIcon entry={e} />,
         route: { view: "review", entry: e.id },
@@ -437,7 +479,17 @@ export function Palette() {
       );
     }
     return out;
-  }, [p, reviewsNow, r.entry, r.view, allPrs.value]);
+  }, [p, reviewsNow, r.entry, r.view, allPrs.value, tasksHere()]);
+
+  // The PRs with no change here to review, the open ones first, then the newest
+  const away = useMemo(() => {
+    const by = prsHere();
+    const here = new Set((p?.entries ?? []).flatMap((e) => by.get(e.id) ?? []));
+    return allPrs.value
+      .filter((x) => x.number && !here.has(x))
+      .sort(byRank)
+      .map(awayItem);
+  }, [p, allPrs.value]);
 
   // The symbols tree docs name, for #
   const named = useMemo<Item[]>(() => {
@@ -519,16 +571,13 @@ export function Palette() {
     return () => clearTimeout(t);
   }, [scope, text]);
 
-  // The PRs, for a number
-  const [prs, setPrs] = useState<Pr[]>();
+  // The PRs, for prs: and a number: read if nothing has yet
+  const wantsPrs = scope === "pr" || scope === "prs";
   useEffect(() => {
-    if (scope === "pr" && !prs) {
-      void src.value.prs(name.value).then(
-        (g) => setPrs(g.prs),
-        () => setPrs([])
-      );
+    if (wantsPrs && !prsRead()) {
+      readPrs().catch(() => {});
     }
-  }, [scope]);
+  }, [wantsPrs]);
 
   // History search: the commits whose lines or message held it, asked a moment after the typing stops
   const [found, setFound] = useState<
@@ -558,20 +607,36 @@ export function Palette() {
     return () => clearTimeout(t);
   }, [scope, q]);
 
-  const shown = useMemo((): { i: Item; hits: number[] }[] => {
-    const match = (pool: Item[], max = 60) =>
-      pool
-        .map((i) => ({
-          i,
-          // Found by its other name, its own drawn unmarked
-          m: fuzzy(text, i.label) ?? unmarked(i.also && fuzzy(text, i.also)),
-        }))
-        .filter(
-          (x): x is { i: Item; m: { score: number; hits: number[] } } => !!x.m
-        )
-        .sort((a, b) => b.m.score - a.m.score)
+  // Each row: its item, the places in its label to mark, and what its hint says in place of its own, when that's what found it
+  const shown = useMemo((): { i: Item; hits: number[]; hint?: string }[] => {
+    // Every word of it, in the label or in what else it's found by
+    const byWords = (pool: Item[]) =>
+      pool.flatMap((i) => {
+        const m = wordsIn(text, i);
+        return m
+          ? [
+              {
+                i,
+                hint: m.hint,
+                hits: placesOf(text, i.label),
+                score: m.score,
+              },
+            ]
+          : [];
+      });
+    // Else its letters, in order in the label
+    const byLetters = (pool: Item[]) =>
+      pool.flatMap((i) => {
+        const m = !wordsIn(text, i) && fuzzy(text, i.label);
+        return m ? [{ i, hint: i.hint, ...m }] : [];
+      });
+    const best = (list: ReturnType<typeof byWords>, max: number) =>
+      list
+        .sort((a, b) => b.score - a.score)
         .slice(0, max)
-        .map((x) => ({ i: x.i, hits: x.m.hits }));
+        .map(({ i, hits, hint }) => ({ i, hits, hint }));
+    const match = (pool: Item[], max = 60) =>
+      best([...byWords(pool), ...byLetters(pool)], max);
     const plain = (pool: Item[]) =>
       pool.map((i) => ({ i, hits: [] as number[] }));
     if (scope === "help") {
@@ -589,11 +654,11 @@ export function Palette() {
                   : s.scope === "history"
                     ? "with path: and message:, commits by what they changed"
                     : s.scope === "prs"
-                      ? "PRs by number, title or branch; pr: or pr and a space too"
+                      ? "PRs by number, title, branch, repo, author or state; pr: too"
                       : s.scope === "branches"
-                        ? "branches and worktrees by name; branch: too"
+                        ? "branches and worktrees by name, repo or last commit"
                         : s.scope === "commits"
-                          ? "commits by subject; commit: too"
+                          ? "commits by subject or author; commit: too"
                           : s.scope === "projects"
                             ? "the projects connected, to switch to; repos: too"
                             : "each with its key",
@@ -676,25 +741,57 @@ export function Palette() {
     const kind = SCOPE_KIND[scope];
     if (kind) {
       const pool = items.filter((i) => i.kind === kind);
-      return text ? match(pool, 200) : plain(pool.slice(0, 200));
+      // The PRs whose branch isn't here after those with one, the open ones first
+      const rest = kind === "pr" ? away : [];
+      if (!text) {
+        return plain([...pool, ...rest].slice(0, 200));
+      }
+      const words = [
+        ...best(byWords(pool), 200),
+        ...best(byWords(rest), 200),
+      ].slice(0, 200);
+      if (words.length) {
+        return words;
+      }
+      // No PR of these words, but a branch: said so in one row, which opens it
+      const [none] =
+        kind === "pr"
+          ? best(byWords(items.filter((i) => i.kind === "branch")), 1)
+          : [];
+      return none
+        ? [
+            {
+              ...none,
+              i: { ...none.i, group: "No PR matches, but a branch does" },
+            },
+          ]
+        : best(byLetters([...pool, ...rest]), 200);
     }
     if (scope === "pr") {
-      const list = (prs ?? [])
-        .filter(
-          (x) => x.number !== undefined && String(x.number).startsWith(text)
-        )
+      const list = allPrs.value
+        .filter((x) => x.number && String(x.number).startsWith(text))
         .sort((a, b) => a.number! - b.number!);
-      const pr = (number: number, title: string, x?: Pr): Item => ({
-        group: "PRs",
-        label: `#${number} ${title}`,
-        hint: x?.state,
-        icon: <Branch />,
-        route: { view: "prs", pr: `pr:${number}` },
-      });
       return plain(
         list.length
-          ? list.slice(0, 40).map((x) => pr(x.number!, x.title, x))
-          : [pr(Number(text), prs ? "is not in the list" : "")]
+          ? list.slice(0, 40).map((x): Item => ({
+              ...awayItem(x),
+              group: "PRs",
+              // One in a repo inside, with its branch here: its review
+              ...(x.repo &&
+                x.entry && {
+                  icon: <PullRequest />,
+                  run: undefined,
+                  route: { view: "review", entry: x.entry },
+                }),
+            }))
+          : [
+              {
+                group: "PRs",
+                label: `#${text}${prsRead() ? " is not in the list" : ""}`,
+                icon: <PullRequest />,
+                route: { view: "prs", pr: `pr:${text}` },
+              },
+            ]
       );
     }
     if (text) {
@@ -727,7 +824,7 @@ export function Palette() {
         items.filter((i) => i.group === g)
       ),
     ]);
-  }, [scope, q, text, items, named, outline, defs, prs, recents, open, found]);
+  }, [scope, q, text, items, away, named, outline, defs, recents, open, found]);
 
   const pick = (i: Item) => {
     if (i.group === "Prefixes") {
@@ -858,7 +955,7 @@ export function Palette() {
         </div>
         <div class="plist" ref={list} role="listbox">
           {shown.length === 0 && <div class="empty">{empty}</div>}
-          {shown.map(({ i, hits }, n) => {
+          {shown.map(({ i, hits, hint = i.hint }, n) => {
             const head = i.group === last ? "" : i.group;
             last = i.group;
             return (
@@ -873,7 +970,9 @@ export function Palette() {
                 >
                   <span class="pic">{i.icon}</span>
                   <span class="pl">{mark(i.label, hits)}</span>
-                  {i.hint && <span class="ph">{i.hint}</span>}
+                  {hint && (
+                    <span class="ph">{mark(hint, placesOf(text, hint))}</span>
+                  )}
                   {i.keys && <Keys k={i.keys} />}
                 </div>
               </div>

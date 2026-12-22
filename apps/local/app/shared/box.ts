@@ -1,6 +1,7 @@
 import { escapeRegExp } from "@treefy/core";
 
 import type { Route } from "../store";
+import { fuzzy } from "./util";
 
 export { outlineOf } from "./outlineOf";
 
@@ -107,6 +108,55 @@ export function historyOf(q: string): {
   }
   return out;
 }
+
+/** An item as its words find it: its label, the hint its row shows beside it, and what else it's found by, by what that is. */
+export interface Found {
+  label: string;
+  hint?: string;
+  also?: readonly (readonly [what: string, text: string])[];
+}
+
+const wordsOf = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
+const holds = (text: string | undefined, word: string) =>
+  !!text?.toLowerCase().includes(word);
+
+/**
+ * Whether every word of a query is in an item, in any order and in part: in its label, else in what else it's found by. How well, a
+ * label's words before the rest; and its row's hint, which says what found it when neither the label nor the hint shows that:
+ * `author sam-lee`.
+ */
+export function wordsIn(q: string, { label, hint, also = [] }: Found) {
+  let score = 0;
+  const why = new Set<string>();
+  const words = wordsOf(q);
+  for (const w of words) {
+    if (holds(label, w)) {
+      score += fuzzy(w, label)!.score;
+      continue;
+    }
+    const by = also.filter(([, text]) => holds(text, w));
+    if (!by.length) {
+      return undefined;
+    }
+    score += 500;
+    if (!by.some(([, text]) => holds(hint, text.toLowerCase()))) {
+      why.add(by[0]!.join(" "));
+    }
+  }
+  return {
+    score: score / (words.length || 1),
+    hint: why.size ? [...why].join(" · ") : hint,
+  };
+}
+
+/** Where a query's words are in a text, each letter's place, in order: what a row marks. */
+export const placesOf = (q: string, text: string) => {
+  const s = text.toLowerCase();
+  const at = wordsOf(q).flatMap((w) =>
+    s.includes(w) ? [...w].map((_, i) => s.indexOf(w) + i) : []
+  );
+  return [...new Set(at)].sort((a, b) => a - b);
+};
 
 /** The query with the next scope's prefix in place of its own, or the one before: what was typed stays. */
 export function cycle(q: string, back = false) {

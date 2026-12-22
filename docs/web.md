@@ -280,6 +280,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── The box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/modules/palette/Palette.tsx#Palette
 │   │     > commands, each with its key; @ the open file's symbols; # symbols anywhere; : a line; a number a PR; prs:, branches:, commits: that kind of change by name, pr: or pr and a space too; ? the prefixes; Tab cycles them (apps/local/app/shared/box.ts#read, apps/local/app/shared/box.ts#cycle)
 │   │     the scopes in Tab's order, each with its prefix (apps/local/app/shared/box.ts#Scope, apps/local/app/shared/box.ts#SCOPES)
+│   │     each word of it, in any order and in part, in an item's label or in what else it's found by; else its letters, in order in the label (apps/local/app/shared/box.ts#wordsIn, apps/local/app/shared/util.ts#fuzzy)
+│   │     a change by its PRs' numbers, titles, branch, base, author and state, its repos, its last commit's subject and author, its task's name and linked branches (apps/local/app/modules/palette/Palette.tsx#foundBy)
+│   │     found by what its row doesn't show, the row says it: author sam-lee, state merged; the words found marked in both (apps/local/app/shared/box.ts#placesOf)
+│   │     prs: lists the PRs whose branch isn't here too, after those with one: the project's own open on the PRs page, one of a repo inside on GitHub (apps/local/app/modules/palette/Palette.tsx#awayItem)
+│   │     no PR of these words, but a branch: one row says so and opens the branch
 │   │     Ctrl or ⌘ and K or P open it, with Shift and P at its commands, as VS Code's do; projects: or repos: switch the project; ` twice opens it at prs:, to switch to a PR by its name, a third time at projects:, counted on the key wherever the third lands (apps/local/app/shared/keys.ts#ticks); a word alone, pr or commits, lists that kind first; a change is found by its subject too (apps/local/app/modules/palette/Palette.tsx#Palette, apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/shared/box.ts#remember)

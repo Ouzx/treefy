@@ -2839,6 +2839,52 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(row("The tide table")).toHaveCount(0);
   });
 
+  test("the box finds a PR by any of its words, in any order, and says by which when its title doesn't; a branch with none, said so", async ({
+    page,
+  }) => {
+    await quayPrs(page);
+    await openQuay(page, "#overview");
+    await page.keyboard.press("Control+k");
+    const box = page.locator(".palette input");
+    const rows = page.locator(".palette .pi");
+    const found = async (q: string) => {
+      await box.fill(q);
+      return rows.evaluateAll((els) =>
+        els.map((el) =>
+          [".pl", ".ph"].map((s) => el.querySelector(s)?.textContent)
+        )
+      );
+    };
+    const bells = "feat: no bell between ten and six";
+    const both = "quay-api #12 · quay-web #5 · wt/quiet-bells";
+    await expect.poll(() => found("prs: six bel")).toEqual([[bells, both]]);
+    expect(await found("prs: web 5")).toEqual([[bells, both]]);
+    expect(await found("prs: sam-l")).toEqual([[bells, "author sam-lee"]]);
+    expect(await found("prs: next bells")).toEqual([[bells, "into next"]]);
+    // The task's own title, which no PR of it has
+    expect(await found("prs: empty is")).toEqual([
+      ["#14 An empty berth says so", "task An empty berth says it is empty"],
+    ]);
+    // One whose branch isn't here
+    expect(await found("prs: merged")).toEqual([
+      [
+        "#9 The tide table reads faster",
+        "merged · quay-api · wt/tide-table → main",
+      ],
+    ]);
+    expect(await found("branches: web names")).toEqual([
+      ["wt/bell-names", "quay-web · feat: bell-names"],
+    ]);
+    expect(await found("prs: bell-na")).toEqual([
+      ["wt/bell-names", "quay-web · feat: bell-names"],
+    ]);
+    await expect(page.locator(".palette .pg")).toHaveText(
+      "No PR matches, but a branch does"
+    );
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbell-names/);
+  });
+
   test("Review's PR view shows each repo's message, one after the other", async ({
     page,
   }) => {

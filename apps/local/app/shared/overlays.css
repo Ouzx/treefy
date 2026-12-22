@@ -88,7 +88,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.palette .pi .pl mark {
+.palette .pi mark {
   background: none;
   color: var(--fg);
   font-weight: 600;

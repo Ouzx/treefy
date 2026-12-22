@@ -9,6 +9,8 @@ import {
   read,
   remember,
   search,
+  placesOf,
+  wordsIn,
 } from "./box";
 import type { Recent } from "./box";
 
@@ -232,5 +234,48 @@ describe("a file's outline", () => {
       ["Linux", 9, 10, 2],
       ["Use", 11, 12, 1],
     ]);
+  });
+});
+
+describe("wordsIn: what a query finds an item by", () => {
+  const pr = {
+    label: "#12 The order's contract, checked on send",
+    hint: "app · wt/order-contract → main",
+    also: [
+      ["repo", "app"],
+      ["branch", "wt/order-contract"],
+      ["into", "main"],
+      ["author", "sam-lee"],
+      ["state", "merged"],
+      ["task", "Contracts first"],
+    ],
+  } as const;
+
+  test("every word, in any order and in part, in its label or in what else it's found by; none when one word is nowhere", () => {
+    for (const q of ["order contr", "contr ord", "12", "#12 send", "SEND"]) {
+      expect([q, wordsIn(q, pr)?.hint]).toEqual([q, pr.hint]);
+    }
+    expect(wordsIn("order nowhere", pr)).toBeUndefined();
+  });
+
+  test("found by what its row doesn't show, it says by what; by what its row shows already, the row stays as it is", () => {
+    expect(wordsIn("sam", pr)?.hint).toBe("author sam-lee");
+    expect(wordsIn("order merg sam", pr)?.hint).toBe(
+      "state merged · author sam-lee"
+    );
+    expect(wordsIn("contracts first", pr)?.hint).toBe("task Contracts first");
+    expect(wordsIn("wt/order app", pr)?.hint).toBe(pr.hint);
+  });
+
+  test("its label counts before anything else, a word's start before its middle", () => {
+    const score = (label: string, q: string) =>
+      wordsIn(q, { label, also: [["branch", "wt/send"]] })!.score;
+    expect(score("Send it", "send")).toBeGreaterThan(score("Resend", "send"));
+    expect(score("Resend", "send")).toBeGreaterThan(score("Mail", "send"));
+  });
+
+  test("placesOf: where a query's words are in a text, to mark them", () => {
+    expect(placesOf("con or", "Order contract")).toEqual([0, 1, 6, 7, 8]);
+    expect(placesOf("x", "Order")).toEqual([]);
   });
 });
