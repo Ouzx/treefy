@@ -480,21 +480,29 @@ export async function nextYours() {
         dirty: rows.get(e.id)?.dirty,
       })
   );
-  await Promise.all(list.map((e) => loadReview(e.id).catch(() => undefined)));
   const at = list.findIndex((e) => e.id === route.value.entry);
-  const mine = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))].find(
-    (e) => {
-      const r = reviews.value.get(e.id);
-      return r && turnIn(e.id, r).turn === "yours";
-    }
-  );
+  const rest = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))];
+  const find = async (again: boolean) => {
+    const read = await Promise.all(
+      rest.map((e) =>
+        (again
+          ? src.value.review(name.value, e.id, undefined, true)
+          : loadReview(e.id)
+        ).catch(() => undefined)
+      )
+    );
+    return rest.flatMap((e, i) => {
+      const turn = read[i] && turnIn(e.id, read[i]);
+      return turn?.turn === "yours" ? [{ e, why: turn.why }] : [];
+    })[0];
+  };
+  // By the copies kept; one its agent moved since shows only in a new read, so none waits only once each is read anew
+  const mine = (await find(false)) ?? (await find(true));
   if (!mine) {
     return toast("No other change waits on you");
   }
-  go({ view: "review", entry: mine.id });
-  toast(
-    `Your turn: ${mine.label}, ${turnIn(mine.id, reviews.value.get(mine.id)!).why}`
-  );
+  go({ view: "review", entry: mine.e.id });
+  toast(`Your turn: ${mine.e.label}, ${mine.why}`);
 }
 
 const WORDS = { yours: "Your turn", agent: "Agent's turn", done: "Done" };

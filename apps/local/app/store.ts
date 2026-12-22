@@ -1,4 +1,5 @@
 import { batch, computed, effect, signal } from "@preact/signals";
+import type { Signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
@@ -470,9 +471,27 @@ export const replace = (r: Route) => {
  * changed replaces them. `changes` counts them, for whatever else on screen wants to follow.
  */
 export const changes = signal(0);
-// The other reviews read here, or whose read failed, read again as the server tells a change, whatever the view: at most a pass
-// every few seconds, since an agent writing fast tells a change a second and each pass has the server build again every branch's
-// and worktree's review read here
+/** The entries a view draws besides the one open, as a task's branches or a PR's: once for each place that shows it. */
+const drawn: string[] = [];
+/** Reads a review a view shows besides the one open, and keeps it read while it's shown: until what this gives is called. */
+export function showReview(entry: string) {
+  drawn.push(entry);
+  loadReview(entry).catch(() => {});
+  return () => void drawn.splice(drawn.indexOf(entry), 1);
+}
+/** Whether an entry's review is on screen: every one on Overview, which sorts them all; else the one open and the ones drawn. */
+const onScreen = (entry: string) =>
+  route.value.view === "overview" ||
+  entry === active.value ||
+  drawn.includes(entry);
+/** What was read for the entries not on screen, let go: read again once shown, from the server's copy first. */
+function shed<T>(all: Signal<ReadonlyMap<string, T>>, keep = onScreen) {
+  if ([...all.value.keys()].some((id) => !keep(id))) {
+    all.value = new Map([...all.value].filter(([id]) => keep(id)));
+  }
+}
+// The other reviews on screen, or whose read failed, read again as the server tells a change: at most a pass every few seconds, since
+// an agent writing fast tells a change a second and each pass has the server build each of them again
 const PASS = 3000;
 const pass = paced(() => {
   for (const e of project.value?.entries ?? []) {
@@ -501,6 +520,15 @@ export function listen() {
 /** What a change on disk asks for, as the server tells one, or as the page made one itself (a repo linked with no press). */
 export function changed(p: string) {
   changes.value++;
+  batch(() => {
+    // A commit's review never changes
+    const keep = (id: string) => onScreen(id) || id.startsWith("commit:");
+    shed(reviews, keep);
+    shed(errors, keep);
+    shed(tours);
+    shed(prereviews);
+    shed(messages);
+  });
   void src.value
     .project(p, (x) => name.value === p && (project.value = x), true)
     .catch(() => {});

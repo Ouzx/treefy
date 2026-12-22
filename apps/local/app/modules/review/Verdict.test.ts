@@ -6,7 +6,7 @@ import type { Review } from "@treefy/core";
 import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { PrGraph, Source, Task } from "../../types";
+import type { PrGraph, Project, Source, Task } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -22,13 +22,24 @@ const {
   askingVerdict,
   judgeKey,
   judgeTask,
+  nextYours,
   sendVerdict,
   tellViewed,
   VerdictBar,
   verdicts,
 } = await import("./Verdict");
-const { name, redo, reviewed, reviews, settings, src, toasts, undo } =
-  await import("../../store");
+const {
+  name,
+  project,
+  redo,
+  reviewed,
+  reviews,
+  route,
+  settings,
+  src,
+  toasts,
+  undo,
+} = await import("../../store");
 const { graph, inside } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
@@ -98,6 +109,45 @@ test("the verdict is the change's, kept by its entry: given in Diff, it is Revie
   judgeKey("approve", ENTRY, r);
   expect(verdicts.value[ENTRY]).toBeUndefined();
   expect(verdicts.value["branch:wt/other"]).toBeUndefined();
+});
+
+test("the next change whose turn is yours, by the copies kept, else by a new read: one its agent moved since you approved it is yours again", async () => {
+  const branch = (name: string) => ({
+    id: `branch:${name}`,
+    label: name,
+    target: { kind: "branch", name },
+  });
+  const at = "2026-12-22T10:00:00Z";
+  const approved = (x: Review) => ({
+    marks: [],
+    marked: {},
+    answers: {},
+    verdict: { kind: "approved" as const, rev: revOf(x), at },
+    seen: { rev: revOf(x), at },
+  });
+  const mine = { "branch:a": approved(r), "branch:b": approved(r) };
+  let now = r;
+  src.value = {
+    // The copy kept, as the server gives it; asked again, a new read
+    review: async (_: string, id: string, _fresh: unknown, again?: boolean) =>
+      again && id === "branch:b" ? now : r,
+    reviewed: async () => mine,
+  } as unknown as Source;
+  name.value = "tea-timer";
+  project.value = {
+    entries: [branch("a"), branch("b")],
+  } as unknown as Project;
+  graph.value = { at: "tea-timer", g: { prs: [] } as unknown as PrGraph };
+  reviews.value = new Map();
+  reviewed.value = mine;
+  route.value = { view: "review", entry: "branch:a" };
+  toasts.value = [];
+  await nextYours();
+  expect(toasts.value.at(-1)!.text).toBe("No other change waits on you");
+  now = later;
+  await nextYours();
+  expect(route.value).toMatchObject({ view: "review", entry: "branch:b" });
+  expect(toasts.value.at(-1)!.text).toMatch(/^Your turn: b, /);
 });
 
 describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to the project they were given in (ADR-113)", () => {

@@ -22,7 +22,7 @@ import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import {
   go,
   here,
-  loadReview,
+  showReview,
   marksIn,
   name,
   patch,
@@ -189,11 +189,7 @@ export function PrSide({
     }
   }, [watched]);
   // Reviewed: approved on GitHub, or every change of its branch marked here, which needs its review read
-  useEffect(() => {
-    if (pr?.entry) {
-      loadReview(pr.entry).catch(() => {});
-    }
-  }, [pr?.entry]);
+  useEffect(() => (pr?.entry ? showReview(pr.entry) : undefined), [pr?.entry]);
   // F adds the PR picked to the review session
   useEffect(() => {
     here.note = pr && (() => writeNote({ pr: pr.id }));

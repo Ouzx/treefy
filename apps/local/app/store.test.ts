@@ -84,11 +84,11 @@ const entry = (id: string): Entry =>
       : { kind: "branch", name: id.slice(7) },
   }) as unknown as Entry;
 
-test("a change the server tells reads again every review read here, on any view: the one open, and the rest a pass at most every few seconds; one whose read failed too, which the change may have fixed", async () => {
+test("on Overview, a change the server tells reads again every review read here: the one open, and the rest a pass at most every few seconds; one whose read failed too, which the change may have fixed", async () => {
   store.name.value = "repo";
   const ids = ["branch:open", "branch:other", "branch:sick", "commit:c1"];
   store.project.value = { entries: ids.map(entry) } as unknown as Project;
-  store.route.value = { view: "review", entry: "branch:open" };
+  store.route.value = { view: "overview", entry: "branch:open" };
   broken.add("branch:sick");
   for (const id of ids) {
     await store.loadReview(id).catch(() => {});
@@ -105,6 +105,34 @@ test("a change the server tells reads again every review read here, on any view:
   expect(store.reviews.value.get("branch:other")?.repos[0]?.head).toBe("h2");
   expect(store.reviews.value.get("branch:sick")?.repos[0]?.head).toBe("h2");
 });
+
+test("on any other view, only what's on screen is read again, the one open and one a view shows beside it; the rest let go, and read anew once shown", async () => {
+  await sleep(3000);
+  store.route.value = { view: "queue", entry: "branch:open" };
+  await store.loadTour("branch:other");
+  const hide = store.showReview("branch:sick");
+  asked.length = 0;
+  head = "h3";
+  told("repo");
+  await sleep(0);
+  expect(asked.sort()).toEqual(["branch:open", "branch:sick"]);
+  expect(store.reviews.value.get("branch:sick")?.repos[0]?.head).toBe("h3");
+  expect(store.reviews.value.has("branch:other")).toBe(false);
+  expect(store.tours.value.has("branch:other")).toBe(false);
+  // A commit's never changes: it's kept
+  expect(store.reviews.value.has("commit:c1")).toBe(true);
+  await store.loadReview("branch:other");
+  expect(store.reviews.value.get("branch:other")?.repos[0]?.head).toBe("h3");
+  // No longer shown, it's let go as the others are
+  hide();
+  await sleep(3000);
+  told("repo");
+  await sleep(0);
+  expect([...store.reviews.value.keys()].sort()).toEqual([
+    "branch:open",
+    "commit:c1",
+  ]);
+}, 10_000);
 
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
   await store.loadTour("branch:open");

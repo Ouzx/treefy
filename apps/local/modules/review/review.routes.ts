@@ -21,7 +21,9 @@ export async function reviewRoutes(
         return fail(400, "entry is required");
       }
       try {
-        return await repo.reviewOf(q("entry")).answer(q("after"));
+        return await repo
+          .reviewOf(q("entry"))
+          .answer(q("after"), q("again") === "1");
       } catch (e) {
         return fail(404, message(e));
       }

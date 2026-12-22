@@ -613,6 +613,7 @@ export interface Source {
     fresh?: (p: Project) => void,
     again?: boolean
   ): Promise<Project>;
+  /** `again`: a new read, never the copy kept. */
   review(
     name: string,
     entry: string,

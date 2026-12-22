@@ -24,7 +24,7 @@ import {
   errors,
   go,
   loadPrereview,
-  loadReview,
+  showReview,
   marks,
   notes,
   prereviews,
@@ -366,8 +366,8 @@ export const CardTrees = ({ t }: { t: Task }) => (
 
 function BranchTree({ entry }: { entry: string }) {
   useEffect(() => {
-    loadReview(entry).catch(() => {});
     void loadPrereview(entry);
+    return showReview(entry);
   }, [entry]);
   const review = reviews.value.get(entry);
   const pre = prereviews.value.get(entry);

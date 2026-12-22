@@ -251,7 +251,11 @@ export function api(key?: string): Source {
     project: (name, fresh, again) =>
       kept<Project>(`/api/project?${of(name)}`, fresh, again),
     review: (name, entry, fresh, again) =>
-      kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh, again),
+      kept<Review>(
+        `/api/review?${of(name)}&entry=${enc(entry)}${again ? "&again=1" : ""}`,
+        fresh,
+        again
+      ),
     listen(on) {
       // The browser opens it again by itself when it drops
       new EventSource(`/api/events${key ? `?key=${enc(key)}` : ""}`).onmessage =

@@ -218,6 +218,7 @@ The app: review a change by its flows, from the local server in a window of its 
 ├── 3. The app reads through one Source → the server's API, or the snapshot the page holds → apps/local/app/source.ts, apps/local/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen)
+│     but for Overview, which sorts every change, what's read of one not on screen is let go, so an agent writing all day has the server build again only what you see; shown again, it comes from the server's copy at once (apps/local/app/store.ts#shed, apps/local/app/store.ts#showReview)
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
 │     a review whose read failed is asked for again the same way, as the change may have fixed it
 │   ├── Where it stands → the view, the change, the selection, each move that goes somewhere a step back and forward retrace; settings and the project open last kept in this browser, your review in the repo; a project's reviews and tours never shown in another → apps/local/app/store.ts
@@ -489,7 +490,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a commit already in the integration branch no one's: done, already in it, unless changes were asked for or it was approved (apps/local/app/shared/inbox.ts#turnFor, apps/local/app/modules/review/Verdict.tsx#turnIn)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/modules/review/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
-│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's (apps/local/app/modules/review/Verdict.tsx#nextYours)
+│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's; found by the copies kept, else by reading each anew (apps/local/app/modules/review/Verdict.tsx#nextYours, apps/local/modules/review/review.routes.ts#reviewRoutes)
 │   │   │     and the rest of its file (apps/local/app/modules/review/Verdict.tsx)
 │   │   ├── Its commits → a branch's, all, one, or a range with shift, picked by C; the flows and flags of those, the marks, verdict and turn the branch's → apps/local/app/modules/review/Commits.tsx#Commits
 │   │   │     (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
