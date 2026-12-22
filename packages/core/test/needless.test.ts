@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { excused, generated, openFlags, review, unanswered } from "../src";
 import type { Review } from "../src";
+import { needless } from "../src/review/needless";
 import { branch, io, repo, t } from "./fixture";
 import { doc, flags, JOB, NODES } from "./review-helpers";
 
@@ -91,6 +92,67 @@ describe("code that needs no node, by rule, told apart from code with none", () 
         text: "src/other.ts: 1 hunk no node explains",
       },
     ]);
+  });
+
+  test("imports alone, in the ways languages write them: whole lines, and names in the braces an import or an export from elsewhere opens or closes", () => {
+    /** Why a hunk of these lines needs no node; undefined when it needs one. */
+    const why = (...lines: string[]) =>
+      needless(
+        {
+          path: "src/a.ts",
+          status: "modified",
+          hunks: [
+            {
+              old: { start: 1, count: 1 },
+              new: { start: 1, count: 1 },
+              lines,
+            },
+          ],
+        } as unknown as Parameters<typeof needless>[0],
+        0,
+        () => false
+      );
+    for (const lines of [
+      ['+import "./styles";'],
+      ['+import a, { b, type C as D } from "./a";'],
+      ['+import * as ns from "./a" // the names'],
+      ['+import data from "./a.json" with { type: "json" };'],
+      ['+import fs = require("node:fs");'],
+      ['+const { a, b: c } = require("./a");'],
+      ['+export * as all from "./a";', '+export type { A } from "./a";'],
+      ["+import java.util.List;", "+import static a.B.*;"],
+      ["+from a.b import c, d as e", "+from . import f", "+import os, sys"],
+      ["+from a import (", "+    b,", " )"],
+      ["+#include <vector>", '+#include "a.h"'],
+      ["+use std::io::{self, Read};"],
+      [" import {", "+  a,", " } from './a';"],
+      [" import Page, {", "+  a,"],
+      ["+  a,", ' } from "./a";'],
+      [" export {", "+  a,", ' } from "./a";'],
+      [" export type {", "+  A,"],
+    ]) {
+      expect([lines, why(...lines)]).toEqual([lines, "imports"]);
+    }
+    for (const lines of [
+      [
+        "-export const canCharge = (amount: number, max = 100): boolean => {",
+        "+export const canCharge = (amount: number, max = 900): boolean => {",
+      ],
+      ["+export async function charge() {"],
+      ["+export class Charge {"],
+      [" export enum Kind {", "+  Refund,", " }"],
+      [" export const actions = {", "-  charge,", " };"],
+      [" export {", "+  charge,", " };"],
+      ['+import("./x").then(charge);'],
+      ['+const rows = require("./db").query("delete");'],
+      ['+import "./x"; charge();'],
+      ['+import { a } from "./x"; charge();'],
+      [" import {", '-} from "./x";', '+} from "./x"; charge();'],
+      ["+from x import y; charge()"],
+      ["+import.meta.hot.accept(charge);"],
+    ]) {
+      expect([lines, why(...lines)]).toEqual([lines, undefined]);
+    }
   });
 
   test("a new dependency is no version bump: it needs its node", async () => {
@@ -250,6 +312,31 @@ describe("generated: a path made by a tool, which a review can hide", () => {
     ]) {
       expect([p, gen(p)]).toEqual([p, false]);
     }
+  });
+
+  test("a pattern of many stars is read as fast as any, and one that can't be read matches nothing", () => {
+    const many = generated([
+      [
+        "",
+        `${"*a".repeat(30)}*b linguist-generated\n**/x/**/y/*.ts linguist-generated`,
+      ],
+    ]);
+    const at = performance.now();
+    expect(many("a".repeat(200))).toBe(false);
+    expect(many(`${"a".repeat(200)}b`)).toBe(true);
+    expect(performance.now() - at).toBeLessThan(200);
+    expect(
+      ["x/y/a.ts", "q/x/x/y/y/a.ts", "x/y/z/a.ts", "x/a.ts"].map(many)
+    ).toEqual([true, true, false, false]);
+    const odd = generated([
+      ["", "[z-a].ts linguist-generated\n[!a-c]?.go linguist-generated"],
+    ]);
+    expect(["z.ts", "dx.go", "ax.go", "d.go"].map(odd)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
   });
 
   test("a later line, or a .gitattributes deeper in, unsets it", () => {

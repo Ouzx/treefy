@@ -32,36 +32,97 @@ const STYLES = /\.(css|scss|sass|less|styl|pcss)$/i;
 const MANIFEST =
   /(^|\/)(package\.json|plugin\.json|marketplace\.json|composer\.json|pyproject\.toml|Cargo\.toml|requirements[^/]*\.txt|pnpm-workspace\.yaml|pubspec\.yaml|Gemfile|go\.mod|pom\.xml|[^/]+\.(csproj|gradle|gemspec))$/;
 
-/** A line that only wires code together: blank, an import, an export from elsewhere, a require, an include or a use. */
-export const GLUE =
-  /^\s*$|^\s*(import\b|export\s+(type\s+)?(\*|\{[^}]*\})\s+from\b|from\s+\S+\s+import\b|(const|let|var)\s+.+=\s*require\(|#include\b|use\s+[\w:{}, ]+;?\s*$)/;
+/** Where an import ends: at its path, but for its attributes, a semicolon and a comment. */
+const ENDS = String.raw`["'][^"']*["'](?:\s*(?:with|assert)\s*\{[^{}]*\})?\s*(?:;\s*)?(?:\/\/.*)?$`;
+/**
+ * A line that only wires code together, nothing after it: blank, an import, an export from elsewhere, a require, an include or a use,
+ * as JavaScript, Python, Java, C and Rust write them.
+ */
+export const GLUE = new RegExp(
+  String.raw`^\s*(?:$|${[
+    // import "a"; import a, { b } from "a"; import type * as c from "a"; import a = require("a")
+    `import\\s*${ENDS}`,
+    `(?:import\\s[\\w$*{},\\s]*|export\\s(?:type\\s)?\\s*(?:\\*[\\w$\\s]*|\\{[\\w$,\\s]*\\})\\s*)from\\s*${ENDS}`,
+    String.raw`(?:import|const|let|var)\s[\w$\s{},:]+=\s*require\(\s*["'][^"']*["']\s*\)\s*(?:;\s*)?(?:\/\/.*)?$`,
+    // import a.b as c, d; import java.util.*;
+    String.raw`import\s[\w.$*,\s{}]+(?:;\s*)?$`,
+    String.raw`from\s+[\w.]+\s+import\s[\w*,\s()]+$`,
+    String.raw`#include\s*[<"][^<>"]+[>"]\s*(?:\/\/.*)?$`,
+    String.raw`use\s[\w:{}*,\s]+(?:;\s*)?$`,
+  ].join("|")})`
+);
 
-/** A .gitattributes pattern as git reads it: a name at any depth when it has no slash, else a path from the file's folder; ** spans folders. */
-function glob(pattern: string) {
-  const deep = !pattern.includes("/");
-  const p = pattern.replace(/^\//, "");
-  let re = "";
+/** A place in a .gitattributes pattern: one character it takes; or many, any or none, and with `dirs` only whole folders. */
+interface Place {
+  takes: (c: string) => boolean;
+  many?: boolean;
+  dirs?: boolean;
+}
+
+/**
+ * A .gitattributes pattern as git reads it: a name at any depth when it has no slash, else a path from the file's folder; ** spans
+ * folders. Read a character at a time, every way it could match at once, so many stars cost no more than one; a pattern that can't
+ * be read matches nothing.
+ */
+function glob(pattern: string): (path: string) => boolean {
+  const p = `${pattern.includes("/") ? "" : "**/"}${pattern.replace(/^\//, "")}`;
+  const places: Place[] = [];
   for (let i = 0; i < p.length; i++) {
     const c = p[i]!;
     if (c === "*" && p[i + 1] === "*") {
-      re += p[i + 2] === "/" ? "(?:.*/)?" : ".*";
-      i += p[i + 2] === "/" ? 2 : 1;
+      const dirs = p[i + 2] === "/";
+      places.push({ takes: () => true, many: true, dirs });
+      i += dirs ? 2 : 1;
     } else if (c === "*") {
-      re += "[^/]*";
+      places.push({ takes: (x) => x !== "/", many: true });
     } else if (c === "?") {
-      re += "[^/]";
+      places.push({ takes: (x) => x !== "/" });
     } else if (c === "[" && p.indexOf("]", i + 2) > 0) {
       const j = p.indexOf("]", i + 2);
-      re += `[${p
+      const of = p
         .slice(i + 1, j)
         .replace(/^!/, "^")
-        .replaceAll("\\", "\\\\")}]`;
+        .replaceAll("\\", "\\\\");
+      try {
+        const re = new RegExp(`[${of}]`);
+        places.push({ takes: (x) => re.test(x) });
+      } catch {
+        return () => false;
+      }
       i = j;
     } else {
-      re += c.replaceAll(/[.+^${}()|\\\]]/g, "\\$&");
+      places.push({ takes: (x) => x === c });
     }
   }
-  return new RegExp(`^${deep ? "(?:.*/)?" : ""}${re}$`);
+  /** At a place, and past it too where it may take nothing. */
+  const reach = (at: Set<number>, k: number) => {
+    at.add(k);
+    if (places[k]?.many) {
+      reach(at, k + 1);
+    }
+  };
+  return (path) => {
+    let at = new Set<number>();
+    reach(at, 0);
+    for (const c of path) {
+      const next = new Set<number>();
+      for (const k of at) {
+        const place = places[k];
+        if (!place?.takes(c)) {
+          continue;
+        }
+        if (!place.many) {
+          reach(next, k + 1);
+        } else if (!place.dirs || c === "/") {
+          reach(next, k);
+        } else {
+          next.add(k);
+        }
+      }
+      at = next;
+    }
+    return at.has(places.length);
+  };
 }
 
 /**
@@ -83,7 +144,7 @@ export function generated(attributes: [dir: string, text: string][]) {
         return [
           {
             dir: dir ? `${dir}/` : "",
-            re: glob(pattern),
+            matches: glob(pattern),
             on:
               attr === "linguist-generated" ||
               attr === "linguist-generated=true",
@@ -91,18 +152,11 @@ export function generated(attributes: [dir: string, text: string][]) {
         ];
       })
     );
-  return (path: string) => {
-    if (LOCK.test(path)) {
-      return true;
-    }
-    let on = false;
-    for (const r of rules) {
-      if (path.startsWith(r.dir) && r.re.test(path.slice(r.dir.length))) {
-        on = r.on;
-      }
-    }
-    return on;
-  };
+  return (path: string) =>
+    LOCK.test(path) ||
+    !!rules.findLast(
+      (r) => path.startsWith(r.dir) && r.matches(path.slice(r.dir.length))
+    )?.on;
 }
 
 /** The lines a hunk adds and removes, without their marks. */
@@ -114,26 +168,40 @@ const changedLines = (h: Hunk) =>
 /** A name alone in an import's braces: `  b,`, `  type D as E,`. */
 const NAME = /^\s*(type\s+)?[\w$]+(\s+as\s+[\w$]+)?\s*,?\s*$/;
 
+/** What opens an import's names, one a line, and an export's, which another file's path has to close; and what closes them. */
+const OPENS =
+  /^\s*import\s+(type\s+)?([\w$]+\s*,\s*)?\{\s*$|^\s*from\s+[\w.]+\s+import\s*\(\s*$/;
+const EXPORTS = /^\s*export\s+(type\s+)?\{\s*$/;
+const CLOSES = new RegExp(String.raw`^\s*\}\s*from\s*${ENDS}`);
+
 /** Whether a hunk changes imports alone: whole lines, and the names inside an import's braces, opened or closed in the hunk. */
 function importsOnly(h: Hunk) {
   const text = h.lines.map((l) => l.slice(1));
   const inside = new Set<number>();
+  /** The lines from one on, that way, that are names, and the line that ends them; none at the hunk's end. */
   const names = (from: number, by: 1 | -1) => {
-    for (let k = from; NAME.test(text[k] ?? "}"); k += by) {
-      inside.add(k);
-    }
+    let k = from;
+    for (; NAME.test(text[k] ?? "}"); k += by) {}
+    return {
+      lines: Array.from(
+        { length: Math.abs(k - from) },
+        (_, n) => from + n * by
+      ),
+      end: text[k],
+    };
   };
   for (const [i, l] of text.entries()) {
-    if (
-      /^\s*(import|export)\b[^}]*\{\s*$|^\s*from\s+\S+\s+import\s*\(\s*$/.test(
-        l
-      )
-    ) {
-      inside.add(i);
-      names(i + 1, 1);
-    } else if (/^\s*\}\s*from\s+["']/.test(l)) {
-      inside.add(i);
-      names(i - 1, -1);
+    if (OPENS.test(l) || EXPORTS.test(l)) {
+      const { lines, end } = names(i + 1, 1);
+      if (OPENS.test(l) || end === undefined || CLOSES.test(end)) {
+        for (const k of [i, ...lines]) {
+          inside.add(k);
+        }
+      }
+    } else if (CLOSES.test(l)) {
+      for (const k of [i, ...names(i - 1, -1).lines]) {
+        inside.add(k);
+      }
     }
   }
   const own = changedLines(h);
