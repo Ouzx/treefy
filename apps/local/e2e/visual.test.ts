@@ -3127,6 +3127,45 @@ test.describe("the queue (ADR-133)", () => {
     await expect.poll(() => titles(page)).toEqual(all);
   });
 
+  test("a task of two branches joins another whole, in one press and one ask", async ({
+    page,
+  }) => {
+    const { origin, headers } = server();
+    const about = { headers, params: { project: "quay" } };
+    const post = async (data: object) =>
+      expect(
+        (
+          await page.request.post(`${origin}/api/tasks`, { ...about, data })
+        ).ok()
+      ).toBe(true);
+    const [bells, names] = ["wt/quiet-bells", "wt/bell-names"];
+    await openQuay(page, "#queue");
+    await post({ branch: names, with: bells });
+    try {
+      await openQuay(
+        page,
+        `#queue?entry=${encodeURIComponent(`branch:${bells}`)}`
+      );
+      const asks: number[] = [];
+      page.on("response", (r) => {
+        if (r.request().method() === "POST" && r.url().includes("/api/tasks")) {
+          asks.push(r.status());
+        }
+      });
+      const read = page.waitForResponse(
+        (r) => /\/api\/tasks\?.*again=1/.test(r.url()),
+        { timeout: 10_000 }
+      );
+      await page.locator("[aria-label='More for this task']").click();
+      await page.locator(".mi", { hasText: "An empty berth" }).click();
+      await read;
+      expect(asks).toEqual([200]);
+    } finally {
+      await post({ branch: names });
+      await post({ branch: bells });
+    }
+  });
+
   test("R held down judges one task, not the next as it comes; in Review+ it doesn't take its verdict back", async ({
     page,
   }) => {

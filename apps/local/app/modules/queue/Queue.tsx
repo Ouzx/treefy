@@ -152,11 +152,9 @@ function cleanUp(merged: readonly Merged[]) {
 
 /** Two names of one piece of work made one task, or a task's branch one of its own again, where the names alone don't tell. */
 function Same({ t, all }: { t: Task; all: readonly Task[] }) {
-  const link = async (branches: string[], other?: string) => {
+  const link = async (branch: string, other?: string) => {
     try {
-      for (const b of branches) {
-        await src.value.linkTask!(name.value, b, other);
-      }
+      await src.value.linkTask!(name.value, branch, other);
       await readTasks(true);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
@@ -180,7 +178,7 @@ function Same({ t, all }: { t: Task; all: readonly Task[] }) {
               key={b.name}
               type="button"
               class="mi"
-              onClick={() => (close(), void link([b.name]))}
+              onClick={() => (close(), void link(b.name))}
             >
               <Branch size={14} />
               <span>Split off {b.name}</span>
@@ -194,13 +192,8 @@ function Same({ t, all }: { t: Task; all: readonly Task[] }) {
                 key={x.id}
                 type="button"
                 class="mi"
-                onClick={() => (
-                  close(),
-                  void link(
-                    t.branches.map((b) => b.name),
-                    x.id
-                  )
-                )}
+                // One of its branches: the ones linked to it go with it
+                onClick={() => (close(), void link(t.branches[0]!.name, x.id))}
               >
                 <span class="qu-lane" data-lane={x.lane} />
                 <span>{x.title}</span>
