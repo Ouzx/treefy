@@ -24,6 +24,7 @@ export type View =
   | "queue"
   | "overview"
   | "review"
+  | "plus"
   | "wizard"
   | "docs"
   | "prs"
@@ -37,6 +38,7 @@ const VIEWS: View[] = [
   "queue",
   "overview",
   "review",
+  "plus",
   "wizard",
   "prs",
   "files",
@@ -422,8 +424,11 @@ export const go = (r: Route) => (route.value = r);
 export const home = (): Route => ({
   view: src.value.tasks ? "queue" : "overview",
 });
-/** Whether a view has a tab here: the queue only where the source reads the work as tasks. */
-export const offered = (view: View) => view !== "queue" || !!src.value.tasks;
+/** Whether a view has a tab here: the queue and Review+ only where the source reads the work as tasks. */
+export const offered = (view: View) =>
+  (view !== "queue" && view !== "plus") || !!src.value.tasks;
+/** Whether a view walks a change's steps: the Wizard, and Review+, which is built on it. */
+export const walks = (view: View) => view === "wizard" || view === "plus";
 
 /** The texts drawn in this page, by id: the server's as read, and a snapshot page's own, which has no server to keep them. */
 const drawings = new Map<string, string>();

@@ -183,6 +183,7 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless
     ├── ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on → packages/core/src/card.ts#cardFor, apps/cli/verbs/proof.ts#proofOf
     ├── ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge → apps/local/modules/tasks/tasks.ts#tasksOf, apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes, apps/local/app/modules/queue/Queue.tsx#Queue
+    ├── ADR-134 · Review+, a task on one page beside Review: its card, what needs you, the walk, the verdict → apps/local/app/modules/plus/steps.ts#plusSteps
     └── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
 ```
 
@@ -1057,6 +1058,15 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, what the page leaves out:** no summary line for a task, the title being its card's; no button to take a question's default, as it is what the agent goes on with and shows picked; no collisions on your rows, since they change the merge and not what to read first (they're on the card and under Approved); no merge from here. A task that isn't ready names what's left, and one press asks its agent for all of it.
 - **Decision, a verdict is the task's:** on each of its branches, at the revision its card was read at, and to each open PR of it as the setting says (apps/local/app/modules/review/Verdict.tsx#judgeTask). It is one step to undo, as the next task is already in front of you. A commit after it makes it nothing.
 - **Consequences:** the first read of a workspace costs a review for each branch and one ask of GitHub for each repo; after it, the kept copies answer and only branches that moved are read again. A task with no card still shows, by its PR's title and first paragraph, with the card in what's left for its agent.
+
+## ADR-134 · Review+, a task on one page beside Review: its card, what needs you, the walk, the verdict
+
+- **Context:** a task's review took Overview for whose turn it is, the PR's page for what it does, Review for its flows, the Wizard for its steps, and Diff or GitHub for the verdict, in each repo. The owner wants one page, and has a lot of detailed work in Review: "can you fork it to name like Review+, or something like that in this development phase, then we can find a good harmony between those pages".
+- **Decision, beside, not instead:** a view of its own, Review+, on Shift and 2; Review's page is not touched. It is no copy of either: it is the Wizard under another head (apps/local/app/modules/wizard/Wizard.tsx#Wizard), so its cards, marks, keys and minimap are the ones that work today, a file checked in one is checked in the other, and a fix to one is a fix to both.
+- **Decision, one order for every task:** its card; what needs you; the walk; what's folded; your verdict (apps/local/app/modules/plus/steps.ts#plusSteps). What needs you is each step with a ✗, a ?, a doubt or a must-read change, moved out of an agent's tour too, whose order the Wizard keeps. A place the pre-review wants looked at where nothing changed is a step of its own there: the tour can't hold it, and nobody would see it.
+- **Decision, one line on top:** the task, its PR in each repo with its checks, how many files are reviewed, and the verdict, slim in zen as Review's and Diff's are (ADR-135). No tabs under it, no filters, no panels: those are Review's, a press of 2 away on the same change.
+- **Decision, it ends in the verdict:** the last stop lists the steps not read yet and the open must-fix notes, and stops nobody: approving with steps unread is the reviewer's to choose. Given, it offers the next task that waits, so the queue is worked through without going back to it.
+- **Consequences:** nine tabs where the work is read as tasks, two of them reviews, until the owner says how they become one; at 1100 px and less their names fold to icons. A change on no task, a commit or a merged branch, walks the same steps with no card.
 
 ## ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button
 

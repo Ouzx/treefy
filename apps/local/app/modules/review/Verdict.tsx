@@ -333,7 +333,7 @@ export function judge(
 }
 
 /**
- * A task judged, from its card: approved, sent back, or a verdict taken back, on each of its branches at the revision
+ * A task judged, from its card or from Review+: approved, sent back, or a verdict taken back, on each of its branches at the revision
  * its card was read at, and to the open PR of each of its repos as the setting says. Judging it is looking at it. A step undo takes
  * back, since the next task is already in front of you.
  */

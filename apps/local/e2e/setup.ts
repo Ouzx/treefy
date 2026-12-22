@@ -388,7 +388,7 @@ export default async function setup() {
     TREEFY_E2E_FERRY: ferry,
     TREEFY_E2E_SCHED: join(ferry, "ferry-tide-window-scheduler"),
   });
-  // quay, a workspace whose work is tasks, for the queue: one in two repos with a question, one its card is enough for,
+  // quay, a workspace whose work is tasks, for the queue and Review+: one in two repos with a question, one its card is enough for,
   // and one with nothing written for its reviewer yet
   const quay = join(dir, "quay");
   const parts = { "quay-api": ["bells", "berths"], "quay-web": ["bells"] };

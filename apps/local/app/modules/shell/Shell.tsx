@@ -17,6 +17,7 @@ import {
   Orbit,
   Pulse,
   Question,
+  ReviewPlus,
   Search,
   Sun,
   UpDown,
@@ -53,6 +54,7 @@ import {
   toast,
   toasts,
   undo,
+  walks,
   writeNote,
 } from "../../store";
 import type { Tab, View } from "../../store";
@@ -85,6 +87,7 @@ const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "queue", label: "Queue", icon: <Inbox size={15} /> },
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
   { view: "review", label: "Review", icon: <Columns size={15} /> },
+  { view: "plus", label: "Review+", icon: <ReviewPlus size={15} /> },
   { view: "wizard", label: "Wizard", icon: <Wand size={15} /> },
   { view: "prs", label: "PRs", icon: <Branch size={15} /> },
   { view: "files", label: "Files", icon: <Code size={15} /> },
@@ -206,6 +209,7 @@ export function Shell() {
               "docs",
               "diff",
               "queue",
+              "plus",
               "box",
               "session",
               "nextNote",
@@ -436,7 +440,7 @@ export function Shell() {
           )}
           {p &&
             (r.view === "review" ||
-              r.view === "wizard" ||
+              walks(r.view) ||
               r.view === "docs" ||
               r.view === "diff" ||
               (r.view === "files" && r.entry)) && (
@@ -563,8 +567,8 @@ function Page({ view }: { view: View }) {
   if (view === "review") {
     return <ReviewView />;
   }
-  if (view === "wizard") {
-    return <Wizard />;
+  if (walks(view)) {
+    return <Wizard key={view} plus={view === "plus"} />;
   }
   if (view === "docs") {
     return <Atlas key={view} kind="docs" />;

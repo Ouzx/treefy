@@ -11,9 +11,11 @@ export const PLACES = [
 ] as const;
 export type Place = (typeof PLACES)[number]["value"];
 
-/** The legend's place of a page: its own, Review's for Diff, whose cards are Review's, else everywhere's (a drawn tree's page). */
+/** The legend's place of a page: its own, Review's for Diff, whose cards are Review's, the Wizard's for Review+, which walks its steps, else everywhere's (a drawn tree's page). */
 export const placeOf = (view: string): Place =>
   view === "diff"
     ? "review"
-    : (PLACES.find((p) => p.value === view && p.value !== "all")?.value ??
-      "all");
+    : view === "plus"
+      ? "wizard"
+      : (PLACES.find((p) => p.value === view && p.value !== "all")?.value ??
+        "all");

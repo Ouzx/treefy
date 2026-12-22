@@ -2,7 +2,7 @@ import { signal } from "@preact/signals";
 import { openFlags } from "@treefy/core";
 import type { Bodies, Review } from "@treefy/core";
 
-import { name, reviewed } from "../store";
+import { name, reviewed, walks } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
@@ -342,7 +342,7 @@ export function viewOn(
 ): Route {
   const entry =
     open ??
-    (view === "review" || view === "wizard" || view === "diff"
+    (view === "review" || walks(view) || view === "diff"
       ? leadEntry(entries, by)?.id
       : undefined);
   const pr =

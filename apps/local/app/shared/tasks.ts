@@ -5,7 +5,7 @@ import { changes, name, src } from "../store";
 import type { Tasks } from "../types";
 import { paced } from "./util";
 
-// The work here as tasks (modules/tasks/tasks.ts on the server), read by the queue, and kept while the project is open
+// The work here as tasks (modules/tasks/tasks.ts on the server), read by the queue and Review+, and kept while the project is open
 
 /** The tasks last read, and the project they're of; or why they weren't. */
 const read = signal<{ at: string; all?: Tasks; failed?: string } | undefined>(

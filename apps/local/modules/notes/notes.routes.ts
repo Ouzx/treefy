@@ -27,6 +27,7 @@ const WRITTEN_IN = [
   "queue",
   "overview",
   "review",
+  "plus",
   "wizard",
   "files",
   "docs",

@@ -468,4 +468,5 @@ test("the app's home is the queue where the server reads the work as tasks; Over
     view: "queue",
     entry: "branch:wt/x",
   });
+  expect(store.fromHash("#plus?step=1")).toEqual({ view: "plus", step: 1 });
 });

@@ -98,7 +98,7 @@ function Row({
   );
 }
 
-const open = (t: Task) => go({ view: "review", entry: t.branches[0]!.entry });
+const open = (t: Task) => go({ view: "plus", entry: t.branches[0]!.entry });
 
 /** A list folded under one line, with the one thing to do for all of it. */
 function Fold({

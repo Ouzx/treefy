@@ -41,6 +41,7 @@ import {
   PullRequest,
   Pulse,
   Question,
+  ReviewPlus,
   Search,
   Swatches,
   Tree,
@@ -75,6 +76,7 @@ import {
   route,
   settingsOpen,
   src,
+  walks,
   writeNote,
 } from "../../store";
 import type { Route, Tab } from "../../store";
@@ -116,6 +118,7 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["queue", "Queue", <Inbox />],
   ["overview", "Overview", <Pulse />],
   ["review", "Review", <Columns />],
+  ["plus", "Review+", <ReviewPlus />],
   ["wizard", "Wizard", <Wand />],
   ["prs", "PRs", <Branch />],
   ["files", "Files", <Code />],
@@ -364,10 +367,10 @@ export function Palette() {
       act("Open on GitHub", <External />, () => void openOnGitHub());
     }
     // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (modules/find/FindBar.tsx#findKey)
-    const findHere = r.view === "review" || r.view === "wizard";
+    const findHere = r.view === "review" || walks(r.view);
     if (findHere) {
       act(
-        r.view === "wizard"
+        walks(r.view)
           ? "Find in the steps"
           : "Find in this review: its flows and code",
         <Search />,

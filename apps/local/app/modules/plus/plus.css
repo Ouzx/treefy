@@ -1,0 +1,76 @@
+/* Review+ (ADR-134): one line on top, the Wizard's two panes under it. The view's class is rplus, as .plus is a line added */
+.rplus {
+  height: calc(calc(100 * var(--vh)) - var(--top));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+.rplus > .wizard {
+  height: auto;
+  min-height: 0;
+}
+.rp-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+.rp-head h1 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+.rp-head .qu-acts {
+  flex-wrap: nowrap;
+  padding: 0;
+}
+.rp-pr {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.rp-pr:hover {
+  color: var(--fg);
+}
+.wcard.rp-card {
+  display: block;
+  padding: 0;
+}
+.rp-none {
+  padding: 32px;
+}
+.rp-verdict {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.rp-verdict ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 18px;
+}
+.rp-all,
+.rp-must {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--green);
+}
+.rp-must {
+  color: var(--amber);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rp-next {
+    animation: ix-in var(--duration-fast) var(--ease-smooth-out);
+  }
+}

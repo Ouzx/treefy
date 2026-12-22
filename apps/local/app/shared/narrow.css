@@ -130,6 +130,12 @@
     font-size: var(--text-2xl);
   }
 }
+/* Nine tabs, the queue and Review+ among them: their names make room first, but for the one open */
+@media (max-width: 1100px) {
+  .tabs:has(.tab:nth-child(9)) .tab:not([aria-current]) .tlbl {
+    display: none;
+  }
+}
 /* A phone: the top bar keeps the switchers and the box; the theme, the chime and the keys wait in the box and Settings */
 @media (max-width: 560px) {
   .brand-word,
@@ -144,7 +150,7 @@
   }
   /* The tabs fit without scrolling: each an icon, the one open with its name too */
   .tab {
-    padding: 0 10px;
+    padding: 0 8px;
   }
   .tab:not([aria-current]) .tlbl {
     display: none;

@@ -33,6 +33,9 @@ export interface Step {
   parts?: { node: string; items: Item[] }[];
   /** The closing step's groups, each folded to a line (walk.ts). */
   folds?: Fold[];
+  /** Review+'s own (modules/plus/steps.ts): the head it's listed under, and a stop that is no step of the change, the task's card or the verdict. */
+  part?: string;
+  stop?: "card" | "verdict";
 }
 
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
@@ -67,7 +70,8 @@ export function fromTour(
   r: Review,
   views: DocView[],
   u: Units,
-  pre: Tour | null | undefined
+  pre: Tour | null | undefined,
+  doubted: Doubted[]
 ): Step[] {
   return t.steps.map((s) => {
     const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
@@ -104,16 +108,16 @@ export function fromTour(
       items,
       keys,
       place,
-      call: firstOf(
+      ...firstOf(
         items,
         keys,
         u,
         pre,
-        [],
+        doubted,
         v && s.at.node !== undefined
           ? { doc: v.doc.path, label: s.at.node }
           : undefined
-      ).call,
+      ),
     };
   });
 }

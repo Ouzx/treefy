@@ -51,9 +51,15 @@ describe("the keys, as a game lays them out", () => {
     );
   });
 
-  test("the queue sits on Shift and 1: every view keeps the number it had", () => {
-    const e = press("!", "Digit1", { shiftKey: true });
-    expect([hit(e, "queue"), hit(e, "overview")]).toEqual([true, false]);
+  test("the queue and Review+ sit on Shift and 1 and 2: every view keeps the number it had while the two reviews stand side by side", () => {
+    for (const [i, v] of (["queue", "plus"] as const).entries()) {
+      const e = press("!", `Digit${i + 1}`, { shiftKey: true });
+      expect([hit(e, v), hit(e, "overview"), hit(e, "review")]).toEqual([
+        true,
+        false,
+        false,
+      ]);
+    }
   });
 
   test("Diff, the last tab: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {

@@ -2666,6 +2666,9 @@ for (const theme of ["light", "dark"] as const) {
 
       for (const [name, hash, at] of [
         ["queue", "#queue?entry=branch%3Awt%2Fquiet-bells", ".tcard"],
+        ["plus", "#plus?entry=branch%3Awt%2Fquiet-bells", ".tcard"],
+        ["plus-step", "#plus?entry=branch%3Awt%2Fquiet-bells&step=1", ".chg"],
+        ["plus-end", "#plus?entry=branch%3Awt%2Fquiet-bells&step=4", ".wcard"],
       ] as const) {
         test(`${name}: nothing past the window's edge, and as it looked`, async ({
           page,
@@ -2759,5 +2762,24 @@ test.describe("the queue (ADR-133)", () => {
     // Its note to the agent goes too, so the task is yours again
     await kept(page, "Control+z", "DELETE", "/api/notes");
     await expect(page.locator(".tc-answer.yours")).toHaveCount(0);
+  });
+
+  test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({
+    page,
+  }) => {
+    await openQuay(page, "#queue?entry=branch%3Awt%2Fempty-berth");
+    await page.locator(".qu-open").click();
+    await expect(page.locator(".rp-head h1")).toHaveText(
+      "An empty berth says it is empty"
+    );
+    await expect(page.locator(".wi").first()).toContainText("The task");
+    await expect(page.locator(".wi").last()).toContainText("Your verdict");
+    await page.locator(".wi").last().click();
+    await page.locator(".rp-verdict .ok").click();
+    await expect(page.locator(".rp-next")).toContainText(
+      "Next: No bell between ten and six"
+    );
+    await page.locator(".rp-verdict .ok").click();
+    await expect(page.locator(".rp-next")).toHaveCount(0);
   });
 });

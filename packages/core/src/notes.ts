@@ -40,6 +40,7 @@ export interface NoteFrom {
     | "queue"
     | "overview"
     | "review"
+    | "plus"
     | "wizard"
     | "files"
     | "docs"

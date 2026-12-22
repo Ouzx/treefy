@@ -235,6 +235,10 @@
   padding: 0;
   --gut: 12px;
 }
+/* A step's node with no words of its own: nothing to frame */
+.wmain .nodecard:empty {
+  display: none;
+}
 .wcard > .nodecard,
 .wcard > .chglist {
   margin: 0;

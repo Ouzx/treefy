@@ -32,6 +32,7 @@ const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
   queue: "Queue",
   overview: "Overview",
   review: "Review",
+  plus: "Review+",
   wizard: "Wizard",
   files: "Files",
   docs: "Docs",
@@ -94,16 +95,18 @@ export function fromRoute(
   const named =
     tree && r.node !== undefined ? model(tree).names.get(r.node) : undefined;
   const node = named && nodeWords(named);
+  const step = [`step ${(r.step ?? 0) + 1}`];
   const picks = {
     queue: [],
     overview: [],
+    plus: step,
     review: [
       r.mode &&
         r.mode !== "split" &&
         { map: "Map", flags: "Flags", pr: "PR" }[r.mode],
       node ?? (r.doc && docWords(r.doc)),
     ],
-    wizard: [`step ${(r.step ?? 0) + 1}`],
+    wizard: step,
     files: [],
     docs: [r.doc && docWords(r.doc), node],
     prs: [],

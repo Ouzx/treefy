@@ -389,7 +389,8 @@ function Order({ t }: { t: Task }) {
 
 /**
  * A task as its reviewer reads it first (ADR-133): the four questions of its card, each always in the same place, whether each line of
- * it is proven, and its parts across the repos; what's left for its agent on top while anything is. The queue shows it whole.
+ * it is proven, and its parts across the repos; what's left for its agent on top while anything is. The queue shows it whole, and
+ * Review+ opens on it.
  */
 export function TaskCard({ t }: { t: Task }) {
   const { card } = t;

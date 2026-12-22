@@ -27,7 +27,7 @@ import { flash, reveal, scrollerOf, unreveal } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import { patch, reviews, route, shown } from "../../store";
+import { patch, reviews, route, shown, walks } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/Review";
@@ -62,7 +62,7 @@ export const walked = signal<
  */
 const findable = () =>
   route.value.view === "review" ||
-  route.value.view === "wizard" ||
+  walks(route.value.view) ||
   route.value.view === "diff";
 
 /**
@@ -92,7 +92,7 @@ export function FindBar() {
   return on ? (
     <Bar
       key={route.value.view}
-      wizard={route.value.view === "wizard"}
+      wizard={walks(route.value.view)}
       diff={route.value.view === "diff"}
     />
   ) : null;
@@ -256,7 +256,7 @@ function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
     <div
       class="fd"
       role="search"
-      aria-label={wizard ? "Find in the Wizard's steps" : "Find in this review"}
+      aria-label={wizard ? "Find in the steps" : "Find in this review"}
     >
       <div class="fd-bar">
         <Search size={15} />
@@ -266,12 +266,12 @@ function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
           value={q}
           placeholder={
             wizard
-              ? "Find in the Wizard's steps"
+              ? "Find in the steps"
               : "Find in this review's flows and code"
           }
           aria-label={
             wizard
-              ? "Find in the Wizard's steps"
+              ? "Find in the steps"
               : "Find in this review's flows and code"
           }
           spellcheck={false}
@@ -634,7 +634,7 @@ export async function showPlace(a: Anchor) {
   const me = walking;
   await drawn();
   const r = route.value;
-  const wizard = r.view === "wizard";
+  const wizard = walks(r.view);
   if (
     me !== walking ||
     !(wizard || (r.view === "review" && (r.mode ?? "split") === "split"))

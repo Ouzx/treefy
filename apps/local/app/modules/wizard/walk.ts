@@ -37,7 +37,7 @@ const KINDS: [NeedlessKind, title: string, why: string][] = [
 ];
 
 /** Whether a step is read on its own whatever else is folded: a pre-review's ✗ or ?, a doubt, a must-read change. */
-const urgent = (s: Step) =>
+export const urgent = (s: Step) =>
   s.call === "✗" || s.call === "?" || !!s.doubt || !!s.must;
 
 /**

@@ -69,6 +69,14 @@ import {
 } from "../../store";
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
+import {
+  CardStop,
+  judgeHere,
+  PlusHead,
+  standsAt,
+  VerdictStop,
+} from "../plus/parts";
+import { plusSteps } from "../plus/steps";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
@@ -104,7 +112,8 @@ interface Stop {
 const ASK =
   "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.";
 
-export function Wizard() {
+/** The Wizard; `plus`, Review+: the same walk under the task (modules/plus/). */
+export function Wizard({ plus = false }: { plus?: boolean }) {
   const p = project.value!;
   const r = route.value;
   const id = r.entry ?? firstEntry(p.entries)?.id;
@@ -144,7 +153,14 @@ export function Wizard() {
     return <Loading text="Reading the tour…" />;
   }
   return (
-    <Walk key={id} id={id} review={review} tour={tour} entry={entryIn(p, id)} />
+    <Walk
+      key={id}
+      id={id}
+      review={review}
+      tour={tour}
+      entry={entryIn(p, id)}
+      plus={plus}
+    />
   );
 }
 
@@ -154,11 +170,13 @@ function Walk({
   review,
   tour,
   entry,
+  plus,
 }: {
   id: string;
   review: Review;
   tour: Tour | null;
   entry?: Entry;
+  plus: boolean;
 }) {
   const p = project.value!;
   const m = marks.value;
@@ -178,17 +196,38 @@ function Walk({
   const doubted = doubtsOf(review);
   const bodies = bodiesOf(id);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
-  const steps = useMemo(
-    () =>
-      walkOf({
-        own: tour ? fromTour(tour, review, views, u, pre) : undefined,
-        auto: autoTour(review, views, u, rank, pre, doubted),
-        needless: review.needless ?? [],
-        excused: excused(review, bodies),
-        keyOf: (x) => u.change.get(x.key),
-      }),
-    [tour, review, views, u, rank, pre, doubted, JSON.stringify(bodies)]
-  );
+  const task = plus && !!entry && entry.target.kind !== "commit";
+  const steps = useMemo(() => {
+    const walk = walkOf({
+      own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
+      auto: autoTour(review, views, u, rank, pre, doubted),
+      needless: review.needless ?? [],
+      excused: excused(review, bodies),
+      keyOf: (x) => u.change.get(x.key),
+    });
+    const looks = pre?.steps.filter((s) => s.call === "✗" || s.call === "?");
+    return plus
+      ? plusSteps(
+          walk,
+          task,
+          pre && looks
+            ? fromTour({ ...pre, steps: looks }, review, views, u, pre, []).map(
+                (s, k) => ({ ...s, call: looks[k]!.call })
+              )
+            : []
+        )
+      : walk;
+  }, [
+    tour,
+    review,
+    views,
+    u,
+    rank,
+    pre,
+    doubted,
+    JSON.stringify(bodies),
+    task,
+  ]);
   // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = {
@@ -205,7 +244,7 @@ function Walk({
     };
     return () => void (walked.value = undefined);
   }, [review, steps]);
-  const seenKey = `treefy:seen:${name.value}:${id}`;
+  const seenKey = `treefy:seen${plus ? "+" : ""}:${name.value}:${id}`;
   const [seen, setSeen] = useState<ReadonlySet<number>>(
     () => new Set(kept.get<number[]>(seenKey, []))
   );
@@ -221,6 +260,9 @@ function Walk({
       : [];
   const doneAt = (k: number) => {
     const s = steps[k]!;
+    if (s.stop === "verdict") {
+      return !!standsAt(id, review);
+    }
     return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(k);
   };
   const done = steps.filter((_, k) => doneAt(k)).length;
@@ -417,6 +459,7 @@ function Walk({
         "sinceWhole",
         "moreUp",
         "moreDown",
+        ...(task ? (["approve", "changes"] as const) : []),
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -429,6 +472,17 @@ function Walk({
       const last = space.current;
       space.current = undefined;
       clearTimeout(lone.current);
+      if (k === "approve" || k === "changes") {
+        judgeHere(id, review, k === "approve" ? "approved" : "changes");
+        return e.preventDefault();
+      }
+      // The card's next question before the next step
+      const ask =
+        k === "act" && main.current?.querySelector<HTMLElement>("[data-asks]");
+      if (ask) {
+        ask.click();
+        return e.preventDefault();
+      }
       const atHead = pick === HEAD;
       const row = () => list.current?.querySelector(".wi.on");
       const ends = (down: boolean) =>
@@ -582,6 +636,7 @@ function Walk({
   );
   // Where a step is, as a chapter: its flow's title, or its file
   const chapter = (s: Step) =>
+    s.part ??
     s.group ??
     (s.at.doc
       ? (titles.get(s.at.doc) ?? s.at.doc)
@@ -636,64 +691,66 @@ function Walk({
         ))}
       </div>
     );
-  return (
+  const panes = (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
-        <div class="whead">
-          <div class={tour ? "wk agt" : "wk"}>
-            <Wand size={14} />{" "}
-            {tour
-              ? "A tour from your agent"
-              : "A walk through the changed nodes"}
-          </div>
-          <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
-          <div class="wfor">
-            <EntryIcon entry={entry} size={13} />{" "}
-            <span class="mono">{entry?.label ?? what(review)}</span>
-          </div>
-          {tour?.intro && (
-            <div
-              class="prose small"
-              dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
-            />
-          )}
-          {!tour && (
-            <div class="wnone">
-              No agent wrote a tour for this change yet, so this one starts with
-              what wants a look: the pre-review's ✗ and ?, doubts and must-read
-              changes. Then a step for each flow, and one last step with
-              everything that needs no reading of its own.
-              <button type="button" class="btn small" onClick={ask}>
-                <Message size={13} /> Ask for a tour
-              </button>
+        {!plus && (
+          <div class="whead">
+            <div class={tour ? "wk agt" : "wk"}>
+              <Wand size={14} />{" "}
+              {tour
+                ? "A tour from your agent"
+                : "A walk through the changed nodes"}
             </div>
-          )}
-          {pre === null && (
-            <div class="wnone">
-              No pre-review yet: a fresh agent's call on each place, ✗ wrong, ?
-              worth a look, ✓ fine to skim, so the risky parts come first.
-              <button type="button" class="btn small" onClick={askPrereview}>
-                <Message size={13} /> Ask for a pre-review
-              </button>
+            <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
+            <div class="wfor">
+              <EntryIcon entry={entry} size={13} />{" "}
+              <span class="mono">{entry?.label ?? what(review)}</span>
             </div>
-          )}
-          <div class="wprog">
-            <Ring done={done} total={steps.length} />
-            <span class="num">
-              {done}/{steps.length} steps done
-            </span>
-            {done > 0 && (
-              <button
-                type="button"
-                class="btn small wreset"
-                onClick={uncheckAll}
-                title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
-              >
-                Uncheck all
-              </button>
+            {tour?.intro && (
+              <div
+                class="prose small"
+                dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
+              />
             )}
+            {!tour && (
+              <div class="wnone">
+                No agent wrote a tour for this change yet, so this one starts
+                with what wants a look: the pre-review's ✗ and ?, doubts and
+                must-read changes. Then a step for each flow, and one last step
+                with everything that needs no reading of its own.
+                <button type="button" class="btn small" onClick={ask}>
+                  <Message size={13} /> Ask for a tour
+                </button>
+              </div>
+            )}
+            {pre === null && (
+              <div class="wnone">
+                No pre-review yet: a fresh agent's call on each place, ✗ wrong,
+                ? worth a look, ✓ fine to skim, so the risky parts come first.
+                <button type="button" class="btn small" onClick={askPrereview}>
+                  <Message size={13} /> Ask for a pre-review
+                </button>
+              </div>
+            )}
+            <div class="wprog">
+              <Ring done={done} total={steps.length} />
+              <span class="num">
+                {done}/{steps.length} steps done
+              </span>
+              {done > 0 && (
+                <button
+                  type="button"
+                  class="btn small wreset"
+                  onClick={uncheckAll}
+                  title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
+                >
+                  Uncheck all
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        )}
         <ol class="wlist" ref={list}>
           {steps.map((s, k) => {
             const head = chapter(s);
@@ -735,117 +792,137 @@ function Walk({
       </aside>
       <main class="wmain" ref={main}>
         {step ? (
-          <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
-            <div class="wmeta">
-              Step {i + 1} of {steps.length} · {chapter(step)}
-              {doneAt(i) && (
-                <span class="wdone">
-                  <Check size={12} /> done
-                </span>
-              )}
-              {/* The steps at the top too, beside where you are */}
-              <span class="wtop">
-                <button
-                  type="button"
-                  class="iconbtn sm"
-                  disabled={i === 0}
-                  onClick={() => to(i - 1)}
-                  {...tip("Previous step", "prevNode")}
-                  aria-label="Previous step"
-                >
-                  <ArrowLeft size={14} />
-                </button>
-                <button
-                  type="button"
-                  class="iconbtn sm"
-                  disabled={i === steps.length - 1}
-                  onClick={() => to(i + 1)}
-                  {...tip("Next step", "nextNode")}
-                  aria-label="Next step"
-                >
-                  <Arrow size={14} />
-                </button>
-              </span>
-            </div>
-            <h2>
-              {step.title}
-              {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
-              {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
-            </h2>
-            {step.text && (
-              <div
-                class="prose"
-                dangerouslySetInnerHTML={{ __html: md(step.text) }}
-              />
+          <div
+            class={`wcard ${step.stop === "card" ? "rp-card" : ""}`}
+            key={i}
+            data-at={JSON.stringify(step.at)}
+          >
+            {step.stop === "card" ? (
+              <CardStop entry={id} />
+            ) : (
+              <>
+                <div class="wmeta">
+                  Step {i + 1} of {steps.length}
+                  {chapter(step) && ` · ${chapter(step)}`}
+                  {doneAt(i) && (
+                    <span class="wdone">
+                      <Check size={12} /> done
+                    </span>
+                  )}
+                  {/* The steps at the top too, beside where you are */}
+                  <span class="wtop">
+                    <button
+                      type="button"
+                      class="iconbtn sm"
+                      disabled={i === 0}
+                      onClick={() => to(i - 1)}
+                      {...tip("Previous step", "prevNode")}
+                      aria-label="Previous step"
+                    >
+                      <ArrowLeft size={14} />
+                    </button>
+                    <button
+                      type="button"
+                      class="iconbtn sm"
+                      disabled={i === steps.length - 1}
+                      onClick={() => to(i + 1)}
+                      {...tip("Next step", "nextNode")}
+                      aria-label="Next step"
+                    >
+                      <Arrow size={14} />
+                    </button>
+                  </span>
+                </div>
+                <h2>
+                  {step.title}
+                  {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
+                  {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
+                </h2>
+                {step.text && (
+                  <div
+                    class="prose"
+                    dangerouslySetInnerHTML={{ __html: md(step.text) }}
+                  />
+                )}
+                {step.at.doc && step.node === undefined && step.at.node && (
+                  <div class="callout">
+                    <span>
+                      This step names {step.at.node} in {step.at.doc}, which
+                      this change doesn't have. <LinkAsk path={step.at.doc} />
+                    </span>
+                  </div>
+                )}
+                {step.v && (step.node !== undefined || step.parts) && (
+                  <Context
+                    v={step.v}
+                    ids={step.parts?.map((x) => x.node) ?? [step.node!]}
+                    u={u}
+                    onOpen={(n) =>
+                      go({
+                        view: "review",
+                        mode: "split",
+                        entry: id,
+                        doc: step.v!.doc.path,
+                        node: n,
+                      })
+                    }
+                  />
+                )}
+                {step.v && step.node !== undefined && (
+                  <NodeCard
+                    v={step.v}
+                    id={step.node}
+                    has={step.items.length > 0}
+                    sel={pick === HEAD}
+                    bare
+                  />
+                )}
+                {step.parts?.map((x) => (
+                  <section class="wpart" key={x.node}>
+                    <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
+                    <NodeCard
+                      v={step.v!}
+                      id={x.node}
+                      has={x.items.length > 0}
+                      bare
+                    />
+                    {listed(x.items, x.node)}
+                  </section>
+                ))}
+                {!step.parts && !step.folds && listed(step.items, step.node)}
+                {step.folds && (
+                  <Folds
+                    folds={step.folds}
+                    open={open}
+                    pick={pick}
+                    onFold={(f) => {
+                      setPick(foldKey(f));
+                      unfold(f.title);
+                    }}
+                    onCheck={(f) =>
+                      check(
+                        f.keys,
+                        !f.keys.every((k) => marks.value.has(k)),
+                        u,
+                        titles,
+                        "code"
+                      )
+                    }
+                    draw={(items) => listed(items)}
+                  />
+                )}
+                {step.place && <NamedCode place={step.place} />}
+                {step.stop === "verdict" && (
+                  <VerdictStop
+                    entry={id}
+                    review={review}
+                    steps={steps}
+                    doneAt={doneAt}
+                    onStep={to}
+                  />
+                )}
+              </>
             )}
-            {step.at.doc && step.node === undefined && step.at.node && (
-              <div class="callout">
-                <span>
-                  This step names {step.at.node} in {step.at.doc}, which this
-                  change doesn't have. <LinkAsk path={step.at.doc} />
-                </span>
-              </div>
-            )}
-            {step.v && (step.node !== undefined || step.parts) && (
-              <Context
-                v={step.v}
-                ids={step.parts?.map((x) => x.node) ?? [step.node!]}
-                u={u}
-                onOpen={(n) =>
-                  go({
-                    view: "review",
-                    mode: "split",
-                    entry: id,
-                    doc: step.v!.doc.path,
-                    node: n,
-                  })
-                }
-              />
-            )}
-            {step.v && step.node !== undefined && (
-              <NodeCard
-                v={step.v}
-                id={step.node}
-                has={step.items.length > 0}
-                sel={pick === HEAD}
-                bare
-              />
-            )}
-            {step.parts?.map((x) => (
-              <section class="wpart" key={x.node}>
-                <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
-                <NodeCard
-                  v={step.v!}
-                  id={x.node}
-                  has={x.items.length > 0}
-                  bare
-                />
-                {listed(x.items, x.node)}
-              </section>
-            ))}
-            {!step.parts && !step.folds && listed(step.items, step.node)}
-            {step.folds && (
-              <Folds
-                folds={step.folds}
-                open={open}
-                pick={pick}
-                onFold={(f) => {
-                  setPick(foldKey(f));
-                  unfold(f.title);
-                }}
-                onCheck={(f) =>
-                  check(
-                    f.keys,
-                    !f.keys.every((k) => marks.value.has(k)),
-                    u,
-                    titles,
-                    "code"
-                  )
-                }
-                draw={(items) => listed(items)}
-              />
-            )}
-            {step.place && <NamedCode place={step.place} />}
           </div>
         ) : (
           <Empty icon={<Check size={20} />} title="Nothing to walk through">
@@ -882,31 +959,41 @@ function Walk({
                 Skip
               </button>
             )}
-            <button
-              type="button"
-              class="btn primary"
-              onClick={finish}
-              {...tip(
-                "Mark it reviewed and go on",
-                ...(pick === undefined ? (["act"] as const) : [])
-              )}
-            >
-              <Check size={14} />{" "}
-              {step.keys.length
-                ? doneAt(i)
-                  ? "Reviewed"
-                  : "Mark reviewed"
-                : "Read"}
-              {i < steps.length - 1 ? (
-                <>
-                  , next <Arrow size={14} />
-                </>
-              ) : null}
-            </button>
+            {step.stop !== "verdict" && (
+              <button
+                type="button"
+                class="btn primary"
+                onClick={finish}
+                {...tip(
+                  "Mark it reviewed and go on",
+                  ...(pick === undefined ? (["act"] as const) : [])
+                )}
+              >
+                <Check size={14} />{" "}
+                {step.keys.length
+                  ? doneAt(i)
+                    ? "Reviewed"
+                    : "Mark reviewed"
+                  : "Read"}
+                {i < steps.length - 1 ? (
+                  <>
+                    , next <Arrow size={14} />
+                  </>
+                ) : null}
+              </button>
+            )}
           </div>
         )}
       </main>
     </div>
+  );
+  return plus ? (
+    <div class="rplus">
+      <PlusHead review={review} entry={entry} u={u} where={step?.title} />
+      {panes}
+    </div>
+  ) : (
+    panes
   );
 }
 

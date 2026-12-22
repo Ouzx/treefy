@@ -30,5 +30,7 @@ test("each page opens the legend at its own place; a page with none, a drawn tre
   expect(placeOf("draw")).toBe("all");
   // Diff's cards are Review's, and so are their marks and colors
   expect(placeOf("diff")).toBe("review");
+  // Review+ walks the Wizard's steps
+  expect(placeOf("plus")).toBe("wizard");
   expect(placeOf("all")).toBe("all");
 });

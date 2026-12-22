@@ -17,6 +17,7 @@ import { what } from "./Review";
 export function ZenHead({
   review,
   entry,
+  title,
   where,
   done,
   total,
@@ -24,6 +25,8 @@ export function ZenHead({
 }: {
   review: Review;
   entry?: Entry;
+  /** The change's name in the line, when it has a better one than its PR's or its branch's: its task's. */
+  title?: string;
   /** The flow or the file you're in. */
   where?: string;
   done: number;
@@ -51,13 +54,14 @@ export function ZenHead({
       <div class="zline" aria-hidden="true">
         {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} size={14} />}
         <span class="zl-t">
-          {pr ? (
-            <>
-              <span class="faint">#{pr.number}</span> {pr.title}
-            </>
-          ) : (
-            (entry?.label ?? what(review))
-          )}
+          {title ??
+            (pr ? (
+              <>
+                <span class="faint">#{pr.number}</span> {pr.title}
+              </>
+            ) : (
+              (entry?.label ?? what(review))
+            ))}
         </span>
         {where && (
           <>
