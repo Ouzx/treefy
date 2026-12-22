@@ -182,7 +182,7 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 └── The owner's eighteenth review round, 2026-12-22
     ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless
     ├── ADR-132 · A task card in one fixed format, its proven lines backed by runs treefy keeps with the code they ran on → packages/core/src/card.ts#cardFor, apps/cli/verbs/proof.ts#proofOf
-    └── ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge → apps/local/modules/tasks/tasks.ts#tasksOf, apps/local/shared/tasks.ts#joinTask
+    └── ADR-133 · A task is a branch name across a workspace's repos, read whole, in the order to merge → apps/local/modules/tasks/tasks.ts#tasksOf, apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1051,4 +1051,5 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, read whole and once:** the server reads every task here with what the page needs to say which to open: its parts and PRs, its card, what's left for its agent, what it costs to review, its order and its collisions (apps/local/modules/tasks/tasks.ts#tasksOf). What's left is the CLI's own check (apps/local/shared/ready.ts#checked), so the app and `treefy ready` never disagree on it, but for a PR's flows out of date, which only the PR's comments tell.
 - **Decision, the order:** a task comes after the ones it's stacked on and the ones its card names, then from the simplest to the biggest: by lane, then by lines of code to read. It is shown, never acted on: treefy merges nothing by itself.
 - **Decision, a collision is a fact, not a guess:** git merges the two in memory and names the files it can't. Two migrations with one number in one folder are named too, as git merges those without a word.
+- **Decision, an action names its repo:** `repo=<path>` on the PR routes, one of the workspace's submodules, so a verdict or a clean up reaches each part of a task from one page.
 - **Consequences:** the first read of a workspace costs a review for each branch and one ask of GitHub for each repo; after it, the kept copies answer and only branches that moved are read again. A task with no card still shows, by its PR's title and first paragraph, with the card in what's left for its agent.

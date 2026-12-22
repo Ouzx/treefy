@@ -807,4 +807,41 @@ describe("where work stands", () => {
     const l = await lanes(io, dir, 2);
     expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
   });
+
+  test("an action on the PRs of a workspace's repo names it, repo=<its path>: gh runs there, on its own PRs; only one of the submodules here", async () => {
+    const web = repo({ "a.ts": "a\n" });
+    const ws = repo({ "README.md": "ws\n" });
+    git(ws, "submodule", "add", "-q", web, "web");
+    git(ws, "commit", "-qm", "web");
+    branch(`${ws}/web`, "wt/send", { "a.ts": "b\n" });
+    const tip = git(`${ws}/web`, "rev-parse", "wt/send").trim();
+    const calls: string[][] = [];
+    const { send } = await start(ws, {
+      gh: async (args, cwd) => {
+        calls.push([cwd, ...args]);
+        if (args[1] === "list") {
+          return JSON.stringify(
+            cwd === `${ws}/web` ? [{ ...PR, headRefOid: tip }] : []
+          );
+        }
+        return JSON.stringify({ id: "x", headRefOid: tip });
+      },
+    });
+    const approve = (at: string) =>
+      send(
+        "POST",
+        `/api/prs/review?repo=${encodeURIComponent(at)}`,
+        JSON.stringify({ number: 7, verdict: "approve", sha: tip }),
+        { "content-type": "application/json" }
+      );
+    expect((await approve("web")).status).toBe(200);
+    expect(calls.filter((c) => c[2] === "review")).toEqual([
+      [`${ws}/web`, "pr", "review", "7", "--approve"],
+    ]);
+    // The workspace itself has no such PR
+    expect((await approve("")).status).toBe(404);
+    for (const at of ["../elsewhere", "web/", "/etc"]) {
+      expect([at, (await approve(at)).status]).toEqual([at, 400]);
+    }
+  });
 });

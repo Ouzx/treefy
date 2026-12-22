@@ -23,9 +23,11 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered
 │     after what each waits on: the task its PR or its branch is stacked on, and the ones its card's Merge order names
 │     of those free to go, the simplest first: by lane, then by the lines of code to read
-└── 4. Which collide → apps/local/modules/tasks/tasks.ts#colliding
-      only two that change a file both, neither built on the other
-    ├── The same lines → the files git's merge-tree can't merge, in each repo → apps/local/modules/prs/prs.ts#clash
-    │     a submodule's pointer both moved is none: whoever merges last sets it again
-    └── The same number for two migrations in one folder → git merges them, and one never runs, or out of order → apps/local/modules/tasks/order.ts#numbered
+├── 4. Which collide → apps/local/modules/tasks/tasks.ts#colliding
+│     only two that change a file both, neither built on the other
+│   ├── The same lines → the files git's merge-tree can't merge, in each repo → apps/local/modules/prs/prs.ts#clash
+│   │     a submodule's pointer both moved is none: whoever merges last sets it again
+│   └── The same number for two migrations in one folder → git merges them, and one never runs, or out of order → apps/local/modules/tasks/order.ts#numbered
+└── 5. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace>, once for each part → apps/local/modules/prs/prs.routes.ts#prsRoutes
+      one of the submodules here, else 400; gh runs there, on that repo's own PRs
 ```

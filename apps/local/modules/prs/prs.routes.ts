@@ -1,3 +1,7 @@
+import { join } from "node:path";
+
+import { submodules } from "@treefy/core";
+
 import type { PrLink } from "../../app/types";
 import { fail, message, PR } from "../../shared/http";
 import type { Ask } from "../../shared/http";
@@ -54,17 +58,29 @@ export async function prsRoutes(
     case "POST /api/prs/checkout": {
       // A refusal says why, gh's in its words
       const body: unknown = await req.json().catch(() => undefined);
+      // The repo it's in: this one, or one of its submodules, by its path
+      const at = q("repo");
+      if (
+        at &&
+        !(await submodules(io, repo.top)).some(([, p]) => p === `${at}/`)
+      ) {
+        return fail(400, `no repo ${at} here`);
+      }
+      const graph = repo.prsIn(at);
       try {
-        return Response.json(
-          await act(
-            io,
-            gh,
-            repo.top,
-            await repo.prs.value(),
-            url.pathname.slice("/api/prs/".length),
-            body
-          )
+        const done = await act(
+          io,
+          gh,
+          join(repo.top, at),
+          await graph.value(),
+          url.pathname.slice("/api/prs/".length),
+          body
         );
+        // Its PRs read again, as the page's own are by its next ask
+        if (at) {
+          void graph.again().catch(() => {});
+        }
+        return Response.json(done);
       } catch (e) {
         return e instanceof Refusal
           ? fail(e.status, e.message)
