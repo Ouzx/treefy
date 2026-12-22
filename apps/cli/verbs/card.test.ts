@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { card, notes, proofs, saveNote } from "@treefy/local/shared/notes";
+import { joinTask } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
@@ -78,6 +79,10 @@ describe("treefy card: the task card an agent writes for its reviewer (ADR-132)"
       "No open note on a change this session wrote the card of."
     );
     expect(notes(store, "one")).toHaveLength(1);
+    // A note on another branch of its task is on its work too
+    saveNote(store, note("n-3", "two", 3, { entry: "branch:wt/send-docs" }));
+    joinTask(store, "wt/send-docs", "wt/send");
+    expect(as("s-1", ["notes", "--mine"], wt)[1]).toContain("n-3");
   });
 });
 

@@ -9,6 +9,7 @@ import {
   notes,
   sessions,
 } from "@treefy/local/shared/notes";
+import { cardEntry } from "@treefy/local/shared/ready";
 
 import { sessionHere } from "./card";
 
@@ -35,7 +36,7 @@ export async function notesText(
   return text;
 }
 
-/** The open notes on every change whose task card this Claude session wrote, whichever review session they're in: what its reviewer answered while it was away. */
+/** The open notes on every change whose task card this Claude session wrote, on any branch of its task, whichever review session they're in: what its reviewer answered while it was away. */
 export async function mineText(dir: string) {
   const { store } = await home(io, dir);
   const me = sessionHere();
@@ -45,7 +46,9 @@ export async function mineText(dir: string) {
   const all = sessions(store);
   const open = all
     .flatMap((s) => notes(store, s.id))
-    .filter((n) => !n.resolved && n.entry && own.has(n.entry));
+    .filter(
+      (n) => !n.resolved && n.entry && own.has(cardEntry(store, n.entry))
+    );
   if (!open.length) {
     return "No open note on a change this session wrote the card of.\n";
   }
