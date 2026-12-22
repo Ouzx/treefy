@@ -38,6 +38,10 @@ export interface Step {
   stop?: "card" | "verdict";
 }
 
+/** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */
+export const stepId = ({ title, at }: Pick<Step, "title" | "at">) =>
+  JSON.stringify([title, at]);
+
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
 function firstOf(
   items: Item[],

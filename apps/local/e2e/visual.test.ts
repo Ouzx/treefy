@@ -3336,6 +3336,51 @@ test.describe("the queue (ADR-133)", () => {
     });
   }
 
+  test("Review+: a call read is remembered by what it is; another in its place, from a fresh pre-review, isn't read", async ({
+    page,
+  }) => {
+    // Calls on a file the change leaves alone: nothing of theirs to mark, so each is done once read
+    let title = "Who rings at noon?";
+    await page.route(/\/api\/prereview\?/, (route) =>
+      route.fulfill({
+        json: {
+          entry: "branch:wt/quiet-bells",
+          title: "Calls",
+          created: "2026-12-22T10:00:00Z",
+          steps: [
+            { title, text: "Look.", at: { file: "README.md" }, call: "?" },
+          ],
+        },
+      })
+    );
+    // What the verdict, the last stop, lists as not read
+    const left = page.locator(".rp-verdict li", { hasText: "Who rings" });
+    const open = async (step: number) => {
+      await page.goto("about:blank");
+      await openQuay(
+        page,
+        `#plus?entry=branch%3Awt%2Fquiet-bells&step=${step}`
+      );
+      await page
+        .locator(step > 1 ? ".rp-verdict" : ".wcard h2", {
+          hasText: step > 1 ? "" : title,
+        })
+        .waitFor({ timeout: 10_000 });
+    };
+    await open(99);
+    await expect(left).toHaveText(title);
+    await open(1);
+    await page.getByRole("button", { name: "Skip" }).click();
+    await open(99);
+    await expect(left).toHaveCount(0);
+    title = "Who rings at midnight?";
+    await open(99);
+    await expect(left).toHaveText(title);
+    title = "Who rings at noon?";
+    await open(99);
+    await expect(left).toHaveCount(0);
+  });
+
   test("a task no tree covers says so, its files under it, and one press asks its agent for the nodes", async ({
     page,
   }) => {

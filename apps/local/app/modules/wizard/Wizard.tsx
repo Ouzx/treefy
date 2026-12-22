@@ -103,7 +103,7 @@ import { useViewed } from "../review/Verdict";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
-import { autoTour, fromTour, HEAD } from "./steps";
+import { autoTour, fromTour, HEAD, stepId } from "./steps";
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
@@ -249,8 +249,8 @@ function Walk({
     return () => void (walked.value = undefined);
   }, [review, steps]);
   const seenKey = `treefy:seen${plus ? "+" : ""}:${name.value}:${id}`;
-  const [seen, setSeen] = useState<ReadonlySet<number>>(
-    () => new Set(kept.get<number[]>(seenKey, []))
+  const [seen, setSeen] = useState<ReadonlySet<string>>(
+    () => new Set(kept.get<string[]>(seenKey, []))
   );
   const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
   const step = steps[i];
@@ -267,7 +267,7 @@ function Walk({
     if (s.stop === "verdict") {
       return !!standsAt(id, review);
     }
-    return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(k);
+    return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(stepId(s));
   };
   const done = steps.filter((_, k) => doneAt(k)).length;
   const to = (k: number) =>
@@ -277,9 +277,9 @@ function Walk({
     setSeen((s) => {
       const n = new Set(s);
       if (on) {
-        n.add(k);
+        n.add(stepId(steps[k]!));
       } else {
-        n.delete(k);
+        n.delete(stepId(steps[k]!));
       }
       kept.set(seenKey, [...n]);
       return n;
