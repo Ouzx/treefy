@@ -255,6 +255,10 @@ describe("what a change costs its reviewer", () => {
     expect(
       sizeOf(r([file("a.ts", 10), file("a.test.ts", 90)], ["a.test.ts"]))
     ).toEqual({ code: 10, files: 1, lines: 100, median: 10 });
+    // Two branches of a task, each with its own say of a file: what one needn't read, the other changes too
+    expect(
+      sizeOf(r([file("a.ts", 90)], ["a.ts"]), r([file("a.ts", 500)]))
+    ).toEqual({ code: 500, files: 1, lines: 590, median: 500 });
   });
 
   test("lanes: deep for must-read code, a wrong call or a lot of code; quick for a small one with nothing to ask; sample for one rule over many files", () => {

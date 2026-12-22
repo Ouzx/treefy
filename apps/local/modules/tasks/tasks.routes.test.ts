@@ -134,8 +134,15 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     ]);
   });
 
-  test("a task merged in one repo stays one while its work in another has no PR", async () => {
+  /** Merges a branch into main in one repo as GitHub's squash leaves it: its work there, its commits not. */
+  const squash = (dir: string, name: string) => {
+    git(dir, "merge", "-q", "--squash", name);
+    git(dir, "commit", "-qm", `${name}, squashed`);
+  };
+
+  test("a task merged in one repo stays one while its work in another has no PR; merged in both, it's to clean up", async () => {
     const ws = workspace();
+    squash(`${ws}/app`, "wt/done");
     branch(`${ws}/web`, "wt/done", { "src/more.ts": FORM });
     const { json } = await start(ws, { gh: from(prs(ws)) });
     const x: Tasks = await json("/api/tasks");
@@ -144,6 +151,22 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       ["app", "merged"],
       ["web", undefined],
     ]);
+    squash(`${ws}/web`, "wt/done");
+    const y: Tasks = await json("/api/tasks?again=1");
+    expect(by(y, "wt/done")).toBeUndefined();
+    expect(y.merged.map((m) => m.id)).toEqual(["wt/done"]);
+  });
+
+  test("a branch merged with no PR is no task, unless its worktree has changes not committed, as the inbox has it", async () => {
+    const ws = workspace();
+    squash(`${ws}/web`, "wt/form-web");
+    const wt = `${ws}/worktrees/wt-form-web`;
+    git(`${ws}/web`, "worktree", "add", "-q", wt, "wt/form-web");
+    const { json } = await start(ws, { gh: from(prs(ws)) });
+    expect(by(await json("/api/tasks"), "wt/form-web")).toBeUndefined();
+    write(wt, { "src/form.ts": "export const form = 2\n" });
+    const x: Tasks = await json("/api/tasks?again=1");
+    expect(by(x, "wt/form-web")).toMatchObject({ id: "wt/form-web" });
   });
 
   test("one that can't be read is listed still, saying why, and the others with it", async () => {
@@ -261,6 +284,17 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
       ["app", "wt/form", "branch:wt/form"],
       ["web", "wt/form-web", "branch:wt/form-web"],
     ]);
+    // A card written for the one that joined is the task's while it has none of its own
+    saveCard(
+      `${ws}/.git/treefy`,
+      cardFor(CARD, {
+        entry: "branch:wt/form-web",
+        written: new Date().toISOString(),
+      })
+    );
+    expect(by(await json("/api/tasks?again=1"), "wt/form").title).toBe(
+      "Send full batches only"
+    );
     // What each branch has left, once when both say the same
     const texts = by(x, "wt/form").left.map((l) => l.text);
     expect(texts.filter((l) => l.includes("No tour"))).toHaveLength(1);

@@ -312,25 +312,30 @@ export interface Size {
   median: number;
 }
 
-/** A change's size: what needs no node, by rule, is not code to read (review/needless.ts). */
-export function sizeOf(r: Pick<Review, "files" | "needless">): Size {
-  const spare = new Set(
-    (r.needless ?? []).flatMap((n) => n.hunks.map((i) => `${n.file}\0${i}`))
-  );
+/**
+ * A change's size: what needs no node, by rule, is not code to read (review/needless.ts). Of several, a task's branches, each by its
+ * own review, a file they share counted once.
+ */
+export function sizeOf(
+  ...all: readonly Pick<Review, "files" | "needless">[]
+): Size {
   let lines = 0;
-  const each: number[] = [];
-  for (const f of r.files) {
-    let code = 0;
-    for (const [i, h] of f.hunks.entries()) {
-      const n = h.lines.filter((l) => l[0] === "+" || l[0] === "-").length;
-      lines += n;
-      code += spare.has(`${f.path}\0${i}`) ? 0 : n;
-    }
-    if (code) {
-      each.push(code);
+  const code = new Map<string, number>();
+  for (const r of all) {
+    const spare = new Set(
+      (r.needless ?? []).flatMap((n) => n.hunks.map((i) => `${n.file}\0${i}`))
+    );
+    for (const f of r.files) {
+      for (const [i, h] of f.hunks.entries()) {
+        const n = h.lines.filter((l) => l[0] === "+" || l[0] === "-").length;
+        lines += n;
+        if (n && !spare.has(`${f.path}\0${i}`)) {
+          code.set(f.path, (code.get(f.path) ?? 0) + n);
+        }
+      }
     }
   }
-  each.sort((a, b) => a - b);
+  const each = [...code.values()].sort((a, b) => a - b);
   return {
     code: each.reduce((a, b) => a + b, 0),
     files: each.length,

@@ -51,6 +51,8 @@ interface Here {
   at: Map<string, { tips: Map<string, string>; prs: Pr[] }>;
   /** What you marked and answered, by entry. */
   mine: Record<string, Reviewed>;
+  /** The branches checked out where there are uncommitted changes. */
+  dirty: Set<string | undefined>;
 }
 
 /** A branch of a task. */
@@ -81,7 +83,11 @@ const prOf = ({ at }: Here, repo: string, branch: string) =>
     .sort(byRank)[0];
 
 /** The repos of a workspace, each with its branches and PRs; a repo whose PRs can't be read has none. */
-async function hereOf(io: Io, from: From): Promise<Here> {
+async function hereOf(
+  io: Io,
+  from: From,
+  { head, entries }: Project
+): Promise<Here> {
   const [store, path, inside] = await Promise.all([
     from.store(),
     from.path(),
@@ -120,6 +126,10 @@ async function hereOf(io: Io, from: From): Promise<Here> {
     repos,
     at: new Map(at),
     mine: reviewed(store, path),
+    dirty: new Set([
+      ...(head.dirty ? [head.branch] : []),
+      ...entries.map((e) => e.branch),
+    ]),
   };
 }
 
@@ -201,13 +211,16 @@ async function readTask(
     ...(date && { date }),
   };
   if (!prs.some(live)) {
-    // Its work with no PR, in a repo of it, is still to come
+    // Its work with no PR, in a repo of it, is still to come, unless that's merged too
     const more = here.repos.some((repo) =>
       here.at
         .get(repo)!
         .prs.some(
           (p) =>
-            p.state === "local" && branches.some(({ name }) => name === p.head)
+            p.state === "local" &&
+            branches.some(
+              ({ name, entry }) => name === p.head && entry.stale !== "merged"
+            )
         )
     );
     if (prs.length && !more && prs.every((p) => p.state === "merged")) {
@@ -219,7 +232,11 @@ async function readTask(
         },
       };
     }
-    if (branches.every(({ entry }) => benched({ stale: entry.stale }))) {
+    if (
+      branches.every(({ name, entry }) =>
+        benched({ stale: entry.stale, dirty: here.dirty.has(name) })
+      )
+    ) {
       return undefined;
     }
   }
@@ -244,10 +261,7 @@ async function readTask(
   const { card, works, left: first } = views[0]!.own;
   const said = new Set(first.map((l) => JSON.stringify(l)));
   const files = views.flatMap((v) => v.r.files);
-  const size = sizeOf({
-    files,
-    needless: views.flatMap((v) => v.r.needless ?? []),
-  });
+  const size = sizeOf(...views.map((v) => v.r));
   const parts = views.flatMap((v) => v.parts);
   const flags = views.flatMap((v) => v.flags);
   const wrong = views.reduce((n, v) => n + v.own.wrong, 0);
@@ -315,7 +329,7 @@ const unread = (
     parts: branches.flatMap((b) => partsOf(here, b)),
     works: [],
     lane: "look",
-    size: sizeOf({ files: [] }),
+    size: sizeOf(),
     must: false,
     wrong: 0,
     looks: 0,
@@ -365,10 +379,8 @@ async function colliding(
  * one whose PRs all merged is listed apart, to clean up.
  */
 export async function tasksOf(io: Io, from: From): Promise<Tasks> {
-  const [here, project] = await Promise.all([
-    hereOf(io, from),
-    from.project.now(),
-  ]);
+  const project = await from.project.now();
+  const here = await hereOf(io, from, project);
   const links = joined(here.store);
   const named = project.entries.flatMap((entry): Named[] =>
     entry.target.kind === "branch" ? [{ name: entry.target.name, entry }] : []

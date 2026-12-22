@@ -68,7 +68,10 @@ export interface Entry {
   branch?: string;
   /** A commit already in the integration branch: that branch's name. */
   integrated?: string;
-  /** A branch that is no longer anyone's turn: all of it in the integration branch already, gone on origin, or no commit in two weeks. */
+  /**
+   * A branch that is no longer anyone's turn, in any repo that has it: all of it in the integration branch already, gone on origin, or
+   * no commit in two weeks.
+   */
   stale?: "merged" | "gone" | "idle";
   /** Where a branch is (ADR-121): here alone, on origin alone (reviewed as origin has it, never checked out), or both. */
   place?: "local" | "origin" | "both";

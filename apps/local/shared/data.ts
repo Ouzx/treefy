@@ -9,6 +9,7 @@ import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
 import type { Commit, Entry, Project, Side } from "../app/types";
 import { emojify } from "./emoji";
 import { gitBytes, inside } from "./io";
+import { known } from "./known";
 
 const SEP = "\u001F";
 export const FORMAT = `--format=${["%H", "%h", "%s", "%an", "%aI"].join(SEP)}`;
@@ -85,7 +86,7 @@ async function pulseOf(io: Io, dir: string) {
   }
   const branches = new Map<
     string,
-    { track: string; when: number; upstream: string }
+    { track: string; when: number; upstream: string; tip: string }
   >();
   const origin = new Map<string, { when: number; tip: string }>();
   let newest = 0;
@@ -98,6 +99,7 @@ async function pulseOf(io: Io, dir: string) {
         track,
         when: Number(when) || 0,
         upstream,
+        tip,
       });
     } else if (ref !== "refs/remotes/origin/HEAD") {
       origin.set(ref.slice("refs/remotes/origin/".length), {
@@ -109,21 +111,26 @@ async function pulseOf(io: Io, dir: string) {
   return { refs, tips, branches, origin, newest };
 }
 
-/** Whether merging a ref into the integration branch would change nothing: merged, squashed or rebased in, by each of its tips. */
+/** Whether a commit's merge into a tip leaves the tip's tree as it is, by the two: asked once. */
+const mergedAt = known<boolean>();
+
+/** Whether merging a commit into the integration branch would change nothing: merged, squashed or rebased in, by each of its tips. */
 async function mergedIn(
   io: Io,
   dir: string,
-  ref: string,
+  commit: string,
   tips: Map<string, string>
 ) {
   const merged = await Promise.all(
-    [...tips].map(async ([tip, tree]) => {
-      const out = await io
-        .git(["-C", dir, "merge-tree", "--write-tree", tip, ref])
-        .catch(() => "");
-      // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
-      return out.trim() === tree;
-    })
+    [...tips].map(([tip, tree]) =>
+      mergedAt(`${tip} ${commit}`, () =>
+        io.git(["-C", dir, "merge-tree", "--write-tree", tip, commit]).then(
+          // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
+          (out) => out.trim() === tree,
+          () => undefined
+        )
+      )
+    )
   );
   return merged.includes(true);
 }
@@ -221,7 +228,7 @@ async function originOnly(
         .catch(() => "0")
     );
     let entry: Entry | undefined;
-    if (own && !(await mergedIn(io, dir, ref, tips))) {
+    if (own && !(await mergedIn(io, dir, at, tips))) {
       const tip = commits(
         await io.git(["-C", dir, "log", "-n1", FORMAT, ref]).catch(() => "")
       )[0];
@@ -270,9 +277,7 @@ async function staleOf(
   if (b?.when && (newest - b.when) * 1000 > IDLE) {
     return "idle";
   }
-  return (await mergedIn(io, dir, `refs/heads/${name}`, tips))
-    ? "merged"
-    : undefined;
+  return b && (await mergedIn(io, dir, b.tip, tips)) ? "merged" : undefined;
 }
 
 /**
@@ -334,12 +339,12 @@ export async function project(
   };
   const entries: Entry[] = [];
   // Each repo's integration tips and branches, read once: a workspace's branches live in its submodules too; each branch read in the
-  // first repo that has it, eight at a time
+  // first repo that has it, and stale only when each repo with it is done with it, eight at a time
   const pulses = new Map<string, ReturnType<typeof pulseOf>>();
   const stale = new Map<string, Entry["stale"]>();
   const named = cat.variants.flatMap((v) =>
     v.target.kind === "branch"
-      ? [{ id: v.id, name: v.target.name, where: join(root, v.repos[0] ?? "") }]
+      ? [{ id: v.id, name: v.target.name, repos: v.repos }]
       : []
   );
   const pulse = (where: string) => {
@@ -350,8 +355,22 @@ export async function project(
   };
   for (let i = 0; i < named.length; i += 8) {
     await Promise.all(
-      named.slice(i, i + 8).map(async ({ id, name, where }) => {
-        stale.set(id, await staleOf(io, where, name, await pulse(where)));
+      named.slice(i, i + 8).map(async ({ id, name, repos }) => {
+        const said = await Promise.all(
+          repos.map(async (repo) => {
+            const where = join(root, repo);
+            return staleOf(io, where, name, await pulse(where));
+          })
+        );
+        // Merged only when it's merged in them all
+        stale.set(
+          id,
+          said.every(Boolean)
+            ? (["gone", "idle", "merged"] as const).find((s) =>
+                said.includes(s)
+              )
+            : undefined
+        );
       })
     );
   }

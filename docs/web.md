@@ -51,8 +51,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its folder, its GitHub page when origin is there (apps/local/shared/data.ts#github), the worktree each branch is checked out in and the branch each worktree has out
 │   │   │     each in the repo it's read in, a submodule's too; an absorbed submodule's own checkout by its folder, not its git folder (apps/local/shared/data.ts#worktrees)
 │   │   │     one whose folder was deleted by hand, which git lists as prunable, is none, as the core lists them (packages/core/src/review/repo.ts#worktrees)
-│   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle (apps/local/shared/data.ts#staleOf)
-│   │   │     every branch's track and newest commit read in one pass a repo, the merges with main eight branches at a time (apps/local/shared/data.ts#project)
+│   │   │     a branch no longer anyone's turn says why: in the integration branch already, gone on origin, or idle, in each repo that has it (apps/local/shared/data.ts#staleOf, apps/local/shared/data.ts#mergedIn)
+│   │   │     every branch's track, tip and newest commit read in one pass a repo (apps/local/shared/data.ts#pulseOf), the merges with main eight branches at a time (apps/local/shared/data.ts#project)
 │   │   │     idle: no commit in the two weeks before the repo's newest (apps/local/shared/data.ts#IDLE, apps/local/shared/data.ts#pulseOf)
 │   │   │     a commit already in the integration branch, as the review finds it, names it (packages/core/src/review/repo.ts#integration)
 │   │   │     git status read without writing the index, so an agent's add or commit there never meets git's lock
