@@ -356,113 +356,116 @@ export function ChangeCard({
           setOpen(!open);
         }}
       >
-        {right ? (
-          <PathIcon path={f.path} size={14} />
-        ) : (
-          <>
-            {zone}
-            {agent}
-          </>
-        )}
-        <span class="fp" title={f.path}>
-          <span class="dir">{dir}</span>
-          {base}
-        </span>
-        <span class="where">
-          {parts.length > 1 ? plural(parts.length, "change") : where(h, f)}
-        </span>
-        {status && (
-          <Badge
-            tone={
-              f.status === "added"
-                ? "green"
-                : f.status === "deleted"
-                  ? "red"
-                  : undefined
-            }
-          >
-            {status}
-          </Badge>
-        )}
-        {prior.some(Boolean) && (
-          <Badge
-            tone="amber"
-            title={`You reviewed an earlier version of it ${ago(prior.find(Boolean)!.at)}`}
-          >
-            changed since your review
-          </Badge>
-        )}
-        {must && (
-          <Badge
-            tone="red"
-            title="A must-read node explains it: read it, and check it on its own"
-          >
-            must read
-          </Badge>
-        )}
-        <span class="spacer" />
-        {hs.length > 0 && (
-          <span class="num counts">
-            <span class="plus">+{add}</span> <span class="minus">−{del}</span>
-          </span>
-        )}
-        <button
-          type="button"
-          class={`cm ${n ? "has" : ""}`}
-          {...tip(
-            parts.length > 1
-              ? "Add this file's changes to the review session"
-              : "Add this change to the review session",
-            "note"
+        {/* A row of its own, so slim zen holds it centered in the part of the bar in sight (zen-head.css) */}
+        <div class="chin">
+          {right ? (
+            <PathIcon path={f.path} size={14} />
+          ) : (
+            <>
+              {zone}
+              {agent}
+            </>
           )}
-          aria-label="Add it to the review session"
-          onClick={(e) => (e.stopPropagation(), writeNote(at))}
-        >
-          <Message size={13} />
-          {n ? <span>{n}</span> : null}
-        </button>
-        {sides2 && (
+          <span class="fp" title={f.path}>
+            <span class="dir">{dir}</span>
+            {base}
+          </span>
+          <span class="where">
+            {parts.length > 1 ? plural(parts.length, "change") : where(h, f)}
+          </span>
+          {status && (
+            <Badge
+              tone={
+                f.status === "added"
+                  ? "green"
+                  : f.status === "deleted"
+                    ? "red"
+                    : undefined
+              }
+            >
+              {status}
+            </Badge>
+          )}
+          {prior.some(Boolean) && (
+            <Badge
+              tone="amber"
+              title={`You reviewed an earlier version of it ${ago(prior.find(Boolean)!.at)}`}
+            >
+              changed since your review
+            </Badge>
+          )}
+          {must && (
+            <Badge
+              tone="red"
+              title="A must-read node explains it: read it, and check it on its own"
+            >
+              must read
+            </Badge>
+          )}
+          <span class="spacer" />
+          {hs.length > 0 && (
+            <span class="num counts">
+              <span class="plus">+{add}</span> <span class="minus">−{del}</span>
+            </span>
+          )}
           <button
             type="button"
-            class={`cm sidebtn ${side ? "on" : ""}`}
-            aria-pressed={side}
-            {...tip(side ? "One column" : "Old beside new", "split")}
-            aria-label={
-              side ? "Show it in one column" : "Show it old beside new"
-            }
-            onClick={(e) => {
-              e.stopPropagation();
-              sides.value = new Map([
-                ...sides.value,
-                ...parts.map((p) => [p.it.key, !side] as const),
-              ]);
-            }}
+            class={`cm ${n ? "has" : ""}`}
+            {...tip(
+              parts.length > 1
+                ? "Add this file's changes to the review session"
+                : "Add this change to the review session",
+              "note"
+            )}
+            aria-label="Add it to the review session"
+            onClick={(e) => (e.stopPropagation(), writeNote(at))}
           >
-            <Columns size={13} />
+            <Message size={13} />
+            {n ? <span>{n}</span> : null}
           </button>
-        )}
-        <button
-          type="button"
-          class="cm"
-          title="Open the whole file in Files, at this change"
-          aria-label="Open the whole file"
-          onClick={(e) => (
-            e.stopPropagation(),
-            go({
-              view: "files",
-              file: f.path,
-              line: hs[0]
-                ? Math.max(1, f.status === "deleted" ? hs[0].old : hs[0].new)
-                : undefined,
-              entry: shown.value,
-              side: f.status === "deleted" ? "base" : "head",
-            })
+          {sides2 && (
+            <button
+              type="button"
+              class={`cm sidebtn ${side ? "on" : ""}`}
+              aria-pressed={side}
+              {...tip(side ? "One column" : "Old beside new", "split")}
+              aria-label={
+                side ? "Show it in one column" : "Show it old beside new"
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                sides.value = new Map([
+                  ...sides.value,
+                  ...parts.map((p) => [p.it.key, !side] as const),
+                ]);
+              }}
+            >
+              <Columns size={13} />
+            </button>
           )}
-        >
-          <External size={13} />
-        </button>
-        {right && agent}
-        {right && zone}
+          <button
+            type="button"
+            class="cm"
+            title="Open the whole file in Files, at this change"
+            aria-label="Open the whole file"
+            onClick={(e) => (
+              e.stopPropagation(),
+              go({
+                view: "files",
+                file: f.path,
+                line: hs[0]
+                  ? Math.max(1, f.status === "deleted" ? hs[0].old : hs[0].new)
+                  : undefined,
+                entry: shown.value,
+                side: f.status === "deleted" ? "base" : "head",
+              })
+            )}
+          >
+            <External size={13} />
+          </button>
+          {right && agent}
+          {right && zone}
+        </div>
       </div>
       {drawn.shown && (
         <div class={`cbody ${big ? "big" : drawn.state}`}>

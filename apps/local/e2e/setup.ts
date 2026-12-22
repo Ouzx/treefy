@@ -177,6 +177,31 @@ export default async function setup() {
   pour();
   git("commit", "-qam", "fix: each cup's sixty-first");
   process.env.TREEFY_E2E_MANY = String(git("rev-parse", "HEAD")).trim();
+  // Files nested deep, some with long names and a big count: the changed files' panel
+  for (const at of [
+    "src/rooms/tea/modules/steep/timer/components/controls/buttons",
+    "src/rooms/tea/modules/steep/timer/hooks",
+    "src/rooms/tea/shared/format",
+    "src/rooms",
+  ]) {
+    execFileSync("mkdir", ["-p", join(repo, at)]);
+    for (let i = 1; i <= 7; i++) {
+      writeFileSync(
+        join(repo, at, `${i % 2 ? "SteepPauseButton" : "pour"}${i}.test.tsx`),
+        `${Array.from({ length: i === 3 ? 1200 : 9 }, (_, k) => `export const a${k} = ${k};`).join("\n")}\n`
+      );
+    }
+    // A file in each folder on the way, so none folds into one row with the next
+    at.split("/").forEach((_, k, parts) => {
+      writeFileSync(
+        join(repo, ...parts.slice(0, k + 1), "leaf.ts"),
+        `export const leaf = ${k};\n`
+      );
+    });
+  }
+  git("add", "-A");
+  git("commit", "-qm", "feat: a room for tea");
+  process.env.TREEFY_E2E_DEEP = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
   // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot

@@ -1,0 +1,108 @@
+/* A view's header in slim zen (ADR-135): one line over what you read, a card's bar cut to the row of its file; the header whole again,
+   over the code, under the pointer or the keys. The root's data-zen says which (modules/shell/zen.ts#headTo): slim, peek, or back as
+   the bars come back. Nothing in a pane is laid out anew between them, so no line you read moves: a held bar only sticks higher or
+   lower. 33 and 29 px are 36 and 32 on screen at the app's 110% */
+.zhead {
+  min-width: 0;
+}
+.zline {
+  display: none;
+}
+/* A card's bar's row: no box of its own but in slim zen */
+.chin {
+  display: contents;
+}
+@media (min-width: 901px) {
+  :root[data-zen] .zhead {
+    position: relative;
+    z-index: 8;
+    height: 33px;
+  }
+  :root[data-zen] .zline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 33px;
+    padding-inline: 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    font-size: var(--text-md);
+    color: var(--fg-2);
+    white-space: nowrap;
+  }
+  .zline > svg {
+    flex: none;
+    color: var(--fg-3);
+  }
+  .zl-t,
+  .zl-w {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .zl-t {
+    color: var(--fg);
+    font-weight: 500;
+  }
+  .zl-f {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--amber);
+    font-weight: 500;
+  }
+  .zline .progress {
+    gap: 8px;
+  }
+  .zline .ring {
+    width: 16px;
+    height: 16px;
+  }
+  /* The header over the line, away behind it while slim; one that a menu or a sheet of its own is open in shows */
+  :root[data-zen] .zfull {
+    position: absolute;
+    inset: 0 0 auto;
+    transition:
+      transform var(--duration-fast) var(--ease-smooth-out),
+      opacity var(--duration-fast) var(--ease-smooth-out);
+  }
+  :root[data-zen="slim"] .zfull:not(:has(.menu, .scrim)) {
+    transform: translateY(calc(33px - 100%));
+    opacity: 0;
+    pointer-events: none;
+  }
+  /* A pane's own bar: over the pane's top, out of sight, but in its place while the pane is at its top; back, under the header */
+  :root[data-zen="slim"] .phead:not(:has(.menu)) {
+    top: -120px;
+  }
+  :root[data-zen="peek"] .phead {
+    top: calc(var(--zh, 33px) - 33px);
+  }
+  /* A card's bar: its lowest 29 px, its row held in them, and what's held under the bar with it */
+  :root[data-zen="slim"] :is(.pane, .wmain) .chg > .ch,
+  :root[data-zen="slim"] :is(.sincefloat, .minimap),
+  :root[data-zen="peek"] .minimap {
+    --lift: calc(-15px - var(--stick, 0px));
+  }
+  :root[data-zen="peek"] :is(.pane, .wmain) .chg > .ch,
+  :root[data-zen="peek"] .sincefloat {
+    --lift: calc(var(--zh, 33px) - 33px);
+  }
+  :root[data-zen="slim"] :is(.pane, .wmain) .chg > .ch {
+    padding-block: 0;
+  }
+  :root[data-zen="slim"] .chin {
+    position: sticky;
+    top: 0;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 29px;
+  }
+  :root[data-zen="slim"] .chz {
+    margin-block: 0;
+    padding-block: 0;
+  }
+}

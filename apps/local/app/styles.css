@@ -78,4 +78,5 @@
 @import "./modules/shell/unreached.css";
 @import "./modules/shell/switcher.css";
 @import "./modules/review/left-out.css";
+@import "./modules/review/zen-head.css";
 @import "./modules/review/pr-view.css";

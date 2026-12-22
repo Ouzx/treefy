@@ -495,6 +495,19 @@ function SystemTab() {
         {on("autoZen", "Auto zen")}
       </Row>
       <Row
+        label="Header in zen"
+        hint="Slim: one line over what you read, and slim file bars; the pointer or the keys at the top bring the full header back. Full: as out of zen."
+      >
+        <Seg
+          value={s.zenHeader}
+          onChange={(zenHeader) => set({ zenHeader })}
+          options={[
+            { value: "slim", label: "Slim" },
+            { value: "full", label: "Full" },
+          ]}
+        />
+      </Row>
+      <Row
         label="Line height"
         hint="The space between lines: in trees, code, the files and text."
       >
