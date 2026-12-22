@@ -39,9 +39,10 @@ export type Shown = Works & {
   commands: string[];
 };
 
-/** One thing left to do before a change is its reviewer's: what, with what settles it, and what it's about. */
+/** One thing left to do before a change is its reviewer's: what, how its agent settles it, and what it's about. */
 export interface Left {
   text: string;
+  how?: string;
   items?: string[];
 }
 
@@ -60,14 +61,22 @@ export interface Checked {
   must: boolean;
 }
 
-const list = (text: string, items: string[]): Left[] =>
-  items.length ? [{ text, items }] : [];
-const one = (on: unknown, text: string): Left[] => (on ? [{ text }] : []);
+const list = (text: string, how: string, items: string[]): Left[] =>
+  items.length ? [{ text, how, items }] : [];
+const one = (on: unknown, text: string, how: string): Left[] =>
+  on ? [{ text, how }] : [];
+/** What's left as `treefy ready` says it to an agent: a line a thing, with what settles it, and what it's about under it. */
+export const leftLines = (left: readonly Left[]) =>
+  left.flatMap((l) => [
+    `- ${l.text}${l.how ? `: ${l.how}` : ""}`,
+    ...(l.items ?? []).map((x) => `  - ${x}`),
+  ]);
 
 /** The flags still open, as what's left: in which repo, when there are several. */
 export const flagsLeft = (flags: string[], where = "") =>
   list(
-    `${plural(flags.length, "open flag")}${where}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+    `${plural(flags.length, "open flag")}${where}`,
+    'fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
     flags
   );
 
@@ -276,55 +285,67 @@ export async function checked(
     pre?.steps.filter((s) => s.call === call).length ?? 0;
   const claims = works.filter((w) => w.state in SAID && w.commands.length);
   const left = [
-    ...one(!walk, "No tour: write one with treefy tour --write <tour.md>"),
+    ...one(!walk, "No tour", "write one with treefy tour --write <tour.md>"),
     ...one(
       walk && old(walk),
-      "The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>"
+      "The tour is older than the change's last commit",
+      "check it still holds, then write it again with treefy tour --write <tour.md>"
     ),
     ...one(
       unwalked.length,
-      `The tour has no step in ${unwalked.join(", ")}: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again`
+      `The tour has no step in ${unwalked.join(", ")}`,
+      "one tour covers the whole change, so print it with treefy tour, add steps there, and write it again"
     ),
     ...one(
       !pre,
-      "No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>"
+      "No pre-review",
+      "have a fresh agent write one with treefy prereview --write <prereview.md>"
     ),
     ...one(
       pre && old(pre),
-      "The pre-review is older than the change's last commit: have a fresh agent pre-review it again"
+      "The pre-review is older than the change's last commit",
+      "have a fresh agent pre-review it again"
     ),
     ...one(
       unjudged.length,
-      `The pre-review has no step in ${unjudged.join(", ")}: one covers the whole change, so have a fresh agent add its calls there`
+      `The pre-review has no step in ${unjudged.join(", ")}`,
+      "one covers the whole change, so have a fresh agent add its calls there"
     ),
     ...one(
       !mine,
-      "No task card: write one with treefy card --write <card.md>, the four things the reviewer reads first"
+      "No task card",
+      "write one with treefy card --write <card.md>, the four things the reviewer reads first"
     ),
     ...one(
       mine && old(mine),
-      "The task card is older than the change's last commit: check it still holds, then write it again with treefy card --write <card.md>"
+      "The task card is older than the change's last commit",
+      "check it still holds, then write it again with treefy card --write <card.md>"
     ),
     ...list(
-      `${plural(claims.length, "proven line")} on the card with no passing run on this code: run each command with treefy proof -- <command>, or say "not proven"`,
+      `${plural(claims.length, "proven line")} on the card with no passing run on this code`,
+      'run each command with treefy proof -- <command>, or say "not proven"',
       claims.map((w) => `${w.text}: ${SAID[w.state]!(w.run)}`)
     ),
     ...one(
       mine && works.every((w) => w.state === "said" && !w.commands.length),
-      "Nothing on the card is backed by a run: keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
+      "Nothing on the card is backed by a run",
+      "keep one with treefy proof -- <command> and end its line with it in backticks, or say openly what is not proven"
     ),
     ...one(
       mine && deep(size, must) && mine.reviews.length < 2,
-      `This change is deep (${must ? "must-read code" : `${size.code} lines of code to read`}): have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews`
+      `This change is deep (${must ? "must-read code" : `${size.code} lines of code to read`})`,
+      "have two fresh reviews of it, the regular one and one on performance, security, simplicity and logic, fix what holds, and say what each found under the card's ## Reviews"
     ),
     ...list(
-      `${plural(wrong.length, "place")} the pre-review calls ✗: fix each and pre-review again, or say why in the PR body`,
+      `${plural(wrong.length, "place")} the pre-review calls ✗`,
+      "fix each and pre-review again, or say why in the PR body",
       wrong.map(
         (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
       )
     ),
     ...list(
-      `${plural(notesOn.length, "open note")} on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"`,
+      `${plural(notesOn.length, "open note")} on it`,
+      'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
       notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
     ),
   ];

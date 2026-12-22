@@ -13,8 +13,7 @@ import {
 import type { Bodies, NeedlessKind, Review } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { checked, flagsLeft } from "@treefy/local/shared/ready";
-import type { Left } from "@treefy/local/shared/ready";
+import { checked, flagsLeft, leftLines } from "@treefy/local/shared/ready";
 
 import { changeAt, elsewhereOf, prsOf } from "../shared/repo";
 
@@ -113,7 +112,8 @@ export async function readyOf(dir: string, word?: string) {
         )
           ? [
               {
-                text: `The PR's flows${where} are out of date: write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
+                text: `The PR's flows${where} are out of date`,
+                how: `write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
               },
             ]
           : []),
@@ -121,10 +121,7 @@ export async function readyOf(dir: string, word?: string) {
     })
   );
   const own = await checked(io, store, root, whole);
-  const left = [...parts.flat(), ...own.left].flatMap((l: Left) => [
-    `- ${l.text}`,
-    ...(l.items ?? []).map((x) => `  - ${x}`),
-  ]);
+  const left = leftLines([...parts.flat(), ...own.left]);
   const bodies = Object.fromEntries(
     [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
   );

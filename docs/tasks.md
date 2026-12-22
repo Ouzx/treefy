@@ -18,6 +18,7 @@ Tasks: the work here, one piece at a time, whatever repos it's in → apps/local
 │   │     a joined branch reads its task's card, and a run on any of its branches counts (apps/local/shared/ready.ts#cardEntry, apps/local/shared/ready.ts#runsOf, apps/local/shared/ready.ts#currentRuns)
 │   │     with no card, its PR's title and the first paragraph of its description (apps/local/modules/prs/prs.ts#leadOf)
 │   ├── What's left for its agent → what treefy ready lists: open flags, tour, pre-review, card, runs, notes; and its PRs' failing checks and conflicts → apps/local/modules/tasks/tasks.ts#blocked, apps/local/shared/ready.ts#flagsLeft, apps/local/shared/ready.ts#Left ← see [[docs/pr]]
+│   │     each in two: what's left, in a few words, which you read; how to settle it, which the agent does (apps/local/shared/ready.ts#leftLines)
 │   │     but one: a PR whose flows are out of date, as its comments aren't read here
 │   └── What it costs to review, all its branches together → a lane: quick, look, sample or deep → apps/local/modules/tasks/tasks.ts#readTask, packages/core/src/card.ts#laneOf
 ├── 3. The order they're best merged in → apps/local/modules/tasks/order.ts#ordered

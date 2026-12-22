@@ -157,13 +157,21 @@ describe("/api/tasks: the work here as tasks, each a branch name across the work
     const ws = workspace();
     const { json } = await start(ws, { gh: from(prs(ws)) });
     const x: Tasks = await json("/api/tasks");
-    const texts = by(x, "wt/send").left.map((l) => l.text);
-    expect(texts).toEqual([
-      expect.stringMatching(/^2 open flags: fix what each points at/),
+    const { left } = by(x, "wt/send");
+    // What's left alone, for you; what settles it apart, for the agent
+    expect(left.map((l) => l.text)).toEqual([
+      "2 open flags",
       "app #7: its checks fail",
-      expect.stringMatching(/^No tour: /),
-      expect.stringMatching(/^No pre-review: /),
-      expect.stringMatching(/^No task card: /),
+      "No tour",
+      "No pre-review",
+      "No task card",
+    ]);
+    expect(left.map((l) => l.how?.split(" ").slice(0, 2).join(" "))).toEqual([
+      "fix what",
+      undefined,
+      "write one",
+      "have a",
+      "write one",
     ]);
     expect(by(x, "wt/send").left[1]!.items).toEqual(["test"]);
     expect(by(x, "wt/send").open).toBe(2);
