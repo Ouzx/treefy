@@ -165,7 +165,10 @@ const gh = marked(true);
 export const render = (src: string) =>
   md.parse(src, { async: false }) as string;
 
-/** Tokens in parts, `kept` of them: prose as safe HTML, and each fenced tree apart, to draw as a tree. */
+/**
+ * Tokens in parts, `kept` of them: prose as safe HTML, and each fenced tree apart, to draw as a tree, its fence kept: a `diff` tag is
+ * what tells its + and − from a line's own text.
+ */
 function split(m: Marked, all: TokensList, kept: Token[] = all) {
   const out: ({ html: string } | { tree: string })[] = [];
   let run: Token[] = [];
@@ -176,9 +179,13 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
     run = [];
   };
   for (const t of kept) {
-    if (t.type === "code" && isTree(t.text)) {
+    // An indented block has no fence, and its raw text its indent
+    const code =
+      t.type === "code" &&
+      (t.codeBlockStyle === "indented" ? t.text : t.raw).trimEnd();
+    if (code && isTree(code)) {
       flush();
-      out.push({ tree: t.text });
+      out.push({ tree: code });
     } else {
       run.push(t);
     }
