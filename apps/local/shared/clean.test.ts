@@ -4,7 +4,7 @@ import { branch, git, repo, scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { prune, pruneOld, stale } from "./clean";
-import { doubts, opened, saveNote, STORE } from "./notes";
+import { doubts, opened, saveImage, saveNote, STORE } from "./notes";
 import { joined, joinTask } from "./tasks";
 
 const JOB =
@@ -227,6 +227,50 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
     expect(done.map((s) => s.path)).not.toContain("sessions/empty.json");
     expect(done).toHaveLength(list.length - 1);
     expect(files(store)).toContain("sessions/empty.json");
+  });
+
+  test("an image goes once no note holds it, open or resolved, a day after it was pasted: a draft may hold it, and undo bring its note back", async () => {
+    const { dir, store } = fixture();
+    const [held, done, loose, fresh, back] = Array.from({ length: 5 }, () =>
+      saveImage(store, Buffer.from("GIF89a"))!
+    );
+    const aged = (name: string, days: number) => {
+      const when = new Date(NOW - days * DAY);
+      utimesSync(`${store}/images/${name}`, when, when);
+    };
+    for (const name of [held!, done!, loose!, back!]) {
+      aged(name, 2);
+    }
+    saveNote(store, { ...note("h", "open"), images: [held!] });
+    saveNote(store, {
+      ...note("d", "done", "2026-12-02T09:00:00.000Z"),
+      images: [done!],
+    });
+    const images = async () =>
+      (await stale(store, dir)).filter((s) => s.path.startsWith("images/"));
+    const list = await images();
+    expect(list.map((s) => [s.path, s.why]).sort()).toEqual(
+      [loose!, back!]
+        .map((n) => [`images/${n}`, "an image no note holds"])
+        .sort()
+    );
+    // A note took one of them since it was listed
+    saveNote(store, { ...note("b", "open"), images: [back!] });
+    expect(prune(store, list).map((s) => s.path)).toEqual([`images/${loose}`]);
+    expect(readdirSync(`${store}/images`).sort()).toEqual(
+      [held!, done!, fresh!, back!].sort()
+    );
+    // The app's own prune leaves one for 30 days
+    saveNote(store, note("b", "open"));
+    await pruneOld(store, dir);
+    expect(readdirSync(`${store}/images`)).toContain(back);
+    aged(back!, 31);
+    // A session that doesn't read may hold any of them
+    write(store, { "sessions/broken.json": "{" });
+    expect(await images()).toEqual([]);
+    rmSync(`${store}/sessions/broken.json`);
+    await pruneOld(store, dir);
+    expect(readdirSync(`${store}/images`)).not.toContain(back);
   });
 
   test("the app's prune: only what's stale and was last written over 30 days ago", async () => {

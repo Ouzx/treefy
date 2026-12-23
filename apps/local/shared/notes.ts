@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -99,7 +100,7 @@ export async function home(io: Pick<Io, "git">, dir: string) {
 }
 
 /** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
-export function putText(path: string, text: string) {
+export function putText(path: string, text: string | Uint8Array) {
   writable(path);
   const temp = `${path}.${process.pid}.tmp`;
   mkdirSync(dirname(path), { recursive: true });
@@ -319,6 +320,49 @@ export function saveNote(store: string, note: Note) {
   });
   return saved;
 }
+
+// Images pasted into notes: each a file under a random name, so nothing of the file it came from is kept; its type by its bytes alone
+export const imageFolder = (store: string) => join(store, "images");
+/** An image's name in the store: nothing that leads out of its folder. */
+export const IMAGE = /^[a-z0-9]{24}\.(png|jpg|gif|webp)$/;
+const STARTS = {
+  png: /^\u0089PNG\r\n\u001A\n/,
+  jpg: /^\u00FF\u00D8\u00FF/,
+  gif: /^GIF8[79]a/,
+  webp: /^RIFF[^]{4}WEBP/,
+};
+
+/** Keeps an image for a note, and gives its name; undefined when its bytes are no PNG, JPEG, GIF or WebP. */
+export function saveImage(store: string, bytes: Uint8Array) {
+  const start = Buffer.from(bytes.subarray(0, 16)).toString("latin1");
+  const type = Object.entries(STARTS).find(([, re]) => re.test(start))?.[0];
+  if (!type) {
+    return undefined;
+  }
+  const name = `${randomBytes(12).toString("hex")}.${type}`;
+  putText(join(imageFolder(store), name), bytes);
+  return name;
+}
+
+/** An image's bytes, by its name; undefined for one that isn't there. */
+export function imageAt(store: string, name: string) {
+  const path = join(imageFolder(store), name);
+  return IMAGE.test(name) && existsSync(path) ? readFileSync(path) : undefined;
+}
+
+/** The images some note holds, open or resolved. */
+export const imagesHeld = (store: string) =>
+  new Set(
+    ids(store)
+      .flatMap((s) => notes(store, s))
+      .flatMap((n) => n.images ?? [])
+  );
+
+/** A note as your agent reads it: each image by its whole path, for it to open. */
+export const forAgent = (store: string, n: Note): Note =>
+  n.images
+    ? { ...n, images: n.images.map((x) => join(imageFolder(store), x)) }
+    : n;
 
 /** Removes a note from every session that holds it: false when none does. */
 export function deleteNote(store: string, id: string) {
@@ -541,7 +585,7 @@ export const listing = (store: string, list: Session[], how?: string) =>
     list.map((s) => ({
       session: s,
       file: fileOf(store, s.id),
-      notes: notes(store, s.id),
+      notes: notes(store, s.id).map((n) => forAgent(store, n)),
     })),
     active(store),
     how

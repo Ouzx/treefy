@@ -179,16 +179,18 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-129 · ① `cloudflare.config.ts` per mode, deployed with `cf` (Orkide's ADR-049; supersedes ADR-002) → apps/api/cloudflare.config.ts
 ├── The owner's seventeenth review round, 2026-12-21
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
-└── The owner's eighteenth review round, 2026-12-22
-    ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
-    ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
-    ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
-    ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
-    ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
-    ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
-    ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
-    ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
-    └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+├── The owner's eighteenth review round, 2026-12-22
+│   ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
+│   ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
+│   ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
+│   ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
+│   ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
+│   ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+│   ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
+│   ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
+│   └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+└── The owner's nineteenth review round, 2026-12-23
+    └── ADR-143 · Notes take images and point at what a PR says; the recorder follows a change over days, to what its review came to → apps/local/shared/notes.ts#saveImage, packages/core/src/notes.ts#Anchor, apps/local/app/modules/find/FindBar.tsx#showText
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1092,3 +1094,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one line a branch:** `treefy task --says "<one sentence>"`, with `--after <branch>` for what has to merge first and `--repos` for which repo's PR does. An agent writes its own branch's alone, in a file of its own, so ten agents at once never undo each other. `treefy ready` asks for it once; with none, the PR's title is the sentence, so every PR is in the list from the start.
 - **Decision, the order is worked out, never stored:** from the PRs' bases, the lines and the sizes, each time the page reads them (packages/core/src/task.ts#mergeOrder). A merge, a new base or a new line moves it at once, with no agent to remind.
 - **Consequences:** the order knows nothing it isn't told: two PRs that change the same lines and say nothing of each other are placed by size. GitHub shows that conflict once the first is merged.
+
+## ADR-143 · Notes take images and point at what a PR says; the recorder follows a change over days, to what its review came to
+
+- **Context:** the owner, on the review session: "allow me to paste images into the session", "allow me to add review notes to the pr messages as well". A screenshot had to be described in words, and a PR's description, which the agent wrote and can rewrite, was the one text in the app a note couldn't point at.
+- **Decision, an image is a file, the note its name:** the server keeps each one as it's pasted, in the store beside the sessions, and the note lists names (`images`). A name is random, so nothing of the file it came from is kept, and its type is read from its bytes: PNG, JPEG, GIF or WebP, 10 MB at most (apps/local/shared/notes.ts#saveImage). An agent gets a whole path and the words "Image to open", which any agent's file reader takes. In base64 inside the note, `treefy notes` would print megabytes.
+- **Decision, when an image goes:** once no note holds it, by `treefy clean` a day after it was pasted, by the app's prune after thirty (apps/local/shared/clean.ts#stale). The day leaves alone what a draft holds, and what undo may bring back.
+- **Decision, which text:** a place says `text`, the PR's description or the review message, beside the PR and its repo. A review message is one for the whole change, its PRs in several repos too, so it is named by the branch, which is what `treefy message` takes.
+- **Decision, back to the words:** the note keeps the words picked, no position: a description edited since still lights them where they are now, and one that lost them shows the text whole (apps/local/app/modules/find/FindBar.tsx#showText).
+- **Consequences:** words that stand twice in a description light twice. A verdict sent to GitHub carries notes' words alone, never their images.

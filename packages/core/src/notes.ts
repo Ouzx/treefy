@@ -1,6 +1,7 @@
 import { label } from "./doc";
 import { blocks } from "./fences";
 import type { FileChange, Io } from "./git";
+import { plural } from "./marks";
 import { parse } from "./parse";
 import { review } from "./review";
 import { catalog } from "./review/catalog";
@@ -24,6 +25,13 @@ export interface Anchor {
   symbol?: string;
   /** A PR, pr:<number>, or a branch with none, branch:<name>. */
   pr?: string;
+  /** The PR's repo, by its path in the workspace; none for the workspace's own. */
+  repo?: string;
+  /**
+   * Which of a change's texts, when it's on one: a PR's description, or the review message its agent saved, `pr` then its branch, the
+   * change's own where it has PRs in several repos; `node` is a node of a tree in it.
+   */
+  text?: "description" | "message";
   /** The words picked there, when the place came from a selection. */
   quote?: string;
   /** Where in the app it was added to a note: the app goes back there, the agent reads the place. */
@@ -89,8 +97,10 @@ export interface ReviewNote {
   at: Anchor;
   /** More places it points at, after `at`. */
   refs?: Anchor[];
-  /** Markdown. */
+  /** Markdown; none when it's an image alone, or places to keep. */
   text: string;
+  /** The images pasted into it: each one's name in the store's images folder, and its whole path as an agent reads the note. */
+  images?: string[];
   /** ISO 8601. */
   created: string;
   /** ISO 8601, once resolved. */
@@ -121,6 +131,11 @@ export interface Session {
   open: number;
 }
 
+/** A note in a line: its first words, or that it's an image. */
+export const firstLine = (n: Pick<ReviewNote, "text" | "images">) =>
+  n.text.split("\n")[0]!.trim() ||
+  (n.images?.length ? plural(n.images.length, "image") : "");
+
 /** A session's summary from its notes, oldest first; and sessions newest first, one with no note yet before them. */
 export const summary = (
   id: string,
@@ -130,7 +145,7 @@ export const summary = (
   id,
   ...(name && { name }),
   ...(list[0] && { started: list[0].created }),
-  title: list[0]?.text.split("\n")[0]!.trim().slice(0, 80) ?? "",
+  title: list[0] ? firstLine(list[0]).slice(0, 80) : "",
   notes: list.length,
   open: list.filter((n) => !n.resolved).length,
 });
@@ -273,18 +288,35 @@ export const kindWord = (k: NoteKind) =>
 const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
-/** A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI, a BTW), its change and place, its words indented under it, and a suggestion as a diff. */
-/** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR; each it names, by commas. */
-export const placeText = (a: Anchor) =>
-  [
-    ...(a.doc ? [docAt(a)] : []),
-    ...(a.file ? [codeAt(a)] : []),
-    ...(a.pr ? [a.pr] : []),
-  ].join(", ");
+/** A change's text as a reader names it: `the description of PR #7 (app)`, a node of a tree in it after it; a review message by the verb that writes it. */
+const textAt = (a: Anchor) => {
+  const pr = a.pr?.startsWith("pr:")
+    ? ` of PR #${a.pr.slice(3)}${a.repo ? ` (${a.repo})` : ""}`
+    : a.pr
+      ? ` of ${a.pr}`
+      : "";
+  return `the ${a.text === "message" ? "review message (treefy message)" : "description"}${pr}${a.node ? ` › ${a.node}` : ""}`;
+};
 
+/** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR, or a text of a change; each it names, by commas. */
+export const placeText = (a: Anchor) =>
+  a.text
+    ? textAt(a)
+    : [
+        ...(a.doc ? [docAt(a)] : []),
+        ...(a.file ? [codeAt(a)] : []),
+        ...(a.pr ? [a.pr] : []),
+      ].join(", ");
+
+/**
+ * A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI, a BTW), its change and places, the words quoted
+ * there, its own indented under it, each image's path to open, and a suggestion as a diff.
+ */
 export const noteText = (n: ReviewNote) => {
   const places = [n.at, ...(n.refs ?? [])];
-  const at = places.flatMap((a) => placeText(a) || []).join(", ");
+  const said = (on: boolean) =>
+    places.flatMap((a) => (!!a.text === on && placeText(a)) || []).join(", ");
+  const [at, on] = [said(false), said(true)];
   const quotes = places.flatMap((a) =>
     a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
   );
@@ -299,9 +331,12 @@ export const noteText = (n: ReviewNote) => {
       ]
     : [];
   return [
-    `- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ""}${at ? `, at ${at}` : ""}`,
+    `- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ""}${at ? `, at ${at}` : ""}${on ? `, on ${on}` : ""}`,
     ...quotes,
-    ...n.text.split("\n").map((l) => (l.trim() ? `  ${l}` : "")),
+    ...(n.text
+      ? n.text.split("\n").map((l) => (l.trim() ? `  ${l}` : ""))
+      : []),
+    ...(n.images ?? []).map((path) => `  Image to open: ${path}`),
     ...fix,
   ]
     .join("\n")

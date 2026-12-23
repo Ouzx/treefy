@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { firstLine, placeText } from "@treefy/core";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { placeRoute, routeOf } from "../../shared/from";
 import {
@@ -8,6 +9,7 @@ import {
   Diff,
   Message,
   Minus,
+  PathIcon,
   Pencil,
   Plus,
   Trash,
@@ -15,7 +17,7 @@ import {
 } from "../../shared/icons";
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
-import { covered, useLayer } from "../../shared/Modal";
+import { covered, Modal, useLayer } from "../../shared/Modal";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { ago, copy, store as keep, plural } from "../../shared/util";
@@ -24,6 +26,7 @@ import {
   editing,
   fromHere,
   go,
+  imageFolder,
   loadNotes,
   name,
   newSessionId,
@@ -50,23 +53,44 @@ import { showPlace } from "../find/FindBar";
 import { startTour, touring } from "../help/Tour";
 import { fitSize } from "./size";
 
-/** Where a note points, in words. */
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
 let restored = sessionOpen.peek();
 
+/** What's being written, kept over a fold and a reload till it's sent, apart for each project: its words and its images. */
+interface Unsent {
+  text: string;
+  images: string[];
+}
+const unsentKey = () => `treefy:unsent:${name.value}`;
+const unsent = () =>
+  keep.get<Unsent>(unsentKey(), { text: "", images: [] as string[] });
+
+/** The image shown large, by its name in the store. */
+const large = signal<string | undefined>(undefined);
+
+/** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
-  if (!a || (!a.doc && !a.file && !a.pr)) {
+  if (!a || !placeText(a)) {
     return a?.quote
       ? `“${a.quote.replaceAll(/\s+/g, " ").slice(0, 40)}${a.quote.length > 40 ? "…" : ""}”`
       : "The whole change";
   }
   const parts: string[] = [];
+  if (a.text === "message") {
+    parts.push("Review message");
+  }
   if (a.pr) {
     parts.push(
       a.pr.startsWith("pr:")
-        ? `PR #${a.pr.slice(3)}`
+        ? `PR #${a.pr.slice(3)}${a.repo ? ` (${a.repo})` : ""}`
         : `branch ${a.pr.slice(7)}`
     );
+  }
+  if (a.text === "description") {
+    parts.push("description");
+  }
+  if (a.text && a.node) {
+    parts.push(a.node);
   }
   if (a.doc) {
     parts.push(a.node ? `${a.doc} › ${a.node}` : a.doc);
@@ -145,26 +169,27 @@ export function nextNote() {
   const k = (open.findIndex((n) => n.id === lastNote) + 1) % open.length;
   const n = open[k]!;
   lastNote = n.id;
-  const place = placesOf(n).find((a) => a.doc || a.file || a.pr);
+  const place = placesOf(n).find((a) => placeText(a));
   if (place || n.from) {
     goBack(n, place);
   }
   toast(
-    `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${n.text.split("\n")[0]!.slice(0, 80) || anchorWords(n.at)}`
+    `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${firstLine(n).slice(0, 80) || anchorWords(n.at)}`
   );
 }
 
 /** Where a note points: its place, then the others, those with somewhere to go. */
 const placesOf = (n: Note) =>
-  [n.at, ...(n.refs ?? [])].filter((a) => a.doc || a.file || a.pr || a.quote);
+  [n.at, ...(n.refs ?? [])].filter((a) => placeText(a) || a.quote);
 
-/** The open notes as one prompt an agent acts on: the session, each note in order with its id, change, places and the words picked there. */
+/** The open notes as one prompt an agent acts on: the session, each note in order with its id, change, places, the words picked there and its images' paths. */
 function asPrompt(id: string, open: Note[]) {
   const one = (n: Note, i: number) => {
-    const places = placesOf(n).filter((a) => a.doc || a.file || a.pr);
+    const places = placesOf(n).filter((a) => placeText(a));
     const where = [
       n.entry && `on ${n.entry}`,
-      places.length > 0 && `at ${places.map((a) => anchorWords(a)).join("; ")}`,
+      places.length > 0 &&
+        `at ${places.map((a) => (a.text ? placeText(a) : anchorWords(a))).join("; ")}`,
     ]
       .filter(Boolean)
       .join(", ");
@@ -178,6 +203,9 @@ function asPrompt(id: string, open: Note[]) {
       `${i + 1}. [${n.id}]${n.kind ? ` (${said(n.kind)})` : ""}${where ? ` ${where}` : ""}`,
       ...quotes,
       ...words,
+      ...(n.images ?? []).map(
+        (x) => `   Image to open: ${imageFolder.value}/${x}`
+      ),
     ].join("\n");
   };
   return `My review notes from the treefy app, session ${id}: ${plural(open.length, "open note")}. Act on each, in order; when one is done, resolve it with what you did: treefy notes --resolve <id> --reply "<what you did>"\n\n${open.map(one).join("\n\n")}\n`;
@@ -215,7 +243,69 @@ export function SessionDock() {
       </button>
     );
   }
-  return <Dock />;
+  return (
+    <>
+      <Dock />
+      {large.value && (
+        <Modal
+          title="Image"
+          icon={<PathIcon path={large.value} size={16} />}
+          cls="nlarge"
+          onClose={() => (large.value = undefined)}
+        >
+          <img
+            src={src.value.noteImage?.(name.value, large.value)}
+            alt="As pasted into the note"
+          />
+        </Modal>
+      )}
+    </>
+  );
+}
+
+/** A note's images, small, a press on one showing it large; in the composer each with its way out (`onDrop`), and a place for each still on its way. */
+function Images({
+  list,
+  coming = 0,
+  onDrop,
+}: {
+  list: readonly string[];
+  coming?: number;
+  onDrop?: (image: string) => void;
+}) {
+  return list.length + coming ? (
+    <div class="nimgs">
+      {list.map((x, i) => (
+        <span class="nimg" key={x}>
+          <button
+            type="button"
+            class="nimg-open"
+            onClick={() => (large.value = x)}
+            aria-label={`Show image ${i + 1} large`}
+          >
+            <img
+              src={src.value.noteImage?.(name.value, x)}
+              alt={`Pasted, ${i + 1}`}
+            />
+          </button>
+          {onDrop && (
+            <button
+              type="button"
+              class="nimg-x"
+              onClick={() => onDrop(x)}
+              aria-label={`Take image ${i + 1} out`}
+              title="Take it out"
+            >
+              <X size={11} />
+            </button>
+          )}
+        </span>
+      ))}
+      {Array.from({ length: coming }, (_, i) => (
+        <span class="nimg coming" key={`coming-${i}`} aria-hidden="true" />
+      ))}
+    </div>
+  ) : null;
 }
 
 function Dock() {
@@ -224,7 +314,61 @@ function Dock() {
   const refs = noteRefs.value;
   const s = sessionList.value.find((x) => x.id === id);
   const open = list.filter((n) => !n.resolved);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => unsent().text);
+  // Its images: each kept by the server as it comes, the note holding their names; how many are on their way, and whether the note
+  // was sent before they came
+  const [images, setImages] = useState(() => unsent().images);
+  const [coming, setComing] = useState(0);
+  const sent = useRef(false);
+  const attach = async (files: readonly File[]) => {
+    const { addImage } = src.value;
+    if (!addImage) {
+      return toast(
+        "This page is a snapshot, with no server to keep an image: add it in treefy app"
+      );
+    }
+    const at = name.value;
+    setComing((n) => n + files.length);
+    for (const f of files) {
+      try {
+        const x = await addImage(at, f);
+        setImages((was) => (name.value === at ? [...was, x] : was));
+      } catch (e) {
+        toast(
+          `The image wasn't added: ${e instanceof Error ? e.message : String(e)}`
+        );
+      }
+      setComing((n) => n - 1);
+    }
+  };
+  // An image let go anywhere on the window goes in the note, never opened by the browser in the app's place
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const drag = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        setOver(true);
+      }
+    };
+    // Left for another window: on its way from one element to the next, it names the next
+    const leave = (e: DragEvent) => !e.relatedTarget && setOver(false);
+    const drop = (e: DragEvent) => {
+      setOver(false);
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (files.length) {
+        e.preventDefault();
+        void attach(files);
+      }
+    };
+    addEventListener("dragover", drag);
+    addEventListener("dragleave", leave);
+    addEventListener("drop", drop);
+    return () => {
+      removeEventListener("dragover", drag);
+      removeEventListener("dragleave", leave);
+      removeEventListener("drop", drop);
+    };
+  }, []);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(0);
   const [menu, setMenu] = useState(false);
@@ -286,6 +430,7 @@ function Dock() {
       return;
     }
     setText(draft.text);
+    setImages(draft.images ?? []);
     noteRefs.value = placesOf(draft);
     nextKind.value = draft.kind;
     const first = draft.at;
@@ -300,13 +445,27 @@ function Dock() {
     );
     box.current?.focus();
   }, [draft?.id]);
-  const dropDraft = () => {
+  const clear = () => {
+    // A sent note's draft put away: what was being written before it is back
+    const was = editing.value ? unsent() : { text: "", images: [] };
     editing.value = undefined;
-    setText("");
+    setText(was.text);
+    setImages(was.images);
     noteRefs.value = [];
     nextKind.value = undefined;
     setFix(undefined);
   };
+  // What's unsent is each project's own, and never a sent note's draft; kept as it's drawn, so a reload right after a key loses nothing
+  const of = useRef(name.value);
+  useLayoutEffect(() => {
+    if (of.current !== name.value) {
+      of.current = name.value;
+      setText(unsent().text);
+      setImages(unsent().images);
+    } else if (!draft) {
+      keep.set(unsentKey(), { text, images });
+    }
+  }, [name.value, text, images, draft]);
   // Its size, dragged from its top-left corner or its left or top edge, kept in this browser, within the window
   const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
     keep.get("treefy:session-size", undefined)
@@ -361,7 +520,13 @@ function Dock() {
   // Where the note is written, as it'll keep it: read with the route, so it follows you as you move
   const here = fromHere();
   const add = async () => {
-    if ((!text.trim() && !refs.length) || busy) {
+    // Sent once its images are here
+    sent.current = coming > 0;
+    if (
+      (!text.trim() && !refs.length && !images.length) ||
+      busy ||
+      sent.current
+    ) {
       return;
     }
     setBusy(true);
@@ -384,17 +549,14 @@ function Dock() {
         at: refs[0] ?? {},
         ...(refs.length > 1 && { refs: refs.slice(1) }),
         text: text.trim(),
+        ...(images.length && { images }),
         created: was?.created ?? new Date().toISOString(),
         ...(kind && { kind }),
         ...(suggest && { suggest }),
         ...((was ? was.from : from) && { from: was ? was.from : from }),
         ...(was?.edited && { edited: was.edited }),
       });
-      editing.value = undefined;
-      setText("");
-      noteRefs.value = [];
-      nextKind.value = undefined;
-      setFix(undefined);
+      clear();
     } catch (err) {
       toast(
         `The note wasn't saved: ${err instanceof Error ? err.message : String(err)}`
@@ -403,6 +565,11 @@ function Dock() {
       setBusy(false);
     }
   };
+  useEffect(() => {
+    if (!coming && sent.current) {
+      void add();
+    }
+  }, [coming]);
   const copyAll = async () => {
     if (!id) {
       return;
@@ -433,7 +600,7 @@ function Dock() {
   return (
     <section
       ref={dock}
-      class="dock"
+      class={`dock ${over ? "over" : ""}`}
       role="dialog"
       aria-label="Review session"
       style={
@@ -570,12 +737,26 @@ function Dock() {
           </button>
         </div>
       )}
-      <div class="dockc">
+      <div
+        class="dockc"
+        onPaste={(e) => {
+          const c = e.clipboardData;
+          const files = [...(c?.files ?? [])];
+          // A spreadsheet's cells come as words, a table and a picture of it: the words are what was meant
+          const cells = ["text/plain", "text/html"].every((t) =>
+            c?.types.includes(t)
+          );
+          if (files.length && !cells) {
+            e.preventDefault();
+            void attach(files);
+          }
+        }}
+      >
         {draft && (
           <div class="dedit">
             <Pencil size={13} />
             <span>Editing a sent note: send it again to replace it</span>
-            <button type="button" class="btn small ghost" onClick={dropDraft}>
+            <button type="button" class="btn small ghost" onClick={clear}>
               Cancel
             </button>
           </div>
@@ -589,7 +770,7 @@ function Dock() {
                 title={`${a.quote ?? anchorWords(a)}${a.from ? `\nAdded in ${a.from.label}` : ""}`}
               >
                 <span class="mono">{anchorWords(a)}</span>
-                {a.quote && (a.doc || a.file || a.pr) && (
+                {a.quote && placeText(a) && (
                   <span class="dq">{anchorWords({ quote: a.quote })}</span>
                 )}
                 <button
@@ -705,6 +886,11 @@ function Dock() {
               }
             }}
             aria-label="Your note"
+          />
+          <Images
+            list={images}
+            coming={coming}
+            onDrop={(x) => setImages(images.filter((i) => i !== x))}
           />
           {lines && !fix && !src.value.snapshot && (
             <div class="dfield-bar">
@@ -880,6 +1066,7 @@ function Item({ n }: { n: Note }) {
           dangerouslySetInnerHTML={{ __html: md(n.text) }}
         />
       )}
+      <Images list={n.images ?? []} />
       {n.suggest && <Suggested n={n} />}
       {n.reply && (
         <div class="reply">

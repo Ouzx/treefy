@@ -1,7 +1,7 @@
-import { KINDS_OF_NOTE } from "../../app/types";
+import { IMAGE_CAP, imageType, KINDS_OF_NOTE } from "../../app/types";
 import type { Note, NoteKind } from "../../app/types";
 import { safe } from "../../shared/data";
-import { fail, ISO, PR } from "../../shared/http";
+import { fail, imageSent, ISO, PR } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import {
   activate,
@@ -9,11 +9,15 @@ import {
   deleteNote,
   doubts,
   ID,
+  IMAGE,
+  imageAt,
+  imageFolder,
   noteById,
   notes,
   renameSession,
   message,
   prereview,
+  saveImage,
   saveNote,
   sessions,
   setResolved,
@@ -120,7 +124,7 @@ function flaw(x: unknown): string | undefined {
     }
     return undefined;
   };
-  // A place: a node, lines of a file, a PR, the words picked there, and where in the app it was added
+  // A place: a node, lines of a file, a PR, a change's text (its PR's description, its review message), the words picked there, and where in the app it was added
   const place = (at: unknown, name: string): string | undefined => {
     if (!object(at)) {
       return `${name} is an object`;
@@ -134,6 +138,8 @@ function flaw(x: unknown): string | undefined {
           "lines",
           "symbol",
           "pr",
+          "repo",
+          "text",
           "quote",
           "from",
         ].includes(k)
@@ -159,6 +165,16 @@ function flaw(x: unknown): string | undefined {
     }
     if (at.pr !== undefined && !(string(at.pr) && PR.test(at.pr))) {
       return `${name}.pr is a PR, pr:<number>, or a branch, branch:<name>`;
+    }
+    if (at.repo !== undefined && !(string(at.repo) && safe(at.repo) && at.pr)) {
+      return `${name}.repo is the path of the repo ${name}.pr is in`;
+    }
+    if (
+      at.text !== undefined &&
+      at.text !== "description" &&
+      at.text !== "message"
+    ) {
+      return `${name}.text is description or message`;
     }
     if (at.quote !== undefined && !string(at.quote, 20_000)) {
       return `${name}.quote is at most 20000 characters`;
@@ -187,6 +203,7 @@ function flaw(x: unknown): string | undefined {
         "at",
         "refs",
         "text",
+        "images",
         "created",
         "resolved",
         "reply",
@@ -220,6 +237,16 @@ function flaw(x: unknown): string | undefined {
   }
   if (!string(x.text, 20_000)) {
     return "text is at most 20000 characters";
+  }
+  if (
+    x.images !== undefined &&
+    !(
+      Array.isArray(x.images) &&
+      x.images.length <= 20 &&
+      x.images.every((i) => string(i) && IMAGE.test(i))
+    )
+  ) {
+    return "images is a list of at most 20 images, by the names POST /api/notes/image gave them";
   }
   if (!date(x.created)) {
     return "created is an ISO 8601 date and time";
@@ -282,7 +309,30 @@ export async function notesRoutes(
       return Response.json({
         active: active(await store()) ?? null,
         sessions: sessions(await store()),
+        images: imageFolder(await store()),
       });
+    }
+    // An image pasted into a note: its bytes in base64, as every action is JSON; kept under a random name, which the note then holds
+    case "POST /api/notes/image": {
+      const body: unknown = await req.json().catch(() => undefined);
+      const data = (body as { data?: unknown } | undefined)?.data;
+      if (typeof data !== "string") {
+        return fail(400, 'send {"data": "<the image\'s bytes in base64>"}');
+      }
+      const bytes = Buffer.from(data, "base64");
+      if (bytes.length > IMAGE_CAP) {
+        return fail(413, `an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
+      }
+      const kept = saveImage(await store(), bytes);
+      return kept
+        ? Response.json({ name: kept })
+        : fail(415, "not a PNG, JPEG, GIF or WebP image");
+    }
+    case "GET /api/notes/image": {
+      const bytes = imageAt(await store(), q("name"));
+      return bytes
+        ? imageSent(bytes, imageType(q("name"))!)
+        : fail(404, `no image ${q("name")}`);
     }
     case "PUT /api/sessions/active": {
       const body: unknown = await req.json().catch(() => undefined);

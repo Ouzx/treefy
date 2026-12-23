@@ -67,6 +67,7 @@ export {
 } from "./marks";
 export {
   doubtsIn,
+  firstLine,
   ID,
   listing,
   named,

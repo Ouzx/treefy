@@ -1,5 +1,11 @@
-import { doubtsIn, kindWord, plural } from "@treefy/core";
-import { active, doubts, notes, sessions } from "@treefy/local/shared/notes";
+import { doubtsIn, firstLine, kindWord, plural } from "@treefy/core";
+import {
+  active,
+  doubts,
+  forAgent,
+  notes,
+  sessions,
+} from "@treefy/local/shared/notes";
 import { branchesOf } from "@treefy/local/shared/tasks";
 
 import { changeAt, topOf } from "../shared/repo";
@@ -10,7 +16,7 @@ export interface Step {
   kind: "note" | "doubt" | "ready";
   text: string;
   command?: string;
-  /** What a ready line lists under it. */
+  /** What a ready line lists under it; a note's images, to open. */
   items?: string[];
 }
 
@@ -40,8 +46,9 @@ export async function nextOf(dir: string, word?: string) {
     .filter((n) => (n.entry ? own.has(n.entry) : n.session === shown))
     .map((n) => ({
       kind: "note",
-      text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${n.text.split("\n")[0]!.trim()}`,
+      text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${firstLine(n)}`,
       command: `treefy notes --resolve ${n.id} --reply "<what you did>"`,
+      items: forAgent(store, n).images?.map((path) => `Image to open: ${path}`),
     }));
   const others = open.filter(
     (n) => n.session === shown && n.entry && !own.has(n.entry)

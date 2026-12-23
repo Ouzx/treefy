@@ -69,6 +69,82 @@ describe("notes and tours", () => {
     expect((await send("GET", "/api/notes?session=..%2Fx")).status).toBe(400);
   });
 
+  test("an image pasted into a note: kept by its bytes under a random name, served back as itself behind the key; anything else, too big or outside its folder refused", async () => {
+    const dir = fixture();
+    const { post, send, json, get } = await start(dir);
+    const add = async (data: unknown) => {
+      const r = await send(
+        "POST",
+        "/api/notes/image",
+        JSON.stringify({ data }),
+        { "content-type": "application/json" }
+      );
+      return [r.status, await r.json()] as const;
+    };
+    const base64 = (text: string) =>
+      Buffer.from(text, "latin1").toString("base64");
+    const png = "\u0089PNG\r\n\u001A\n and its pixels";
+    for (const [text, ext, type] of [
+      [png, "png", "image/png"],
+      ["\u00FF\u00D8\u00FF\u00E0 a photo", "jpg", "image/jpeg"],
+      ["GIF89a a loop", "gif", "image/gif"],
+      ["RIFF\u0001\u0002\u0003\nWEBPVP8 ", "webp", "image/webp"],
+    ] as const) {
+      const [status, { name }] = await add(base64(text));
+      expect([status, name]).toEqual([
+        200,
+        expect.stringMatching(new RegExp(`^[a-z0-9]{24}\\.${ext}$`)),
+      ]);
+      const r = await get(`/api/notes/image?name=${name}`);
+      expect(Buffer.from(await r.arrayBuffer()).toString("latin1")).toBe(text);
+      expect(r.headers.get("content-type")).toBe(type);
+      expect(r.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(r.headers.get("content-security-policy")).toContain("sandbox");
+    }
+    // What it is, never what it's called: an SVG, a page and nothing at all are none of them
+    for (const other of ["<svg onload='x'/>", "<!doctype html>", ""]) {
+      expect((await add(base64(other)))[0]).toBe(415);
+    }
+    expect((await add(7))[0]).toBe(400);
+    expect(await add(base64(png + " ".repeat(10 * 1024 * 1024)))).toEqual([
+      413,
+      { error: "an image is at most 10 MB" },
+    ]);
+    for (const out of ["../version", "nope.png", "..%2Fsessions%2Factive"]) {
+      expect((await get(`/api/notes/image?name=${out}`)).status).toBe(404);
+    }
+    const [, { name }] = await add(base64(png));
+    expect(
+      (await get(`/api/notes/image?name=${name}`, { authorization: "" })).status
+    ).toBe(401);
+    // An image alone is a note, its session listed by it; a name that isn't one is refused
+    const note = { ...NOTE, text: "", images: [name] };
+    expect((await post(note)).status).toBe(200);
+    expect(await json("/api/notes?session=s1")).toEqual([note]);
+    expect((await json("/api/sessions")).sessions[0].title).toBe("1 image");
+    for (const images of [["../x.png"], "x", [name, 7], [`${name}/..`]]) {
+      expect((await post({ ...NOTE, images })).status).toBe(400);
+    }
+  });
+
+  test("a note on a PR's description or a review message: which text, the PR and its repo; anything else refused", async () => {
+    const { post } = await start(fixture());
+    const at = { pr: "pr:7", repo: "app", text: "description", quote: "Why" };
+    expect((await post({ ...NOTE, at })).status).toBe(200);
+    expect((await post({ ...NOTE, at: { text: "message" } })).status).toBe(200);
+    for (const bad of [
+      { ...at, text: "title" },
+      { ...at, repo: "../app" },
+      { ...at, repo: 7 },
+      { repo: "app", text: "description" },
+    ]) {
+      expect([bad, (await post({ ...NOTE, at: bad })).status]).toEqual([
+        bad,
+        400,
+      ]);
+    }
+  });
+
   test("POST /api/notes/resolve resolves a note, or opens it again, under its file's lock: the agent's reply written meanwhile stays, the app's own words go with its undo", async () => {
     const dir = fixture();
     const { post, send, json } = await start(dir);
@@ -119,7 +195,13 @@ describe("notes and tours", () => {
   test("/api/sessions: every review session with its counts, and the active one; PUT /api/sessions/active points the agent at another", async () => {
     const dir = fixture();
     const { post, send, json } = await start(dir);
-    expect(await json("/api/sessions")).toEqual({ active: null, sessions: [] });
+    // And the folder a note's images are in, whose paths the copied prompt names
+    const images = `${dir}/.git/treefy/images`;
+    expect(await json("/api/sessions")).toEqual({
+      active: null,
+      sessions: [],
+      images,
+    });
     await post(NOTE);
     await post({
       ...NOTE,
@@ -130,6 +212,7 @@ describe("notes and tours", () => {
     });
     expect(await json("/api/sessions")).toEqual({
       active: "s2",
+      images,
       sessions: [
         {
           id: "s2",

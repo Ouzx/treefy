@@ -588,10 +588,15 @@ export interface Source {
   ): Promise<
     { commits: Commit[]; lines: [number, number]; cut: boolean } | undefined
   >;
-  /** Every review session, and the active one: what the app shows and `treefy notes` reads. A snapshot keeps them in this browser. */
-  sessions(
-    name: string
-  ): Promise<{ active: string | null; sessions: Session[] }>;
+  /**
+   * Every review session, and the active one: what the app shows and `treefy notes` reads; and, from the server, the folder notes'
+   * images are in, for a copied note to name their paths. A snapshot keeps them in this browser.
+   */
+  sessions(name: string): Promise<{
+    active: string | null;
+    sessions: Session[];
+    images?: string;
+  }>;
   /** Makes a session the active one, a new one before its first note too. */
   activate(name: string, id: string): Promise<void>;
   /** Names a review session, or with no words takes its name away. */
@@ -603,6 +608,10 @@ export interface Source {
   /** Resolves a note, or opens it again, as the file holds it then (types.ts#resolvedAs): a reply written since stays. */
   resolve(name: string, id: string, on: boolean, reply?: string): Promise<Note>;
   deleteNote(name: string, id: string): Promise<void>;
+  /** The server only: keeps an image for a note, and gives the name the note holds it by (`images`). */
+  addImage?(name: string, image: File): Promise<string>;
+  /** The server only: the address of a note's image. */
+  noteImage?(name: string, image: string): string;
   /** The tour an agent wrote for an entry, if any. */
   tour(name: string, entry: string): Promise<Tour | undefined>;
   /** The pre-review a fresh agent wrote for an entry, if any: a tour whose every step is a call, ✓, ? or ✗, on its place. */

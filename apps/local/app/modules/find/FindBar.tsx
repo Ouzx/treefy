@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import { escapeRegExp } from "@treefy/core";
 import type { Anchor, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
@@ -28,7 +29,7 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import { patch, reviews, route, shown } from "../../store";
+import { go, patch, reviews, route, shown } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/Review";
@@ -453,10 +454,10 @@ function mark(els: Element[], re: RegExp) {
   CSS.highlights.set("fd-hit", h);
 }
 
-/** Waits for something to draw: asked each frame, a second and a half at most. */
-const until = <T,>(get: () => T | null | undefined) =>
+/** Waits for something to draw: asked each frame, a second and a half at most, or longer for what GitHub is asked for. */
+const until = <T,>(get: () => T | null | undefined, most = 1500) =>
   new Promise<T | undefined>((done) => {
-    const end = performance.now() + 1500;
+    const end = performance.now() + most;
     const ask = () => {
       const x = get();
       if (x || performance.now() > end) {
@@ -626,11 +627,66 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   }
 }
 
+/** A PR's description or a review message where the view shows it, by the place it says it is. */
+const textBox = (a: Anchor) =>
+  [
+    ...document.querySelectorAll<HTMLElement>(
+      ".prd-body[data-at], .dmsg-body[data-at]"
+    ),
+  ].find((el) => {
+    const at = JSON.parse(el.dataset.at!) as Anchor;
+    return at.text === a.text && at.pr === a.pr && at.repo === a.repo;
+  });
+
+/**
+ * Goes to a note's place in a PR's description or a review message: its card opened when folded, then the words it quotes, else its node
+ * of a tree there, else the text itself brought into view and lit a moment. A description whose place in Review's PR view a review
+ * message took since is shown in Diff, which always has the PR's.
+ */
+async function showText(a: Anchor) {
+  const me = walking;
+  let box = await until(() => textBox(a));
+  if (!box && a.text === "description" && me === walking) {
+    go({ view: "diff", entry: route.value.entry });
+    box = await until(() => textBox(a));
+  }
+  const card = box?.closest("details");
+  if (card) {
+    card.open = true;
+  }
+  // Drawn once GitHub's answer is here
+  const scope = await until(
+    () =>
+      a.node === undefined
+        ? box?.querySelector<HTMLElement>(".md-parts")
+        : box?.querySelector<HTMLElement>(
+            `[data-name="${CSS.escape(a.node)}"]`
+          ),
+    5000
+  );
+  const at = scope ?? box;
+  if (!at || me !== walking) {
+    return;
+  }
+  // As picked, whatever the page puts between its words: a selection's lines are its blocks'
+  const words =
+    a.quote &&
+    new RegExp(a.quote.trim().split(/\s+/).map(escapeRegExp).join("\\s*"), "g");
+  const [first] = words ? rangesOf([at], words) : [];
+  reveal(first?.startContainer.parentElement ?? at, false);
+  if (first && words) {
+    mark([at], words);
+    setTimeout(() => me === walking && unmark(), 2400);
+  } else {
+    flash(at);
+  }
+}
+
 /**
  * The place itself, once a press on a note's place went back where it was added (modules/session/Session.tsx#goBack): on Review's flows or in the
  * Wizard, lines of a change it reads brought a third down the pane by the list that draws them and lit a moment, their card picked
  * under its node first when the view doesn't list it; with no lines, the words it quotes, else its card; a node, picked and lit.
- * Elsewhere, Files at its lines, a PR, the route said it all.
+ * A PR's description or a review message at its words (showText). Elsewhere, Files at its lines, a PR, the route said it all.
  */
 export async function showPlace(a: Anchor) {
   unmark();
@@ -638,6 +694,9 @@ export async function showPlace(a: Anchor) {
   await drawn();
   const r = route.value;
   const wizard = r.view === "wizard";
+  if (me === walking && a.text) {
+    return showText(a);
+  }
   if (
     me !== walking ||
     !(wizard || (r.view === "review" && (r.mode ?? "split") === "split"))

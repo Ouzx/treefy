@@ -112,8 +112,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/sessions ... every review session with a note, and the one the agent reads; PUT points it at another → apps/local/shared/notes.ts#activate
 │   │   │     one emptied of its notes isn't listed, unless it's the one open (apps/local/shared/notes.ts#sessions)
 │   │   │     PUT /api/sessions/name names one, or takes its name away, kept in its file; JSON only (apps/local/shared/notes.ts#renameSession)
+│   │   │     with the folder its notes' images are in, whose paths the copied prompt names (apps/local/shared/notes.ts#imageFolder, apps/local/app/store.ts#imageFolder)
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/modules/notes/notes.routes.ts#flaw ← see [[docs/notes]]
 │   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/shared/notes.ts#setResolved)
+│   │   │     POST /api/notes/image keeps an image for a note, its bytes in base64, and gives its name; GET sends it as /api/image does, never one outside its folder (apps/local/shared/notes.ts#saveImage, apps/local/shared/http.ts#imageSent)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/shared/notes.ts#tour
 │   │   │     with none → 204, /api/prereview and /api/message the same (apps/local/modules/notes/notes.routes.ts#notesRoutes)
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/shared/notes.ts#tourIn)
@@ -545,7 +547,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each note, and each place in it, keeps where in the app it was written, and goes back there (apps/local/app/modules/session/Session.tsx#goBack)
 │   │     then to the place itself: its lines a third down the pane and lit, its change or node opened when that view doesn't list it (apps/local/app/modules/find/FindBar.tsx#showPlace, apps/local/app/modules/find/find.ts#placeIn)
 │   │     before it's sent, the composer shows those places as the note will: where each chip was added, else where it's written, following you as you move
-│   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
+│   │     images pasted or dropped into a note, small under its words, large at a press (apps/local/app/modules/session/Session.tsx#Images, apps/local/app/modules/session/images.css)
+│   │   └── Mentions → words picked in code, a tree, a doc, a PR, its description or a review message offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
 │   │         a pre-review's call, an agent's doubt or a node's flag as itself: its place, its words quoted, which the chip and the menu show; a call's or a doubt's from its mark's popover (apps/local/app/shared/first.ts#callPlace, apps/local/app/shared/AgentCall.tsx#CallPop)
 │   ├── Settings → in tabs, each a group of what it holds: System, the app as this browser keeps it, and Project, the project open's → apps/local/app/modules/settings/Settings.tsx#SettingsDialog, apps/local/app/shared/bits.tsx#Tabs
 │   │     System: the look, reading code, the review, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab)

@@ -18,6 +18,7 @@ import { io } from "@treefy/local/shared/io";
 import {
   active,
   doubts,
+  forAgent,
   home,
   markRead,
   notes,
@@ -308,7 +309,8 @@ try {
       const id = values.session ?? active(store);
       const open = sessions(store)
         .filter((x) => values.all || x.id === id)
-        .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved));
+        .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved))
+        .map((n) => forAgent(store, n));
       markRead(
         store,
         sessions(store)

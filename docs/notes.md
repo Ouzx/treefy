@@ -11,6 +11,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
 │   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
+│   ├── images/<name> ........ an image pasted into a note, under a random name, its type by its bytes → apps/local/shared/notes.ts#saveImage, apps/local/shared/notes.ts#imageAt
 │   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#saveTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
@@ -20,10 +21,11 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
 │   │     a card or runs only once every branch of their task is gone; the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
+│   │     an image once no note holds it, open or resolved, and a day after it was pasted: a draft may hold it, or undo bring its note back (apps/local/shared/notes.ts#imagesHeld)
 │   │     never marks, notes, the active session, linked repos, linked tasks or PR links ← see [[design/v3-managed]]
 │   │   ├── treefy clean → a line each with why; --yes deletes them → apps/cli/verbs/clean.ts#cleanOf, apps/local/shared/clean.ts#prune
 │   │   ├── The app's prune → once a run for each store, after a project in it answers: only what was last written over 30 days ago → apps/local/server.ts#serve, apps/local/shared/clean.ts#pruneOld
@@ -33,9 +35,18 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         a lock a dead writer left is taken over by one waiter at a time, under a second lock, so two never both get in
 ├── 2. Review sessions: the person to their agent
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/modules/notes/notes.routes.ts#notesRoutes, apps/local/app/modules/session/Session.tsx#SessionDock
-│   │     on one place or several (a node, a change, lines of a file, a doc, a PR, the words picked there), or on nothing: a question written straight in
+│   │     on one place or several (a node, a change, lines of a file, a doc, a PR, what a PR says, the words picked there), or on nothing: a question written straight in
 │   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/modules/session/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
 │   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/modules/session/Session.tsx#Dock)
+│   │   ├── Its images → pasted, or dropped anywhere on the window, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Session.tsx#Images
+│   │   │     several, or one alone with no words; PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, anything else refused in words; a spreadsheet's cells paste as words
+│   │   │     large in a dialog at a press, Esc back; edited with its note, and there again when its delete is undone
+│   │   │     what's unsent, its words and images, is there after a fold or a reload, apart for each project (apps/local/app/modules/session/Session.tsx#unsent)
+│   │   │     a snapshot page has no server to keep one, and says so
+│   │   ├── On what a PR says → its description, in Diff and in Review's PR view, or the change's review message: words picked there, a node of a tree in it, or by F with none picked the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrView.tsx#textInView
+│   │   │     which text, the PR and its repo in a workspace; a review message by its branch, as one covers its PRs in every repo
+│   │   │     in the note's words "Diff › #7 description" (apps/local/app/shared/from.ts#placeWords)
+│   │   │     the way back opens the card or the view and lights the words; a description a review message took the place of, in Diff (apps/local/app/modules/find/FindBar.tsx#showText)
 │   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/modules/session/Session.tsx#nextKind
 │   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/shared/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
@@ -44,14 +55,16 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   │     the app's to go back to, then to the place itself there, its lines lit (apps/local/app/modules/find/FindBar.tsx#showPlace); the agent reads where the note points, as before (packages/core/src/notes.ts#noteText)
 │   │   └── Not a note → 400, nothing saved → apps/local/modules/notes/notes.routes.ts#flaw
 │   │         a key it doesn't know, a session or path out of bounds, no date, a text or a quote too long, over twenty places, a kind it doesn't know,
-│   │         a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
+│   │         an image by anything but a name the server gave, a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
 │   │         the views it knows the app's, Diff's too, and the tours (apps/local/modules/notes/notes.routes.ts#WRITTEN_IN)
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/shared/notes.ts#saveNote
 │   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/shared/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/shared/notes.ts#activate
 │   │     named by a double-click on its name in the window, Enter keeping it, Esc leaving it; never F2, the settings': PUT /api/sessions/name (apps/local/shared/notes.ts#renameSession, apps/local/modules/notes/notes.routes.ts)
 │   │     the name in the window, its list and treefy notes --sessions; at most 80 characters, none taking it away
-│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
+│   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted, its images' paths to open and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
+│   │     on the description of PR #7 (app), or on the review message (treefy message) of its branch, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
+│   │     an image as "Image to open: <its whole path>", in --mine, --json, treefy next, treefy mcp's notes and the copied prompt too (apps/local/shared/notes.ts#forAgent)
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/shared/notes.ts#sessionList)
 │   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
 │   │     --mine: the open notes on every change whose line in the merge order this Claude session wrote, or a branch of its task with none of its own, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)

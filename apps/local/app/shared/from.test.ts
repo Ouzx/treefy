@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { Route } from "../store";
+import type { Anchor } from "../types";
 import { fromRoute, placeRoute, routeOf } from "./from";
 
 // A made-up flow: the root, then Hold under it, then Pour
@@ -73,6 +74,23 @@ describe("a note's place in the app, from the route it was written on", () => {
       doc: "docs/brew.md",
       node: "0.9",
       label: "Review › brew",
+    });
+  });
+
+  test("a PR's description or a review message: which, and a node of a tree in it; one kept with no place of its own goes to the PR view", () => {
+    const r: Route = { view: "diff", entry: ENTRY };
+    const said = (at: Anchor) => fromRoute(r, {}, at)?.label;
+    expect(said({ pr: "pr:7", text: "description" })).toBe(
+      "Diff › #7 description"
+    );
+    expect(said({ pr: "pr:7", text: "description", node: "Hold: it" })).toBe(
+      "Diff › #7 description › Hold"
+    );
+    expect(said({ pr: ENTRY, text: "message" })).toBe("Diff › review message");
+    expect(placeRoute({ pr: "pr:7", text: "description" }, ENTRY)).toEqual({
+      view: "review",
+      mode: "pr",
+      entry: ENTRY,
     });
   });
 
