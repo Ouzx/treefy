@@ -589,6 +589,18 @@ function SystemTab() {
           ]}
         />
       </Row>
+      <Row label="Minimap size" hint="How wide the map is.">
+        <Seg
+          value={s.minimapSize}
+          onChange={(minimapSize) => set({ minimapSize })}
+          options={[
+            { value: "s", label: "S" },
+            { value: "m", label: "M" },
+            { value: "l", label: "L" },
+            { value: "xl", label: "XL" },
+          ]}
+        />
+      </Row>
       <Row label="Code size">
         <Seg
           value={String(s.code)}

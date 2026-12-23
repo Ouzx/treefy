@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  lanes,
   lift,
   longEnough,
   mapMarks,
@@ -9,6 +10,7 @@ import {
   seek,
   viewBox,
 } from "./minimap";
+import { MINIMAP_WIDE } from "./util";
 
 describe("a long card's minimap", () => {
   // A card 1000 px high: a hunk at 400 (two lines kept, two removed, three added), a strip 100 px high
@@ -53,6 +55,18 @@ describe("a long card's minimap", () => {
       { kind: "sel", y: 80, h: 4 },
     ]);
     expect(matchMarks(runs, /zz/gi, 1000, 100)).toEqual([]);
+  });
+
+  test("at every size, the changes at its left, a selection's matches beside them, your agent's marks at its right: none narrower than 2 px, none over another (round 19)", () => {
+    expect(lanes(14)).toEqual({ edit: [0, 5], sel: [6, 3], agent: [10, 4] });
+    for (const wide of Object.values(MINIMAP_WIDE)) {
+      const { edit, sel, agent } = lanes(wide);
+      expect(edit[0]).toBe(0);
+      expect(sel[0]).toBeGreaterThanOrEqual(edit[1]);
+      expect(agent[0]).toBeGreaterThanOrEqual(sel[0] + sel[1]);
+      expect(agent[0] + agent[1]).toBe(wide);
+      expect(Math.min(edit[1], sel[1], agent[1])).toBeGreaterThanOrEqual(2);
+    }
   });
 
   test("shown only for a card longer than about two screens", () => {
