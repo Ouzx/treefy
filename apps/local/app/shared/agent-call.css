@@ -50,28 +50,20 @@
   pointer-events: none;
   background: var(--agent);
 }
-/* What a line mark opens hangs under the last line of its block, lit, so they stay in sight (shared/AgentCall.tsx#CallPop); with no
-   room there, over the first, from its mark */
-@position-try --cp-above {
-  top: auto;
-  bottom: anchor(top);
-}
-.lcall > .cpop {
-  position-try-fallbacks:
-    --cp-above,
-    flip-inline,
-    --cp-above flip-inline;
-}
 /* What they say, opened from the mark down and to the right: a plain surface, never glass the line's green or red shows through,
-   your agent's color its edge, its left one lit, and the words saying whose; each call's color on its glyph alone */
+   your agent's color its edge, its left one lit, and the words saying whose; each call's color on its glyph alone. A line mark's
+   hangs under the last line of its block, lit, so they stay in sight; where it doesn't fit, over its mark or right under it, as tall
+   as the room there, the rest a scroll inside it (shared/AgentCall.tsx#keepIn) */
 .cpop {
   position: fixed;
   inset: auto;
   top: anchor(bottom);
   left: anchor(left);
-  position-try-fallbacks: flip-block, flip-inline;
   width: max-content;
-  max-width: min(440px, calc(100vw - 32px));
+  max-width: min(440px, calc(100vw / var(--zoom, 1) - 32px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   margin: 6px 0;
   padding: 4px;
   border: 1px solid color-mix(in srgb, var(--agent) 45%, var(--border));
@@ -100,21 +92,13 @@
   opacity: 1;
   transform: none;
 }
-/* Kept inside the window as it opens (shared/AgentCall.tsx#keepIn): over its mark, or to its left, and never taller than the window */
-.cpop {
-  max-height: calc(100vh - 24px);
-  overflow-y: auto;
-}
-.cpop.cp-up {
+.cpop.cp-over {
   top: auto !important;
   bottom: anchor(top);
   transform-origin: bottom left;
-  position-try-fallbacks: none;
 }
-.cpop.cp-left {
-  left: auto;
-  right: anchor(right);
-  position-try-fallbacks: none;
+.cpop.cp-under {
+  top: anchor(bottom) !important;
 }
 @starting-style {
   .cpop:popover-open {

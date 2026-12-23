@@ -2,9 +2,11 @@ import type { Doubted, Hunk, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+import { settings } from "../store";
 import { body } from "./derive";
 import { selection } from "./lit";
 import {
+  lanes,
   lift,
   longEnough,
   mapMarks,
@@ -36,7 +38,7 @@ const COLOR: Record<Mark["kind"], string> = {
  * drag there scrolls that part of the card to the view's middle. Its foot stays put, 88 px over the pane's foot, wherever its top
  * sits (shared/minimap.ts#reach); it goes up with the card's end. Drawn on a canvas, again as the card's size, the theme or the color
  * theme changes, and only while its card is near the view, so a card of thousands of lines costs a few rectangles and a PR of
- * hundreds of cards only the ones in sight.
+ * hundreds of cards only the ones in sight. As wide as the setting Minimap size says.
  */
 export function Minimap({
   of,
@@ -57,6 +59,7 @@ export function Minimap({
   every: boolean;
 }) {
   const sel = selection.value;
+  const size = settings.value.minimapSize;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -174,26 +177,27 @@ export function Minimap({
           return [kind, css.color] as const;
         })
       );
+      const wide = Number(css.getPropertyValue("--mmw").replace("px", ""));
+      const at = lanes(wide);
       strip = next;
       held = hold;
       w.classList.add("on");
       w.style.setProperty("--mmh", `${strip}px`);
       const dpr = devicePixelRatio || 1;
-      c.width = 14 * dpr;
+      c.width = wide * dpr;
       c.height = strip * dpr;
       const g = c.getContext("2d");
       if (g) {
         g.setTransform(dpr, 0, 0, dpr, 0, 0);
-        g.clearRect(0, 0, 14, strip);
+        g.clearRect(0, 0, wide, strip);
         for (const m of marks) {
           g.fillStyle = colors.get(m.kind)!;
-          // The changes down its left, a selection's matches beside them, your agent's marks down its right
           const [x, w] =
             m.kind === "add" || m.kind === "del"
-              ? [0, 5]
+              ? at.edit
               : m.kind === "sel"
-                ? [6, 3]
-                : [10, 4];
+                ? at.sel
+                : at.agent;
           g.fillRect(x, m.y, w, m.h);
         }
       }
@@ -315,7 +319,7 @@ export function Minimap({
       pane.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(settle);
     };
-  }, [parts, gaps, sel, every]);
+  }, [parts, gaps, sel, every, size]);
   // A press or a drag on the strip: that part of the card to the view's middle
   const go = (e: PointerEvent) => {
     const el = of.current;

@@ -14,12 +14,10 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
   Check,
-  CheckAll,
   ChevronRight,
   Diff as DiffIcon,
   External,
   FileIcon,
-  Minus,
   PanelRight,
   PullRequest,
 } from "../../shared/icons";
@@ -86,7 +84,9 @@ import {
   usePrBodies,
 } from "../review/PrView";
 import {
+  AllButton,
   check,
+  checkAll,
   flipSince,
   hunkIn,
   openMore,
@@ -193,7 +193,6 @@ function Cards({
   const selItem = items.find((x) => x.key === sel);
   const cardOf = (it: Item) =>
     cards.find((c) => c.its.includes(it))?.its ?? [it];
-  const left = stateOf(keysOf(items, u), m);
   // The files' list beside the cards: on at first, kept as you leave it
   const [showFiles, setShowFiles] = useState(() =>
     kept.get("treefy:diff-files", true)
@@ -322,14 +321,8 @@ function Cards({
           : textInView(pane.current)
       );
     };
-    here.pane = () => pane.current;
-    here.right = () => pane.current;
-    return () =>
-      void (
-        (here.note = undefined),
-        (here.pane = undefined),
-        (here.right = undefined)
-      );
+    here.read = () => pane.current;
+    return () => void ((here.note = undefined), (here.read = undefined));
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
   // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks
@@ -535,24 +528,16 @@ function Cards({
           {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
           <span class="dtools">
             <VerdictBar entry={id} r={review} />
-            {/* Check all while anything listed is left, a must-read change left for its own check; Uncheck all once all is */}
-            {left && items.length > 1 && (
-              <button
-                type="button"
-                class="btn small ghost square"
-                aria-label={left === "done" ? "Uncheck all" : "Check all"}
-                {...tip(
-                  left === "done"
-                    ? "Uncheck all: mark every change listed not reviewed"
-                    : "Check all: mark every change listed reviewed; a must-read one is left for its own check",
-                  left === "done" ? "unmarkNode" : "markNode"
-                )}
+            {/* Check all while anything of the change is left; Uncheck all once all is, whatever the filter hides */}
+            {all.length > 1 && (
+              <AllButton
+                done={stateOf(keysOf(all, u), m) === "done"}
+                what="every change listed"
+                keyed
                 onClick={() =>
-                  check(keysOf(items, u), left !== "done", u, titles, "code")
+                  checkAll(keysOf(all, u), keysOf(items, u), u, titles)
                 }
-              >
-                {left === "done" ? <Minus size={14} /> : <CheckAll size={15} />}
-              </button>
+              />
             )}
             {/* Its PR on GitHub, in a new tab: Shift and G, as in Review */}
             {pr?.url && (
@@ -664,7 +649,7 @@ function Cards({
             </Empty>
           )}
         </section>
-        {showFiles && <SideLine name="files" />}
+        {showFiles && <SideLine name="files" keys />}
         {showFiles && (
           <aside class="pane filespane" aria-label="Changed files">
             <FilesPane

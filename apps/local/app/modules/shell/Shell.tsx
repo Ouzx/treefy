@@ -345,8 +345,9 @@ export function Shell() {
       }
     };
     document.addEventListener("paste", paste);
-    // The arrows scroll the right side, what you read, whichever side the keys are on; Shift and W or S the side the keys are on (ADR-111).
-    // Either scrolls the dialog or the menu on top first, never the page under it; else the view's pane, else the one under the pointer.
+    // The arrows, or Shift and W or S, scroll the right side, what you read, whichever side the keys are on (ADR-111, ADR-140): the
+    // dialog, the menu or what a press opened (the legend, your agent's words) on top first, never the page under it; else the view's
+    // pane, else the one under the pointer.
     // On the window, after every view's own keys, so a view that moves with them (the atlases' camera) has them first
     const pointer = { x: 0, y: 0 };
     const at = (e: PointerEvent) => (
@@ -354,11 +355,7 @@ export function Shell() {
       (pointer.y = e.clientY)
     );
     const scroll = (e: KeyboardEvent) => {
-      if (
-        e.defaultPrevented ||
-        inField(e) ||
-        document.querySelector(":popover-open")
-      ) {
+      if (e.defaultPrevented || inField(e)) {
         return;
       }
       const a = which(e, [
@@ -368,25 +365,24 @@ export function Shell() {
         "scrollRight",
         "pageUp",
         "pageDown",
-        "sideUp",
-        "sideDown",
       ]);
       if (!a) {
         return;
       }
-      const keysSide = a === "sideUp" || a === "sideDown";
       e.preventDefault();
-      const top = [...document.querySelectorAll(".scrim .modal, .menu")].at(-1);
+      const top = [
+        ...document.querySelectorAll(
+          ".scrim .modal, .menu, :popover-open:not(.cpeek)"
+        ),
+      ].at(-1);
       const box = top
         ? [top, ...top.children].find(
             (x) =>
               x.scrollHeight > x.clientHeight &&
               /auto|scroll/.test(getComputedStyle(x).overflowY)
           )
-        : // The right side for the arrows, the keys' side for Shift and W or S; else the one the keys focused in, else the one under the
-          // pointer
-          ((keysSide ? undefined : here.right?.()) ??
-          here.pane?.() ??
+        : // What the view says you read; else the pane the keys focused in, else the one under the pointer
+          (here.read?.() ??
           (document.activeElement === document.body
             ? undefined
             : scrollerOf(document.activeElement)) ??
@@ -398,10 +394,8 @@ export function Shell() {
       const dir = {
         scrollUp: "up",
         pageUp: "up",
-        sideUp: "up",
         scrollDown: "down",
         pageDown: "down",
-        sideDown: "down",
         scrollLeft: "left",
         scrollRight: "right",
       } as const;

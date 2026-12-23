@@ -12,7 +12,8 @@ import { Seg } from "../../shared/bits";
 import { escape, paint, useTokens } from "../../shared/highlight";
 import { widest } from "../../shared/Hunk";
 import { External, PathIcon, X } from "../../shared/icons";
-import { hit, stepTo, inField, which } from "../../shared/keys";
+import { controlOf, hit, stepTo, inField, which } from "../../shared/keys";
+import { asWord, wordAt, wordIn } from "../../shared/lit";
 import { pushLayer } from "../../shared/Modal";
 import { tip } from "../../shared/Tip";
 import { plural, splitPath } from "../../shared/util";
@@ -30,69 +31,6 @@ export interface Ask {
   line?: number;
   at?: { entry: string; side: Side };
   mode: "defs" | "uses";
-}
-
-const WORD = /[\p{L}\p{N}_$]/u;
-
-/** The name of code around a place in a line's text, read across the spans that color it: the word, its range, and its row. */
-function wordIn(
-  node: Node,
-  offset: number
-): { word: string; range: Range; row: HTMLElement } | undefined {
-  const code = node.parentElement?.closest<HTMLElement>(".src");
-  const row = code?.closest<HTMLElement>(".fl, .cl, .pk-l");
-  if (node.nodeType !== Node.TEXT_NODE || !code || !row) {
-    return undefined;
-  }
-  const texts: Text[] = [];
-  const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-  let at = -1;
-  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-    if (n === node) {
-      at = texts.reduce((sum, t) => sum + t.length, 0) + offset;
-    }
-    texts.push(n as Text);
-  }
-  const line = code.textContent ?? "";
-  let [a, b] = [at, at];
-  while (a > 0 && WORD.test(line[a - 1]!)) {
-    a--;
-  }
-  while (b < line.length && WORD.test(line[b]!)) {
-    b++;
-  }
-  const word = line.slice(a, b);
-  if (at < 0 || !/^[\p{L}_$]/u.test(word)) {
-    return undefined;
-  }
-  const point = (i: number): [Text, number] => {
-    let p = 0;
-    for (const t of texts) {
-      if (i < p + t.length || t === texts.at(-1)) {
-        return [t, Math.min(i - p, t.length)];
-      }
-      p += t.length;
-    }
-    return [texts[0]!, 0];
-  };
-  const range = document.createRange();
-  range.setStart(...point(a));
-  range.setEnd(...point(b));
-  return { word, range, row };
-}
-
-/** The name of code under a point of the page, if it is over a line of code. */
-function wordAt(x: number, y: number) {
-  if ("caretPositionFromPoint" in document) {
-    const p = document.caretPositionFromPoint(x, y);
-    return p ? wordIn(p.offsetNode, p.offset) : undefined;
-  }
-  const r = (
-    document as Document & {
-      caretRangeFromPoint?: (x: number, y: number) => Range | null;
-    }
-  ).caretRangeFromPoint?.(x, y);
-  return r ? wordIn(r.startContainer, r.startOffset) : undefined;
 }
 
 let peeked: { box: HTMLElement; ask: Ask; off: () => void } | undefined;
@@ -306,13 +244,6 @@ const openAt = (file: string, line: number, ask: Ask) =>
 const twice = (file: string, line: number, ask: Ask) => (e: MouseEvent) =>
   e.ctrlKey || e.metaKey ? undefined : openAt(file, line, ask);
 
-/** A name of code as a whole word, wherever it stands. */
-const asWord = (word: string) =>
-  new RegExp(
-    `(?<![\\p{L}\\p{N}_$])${word.replaceAll("$", "\\$")}(?![\\p{L}\\p{N}_$])`,
-    "gu"
-  );
-
 /** A name's definitions or its uses, under the line it was asked from: matched by name, as git grep and the core's finder read them. */
 function Peek({ ask }: { ask: Ask }) {
   const [mode, setMode] = useState(ask.mode);
@@ -495,7 +426,7 @@ function Places({
   const { dir, name: base } = splitPath(pick.path);
   const mine = files.find(([p]) => p === pick.path)?.[1] ?? [];
   const defs = !find;
-  // W and S walk the places listed, before the page under the peek
+  // W and S walk the places listed, Enter opens the one picked in Files, before the page under the peek
   useEffect(() => {
     if (!list) {
       return;
@@ -504,12 +435,21 @@ function Places({
       xs.map((x) => ({ path, line: x.lines[0] }))
     );
     const keys = (e: KeyboardEvent) => {
-      const k = which(e, ["up", "down"]);
+      const k = which(e, [
+        "up",
+        "down",
+        ...(controlOf(e.target, document.documentElement)
+          ? []
+          : (["open"] as const)),
+      ]);
       if (!k || inField(e) || document.querySelector(".scrim")) {
         return;
       }
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (k === "open") {
+        return void openAt(pick.path, pick.line, ask);
+      }
       const i = all.findIndex(
         (p) => p.path === pick.path && p.line === pick.line
       );

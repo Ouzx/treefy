@@ -5,7 +5,14 @@ import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
 import { used } from "./shared/used";
-import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
+import {
+  codeSize,
+  MINIMAP_WIDE,
+  paced,
+  rowOf,
+  sizeOf,
+  store as kept,
+} from "./shared/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -179,6 +186,8 @@ export interface Settings {
   lines: "around" | "whole";
   /** A thin map at a card's right edge, its changes and your agent's marks, the view's place, a press going there: on a long card, every card, or none. */
   minimap: "auto" | "on" | "off";
+  /** How wide it is (shared/util.ts#MINIMAP_WIDE). */
+  minimapSize: keyof typeof MINIMAP_WIDE;
   /** A PR's verdict given here sent to GitHub as your review: asked each time, always, or never (ADR-113). */
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
@@ -218,6 +227,7 @@ export const DEFAULTS: Settings = {
   doubleSpace: false,
   lines: "around",
   minimap: "auto",
+  minimapSize: "m",
   ghVerdict: "ask",
   ghViewed: true,
   readFirst: false,
@@ -285,6 +295,7 @@ effect(() => {
   root.style.setProperty("--space", String(s.space));
   root.style.setProperty("--indent", String(s.indent));
   root.style.setProperty("--tab", String(s.tabWidth));
+  root.style.setProperty("--mmw", `${MINIMAP_WIDE[s.minimapSize]}px`);
   const size = sizeOf(s.scale, screen.width);
   root.style.zoom = size === 1 ? "" : String(size);
   root.style.setProperty("--zoom", String(size));
@@ -905,10 +916,8 @@ effect(() => void (name.value, loadNotes()));
 export const here: {
   note?: () => void;
   first?: () => void;
-  /** The pane Shift and W or S scroll in this view: the side the keys are on. */
-  pane?: () => Element | null | undefined;
-  /** The pane the arrows scroll: the right side, what you read, whichever side the keys are on (ADR-111); else the keys' side. */
-  right?: () => Element | null | undefined;
+  /** The pane the arrows scroll, what you read: a view's right side, whichever side the keys are on (ADR-111). */
+  read?: () => Element | null | undefined;
 } = {};
 
 /** Opens the session's window; a place given joins the next note's chips, once. */

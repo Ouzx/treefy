@@ -1,6 +1,8 @@
+import { textOf } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { parts, prParts, render } from "./md";
+import { model } from "./tree";
 
 test("a code span's HTML shows as text, as written", () => {
   expect(render("`<img src=x onerror=alert(1)>` and `&amp;`")).toBe(
@@ -27,8 +29,33 @@ test("text after an inline <kbd>, <code>, <pre> or <script> shows its HTML as te
 
 test("a tree fenced as tree draws as a tree, as one fenced as text does", () => {
   expect(parts("```tree\nshop\n├── cart\n└── pay\n```\n")).toEqual([
+    { tree: "```tree\nshop\n├── cart\n└── pay\n```" },
+  ]);
+  expect(parts("    shop\n    ├── cart\n    └── pay\n")).toEqual([
     { tree: "shop\n├── cart\n└── pay" },
   ]);
+});
+
+test("a tree fenced as diff keeps what it adds and removes, in a PR's description too; git's own diff of a tree stays code (round 19)", () => {
+  const src =
+    "Now a reminder.\n\n```diff\n Brewing a cup\n-├── the bell\n+├── a minute before, a reminder\n └── the cup is ready\n```\n";
+  for (const all of [parts(src), prParts(src)]) {
+    const tree = all.flatMap((p) => ("tree" in p ? [p.tree] : []))[0]!;
+    const { byId, order } = model(tree);
+    expect(
+      order.map((id) => [byId.get(id)!.diff, textOf(byId.get(id)!.spans)])
+    ).toEqual([
+      [undefined, "Brewing a cup"],
+      ["-", "the bell"],
+      ["+", "a minute before, a reminder"],
+      [undefined, "the cup is ready"],
+    ]);
+  }
+  expect(
+    parts(
+      "```diff\n@@ -1,2 +1,2 @@\n Brewing\n-├── the bell\n+├── a chime\n```\n"
+    )
+  ).toEqual([{ html: expect.stringContaining("language-diff") }]);
 });
 
 test("a Markdown file in parts: its prose as HTML, each fenced tree apart to draw as a tree, reference links kept", () => {
@@ -38,7 +65,7 @@ test("a Markdown file in parts: its prose as HTML, each fenced tree apart to dra
     {
       html: '<h1>Title</h1>\n<p>See <a href="https://example.com" target="_blank" rel="noreferrer noopener">the site</a>.</p>\n',
     },
-    { tree: "shop\n├── cart\n└── pay" },
+    { tree: "```text\nshop\n├── cart\n└── pay\n```" },
     {
       html: '<pre><code class="language-ts">const a = 1\n</code></pre>\n<p>&lt;b&gt;x&lt;/b&gt;</p>\n',
     },

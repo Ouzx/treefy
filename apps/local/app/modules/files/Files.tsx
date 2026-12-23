@@ -7,6 +7,7 @@ import { FileTree } from "../../shared/FileTree";
 import { Code, FileIcon, Search } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { walk } from "../../shared/Modal";
+import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { fuzzy, plural } from "../../shared/util";
@@ -39,7 +40,8 @@ export function filterFiles() {
 
 /**
  * Files' moving keys: Q and E switch the sidebar between the files and the search; W, A, S and D walk the files' tree, from the file
- * open, or the first, once the tree isn't focused yet; in the search, W and S walk its hits.
+ * open, or the first, once the tree isn't focused yet; in the search, W and S walk its hits. With the focus in the outline or the
+ * history beside the file, W and S walk that, D opens what's picked in it, and A goes back to the files.
  */
 function FilesKeys() {
   useEffect(() => {
@@ -50,6 +52,8 @@ function FilesKeys() {
       const k = which(e, ["prevTab", "nextTab", "up", "down", "out", "in"]);
       const tree = document.querySelector<HTMLElement>(".split2 .xtree");
       const hits = document.querySelector(".split2 .sx-body");
+      const at = document.activeElement as HTMLElement | null;
+      const beside = at?.closest(".vside");
       if (!k || (k !== "prevTab" && k !== "nextTab" && !tree && !hits)) {
         return;
       }
@@ -57,11 +61,18 @@ function FilesKeys() {
       if (k === "prevTab" || k === "nextTab") {
         const r = route.value;
         patch({ find: r.find === undefined ? "" : undefined });
+      } else if (beside && k === "in") {
+        at!.click();
+      } else if (beside && k !== "out") {
+        walk(
+          [...beside.querySelectorAll<HTMLElement>(".ol-b, .hx-c")],
+          k === "down"
+        );
       } else if (hits) {
         if (k === "up" || k === "down") {
           walk([...hits.querySelectorAll<HTMLElement>("button")], k === "down");
         }
-      } else if (!tree!.contains(document.activeElement)) {
+      } else if (!tree!.contains(at)) {
         tree!
           .querySelector<HTMLElement>(
             "[data-path][aria-selected=true], [data-path]"
@@ -292,6 +303,7 @@ export function Files() {
           <SearchPane named={named} />
         )}
       </aside>
+      <SideLine name="tree" keys />
       {path ? (
         <Viewer
           key={`${path}|${r.entry ?? ""}|${r.side ?? ""}`}

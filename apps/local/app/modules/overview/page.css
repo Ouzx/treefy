@@ -81,9 +81,31 @@
 }
 .grid-2 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 420px);
+  grid-template-columns: minmax(0, 1fr) min(
+      var(--side-w, clamp(340px, 28vw, 420px)),
+      50%
+    );
   gap: 24px;
   align-items: start;
+}
+/* Its right column's line, in the middle of the gap beside it, its grip in the middle of the window as the page scrolls */
+@media (min-width: 1181px) {
+  .grid-2 > :is(.sideline, .sideline + .stack) {
+    grid-area: 1 / 2;
+  }
+  .grid-2 > .sideline {
+    align-self: stretch;
+    left: -12px;
+  }
+  .grid-2 > .sideline::before {
+    inset-inline: -6px;
+  }
+  .grid-2 > .sideline::after {
+    display: block;
+    position: sticky;
+    top: calc(50 * var(--vh));
+    margin: 0 0 0 -1px;
+  }
 }
 .stack {
   display: grid;

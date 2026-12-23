@@ -206,8 +206,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |
-| `↑` `↓`, `Shift` `↑` `↓`, `←` `→` | Scroll what you read, the right side, whatever side the keys are on: a few lines or a page; the code picked sideways |
-| `Shift` `W`, `Shift` `S` | Scroll the side the keys are on, for the left hand |
+| `↑` `↓` or `Shift` `W` `S`, `Shift` `↑` `↓`, `←` `→` | Scroll what you read, the right side, whatever side the keys are on: a few lines or a page; the code picked sideways |
 | `Space`, `Ctrl` `Space` | Mark what you picked reviewed; mark it not reviewed |
 | `Enter` twice, `Backspace` twice | In Review and the Wizard, the whole node or step reviewed; in Diff, every change listed; not reviewed |
 | `Shift` `Enter`, `Shift` `Backspace` | The next node or step, the one before; past a flow's end, into the next flow |
@@ -215,7 +214,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Alt` `W`, `Alt` `S` | More of the file above or below what you read, the view staying where it is |
 | `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
 | `Alt` `Q`, `Alt` `E` | In Review, the flow before or after |
-| `Shift` `←` `→` | In Review, the tree narrower or wider; in PRs and Docs, the side wider or narrower |
+| `Shift` `←` `→` | The page's main line left or right: between Review's tree and the code, beside the files' list, the steps, the map |
 | `Z` `X`, `Shift` `Z` | In Review, fold the root tree, the files' panel, the flow's tree |
 | `T` or `F4`, `F` | The review session, `F4` from its text box too; add what you picked to it |
 | `Alt` `T` or `Alt` `N` | A new review session |

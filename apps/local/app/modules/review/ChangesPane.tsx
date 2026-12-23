@@ -17,7 +17,7 @@ import { cardsOf } from "./cards";
 import type { Item, Scope } from "./cards";
 import { ChangeCard } from "./ChangeCard";
 import { NodeCard } from "./NodeCard";
-import { check, short } from "./Review";
+import { AllButton, checkAll, short } from "./Review";
 
 /** The changes for what is picked: a node's, a flow's, a file's, the loose ones, or all; each with its check. */
 export function ChangesPane({
@@ -27,6 +27,7 @@ export function ChangesPane({
   u,
   scope,
   items,
+  listed,
   node,
   file,
   sel,
@@ -49,8 +50,9 @@ export function ChangesPane({
   u: Units;
   scope: Scope;
   items: Item[];
-  /** The noise in the list before the filter, by kind, and how many changes it hides. */
-  noise: { counts: Record<Noise, number>; off: number };
+  /** The list before the filter, and the noise in it, by kind. */
+  listed: Item[];
+  noise: Record<Noise, number>;
   node?: string;
   file?: string;
   sel?: string;
@@ -69,6 +71,8 @@ export function ChangesPane({
 }) {
   const m = marks.value;
   const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
+  const all = listed.flatMap((x) => u.change.get(x.key) ?? []);
+  const off = listed.length - items.length;
   // Files, as the header counts them: the changes listed here, by file, a file done once each of them is
   const byFile = filesOf(
     items.map((x) => ({ path: x.f.path, mark: u.change.get(x.key) }))
@@ -106,7 +110,6 @@ export function ChangesPane({
     () => new Map(views.map((v) => [v.doc.path, v.m.names])),
     [views]
   );
-  const st = stateOf(keys, m);
   return (
     <>
       <div class="phead">
@@ -153,20 +156,15 @@ export function ChangesPane({
               ]}
             />
           )}
-          {st && st !== "done" && items.length > 1 && (
-            <button
-              type="button"
-              class="btn small ghost"
-              {...tip(
-                "Mark every change listed here reviewed; a must-read one only by its own check",
-                "markNode"
-              )}
-              onClick={() => check(keys, true, u, titles, "code")}
-            >
-              <Check size={13} /> All
-            </button>
+          {listed.length > 1 && (
+            <AllButton
+              done={stateOf(all, m) === "done"}
+              what="every change listed here"
+              keyed
+              onClick={() => checkAll(all, keys, u, titles)}
+            />
           )}
-          <NoiseMenu counts={noise.counts} off={noise.off} what="changes" />
+          <NoiseMenu counts={noise} off={off} what="changes" />
           <button
             type="button"
             class="iconbtn ptoggle"
@@ -243,10 +241,10 @@ export function ChangesPane({
             />
           ))}
         </div>
-      ) : noise.off ? (
+      ) : off ? (
         <Empty
           icon={<Check size={20} />}
-          title={`${plural(noise.off, "change")} hidden`}
+          title={`${plural(off, "change")} hidden`}
         >
           The filter hides everything listed here.{" "}
           <button

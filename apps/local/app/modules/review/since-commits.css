@@ -14,6 +14,11 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-2);
   pointer-events: auto;
+  transition: margin-right var(--duration-fast) var(--ease-smooth-out);
+}
+/* Clear of the card's minimap, whatever its size, 3 px from the card's edge and as far from the toggle as the frame over it needs */
+.minimap.on ~ .sincefloat > .sincetoggle {
+  margin-right: calc(var(--mmw) + 13px);
 }
 .sheet.interdiff {
   width: min(760px, 100%);

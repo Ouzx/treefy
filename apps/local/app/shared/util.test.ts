@@ -7,6 +7,7 @@ import {
   codeSize,
   flowDrag,
   inView,
+  popRoom,
   runs,
   rowOf,
   sideWidth,
@@ -178,4 +179,27 @@ test("rowOf: a code row's height in CSS pixels that is whole device pixels at th
     );
   }
   expect(rowOf(13, 1, 1, 1)).toBe(21);
+});
+
+describe("popRoom: what a mark opens stays inside the window, on the side with room, as tall as that room at most (round 19)", () => {
+  // A window 900 high, a mark 20 high; 6 px between, 8 from the window's edge
+  const at = (top: number, end: number, need: number, view = 900) =>
+    popRoom({ top, bottom: top + 20 }, end, need, view, 6, 8);
+
+  test("under the lines it speaks of while it fits there", () => {
+    expect(at(100, 160, 300)).toEqual({ at: "end", room: 726 });
+  });
+
+  test("near the window's foot, over its mark", () => {
+    expect(at(800, 860, 300)).toEqual({ at: "over", room: 786 });
+  });
+
+  test("near the top, its lines running past the foot: right under its mark", () => {
+    expect(at(40, 1200, 300)).toEqual({ at: "under", room: 826 });
+  });
+
+  test("a short window with room for all of it nowhere: the side with more, cut to it", () => {
+    expect(at(100, 120, 600, 400)).toEqual({ at: "end", room: 266 });
+    expect(at(300, 320, 600, 400)).toEqual({ at: "over", room: 286 });
+  });
 });

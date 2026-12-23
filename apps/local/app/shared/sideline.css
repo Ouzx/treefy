@@ -9,6 +9,10 @@
   cursor: col-resize;
   touch-action: none;
 }
+/* At the left of what it serves, just after its panel (Files' files, the Wizard's steps), over that panel's right edge */
+.sideline.left {
+  justify-self: end;
+}
 /* Mostly over the panel, so the scrollbar of what it serves, at its right edge, stays the scrollbar's */
 .sideline::before {
   content: "";

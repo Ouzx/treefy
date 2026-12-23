@@ -6,11 +6,11 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, flagAfter, stats } from "../../shared/derive";
 import { bulk } from "../../shared/first";
-import { Alert, Columns, PullRequest } from "../../shared/icons";
+import { Alert, CheckAll, Columns, PullRequest } from "../../shared/icons";
 import { caps, hit, KEYS, inField, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
-import { covered } from "../../shared/Modal";
+import { covered, walk } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
 import { entryIn, prsHere, refsOf } from "../../shared/prs";
@@ -235,7 +235,9 @@ export function check(
   titles: ReadonlyMap<string, string>,
   kind: "tree" | "code",
   /** A card's own check: every change on it is in view, so must-read ones are marked too. */
-  own = false
+  own = false,
+  /** What else the press changed, taken back and made again in the same step: the Wizard's steps with nothing to mark. */
+  also?: (on: boolean) => void
 ) {
   const before = marks.value;
   const was = marked.value;
@@ -255,6 +257,7 @@ export function check(
           : "all";
   mark(keys, on, (k) => u.lines.get(k), undefined, by);
   const after = marks.value;
+  const fresh = keys.filter((k) => before.has(k) !== on);
   const all =
     on &&
     u.all.length > 0 &&
@@ -269,8 +272,10 @@ export function check(
           !ks.every((k) => before.has(k))
       )
     : undefined;
+  also?.(true);
   // Undone, each mark is as it was: what was marked before stays so, remembering what it did
   const back = () => (
+    also?.(false),
     mark(
       keys.filter((k) => before.has(k)),
       true,
@@ -290,11 +295,17 @@ export function check(
     ? "Everything in this change is reviewed"
     : flow
       ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
-      : keys.length || !held
-        ? `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`
+      : fresh.length || !held
+        ? `${on ? "Marked" : "Unmarked"} ${plural(fresh.length, kind === "code" ? "change" : "mark")} reviewed`
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
-  step(text, back, () => mark(keys, on, (k) => u.lines.get(k), undefined, by));
+  if (fresh.length || also) {
+    step(
+      text,
+      back,
+      () => (also?.(true), mark(keys, on, (k) => u.lines.get(k), undefined, by))
+    );
+  }
   // Steps are quiet; one that left must-read changes open says so
   if (held) {
     toast(text);
@@ -304,6 +315,55 @@ export function check(
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
   }
 }
+
+/**
+ * A list's Check all: what's `shown` marked, the must-read left for their own check; or, once `all` of it is marked, what the filter
+ * hides too, all of it unmarked, to start again. With only what the filter hides left, it says so.
+ */
+export function checkAll(
+  all: readonly string[],
+  shown: readonly string[],
+  u: Units,
+  titles: ReadonlyMap<string, string>
+) {
+  const left = all.filter((k) => !marks.value.has(k));
+  const seen = new Set(shown);
+  if (left.length && !left.some((k) => seen.has(k))) {
+    toast(`${plural(left.length, "change")} left, hidden by the filter`);
+  } else {
+    check(left.length ? shown : all, !!left.length, u, titles, "code");
+  }
+}
+
+/** Check all, or Uncheck all once everything is, in Review, Diff and the Wizard alike: its checks struck through as it turns. */
+export const AllButton = ({
+  done,
+  what,
+  keyed,
+  onClick,
+}: {
+  done: boolean;
+  /** What it checks, in words: "every change listed". */
+  what: string;
+  /** Enter twice checks the same, and Backspace twice unchecks it: its tooltip says so. */
+  keyed?: boolean;
+  onClick: () => void;
+}) => (
+  <button
+    type="button"
+    class={`btn small ghost square ckall ${done ? "done" : ""}`}
+    aria-label={done ? "Uncheck all" : "Check all"}
+    {...tip(
+      done
+        ? `Uncheck all: mark ${what} not reviewed, to start again`
+        : `Check all: mark ${what} reviewed; a must-read one is left for its own check`,
+      ...(keyed ? [done ? ("unmarkNode" as const) : ("markNode" as const)] : [])
+    )}
+    onClick={onClick}
+  >
+    <CheckAll size={15} />
+  </button>
+);
 
 /** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
 export const said = (on: boolean) =>
@@ -320,6 +380,39 @@ export const titlesOf = (cat: Catalog, r: Review) =>
     ...r.docs.map((d) => [d.path, d.title] as const),
     [LOOSE, "Code no node explains"],
   ]);
+
+/**
+ * W and S down the map's rows, each at its number under the one focused, else its first, A and D along a row; down the PR view's
+ * files, D opening one in Diff. Enter and Space press what's focused, as anywhere.
+ */
+function walkRows(k: "up" | "down" | "out" | "in") {
+  const at = document.activeElement as HTMLElement;
+  const buttons = (r: Element) => [
+    ...r.querySelectorAll<HTMLElement>("button"),
+  ];
+  const row = at.closest(".mtable2 tbody tr");
+  if (row && (k === "out" || k === "in")) {
+    walk(buttons(row), k === "in");
+  } else if (k === "in") {
+    at.closest<HTMLElement>(".prb-files button")?.click();
+  } else if (k !== "out") {
+    const col = at.closest("td")?.cellIndex;
+    walk(
+      [
+        ...document.querySelectorAll(".mtable2 tbody tr, .prb-files li"),
+      ].flatMap((r) => {
+        const all = buttons(r);
+        return (
+          all.find((b) => b === at) ??
+          all.find((b) => b.closest("td")?.cellIndex === col) ??
+          all[0] ??
+          []
+        );
+      }),
+      k === "down"
+    );
+  }
+}
 
 function Workspace({
   review,
@@ -364,7 +457,8 @@ function Workspace({
     () => void (revNow.value = revOf(whole ?? review)),
     [whole, review]
   );
-  // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; R approves, Shift and R asks for
+  // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; in the map and the PR view they walk
+  // the rows (walkRows); R approves, Shift and R asks for
   // changes, each pressed again taking it back, the verdict's bar Diff's; Shift and G opens its PR on GitHub; Shift and P its view, or
   // back to the view before
   useEffect(() => {
@@ -384,7 +478,11 @@ function Workspace({
         "changes",
         "github",
         "description",
-        ...(mode === "flags" ? (["up", "down", "showFlag"] as const) : []),
+        ...(mode === "flags"
+          ? (["up", "down", "showFlag"] as const)
+          : mode === "split"
+            ? []
+            : (["up", "down", "out", "in"] as const)),
       ]);
       if (!k) {
         return;
@@ -403,8 +501,10 @@ function Workspace({
             (i + (k === "nextTab" ? 1 : MODES.length - 1)) % MODES.length
           ],
         });
-      } else if (k === "up" || k === "down") {
+      } else if (mode === "flags" && (k === "up" || k === "down")) {
         nextFlag(review, k === "up");
+      } else if (k === "up" || k === "down" || k === "out" || k === "in") {
+        walkRows(k);
       } else if (k === "showFlag") {
         // The flag at hand: the one W or S went to last, else the first
         pressKey(

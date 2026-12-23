@@ -44,7 +44,6 @@ import {
   resizeDrag,
   reveal,
   revealCard,
-  roomy,
   unreveal,
 } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -516,20 +515,11 @@ export function Panels({
     }
   };
 
-  // F, anywhere, adds what was picked here to the review session; Shift and W or S scroll the side the keys are on, the tree or the
-  // changes, as the line along its top says; a tree with nothing more to show leaves them the changes'
+  // F, anywhere, adds what was picked here to the review session; the arrows scroll the changes, whichever side the keys are on
   useEffect(() => {
     here.note = comment;
-    here.pane = () =>
-      roomy(lastPick.current === "node" && flowRef.current) ?? chgRef.current;
-    // The arrows, the changes whichever side the keys are on
-    here.right = () => chgRef.current;
-    return () =>
-      void (
-        (here.note = undefined),
-        (here.pane = undefined),
-        (here.right = undefined)
-      );
+    here.read = () => chgRef.current;
+    return () => void ((here.note = undefined), (here.read = undefined));
   });
   // The card heading the changes' pane, under its held header: the change the keys start from when none is picked
   const inView = () => {
@@ -1162,17 +1152,15 @@ export function Panels({
             u={u}
             scope={scope}
             items={items}
-            noise={{
-              counts: tally(
-                listed.map((it) => [
-                  it.f,
-                  m.has(u.change.get(it.key) ?? ""),
-                  it.i,
-                ]),
-                gen
-              ),
-              off: listed.length - items.length,
-            }}
+            listed={listed}
+            noise={tally(
+              listed.map((it) => [
+                it.f,
+                m.has(u.change.get(it.key) ?? ""),
+                it.i,
+              ]),
+              gen
+            )}
             node={selNode}
             file={picked ?? r.file}
             sel={selChange}

@@ -115,6 +115,21 @@ export function matchMarks(
   });
 }
 
+/**
+ * Where each kind of mark sits across a strip `wide` px wide, its left and its width: the changes down its left, a selection's matches
+ * beside them, your agent's marks down its right, a pixel between them where there's room.
+ */
+export function lanes(wide: number) {
+  const edit = Math.round(wide * 0.36);
+  const agent = Math.max(3, Math.round(wide * 0.3));
+  const gap = wide < 12 ? 0 : 1;
+  return {
+    edit: [0, edit],
+    sel: [edit + gap, wide - edit - agent - 2 * gap],
+    agent: [wide - agent, agent],
+  } satisfies Record<string, [left: number, wide: number]>;
+}
+
 /** The room a strip leaves at its pane's foot: the review session's button over the window's foot (session.css, 54 px, 18 px above it) and a gap. */
 const FOOT = 88;
 
