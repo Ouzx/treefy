@@ -67,8 +67,9 @@ export const sumPrs = (counts: About["prs"][]): About["prs"] =>
 
 /**
  * What Overview tells of the repo at `root` beyond its tree docs: its base's commits, its branches and its worktrees but its own
- * folder, with those of the repos inside it (ADR-142), its PRs as `prs` counted them; the repos `linked` to it, each with the branch it has out and its name when `served`; the repo it's
- * a submodule of and its upstream remote; and the five who made the most commits on the base in the 90 days to its newest.
+ * folder, with those of the repos inside it (ADR-142), its PRs as `prs` counted them; the repos `linked` to it, each with the branch
+ * it has out and its name when `served`; the repo it's a submodule of and its upstream remote; and the five who made the most commits
+ * on the base in the 90 days to its newest.
  */
 export async function aboutOf(
   io: Io,
