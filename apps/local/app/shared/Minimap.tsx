@@ -177,13 +177,13 @@ export function Minimap({
           return [kind, css.color] as const;
         })
       );
+      const wide = Number(css.getPropertyValue("--mmw").replace("px", ""));
+      const at = lanes(wide);
       strip = next;
       held = hold;
       w.classList.add("on");
       w.style.setProperty("--mmh", `${strip}px`);
       const dpr = devicePixelRatio || 1;
-      const wide = Number(css.getPropertyValue("--mmw").replace("px", ""));
-      const at = lanes(wide);
       c.width = wide * dpr;
       c.height = strip * dpr;
       const g = c.getContext("2d");

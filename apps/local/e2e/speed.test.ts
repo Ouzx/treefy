@@ -26,34 +26,47 @@ test("a 7,000-line card opens with its lines in sight within a second", async ({
   ).toBeLessThan(400);
 });
 
-test("scrolling through it, no frame slower than 50 ms at the 95th percentile", async ({
-  page,
-}) => {
-  await open(page, LONG);
-  const frames = await page.evaluate(
-    () =>
-      new Promise<number[]>((done) => {
-        const pane = document.querySelector<HTMLElement>(".chgpane")!;
-        const out: number[] = [];
-        let last = performance.now();
-        const end = last + 3000;
-        const step = (now: number) => {
-          out.push(now - last);
-          last = now;
-          pane.scrollBy(0, 400);
-          if (now < end) {
-            requestAnimationFrame(step);
-          } else {
-            done(out.slice(2));
-          }
-        };
-        requestAnimationFrame(step);
-      })
-  );
-  const sorted = [...frames].sort((a, b) => a - b);
-  const p95 = sorted[Math.floor(sorted.length * 0.95)]!;
-  expect(p95).toBeLessThan(50);
-});
+for (const lit of [false, true]) {
+  test(`scrolling through it${lit ? ", a word in every record lit" : ""}, no frame slower than 50 ms at the 95th percentile`, async ({
+    page,
+  }) => {
+    await open(page, LONG);
+    if (lit) {
+      // Each row a scroll draws is lit before the frame that shows it (round 19)
+      const word = page.locator(".chg.sel .cl .src", { hasText: "schema" });
+      const at = (await word.first().boundingBox())!;
+      await page.mouse.click(at.x + 40, at.y + at.height / 2);
+      await expect
+        .poll(() =>
+          page.evaluate(() => CSS.highlights.get("sel-all")?.size ?? 0)
+        )
+        .toBeGreaterThan(20);
+    }
+    const frames = await page.evaluate(
+      () =>
+        new Promise<number[]>((done) => {
+          const pane = document.querySelector<HTMLElement>(".chgpane")!;
+          const out: number[] = [];
+          let last = performance.now();
+          const end = last + 3000;
+          const step = (now: number) => {
+            out.push(now - last);
+            last = now;
+            pane.scrollBy(0, 400);
+            if (now < end) {
+              requestAnimationFrame(step);
+            } else {
+              done(out.slice(2));
+            }
+          };
+          requestAnimationFrame(step);
+        })
+    );
+    const sorted = [...frames].sort((a, b) => a - b);
+    const p95 = sorted[Math.floor(sorted.length * 0.95)]!;
+    expect(p95).toBeLessThan(50);
+  });
+}
 
 test("zen's slide moves the bars and the page on the compositor: the page restyled and laid out at its ends, not each frame", async ({
   page,
