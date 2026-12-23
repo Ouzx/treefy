@@ -87,7 +87,15 @@
   }
 }
 .show-keys .grp .cm[data-cap]::after {
-  right: 10px;
+  right: auto;
+  left: -3px;
+}
+/* A key pressed twice is wider than an icon: under it, not over it */
+.show-keys .iconbtn[data-cap*="×"]::after,
+.show-keys .btn[aria-label][data-cap*="×"]::after {
+  right: 50%;
+  bottom: -8px;
+  translate: 50%;
 }
 /* A key acts on the row or the card picked, so the others show none; and one that draws its key already (the box's button) keeps that */
 .show-keys :is(.ck, .cm, .ix-row *)[data-cap]::after {
