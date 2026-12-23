@@ -10,7 +10,7 @@ export const NOISE: { kind: Noise; label: string }[] = [
   { kind: "tests", label: "Tests" },
   { kind: "generated", label: "Generated" },
   { kind: "deleted", label: "Deleted" },
-  { kind: "space", label: "Whitespace only (w)" },
+  { kind: "space", label: "Whitespace only" },
 ];
 
 /** How many of a list are each kind of noise: each file, or a hunk of it, and whether it's all reviewed. */

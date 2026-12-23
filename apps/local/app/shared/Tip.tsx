@@ -1,7 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { caps, isMac, keyed, KEYS } from "./keys";
+import { cap, caps, isMac, keyed, KEYS, TWICE } from "./keys";
 import type { Action } from "./keys";
 import { zoomOf } from "./util";
 
@@ -46,10 +46,14 @@ export const Keyed = ({ text }: { text: string }) => (
   </>
 );
 
-/** A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). */
+/**
+ * A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). With Show shortcuts on, its
+ * key is on the control too, from data-cap (shared/keycaps.css).
+ */
 export const tip = (words: string, ...keys: Action[]) => ({
   "data-tip": words,
   ...(keys.length && {
+    "data-cap": keys.map((a) => cap(a, MAC)).join(" "),
     "data-keys": keys.join(","),
     "aria-keyshortcuts": keys
       .flatMap((a) =>
@@ -148,6 +152,7 @@ export function Tip() {
     >
       <span>{at.el.dataset.tip}</span>
       {keys && <Keys k={keys} />}
+      {keys?.some((k) => TWICE.has(k)) && <span class="kor">twice</span>}
     </div>
   );
 }

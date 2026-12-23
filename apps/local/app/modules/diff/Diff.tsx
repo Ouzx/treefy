@@ -538,7 +538,8 @@ function Cards({
                 {...tip(
                   left === "done"
                     ? "Uncheck all: mark every change listed not reviewed"
-                    : "Check all: mark every change listed reviewed; a must-read one is left for its own check"
+                    : "Check all: mark every change listed reviewed; a must-read one is left for its own check",
+                  left === "done" ? "unmarkNode" : "markNode"
                 )}
                 onClick={() =>
                   check(keysOf(items, u), left !== "done", u, titles, "code")
@@ -710,7 +711,10 @@ function PrMessage({
         onToggle(on);
       }}
     >
-      <summary class="dmsg-head">
+      <summary
+        class="dmsg-head"
+        {...tip("Show or hide its PR's message", "description")}
+      >
         <ChevronRight size={14} class="dmsg-chev" />
         <PullRequest size={14} />
         <span class="dmsg-title">

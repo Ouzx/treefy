@@ -184,8 +184,13 @@ export interface Settings {
   readFirst: boolean;
   /** Auto zen: the top bar and the tabs slide away as you scroll down what you read, and back as you scroll up (ADR-120). */
   autoZen: boolean;
-  /** What zen leaves over what you read: its headers cut to one line each, a hover bringing them back, or as they are (ADR-135). */
-  zenHeader: "full" | "slim";
+  /**
+   * Squeeze more: the bars held over what you read slim out of zen as in it, and slimmer in both, a hover or the keys bringing a
+   * header back whole (ADR-141).
+   */
+  squeeze: boolean;
+  /** Each button's key small on it, as its tooltip says it (ADR-141). */
+  showKeys: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -214,7 +219,8 @@ export const DEFAULTS: Settings = {
   ghViewed: true,
   readFirst: false,
   autoZen: true,
-  zenHeader: "slim",
+  squeeze: false,
+  showKeys: false,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
 export const minimapOf = (
@@ -282,6 +288,8 @@ effect(() => {
   root.style.setProperty("--row", `${rowHeight.value}px`);
   root.classList.toggle("centered", s.centered);
   root.classList.toggle("wrap-code", s.wrap);
+  root.classList.toggle("show-keys", s.showKeys);
+  root.classList.toggle("squeeze", s.squeeze);
 });
 export const cycleTheme = () =>
   set({

@@ -58,7 +58,7 @@
   border-bottom: 1px solid var(--border);
 }
 /* The last row's rule would only repeat the dialog's own edge under it */
-.sbody2 > .srow:last-child {
+.sbody2 > .srow:is(:last-child, :has(+ .sempty)) {
   border-bottom: 0;
 }
 .srow .sl {

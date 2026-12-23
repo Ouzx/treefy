@@ -567,17 +567,18 @@ function SystemTab() {
         {on("autoZen", "Auto zen")}
       </Row>
       <Row
-        label="Header in zen"
-        hint="Slim: one line over what you read, and slim file bars; the pointer or the keys at the top bring the full header back. Full: as out of zen."
+        label="Squeeze more"
+        hint="The headers and bars held over what you read slim all the time, as zen slims them, and a little more; the pointer or the keys on a header bring it back whole."
       >
-        <Seg
-          value={s.zenHeader}
-          onChange={(zenHeader) => set({ zenHeader })}
-          options={[
-            { value: "slim", label: "Slim" },
-            { value: "full", label: "Full" },
-          ]}
-        />
+        {on("squeeze", "Squeeze more")}
+      </Row>
+      <Row
+        label="Show shortcuts"
+        hint={
+          <Keyed text="Each button's key small on it, as its tooltip says it; on a card or a row, the picked one's. [[help]] lists them all." />
+        }
+      >
+        {on("showKeys", "Show shortcuts")}
       </Row>
       <Row
         label="Line height"

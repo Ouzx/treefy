@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import {
+  cap,
   caps,
   enterOpens,
   controlOf,
@@ -336,6 +337,18 @@ describe("the keys, as a game lays them out", () => {
 
   test("keys are drawn as the OS labels them: ⌘ ⌥ ⇧ on a Mac, Ctrl Alt Shift elsewhere", () => {
     expect(caps("Mod+Shift+F", true)).toEqual(["⌘", "⇧", "F"]);
+    // As it fits on a button: its signs, close; a key pressed twice says so
+    expect(
+      (["github", "newSession", "box", "nextNode", "markNode"] as const).map(
+        (a) => [cap(a, false), cap(a, true)]
+      )
+    ).toEqual([
+      ["⇧G", "⇧G"],
+      ["Alt T", "⌥T"],
+      ["Ctrl K", "⌘K"],
+      ["⇧↵", "⇧↵"],
+      ["↵×2", "↵×2"],
+    ]);
     expect(caps("Mod+Shift+F", false)).toEqual(["Ctrl", "Shift", "F"]);
     expect(caps("Alt+ArrowLeft", true)).toEqual(["⌥", "←"]);
     expect(caps("Alt+ArrowLeft", false)).toEqual(["Alt", "←"]);

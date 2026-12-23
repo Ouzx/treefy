@@ -110,7 +110,8 @@ export function PrView({
                   class="iconbtn prd-close"
                   aria-label="Close the PR view"
                   {...tip(
-                    "Close the PR view, back to the view before it; the mouse's back button does it too"
+                    "Close the PR view, back to the view before it; the mouse's back button does it too",
+                    "description"
                   )}
                   onClick={onClose}
                 >

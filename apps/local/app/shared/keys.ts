@@ -154,6 +154,28 @@ export const caps = (chord: string, mac = isMac()) =>
 /** An action's first key, as a sentence names it: "Shift Enter", "⇧ Return" on a Mac. */
 export const keyName = (a: Action) => caps(KEYS[a][0]).join(" ");
 
+/** The actions a key does pressed twice, and once doesn't. */
+export const TWICE: ReadonlySet<Action> = new Set([
+  "markNode",
+  "unmarkNode",
+  "switchPr",
+]);
+
+/** The long names as signs, on every keyboard, where a key has a button's corner to fit in. */
+const SIGNS: Record<string, string> = {
+  Shift: "⇧",
+  Enter: "↵",
+  Return: "↵",
+  Backspace: "⌫",
+};
+
+/** An action's first key as it fits on a button: its signs close to what follows them, ×2 on one pressed twice: ⇧G, Alt T, ⌘K, ↵×2. */
+export const cap = (a: Action, mac = isMac()) =>
+  caps(KEYS[a][0], mac)
+    .map((c) => SIGNS[c] ?? c)
+    .join(" ")
+    .replaceAll(/([⇧⌘⌥⌃]) /g, "$1") + (TWICE.has(a) ? "×2" : "");
+
 /** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
 const parts = (chord: string) => {
   const ps = chord.split("+");

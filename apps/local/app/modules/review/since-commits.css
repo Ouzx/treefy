@@ -2,7 +2,7 @@
    down a long card, gone with the card */
 .sincefloat {
   position: sticky;
-  top: calc(var(--stick, 0px) + var(--lift, 0px) + 52px);
+  top: calc(var(--stick, 0px) + var(--lift, 0px) + var(--ch) + 8px);
   z-index: 2;
   height: 0;
   display: flex;

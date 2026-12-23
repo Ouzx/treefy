@@ -2050,20 +2050,39 @@ test.describe("slim headers in zen (ADR-135)", () => {
     }
   });
 
-  test("Settings' Header in zen at Full keeps the headers as they are", async ({
+  test("Squeeze more: slim out of zen as in it, and slimmer; the pointer resting on the line opens the header, one passing over it doesn't", async ({
     page,
   }) => {
     await open(page, long("#review"), "dark", undefined, undefined, false, {
-      zenHeader: "full",
+      squeeze: true,
+      autoZen: false,
+      lines: "whole",
     });
-    await down(page);
-    expect(await state(page)).toBeUndefined();
-    expect(await bars(page)).toEqual({
-      line: 0,
-      full: 69,
-      pane: 125,
-      file: 168,
-    });
+    await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 1500));
+    await page.waitForTimeout(500);
+    const slim = { line: 79 + 28, full: 0, pane: 0, file: 79 + 28 + 26 };
+    expect(await bars(page)).toEqual(slim);
+    const was = await line(page);
+    // On its way to the tabs
+    await page.mouse.move(1200, 600);
+    await page.mouse.move(1200, 105);
+    await page.mouse.move(1200, 60);
+    await page.waitForTimeout(400);
+    expect(await state(page)).toBe("slim");
+    await page.mouse.move(1200, 105);
+    await expect.poll(() => state(page)).toBe("peek");
+    await page.waitForTimeout(400);
+    expect((await bars(page)).line).toBe(0);
+    expect(await line(page)).toEqual(was);
+    await page.mouse.move(1200, 700);
+    await expect.poll(() => state(page)).toBe("slim");
+    // In zen, the bars gone too, and back
+    await page.keyboard.press("Alt+KeyZ");
+    await page.waitForTimeout(700);
+    expect(await bars(page)).toEqual({ ...slim, line: 28, file: 28 + 26 });
+    await page.keyboard.press("Alt+KeyZ");
+    await page.waitForTimeout(700);
+    expect(await bars(page)).toEqual(slim);
   });
 });
 
@@ -2216,6 +2235,68 @@ test.describe("round 19's frame (ADR-141)", () => {
         })
       ).toBe(true);
     }
+  });
+
+  for (const width of [1024, 1440]) {
+    test(`${width}px: Show shortcuts puts each control's key on it, no bar taller and nothing past an edge; off, none`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const hash of [REVIEW, views.diff, views.files, views.prs]) {
+        await open(page, hash, "dark", undefined, undefined, true, {
+          showKeys: true,
+        });
+        if (hash === views.diff) {
+          await page.keyboard.press("KeyS");
+          await page.waitForTimeout(400);
+        }
+        const caps = await page.evaluate(() => {
+          const shown = [
+            ...document.querySelectorAll<HTMLElement>("[data-cap]"),
+          ].filter(
+            (el) =>
+              el.getClientRects().length > 0 &&
+              getComputedStyle(el, "::after").content !== "none"
+          );
+          return shown.map((el) => el.dataset.cap);
+        });
+        expect(caps).toEqual(expect.arrayContaining(["1", "7", "H", "?"]));
+        expect(await overflow(page)).toEqual([]);
+        // The top bar and the tabs as tall as without them, no row wrapped
+        expect(
+          await page.locator(".topbar").evaluate((el) => el.offsetHeight)
+        ).toBe(101);
+      }
+      await expect(page).toHaveScreenshot(`shortcuts-${width}.png`);
+      await open(page, REVIEW);
+      expect(
+        await page
+          .locator(".tab")
+          .first()
+          .evaluate((el) => getComputedStyle(el, "::after").content)
+      ).toBe("none");
+    });
+  }
+
+  test("the tour's last step asks for the keys on the buttons, and sets it as it's pressed", async ({
+    page,
+  }) => {
+    await open(page, "#overview", "dark", undefined, undefined, false, {
+      toured: false,
+    });
+    await page.locator(".tour-offer button", { hasText: "Yes" }).click();
+    const n = page.locator(".tour-card .tour-h .tour-n");
+    await expect(n).toHaveText(/^1 of /);
+    const all = Number((await n.textContent())!.split(" ").at(-1));
+    for (let i = 1; i < all; i++) {
+      await expect(page.locator(".tour-ask")).toHaveCount(0);
+      await page.keyboard.press("KeyD");
+      await expect(n).toHaveText(`${i + 1} of ${all}`);
+    }
+    await page.locator(".tour-ask button", { hasText: "Yes" }).click();
+    await expect(page.locator("html")).toHaveClass(/show-keys/);
+    await page.locator(".tour-ask button", { hasText: "No" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/show-keys/);
   });
 });
 

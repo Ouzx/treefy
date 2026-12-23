@@ -1,6 +1,6 @@
 import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
-import { useEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 
 import { Avatar, Empty, Loading, useSlide } from "../../shared/bits";
 import { Guard } from "../../shared/Guard";
@@ -433,13 +433,10 @@ export function Shell() {
 
   // Zen mode (ADR-120): the bars folded away as auto zen or the key says; a new page, or auto zen turned off, opens with them
   useEffect(() => watchZen(() => settings.value.autoZen), []);
-  useEffect(
-    () =>
-      zen.subscribe((on) => slide(on, settings.peek().zenHeader === "slim")),
-    []
-  );
-  const { autoZen: auto, zenHeader } = settings.value;
-  useEffect(() => void (zen.value = false), [r.view, auto, zenHeader]);
+  const { autoZen: auto, squeeze } = settings.value;
+  // The view's header a line in zen, and with Squeeze more all the time (ADR-141): before the paint, so a page never opens with it whole
+  useLayoutEffect(() => zen.subscribe((on) => slide(on, squeeze)), [squeeze]);
+  useEffect(() => void (zen.value = false), [r.view, auto]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;
