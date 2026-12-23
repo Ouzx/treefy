@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import type {
   Lane,
@@ -425,10 +425,15 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
 
   test("a branch in several repos' origins is one, naming both; one here in any of them is that one's change", async () => {
     const { ws, origins } = workspace();
-    for (const origin of Object.values(origins)) {
+    for (const [name, origin] of Object.entries(origins)) {
+      // The last repo's is the newest: they are still named in the workspace's order, as a branch here names them
+      const when = `2030-01-0${name === "web" ? 2 : 1}T12:00:00Z`;
+      vi.stubEnv("GIT_AUTHOR_DATE", when);
+      vi.stubEnv("GIT_COMMITTER_DATE", when);
       push(origin, "wt/both");
       push(origin, "wt/mine");
     }
+    vi.unstubAllEnvs();
     branch(`${ws}/app`, "wt/mine", { "a.ts": "mine\n" });
     const { send, json } = await start(ws, {
       gh: async () => "[]",

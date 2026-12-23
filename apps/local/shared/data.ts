@@ -267,7 +267,8 @@ async function originOnly(
 /**
  * The branches only origin has, in the repo and in each inside it (`prefixes`, each path with its slash, "" its own), newest first,
  * listed apart, so nothing but the change switcher counts them (ADR-121): one here in any of the repos is that one's change, and one
- * of the same name in several is one, with the repos it's in when there are others inside (ADR-142).
+ * of the same name in several is one, as its newest there, with the repos it's in, in the workspace's order as a branch here has
+ * them, when there are others inside (ADR-142).
  */
 async function remoteOf(
   io: Io,
@@ -291,7 +292,11 @@ async function remoteOf(
     .sort((a, b) => at(b.entry) - at(a.entry));
   return [...Map.groupBy(all, (x) => x.entry.id).values()].map((its) => ({
     ...its[0]!.entry,
-    ...(prefixes.length > 1 && { repos: its.map((x) => x.repo) }),
+    ...(prefixes.length > 1 && {
+      repos: prefixes
+        .map((p) => p.slice(0, -1))
+        .filter((repo) => its.some((x) => x.repo === repo)),
+    }),
   }));
 }
 
