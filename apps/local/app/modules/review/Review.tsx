@@ -4,7 +4,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
-import { docView, flagAfter, stats } from "../../shared/derive";
+import { docView, flagAfter, repoShown, stats } from "../../shared/derive";
 import { bulk } from "../../shared/first";
 import { Alert, CheckAll, Columns, PullRequest } from "../../shared/icons";
 import { caps, hit, KEYS, inField, which } from "../../shared/keys";
@@ -444,7 +444,7 @@ function Workspace({
   );
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
   const done = filesDone(u.files, marks.value);
-  const repo = review.repos[0];
+  const repo = repoShown(review);
   const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;

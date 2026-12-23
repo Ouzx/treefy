@@ -28,6 +28,7 @@ const {
   explainAsk,
   headsOf,
   prAsk,
+  stackIn,
   stackOf,
   turns,
 } = await import("./prs");
@@ -78,6 +79,15 @@ describe("stackOf: the stack a branch here sits in, from the bottom up", () => {
       pr("c", { base: "a", parent: "a", created: "2026-11-23T10:00:00Z" }),
     ];
     expect(stackOf(list, "branch:a")?.map((p) => p.id)).toEqual(["a", "c"]);
+  });
+
+  test("in several repos: of the ones where its PR is open, though the merged one's stack is longer", () => {
+    const graph = (list: Pr[]) =>
+      ({ base: "main", source: "github", prs: list }) as PrGraph;
+    const one = graph([pr("b", { state: "merged", parent: "a" }), pr("a")]);
+    const other = graph([pr("b")]);
+    expect(stackIn([one, other], "branch:b")).toBeUndefined();
+    expect(stackIn([one], "branch:b")?.map((p) => p.id)).toEqual(["a", "b"]);
   });
 });
 

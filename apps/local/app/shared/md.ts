@@ -200,6 +200,14 @@ export const parts = (src: string) => split(md, md.lexer(src));
 /** The sections `treefy review --body` and `treefy files --body` write into a PR body: the PR view draws them from the review. */
 const TREEFY = new Set(["Flow", "Flags", "Changed files"]);
 
+/** Whether a `## Flow` section is treefy's: under it, a heading for each tree doc, or the repos whose own PR has their flows (core's body.ts). An agent that draws its trees there itself names no doc. */
+const drawn = (section: Token[]) =>
+  section.some(
+    (t) =>
+      (t.type === "heading" && t.depth === 3 && /\.md: /.test(t.text)) ||
+      (t.type === "list" && t.raw.includes(": its flows are in its own PR, "))
+  );
+
 /**
  * A PR's description in parts, as `parts`, its author's words alone: each of treefy's sections left out, from its heading to the next
  * of its level or above, and under Changed files the tree of links `treefy files` puts there; GitHub's small set of HTML drawn.
@@ -210,11 +218,16 @@ export function prParts(src: string) {
   return split(
     gh,
     all,
-    all.filter((t) => {
+    all.filter((t, i) => {
       if (t.type === "heading" && t.depth <= 2) {
+        const next = all.findIndex(
+          (x, k) => k > i && x.type === "heading" && x.depth <= 2
+        );
         drop =
           t.depth === 2 &&
           TREEFY.has(t.text) &&
+          (t.text !== "Flow" ||
+            drawn(all.slice(i + 1, next === -1 ? undefined : next))) &&
           (t.text === "Changed files" ? "files" : "section");
         return !drop;
       }

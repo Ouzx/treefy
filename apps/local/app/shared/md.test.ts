@@ -78,6 +78,15 @@ describe("a PR's description (round 13)", () => {
       .map((p) => ("html" in p ? p.html : `[tree]`))
       .join("");
 
+  test("trees an agent drew under a Flow heading of its own are its words: kept, as they name no tree doc", () => {
+    const own =
+      "## Flow\n\n```tree Send it\nSend\n└── wait\n```\n\n## Flags\n\nNone.\n";
+    expect(html(own)).toBe("<h2>Flow</h2>\n[tree]");
+    expect(
+      html("## Flow\n\n- app: its flows are in its own PR, https://x.dev/1\n")
+    ).toBe("");
+  });
+
   test("its author's words alone: treefy's Flow, Flags and Changed files left out, the tree of links under it too; Doubts and the lines after kept", () => {
     const body = [
       "Steeping rings a minute early now.",

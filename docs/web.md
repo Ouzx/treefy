@@ -409,6 +409,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its rows end above the review session's button, which floats over its foot (ADR-135) (apps/local/app/modules/review/panels.css)
 │   │   │     code no node explains: a button asks your agent, a must-fix note naming its files, to point a node at it or add one; asked once while open (apps/local/app/shared/prs.ts#explainAsk, apps/local/app/shared/prs.ts#asked)
 │   │   │     a change no flow explains: the trees its PR's description and its agent's review message draw, in the flow's place, a file named in one going to its change (ADR-144, apps/local/app/modules/review/SaidTrees.tsx#SaidTrees)
+│   │   │     a PR's own sections treefy wrote are left out of its text, but a Flow heading its agent drew trees under is its words: treefy's names a tree doc (apps/local/app/shared/md.ts#prParts)
 │   │   │   ├── The root tree → every tree doc, the ones the change touches lit; a tree is reviewed once all under it is; above it the change's PR, where it has one, a press opening the PR view → apps/local/app/modules/review/RootPane.tsx#RootPane
 │   │   │   │     in the root tree's order, each with what it attaches (apps/local/app/modules/review/Review.tsx#docRows, apps/local/app/modules/review/Review.tsx#subtree), then the code no node explains (apps/local/app/modules/review/Review.tsx#LOOSE)
 │   │   │   ├── The flow → its tree, one line a node, picked or not; what a node says reads in its card beside it → apps/local/app/modules/review/FlowPane.tsx#FlowPane

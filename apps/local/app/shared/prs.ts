@@ -52,6 +52,21 @@ export function stackOf(prs: Pr[], entry: string): Pr[] | undefined {
   return chain.length > 1 ? chain : undefined;
 }
 
+/**
+ * The stack over a change's review, of its repos' stacks the longest: of the repos where its PR is still open, once it's open in one,
+ * so a part merged long ago lends it no stack.
+ */
+export function stackIn(all: readonly PrGraph[], entry: string) {
+  const mine = all.flatMap((g) => {
+    const me = g.prs.find((p) => reviewOf(p) === entry);
+    return me ? [{ chain: stackOf(g.prs, entry), on: live(me) }] : [];
+  });
+  const open = mine.some((x) => x.on);
+  return mine
+    .flatMap((x) => (x.chain && x.on === open ? [x.chain] : []))
+    .sort((a, b) => b.length - a.length)[0];
+}
+
 /** Something that's yours to look at now: an agent's branch with new commits, or a PR whose checks started failing. */
 export interface Turn {
   kind: "commits" | "checks";

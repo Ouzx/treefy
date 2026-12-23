@@ -1,3 +1,4 @@
+import { titleOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
@@ -31,7 +32,9 @@ export function SaidTrees({
     () =>
       said.flatMap((text) =>
         prParts(text ?? "").flatMap((p) =>
-          "tree" in p ? [model(p.tree).tree] : []
+          "tree" in p
+            ? [{ name: titleOf(p.tree), tree: model(p.tree).tree }]
+            : []
         )
       ),
     [said.join("\0")]
@@ -45,8 +48,9 @@ export function SaidTrees({
         No tree doc explains this change yet, so here is what its PR draws. A
         file named in it goes to its change.
       </p>
-      {trees.map((tree, i) => (
+      {trees.map(({ name, tree }, i) => (
         <div class="treecard" key={i} style={{ "--i": i }}>
+          {name && <div class="tch">{name}</div>}
           <FlowTree
             tree={tree}
             full

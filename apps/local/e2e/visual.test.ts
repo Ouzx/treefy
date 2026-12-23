@@ -3600,7 +3600,7 @@ test("a change no tree doc explains draws the trees of its PR's message in the f
   await page.route(/\/api\/pr\?/, (r) =>
     r.fulfill({
       json: {
-        body: "Why it changes.\n\n```tree\nA bell's name\n├── read it → src/names.ts#names\n└── none → its number\n```\n",
+        body: "Why it changes.\n\n## Flow\n\n```tree How it is named\nA bell's name\n├── read it → src/names.ts#names\n└── none → its number\n```\n",
       },
     })
   );
@@ -3608,6 +3608,7 @@ test("a change no tree doc explains draws the trees of its PR's message in the f
   const said = page.locator(".saidtrees");
   await expect(said.locator(".treecard")).toHaveCount(1);
   await expect(said).toContainText("A bell's name");
+  await expect(said.locator(".tch")).toHaveText("How it is named");
   await said.locator("button.s-coderef").click();
   await expect(page.locator(".chg.sel")).toContainText("names.ts");
   // The words over the button that asks for the flow stay

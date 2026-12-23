@@ -4,7 +4,7 @@ import { useEffect, useMemo } from "preact/hooks";
 import { ChevronRight } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
-import { graphs, routeTo, stackOf } from "../../shared/prs";
+import { graphs, routeTo, stackIn } from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { go } from "../../store";
 import { CheckDot, readPrs, WORD } from "./Prs";
@@ -19,13 +19,7 @@ export function PrStack({ entry }: { entry?: string }) {
     }
   }, [none]);
   const chain = useMemo(
-    () =>
-      entry
-        ? all
-            .flatMap((g) => [stackOf(g.prs, entry) ?? []])
-            .sort((a, b) => b.length - a.length)
-            .find((c) => c.length)
-        : undefined,
+    () => (entry ? stackIn(all, entry) : undefined),
     [all, entry]
   );
   const at = chain?.findIndex((p) => reviewOf(p) === entry) ?? -1;

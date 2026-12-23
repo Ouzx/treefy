@@ -9,7 +9,7 @@ import {
 } from "preact/hooks";
 
 import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
-import { docView, hk, stats } from "../../shared/derive";
+import { docView, hk, repoShown, stats } from "../../shared/derive";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -481,7 +481,7 @@ function Cards({
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  const repo = review.repos[0];
+  const repo = repoShown(review);
   // A repo with tree docs: no flows here, but the chips to the nodes that explain a change; with none, a line offers to set them up
   const docs = p.catalog.flows.length > 0;
   return (

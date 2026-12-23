@@ -132,6 +132,10 @@ export function docView(r: Review, doc: DocChange): DocView {
   };
 }
 
+/** The repo whose commits stand for a change's: the first it changes, as one merged there already has none. */
+export const repoShown = ({ repos }: Pick<Review, "repos">) =>
+  repos.find((x) => x.base !== x.head) ?? repos[0];
+
 /** What each kind of code that needs no node is, for people. */
 export const NEEDLESS: Record<NeedlessKind, string> = {
   tests: "a test",
