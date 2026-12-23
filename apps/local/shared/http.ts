@@ -9,8 +9,9 @@ export const hashOf = (text: string) =>
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
 
-/** A PR as notes and links name one: pr:<number>, or a branch with none, branch:<name>. */
-export const PR = /^(pr:\d{1,9}|branch:\S{1,250})$/;
+/** A PR as notes and links name one: pr:<number>, or a branch with none, branch:<name>; with its repo's path in a workspace (app/shared/pr-id.ts). */
+export const PR =
+  /^(pr:([^:\n]{1,250}:)?\d{1,9}|branch:([^:\n]{1,250}:)?\S{1,250})$/;
 
 export const ISO =
   /^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:\d\d)$/;

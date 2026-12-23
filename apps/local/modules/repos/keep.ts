@@ -70,6 +70,11 @@ export function keep<T>(
   return {
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
+    /** What the builds running now come to, else the copy kept, else a new one. */
+    settled: async () =>
+      queued || running
+        ? (await (queued ?? running)!).value
+        : (await load(), last ?? (await run())).value,
     /** A build that starts now, or after the one running, however young the copy kept: what it built. */
     again: async () => (await anew()).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */

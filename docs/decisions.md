@@ -179,16 +179,18 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-129 · ① `cloudflare.config.ts` per mode, deployed with `cf` (Orkide's ADR-049; supersedes ADR-002) → apps/api/cloudflare.config.ts
 ├── The owner's seventeenth review round, 2026-12-21
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
-└── The owner's eighteenth review round, 2026-12-22
-    ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
-    ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
-    ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
-    ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
-    ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
-    ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
-    ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
-    ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
-    └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+├── The owner's eighteenth review round, 2026-12-22
+│   ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
+│   ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
+│   ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
+│   ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
+│   ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
+│   ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+│   ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
+│   ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
+│   └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+└── The owner's nineteenth review round, 2026-12-23
+    └── ADR-142 · A workspace is run from one place: every repo synced, its PRs on every page and in the merge order on Overview → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/modules/repos/repo.ts#repoAt
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1071,7 +1073,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one entry a branch:** the page reads the inner repos' PRs beside its own, `GET /api/prs?inside=1`, each with its `repo` (apps/local/modules/prs/prs.routes.ts#prsRoutes). They are the reads the tasks keep, so GitHub is asked once for both. A change's PRs are one in each repo, the open ones first (apps/local/app/shared/prs.ts#prsByEntry); the picker lists it once, by the first one's title, each one's repo and number beneath; a branch or worktree with none says its repo (apps/local/app/shared/prs.ts#titleOf, apps/local/app/shared/prs.ts#reposOf). With one repo alone nothing says it.
 - **Decision, each repo's message:** Review's PR view shows them one after the other; Diff has a card for each over the code, the first as you left it, the others folded to their titles (apps/local/app/modules/review/PrView.tsx#PrView, apps/local/app/modules/diff/Diff.tsx#PrMessage). A switch would hide that there is another one to read.
 - **Decision, a verdict goes where the PRs are:** Approve and Request changes in Review and Diff go to every PR of the change still open, each at the head this review read in its repo, as the task's do (apps/local/app/modules/review/Verdict.tsx#judge). Viewed stays the workspace's own PR's.
-- **Consequences:** the PRs page and Overview's list stay the workspace's own repo's; a PR whose branch isn't here is found by the box alone.
+- **Consequences:** the PRs page and Overview's list stay the workspace's own repo's; a PR whose branch isn't here is found by the box alone. Both till ADR-142, and Viewed with them.
 
 ## ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
 
@@ -1092,3 +1094,14 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one line a branch:** `treefy task --says "<one sentence>"`, with `--after <branch>` for what has to merge first and `--repos` for which repo's PR does. An agent writes its own branch's alone, in a file of its own, so ten agents at once never undo each other. `treefy ready` asks for it once; with none, the PR's title is the sentence, so every PR is in the list from the start.
 - **Decision, the order is worked out, never stored:** from the PRs' bases, the lines and the sizes, each time the page reads them (packages/core/src/task.ts#mergeOrder). A merge, a new base or a new line moves it at once, with no agent to remind.
 - **Consequences:** the order knows nothing it isn't told: two PRs that change the same lines and say nothing of each other are placed by size. GitHub shows that conflict once the first is merged.
+
+## ADR-142 · A workspace is run from one place: every repo synced, its PRs on every page and in the merge order on Overview
+
+- **Context:** the owner, on opening a workspace: "it only lists the prs in the root repo, but wouldnt it better to list all repos, prs, branches etc?", and "i want to manage all of them". ADR-136 had read the inner repos' PRs for the change picker, the box and Review, while Overview, the PRs page, the bell, Viewed and every action still knew the workspace's own repo alone, and only that one was fetched, so a colleague's PR in an inner repo had no code here to review. The merge order (ADR-139) was worked out and drawn nowhere: "make it first element in the right side / column of the overview page".
+- **Decision, a graph for each repo:** `/api/prs?inside=1` gives each inner repo's whole PR graph, its base, its merge method and its branches with none, in place of a list of PRs (apps/local/modules/repos/repo.ts#repoAt). The pages read them side by side with the project's own (apps/local/app/shared/prs.ts#graphs), so what was right for one repo is right for each, and nothing is worked out across two. A PR's id holds its repo's path, `pr:app:12`, parted by colons as no branch's name can hold one; the workspace's own keep `pr:12`, so old notes, links and addresses still open.
+- **Decision, sync is every repo's:** each fetched with its own remote at once, then its PRs read, so a slow repo holds itself alone and a sync of five takes no longer than one did. One that fails is named, the rest stand. Between syncs GitHub is still asked for none of the inner repos, but where a branch moved here.
+- **Decision, origin's copy is enough to review:** an inner repo's branches on origin alone are changes as the workspace's own are (ADR-121), and any open PR has its change, however old its branch. Where a piece has its branch here in one repo and only on origin in another, its open PR there brings that part into the review (packages/core/src/review/target.ts#parts); without the PR a branch of the same name elsewhere stays out, as it may be anyone's.
+- **Decision, one row a piece of work:** Overview sorts a branch by all of its PRs: it's ready only when each is, and what holds it names the PR. An action runs in its own PR's repo and its confirm names it; Merge takes one PR a press, the next in the order they merge, rather than one yes for several repos.
+- **Decision, the merge order is a list and no more:** a number, a sentence and its PRs, five at first. Why a row waits is in its tooltip. It is read with the PRs and as files change, so an agent's line moves its row while you look.
+- **Decision, one repo on the PRs page's map:** the list has every repo's PRs under its name, the map the picked one's, named in its corner. Three hundred PRs of five repos with five bases on one map tell nothing.
+- **Consequences:** where work stands, the commits and the contributors on Overview stay the workspace's own repo's. A check that starts failing in an inner repo is told at the next sync, five minutes at most.

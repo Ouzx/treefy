@@ -30,14 +30,15 @@ export const LATELY = 7 * 86_400_000;
 /** A change as the inbox sorts it: what turnOf reads (its revision once its review is read), and what its PR and worktree say. */
 export interface Change {
   kind: "branch" | "worktree" | "pr";
-  pr?: Pr;
+  /** Its PRs, one in each repo that has one, the open ones first (perRepo); else its branch with none, as the PRs' graph has it. */
+  prs?: readonly Pr[];
   /** ISO 8601: its newest commit. */
   date?: string;
   /** The worktree its branch is checked out in has uncommitted changes. */
   dirty?: boolean;
   rev?: string;
-  /** The head its review read in its own repo (headOf): what its marks and an approval here are for. */
-  head?: string;
+  /** The head its review read in each repo, by its path (headsOf): what its marks and an approval here are for. */
+  heads?: Readonly<Record<string, string>>;
   notes?: readonly Note[];
   seen?: Seen;
   verdict?: Verdict;
@@ -51,9 +52,11 @@ export interface Change {
   stale?: Entry["stale"];
 }
 
-/** A branch no longer anyone's turn sits out of the inbox and G, unless its PR is open or draft, or its worktree has uncommitted changes. */
-export const benched = (c: Pick<Change, "stale" | "pr" | "dirty">) =>
-  !!c.stale && c.pr?.state !== "open" && c.pr?.state !== "draft" && !c.dirty;
+/** A branch no longer anyone's turn sits out of the inbox and G, unless a PR of it is open or draft, or its worktree has uncommitted changes. */
+export const benched = (c: Pick<Change, "stale" | "prs" | "dirty">) =>
+  !!c.stale &&
+  !c.prs?.some((p) => p.state === "open" || p.state === "draft") &&
+  !c.dirty;
 
 export interface Sorted {
   section: Section;
@@ -68,49 +71,59 @@ const ECHOES: Partial<Record<Section, string>> = {
 };
 export const echoes = (s: Sorted) => ECHOES[s.section] === s.why;
 
-const live = (p?: Pr) =>
-  !!p && (p.state === "open" || p.state === "draft" || p.state === "local");
+const live = (p: Pr) =>
+  p.state === "open" || p.state === "draft" || p.state === "local";
 
 /**
- * The section a change sits in, why in a few words, and what to do next; none for a closed PR, or one merged over a week ago whose
- * branch is gone. Merged: clean-up offered while its branch is here and hasn't moved past what merged. The agent's: a must-fix
- * open or changes requested, or on GitHub for a PR not reviewed here. Ready to merge: approved here or on GitHub, or every change
- * reviewed, its checks passing or running; failing checks or a conflict with its base make it the agent's again. In progress:
- * still being written, with no verdict and nothing looked at as it is: a draft, uncommitted changes, a commit in the last few
- * minutes. Else yours: ready, or new since you looked. A branch that is no longer anyone's turn (in the integration branch already, gone
- * on origin, or idle) sits in none, but merged lately, unless an open PR or uncommitted changes in its worktree say it's live.
+ * The section a change sits in, why in a few words, and what to do next, by all of its PRs, a word on one of several naming it; none
+ * for closed PRs, or ones merged over a week ago whose branch is gone. Merged, every one: clean-up offered while its branch is here
+ * and hasn't moved past what merged. The agent's: a must-fix open or changes requested, or on GitHub for a PR not reviewed here.
+ * Ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; failing checks or a conflict
+ * with its base make it the agent's again. In progress: still being written, with no verdict and nothing looked at as it is: a draft,
+ * uncommitted changes, a commit in the last few minutes. Else yours: ready, or new since you looked. A branch that is no longer
+ * anyone's turn (in the integration branch already, gone on origin, or idle) sits in none, but merged lately, unless an open PR or
+ * uncommitted changes in its worktree say it's live.
  */
 export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
-  const p = c.pr;
-  const look: Next = c.kind === "pr" && !p?.entry ? "checkout" : "review";
-  if (p?.state === "merged" && (c.kind === "pr" || !p.sha || p.tip === p.sha)) {
-    if (p.entry && c.into) {
+  const prs = c.prs ?? [];
+  const merged = (p: Pr) =>
+    p.state === "merged" && (c.kind === "pr" || !p.sha || p.tip === p.sha);
+  const done = prs.filter((p) => p.state !== "closed");
+  if (done.length && done.every(merged)) {
+    const here = done.filter((p) => p.entry);
+    if (here.length && c.into) {
       return {
         section: "merged",
         why: "merged; other PRs merge into its branch, which stays",
       };
     }
-    if (p.entry) {
+    if (here.length) {
       return {
         section: "merged",
-        why: p.worktree
+        why: here.some((p) => p.worktree)
           ? "merged; its branch and worktree are still here"
           : "merged; its branch is still here",
         next: "cleanup",
       };
     }
-    return p.closed && now - Date.parse(p.closed) < LATELY
+    return done.some((p) => p.closed && now - Date.parse(p.closed) < LATELY)
       ? { section: "merged", why: "merged" }
       : undefined;
   }
   // A closed or merged PR is no longer the branch's
-  const pr = live(p) ? p : undefined;
-  if (c.kind === "pr" && !pr) {
+  const open = prs.filter(live);
+  if (c.kind === "pr" && !open.length) {
     return undefined;
   }
-  if (benched({ stale: c.stale, pr, dirty: c.dirty })) {
+  if (benched({ stale: c.stale, prs: open, dirty: c.dirty })) {
     return undefined;
   }
+  const look: Next =
+    c.kind === "pr" && !open.some((p) => p.entry) ? "checkout" : "review";
+  // Which of several a word is on: `app #12`
+  const which = (p: Pr) =>
+    `${p.repo ? `${folder(p.repo)} ` : ""}${p.number ? `#${p.number}` : p.head}`;
+  const only = open.length < 2;
   const t =
     c.rev === undefined
       ? undefined
@@ -123,59 +136,86 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   if (t?.turn === "agent") {
     return { section: "agent", why: t.why, next: look };
   }
-  if (!t && pr?.review === "changes") {
-    return { section: "agent", why: "changes requested on GitHub", next: look };
+  const asks = open.find((p) => p.review === "changes");
+  if (!t && asks) {
+    return {
+      section: "agent",
+      why: `changes requested on GitHub${only ? "" : ` in ${which(asks)}`}`,
+      next: look,
+    };
   }
   // Looked at as it is now: nothing in it was written since
   const looked = !!c.seen && c.seen.rev === c.rev;
-  if (pr?.state === "draft" && !looked) {
-    return { section: "writing", why: "a draft PR", next: look };
+  const draft = open.find((p) => p.state === "draft");
+  if (draft && !looked) {
+    return {
+      section: "writing",
+      why: only ? "a draft PR" : `${which(draft)} is a draft`,
+      next: look,
+    };
   }
   const how =
     t?.state === "changes"
       ? undefined
       : t?.state === "approved"
         ? "approved"
-        : pr?.review === "approved"
+        : open.length && open.every((p) => p.review === "approved")
           ? "approved on GitHub"
           : c.marked
             ? "every change reviewed"
             : undefined;
   if (how) {
-    if (pr?.checks?.state === "fail") {
+    const fails = open.find((p) => p.checks?.state === "fail");
+    if (fails) {
       return {
         section: "agent",
-        why: `${how}, but its checks fail`,
+        why: `${how}, but ${only ? "its" : `${which(fails)}'s`} checks fail`,
         next: look,
       };
     }
-    if (pr?.merge === "conflicts") {
+    const clash = open.find((p) => p.merge === "conflicts");
+    if (clash) {
       return {
         section: "agent",
-        why: `${how}, but it conflicts with ${pr.base}`,
+        why: `${how}, but ${only ? "it" : which(clash)} conflicts with ${clash.base}`,
         next: look,
       };
     }
-    const open = pr?.state === "open" && !!pr.number && !!pr.sha;
+    const merges = open.filter(
+      (p) => p.state === "open" && !!p.number && !!p.sha
+    );
     // GitHub merges its own head: one reviewed here only when it's the head this review read, unless GitHub approved it
-    const unseen = open && pr?.review !== "approved" && c.head !== pr?.sha;
+    const unseen = merges.find(
+      (p) => p.review !== "approved" && c.heads?.[p.repo ?? ""] !== p.sha
+    );
+    const checks = open.flatMap((p) => p.checks?.state ?? []);
     const why = [
       how,
-      pr?.checks &&
-        (pr.checks.state === "pending" ? "checks running" : "checks passing"),
+      checks.length &&
+        (checks.includes("pending") ? "checks running" : "checks passing"),
       c.kind === "worktree"
         ? "not committed yet"
-        : pr?.state === "draft"
-          ? "still a draft"
-          : !pr?.number && "no PR yet",
-      unseen && "GitHub's head isn't the one reviewed here",
+        : draft
+          ? only
+            ? "still a draft"
+            : `${which(draft)} still a draft`
+          : !open.some((p) => p.number) && "no PR yet",
+      unseen &&
+        `GitHub's head${only ? "" : ` of ${which(unseen)}`} isn't the one reviewed here`,
     ]
       .filter(Boolean)
       .join(", ");
-    if (pr?.auto) {
+    if (open.length && open.every((p) => p.auto)) {
       return { section: "merge", why: `${why}; auto-merge on` };
     }
-    return { section: "merge", why, next: open && !unseen ? "merge" : look };
+    return {
+      section: "merge",
+      why,
+      next:
+        merges.length && merges.length === open.length && !unseen
+          ? "merge"
+          : look,
+    };
   }
   const fresh = c.date !== undefined && now - Date.parse(c.date) < WRITING;
   if (
@@ -200,9 +240,9 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
       section: "yours",
       why: c.news
         ? "changed since you looked"
-        : pr!.review === "required"
+        : open.some((p) => p.review === "required")
           ? "review required"
-          : pr!.entry
+          : open.some((p) => p.entry)
             ? "no change of its own here"
             : "its branch isn't here",
       next: look,
@@ -238,11 +278,12 @@ export const laneEntry = (l: Lane, dirty: ReadonlySet<string>) =>
     ? `worktree:${l.worktree}`
     : `branch:${l.name}`;
 
-/** A row of the inbox: a branch or worktree here, with its branch's PR; or a PR with no row here, by its own id. */
+/** A row of the inbox: a branch or worktree here, or a branch origin has a PR for, with its PRs; or PRs with no row, by the first one's id. */
 export interface Row {
   id: string;
   entry?: Entry;
-  pr?: Pr;
+  /** One in each repo that has one, the open ones first; else its branch with none, as the PRs' graph has it. */
+  prs: Pr[];
   /** The worktree its branch is checked out in has uncommitted changes. */
   dirty?: boolean;
 }
@@ -263,31 +304,59 @@ export const holds = (p: Pr) =>
 export const byRank = (a: Pr, b: Pr) =>
   RANK[a.state] - RANK[b.state] || (b.number ?? 0) - (a.number ?? 0);
 
+/** A repo's folder, by its path from the workspace's top. */
+export const folder = (repo = "") => repo.slice(repo.lastIndexOf("/") + 1);
+
+/** The change a PR is reviewed as: its branch's here, else, open, origin's copy of it (ADR-121); none for a fork's or one not fetched. */
+export const reviewOf = (p: Pr) =>
+  p.entry ?? (p.origin ? `branch:${p.head}` : undefined);
+
+/** A branch's PRs, the one it reads as in each repo (byRank): the open ones first, then in their repos' order. */
+export const perRepo = (prs: readonly Pr[]): Pr[] =>
+  [...Map.groupBy(prs, (p) => p.repo).values()]
+    .map((its) => its.toSorted(byRank)[0]!)
+    .sort((a, b) => Number(live(b)) - Number(live(a)));
+
 /**
- * Every branch and worktree here, a branch with its PR (an open or draft one first, then the newest), then each PR whose branch
- * has no row: not here, or here with no change of its own left. A branch with no PR is its own row only; a commit is none.
+ * Every branch and worktree here, and each branch origin has a PR for (`away`), a branch with its PRs, one in each repo; then the PRs
+ * with no row: whose branch isn't here nor on origin, or is here with no change of its own left; those of one branch name in several
+ * repos are one row, the newest of each. A branch with no PR is its own row only; a commit is none.
  */
-export function rowsOf(entries: Entry[], prs: Pr[]): Row[] {
-  const ids = new Set(
-    entries.filter((e) => e.target.kind !== "commit").map((e) => e.id)
-  );
-  const rows: Row[] = entries.flatMap((e) => {
-    if (e.target.kind === "commit") {
-      return [];
-    }
-    const name = e.target.kind === "branch" ? e.target.name : undefined;
-    const pr = prs
-      .filter((p) => p.head === name && p.entry === e.id && holds(p))
-      .sort(byRank)[0];
+export function rowsOf(
+  entries: readonly Entry[],
+  prs: readonly Pr[],
+  away: readonly Entry[] = []
+): Row[] {
+  const changes = [
+    ...entries.filter((e) => e.target.kind !== "commit"),
+    ...away,
+  ];
+  const ids = new Set(changes.map((e) => e.id));
+  const by = Map.groupBy(prs.filter(holds), reviewOf);
+  const rows = changes.map((e): Row => {
+    const its = by.get(e.id) ?? [];
+    const open = its.filter((p) => p.number);
     const dirty = !!e.worktree && ids.has(`worktree:${e.worktree}`);
-    return [{ id: e.id, entry: e, ...(pr && { pr }), ...(dirty && { dirty }) }];
+    return {
+      id: e.id,
+      entry: e,
+      prs: perRepo(open.length ? open : its),
+      ...(dirty && { dirty }),
+    };
   });
-  for (const p of prs) {
-    if (p.number && !(p.entry && ids.has(p.entry))) {
-      rows.push({ id: p.id, pr: p });
+  const loose = new Map<string, Row[]>();
+  for (const p of prs
+    .filter((x) => x.number && !ids.has(reviewOf(x) ?? ""))
+    .toSorted((a, b) => Date.parse(b.created) - Date.parse(a.created))) {
+    const same = loose.get(p.head) ?? [];
+    const row = same.find((r) => !r.prs.some((x) => x.repo === p.repo));
+    if (row) {
+      row.prs = perRepo([...row.prs, p]);
+    } else {
+      loose.set(p.head, [...same, { id: p.id, prs: [p] }]);
     }
   }
-  return rows;
+  return [...rows, ...[...loose.values()].flat()];
 }
 
 /** The sections with rows, in their order, each newest first: a row with no date, a worktree being written, first. */

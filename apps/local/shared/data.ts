@@ -1,7 +1,13 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 
-import { catalog, idOf, integration, worktrees as listed } from "@treefy/core";
+import {
+  catalog,
+  idOf,
+  integration,
+  submodules,
+  worktrees as listed,
+} from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 // The core's list of a repo's worktrees, which its index doesn't export
@@ -180,7 +186,7 @@ async function whereOf(
   };
 }
 
-/** How many of the branches only origin has the change switcher lists, the newest first (ADR-121). */
+/** How many of the branches only origin has the change switcher lists of each repo, the newest first (ADR-121). */
 const REMOTE = 30;
 
 /**
@@ -259,6 +265,37 @@ async function originOnly(
 }
 
 /**
+ * The branches only origin has, in the repo and in each inside it (`prefixes`, each path with its slash, "" its own), newest first,
+ * listed apart, so nothing but the change switcher counts them (ADR-121): one here in any of the repos is that one's change, and one
+ * of the same name in several is one, with the repos it's in when there are others inside (ADR-142).
+ */
+async function remoteOf(
+  io: Io,
+  root: string,
+  prefixes: string[],
+  pulse: (dir: string) => ReturnType<typeof pulseOf>
+): Promise<Entry[]> {
+  const pulses = await Promise.all(prefixes.map((p) => pulse(join(root, p))));
+  const lists = await Promise.all(
+    prefixes.map(async (p, i) =>
+      (await originOnly(io, join(root, p), pulses[i]!)).map((entry) => ({
+        entry,
+        repo: p.slice(0, -1),
+      }))
+    )
+  );
+  const at = (e: Entry) => Date.parse(e.date ?? "") || 0;
+  const all = lists
+    .flat()
+    .filter(({ entry }) => !pulses.some((x) => x.branches.has(entry.label)))
+    .sort((a, b) => at(b.entry) - at(a.entry));
+  return [...Map.groupBy(all, (x) => x.entry.id).values()].map((its) => ({
+    ...its[0]!.entry,
+    ...(prefixes.length > 1 && { repos: its.map((x) => x.repo) }),
+  }));
+}
+
+/**
  * Why a branch is no longer anyone's turn, if it isn't: it tracked an origin branch that is gone; its newest commit is more than
  * IDLE older than the repo's, so a repo no one touched while you were away still waits on you, and a snapshot reads the same
  * whenever it is opened; or merging it into the integration branch would change nothing (merged, squashed or rebased in), the
@@ -308,24 +345,26 @@ export async function project(
   recent = 20
 ): Promise<Project> {
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
-  const [branch, rev, status, cat, log, origin, refs] = await Promise.all([
-    run("symbolic-ref", "-q", "--short", "HEAD").then(
-      (s) => s.trim() || undefined
-    ),
-    run("rev-parse", "-q", "--verify", "HEAD").then((s) => s.trim()),
-    // Read without writing the index, which would take git's lock from an agent's add or commit there
-    run(
-      "--no-optional-locks",
-      "status",
-      "--porcelain",
-      "--untracked-files=normal"
-    ),
-    catalog(io, root),
-    // Neither has a HEAD in a repo with no commit yet
-    run("log", `-n${recent}`, FORMAT, "HEAD").catch(() => ""),
-    run("remote", "get-url", "origin").catch(() => ""),
-    integration(io, root),
-  ]);
+  const [branch, rev, status, cat, log, origin, refs, inner] =
+    await Promise.all([
+      run("symbolic-ref", "-q", "--short", "HEAD").then(
+        (s) => s.trim() || undefined
+      ),
+      run("rev-parse", "-q", "--verify", "HEAD").then((s) => s.trim()),
+      // Read without writing the index, which would take git's lock from an agent's add or commit there
+      run(
+        "--no-optional-locks",
+        "status",
+        "--porcelain",
+        "--untracked-files=normal"
+      ),
+      catalog(io, root),
+      // Neither has a HEAD in a repo with no commit yet
+      run("log", `-n${recent}`, FORMAT, "HEAD").catch(() => ""),
+      run("remote", "get-url", "origin").catch(() => ""),
+      integration(io, root),
+      submodules(io, root).catch(() => []),
+    ]);
   // Each repo's branches checked out in a worktree, and that worktree's folder: where its files are edited
   const trees = new Map<string, Promise<Map<string, string>>>();
   const checkedOut = (dir: string) => {
@@ -412,8 +451,12 @@ export async function project(
         (await whereOf(io, where, v.target.name, await pulse(where)))),
     });
   }
-  // The branches only origin has, in the repo's own folder: listed apart, so nothing but the change switcher counts them (ADR-121)
-  const remote = await originOnly(io, root, await pulse(root));
+  const remote = await remoteOf(
+    io,
+    root,
+    ["", ...inner.map(([, p]) => p)],
+    pulse
+  );
   const here = idOf({ kind: "worktree", path: root });
   if (status.trim() && !entries.some((e) => e.id === here)) {
     entries.push({

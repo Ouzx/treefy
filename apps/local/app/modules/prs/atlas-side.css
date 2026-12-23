@@ -161,6 +161,51 @@
 .pitem .pdot {
   margin-top: 4px;
 }
+/* A repo's name over its PRs, held at the top as they scroll: a press puts it on the map */
+.pgroup {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg-2);
+  text-align: left;
+  font-size: var(--text-md);
+  transition: color var(--duration-quick) var(--ease-smooth-out);
+}
+.pgroup b {
+  font-weight: 600;
+}
+.pgroup:hover {
+  color: var(--fg);
+}
+.pgroup.on b {
+  color: var(--accent);
+}
+/* Which repo is on the map */
+.atlas-repo {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+  max-width: calc(100% - 32px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  backdrop-filter: var(--blur);
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  animation: rise var(--duration-fast) var(--ease-smooth-out);
+}
 /* A branch with no PR yet, quieter than the PRs beside it */
 .pitem:has(.pdot.local) .nm {
   color: var(--fg-2);

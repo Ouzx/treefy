@@ -16,6 +16,7 @@ import {
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
 import { covered, useLayer } from "../../shared/Modal";
+import { idWords } from "../../shared/pr-id";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { ago, copy, store as keep, plural } from "../../shared/util";
@@ -62,11 +63,7 @@ export function anchorWords(a?: Anchor) {
   }
   const parts: string[] = [];
   if (a.pr) {
-    parts.push(
-      a.pr.startsWith("pr:")
-        ? `PR #${a.pr.slice(3)}`
-        : `branch ${a.pr.slice(7)}`
-    );
+    parts.push(`${a.pr.startsWith("pr:") ? "PR " : ""}${idWords(a.pr)}`);
   }
   if (a.doc) {
     parts.push(a.node ? `${a.doc} › ${a.node}` : a.doc);

@@ -1,4 +1,4 @@
-import { worktrees } from "@treefy/core";
+import { submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import type { About } from "../../app/types";
@@ -51,9 +51,23 @@ export async function prCounts(run: Gh, root: string): Promise<About["prs"]> {
   }
 }
 
+/** The PRs of several repos counted as one: those gh could read; none when it could read none. */
+export const sumPrs = (counts: About["prs"][]): About["prs"] =>
+  counts.reduce(
+    (a, b) =>
+      a && b
+        ? {
+            open: a.open + b.open,
+            merged: a.merged + b.merged,
+            closed: a.closed + b.closed,
+          }
+        : (a ?? b),
+    undefined
+  );
+
 /**
- * What Overview tells of the repo at `root` beyond its tree docs: its base's commits, its branches, its worktrees but its own folder,
- * its PRs as `prs` counted them; the repos `linked` to it, each with the branch it has out and its name when `served`; the repo it's
+ * What Overview tells of the repo at `root` beyond its tree docs: its base's commits, its branches and its worktrees but its own
+ * folder, with those of the repos inside it (ADR-142), its PRs as `prs` counted them; the repos `linked` to it, each with the branch it has out and its name when `served`; the repo it's
  * a submodule of and its upstream remote; and the five who made the most commits on the base in the 90 days to its newest.
  */
 export async function aboutOf(
@@ -106,28 +120,43 @@ export async function aboutOf(
     }
     return { commits, shortlog };
   };
-  const [{ commits, shortlog }, trees, sup, upstream, related, counted] =
-    await Promise.all([
-      tally(),
-      worktrees(io, root).catch(() => []),
-      superOf(io, root),
-      line(run("remote", "get-url", "upstream")),
-      Promise.all(
-        Object.entries(linked).map(async ([name, path]) => {
-          const branch = await line(
-            io.git(["-C", path, "symbolic-ref", "-q", "--short", "HEAD"])
-          );
-          const project = served(path);
-          return {
-            name,
-            path,
-            ...(branch && { branch }),
-            ...(project && { project }),
-          };
-        })
-      ),
-      prs,
-    ]);
+  const inner = (await submodules(io, root).catch(() => [])).map(([d]) => d);
+  const [
+    { commits, shortlog },
+    trees,
+    others,
+    sup,
+    upstream,
+    related,
+    counted,
+  ] = await Promise.all([
+    tally(),
+    Promise.all([root, ...inner].map((d) => worktrees(io, d).catch(() => []))),
+    Promise.all(
+      inner.map((d) =>
+        io
+          .git(["-C", d, "for-each-ref", "--format=%(refname)", "refs/heads"])
+          .catch(() => "")
+      )
+    ),
+    superOf(io, root),
+    line(run("remote", "get-url", "upstream")),
+    Promise.all(
+      Object.entries(linked).map(async ([name, path]) => {
+        const branch = await line(
+          io.git(["-C", path, "symbolic-ref", "-q", "--short", "HEAD"])
+        );
+        const project = served(path);
+        return {
+          name,
+          path,
+          ...(branch && { branch }),
+          ...(project && { project }),
+        };
+      })
+    ),
+    prs,
+  ]);
   const project = sup && served(sup);
   // A password or token an https URL carries stays out; an ssh URL's user is no secret
   const url = upstream.replace(/^(https?:\/\/)[^@/]+@/i, "$1");
@@ -138,8 +167,12 @@ export async function aboutOf(
   return {
     base,
     commits: Number(commits) || 0,
-    branches: heads.length,
-    worktrees: Math.max(0, trees.length - 1),
+    branches: [
+      heads,
+      ...others.map((o) => o.split("\n").filter(Boolean)),
+    ].flat().length,
+    worktrees: trees.reduce((n, t) => n + Math.max(0, t.length - 1), 0),
+    ...(inner.length && { repos: inner.length + 1 }),
     ...(counted && { prs: counted }),
     related,
     ...((sup || url) && { parent }),

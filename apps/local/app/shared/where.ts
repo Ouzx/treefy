@@ -5,6 +5,7 @@ import { project, readFile, reviews, route, src, toast } from "../store";
 import type { Side } from "../types";
 import { body } from "./derive";
 import { githubUrl, vscodeUrl } from "./editor";
+import { allPrs } from "./prs";
 import { model, places } from "./tree";
 
 /** The line the pointer is on in Files' viewer, else the line it shows first: where `.` opens the editor. */
@@ -107,8 +108,11 @@ export async function openOnGitHub() {
     return toast("This repo's origin isn't on GitHub");
   }
   const r = route.value;
-  if (r.view === "prs" && r.pr?.startsWith("pr:")) {
-    return visit(`${p.github}/pull/${r.pr.slice(3)}`);
+  // A PR of a repo inside is on that repo's page
+  const pr =
+    r.view === "prs" ? allPrs.value.find((x) => x.id === r.pr) : undefined;
+  if (pr?.url) {
+    return visit(pr.url);
   }
   const at = await placeHere();
   const entry = r.entry ?? "";

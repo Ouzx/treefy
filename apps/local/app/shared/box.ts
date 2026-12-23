@@ -109,7 +109,10 @@ export function historyOf(q: string): {
   return out;
 }
 
-/** An item as its words find it: its label, the hint its row shows beside it, and what else it's found by, by what that is. */
+/**
+ * An item as its words find it: its label, the hint its row shows beside it, and what else it's found by, by what that is; of many of
+ * one kind, as a PR's files, one a line.
+ */
 export interface Found {
   label: string;
   hint?: string;
@@ -122,8 +125,8 @@ const holds = (text: string | undefined, word: string) =>
 
 /**
  * Whether every word of a query is in an item, in any order and in part: in its label, else in what else it's found by. How well, a
- * label's words before the rest; and its row's hint, which says what found it when neither the label nor the hint shows that:
- * `author sam-lee`.
+ * label's words before the rest, a file of it last; and its row's hint, which says what found it when neither the label nor the hint
+ * shows that: `author sam-lee`, `file src/bells.ts`.
  */
 export function wordsIn(q: string, { label, hint, also = [] }: Found) {
   let score = 0;
@@ -138,9 +141,10 @@ export function wordsIn(q: string, { label, hint, also = [] }: Found) {
     if (!by.length) {
       return undefined;
     }
-    score += 500;
-    if (!by.some(([, text]) => holds(hint, text.toLowerCase()))) {
-      why.add(by[0]!.join(" "));
+    const [what, text] = by[0]!;
+    score += what === "file" ? 100 : 500;
+    if (!by.some(([, t]) => holds(hint, t.toLowerCase()))) {
+      why.add(`${what} ${text.split("\n").find((line) => holds(line, w))}`);
     }
   }
   return {

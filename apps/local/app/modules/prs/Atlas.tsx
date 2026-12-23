@@ -11,9 +11,17 @@ import { Badge, EntryIcon } from "../../shared/bits";
 import { hubbed, plan, SHAPES } from "../../shared/graph";
 import type { Shape } from "../../shared/graph";
 import { Fit, Minus, Plus, Search, X } from "../../shared/icons";
+import { reviewOf } from "../../shared/inbox";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
 import { outline } from "../../shared/outline";
-import { openIn } from "../../shared/prs";
+import {
+  allPrs,
+  filesOf,
+  graphs,
+  isWorkspace,
+  openIn,
+  repoName,
+} from "../../shared/prs";
 import { reveal } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
@@ -33,14 +41,22 @@ import {
   toast,
 } from "../../store";
 import type { Route } from "../../store";
-import type { Pr, PrGraph, PrLink } from "../../types";
+import type { Pr, PrLink } from "../../types";
 import { DocPanel } from "../docs/Docs";
 import { ArrowDef, calm, GraphDraw, measure, remeasure } from "../graph/Graph";
 import { docsGraph, prsGraph } from "../graph/graphs";
 import { AtlasEmpty } from "./AtlasEmpty";
 import { DocTip } from "./DocTip";
 import { GraphLegend } from "./GraphLegend";
-import { isNews, PrSide, shownStates, STATES, sync } from "./Prs";
+import {
+  isNews,
+  openFirst,
+  PrSide,
+  readPrs,
+  shownStates,
+  STATES,
+  sync,
+} from "./Prs";
 import { ShapePicker } from "./ShapePicker";
 import { layout, lighting } from "./stars";
 
@@ -77,17 +93,21 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     setShapes((x) => ({ ...x, [which]: to })),
     kept.set(`treefy:shape:${which}`, to)
   );
-  // The PRs, read once the PR atlas opens, and again when asked
-  const [prs, setPrs] = useState<PrGraph>();
+  // The PRs, read once the PR atlas opens, and again when asked. The map is one repo's (ADR-142): the picked PR's, else the one its
+  // name in the side was pressed for, else the first the side lists
+  const all = graphs.value;
+  const own = allPrs.value.find((x) => x.id === r.pr);
+  const [repo, setRepo] = useState<string>();
+  const onMap = own ? (own.repo ?? "") : repo;
+  useEffect(() => setRepo(onMap), [onMap]);
+  const prs = all.find((g) => (g.repo ?? "") === onMap) ?? openFirst(all)[0];
+  const mapped = prs?.repo ?? "";
   const [links, setLinks] = useState<PrLink[]>([]);
   const [states, setStates] = useState(shownStates);
   const [connecting, setConnecting] = useState<string>();
   const loadPrs = (again = false) =>
-    void Promise.all([
-      src.value.prs(name.value, again, setPrs),
-      src.value.links(name.value),
-    ]).then(
-      ([g, l]) => (setPrs(g), setLinks(l)),
+    void Promise.all([readPrs(again), src.value.links(name.value)]).then(
+      ([, l]) => setLinks(l),
       (e: unknown) =>
         toast(
           `The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`
@@ -115,7 +135,9 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   }, [cat]);
   const flowsOf = (pr: Pr) => [
     ...new Map(
-      pr.files.flatMap((f) => flowsByFile.get(f) ?? []).map((x) => [x.path, x])
+      filesOf(pr)
+        .flatMap((f) => flowsByFile.get(f) ?? [])
+        .map((x) => [x.path, x])
     ).values(),
   ];
   const lead = useMemo(
@@ -131,7 +153,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           prs: (prs?.prs ?? []).filter((x) => states.has(x.state)),
         },
         links,
-        (f) => flowsByFile.get(f)?.[0]?.title
+        (f) => flowsByFile.get(mapped ? `${mapped}/${f}` : f)?.[0]?.title
       );
     }
     const g = docsGraph(
@@ -148,7 +170,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       }
     }
     return g;
-  }, [which, prs, links, states, flowsByFile, rows, lit, lead, geo]);
+  }, [which, prs, mapped, links, states, flowsByFile, rows, lit, lead, geo]);
   // In radial, force and islands, each branch the PRs merge into is a hub they gather around
   const shown = useMemo(
     () => hubbed(shape, graph.nodes, graph.edges),
@@ -157,7 +179,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   // Where you dropped nodes, each atlas and shape its own: the next plan keeps them, Unpin lets them go
   const pinsBy = useMemo(
     () => new Map<Shape, Map<string, { x: number; y: number }>>(),
-    [which]
+    [which, mapped]
   );
   const pinsOf = (s: Shape) =>
     pinsBy.get(s) ?? pinsBy.set(s, new Map()).get(s)!;
@@ -203,6 +225,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     if (id.startsWith("hub:")) {
       return void (setFocus(id), r.pr && patch({ pr: undefined }));
     }
+    return pickPr(id);
+  };
+  /** Picks a PR; while a link is drawn, that's its other end, one of another repo too. */
+  const pickPr = (id: string) => {
     if (connecting && connecting !== id) {
       return void src.value
         .saveLink(name.value, { from: connecting, to: id })
@@ -229,8 +255,9 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       return openDoc(id);
     }
     const x = prs?.prs.find((y) => y.id === id);
-    if (x?.entry) {
-      go({ view: "review", entry: x.entry });
+    const at = x && reviewOf(x);
+    if (at) {
+      go({ view: "review", entry: at });
     } else if (x?.url) {
       window.open(x.url, "_blank", "noopener");
     }
@@ -343,7 +370,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   // Each atlas its own places, written by the drawing as its nodes move
   const live = useMemo(
     () => new Map<string, { x: number; y: number }>(),
-    [which]
+    [which, mapped]
   );
   const center = (id: string, closer = false) => {
     const [at, { w, h }, v] = [
@@ -545,7 +572,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     : rows;
   const changed = [...lit.changed];
   // Nothing to draw: no tree docs, or no PRs and no branches of their own; or every PR in a state the side hides
-  const none = which === "docs" ? !cat.flows.length : prs?.prs.length === 0;
+  const none =
+    which === "docs"
+      ? !cat.flows.length
+      : all.length > 0 && !allPrs.value.length;
   const hidden = which === "prs" && !!prs?.prs.length && empty;
   // A PR that changed since you looked: its name bold, until you pick it
   const prById = useMemo(
@@ -555,7 +585,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   const news =
     prs && which === "prs"
       ? (id: string) =>
-          id !== r.pr && !!prById.get(id) && isNews(prs, prById.get(id)!)
+          id !== r.pr && !!prById.get(id) && isNews(prById.get(id)!)
       : undefined;
   // A press or a key in the side is yours: the pick it makes glides there
   const side = {
@@ -646,7 +676,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             transform={`translate(${cam.current.x} ${cam.current.y}) scale(${cam.current.k})`}
           >
             <GraphDraw
-              key={which}
+              key={`${which}:${mapped}`}
               shape={shape}
               plan={gp}
               nodes={shown.nodes}
@@ -683,8 +713,8 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             <div class="atlas-empty-card">
               <h3>None in the states shown</h3>
               <p class="muted">
-                Every PR here is in a state the side hides. Turn one on there,
-                or show them all.
+                Every PR {isWorkspace() ? `of ${repoName(mapped)}` : "here"} is
+                in a state the side hides. Turn one on there, or show them all.
               </p>
               <button
                 type="button"
@@ -698,6 +728,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
               </button>
             </div>
           </div>
+        )}
+        {which === "prs" && !none && isWorkspace() && (
+          <span key={mapped} class="atlas-repo" title="The repo on the map">
+            {repoName(mapped)}
+          </span>
         )}
         <div class={`atlas-tools ${empty ? "away" : ""}`}>
           <button
@@ -820,7 +855,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       ) : which === "prs" ? (
         <aside class="atlas-side" {...side}>
           <PrSide
-            g={prs}
+            map={mapped}
+            setMap={(to) => (
+              setRepo(to),
+              onMap !== to && r.pr && patch({ pr: undefined })
+            )}
             links={links}
             sel={r.pr}
             states={states}
@@ -828,6 +867,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             flowsOf={flowsOf}
             connecting={connecting}
             setConnecting={setConnecting}
+            pick={pickPr}
             reload={loadPrs}
           />
         </aside>

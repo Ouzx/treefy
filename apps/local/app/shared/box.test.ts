@@ -267,6 +267,20 @@ describe("wordsIn: what a query finds an item by", () => {
     expect(wordsIn("wt/order app", pr)?.hint).toBe(pr.hint);
   });
 
+  test("found by one of its files, it says which, after what's found by any other word of theirs", () => {
+    const kettle = {
+      label: "#3 A quieter kettle",
+      also: [["file", "src/steam.ts\nsrc/lid.ts"]],
+    } as const;
+    expect(wordsIn("lid", kettle)?.hint).toBe("file src/lid.ts");
+    expect(wordsIn("lid", kettle)!.score).toBeLessThan(
+      wordsIn("sam", pr)!.score
+    );
+    expect(wordsIn("steam lid", kettle)?.hint).toBe(
+      "file src/steam.ts · file src/lid.ts"
+    );
+  });
+
   test("its label counts before anything else, a word's start before its middle", () => {
     const score = (label: string, q: string) =>
       wordsIn(q, { label, also: [["branch", "wt/send"]] })!.score;

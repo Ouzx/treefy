@@ -32,6 +32,7 @@ import {
   inside,
   leadEntry,
   prsHere,
+  remotes,
   viewOn,
 } from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
@@ -449,7 +450,7 @@ export function Shell() {
                 <span class="slash">/</span>
                 <EntryMenu
                   entries={p.entries}
-                  remote={p.remote}
+                  remote={remotes.value}
                   current={entry}
                   // Another change: nothing picked in the old one carries over
                   onPick={(e) =>

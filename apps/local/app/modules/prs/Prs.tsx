@@ -1,4 +1,5 @@
 import { effect, signal, untracked } from "@preact/signals";
+import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Badge } from "../../shared/bits";
@@ -14,8 +15,21 @@ import {
   Search,
   X,
 } from "../../shared/icons";
+import { reviewOf } from "../../shared/inbox";
 import { units } from "../../shared/marks";
-import { graph, headOf, inside } from "../../shared/prs";
+import { idWords } from "../../shared/pr-id";
+import {
+  allPrs,
+  graph,
+  graphOf,
+  graphs,
+  headsOf,
+  inside,
+  isWorkspace,
+  refOf,
+  repoName,
+  routeTo,
+} from "../../shared/prs";
 import { readTasks } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
@@ -40,6 +54,7 @@ import {
   askMerge,
   askRestack,
   Broom,
+  leftOver,
   Restack,
   WAY,
 } from "./actions";
@@ -123,36 +138,47 @@ export function CheckDot({ c }: { c?: Checks }) {
 const stamp = (p: Pr) =>
   [p.tip, p.sha, p.updated, p.checks?.state, p.review, p.merge].join("|");
 
-/** Each PR's stamp when you last looked at it, kept in this browser per project; a first visit takes every PR as seen. */
-let looked: { at: string; seen: Record<string, string> } | undefined;
-function seenOf(g: PrGraph) {
-  const key = `treefy:looked:${name.value}`;
-  if (looked?.at !== key) {
+/** Each PR's stamp when you last looked at it, kept in this browser per repo of a project; a first visit takes every PR as seen. */
+const looked = new Map<string, Record<string, string>>();
+function seenOf(p: Pr) {
+  const key = `treefy:looked:${name.value}${p.repo ? `:${p.repo}` : ""}`;
+  let seen = looked.get(key);
+  if (!seen) {
     const saved = kept.get<Record<string, string> | null>(key, null);
-    looked = {
-      at: key,
-      seen: saved ?? Object.fromEntries(g.prs.map((p) => [p.id, stamp(p)])),
-    };
+    seen =
+      saved ??
+      Object.fromEntries((graphOf(p)?.prs ?? []).map((x) => [x.id, stamp(x)]));
+    looked.set(key, seen);
     if (!saved) {
-      kept.set(key, looked.seen);
+      kept.set(key, seen);
     }
   }
-  return looked;
+  return { key, seen };
 }
 /** Whether a PR changed since you last looked at it; and looking at it, which keeps it seen. */
-export const isNews = (g: PrGraph, p: Pr) => seenOf(g).seen[p.id] !== stamp(p);
-export function look(g: PrGraph, p: Pr) {
-  const l = seenOf(g);
-  l.seen = { ...l.seen, [p.id]: stamp(p) };
-  kept.set(l.at, l.seen);
+export const isNews = (p: Pr) => seenOf(p).seen[p.id] !== stamp(p);
+function look(p: Pr) {
+  const { key, seen } = seenOf(p);
+  const now = { ...seen, [p.id]: stamp(p) };
+  looked.set(key, now);
+  kept.set(key, now);
 }
 
+/** The project's repos as the PRs page lists them, the ones with a PR open first, and shows the first of them on its map. */
+export const openFirst = (all: readonly PrGraph[]) => {
+  const open = (g: PrGraph) =>
+    g.prs.some((p) => p.state === "open" || p.state === "draft");
+  return all.toSorted((a, b) => Number(open(b)) - Number(open(a)));
+};
+
 /**
- * The PR atlas's side: where its PRs come from, which states show, the list to find one in, and the one picked: its stack, what it
- * names and what names it, the links you drew, the flows it touches, and what to do with it.
+ * The PR atlas's side: where its PRs come from, which states show, the list to find one in, in a workspace under each repo's name,
+ * which puts that repo on the map (`map`, ADR-142), and the one picked: its stack, what it names and what names it, the links you
+ * drew, the flows it touches, and what to do with it.
  */
 export function PrSide({
-  g,
+  map,
+  setMap,
   links,
   sel,
   states,
@@ -160,9 +186,11 @@ export function PrSide({
   flowsOf,
   connecting,
   setConnecting,
+  pick,
   reload,
 }: {
-  g?: PrGraph;
+  map?: string;
+  setMap: (repo: string) => void;
   links: PrLink[];
   sel?: string;
   states: ReadonlySet<Pr["state"]>;
@@ -170,54 +198,53 @@ export function PrSide({
   flowsOf: (pr: Pr) => { path: string; title: string }[];
   connecting?: string;
   setConnecting: (id?: string) => void;
+  pick: (id: string) => void;
   reload: (again?: boolean) => void;
 }) {
   const [q, setQ] = useState("");
   const [, seen] = useState(0);
-  const pr = sel ? g?.prs.find((p) => p.id === sel) : undefined;
+  const all = allPrs.value;
+  const pr = sel ? all.find((p) => p.id === sel) : undefined;
+  // The graph it's in: what it's stacked on, conflicts with and merges by
+  const g = pr && graphOf(pr);
   // Picking a PR is looking at it: what was new about it no longer is
   useEffect(() => {
-    if (g && pr && isNews(g, pr)) {
-      (look(g, pr), seen((n) => n + 1));
+    if (pr && isNews(pr)) {
+      (look(pr), seen((n) => n + 1));
     }
-  }, [g, pr]);
-  // The watch for your turn read something newer than the atlas holds: the atlas reads again
-  const watched = graph.value?.at === name.value ? graph.value.g : undefined;
-  useEffect(() => {
-    if (watched && g && JSON.stringify(watched) !== JSON.stringify(g)) {
-      reload();
-    }
-  }, [watched]);
+  }, [pr]);
   // Reviewed: approved on GitHub, or every change of its branch marked here, which needs its review read
-  useEffect(() => (pr?.entry ? showReview(pr.entry) : undefined), [pr?.entry]);
+  const entry = pr && reviewOf(pr);
+  useEffect(() => (entry ? showReview(entry) : undefined), [entry]);
   // F adds the PR picked to the review session
   useEffect(() => {
     here.note = pr && (() => writeNote({ pr: pr.id }));
     return () => void (here.note = undefined);
   }, [pr?.id]);
-  const review = pr?.entry ? reviews.value.get(pr.entry) : undefined;
+  const review = entry ? reviews.value.get(entry) : undefined;
   const marked = useMemo(() => {
-    if (!review || !pr?.entry) {
+    if (!review || !entry) {
       return false;
     }
     const all = units(
       review,
       review.docs.map((d) => docView(review, d))
     ).all;
-    const mine = marksIn(pr.entry);
+    const mine = marksIn(entry);
     return all.length > 0 && all.every((k) => mine.has(k));
     // And again as your review changes, here or in another app
-  }, [review, pr?.entry, yourReview.value]);
+  }, [review, entry, yourReview.value]);
   // The marks are for the head the review read: GitHub merges its own, so they count only when it's that one
   const reviewed =
     pr?.review === "approved" ||
-    (marked && !!pr?.sha && headOf(review) === pr.sha);
-  if (!g) {
+    (marked && !!pr?.sha && headsOf(review)[pr.repo ?? ""] === pr.sha);
+  if (!graphs.value.length) {
     return <div class="prside muted">Reading the PRs…</div>;
   }
-  const byId = new Map(g.prs.map((p) => [p.id, p]));
+  const many = isWorkspace();
+  const byId = new Map(all.map((p) => [p.id, p]));
   const merged = new Set(
-    g.prs.filter((p) => p.state === "merged" && p.entry).map((p) => p.head)
+    all.filter(leftOver).map((p) => `${p.repo ?? ""}\n${p.head}`)
   ).size;
   // After a restack or a clean up: the PRs read again, the project too, and the reviews of the branches that moved
   const after = (moved: string[]) => {
@@ -240,23 +267,33 @@ export function PrSide({
     kept.set("treefy:pr-states", [...n]);
     setStates(n);
   };
-  const list = g.prs
-    .filter(
-      (p) =>
-        states.has(p.state) &&
-        (!q.trim() ||
-          fuzzy(q, `${p.number ?? ""} ${p.title} ${p.head} ${p.author ?? ""}`))
-    )
-    .sort(
-      (a, b) =>
-        STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
-        Date.parse(b.created) - Date.parse(a.created)
-    );
+  const lists = openFirst(graphs.value).map((x) => ({
+    repo: x.repo ?? "",
+    prs: x.prs
+      .filter(
+        (p) =>
+          states.has(p.state) &&
+          (!q.trim() ||
+            fuzzy(
+              q,
+              `${many ? repoName(p.repo) : ""} ${p.number ?? ""} ${p.title} ${p.head} ${p.author ?? ""}`
+            ))
+      )
+      .sort(
+        (a, b) =>
+          STATES.indexOf(a.state) - STATES.indexOf(b.state) ||
+          Date.parse(b.created) - Date.parse(a.created)
+      ),
+  }));
+  // Another by its words, with its repo's name where that's another too
   const word = (id: string) => {
     const p = byId.get(id);
-    return p ? (p.number ? `#${p.number} ${p.title}` : p.head) : id;
+    return p
+      ? p.number
+        ? `${p.repo === pr?.repo ? `#${p.number}` : refOf(p, true)} ${p.title}`
+        : p.head
+      : idWords(id);
   };
-  const pick = (id: string) => patch({ pr: id });
   const unlink = (l: PrLink) =>
     src.value
       .deleteLink(name.value, l.from, l.to)
@@ -270,10 +307,18 @@ export function PrSide({
             PR atlas
           </div>
           <div class="muted" style={{ fontSize: "var(--text-md)" }}>
-            {plural(g.prs.filter((p) => p.number).length, "PR")} from{" "}
-            {g.source === "github" ? "GitHub" : "no GitHub here"},{" "}
-            {branches(g.prs.filter((p) => !p.number).length)} with none, into{" "}
-            <span class="mono">{g.base}</span>
+            {plural(all.filter((p) => p.number).length, "PR")} from{" "}
+            {graphs.value.some((x) => x.source === "github")
+              ? "GitHub"
+              : "no GitHub here"}
+            , {branches(all.filter((p) => !p.number).length)} with none,{" "}
+            {many ? (
+              `in ${graphs.value.length} repos`
+            ) : (
+              <>
+                into <span class="mono">{graphs.value[0]!.base}</span>
+              </>
+            )}
           </div>
         </div>
         <div class="pstates" role="group" aria-label="The states to show">
@@ -287,7 +332,7 @@ export function PrSide({
             >
               <span class="pdot" /> {s === "local" ? "no PR yet" : s}{" "}
               <span class="faint num">
-                {g.prs.filter((p) => p.state === s).length}
+                {all.filter((p) => p.state === s).length}
               </span>
             </button>
           ))}
@@ -352,12 +397,12 @@ export function PrSide({
           </button>
         </div>
       )}
-      {pr && (
+      {pr && g && (
         <div class="pcard" data-at={JSON.stringify({ pr: pr.id })}>
           <div class="pct">
             <span class={`pdot ${pr.state}`} />
             <b>
-              {pr.number ? `#${pr.number} ` : ""}
+              {pr.number ? `${refOf(pr, many)} ` : ""}
               {pr.title}
             </b>
             <button
@@ -585,11 +630,11 @@ export function PrSide({
             </div>
           )}
           <div class="pact">
-            {pr.entry && (
+            {entry && (
               <button
                 type="button"
                 class="btn small"
-                onClick={() => go({ view: "review", entry: pr.entry })}
+                onClick={() => go(routeTo(pr))}
                 {...tip("Open its review", "open")}
               >
                 <Code size={14} /> Review it
@@ -628,7 +673,7 @@ export function PrSide({
               <button
                 type="button"
                 class="btn small ghost pclean"
-                onClick={() => void askCleanup([pr.head], after)}
+                onClick={() => void askCleanup([pr], after)}
                 {...tip(
                   "Delete its branch here, and its worktree, after a look at exactly what goes",
                   "cleanup"
@@ -692,58 +737,82 @@ export function PrSide({
         </div>
       )}
       <div class="scroll plist">
-        {list.map((p) => (
-          <button
-            type="button"
-            key={p.id}
-            data-at={JSON.stringify({ pr: p.id })}
-            class={`pitem ${p.id === sel ? "on" : ""} ${isNews(g, p) ? "news" : ""}`}
-            onClick={() => pick(p.id)}
-            title={isNews(g, p) ? "New since you looked" : undefined}
-          >
-            <span class={`pdot ${p.state}`} />
-            <span class="pbody">
-              {/* A branch with no PR yet by its name, said so; a PR by its number and title, its branch beneath */}
-              <span class="nm">
-                {p.number ? `#${p.number} ` : ""}
-                {p.state === "local" ? p.head : p.title}
-              </span>
-              <span class="pth">
-                {p.parent ? <Branch size={11} /> : null}{" "}
-                {p.state === "local" ? `no PR yet · ${p.title}` : p.head}
-                {p.author ? ` · ${p.author}` : ""}
-                {p.conflicts ? (
-                  <span
-                    class="ptag conflicts"
-                    title={p.conflicts
-                      .map((c) => `${c.with}: ${c.files.join(", ")}`)
-                      .join("\n")}
-                  >
-                    {p.conflicts.length > 1
-                      ? `${p.conflicts.length} conflicts`
-                      : `conflicts with ${p.conflicts[0]!.with}`}
+        {lists.map(({ repo, prs }) =>
+          prs.length ? (
+            <Fragment key={repo}>
+              {many && (
+                <button
+                  type="button"
+                  class={`pgroup ${repo === map ? "on" : ""}`}
+                  aria-pressed={repo === map}
+                  onClick={() => setMap(repo)}
+                  title={
+                    repo === map
+                      ? "On the map"
+                      : `Show ${repoName(repo)} on the map`
+                  }
+                >
+                  <b>{repoName(repo)}</b>
+                  <span class="faint num">{prs.length}</span>
+                </button>
+              )}
+              {prs.map((p) => (
+                <button
+                  type="button"
+                  key={p.id}
+                  data-at={JSON.stringify({ pr: p.id })}
+                  class={`pitem ${p.id === sel ? "on" : ""} ${isNews(p) ? "news" : ""}`}
+                  onClick={() => pick(p.id)}
+                  title={isNews(p) ? "New since you looked" : undefined}
+                >
+                  <span class={`pdot ${p.state}`} />
+                  <span class="pbody">
+                    {/* A branch with no PR yet by its name, said so; a PR by its number and title, its branch beneath */}
+                    <span class="nm">
+                      {p.number ? `#${p.number} ` : ""}
+                      {p.state === "local" ? p.head : p.title}
+                    </span>
+                    <span class="pth">
+                      {p.parent ? <Branch size={11} /> : null}{" "}
+                      {p.state === "local" ? `no PR yet · ${p.title}` : p.head}
+                      {p.author ? ` · ${p.author}` : ""}
+                      {p.conflicts ? (
+                        <span
+                          class="ptag conflicts"
+                          title={p.conflicts
+                            .map((c) => `${c.with}: ${c.files.join(", ")}`)
+                            .join("\n")}
+                        >
+                          {p.conflicts.length > 1
+                            ? `${p.conflicts.length} conflicts`
+                            : `conflicts with ${p.conflicts[0]!.with}`}
+                        </span>
+                      ) : (
+                        p.merge === "conflicts" && (
+                          <span class="ptag conflicts">conflicts</span>
+                        )
+                      )}
+                      {p.merge === "behind" && (
+                        <span class="ptag behind">behind</span>
+                      )}
+                      {p.restack && <span class="ptag behind">restack</span>}
+                    </span>
                   </span>
-                ) : (
-                  p.merge === "conflicts" && (
-                    <span class="ptag conflicts">conflicts</span>
-                  )
-                )}
-                {p.merge === "behind" && (
-                  <span class="ptag behind">behind</span>
-                )}
-                {p.restack && <span class="ptag behind">restack</span>}
-              </span>
-            </span>
-            <CheckDot c={p.checks} />
-          </button>
-        ))}
-        {!list.length && (
+                  <CheckDot c={p.checks} />
+                </button>
+              ))}
+            </Fragment>
+          ) : null
+        )}
+        {!lists.some((x) => x.prs.length) && (
           <p
             class="faint"
             style={{ padding: "12px 16px", fontSize: "var(--text-md)" }}
           >
-            {g.prs.length
-              ? "None in the states shown."
+            {all.length
+              ? q.trim()
+                ? `Nothing matches “${q.trim()}”.`
+                : "None in the states shown."
               : "No PRs, and no branches with work of their own."}
           </p>
         )}
@@ -752,20 +821,24 @@ export function PrSide({
   );
 }
 
-/** Reads the project's PRs, and those of the repos inside it: the copies the server kept, at once, then the ones built behind them when they differ. */
+/**
+ * Reads the PRs of the project's repos, its own and those inside it, and what their agents say of them, which the merge order goes by:
+ * the copies the server kept, at once, then the ones built behind them when they differ.
+ */
 export async function readPrs(again = false) {
   const at = name.value;
   const put = (g: PrGraph) =>
     void (name.value === at && (graph.value = { at, g }));
-  const putInside = (prs: Pr[]) =>
-    void (name.value === at && (inside.value = { at, prs }));
+  const putInside = (gs: PrGraph[]) =>
+    void (name.value === at && (inside.value = { at, graphs: gs }));
   await Promise.all([
     src.value.prs(at, again, put).then(put),
     // Not read, what was read before stays; none here before, there are none to wait for
-    (src.value.prsInside?.(at, putInside) ?? Promise.resolve([])).then(
+    (src.value.prsInside?.(at, again, putInside) ?? Promise.resolve([])).then(
       putInside,
       () => inside.value?.at === at || putInside([])
     ),
+    readTasks(),
   ]);
 }
 
@@ -806,8 +879,6 @@ export async function sync(at: string, why: Why) {
   if (name.value === at) {
     await Promise.all([
       readPrs().catch(() => {}),
-      // The tasks, which the queue and Review+ show and the box finds a PR by
-      readTasks(),
       rereads(done) &&
         s
           .project(at, (p) => name.value === at && (project.value = p), true)
@@ -845,8 +916,8 @@ function SyncedLine() {
     return null;
   }
   return s.error ? (
-    <span class="psynced faint" title={`The remote wasn't fetched: ${s.error}`}>
-      Not synced
+    <span class="psynced faint" title={`Not fetched: ${s.error}`}>
+      {s.failed ? `Synced but ${s.failed.join(", ")}` : "Not synced"}
     </span>
   ) : (
     <span

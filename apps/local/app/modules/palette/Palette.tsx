@@ -54,10 +54,14 @@ import { useLayer } from "../../shared/Modal";
 import {
   allPrs,
   changesOf,
+  filesOf,
   prsHere,
   refOf,
+  refsOf,
+  remotes,
   repoName,
   reposOf,
+  routeTo,
   titleOf,
 } from "../../shared/prs";
 import { lineOf, tasksHere, taskOf } from "../../shared/tasks";
@@ -127,7 +131,7 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["diff", "Diff", <Diff />],
 ];
 
-/** What a change, or a PR whose branch isn't here, is found by besides its name: its PRs' words, its repos, its last commit's, and what its agent says it does. */
+/** What a change, or a PR with none here, is found by besides its name: its PRs' words, labels and files, its repos, its last commit's words, and what its agent says it does. */
 function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
   const said = tasksHere();
   const branch =
@@ -142,6 +146,7 @@ function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
       ["repo", p.repo ? repoName(p.repo) : ""] as const,
       ["author", p.author ?? ""] as const,
       ["state", p.state] as const,
+      ["label", p.labels?.join(", ") ?? ""] as const,
     ]),
     ...(e
       ? [
@@ -157,10 +162,27 @@ function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
           ["task", task === branch ? "" : task] as const,
         ]
       : []),
+    ...prs.map((p) => ["file", filesOf(p).join("\n")] as const),
   ];
 }
 
-/** A PR with no change here to review: the PRs page has the project's own, GitHub the ones of the repos inside. */
+/** A branch or worktree by its own name, one with a PR too, which says it: what branches: lists. */
+const branchItem = ({
+  entry: e,
+  prs,
+}: ReturnType<typeof changesOf>[number]): Item => ({
+  group: "Branches",
+  label: e.label,
+  hint: prs.length
+    ? `${refsOf(prs, " · ")} ${prs[0]!.title}`
+    : titleOf(e, [], reposOf(e)).sub,
+  also: foundBy(prs, e),
+  kind: "branch",
+  icon: <EntryIcon entry={e} />,
+  route: { view: "review", entry: e.id },
+});
+
+/** A PR with no change to review, merged, closed or a fork's: its card on the PRs page. */
 const awayItem = (p: Pr): Item => ({
   group: "PRs whose branch isn't here",
   label: `#${p.number} ${p.title}`,
@@ -168,10 +190,8 @@ const awayItem = (p: Pr): Item => ({
     .filter(Boolean)
     .join(" · "),
   also: foundBy([p]),
-  icon: p.repo ? <External /> : <PullRequest />,
-  ...(p.repo
-    ? { run: () => openPr(p.url) }
-    : { route: { view: "prs", pr: p.id } }),
+  icon: <PullRequest />,
+  route: { view: "prs", pr: p.id },
 });
 
 /** What each scope's query asks for, said in the box while it's empty. */
@@ -183,7 +203,7 @@ const ASK: Record<Scope, string> = {
   line: "Go to a line in this file…",
   history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
-  prs: "A PR by its number, title, branch, repo, author or state…",
+  prs: "A PR by its number, title, branch, repo, author, label or file…",
   branches: "A branch or a worktree, by its name, repo or last commit…",
   commits: "A commit, by its subject or author…",
   projects: "A project to switch to, by its name…",
@@ -250,6 +270,11 @@ export function Palette() {
   useLayer(true, close, box);
   const open = useMemo(() => openFile(r), [r, reviewsNow]);
 
+  // The changes as the picker lists them, the branches only origin has among them
+  const changes = useMemo(
+    () => changesOf(p?.entries ?? [], prsHere(), remotes.value),
+    [p, prsHere(), remotes.value]
+  );
   // Everything a word can find: the views, the changes, the flows and their nodes, the files they name, the commands
   const items = useMemo<Item[]>(() => {
     if (!p) {
@@ -281,8 +306,8 @@ export function Palette() {
         },
       });
     }
-    // The changes as the picker lists them: the PRs first, by number and title, then the branches and worktrees, then the commits
-    for (const { entry: e, prs } of changesOf(p.entries, prsHere())) {
+    // The changes in the picker's order: the PRs first, by number and title, then the branches and worktrees, then the commits
+    for (const { entry: e, prs } of changes) {
       const t = titleOf(e, prs, reposOf(e));
       const pr = prs.length > 0;
       out.push({
@@ -477,17 +502,21 @@ export function Palette() {
       );
     }
     return out;
-  }, [p, reviewsNow, r.entry, r.view, allPrs.value, tasksHere()]);
+  }, [p, reviewsNow, r.entry, r.view, changes, tasksHere()]);
+  const branches = useMemo(
+    () =>
+      changes.filter((c) => c.entry.target.kind !== "commit").map(branchItem),
+    [changes, tasksHere()]
+  );
 
-  // The PRs with no change here to review, the open ones first, then the newest
+  // The PRs with no change to review, the open ones first, then the newest
   const away = useMemo(() => {
-    const by = prsHere();
-    const here = new Set((p?.entries ?? []).flatMap((e) => by.get(e.id) ?? []));
+    const listed = new Set(changes.flatMap((c) => c.prs));
     return allPrs.value
-      .filter((x) => x.number && !here.has(x))
+      .filter((x) => x.number && !listed.has(x))
       .sort(byRank)
       .map(awayItem);
-  }, [p, allPrs.value]);
+  }, [changes, allPrs.value]);
 
   // The symbols tree docs name, for #
   const named = useMemo<Item[]>(() => {
@@ -569,13 +598,12 @@ export function Palette() {
     return () => clearTimeout(t);
   }, [scope, text]);
 
-  // The PRs, for prs: and a number: read if nothing has yet
-  const wantsPrs = scope === "pr" || scope === "prs";
+  // The PRs, which every search finds among: read if nothing has yet
   useEffect(() => {
-    if (wantsPrs && !prsRead()) {
+    if (!prsRead()) {
       readPrs().catch(() => {});
     }
-  }, [wantsPrs]);
+  }, []);
 
   // History search: the commits whose lines or message held it, asked a moment after the typing stops
   const [found, setFound] = useState<
@@ -663,7 +691,7 @@ export function Palette() {
                   : s.scope === "history"
                     ? "with path: and message:, commits by what they changed"
                     : s.scope === "prs"
-                      ? "PRs by number, title, branch, repo, author or state; pr: too"
+                      ? "PRs by number, title, branch, repo, author, state, label or file; pr: too"
                       : s.scope === "branches"
                         ? "branches and worktrees by name, repo or last commit"
                         : s.scope === "commits"
@@ -749,8 +777,9 @@ export function Palette() {
     // A kind by name, every one of them when nothing follows
     const kind = SCOPE_KIND[scope];
     if (kind) {
-      const pool = items.filter((i) => i.kind === kind);
-      // The PRs whose branch isn't here after those with one, the open ones first
+      const pool =
+        kind === "branch" ? branches : items.filter((i) => i.kind === kind);
+      // The PRs with no change to review after those with one, the open ones first
       const rest = kind === "pr" ? away : [];
       if (!text) {
         return plain([...pool, ...rest].slice(0, 200));
@@ -786,13 +815,7 @@ export function Palette() {
             list.slice(0, 40).map((x): Item => ({
               ...awayItem(x),
               group: "PRs",
-              // One in a repo inside, with its branch here: its review
-              ...(x.repo &&
-                x.entry && {
-                  icon: <PullRequest />,
-                  run: undefined,
-                  route: { view: "review", entry: x.entry },
-                }),
+              route: routeTo(x),
             }))
           )
         : near([
@@ -807,10 +830,13 @@ export function Palette() {
     if (text) {
       // A kind's word alone, as pr, commits or repos: that kind first, then what else it finds
       const k = kindIn(text);
-      const lead = k ? items.filter((i) => i.kind === k) : [];
+      const lead =
+        k === "branch" ? branches : k ? items.filter((i) => i.kind === k) : [];
       return [
         ...plain(lead.slice(0, 40)),
-        ...match([...items, ...named]).filter((x) => !lead.includes(x.i)),
+        ...match([...items, ...away, ...named]).filter(
+          (x) => !lead.includes(x.i)
+        ),
       ];
     }
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
@@ -834,7 +860,20 @@ export function Palette() {
         items.filter((i) => i.group === g)
       ),
     ]);
-  }, [scope, q, text, items, away, named, outline, defs, recents, open, found]);
+  }, [
+    scope,
+    q,
+    text,
+    items,
+    branches,
+    away,
+    named,
+    outline,
+    defs,
+    recents,
+    open,
+    found,
+  ]);
 
   const picked = useSearched(scope, {
     chars: text.length,

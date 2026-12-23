@@ -17,6 +17,7 @@ const {
   answered,
   leadEntry,
   pickerGroups,
+  remotesOf,
   placeMark,
   prsByEntry,
   changesOf,
@@ -25,7 +26,7 @@ const {
   titleOf,
   asked,
   explainAsk,
-  headOf,
+  headsOf,
   prAsk,
   stackOf,
   turns,
@@ -175,20 +176,20 @@ describe("answered: the notes your agent answered since the last read", () => {
   });
 });
 
-describe("headOf: the head a review read in its own repo, which marks and an approval here are for", () => {
-  test("the repo's own, not a submodule's; none for a working tree's or no review", () => {
+describe("headsOf: the head a review read in each repo, which marks and an approval here are for", () => {
+  test("by each repo's path; none for a working tree's or no review", () => {
     expect(
-      headOf({
+      headsOf({
         repos: [
           { path: "lib/sub", base: "s0", head: "s1" },
           { path: "", base: "h0", head: "h1" },
         ],
       })
-    ).toBe("h1");
+    ).toEqual({ "": "h1", "lib/sub": "s1" });
     expect([
-      headOf({ repos: [{ path: "", base: "h0", head: "" }] }),
-      headOf(undefined),
-    ]).toEqual([undefined, undefined]);
+      headsOf({ repos: [{ path: "", base: "h0", head: "" }] }),
+      headsOf(undefined),
+    ]).toEqual([{}, {}]);
   });
 });
 
@@ -435,6 +436,45 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     expect(pickerGroups(entries, by)[1]!.rows).toHaveLength(2);
   });
 
+  test("pickerGroups: a branch only origin has with a PR open is among the PRs, after the ones here (ADR-142)", () => {
+    const theirs = { ...entry("branch:theirs"), place: "origin" as const };
+    const open = {
+      ...ghPr(20, "theirs", "open"),
+      entry: undefined,
+      origin: true as const,
+    };
+    const g = pickerGroups(entries, prsByEntry([...prs, open]), false, [
+      theirs,
+    ]);
+    expect(g[0]!.rows.map((r) => [r.entry.id, r.prs[0]!.number])).toEqual([
+      ["branch:pour", 12],
+      ["branch:steep", 14],
+      ["branch:theirs", 20],
+    ]);
+    expect(g[1]!.rows.map((r) => r.entry.id)).not.toContain("branch:theirs");
+  });
+
+  test("remotesOf: the branches only origin has, and each open PR's the list leaves out, with its repos; none that's here", () => {
+    const listed = { ...entry("branch:new"), place: "origin" as const };
+    const away = (n: number, head: string, repo?: string) => ({
+      ...ghPr(n, head, "open"),
+      entry: undefined,
+      origin: true as const,
+      ...(repo && { repo }),
+    });
+    const got = remotesOf({ entries, remote: [listed] }, [
+      away(21, "new", "tray"),
+      away(22, "old", "kettle"),
+      away(23, "old", "tray"),
+      away(24, "pour", "tray"),
+      ghPr(7, "gone", "merged"),
+    ]);
+    expect(got.map((e) => [e.id, e.place, e.repos])).toEqual([
+      ["branch:new", "origin", undefined],
+      ["branch:old", "origin", ["kettle", "tray"]],
+    ]);
+  });
+
   test("placeMark: a branch's place, small: here alone, origin alone, or both, with how far ahead and behind when they differ; none for a worktree or a commit (ADR-121)", () => {
     const b = entry("branch:x");
     expect(placeMark({ ...b, place: "local" })).toEqual({
@@ -518,15 +558,17 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
       entry: "branch:wide",
     });
     expect(viewOn("prs", list, by)).toEqual({ view: "prs" });
-    // One in a repo inside: the PRs page has the project's own alone, so none of its is picked for another repo's number
+    // One in a repo inside, by the id that names that repo
     expect(
       viewOn(
         "prs",
         list,
-        prsByEntry([{ ...ghPr(12, "pour", "open"), repo: "kettle" }]),
+        prsByEntry([
+          { ...ghPr(12, "pour", "open"), id: "pr:kettle:12", repo: "kettle" },
+        ]),
         "branch:pour"
       ).pr
-    ).toBeUndefined();
+    ).toBe("pr:kettle:12");
     expect(viewOn("review", list, by)).toEqual({
       view: "review",
       entry: "branch:pour",

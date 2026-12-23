@@ -235,7 +235,7 @@ export function watchReview(
 
 /**
  * Watches a home's store, for a repo served on its own whose git folder doesn't hold it, as a submodule's doesn't: its sessions,
- * tours, pre-reviews, doubts and links, not the review file (watch.ts#watchReview), the copies kept, the locks or the temp files.
+ * tours, pre-reviews, lines, doubts and links, not the review file (watch.ts#watchReview), the copies kept, the locks or the temp files.
  * Calls `changed` once writes settle, `wait` ms after the last. Its folders are made where there are none, as a folder is watched,
  * not a file a rename replaces. None when `store` gives none; `ready` once it watches; `stop` stops it.
  */
@@ -252,9 +252,14 @@ export function watchStore(
       if (!dir || stopped) {
         return;
       }
-      const folders = ["", "sessions", "tours", "prereviews", "messages"].map(
-        (f) => join(dir, f)
-      );
+      const folders = [
+        "",
+        "sessions",
+        "tours",
+        "prereviews",
+        "messages",
+        "lines",
+      ].map((f) => join(dir, f));
       // All made first: a folder made after the store is watched would be a change
       for (const f of folders) {
         mkdirSync(f, { recursive: true });

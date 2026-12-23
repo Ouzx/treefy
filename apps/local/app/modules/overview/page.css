@@ -81,7 +81,7 @@
 }
 .grid-2 {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 28vw, 420px);
   gap: 24px;
   align-items: start;
 }

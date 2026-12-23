@@ -10,7 +10,15 @@ import {
 } from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
-import { openIn } from "../../shared/prs";
+import { works } from "../../shared/merge";
+import {
+  graphOf,
+  isWorkspace,
+  openIn,
+  refOf,
+  reposOf,
+  routeTo,
+} from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { ago, plural } from "../../shared/util";
 import {
@@ -23,14 +31,15 @@ import {
   reviews,
   src,
 } from "../../store";
-import type { Entry, Pr, PrGraph } from "../../types";
+import type { Entry, Pr } from "../../types";
 import { askCheckout, askCleanup, askMerge, Broom } from "../prs/actions";
+import { PrRef } from "../prs/PrRef";
 import { CheckDot, readPrs } from "../prs/Prs";
 import { TurnPill } from "../review/Verdict";
 import type { Sorting } from "./Overview";
 
 /** A row's review read ahead once the pointer rests on it (S2), so pressing it opens on what's loaded. */
-const ahead = (entry?: string) =>
+export const ahead = (entry?: string) =>
   entry
     ? {
         onPointerEnter: () =>
@@ -60,35 +69,46 @@ const WORD: Record<Pr["state"], string> = {
 };
 
 /**
- * A change in the inbox: its name, why it sits where it does, its flows, its lines and flags once its review is read, its PR's
- * state and checks, and its next action. Pressing it opens its review, or a PR whose branch isn't here in the PR atlas.
+ * A change in the inbox: its name, its PRs where they're in a repo inside the workspace, why it sits where it does, its flows, its
+ * lines and flags once its review is read, its PRs' state and checks, and its next action. Pressing it opens its review, or a PR with
+ * none, its branch neither here nor on origin, in the PR atlas.
  */
 export function InboxRow({
   row,
   i,
-  g,
   flows,
 }: {
   row: Sorting;
   i: number;
-  g?: PrGraph;
   flows: string[];
 }) {
-  const { entry: e, pr, sorted } = row;
+  const { entry: e, prs, sorted } = row;
+  const pr = prs[0];
+  // Which repos its PRs are in, said where that isn't the workspace's own alone
+  const named = isWorkspace() && prs.some((p) => p.number && p.repo);
   const r = e && reviews.value.get(e.id);
   const s = r && stats(r, openIn(e.id, r));
   const failed = e && errors.value.get(e.id);
   // A merged PR opens on its card in the PR atlas, where what merged and what's left to clean up are
   const entry = e?.id ?? (pr?.state === "merged" ? undefined : pr?.entry);
   const open = () =>
-    go(entry ? { view: "review", entry } : { view: "prs", pr: pr!.id });
+    go(
+      entry
+        ? { view: "review", entry }
+        : pr!.state === "merged"
+          ? { view: "prs", pr: pr!.id }
+          : routeTo(pr!)
+    );
   const act = src.value.act;
   const flagged = s ? KIND_ORDER.filter((k) => s.flags[k]) : [];
   // Its lines: its review's, else GitHub's for a PR whose branch isn't here, which has none to read
   const lines =
     s ??
     (!e && pr?.number
-      ? { added: pr.additions, removed: pr.deletions }
+      ? {
+          added: prs.reduce((n, p) => n + p.additions, 0),
+          removed: prs.reduce((n, p) => n + p.deletions, 0),
+        }
       : undefined);
   return (
     <div
@@ -127,7 +147,7 @@ export function InboxRow({
           {/* A PR's number and title, its branch in the top right's source → target; a branch with none, its name and newest commit */}
           {pr?.number ? (
             <span class="ix-name">
-              <span class="ix-num">#{pr.number}</span>
+              {!named && <span class="ix-num">#{pr.number}</span>}
               {/* Up to three lines; cut, it's whole in its tooltip */}
               <span
                 class="ix-title"
@@ -149,6 +169,21 @@ export function InboxRow({
               {(e?.subject ?? pr?.title) && (
                 <span class="ix-subj">{e?.subject ?? pr?.title}</span>
               )}
+            </span>
+          )}
+          {named && (
+            <span class="ix-prs">
+              {prs.map((p) => (
+                <span key={p.id}>
+                  <PrRef p={p} state={prs.some((x) => x.state !== p.state)} />
+                </span>
+              ))}
+            </span>
+          )}
+          {/* One with no PR yet, the repos it's in */}
+          {e && !pr?.number && isWorkspace() && (
+            <span class="ix-prs">
+              <span>{reposOf(e).join(", ")}</span>
             </span>
           )}
           {/* Said once: a why that only repeats its section's title is left out */}
@@ -208,22 +243,26 @@ export function InboxRow({
               />
             )
           )}
-          {pr &&
-            (pr.merge === "conflicts" ||
-            pr.conflicts?.some((c) => c.with === g?.base) ? (
-              <span class="ptag conflicts">conflicts</span>
-            ) : pr.merge === "behind" ? (
-              <span class="ptag behind">behind</span>
-            ) : null)}
-          {pr?.restack && <span class="ptag behind">restack</span>}
-          <CheckDot c={pr?.checks} />
+          {prs.some(
+            (p) =>
+              p.merge === "conflicts" ||
+              p.conflicts?.some((c) => c.with === graphOf(p)?.base)
+          ) ? (
+            <span class="ptag conflicts">conflicts</span>
+          ) : prs.some((p) => p.merge === "behind") ? (
+            <span class="ptag behind">behind</span>
+          ) : null}
+          {prs.some((p) => p.restack) && (
+            <span class="ptag behind">restack</span>
+          )}
+          {!named && <CheckDot c={pr?.checks} />}
           {e?.target.kind === "worktree" && (
             <span class="ix-pr faint">uncommitted</span>
           )}
         </span>
         <span class="ix-next">
           <span class="ix-when">{ago(row.date)}</span>
-          <NextAction row={row} g={g} act={!!act} open={open} />
+          <NextAction row={row} act={!!act} open={open} />
         </span>
       </span>
     </div>
@@ -233,30 +272,38 @@ export function InboxRow({
 /** What a row offers next, as the PR side does it, each after its confirm: else its review. */
 function NextAction({
   row,
-  g,
   act,
   open,
 }: {
   row: Sorting;
-  g?: PrGraph;
   act: boolean;
   open: () => void;
 }) {
-  const { pr, sorted } = row;
-  if (sorted.next === "merge" && act && pr && g?.method) {
+  const { prs, sorted } = row;
+  // Of several, the first in the order they merge that GitHub isn't merging yet: one press, one PR
+  const [pr] =
+    sorted.next === "merge"
+      ? (
+          works.value.find((w) => w.prs.some((p) => prs.includes(p)))?.prs ??
+          prs
+        ).filter((p) => prs.includes(p) && !p.auto)
+      : prs;
+  const method = pr && graphOf(pr)?.method;
+  if (sorted.next === "merge" && act && pr && method) {
     return (
       <button
         type="button"
         class="btn small pmerge ix-go"
         onClick={() =>
-          askMerge(pr, g.method!, () => readPrs(true).catch(() => {}))
+          askMerge(pr, method, () => readPrs(true).catch(() => {}))
         }
         {...tip(
           "GitHub merges it once its checks and reviews allow, after a look at exactly what it does",
           "merge"
         )}
       >
-        <MergeIcon size={14} /> Merge when ready
+        <MergeIcon size={14} />{" "}
+        {prs.length > 1 ? `Merge ${refOf(pr, true)}` : "Merge when ready"}
       </button>
     );
   }
@@ -265,7 +312,12 @@ function NextAction({
       <button
         type="button"
         class="btn small ghost pclean ix-go"
-        onClick={() => void askCleanup([pr.head], after)}
+        onClick={() =>
+          void askCleanup(
+            prs.filter((p) => p.entry),
+            after
+          )
+        }
         {...tip(
           "Delete its branch here, and its worktree, after a look at exactly what goes",
           "cleanup"

@@ -1,5 +1,6 @@
 import type { Route } from "../store";
 import type { Anchor, NoteFrom, Review } from "../types";
+import { idWords } from "./pr-id";
 import { model } from "./tree";
 
 // Where in the app a note, or one of its places, was written (packages/core/src/notes.ts#NoteFrom), and the way back there: the
@@ -40,8 +41,6 @@ const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
 const base = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 const fileWords = (file: string, lines?: [number, number], symbol?: string) =>
   `${base(file)}${lines ? ` ${lines[0]}${lines[1] > lines[0] ? `–${lines[1]}` : ""}` : symbol ? ` #${symbol}` : ""}`;
-const prWords = (pr: string) =>
-  pr.startsWith("pr:") ? `#${pr.slice(3)}` : `branch ${pr.slice(7)}`;
 const docWords = (doc: string) => base(doc).replace(/\.md$/, "");
 /** A node's name as far as its colon, at most 40 characters. */
 const nodeWords = (node: string) => {
@@ -55,7 +54,7 @@ const placeWords = (a: Anchor) =>
     : a.node
       ? nodeWords(a.node)
       : a.pr
-        ? prWords(a.pr)
+        ? idWords(a.pr)
         : a.doc && docWords(a.doc);
 
 /** A doc's tree as a view shows it: Docs the catalog's, the others the review's, with its changes. */
@@ -118,7 +117,7 @@ export function fromRoute(
             r.symbol
           )
         : r.view === "prs"
-          ? r.pr && prWords(r.pr)
+          ? r.pr && idWords(r.pr)
           : undefined;
   const words = [VIEWS[r.view], ...picks].filter((w): w is string => !!w);
   const place = at ? placeWords(at) : undefined;

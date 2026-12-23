@@ -579,6 +579,34 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a branch here in one repo, its open PR in another from origin's copy alone: that copy is reviewed beside it, and only while the PR is open (ADR-142)", async () => {
+    const lib = repo({ "lib.ts": "one\n" });
+    git(lib, "checkout", "-qb", "wt/x");
+    const tip = commit(lib, { "lib.ts": "two\n" });
+    git(lib, "checkout", "-q", "main");
+    dir = base();
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "add lib");
+    branch(dir, "wt/x", { "src/job.ts": SEND });
+    const files = async (bases?: Record<string, string>) =>
+      (
+        await review(io, dir, {
+          kind: "branch",
+          name: "wt/x",
+          ...(bases && { bases }),
+        })
+      ).files.map((f) => f.path);
+    expect(await files()).toEqual(["src/job.ts"]);
+    expect(await files({ "": "main" })).toEqual(["src/job.ts"]);
+    expect(await files({ lib: "main" })).toEqual(["src/job.ts", "lib/lib.ts"]);
+    expect(
+      git(`${dir}/lib`, "branch", "--format=%(refname:short)").trim()
+    ).toBe("main");
+    // Once it's here too, the one here
+    git(`${dir}/lib`, "branch", "wt/x", tip);
+    expect(await files()).toEqual(["src/job.ts", "lib/lib.ts"]);
+  });
+
   test("a branch in the repo and in its submodules reviews as one group", async () => {
     const lib = repo({
       "lib.ts": "export function load() {\n  return 1\n}\n",

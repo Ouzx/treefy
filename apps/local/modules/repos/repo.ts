@@ -1,10 +1,11 @@
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 
 import { each, review, submodules, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
+import { idIn } from "../../app/shared/pr-id";
 import { SYNC_EVERY } from "../../app/types";
-import type { Pr, PrGraph, Synced } from "../../app/types";
+import type { PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
@@ -16,6 +17,23 @@ import { basesOf, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
+
+/** Each repo's branches here as its PRs were last read with, and when. */
+const readWith = new Map<string, { heads: string; at: number }>();
+const headsOf = (top: string) =>
+  io.git(["-C", top, "for-each-ref", "refs/heads"]).catch(() => "");
+/** A repo's PRs read (prs.ts#prGraph), the branches it read them with remembered. */
+async function readPrs(top: string, gh: Gh) {
+  readWith.set(top, { heads: await headsOf(top), at: Date.now() });
+  return prGraph(io, top, gh);
+}
+/** Whether a branch moved, came or went in a repo since its PRs were read, over a minute ago: an agent's commits there show without a sync. */
+async function moved(top: string) {
+  const was = readWith.get(top);
+  return (
+    !!was && Date.now() - was.at > 60_000 && was.heads !== (await headsOf(top))
+  );
+}
 
 /** A repo it serves, by its top folder and the name it's served under, with its own store, project, reviews and PRs, each kept. */
 export const repoAt = (
@@ -29,7 +47,7 @@ export const repoAt = (
     prsAt,
   }: {
     gh: Gh;
-    /** Fetches the repo's remote, false when it has none (sync.ts#fetchRemote). */
+    /** Fetches a repo's remote, its own or one inside it, false when it has none (sync.ts#fetchRemote). */
     fetch: (top: string) => Promise<boolean>;
     cacheOf: (store: string) => Promise<string>;
     tell: (project: string, marks?: boolean) => void;
@@ -52,7 +70,7 @@ export const repoAt = (
     disk("project")
   );
   // The PRs, read again behind the graph kept once it is a minute old
-  const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
+  const prs = keep(() => readPrs(top, gh), 60_000, disk("prs"));
   // The PRs of each repo in it, by its path; the ones kept where that repo is served too
   const inside = new Map<string, Kept<PrGraph>>();
   const prsIn = (at: string): Kept<PrGraph> => {
@@ -62,26 +80,41 @@ export const repoAt = (
       return known;
     }
     const graph = keep(
-      () => prGraph(io, there, gh),
+      () => readPrs(there, gh),
       60_000,
       async () => join(await cacheOf(await store()), hashOf(there), "prs.json")
     );
     inside.set(at, graph);
     return graph;
   };
-  // The PRs of all of those, each with the repo it's in: the copies a sync keeps, however old, so a page that asks for them every few
-  // seconds asks GitHub for none
+  // The PRs of all of those, a graph each, its ids with the repo's path so #7 of two repos are two. The copies a sync keeps, however
+  // old, so a page that asks every few seconds asks GitHub for none: but one whose branches moved here since is read again, once a
+  // minute at most, and one being read, as after an action on it, is waited for
   const prsInside = keep(
     async () =>
       (
-        await each(await submodules(io, top), 4, async ([, prefix]) => {
-          const at = prefix.slice(0, -1);
-          const g = await prsIn(at)
-            .value()
-            .catch(() => undefined);
-          return (g?.prs ?? [])
-            .filter((p) => p.number)
-            .map((p): Pr => ({ ...p, repo: at }));
+        await each(await submodules(io, top), 6, async ([there, prefix]) => {
+          const repo = prefix.slice(0, -1);
+          const kept = prsIn(repo);
+          const g = await (
+            (await moved(there)) ? kept.again() : kept.settled()
+          ).catch(() => undefined);
+          const own = (id: string) => idIn(repo, id);
+          return g
+            ? [
+                {
+                  ...g,
+                  repo,
+                  prs: g.prs.map((p) => ({
+                    ...p,
+                    id: own(p.id),
+                    repo,
+                    mentions: p.mentions.map(own),
+                    ...(p.parent && { parent: own(p.parent) }),
+                  })),
+                } satisfies PrGraph,
+              ]
+            : [];
         })
       ).flat(),
     0,
@@ -113,34 +146,54 @@ export const repoAt = (
     }
     return b;
   };
-  // Synced with its remote, as the app asks (ADR-117): fetched, then the PRs read again, however young the graph kept, so a branch's
-  // new PR shows as one; one at a time, an ask while one runs getting that one. A failed fetch says why, the PRs read all the same.
-  // Whether it moved any of the remote's branches here is told, so a page reads the project again only then; and a sync under
-  // SYNC_EVERY old is answered again, moving nothing, unless asked `again`: each tab keeps its own clock, and they share one fetch
+  // Synced with its remote, as the app asks (ADR-117), and each repo inside it with its own (ADR-142), six at a time: fetched, then its
+  // PRs read again, however young the graph kept, so a branch's new PR shows as one; one at a time, an ask while one runs getting that
+  // one. A fetch that fails says why and in which repo, the others' going on and its PRs read all the same. Whether it moved any of
+  // the remotes' branches here is told, so a page reads the project again only then; and a sync under SYNC_EVERY old is answered
+  // again, moving nothing, unless asked `again`: each tab keeps its own clock, and they share one fetch
   let syncing: Promise<Synced> | undefined;
   let last: Synced | undefined;
-  const branches = () =>
-    io.git(["-C", top, "for-each-ref", "refs/remotes"]).catch(() => "");
+  const syncOne = async (at: string) => {
+    const there = join(top, at);
+    const branches = () =>
+      io.git(["-C", there, "for-each-ref", "refs/remotes"]).catch(() => "");
+    let error: string | undefined;
+    const before = await branches();
+    const remote = await fetch(there).catch(
+      (e: unknown) => ((error = message(e)), true)
+    );
+    const changed = (await branches()) !== before;
+    await prsIn(at)
+      .again()
+      .catch(() => {});
+    return { name: basename(there), remote, changed, error };
+  };
+  const syncAll = async (): Promise<Synced> => {
+    const inner = await submodules(io, top).catch(() => []);
+    const all = await each(
+      ["", ...inner.map(([, prefix]) => prefix.slice(0, -1))],
+      6,
+      syncOne
+    );
+    const failed = all.filter((r) => r.error !== undefined);
+    return (last = {
+      at: new Date().toISOString(),
+      remote: all.some((r) => r.remote),
+      moved: all.some((r) => r.changed),
+      ...(failed.length && {
+        error: failed
+          .map((r) => (inner.length ? `${r.name}: ${r.error}` : r.error!))
+          .join("\n"),
+        ...(failed.length < all.length && {
+          failed: failed.map((r) => r.name),
+        }),
+      }),
+    });
+  };
   const sync = (again = false) =>
     !again && !syncing && last && Date.now() - Date.parse(last.at) < SYNC_EVERY
       ? Promise.resolve({ ...last, moved: false })
-      : (syncing ??= (async (): Promise<Synced> => {
-          let error: string | undefined;
-          const before = await branches();
-          const remote = await fetch(top).catch(
-            (e: unknown) => ((error = message(e)), true)
-          );
-          const moved = (await branches()) !== before;
-          await Promise.all(
-            [prs, ...inside.values()].map((g) => g.again().catch(() => {}))
-          );
-          return (last = {
-            at: new Date().toISOString(),
-            remote,
-            moved,
-            ...(error && { error }),
-          });
-        })().finally(() => (syncing = undefined)));
+      : (syncing ??= syncAll().finally(() => (syncing = undefined)));
   // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
   const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
   // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the

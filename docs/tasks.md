@@ -3,7 +3,9 @@
 ```tree
 Legend: ① worked out each time from what GitHub and the agents say, so a merge, a new base or a new line moves it at once
 Tasks: one piece of work, whatever repos it's in, and the order to merge them → apps/local/app/shared/merge.ts#worksOf
-│     what the agents say read by the app from GET /api/tasks, files alone, with the PRs (apps/local/modules/tasks/tasks.routes.ts#tasksRoutes, apps/local/app/shared/tasks.ts#readTasks)
+│     what the agents say read by the app from GET /api/tasks, files alone, with the PRs, and again as the server tells a change (apps/local/modules/tasks/tasks.routes.ts#tasksRoutes, apps/local/app/shared/tasks.ts#readTasks)
+│     drawn as Overview's Merge order, the right column's first card (ADR-142, apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder) ← see [[docs/web]]
+│     and the rest of its file, the project's own order kept worked out among it (apps/local/app/shared/merge.ts)
 ├── 1. What one task is → a branch name, in every repo of the workspace that has it → apps/local/app/shared/tasks.ts#taskOf
 │   ├── Two names, one piece of work → linked by hand: treefy task <branch> --with <branch> → apps/local/shared/tasks.ts#joinTask, apps/cli/verbs/task.ts#taskText
 │   │     the task keeps the second one's name; what had joined the first goes with it

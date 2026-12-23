@@ -6,7 +6,7 @@ import type { Review } from "@treefy/core";
 import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { PrGraph, Project, Source } from "../../types";
+import type { Pr, PrGraph, Project, Source } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -36,6 +36,13 @@ const sample = JSON.parse(
   readFileSync(join(import.meta.dirname, "../../sample.json"), "utf-8")
 ) as { projects: Record<string, { reviews: Record<string, Review> }> };
 const ENTRY = "branch:wt/steep-alarm";
+/** The graph of a repo inside, with one PR. */
+const within = (p: Pr): PrGraph => ({
+  repo: p.repo,
+  base: "main",
+  source: "github",
+  prs: [p],
+});
 const r = sample.projects["tea-timer"]!.reviews[ENTRY]!;
 const later = {
   ...r,
@@ -231,10 +238,10 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     const pr = { ...G.prs[0]!, title: "In web", sha: "f00d", tip: "f00d" };
     inside.value = {
       at: "tea-timer",
-      prs: [
-        { ...pr, repo: "parts/web", number: 3 },
-        { ...pr, repo: "lib", number: 4, state: "merged" },
-        { ...pr, repo: "elsewhere", number: 5 },
+      graphs: [
+        within({ ...pr, repo: "parts/web", number: 3 }),
+        within({ ...pr, repo: "lib", number: 4, state: "merged" }),
+        within({ ...pr, repo: "elsewhere", number: 5 }),
       ],
     };
     const several = {
@@ -262,7 +269,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     src.value = {
       ...src.value,
       act,
-      prsInside: async () => [web],
+      prsInside: async () => [within(web)],
     } as unknown as Source;
     judgeKey("approve", ENTRY, {
       ...r,
@@ -319,6 +326,36 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     tellViewed(ENTRY, []);
     await settle();
     expect(said().at(-1)).toBe("Not marked Viewed on GitHub: gh: offline");
+  });
+
+  test("Viewed: in a workspace, each file goes to the PR of the repo it's in, by its path there and at the head reviewed there", async () => {
+    src.value = {
+      ...src.value,
+      act: async (...all: unknown[]) => posted.push(all),
+    } as unknown as Source;
+    const web = { ...G.prs[0]!, repo: "web", number: 3 };
+    inside.value = { at: "tea-timer", graphs: [within(web)] };
+    reviews.value = new Map([
+      [
+        ENTRY,
+        {
+          ...r,
+          repos: [
+            ...r.repos,
+            { path: "web", base: "b", head: "beef" },
+            { path: "lib", base: "b", head: "f00d" },
+          ],
+        },
+      ],
+    ]);
+    tellViewed(ENTRY, []);
+    // lib has no PR of it: nothing to mark there
+    tellViewed(ENTRY, ["lib/a.ts", "src/brew.ts", "web/src/brew.ts"]);
+    await settle();
+    expect(posted.map((p) => p.slice(2))).toEqual([
+      [{ number: 7, sha: HEAD, path: "src/brew.ts", viewed: true }, undefined],
+      [{ number: 3, sha: "beef", path: "src/brew.ts", viewed: true }, "web"],
+    ]);
   });
 
   test("Viewed: the PRs read first when nothing read them yet, as Diff or the Wizard opened straight does", async () => {

@@ -66,10 +66,11 @@ interface GhPr {
   headRefOid?: string | null;
   autoMergeRequest?: { mergeMethod?: string } | null;
   isCrossRepository?: boolean;
+  labels?: { name: string }[] | null;
 }
 
 const FIELDS =
-  "number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid,autoMergeRequest,isCrossRepository";
+  "number,title,state,isDraft,baseRefName,headRefName,author,createdAt,mergedAt,closedAt,url,additions,deletions,files,body,statusCheckRollup,reviewDecision,mergeable,mergeStateStatus,updatedAt,headRefOid,autoMergeRequest,isCrossRepository,labels";
 export const METHODS: Method[] = ["merge", "squash", "rebase"];
 
 /** How the repo merges a PR, as GitHub's own button picks it: the one you used last when the repo still allows it, else the first it allows. */
@@ -175,7 +176,7 @@ export async function baseOf(io: Io, root: string, heads: string[]) {
 /**
  * The PRs and the branches with none, as the PR atlas draws them: GitHub's PRs through `gh`, each one's state, what its title or
  * body names (#n), and the one it's stacked on, whose head is its base; then each branch here no PR comes from, on the branch it was
- * built on, else the base. A PR or branch whose branch is here names its review entry.
+ * built on, else the base. A PR or branch whose branch is here names its review entry; an open one whose branch only origin has says so.
  */
 export async function prGraph(
   io: Io,
@@ -225,6 +226,17 @@ export async function prGraph(
   const list = [...byNumber.values()];
   const numbers = new Set(list.map((p) => p.number));
   const here = new Set(heads);
+  const away = new Set(
+    (
+      await io.git([
+        "-C",
+        root,
+        "for-each-ref",
+        "--format=%(refname:lstrip=3)",
+        "refs/remotes/origin",
+      ])
+    ).split("\n")
+  );
   const prs: Pr[] = list
     .sort((a, b) => a.number - b.number)
     .map((p) => {
@@ -261,6 +273,7 @@ export async function prGraph(
         additions: p.additions,
         deletions: p.deletions,
         files: (p.files ?? []).map((f) => f.path),
+        ...(p.labels?.length && { labels: p.labels.map((l) => l.name) }),
         mentions: [
           ...new Set(
             [...`${p.title}\n${p.body ?? ""}`.matchAll(/#(\d+)\b/g)].map((m) =>
@@ -278,6 +291,10 @@ export async function prGraph(
             entry: `branch:${p.headRefName}`,
             tip: tips.get(p.headRefName)!.tip,
           }),
+        ...(p.state === "OPEN" &&
+          !p.isCrossRepository &&
+          !here.has(p.headRefName) &&
+          away.has(p.headRefName) && { origin: true as const }),
         // A commit id, and nothing else, since git commands take it
         ...(/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(p.headRefOid ?? "") && {
           sha: p.headRefOid!,
@@ -443,8 +460,10 @@ export async function prGraph(
     }
   }
   const method = raw === undefined ? undefined : await methodOf(run, root);
+  const on = [...out].find(([, at]) => at === root)?.[0];
   return {
     base,
+    ...(on && { on }),
     source: raw === undefined ? "local" : "github",
     prs,
     ...(method && { method }),
