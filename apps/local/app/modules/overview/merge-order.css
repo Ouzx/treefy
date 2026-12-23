@@ -116,6 +116,7 @@
 }
 .mo-then {
   flex: none;
+  margin-right: 4px;
   color: var(--fg-3);
 }
 .mo-none {

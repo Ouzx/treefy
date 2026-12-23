@@ -61,7 +61,6 @@ import {
   remotes,
   repoName,
   reposOf,
-  routeTo,
   titleOf,
 } from "../../shared/prs";
 import { lineOf, tasksHere, taskOf } from "../../shared/tasks";
@@ -812,11 +811,9 @@ export function Palette() {
         .sort((a, b) => a.number! - b.number!);
       return list.length
         ? plain(
-            list.slice(0, 40).map((x): Item => ({
-              ...awayItem(x),
-              group: "PRs",
-              route: routeTo(x),
-            }))
+            list
+              .slice(0, 40)
+              .map((x): Item => ({ ...awayItem(x), group: "PRs" }))
           )
         : near([
             {

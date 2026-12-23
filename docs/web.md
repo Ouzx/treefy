@@ -639,7 +639,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     five minutes counted from the sync's own time; the switcher read again only when the sync moved any of the remote's branches here (apps/local/app/modules/prs/sync.ts#rereads)
 │   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide)
 │   │     in a workspace, every repo's PRs in the list, under each repo's name, the repos with one open first; a link may join two repos' (ADR-142, apps/local/app/modules/prs/Prs.tsx#openFirst)
-│   │     the map one repo's, named in its corner: the picked PR's, or the one whose name in the list was pressed (apps/local/app/modules/prs/Atlas.tsx#Atlas)
+│   │     the map one repo's, named in its corner, where a menu switches it: the picked PR's, or the one whose name in the list was pressed (apps/local/app/modules/prs/Atlas.tsx#Atlas)
 │   │     the tab, its key and the box open on the PR of the change open, a worktree's its branch's (apps/local/app/shared/prs.ts#viewOn, apps/local/app/modules/shell/Shell.tsx#goView)
 │   │     each PR's checks as one glyph, "conflicts" or "behind", and bold when it changed since you looked, which this browser keeps (apps/local/app/modules/prs/Prs.tsx#CheckDot, apps/local/app/modules/prs/Prs.tsx#isNews)
 │   │     a branch here that conflicts with the base or another branch says which, and its card lists the files

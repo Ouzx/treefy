@@ -555,10 +555,12 @@ export function PrSide({
             <div class="prow">
               <span class="faint">Names</span>
               {[
-                ...pr.mentions,
-                ...g.prs
-                  .filter((p) => p.mentions.includes(pr.id))
-                  .map((p) => p.id),
+                ...new Set([
+                  ...pr.mentions,
+                  ...g.prs
+                    .filter((p) => p.mentions.includes(pr.id))
+                    .map((p) => p.id),
+                ]),
               ].map((m) => (
                 <button
                   type="button"

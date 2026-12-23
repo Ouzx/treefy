@@ -187,24 +187,26 @@
 .pgroup.on b {
   color: var(--accent);
 }
-/* Which repo is on the map */
+/* Which repo is on the map, a press switching it */
 .atlas-repo {
   position: absolute;
   top: 16px;
   left: 16px;
-  z-index: 3;
+  z-index: 4;
   max-width: calc(100% - 32px);
+  animation: rise var(--duration-fast) var(--ease-smooth-out);
+}
+.atlas-repo .btn {
+  min-width: 0;
+}
+.atlas-repo .btn .nm {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  padding: 4px 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: var(--blur);
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  animation: rise var(--duration-fast) var(--ease-smooth-out);
+  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
+}
+.atlas-repo .chev {
+  flex: none;
+  color: var(--fg-3);
 }
 /* A branch with no PR yet, quieter than the PRs beside it */
 .pitem:has(.pdot.local) .nm {

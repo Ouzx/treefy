@@ -10,9 +10,18 @@ import {
 import { Badge, EntryIcon } from "../../shared/bits";
 import { hubbed, plan, SHAPES } from "../../shared/graph";
 import type { Shape } from "../../shared/graph";
-import { Fit, Minus, Plus, Search, X } from "../../shared/icons";
+import {
+  Fit,
+  Minus,
+  Plus,
+  PullRequest,
+  Search,
+  UpDown,
+  X,
+} from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
+import { Menu } from "../../shared/Menu";
 import { outline } from "../../shared/outline";
 import {
   allPrs,
@@ -102,6 +111,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   useEffect(() => setRepo(onMap), [onMap]);
   const prs = all.find((g) => (g.repo ?? "") === onMap) ?? openFirst(all)[0];
   const mapped = prs?.repo ?? "";
+  /** Puts a repo on the map; the PR picked of another lets go. */
+  const showRepo = (to: string) => (
+    setRepo(to),
+    onMap !== to && r.pr && patch({ pr: undefined })
+  );
   const [links, setLinks] = useState<PrLink[]>([]);
   const [states, setStates] = useState(shownStates);
   const [connecting, setConnecting] = useState<string>();
@@ -730,9 +744,37 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           </div>
         )}
         {which === "prs" && !none && isWorkspace() && (
-          <span key={mapped} class="atlas-repo" title="The repo on the map">
-            {repoName(mapped)}
-          </span>
+          <div class="atlas-repo">
+            <Menu
+              name="repo"
+              label="Switch the repo on the map"
+              trigger={() => (
+                <button type="button" class="btn small">
+                  <span key={mapped} class="nm">
+                    {repoName(mapped)}
+                  </span>
+                  <UpDown size={13} class="chev" />
+                </button>
+              )}
+            >
+              {(close) =>
+                openFirst(all).map((g) => (
+                  <button
+                    key={g.repo ?? ""}
+                    type="button"
+                    class={`mi ${(g.repo ?? "") === mapped ? "on" : ""}`}
+                    onClick={() => (close(), showRepo(g.repo ?? ""))}
+                  >
+                    <PullRequest size={14} />
+                    <span>{repoName(g.repo)}</span>
+                    <span class="faint num">
+                      {g.prs.filter((x) => states.has(x.state)).length}
+                    </span>
+                  </button>
+                ))
+              }
+            </Menu>
+          </div>
         )}
         <div class={`atlas-tools ${empty ? "away" : ""}`}>
           <button
@@ -856,10 +898,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         <aside class="atlas-side" {...side}>
           <PrSide
             map={mapped}
-            setMap={(to) => (
-              setRepo(to),
-              onMap !== to && r.pr && patch({ pr: undefined })
-            )}
+            setMap={showRepo}
             links={links}
             sel={r.pr}
             states={states}
