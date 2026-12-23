@@ -1,7 +1,7 @@
 /**
- * Every match of a pattern lit in the code the page shows, as VS Code lights a find's or a selection's matches: the code rows drawn
- * on screen (Review's, the Wizard's and Diff's cards, Files' file), each pattern its own CSS highlight, drawn again as rows draw
- * or scroll into view. Rows are drawn only near the view (shared/VList.tsx), so only those are read: a long file costs what it shows.
+ * Every match of a pattern lit in the code the page shows, as VS Code lights a find's, a selection's or a word's matches: the code rows
+ * drawn (Review's, the Wizard's and Diff's cards, Files' file), each pattern its own CSS highlight, drawn again as rows draw. Rows are
+ * drawn only near the view (shared/VList.tsx), so only those are read: a long file costs what it shows.
  */
 import { signal } from "@preact/signals";
 import { escapeRegExp } from "@treefy/core";
@@ -52,77 +52,187 @@ export function rangesOf(els: Iterable<Element>, re: RegExp): Range[] {
   return ranges;
 }
 
+const WORD = /[\p{L}\p{N}_$]/u;
+
+/** The name of code around a place in a line's text, read across the spans that color it: the word, its range, and its row. */
+export function wordIn(
+  node: Node,
+  offset: number
+): { word: string; range: Range; row: HTMLElement } | undefined {
+  const code = node.parentElement?.closest<HTMLElement>(".src");
+  const row = code?.closest<HTMLElement>(".fl, .cl, .pk-l");
+  if (node.nodeType !== Node.TEXT_NODE || !code || !row) {
+    return undefined;
+  }
+  const texts: Text[] = [];
+  const walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+  let at = -1;
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    if (n === node) {
+      at = texts.reduce((sum, t) => sum + t.length, 0) + offset;
+    }
+    texts.push(n as Text);
+  }
+  const line = code.textContent ?? "";
+  let [a, b] = [at, at];
+  while (a > 0 && WORD.test(line[a - 1]!)) {
+    a--;
+  }
+  while (b < line.length && WORD.test(line[b]!)) {
+    b++;
+  }
+  const word = line.slice(a, b);
+  if (at < 0 || !/^[\p{L}_$]/u.test(word)) {
+    return undefined;
+  }
+  const point = (i: number): [Text, number] => {
+    let p = 0;
+    for (const t of texts) {
+      if (i < p + t.length || t === texts.at(-1)) {
+        return [t, Math.min(i - p, t.length)];
+      }
+      p += t.length;
+    }
+    return [texts[0]!, 0];
+  };
+  const range = document.createRange();
+  range.setStart(...point(a));
+  range.setEnd(...point(b));
+  return { word, range, row };
+}
+
+/** The name of code under a point of the page, if it is over a line of code. */
+export function wordAt(x: number, y: number) {
+  if ("caretPositionFromPoint" in document) {
+    const p = document.caretPositionFromPoint(x, y);
+    return p ? wordIn(p.offsetNode, p.offset) : undefined;
+  }
+  const r = (
+    document as Document & {
+      caretRangeFromPoint?: (x: number, y: number) => Range | null;
+    }
+  ).caretRangeFromPoint?.(x, y);
+  return r ? wordIn(r.startContainer, r.startOffset) : undefined;
+}
+
+/** A name of code as a whole word, wherever it stands. */
+export const asWord = (word: string) =>
+  new RegExp(
+    `(?<![\\p{L}\\p{N}_$])${word.replaceAll("$", "\\$")}(?![\\p{L}\\p{N}_$])`,
+    "gu"
+  );
+
 /** The patterns lit now, by their highlight's name. */
 const lights = new Map<string, RegExp>();
-let frame = 0;
 let watching: MutationObserver | undefined;
 
-/** The code rows on screen: drawn and within the window. */
-const onScreen = () =>
-  [...document.querySelectorAll(CODE)].filter((el) => {
-    const r = el.getBoundingClientRect();
-    return r.bottom > 0 && r.top < innerHeight && r.height > 0;
-  });
+/** Lights a pattern in every code row drawn. */
+const draw = (name: string, re: RegExp) =>
+  CSS.highlights?.set(
+    name,
+    new Highlight(...rangesOf(document.querySelectorAll(CODE), re))
+  );
 
-function draw() {
-  frame = 0;
-  if (!CSS.highlights) {
-    return;
-  }
-  const els = onScreen();
-  for (const [name, re] of lights) {
-    CSS.highlights.set(name, new Highlight(...rangesOf(els, re)));
-  }
-}
-const soon = () => {
-  frame ||= requestAnimationFrame(draw);
-};
+/** Whether what a page's change touched holds code: a row drawn, or its words colored. */
+const inCode = (m: MutationRecord) =>
+  !!(m.target as Element).closest?.(CODE) ||
+  [...m.addedNodes].some(
+    (n) => n instanceof Element && (n.matches(CODE) || n.querySelector(CODE))
+  );
 
 /**
- * Lights every match of `re` in the code on screen under the highlight `name`, kept as rows draw and scroll; none takes it away. The
- * page's styles say how each looks (::highlight(name)).
+ * Lights every match of `re` in the code drawn under the highlight `name`, at once; none takes it away. Kept as rows draw, before the
+ * frame that shows them, and past the view as rows are, so a scroll brings lines lit, never a flash. The page's styles say how each
+ * looks (::highlight(name)).
  */
 export function light(name: string, re: RegExp | undefined) {
   if (typeof document === "undefined") {
     return;
   }
   if (re) {
-    lights.set(name, re.global ? re : new RegExp(re.source, `${re.flags}g`));
+    const every = re.global ? re : new RegExp(re.source, `${re.flags}g`);
+    lights.set(name, every);
+    draw(name, every);
   } else {
     lights.delete(name);
     CSS.highlights?.delete(name);
   }
   if (lights.size && !watching) {
-    watching = new MutationObserver(soon);
+    watching = new MutationObserver((ms) => {
+      if (ms.some(inCode)) {
+        for (const [n, r] of lights) {
+          draw(n, r);
+        }
+      }
+    });
     watching.observe(document.body, { childList: true, subtree: true });
-    addEventListener("scroll", soon, { capture: true, passive: true });
   } else if (!lights.size && watching) {
     watching.disconnect();
     watching = undefined;
-    removeEventListener("scroll", soon, { capture: true });
   }
-  soon();
 }
 
 /**
- * A selection in code lights every other place its text appears in the code on screen, in any case, after a short pause, and a
- * long card's minimap marks them all: two characters or more, never whitespace alone; it goes when the selection does. Started
- * once, as the app starts.
+ * What you pick in code lights its other places in the code drawn, in the frame you pick it, as VS Code does: a selection its text, in
+ * any case, while you still drag it (two characters or more, never whitespace alone), and a press on a word, with nothing selected,
+ * that word, whole and as written. It goes with the selection, or with a press elsewhere; scrolled so far that the line picked is
+ * drawn no more, it stays. A long card's minimap marks them a moment after, as it draws the whole card again. Started once, as the
+ * app starts.
  */
 export function lightSelections() {
+  let lit = "";
+  let from: Node | null | undefined;
   let wait = 0;
-  document.addEventListener("selectionchange", () => {
+  const pick = (re?: RegExp) => {
+    const now = re ? `${re.flags} ${re.source}` : "";
+    if (now === lit) {
+      return;
+    }
+    lit = now;
+    light("sel-all", re);
     clearTimeout(wait);
-    wait = window.setTimeout(() => {
-      const s = getSelection();
-      const node = s?.anchorNode;
-      const el = node instanceof Element ? node : node?.parentElement;
-      const text =
-        s && !s.isCollapsed && el?.closest(CODE)
-          ? selected(s.toString())
-          : undefined;
-      selection.value = text ? literal(text) : undefined;
-      light("sel-all", selection.value);
-    }, 250);
-  });
+    wait = window.setTimeout(() => (selection.value = re), 120);
+  };
+  const look = () => {
+    const s = getSelection();
+    if (s && !s.isCollapsed) {
+      from = s.anchorNode;
+      const el = from instanceof Element ? from : from?.parentElement;
+      const text = el?.closest(CODE) ? selected(s.toString()) : undefined;
+      pick(text ? literal(text) : undefined);
+    } else if (from?.isConnected) {
+      // Let go by you, not lost with a line drawn no more
+      from = undefined;
+      pick();
+    }
+  };
+  document.addEventListener("selectionchange", look);
+  // The page hears of a selection a frame after it moved: while it's dragged, it's read in the frame itself
+  addEventListener(
+    "pointermove",
+    (e) => e.buttons === 1 && requestAnimationFrame(look),
+    { passive: true }
+  );
+  addEventListener(
+    "click",
+    (e) => {
+      if (e.button || e.ctrlKey || e.metaKey || !getSelection()?.isCollapsed) {
+        return;
+      }
+      const w = wordAt(e.clientX, e.clientY);
+      // On the word itself: past a line's end, the nearest place in the text is its last word's
+      const on =
+        w?.row.matches(".cl, .fl") &&
+        [...w.range.getClientRects()].some(
+          (r) =>
+            r.left <= e.clientX &&
+            e.clientX <= r.right &&
+            r.top <= e.clientY &&
+            e.clientY <= r.bottom
+        );
+      from = undefined;
+      pick(w && on ? asWord(w.word) : undefined);
+    },
+    true
+  );
 }
