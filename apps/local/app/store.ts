@@ -4,6 +4,7 @@ import { placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
+import { used } from "./shared/used";
 import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
 import type {
@@ -20,6 +21,7 @@ import type {
   Side,
   Source,
   Tour,
+  Used,
 } from "./types";
 
 export type View =
@@ -798,8 +800,14 @@ export function mark(
   on: boolean,
   what?: (key: string) => { file: string; lines: string[] } | undefined,
   /** What marks taken back remembered (an undo): each made again as it was. */
-  was: Readonly<Record<string, Marked>> = {}
+  was: Readonly<Record<string, Marked>> = {},
+  /** What the check was on, for the recorder (types.ts#Used). */
+  by: Extract<Used, { t: "check" }>["by"] = "all"
 ) {
+  const n = keys.filter((k) => marks.value.has(k) !== on).length;
+  if (n && active.value) {
+    used({ t: "check", change: active.value, on, by, n });
+  }
   const at = new Date().toISOString();
   changeReview(
     on

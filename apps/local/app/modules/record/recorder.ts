@@ -1,11 +1,13 @@
-import { effect, signal } from "@preact/signals";
+import { effect, signal, untracked } from "@preact/signals";
 
+import { stats } from "../../shared/derive";
 import { takenAs } from "../../shared/keys";
+import { openIn } from "../../shared/prs";
 import { hearUsed, used } from "../../shared/used";
-import { route, src, toast, version } from "../../store";
+import { name, reviews, route, src, toast, version } from "../../store";
 import type { Route } from "../../store";
 import type { Recorded, Used, UsedLine } from "../../types";
-import { nameOf, placeOf, Spent } from "./names";
+import { idOf, nameOf, placeOf, Spent } from "./names";
 
 /** Whether treefy records how you use it, and where, as the server says; none till it's asked, nor on a snapshot page. */
 export const recorded = signal<Recorded | undefined>(undefined);
@@ -33,29 +35,44 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
     page,
     ...e,
   });
-  const tell = (e: Used, page?: string) => void waits.push(lineOf(e, page));
+  // Each change, node and file named as its id before anything waits: no name is ever in a line
+  let naming: Promise<void>[] = [];
+  const tell = (e: Used, page?: string) => {
+    const { change, id, ...said } = e as Used & {
+      change?: string;
+      id?: string;
+    };
+    const line = lineOf(said as Used, page);
+    waits.push(line);
+    const kind = e.t === "open" ? e.kind : "";
+    for (const [k, what] of [
+      ["change", change],
+      ["id", id && `${kind} ${id}`],
+    ] as const) {
+      if (what) {
+        naming.push(
+          idOf(recorded.peek()?.secret ?? "", name.peek(), what).then(
+            (as) => void Object.assign(line, { [k]: as })
+          )
+        );
+      }
+    }
+  };
   hearUsed(tell);
   const flush = async () => {
-    const all = waits;
-    waits = [];
+    const [all, named] = [waits, naming];
+    [waits, naming] = [[], []];
     if (all.length) {
+      await Promise.all(named);
       // Refused, it was turned off elsewhere: this page stops too
       await send(all).catch(() => void load());
     }
   };
-  // What's opened, by an id that means nothing outside this page load
-  const ids = new Map<string, string>();
-  const idOf = (what: string) => {
-    if (!ids.has(what)) {
-      ids.set(what, random());
-    }
-    return ids.get(what)!;
-  };
   const spent = new Spent(performance.now());
-  const time = (page: string = route.peek().view) => {
+  const time = ({ view, entry }: Partial<Route> = route.peek()) => {
     const ms = spent.take(performance.now());
     if (ms) {
-      tell({ t: "time", ms }, page);
+      tell({ t: "time", ms, ...(entry && { change: entry }) }, view);
     }
   };
   tell({ t: "start", ...(version.peek() && { version: version.peek() }) });
@@ -130,23 +147,45 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
     const r = route.value;
     const old = was;
     was = r;
+    if (old.view && (r.view !== old.view || r.entry !== old.entry)) {
+      time(old);
+    }
     if (r.view !== old.view) {
-      if (old.view) {
-        time(old.view);
-      }
       tell({ t: "page" });
     }
-    if (r.entry && r.entry !== old.entry) {
-      tell({ t: "open", kind: "change", id: idOf(r.entry) });
+    const change = r.entry && { change: r.entry };
+    if (change && r.entry !== old.entry) {
+      tell({ t: "open", kind: "change", ...change });
     }
     if (r.node !== undefined && (r.node !== old.node || r.doc !== old.doc)) {
-      tell({ t: "open", kind: "node", id: idOf(`${r.doc}#${r.node}`) });
+      tell({ t: "open", kind: "node", ...change, id: `${r.doc}#${r.node}` });
     }
     if (r.file && r.file !== old.file) {
-      tell({ t: "open", kind: "file", id: idOf(r.file) });
+      tell({ t: "open", kind: "file", ...change, id: r.file });
     }
     if (r.step !== undefined && r.step !== old.step) {
-      tell({ t: "open", kind: "step", n: r.step });
+      tell({ t: "open", kind: "step", ...change, n: r.step });
+    }
+  });
+  // How big the change opened is, once it's read: told once for each time it's opened
+  let sized: string | undefined;
+  const size = effect(() => {
+    const { entry } = route.value;
+    const r = entry && reviews.value.get(entry);
+    if (entry === sized || (entry && !r)) {
+      return;
+    }
+    sized = entry;
+    if (entry && r) {
+      const { added, removed } = stats(r);
+      tell({
+        t: "size",
+        change: entry,
+        files: r.files.length,
+        lines: added + removed,
+        flows: r.docs.length,
+        flags: untracked(() => openIn(entry, r).length),
+      });
     }
   });
   const every = setInterval(() => void flush(), EVERY);
@@ -154,6 +193,7 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
     time();
     hearUsed();
     watch();
+    size();
     gone.abort();
     clearInterval(every);
     return flush();

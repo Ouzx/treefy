@@ -193,24 +193,53 @@ export interface Tasks {
   links: Record<string, string>;
 }
 
-/** What the recorder keeps of how you use treefy (ADR-138), an event each: what was done, never on what. */
+/**
+ * What the recorder keeps of how you use treefy (ADR-138), an event each: what was done, never on what. The app tells `change` and `id`
+ * by their names; each leaves the page as an id that is the same every day, and says nothing (modules/record/names.ts#idOf).
+ */
 export type Used =
   | { t: "start"; version?: string }
-  /** Time on the page, idle time left out, since the last one said. */
-  | { t: "time"; ms: number }
+  /** Time on the page, and on the change open there, idle time left out, since the last one said. */
+  | { t: "time"; ms: number; change?: string }
   | { t: "page" }
   /** A control pressed, by its name in the app's own code. */
   | { t: "press"; what: string; by: "mouse" | "key" }
   /** A key's action (shared/keys.ts#KEYS). */
   | { t: "key"; what: string }
-  /** What was gone to: by a random id that holds for this page load alone, or a step's place in its walk. */
+  /** What was gone to, in which change: a node or a file by its id, a step by its place in its walk. */
   | {
       t: "open";
       kind: "change" | "node" | "file" | "step";
+      change?: string;
       id?: string;
       n?: number;
-      code?: number;
-      files?: number;
+    }
+  /** How big a change opened is, once it's read: its files, the lines it adds and removes, its flows, its flags no one answered. */
+  | {
+      t: "size";
+      change: string;
+      files: number;
+      lines: number;
+      flows: number;
+      flags: number;
+    }
+  /** Marked reviewed, or not: how many marks turned, by a node's check, a change's, a file's or one over several files. */
+  | {
+      t: "check";
+      change: string;
+      on: boolean;
+      by: "node" | "change" | "file" | "all";
+      n: number;
+    }
+  /** A verdict given, or taken back. */
+  | { t: "verdict"; change: string; to: Verdict["kind"] | "none" }
+  /** A note written: what it asks, the kind of place it's on, how many images it has. */
+  | {
+      t: "note";
+      change?: string;
+      kind?: NoteKind;
+      on: NotedOn;
+      images: number;
     }
   | { t: "history"; way: "back" | "forward" }
   /** A menu closed: whether anything in it was picked, and how long it was open. */
@@ -226,13 +255,25 @@ export type Used =
     }
   /** A failure of the page: the error's name, and its place in the built page. */
   | { t: "error"; name: string; place?: string };
+/** The kind of place a note is on, its first when it has several. */
+export type NotedOn =
+  | "node"
+  | "lines"
+  | "file"
+  | "doc"
+  | "pr"
+  | "description"
+  | "message"
+  | "words"
+  | "none";
 /** An event as written: when, in which page load, a random id, and on which page. */
 export type UsedLine = Used & { at: string; s: string; page: string };
-/** Whether treefy records how you use it, the file it writes to, and that file's size. */
+/** Whether treefy records how you use it, the file it writes to, and that file's size; while it does, the secret its ids are made with. */
 export interface Recorded {
   on: boolean;
   path: string;
   bytes: number;
+  secret?: string;
 }
 
 /** How GitHub merges a PR: a merge commit, one squashed commit, or its commits rebased. */

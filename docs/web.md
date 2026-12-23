@@ -47,6 +47,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     kept as their folders in order.json beside repos.json, the names it was given first, the rest after as they were (apps/local/modules/repos/order.ts#orderFile)
 │   │   ├── /api/record ..... how you use treefy, while you ask for it (ADR-138): GET says whether it records, where and how much; PUT turns it on or off; POST writes events down; DELETE drops them → apps/local/modules/record/record.routes.ts#recordRoutes
 │   │   │     one file for every app of yours, usage.jsonl in treefy's data folder, only yours to read; past 5 MB the oldest lines go (apps/local/modules/record/record.ts#record, apps/local/modules/record/record.ts#CAP)
+│   │   │     while it records, GET gives the page the secret its ids are made with, usage.key beside the file, deleted with it (apps/local/modules/record/record.ts#recorded, apps/local/modules/record/record.ts#dropRecorded)
 │   │   │     off, a POST is refused; on, only events of a known shape: no key more, no text that could be a path or a sentence (apps/local/modules/record/record.ts#isUsed, apps/local/modules/record/record.ts, apps/local/app/types.ts#Used)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
@@ -570,8 +571,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     off, no listener and nothing kept; a snapshot page has none, as its Source can't record (apps/local/app/modules/record/recorder.ts#load, apps/local/app/shared/used.ts#used)
 │   │     a control pressed by the name it has in the code, its key's action or its class, never its words; a link in an author's text by none (apps/local/app/modules/record/names.ts#nameOf)
 │   │     a key by its action, once something took it (apps/local/app/shared/keys.ts#takenAs)
-│   │     a change, a node or a file opened by a random id that holds for one page load; a change's lane and size; a step's place
-│   │     the time on each page, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
+│   │     a change, a node or a file by an id, the same every day and unreadable without the secret kept beside the file, made in the page before a line waits (apps/local/app/modules/record/names.ts#idOf); a step's place
+│   │     a change opened, its size once read: its files, lines, flows and open flags, as numbers
+│   │     what its review came to (ADR-143): marks turned, how many and by a node's check, a change's, a file's or one over several (apps/local/app/store.ts#mark); a verdict given or taken back (apps/local/app/modules/review/Verdict.tsx#judge); a note written, what it asks, the kind of place it's on and how many images, never its words (apps/local/app/modules/record/names.ts#notedOn)
+│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
 │   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched), a row the box offers when it found nothing not counted: one by its letters alone, a branch for a PR, another search (apps/local/app/modules/palette/Palette.tsx#Palette); a step back or forward (apps/local/app/main.tsx)
 │   │     a failure of the page by the error's name and its place in the built page (apps/local/app/modules/record/names.ts#placeOf)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo

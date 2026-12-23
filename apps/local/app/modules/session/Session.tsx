@@ -20,6 +20,7 @@ import { render as md } from "../../shared/md";
 import { covered, Modal, useLayer } from "../../shared/Modal";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
+import { used } from "../../shared/used";
 import { ago, copy, store as keep, plural } from "../../shared/util";
 import {
   dropNote,
@@ -51,6 +52,7 @@ import {
 import type { Anchor, Note, NoteKind } from "../../types";
 import { showPlace } from "../find/FindBar";
 import { startTour, touring } from "../help/Tour";
+import { notedOn } from "../record/names";
 import { fitSize } from "./size";
 
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
@@ -556,6 +558,15 @@ function Dock() {
         ...((was ? was.from : from) && { from: was ? was.from : from }),
         ...(was?.edited && { edited: was.edited }),
       });
+      if (!was) {
+        used({
+          t: "note",
+          ...(entry && { change: entry }),
+          ...(kind && { kind }),
+          on: notedOn(refs[0]),
+          images: images.length,
+        });
+      }
       clear();
     } catch (err) {
       toast(

@@ -1216,6 +1216,32 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
   });
 });
 
+/** Pastes or drops a picture drawn here, `w` pixels wide, as the browser hands one over. */
+const give = (page: Page, how: "paste" | "drop", w: number, type?: string) =>
+  page.evaluate(
+    async ([how, w, type]) => {
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [w, 120];
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#c96";
+      g.fillRect(0, 0, w, 120);
+      const blob = await new Promise<Blob>((done) =>
+        c.toBlob((b) => done(b!), "image/png")
+      );
+      const data = new DataTransfer();
+      data.items.add(new File([type ? "x" : blob], "my cup.png", { type }));
+      const init = { bubbles: true, cancelable: true };
+      document
+        .querySelector(how === "paste" ? ".dockc textarea" : ".pane, .wrap")!
+        .dispatchEvent(
+          how === "paste"
+            ? new ClipboardEvent("paste", { ...init, clipboardData: data })
+            : new DragEvent("drop", { ...init, dataTransfer: data })
+        );
+    },
+    [how, w, type] as const
+  );
+
 test.describe("the review session: images in notes, and notes on what a PR says", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -1238,32 +1264,6 @@ test.describe("the review session: images in notes, and notes on what a PR says"
       }
     }
   });
-
-  /** Pastes or drops a picture drawn here, `w` pixels wide, as the browser hands one over. */
-  const give = (page: Page, how: "paste" | "drop", w: number, type?: string) =>
-    page.evaluate(
-      async ([how, w, type]) => {
-        const c = document.createElement("canvas");
-        [c.width, c.height] = [w, 120];
-        const g = c.getContext("2d")!;
-        g.fillStyle = "#c96";
-        g.fillRect(0, 0, w, 120);
-        const blob = await new Promise<Blob>((done) =>
-          c.toBlob((b) => done(b!), "image/png")
-        );
-        const data = new DataTransfer();
-        data.items.add(new File([type ? "x" : blob], "my cup.png", { type }));
-        const init = { bubbles: true, cancelable: true };
-        document
-          .querySelector(how === "paste" ? ".dockc textarea" : ".pane, .wrap")!
-          .dispatchEvent(
-            how === "paste"
-              ? new ClipboardEvent("paste", { ...init, clipboardData: data })
-              : new DragEvent("drop", { ...init, dataTransfer: data })
-          );
-      },
-      [how, w, type] as const
-    );
 
   test("an image pasted or dropped joins the note, kept over a reload; alone it's a note; large at a press, Esc back; deleted, undo brings it back; its path in the prompt copied", async ({
     page,
@@ -3167,9 +3167,27 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   }
   await page.keyboard.press("7");
   await page.locator(".chg[data-hunk] .ch").first().click();
+  await expect(page.locator(".chg.sel")).toBeVisible();
+  await page.waitForTimeout(100);
   await page.keyboard.press("f");
+  await page.locator(".nkind.must-fix").click();
   await page.locator(".dockc textarea").fill("Ring the harbor master");
+  await give(page, "paste", 200);
+  await page.locator(".dockc textarea").press("Enter");
+  await expect(page.locator(".dnote")).toHaveCount(1);
+  await page.locator(".dnote").getByRole("button", { name: "Delete" }).click();
   await page.locator(".dockh").first().click();
+  await page.keyboard.press("Escape");
+  // What the review came to: a file checked and unchecked, a verdict given and taken back
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Control+Space");
+  for (let k = 0; k < 2; k++) {
+    await page.keyboard.press("r");
+    await page.waitForTimeout(200);
+    if (await page.locator(".scrim").count()) {
+      await page.keyboard.press("Escape");
+    }
+  }
   await page.evaluate(() =>
     reportError(
       new TypeError("no berth for wt/quiet-bells in quay-api/src/bells.ts")
@@ -3193,7 +3211,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
     expect.arrayContaining(["overview", "review", "diff"])
   );
   expect(of("press").map((l) => l.what)).toEqual(
-    expect.arrayContaining(["ix-row", "grp", "ch"])
+    expect.arrayContaining(["ix-main", "grp", "ch"])
   );
   expect(of("key").map((l) => l.what)).toEqual(
     expect.arrayContaining(["down", "box", "diff", "note"])
@@ -3208,9 +3226,40 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(of("history")).toMatchObject([{ way: "back" }]);
   expect(of("error")).toMatchObject([{ name: "TypeError" }]);
   expect(of("time").every((l) => Number(l.ms) > 0)).toBe(true);
-  // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids are drawn at random
+  // What the review came to, each with the change's id, one for them all
+  const change = of("open").find((l) => l.kind === "change")?.change;
+  expect(change).toMatch(/^[a-z0-9]{12}$/);
+  expect(of("size")).toEqual([
+    expect.objectContaining({ change, files: expect.any(Number) }),
+  ]);
+  expect(of("note")).toMatchObject([
+    { change, kind: "must-fix", on: "lines", images: 1 },
+  ]);
+  expect(of("check")).toMatchObject([
+    { change, on: true, by: "change", n: 1 },
+    { change, on: false, by: "change", n: 1 },
+  ]);
+  expect(of("verdict")).toMatchObject([
+    { change, to: "approved" },
+    { change, to: "none" },
+  ]);
+  expect(of("time").some((l) => l.page === "diff" && l.change === change)).toBe(
+    true
+  );
+  // Opened again another day, in another load of the page, it has the same id
+  await page.reload();
+  await page.keyboard.press("7");
+  const again = () =>
+    readFileSync(path, "utf-8")
+      .trimEnd()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((l) => l.s !== lines[0]!.s && l.kind === "change");
+  await expect.poll(again, { timeout: 10_000 }).not.toEqual([]);
+  expect(again()[0]).toMatchObject({ change });
+  // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids say nothing
   const said = JSON.stringify(
-    lines.map(({ s: _, id: _id, ...l }) => l)
+    lines.map(({ s: _, id: _id, change: _change, ...l }) => l)
   ).toLowerCase();
   for (const word of [
     "quay",

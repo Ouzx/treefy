@@ -9,6 +9,7 @@ import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
 import { graph, headOf, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
+import { used } from "../../shared/used";
 import { store as kept } from "../../shared/util";
 import {
   changeReview,
@@ -342,6 +343,7 @@ export function judge(
     },
     entry
   );
+  used({ t: "verdict", change: entry, to: kind ?? "none" });
   void onPr(entry, kind, r);
   if (kind === "changes") {
     nextKind.value = "must-fix";

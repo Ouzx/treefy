@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { IDLE, nameOf, placeOf, Spent } from "./names";
+import type { Anchor } from "../../types";
+import { IDLE, idOf, nameOf, notedOn, placeOf, Spent } from "./names";
 
 const el = (classes = "", keys?: string, tag = "button") => ({
   tag,
@@ -22,6 +23,38 @@ test("a control's name is its own in the code: its key's action, else its class;
     "qu-fold>summary"
   );
   expect(nameOf([el("btn small")])).toBe("btn");
+});
+
+test("a change's id is the same each time, another for another project, change or secret, and in letters and digits alone", async () => {
+  const id = await idOf("secret", "tea-timer", "branch:wt/lid");
+  expect(id).toMatch(/^[a-z0-9]{12}$/);
+  expect(await idOf("secret", "tea-timer", "branch:wt/lid")).toBe(id);
+  const others = await Promise.all([
+    idOf("another", "tea-timer", "branch:wt/lid"),
+    idOf("secret", "ferry", "branch:wt/lid"),
+    idOf("secret", "tea-timer", "branch:wt/cup"),
+    idOf("secret", "tea-timerbranch:wt/lid", ""),
+  ]);
+  expect(new Set([id, ...others]).size).toBe(5);
+});
+
+test("the kind of place a note is on, never which", () => {
+  const doc = "docs/brew.md";
+  const file = "src/lid.ts";
+  for (const [at, kind] of [
+    [{ doc, node: "Pour" }, "node"],
+    [{ file, lines: [1, 2], quote: "x" }, "lines"],
+    [{ file, symbol: "lid" }, "lines"],
+    [{ file }, "file"],
+    [{ doc }, "doc"],
+    [{ pr: "pr:7" }, "pr"],
+    [{ pr: "pr:7", text: "description", node: "Pour" }, "description"],
+    [{ text: "message" }, "message"],
+    [{ quote: "a word" }, "words"],
+    [undefined, "none"],
+  ] as const) {
+    expect(notedOn(at as Anchor | undefined)).toBe(kind);
+  }
 });
 
 test("nothing that isn't a class of ours is a name: not a color, a path, nor a class with a capital or a dot", () => {
