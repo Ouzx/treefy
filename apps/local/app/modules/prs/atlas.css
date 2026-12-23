@@ -250,3 +250,73 @@
   --pr-closed: var(--red);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* The small one, on Overview: its docs are dragged where you want them, as the big one's are */
+.ma-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 0;
+}
+.ma-head > .faint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.ma-head > .btn {
+  flex: none;
+  margin-left: auto;
+}
+.mini-atlas {
+  position: relative;
+  padding: 8px 8px 12px;
+}
+.mini-atlas > svg {
+  display: block;
+  width: 100%;
+  height: 240px;
+  position: relative;
+  pointer-events: none;
+}
+.ma-room {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: var(--radius-l);
+  background: none;
+  cursor: pointer;
+}
+.mini-atlas .a-doc {
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.mini-atlas .a-doc.held {
+  cursor: grabbing;
+}
+.mini-atlas .disc {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition:
+    stroke var(--duration-quick),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.mini-atlas .a-doc:hover .disc {
+  transform: scale(1.08);
+}
+.mini-atlas .a-doc.held .disc {
+  transform: scale(1.2);
+  stroke: var(--accent);
+}
+.ma-back {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  animation: g-fade var(--duration-fast) var(--ease-smooth-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mini-atlas .disc {
+    transition: none;
+  }
+}

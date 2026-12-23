@@ -154,11 +154,27 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     () => hubbed(shape, graph.nodes, graph.edges),
     [shape, graph]
   );
-  // Where you dropped nodes, each atlas and shape its own: the next plan keeps them, Unpin lets them go
+  // Where you dropped nodes, each atlas and shape its own, kept in this browser by project: the next plan keeps them, Unpin lets them go
+  const pinKey = `treefy:pins:${which}:${name.value}`;
   const pinsBy = useMemo(
-    () => new Map<Shape, Map<string, { x: number; y: number }>>(),
-    [which]
+    () =>
+      new Map(
+        Object.entries(
+          kept.get<Record<string, Record<string, { x: number; y: number }>>>(
+            pinKey,
+            {}
+          )
+        ).map(([s, all]) => [s, new Map(Object.entries(all))])
+      ),
+    [pinKey]
   );
+  const keepPins = () =>
+    kept.set(
+      pinKey,
+      Object.fromEntries(
+        [...pinsBy].map(([s, all]) => [s, Object.fromEntries(all)])
+      )
+    );
   const pinsOf = (s: Shape) =>
     pinsBy.get(s) ?? pinsBy.set(s, new Map()).get(s)!;
   const [, setPinned] = useState(0);
@@ -529,7 +545,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     z: number;
   } | null>(null);
   const pins = pinsOf(shape);
-  const unpin = () => (pins.clear(), setUnpinned((n) => n + 1));
+  const unpin = () => (pins.clear(), keepPins(), setUnpinned((n) => n + 1));
   const tip = useRef<((path?: string, e?: PointerEvent) => void) | undefined>(
     undefined
   );
@@ -658,7 +674,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
               toWorld={toWorld}
               pins={pins}
               news={news}
-              onPins={() => setPinned((n) => n + 1)}
+              onPins={() => (keepPins(), setPinned((n) => n + 1))}
               onPick={pickNode}
               onOpen={openNode}
               onHover={

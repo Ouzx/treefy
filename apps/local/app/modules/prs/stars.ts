@@ -4,6 +4,7 @@ import type { Catalog, Review } from "@treefy/core";
 import { looseOf } from "../../shared/derive";
 import { links as linksOf, model, touched } from "../../shared/tree";
 
+/** A node of a doc, by its place from the doc's middle. */
 interface Dot {
   x: number;
   y: number;
@@ -26,8 +27,47 @@ interface Star {
 interface Edge {
   from: string;
   to: string;
-  d: string;
   cross?: boolean;
+}
+type Pt = Pick<Star, "x" | "y">;
+
+/** An edge's line between its two docs where they are now, bent toward the middle. */
+export const lineOf = ({ cross }: Edge, a: Pt & { root: boolean }, b: Pt) => {
+  const bend = cross ? 0.3 : (a.root ? 0.82 : 0.65) / 2;
+  return `M${a.x},${a.y} Q${(a.x + b.x) * bend},${(a.y + b.y) * bend} ${b.x},${b.y}`;
+};
+
+/** The room kept between two docs, their nodes' dots counted. */
+const GAP = 44;
+/** Moves docs that would lie over each other apart, each as little as it takes; the root, in the middle, stays. */
+export function spread(all: readonly (Pt & Pick<Star, "r" | "root">)[]) {
+  for (let k = 0; k < 80; k++) {
+    let moved = false;
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        const [dx, dy] = [b.x - a.x, b.y - a.y];
+        const far = Math.hypot(dx, dy) || 1;
+        const over = a.r + b.r + GAP - far;
+        if (over <= 0.5) {
+          continue;
+        }
+        moved = true;
+        const [ux, uy] = far === 1 ? [1, 0] : [dx / far, dy / far];
+        const share = a.root || b.root ? over : over / 2;
+        if (!a.root) {
+          a.x -= ux * share;
+          a.y -= uy * share;
+        }
+        if (!b.root) {
+          b.x += ux * share;
+          b.y += uy * share;
+        }
+      }
+    }
+    if (!moved) {
+      return;
+    }
+  }
 }
 
 const polar = (a: number, r: number): [number, number] => [
@@ -153,7 +193,7 @@ export function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
       const ring = all.length > 40 ? (i % 2 ? r + 14 : r + 8) : r + 8;
       const a = (i / all.length) * Math.PI * 2;
       const [dx, dy] = polar(a, ring);
-      return { x: x + dx, y: y + dy, tone: n.tone, name: n.name };
+      return { x: dx, y: dy, tone: n.tone, name: n.name };
     });
     stars.set(path, {
       path,
@@ -208,7 +248,7 @@ export function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
     );
     const dots = nodes.slice(0, 96).map((n, j, all) => {
       const [dx, dy] = polar((j / all.length) * Math.PI * 2, r + 8);
-      return { x: x + dx, y: y + dy, tone: n.tone, name: n.name };
+      return { x: dx, y: dy, tone: n.tone, name: n.name };
     });
     stars.set(p, {
       path: p,
@@ -228,14 +268,7 @@ export function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
     if (!s.parent) {
       continue;
     }
-    const a = stars.get(s.parent)!;
-    const [mx, my] = [(a.x + s.x) / 2, (a.y + s.y) / 2];
-    const pull = a.root ? 0.18 : 0.35;
-    edges.push({
-      from: a.path,
-      to: s.path,
-      d: `M${a.x},${a.y} Q${mx * (1 - pull) + a.x * pull * 0},${my * (1 - pull)} ${s.x},${s.y}`,
-    });
+    edges.push({ from: s.parent, to: s.path });
   }
   // Cross-links: wikilinks a node writes after ←, or attaches beyond the spanning tree
   const docs = [...flows.keys()];
@@ -257,20 +290,14 @@ export function layout(cat: Catalog, lit: ReturnType<typeof lighting>) {
           continue;
         }
         pairs.add(`${p}>${to}`);
-        const a = stars.get(p);
-        const b = stars.get(to);
-        if (a && b) {
-          edges.push({
-            from: p,
-            to,
-            cross: true,
-            d: `M${a.x},${a.y} Q${(a.x + b.x) * 0.3},${(a.y + b.y) * 0.3} ${b.x},${b.y}`,
-          });
+        if (stars.has(p) && stars.has(to)) {
+          edges.push({ from: p, to, cross: true });
         }
       }
     }
   }
   const all = [...stars.values()];
+  spread(all);
   const pad = 90;
   const box = all.length
     ? {

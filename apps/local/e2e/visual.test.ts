@@ -2957,6 +2957,61 @@ test("a change no tree doc explains draws the trees of its PR's message in the f
   );
 });
 
+test("Overview's atlas: a doc dragged stays where it's dropped over a reload, a press on it still opens it, and one button puts them back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "#overview");
+  const doc = page.locator(".mini-atlas .a-doc").last();
+  await doc.scrollIntoViewIfNeeded();
+  const at = () => doc.getAttribute("transform");
+  const own = await at();
+  const box = (await doc.locator(".disc").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y - 24, { steps: 4 });
+  await expect(doc).toHaveClass(/held/);
+  await page.mouse.up();
+  // The drop is no press: the page is still Overview, the doc under the pointer
+  await expect(page.locator(".mini-atlas")).toBeVisible();
+  const moved = (await doc.locator(".disc").boundingBox())!;
+  expect(Math.abs(moved.x + moved.width / 2 - x - 30)).toBeLessThan(2);
+  expect(Math.abs(moved.y + moved.height / 2 - y + 24)).toBeLessThan(2);
+  const put = await at();
+  expect(put).not.toBe(own);
+  await page.reload();
+  await expect(doc).toHaveAttribute("transform", put!);
+
+  await page.locator(".ma-back").click();
+  await expect(doc).toHaveAttribute("transform", own!);
+  await expect(page.locator(".ma-back")).toHaveCount(0);
+  await doc.locator(".disc").click();
+  await expect(page).toHaveURL(/#docs\?.*doc=/);
+});
+
+test("the atlas: a doc dropped somewhere is there after a reload, until Unpin", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "#docs");
+  const doc = page.locator(".atlas-stage .g-node").last();
+  await page.waitForTimeout(600);
+  const box = (await doc.locator(".disc").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 60, y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator(".atlas-unpin")).toHaveText(/1/);
+  await page.reload();
+  await expect(page.locator(".atlas-unpin")).toHaveText(/1/);
+  await page.locator(".atlas-unpin").click();
+  await page.reload();
+  await expect(page.locator(".atlas-stage .g-node").first()).toBeVisible();
+  await expect(page.locator(".atlas-unpin")).toHaveCount(0);
+});
+
 test("the recorder: off at first, turned on in the settings; what was done is in its file, by names from the app's code, and none of the repo's names, paths or typed words are", async ({
   page,
 }) => {

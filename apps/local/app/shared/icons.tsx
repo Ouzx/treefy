@@ -347,6 +347,9 @@ export const Link = (p: P) =>
     </>,
     p
   );
+/** Back to where it was: the docs of Overview's atlas put back. */
+export const Undo = (p: P) =>
+  svg(<path d="M4 8h10.5a5.5 5.5 0 0 1 0 11H9M4 8l4-4M4 8l4 4" />, p);
 export const History = (p: P) =>
   svg(
     <>
