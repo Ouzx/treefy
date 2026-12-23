@@ -170,7 +170,7 @@ The tour your agent wrote with `treefy tour --write`, a step at a time: its word
   <img alt="The review session floating over a review: a question the agent answered, a must-fix and an FYI, each on its place in the change" src="apps/web/public/media/readme/session-light.webp">
 </picture>
 
-treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, a flag, or nothing at all. Press `T` to open it and `F` to add what you picked. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
+treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, a flag, the words of a PR's description, or nothing at all, with an image pasted in where words won't do. Press `T` to open it and `F` to add what you picked. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
 
 ### The PR atlas, Files, Docs and Diff
 
@@ -306,7 +306,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy message [<branch> \| <worktree> \| <commit>] [--write <message.md> \| --write -]` | Saves the review message, what your agent wants you to know first, as Markdown: the app's PR view shows it in place of the PR's description, which stays written for GitHub; or prints the one saved |
 | `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |
 | `treefy link [<name> <path> \| --remove <name>]` | The repos this project's tree docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`, and the review checks it there. Kept for the project, out of its repo; the app's Settings edit them too |
-| `treefy clean [--yes]` | Lists what's stale in the store, a line each with why: tours, pre-reviews and the app's copies of changes that are gone (a branch, worktree or commit no repo here has), doubts no change holds, sessions with no note left; `--yes` deletes them. Never marks, notes, the session open in the app or linked repos. The app prunes the same on its own, once it's 30 days old |
+| `treefy clean [--yes]` | Lists what's stale in the store, a line each with why: tours, pre-reviews and the app's copies of changes that are gone (a branch, worktree or commit no repo here has), doubts no change holds, sessions with no note left, images no note holds; `--yes` deletes them. Never marks, notes, the session open in the app or linked repos. The app prunes the same on its own, once it's 30 days old |
 | `treefy remove [--yes]` | Deletes the store, notes and marks included, after a y/N on a terminal, or with `--yes`; with neither it refuses. Never a tree doc |
 | `treefy mcp` | treefy's tools for any MCP client, over stdio |
 | `treefy --version` | The version |

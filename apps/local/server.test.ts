@@ -321,6 +321,7 @@ describe("guards and the app", () => {
       "POST /api/draw",
       "PUT /api/sessions/active",
       "POST /api/notes",
+      "POST /api/notes/image",
       "POST /api/notes/resolve",
       "POST /api/marks",
       "POST /api/marks/merge",

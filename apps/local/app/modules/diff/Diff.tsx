@@ -79,7 +79,12 @@ import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FilesPane } from "../review/FilesPane";
-import { PrText, usePrBodies } from "../review/PrView";
+import {
+  descriptionOf,
+  PrText,
+  textInView,
+  usePrBodies,
+} from "../review/PrView";
 import {
   check,
   flipSince,
@@ -304,16 +309,17 @@ function Cards({
       pick(to);
     }
   });
-  // F, anywhere, adds the card picked to the review session; the arrows scroll the cards
+  // F, anywhere, adds the card picked to the review session, with none its PR's message while it's in view; the arrows scroll the cards
   useEffect(() => {
     here.note = () => {
       const h =
         selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined;
       writeNote(
-        selItem &&
-          (cardOf(selItem).length > 1
+        selItem
+          ? cardOf(selItem).length > 1
             ? { file: selItem.f.path }
-            : { file: selItem.f.path, lines: span(h) })
+            : { file: selItem.f.path, lines: span(h) }
+          : textInView(pane.current)
       );
     };
     here.pane = () => pane.current;
@@ -720,7 +726,7 @@ function PrMessage({
           {pr.head} → {pr.base}
         </span>
       </summary>
-      <div class="dmsg-body article prose mdv">
+      <div class="dmsg-body article prose mdv" data-at={descriptionOf(pr)}>
         <PrText text={text} entry={entry} />
       </div>
     </details>

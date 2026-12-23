@@ -47,6 +47,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     kept as their folders in order.json beside repos.json, the names it was given first, the rest after as they were (apps/local/modules/repos/order.ts#orderFile)
 │   │   ├── /api/record ..... how you use treefy, while you ask for it (ADR-138): GET says whether it records, where and how much; PUT turns it on or off; POST writes events down; DELETE drops them → apps/local/modules/record/record.routes.ts#recordRoutes
 │   │   │     one file for every app of yours, usage.jsonl in treefy's data folder, only yours to read; past 5 MB the oldest lines go (apps/local/modules/record/record.ts#record, apps/local/modules/record/record.ts#CAP)
+│   │   │     while it records, GET gives the page the secret its ids are made with, usage.key beside the file, deleted with it (apps/local/modules/record/record.ts#recorded, apps/local/modules/record/record.ts#dropRecorded)
 │   │   │     off, a POST is refused; on, only events of a known shape: no key more, no text that could be a path or a sentence (apps/local/modules/record/record.ts#isUsed, apps/local/modules/record/record.ts, apps/local/app/types.ts#Used)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
@@ -112,8 +113,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/sessions ... every review session with a note, and the one the agent reads; PUT points it at another → apps/local/shared/notes.ts#activate
 │   │   │     one emptied of its notes isn't listed, unless it's the one open (apps/local/shared/notes.ts#sessions)
 │   │   │     PUT /api/sessions/name names one, or takes its name away, kept in its file; JSON only (apps/local/shared/notes.ts#renameSession)
+│   │   │     with the folder its notes' images are in, whose paths the copied prompt names (apps/local/shared/notes.ts#imageFolder, apps/local/app/store.ts#imageFolder)
 │   │   ├── /api/notes ...... a session's notes; POST saves one, checked whole; DELETE removes one → apps/local/modules/notes/notes.routes.ts#flaw ← see [[docs/notes]]
 │   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/shared/notes.ts#setResolved)
+│   │   │     POST /api/notes/image keeps an image for a note, its bytes in base64, and gives its name; GET sends it as /api/image does, never one outside its folder (apps/local/shared/notes.ts#saveImage, apps/local/shared/http.ts#imageSent)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/shared/notes.ts#tour
 │   │   │     with none → 204, /api/prereview and /api/message the same (apps/local/modules/notes/notes.routes.ts#notesRoutes)
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/shared/notes.ts#tourIn)
@@ -546,7 +549,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each note, and each place in it, keeps where in the app it was written, and goes back there (apps/local/app/modules/session/Session.tsx#goBack)
 │   │     then to the place itself: its lines a third down the pane and lit, its change or node opened when that view doesn't list it (apps/local/app/modules/find/FindBar.tsx#showPlace, apps/local/app/modules/find/find.ts#placeIn)
 │   │     before it's sent, the composer shows those places as the note will: where each chip was added, else where it's written, following you as you move
-│   │   └── Mentions → words picked in code, a tree, a doc or a PR offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
+│   │     images pasted or dropped into a note, small under its words, large at a press (apps/local/app/modules/session/Session.tsx#Images, apps/local/app/modules/session/images.css)
+│   │   └── Mentions → words picked in code, a tree, a doc, a PR, its description or a review message offer to go in, quoted from where they are, the app's own words not; a right-click on any of those adds it as a chip, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
 │   │         a pre-review's call, an agent's doubt or a node's flag as itself: its place, its words quoted, which the chip and the menu show; a call's or a doubt's from its mark's popover (apps/local/app/shared/first.ts#callPlace, apps/local/app/shared/AgentCall.tsx#CallPop)
 │   ├── Settings → in tabs, each a group of what it holds: System, the app as this browser keeps it, and Project, the project open's → apps/local/app/modules/settings/Settings.tsx#SettingsDialog, apps/local/app/shared/bits.tsx#Tabs
 │   │     System: the look, reading code, the review, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab)
@@ -568,8 +572,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     off, no listener and nothing kept; a snapshot page has none, as its Source can't record (apps/local/app/modules/record/recorder.ts#load, apps/local/app/shared/used.ts#used)
 │   │     a control pressed by the name it has in the code, its key's action or its class, never its words; a link in an author's text by none (apps/local/app/modules/record/names.ts#nameOf)
 │   │     a key by its action, once something took it (apps/local/app/shared/keys.ts#takenAs)
-│   │     a change, a node or a file opened by a random id that holds for one page load; a change's lane and size; a step's place
-│   │     the time on each page, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
+│   │     a change, a node or a file by an id, the same every day and unreadable without the secret kept beside the file, made in the page before a line waits (apps/local/app/modules/record/names.ts#idOf); a step's place
+│   │     a change opened, its size once read: its files, lines, flows and open flags, as numbers
+│   │     what its review came to (ADR-143): marks turned, how many and by a node's check, a change's, a file's or one over several (apps/local/app/store.ts#mark); a verdict given or taken back (apps/local/app/modules/review/Verdict.tsx#judge); a note written, what it asks, the kind of place it's on and how many images, never its words (apps/local/app/modules/record/names.ts#notedOn)
+│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
 │   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched), a row the box offers when it found nothing not counted: one by its letters alone, a branch for a PR, another search (apps/local/app/modules/palette/Palette.tsx#Palette); a step back or forward (apps/local/app/main.tsx)
 │   │     a failure of the page by the error's name and its place in the built page (apps/local/app/modules/record/names.ts#placeOf)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo

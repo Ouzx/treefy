@@ -18,6 +18,7 @@ import { io } from "@treefy/local/shared/io";
 import {
   active,
   doubts,
+  forAgent,
   home,
   markRead,
   notes,
@@ -308,7 +309,8 @@ try {
       const id = values.session ?? active(store);
       const open = sessions(store)
         .filter((x) => values.all || x.id === id)
-        .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved));
+        .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved))
+        .map((n) => forAgent(store, n));
       markRead(
         store,
         sessions(store)
@@ -517,7 +519,7 @@ function usage(): never {
       "       treefy doc add <path> <title>   (a new tree doc: its title, then the tree on stdin, fenced or plain, as Tidy draws it)",
       "       treefy doc edit <path> [--title <title>]   (the doc's tree from stdin, as Tidy draws it; its words and sections kept, its title too unless given; a title alone with nothing on stdin)",
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
-      "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions and copies of changes that are gone; --yes deletes them, never marks or notes)",
+      "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions, images no note holds and copies of changes that are gone; --yes deletes them, never marks or notes)",
       "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
       "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, task, link, doc, section and next, each on the repo it names)",
     ].join("\n")

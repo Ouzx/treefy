@@ -1216,6 +1216,207 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
   });
 });
 
+/** Pastes or drops a picture drawn here, `w` pixels wide, as the browser hands one over. */
+const give = (page: Page, how: "paste" | "drop", w: number, type?: string) =>
+  page.evaluate(
+    async ([how, w, type]) => {
+      const c = document.createElement("canvas");
+      [c.width, c.height] = [w, 120];
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#c96";
+      g.fillRect(0, 0, w, 120);
+      const blob = await new Promise<Blob>((done) =>
+        c.toBlob((b) => done(b!), "image/png")
+      );
+      const data = new DataTransfer();
+      data.items.add(new File([type ? "x" : blob], "my cup.png", { type }));
+      const init = { bubbles: true, cancelable: true };
+      document
+        .querySelector(how === "paste" ? ".dockc textarea" : ".pane, .wrap")!
+        .dispatchEvent(
+          how === "paste"
+            ? new ClipboardEvent("paste", { ...init, clipboardData: data })
+            : new DragEvent("drop", { ...init, dataTransfer: data })
+        );
+    },
+    [how, w, type] as const
+  );
+
+test.describe("the review session: images in notes, and notes on what a PR says", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test.afterEach(async ({ page }) => {
+    const { origin, headers } = server();
+    const at = `${origin}/api`;
+    const list = await page.request.get(`${at}/sessions?project=tea-timer`, {
+      headers,
+    });
+    for (const s of ((await list.json()) as { sessions: { id: string }[] })
+      .sessions) {
+      const r = await page.request.get(
+        `${at}/notes?project=tea-timer&session=${s.id}`,
+        { headers }
+      );
+      for (const n of (await r.json()) as { id: string }[]) {
+        await page.request.delete(`${at}/notes?project=tea-timer&id=${n.id}`, {
+          headers,
+        });
+      }
+    }
+  });
+
+  test("an image pasted or dropped joins the note, kept over a reload; alone it's a note; large at a press, Esc back; deleted, undo brings it back; its path in the prompt copied", async ({
+    page,
+  }) => {
+    await page
+      .context()
+      .grantPermissions(["clipboard-read", "clipboard-write"]);
+    await open(page, views.diff);
+    await page.locator(".dockfab").click();
+    const field = page.locator(".dockc textarea");
+    const kept = page.locator(".dfield .nimg-open img");
+    await give(page, "paste", 200);
+    await expect(kept).toHaveCount(1);
+    await give(page, "drop", 320);
+    await expect(kept).toHaveCount(2);
+    await expect(page.locator(".nimg.coming")).toHaveCount(0);
+    // One that isn't an image is refused in words, the others kept
+    await give(page, "paste", 1, "text/plain");
+    await expect(page.locator(".toast").last()).toContainText(
+      "not a PNG, JPEG, GIF or WebP image"
+    );
+    await page.locator(".dfield .nimg-x").first().click();
+    await expect(kept).toHaveCount(1);
+    await field.fill("The lid sits too low");
+    // Unsent, its words and image are there after a reload
+    await page.evaluate(() =>
+      localStorage.setItem("treefy:session-open", "true")
+    );
+    await page.reload();
+    await expect(field).toHaveValue("The lid sits too low");
+    await expect(kept).toHaveJSProperty("naturalWidth", 320);
+    await field.press("Enter");
+    const note = page.locator(".dnote");
+    await expect(note).toContainText("The lid sits too low");
+    await expect(kept).toHaveCount(0);
+    await note.locator(".nimg-open").click();
+    const large = page.locator(".modal.nlarge img");
+    await expect(large).toHaveJSProperty("naturalWidth", 320);
+    await page.keyboard.press("Escape");
+    await expect(large).toHaveCount(0);
+    await expect(note).toBeVisible();
+    // Back in the composer, its image with it
+    await note.getByRole("button", { name: "Edit the note" }).click();
+    await expect(kept).toHaveCount(1);
+    await page.locator(".dedit button").click();
+    await expect(kept).toHaveCount(0);
+    // An image alone is a note
+    await give(page, "paste", 240);
+    await field.press("Enter");
+    await expect(note).toHaveCount(2);
+    await expect(note.nth(1).locator(".nimg-open img")).toHaveJSProperty(
+      "naturalWidth",
+      240
+    );
+    await note.nth(1).getByRole("button", { name: "Delete" }).click();
+    await expect(note).toHaveCount(1);
+    await page.locator(".dockh > svg").click();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press("Control+z");
+    await expect(note.nth(1).locator(".nimg-open img")).toHaveJSProperty(
+      "naturalWidth",
+      240
+    );
+    await page.locator(".dockf button").click();
+    const copied = await page.evaluate(() => navigator.clipboard.readText());
+    const paths = [...copied.matchAll(/Image to open: (.+)/g)].map(
+      (m) => m[1]!
+    );
+    expect(paths).toHaveLength(2);
+    for (const path of paths) {
+      expect(statSync(path).size).toBeGreaterThan(100);
+      expect(path).toMatch(/\/\.git\/treefy\/images\/[a-z0-9]{24}\.png$/);
+    }
+  });
+
+  const SAID =
+    "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n";
+  const say = async (page: Page) => {
+    await fakePrs(page, {
+      "wt/steep-alarm": { number: 12, state: "open", title: "A reminder" },
+    });
+    await page.route(/\/api\/pr\?/, (r) => r.fulfill({ json: { body: SAID } }));
+  };
+  /** Picks an element's words, as a drag over them does. */
+  const pick = (page: Page, css: string) =>
+    page.locator(css).evaluate((el) => {
+      getSelection()!.selectAllChildren(el);
+      document.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    });
+  const lit = (page: Page) =>
+    page.evaluate(() =>
+      [...(CSS.highlights.get("fd-hit") ?? [])].map(String).join("|")
+    );
+
+  test("words picked in Diff's PR message go in a note by F, and the note goes back to them, lit; with none picked, F notes the message whole", async ({
+    page,
+  }) => {
+    await say(page);
+    await open(page, views.diff);
+    await pick(page, ".dmsg-body p");
+    await expect(page.locator(".mpop")).toBeVisible();
+    await page.keyboard.press("f");
+    const chip = page.locator(".dchip");
+    await expect(chip).toContainText("PR #12 · description");
+    await expect(chip).toContainText("A reminder a minute before");
+    await page.locator(".dockc textarea").fill("Say why a minute");
+    await page.keyboard.press("Enter");
+    const back = page.locator(".dnote .dplaces button");
+    await expect(back).toHaveText("Diff › #12 description");
+    // Its card folded and another page open: the way back opens both
+    await page.locator(".dmsg summary").click();
+    await page.evaluate(() => (location.hash = "#overview"));
+    await expect(page.locator(".dmsg")).toHaveCount(0);
+    await back.click();
+    await expect(page.locator(".dmsg-body p")).toBeVisible();
+    await expect
+      .poll(() => lit(page))
+      .toBe("A reminder a minute before the tea is ready.");
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await page.keyboard.press("f");
+    await expect(chip).toHaveText("PR #12 · description");
+  });
+
+  test("Review's PR view: a review message noted, by its words or a node of its tree", async ({
+    page,
+  }) => {
+    await say(page);
+    await page.route(/\/api\/message\?/, (r) =>
+      r.fulfill({
+        json: {
+          entry: "branch:wt/steep-alarm",
+          text: SAID,
+          written: "2026-12-01T11:00:00Z",
+        },
+      })
+    );
+    await open(page, views.pr);
+    await expect(page.locator(".prd-msg")).toBeVisible();
+    await page.keyboard.press("f");
+    const chip = page.locator(".dchip");
+    await expect(chip).toHaveText("Review message · branch wt/steep-alarm");
+    await page
+      .locator(".prd-body [data-name^='a minute before']")
+      .click({ button: "right" });
+    await page
+      .locator(".mmenu button", { hasText: "Add to the review session" })
+      .click();
+    await expect(chip.nth(1)).toHaveText(
+      "Review message · branch wt/steep-alarm · a minute before"
+    );
+  });
+});
+
 /** A PR body treefy wrote, made up: the author's words, a details block, a script; then treefy's Flow, Flags and Changed files. */
 const TREEFY_BODY = [
   "Steeping now rings a minute early, so the tea never sits past its time.",
@@ -2859,9 +3060,12 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(await found("prs: web 5")).toEqual([[bells, both]]);
     expect(await found("prs: sam-l")).toEqual([[bells, "author sam-lee"]]);
     expect(await found("prs: next bells")).toEqual([[bells, "into next"]]);
-    // The task's own title, which no PR of it has
-    expect(await found("prs: empty is")).toEqual([
-      ["#14 An empty berth says so", "task An empty berth says it is empty"],
+    // What its agent says it does, in words its title doesn't have
+    expect(await found("prs: berth no ship")).toEqual([
+      [
+        "#14 An empty berth says so",
+        "does A berth with no ship says so, in place of nothing.",
+      ],
     ]);
     // One whose branch isn't here
     expect(await found("prs: merged")).toEqual([
@@ -3065,9 +3269,27 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   }
   await page.keyboard.press("7");
   await page.locator(".chg[data-hunk] .ch").first().click();
+  await expect(page.locator(".chg.sel")).toBeVisible();
+  await page.waitForTimeout(100);
   await page.keyboard.press("f");
+  await page.locator(".nkind.must-fix").click();
   await page.locator(".dockc textarea").fill("Ring the harbor master");
+  await give(page, "paste", 200);
+  await page.locator(".dockc textarea").press("Enter");
+  await expect(page.locator(".dnote")).toHaveCount(1);
+  await page.locator(".dnote").getByRole("button", { name: "Delete" }).click();
   await page.locator(".dockh").first().click();
+  await page.keyboard.press("Escape");
+  // What the review came to: a file checked and unchecked, a verdict given and taken back
+  await page.keyboard.press("Space");
+  await page.keyboard.press("Control+Space");
+  for (let k = 0; k < 2; k++) {
+    await page.keyboard.press("r");
+    await page.waitForTimeout(200);
+    if (await page.locator(".scrim").count()) {
+      await page.keyboard.press("Escape");
+    }
+  }
   await page.evaluate(() =>
     reportError(
       new TypeError("no berth for wt/quiet-bells in quay-api/src/bells.ts")
@@ -3091,7 +3313,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
     expect.arrayContaining(["overview", "review", "diff"])
   );
   expect(of("press").map((l) => l.what)).toEqual(
-    expect.arrayContaining(["ix-row", "grp", "ch"])
+    expect.arrayContaining(["ix-main", "grp", "ch"])
   );
   expect(of("key").map((l) => l.what)).toEqual(
     expect.arrayContaining(["down", "box", "diff", "note"])
@@ -3106,9 +3328,40 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(of("history")).toMatchObject([{ way: "back" }]);
   expect(of("error")).toMatchObject([{ name: "TypeError" }]);
   expect(of("time").every((l) => Number(l.ms) > 0)).toBe(true);
-  // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids are drawn at random
+  // What the review came to, each with the change's id, one for them all
+  const change = of("open").find((l) => l.kind === "change")?.change;
+  expect(change).toMatch(/^[a-z0-9]{12}$/);
+  expect(of("size")).toEqual([
+    expect.objectContaining({ change, files: expect.any(Number) }),
+  ]);
+  expect(of("note")).toMatchObject([
+    { change, kind: "must-fix", on: "lines", images: 1 },
+  ]);
+  expect(of("check")).toMatchObject([
+    { change, on: true, by: "change", n: 1 },
+    { change, on: false, by: "change", n: 1 },
+  ]);
+  expect(of("verdict")).toMatchObject([
+    { change, to: "approved" },
+    { change, to: "none" },
+  ]);
+  expect(of("time").some((l) => l.page === "diff" && l.change === change)).toBe(
+    true
+  );
+  // Opened again another day, in another load of the page, it has the same id
+  await page.reload();
+  await page.keyboard.press("7");
+  const again = () =>
+    readFileSync(path, "utf-8")
+      .trimEnd()
+      .split("\n")
+      .map((l) => JSON.parse(l) as Record<string, unknown>)
+      .filter((l) => l.s !== lines[0]!.s && l.kind === "change");
+  await expect.poll(again, { timeout: 10_000 }).not.toEqual([]);
+  expect(again()[0]).toMatchObject({ change });
+  // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids say nothing
   const said = JSON.stringify(
-    lines.map(({ s: _, id: _id, ...l }) => l)
+    lines.map(({ s: _, id: _id, change: _change, ...l }) => l)
   ).toLowerCase();
   for (const word of [
     "quay",

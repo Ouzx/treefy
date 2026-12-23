@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -28,6 +29,8 @@ const at = (name: string) =>
 const file = () => at("usage.jsonl");
 /** Records while this file is there, for every app of yours, whatever its port. */
 const flag = () => at("usage.on");
+/** What the page makes the ids of changes, nodes and files with: with the file alone, none can be matched to a name. */
+const secret = () => at("usage.key");
 
 const NAME = /^[a-z][\w>-]{0,60}$/i;
 const ID = /^[a-z0-9]{4,16}$/;
@@ -38,20 +41,41 @@ const number = (v: unknown) =>
 const text = (re: RegExp) => (v: unknown) =>
   typeof v === "string" && re.test(v);
 const bool = (v: unknown) => typeof v === "boolean";
+const KIND = /^(must-fix|question|fyi|btw)$/;
+const ON = /^(node|lines|file|doc|pr|description|message|words|none)$/;
 type Check = (v: unknown) => boolean;
 /** What each event holds, by its type: every key it may have, `?` after one it may lack. Nothing else is written, so no words are. */
 const SHAPES: Record<string, Record<string, Check>> = {
   start: { "version?": text(/^\d+\.\d+\.\d+[\w.-]{0,20}$/) },
-  time: { ms: number },
+  time: { ms: number, "change?": text(ID) },
   page: {},
   press: { what: text(NAME), by: text(/^(mouse|key)$/) },
   key: { what: text(NAME) },
   open: {
     kind: text(/^(change|node|file|step)$/),
+    "change?": text(ID),
     "id?": text(ID),
     "n?": number,
-    "code?": number,
-    "files?": number,
+  },
+  size: {
+    change: text(ID),
+    files: number,
+    lines: number,
+    flows: number,
+    flags: number,
+  },
+  check: {
+    change: text(ID),
+    on: bool,
+    by: text(/^(node|change|file|all)$/),
+    n: number,
+  },
+  verdict: { change: text(ID), to: text(/^(approved|changes|none)$/) },
+  note: {
+    "change?": text(ID),
+    "kind?": text(KIND),
+    on: text(ON),
+    images: number,
   },
   history: { way: text(WAY) },
   menu: { what: text(NAME), picked: bool, ms: number },
@@ -94,11 +118,21 @@ export function isUsed(x: unknown): boolean {
   );
 }
 
-export const recorded = (): Recorded => ({
-  on: existsSync(flag()),
-  path: file(),
-  bytes: existsSync(file()) ? statSync(file()).size : 0,
-});
+/** Whether it records, and how much; while it does, the ids' secret too, made as it's first asked for and kept till the record is deleted. */
+export function recorded(): Recorded {
+  const on = existsSync(flag());
+  if (on && !existsSync(secret())) {
+    writeFileSync(secret(), randomBytes(32).toString("base64url"), {
+      mode: 0o600,
+    });
+  }
+  return {
+    on,
+    path: file(),
+    bytes: existsSync(file()) ? statSync(file()).size : 0,
+    ...(on && { secret: readFileSync(secret(), "utf-8") }),
+  };
+}
 
 export function setRecorded(on: boolean) {
   if (on) {
@@ -126,4 +160,8 @@ export function record(events: readonly unknown[]) {
   }
 }
 
-export const dropRecorded = () => rmSync(file(), { force: true });
+/** Deletes it, its secret too: what's recorded next can't be joined with what was. */
+export function dropRecorded() {
+  rmSync(file(), { force: true });
+  rmSync(secret(), { force: true });
+}

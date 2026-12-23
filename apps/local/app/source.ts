@@ -1,6 +1,13 @@
 import type { FileChange, Hunk } from "@treefy/core";
 
-import { applied, fileKey, newestFirst, resolvedAs, summary } from "./types";
+import {
+  applied,
+  fileKey,
+  IMAGE_CAP,
+  newestFirst,
+  resolvedAs,
+  summary,
+} from "./types";
 import type {
   About,
   Commit,
@@ -303,7 +310,7 @@ export function api(key?: string): Source {
       return r.status === 404 ? undefined : (await ok(r)).json();
     },
     sessions: (name) =>
-      json<{ active: string | null; sessions: Session[] }>(
+      json<{ active: string | null; sessions: Session[]; images: string }>(
         `/api/sessions?${of(name)}`
       ),
     async activate(name, id) {
@@ -345,6 +352,29 @@ export function api(key?: string): Source {
         })
       );
     },
+    async addImage(name, image) {
+      // Never read whole just to be refused
+      if (image.size > IMAGE_CAP) {
+        throw new Error(`an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
+      }
+      const url = await new Promise<string>((done, failed) => {
+        const r = new FileReader();
+        r.addEventListener("load", () => done(r.result as string));
+        r.addEventListener("error", () => failed(r.error));
+        r.readAsDataURL(image);
+      });
+      const kept = await json<{ name: string }>(
+        `/api/notes/image?${of(name)}`,
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ data: url.slice(url.indexOf(",") + 1) }),
+        }
+      );
+      return kept.name;
+    },
+    noteImage: (name, image) =>
+      `/api/notes/image?${of(name)}&name=${enc(image)}${key ? `&key=${enc(key)}` : ""}`,
     async tour(name, entry) {
       const r = await fetch(`/api/tour?${of(name)}&entry=${enc(entry)}`);
       return r.status === 204

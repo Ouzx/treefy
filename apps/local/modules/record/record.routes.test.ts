@@ -79,6 +79,54 @@ test("on, each event is a line of JSON in a file only you can read; off again, r
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
 });
 
+test("the ids' secret: told only while it records, kept over off and on, in a file only you can read, and new once the record is deleted", async () => {
+  const { say, state, file } = await recorder();
+  expect(await state()).not.toHaveProperty("secret");
+  const on = async () => {
+    await say("PUT", { on: true });
+    return (await state()).secret;
+  };
+  const first = await on();
+  expect(first).toMatch(/^[\w-]{43}$/);
+  const key = file.replace("usage.jsonl", "usage.key");
+  expect(statSync(key).mode & 0o777).toBe(0o600);
+  await say("PUT", { on: false });
+  expect(await state()).not.toHaveProperty("secret");
+  expect(await on()).toBe(first);
+  await say("DELETE");
+  expect(existsSync(key)).toBe(false);
+  expect((await state()).secret).toMatch(/^[\w-]{43}$/);
+  expect((await state()).secret).not.toBe(first);
+});
+
+test("what a review came to: a change by its id, its size, checks, verdicts, notes, and nothing of what's in them", async () => {
+  const { say, lines } = await recorder();
+  await say("PUT", { on: true });
+  const change = "a1b2c3d4e5f6";
+  const of = (e: object) => ({ ...AT, page: "review", ...e });
+  const good = [
+    of({ t: "open", kind: "change", change }),
+    of({ t: "size", change, files: 4, lines: 23, flows: 1, flags: 2 }),
+    of({ t: "time", ms: 900, change }),
+    of({ t: "check", change, on: true, by: "file", n: 3 }),
+    of({ t: "verdict", change, to: "none" }),
+    of({ t: "note", change, kind: "must-fix", on: "description", images: 1 }),
+    of({ t: "note", on: "none", images: 0 }),
+  ];
+  expect((await say("POST", good)).status).toBe(204);
+  expect(lines()).toEqual(good);
+  for (const bad of [
+    of({ t: "verdict", change: "branch:wt/x", to: "approved" }),
+    of({ t: "verdict", change, to: "Looks good" }),
+    of({ t: "check", change, on: true, by: "src/pay.ts", n: 1 }),
+    of({ t: "note", change, on: "none", images: 0, text: "Ring it" }),
+    of({ t: "note", change, on: "none", images: ["a.png"] }),
+    of({ t: "size", change, files: 4, lines: 23, flows: 1 }),
+  ]) {
+    expect([bad, (await say("POST", [bad])).status]).toEqual([bad, 400]);
+  }
+});
+
 test("only the shapes it knows, whatever a page sends: no key it doesn't know, nothing that reads as a path, a name or a sentence", async () => {
   const { say, file } = await recorder();
   await say("PUT", { on: true });

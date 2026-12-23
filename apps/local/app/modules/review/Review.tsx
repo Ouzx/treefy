@@ -242,7 +242,18 @@ export function check(
   const { keys, held } = own
     ? { keys: [...asked], held: 0 }
     : bulk(asked, on, u.must, before);
-  mark(keys, on, (k) => u.lines.get(k));
+  const files = [...u.files.values()].filter((ks) =>
+    ks.some((k) => keys.includes(k))
+  ).length;
+  const by =
+    kind === "tree"
+      ? "node"
+      : keys.length === 1
+        ? "change"
+        : files === 1
+          ? "file"
+          : "all";
+  mark(keys, on, (k) => u.lines.get(k), undefined, by);
   const after = marks.value;
   const all =
     on &&
@@ -264,11 +275,15 @@ export function check(
       keys.filter((k) => before.has(k)),
       true,
       (k) => u.lines.get(k),
-      was
+      was,
+      by
     ),
     mark(
       keys.filter((k) => !before.has(k)),
-      false
+      false,
+      undefined,
+      undefined,
+      by
     )
   );
   const said = all
@@ -279,7 +294,7 @@ export function check(
         ? `${on ? "Marked" : "Unmarked"} ${plural(keys.length, kind === "code" ? "change" : "mark")} reviewed`
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
-  step(text, back, () => mark(keys, on, (k) => u.lines.get(k)));
+  step(text, back, () => mark(keys, on, (k) => u.lines.get(k), undefined, by));
   // Steps are quiet; one that left must-read changes open says so
   if (held) {
     toast(text);

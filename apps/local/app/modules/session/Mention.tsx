@@ -1,3 +1,4 @@
+import { placeText } from "@treefy/core";
 import { useEffect, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
@@ -21,7 +22,7 @@ export function placeOf(el: Element, range?: Range): Anchor | undefined {
   }
   const at = JSON.parse(box.dataset.at!) as Anchor;
   const node = el.closest<HTMLElement>("[data-name]");
-  if (at.doc && !at.node && node && box.contains(node)) {
+  if ((at.doc || at.text) && !at.node && node && box.contains(node)) {
     at.node = node.dataset.name;
   }
   if (at.file) {
@@ -194,7 +195,7 @@ export function Mention() {
   // Where it is, and the words a place quotes of itself, as a pre-review's call does
   const place = menu && anchorWords(menu.at);
   const said =
-    menu?.at.quote && (menu.at.doc || menu.at.file || menu.at.pr)
+    menu?.at.quote && placeText(menu.at)
       ? ` ${anchorWords({ quote: menu.at.quote })}`
       : "";
   return (
@@ -210,7 +211,7 @@ export function Mention() {
             type="button"
             onClick={done(() => writeNote(pop.at))}
             {...tip(
-              `Add the words to the review session${pop.at.doc || pop.at.file || pop.at.pr ? `, from ${anchorWords(pop.at)}` : ""}`,
+              `Add the words to the review session${placeText(pop.at) ? `, from ${anchorWords(pop.at)}` : ""}`,
               "note"
             )}
           >

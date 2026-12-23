@@ -3,6 +3,21 @@ import { createHash } from "node:crypto";
 export const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
 
+/**
+ * An image's bytes under its own type, never sniffed as another, and a policy that runs nothing, so an SVG's script never runs, even
+ * opened on its own.
+ */
+export const imageSent = (bytes: Uint8Array, type: string) =>
+  new Response(new Uint8Array(bytes), {
+    headers: {
+      "content-type": type,
+      "x-content-type-options": "nosniff",
+      "content-security-policy":
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      "cache-control": "no-store",
+    },
+  });
+
 /** A short name for some text, as a tag or a folder's name. */
 export const hashOf = (text: string) =>
   createHash("sha256").update(text).digest("base64url").slice(0, 16);

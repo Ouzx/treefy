@@ -2,6 +2,7 @@ import { noteText } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
   active,
+  forAgent,
   home,
   listing,
   markRead,
@@ -53,5 +54,5 @@ export async function mineText(dir: string) {
     return "No open note on a change this session wrote the line of.\n";
   }
   markRead(store, [...new Set(open.map((n) => n.session))]);
-  return `${open.map(noteText).join("\n\n")}\n\nResolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"\n`;
+  return `${open.map((n) => noteText(forAgent(store, n))).join("\n\n")}\n\nResolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"\n`;
 }

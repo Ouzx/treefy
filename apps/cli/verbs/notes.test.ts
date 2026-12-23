@@ -1,9 +1,17 @@
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
-import { activate, notes, saveNote } from "@treefy/local/shared/notes";
+import {
+  activate,
+  notes,
+  saveImage,
+  saveNote,
+} from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { ISO, run, workspace, note } from "../shared/workspace";
+
+/** An image's first bytes, which say it's a PNG. */
+const PNG = Buffer.from("\u0089PNG\r\n\u001A\n and its pixels", "latin1");
 
 describe("treefy notes and treefy tour", () => {
   test("treefy notes prints the open notes of the review session open in treefy app; --session names another, --all every one, --json as JSON, --sessions lists them", () => {
@@ -136,6 +144,71 @@ describe("treefy notes and treefy tour", () => {
         "  > export function send(batch: string[]) {",
         "  >   return batch.length",
         "  Is this the same rule?",
+        ""
+      )
+    );
+  });
+
+  test("a note's images are each a path to open, under its words: in treefy notes, --json, --mine and next; an image alone is a note", () => {
+    const { wt, store } = workspace();
+    const [cup, lid] = [saveImage(store, PNG)!, saveImage(store, PNG)!];
+    saveNote(
+      store,
+      note("n-two", "s1", 1, { text: "The cup overlaps.", images: [cup, lid] })
+    );
+    saveNote(store, note("n-one", "s1", 2, { text: "", images: [cup] }));
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-two on branch:wt/send",
+        "  The cup overlaps.",
+        `  Image to open: ${store}/images/${cup}`,
+        `  Image to open: ${store}/images/${lid}`,
+        "",
+        "- n-one on branch:wt/send",
+        `  Image to open: ${store}/images/${cup}`,
+        ""
+      )
+    );
+    expect(
+      JSON.parse(run(["notes", "--json"], wt)[1]).map((n: Note) => n.images)
+    ).toEqual([
+      [`${store}/images/${cup}`, `${store}/images/${lid}`],
+      [`${store}/images/${cup}`],
+    ]);
+    expect(run(["next"], wt)[1]).toContain(
+      t(
+        '- Note n-one: 1 image → act on it, then treefy notes --resolve n-one --reply "<what you did>"',
+        `  - Image to open: ${store}/images/${cup}`,
+        ""
+      )
+    );
+  });
+
+  test("a note on a PR's description or a review message says which, the PR and its repo, a node of a tree in it, and the words picked", () => {
+    const { wt, store } = workspace();
+    saveNote(
+      store,
+      note("n-said", "s1", 1, {
+        at: {
+          pr: "pr:7",
+          repo: "app",
+          text: "description",
+          quote: "a minute before",
+        },
+        refs: [
+          { pr: "pr:7", text: "message", node: "ring the bell" },
+          { file: "lib/src/job.ts", lines: [2, 2] },
+        ],
+        text: "Say why a minute.",
+      })
+    );
+    activate(store, "s1");
+    expect(run(["notes"], wt)[1]).toContain(
+      t(
+        "- n-said on branch:wt/send, at lib/src/job.ts:2, on the description of PR #7 (app), the review message (treefy message) of PR #7 › ring the bell",
+        "  > a minute before",
+        "  Say why a minute.",
         ""
       )
     );

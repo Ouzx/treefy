@@ -14,7 +14,7 @@ import { opens } from "../../app/shared/files";
 import { IMAGE_CAP, imageType } from "../../app/types";
 import type { Side } from "../../app/types";
 import { file, image, log, safe } from "../../shared/data";
-import { fail, message } from "../../shared/http";
+import { fail, imageSent, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
 import { autoLink, linkedRepos, nameFlaw } from "../../shared/links";
@@ -22,10 +22,7 @@ import { noteById } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
 import { applyHunk, inside, isHunk, sameHunk, worktreeFile } from "./worktree";
 
-/**
- * An image, as Files draws it: its bytes under its own type, never sniffed as another, and a policy that runs nothing, so an SVG's
- * script never runs, even opened on its own; a larger one than the cap says its size, any other file isn't one.
- */
+/** An image, as Files draws it (shared/http.ts#imageSent); a larger one than the cap says its size, any other file isn't one. */
 const imageOf = async (path: string, got: Awaited<ReturnType<typeof image>>) =>
   imageType(path) === undefined
     ? fail(415, `not an image: ${path}`)
@@ -36,15 +33,7 @@ const imageOf = async (path: string, got: Awaited<ReturnType<typeof image>>) =>
             413,
             `${path} is ${got.size} bytes, over the ${IMAGE_CAP} bytes drawn`
           )
-        : new Response(new Uint8Array(got.bytes), {
-            headers: {
-              "content-type": got.type,
-              "x-content-type-options": "nosniff",
-              "content-security-policy":
-                "default-src 'none'; style-src 'unsafe-inline'; sandbox",
-              "cache-control": "no-store",
-            },
-          });
+        : imageSent(got.bytes, got.type);
 
 /** A repo's files: one read, an image, a path's history; a worktree's hunk undone or applied back, a file opened in the OS's app, a note's suggestion applied. */
 export async function filesRoutes(

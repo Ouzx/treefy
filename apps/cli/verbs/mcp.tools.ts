@@ -17,7 +17,7 @@ export const TOOLS = [
   {
     name: "notes",
     description:
-      "The open notes of the review session the person has open in treefy, oldest first: each one's id, what it asks (a must-fix, a question, an FYI or a BTW), the change and the places it points at, the words quoted there, its text, and a suggested fix as a diff. Read them when you start or continue work and whenever the person says they reviewed; act on each in order, then resolve it with treefy's resolve tool.",
+      "The open notes of the review session the person has open in treefy, oldest first: each one's id, what it asks (a must-fix, a question, an FYI or a BTW), the change and the places it points at, the words quoted there, its text, the path of each image in it (open it to see what the person means), and a suggested fix as a diff. Read them when you start or continue work and whenever the person says they reviewed; act on each in order, then resolve it with treefy's resolve tool.",
     inputSchema: {
       type: "object",
       properties: {

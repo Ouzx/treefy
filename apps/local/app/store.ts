@@ -1,8 +1,10 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Signal } from "@preact/signals";
+import { placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
+import { used } from "./shared/used";
 import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
 import type {
@@ -19,6 +21,7 @@ import type {
   Side,
   Source,
   Tour,
+  Used,
 } from "./types";
 
 export type View =
@@ -797,8 +800,14 @@ export function mark(
   on: boolean,
   what?: (key: string) => { file: string; lines: string[] } | undefined,
   /** What marks taken back remembered (an undo): each made again as it was. */
-  was: Readonly<Record<string, Marked>> = {}
+  was: Readonly<Record<string, Marked>> = {},
+  /** What the check was on, for the recorder (types.ts#Used). */
+  by: Extract<Used, { t: "check" }>["by"] = "all"
 ) {
+  const n = keys.filter((k) => marks.value.has(k) !== on).length;
+  if (n && active.value) {
+    used({ t: "check", change: active.value, on, by, n });
+  }
   const at = new Date().toISOString();
   changeReview(
     on
@@ -838,10 +847,23 @@ effect(() => kept.set("treefy:session-open", sessionOpen.value));
 /** The places the next note points at, as chips in its composer: what c, a note button, a menu or a selection added. */
 export const noteRefs = signal<Anchor[]>([]);
 const placeKey = (a: Anchor) =>
-  JSON.stringify([a.doc, a.node, a.file, a.lines, a.symbol, a.pr, a.quote]);
+  JSON.stringify([
+    a.doc,
+    a.node,
+    a.file,
+    a.lines,
+    a.symbol,
+    a.pr,
+    a.repo,
+    a.text,
+    a.quote,
+  ]);
 export const noteId = () =>
   `n${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 export const newSessionId = () => `s${Date.now().toString(36)}`;
+
+/** The folder the project's notes keep their images in: a copied note names each one's path. */
+export const imageFolder = signal("");
 
 let notesOf = "";
 /** Reads the sessions, and the active one's notes: once a project, and again when forced, as an agent answers. */
@@ -861,6 +883,7 @@ export async function loadNotes(force = false) {
     }
     batch(() => {
       sessionId.value = id;
+      imageFolder.value = s.images ?? "";
       sessionList.value = s.sessions;
       notes.value = list;
     });
@@ -885,7 +908,7 @@ export const here: {
 export function writeNote(at?: Anchor) {
   if (
     at &&
-    (at.doc || at.file || at.pr || at.quote) &&
+    (placeText(at) || at.quote) &&
     !noteRefs.value.some((x) => placeKey(x) === placeKey(at))
   ) {
     // Where it was added, to go back there from the note

@@ -1,4 +1,46 @@
+import type { Anchor, NotedOn } from "../../types";
+
 // What the recorder may say of what you did (ADR-138): names from the app's own code, and times; never words, code, paths or names
+
+/**
+ * The id a change, a node or a file has in the record: the same each day, so one review reads over several, and nothing without the
+ * secret kept beside the file (modules/record/record.ts#recorded).
+ */
+export async function idOf(secret: string, ...what: string[]) {
+  const bytes = (s: string) => new TextEncoder().encode(s);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    bytes(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sum = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    bytes(JSON.stringify(what))
+  );
+  return [...new Uint8Array(sum, 0, 12)]
+    .map((b) => (b % 36).toString(36))
+    .join("");
+}
+
+/** The kind of place a note is on. */
+export const notedOn = (a?: Anchor): NotedOn =>
+  a?.text ??
+  (a?.node
+    ? "node"
+    : a?.file
+      ? a.lines || a.symbol
+        ? "lines"
+        : "file"
+      : a?.doc
+        ? "doc"
+        : a?.pr
+          ? "pr"
+          : a?.quote
+            ? "words"
+            : "none");
 
 /** An element as its name is read from: its tag, the keys its tooltip names (shared/Tip.tsx#tip), its classes. */
 export interface Named {

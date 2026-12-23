@@ -48,15 +48,17 @@ const nodeWords = (node: string) => {
   const name = node.split(": ")[0]!;
   return name.length > 40 ? `${name.slice(0, 39).trimEnd()}…` : name;
 };
-/** A place in a few words: its file and lines, its node, its PR, its doc. */
+/** A place in a few words: a change's text and a node of a tree in it, its file and lines, its node, its PR, its doc. */
 const placeWords = (a: Anchor) =>
-  a.file
-    ? fileWords(a.file, a.lines, a.symbol)
-    : a.node
-      ? nodeWords(a.node)
-      : a.pr
-        ? prWords(a.pr)
-        : a.doc && docWords(a.doc);
+  a.text
+    ? `${a.text === "message" ? "review message" : `${a.pr ? `${prWords(a.pr)} ` : ""}description`}${a.node ? ` › ${nodeWords(a.node)}` : ""}`
+    : a.file
+      ? fileWords(a.file, a.lines, a.symbol)
+      : a.node
+        ? nodeWords(a.node)
+        : a.pr
+          ? prWords(a.pr)
+          : a.doc && docWords(a.doc);
 
 /** A doc's tree as a view shows it: Docs the catalog's, the others the review's, with its changes. */
 function treeOf(doc: string, docsFirst: boolean, here: Here) {
@@ -141,13 +143,16 @@ export function routeOf(f: NoteFrom): Route | { tour: string; step: number } {
 /**
  * Where a note from before it kept its place goes: where it points, on the change it was written on. Lines or a symbol in Files, on
  * that change's head side, never a working tree that may not have the file; a node in its review; a file's changes there, else the
- * file; a PR in the PRs.
+ * file; a PR in the PRs; its description or its review message in Review's PR view.
  */
 export function placeRoute(
   a: Anchor,
   entry: string | undefined,
   here: Here = {}
 ): Route {
+  if (a.text) {
+    return { view: "review", mode: "pr", entry };
+  }
   if (a.pr) {
     return { view: "prs", pr: a.pr };
   }

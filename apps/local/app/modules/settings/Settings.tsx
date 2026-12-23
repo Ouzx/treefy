@@ -754,9 +754,10 @@ function Recording() {
           label="Record how I use treefy"
           hint={
             <>
-              Writes what you press, where you go and for how long, never a
-              name, a path or a word you type, to{" "}
-              <span class="mono rec-path">{r.path}</span>. It stays on this
+              Writes what you press, where you go and for how long, how big each
+              change is and what your review of it came to; never a name, a path
+              or a word you type. It goes to{" "}
+              <span class="mono rec-path">{r.path}</span> and stays on this
               computer: nothing is sent.
             </>
           }

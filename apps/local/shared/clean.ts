@@ -10,6 +10,8 @@ import {
   doubts,
   dropDoubts,
   got,
+  IMAGE,
+  imagesHeld,
   locked,
   sessionFile,
   writable,
@@ -30,6 +32,8 @@ export interface Stale {
 
 /** How long the app leaves what's stale before it prunes it: last written this long ago. */
 const OLD = 30 * 86_400_000;
+/** How long an image no note holds is left alone: a note being written may hold it, or one just deleted, for undo to bring back. */
+const DRAFT = 86_400_000;
 
 const KIND: Record<string, string> = {
   branch: "a branch",
@@ -52,7 +56,7 @@ const maybe = <T>(read: () => T) => {
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
  * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; a session with no note that isn't
- * the active one; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
+ * the active one; an image no note holds, a day after it was pasted; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
  * own task. What's gone is the core's (`gone`, `unheld`).
  */
 export async function stale(
@@ -120,6 +124,8 @@ export async function stale(
   const old = doubts(store).filter((d) => Date.parse(d.created) < before);
   const loose = await unheld(io, root, old);
   const on = active(store);
+  // None known while a session doesn't read, as it may hold any
+  const held = maybe(() => imagesHeld(store));
   return [
     ...of(files),
     ...old.flatMap((d) =>
@@ -162,6 +168,14 @@ export async function stale(
           ]
         : [];
     }),
+    ...names(join(store, "images")).flatMap((name) => {
+      const path = `images/${name}`;
+      return IMAGE.test(name) &&
+        at(path) < Math.min(before, Date.now() - DRAFT) &&
+        held?.has(name) === false
+        ? [{ path, why: "an image no note holds", at: at(path) }]
+        : [];
+    }),
     ...of(copies),
   ];
 }
@@ -171,8 +185,8 @@ const empty = (path: string) =>
   maybe(() => sessionFile(got(path)).notes)?.length === 0;
 
 /**
- * Deletes what `stale` listed, and gives what it deleted: a session only while it's still empty and not the active one, read again
- * under its lock; doubts dropped from doubts.json and links from tasks.json under theirs, the others kept. A store a newer treefy
+ * Deletes what `stale` listed, and gives what it deleted: an image only while no note holds it still; a session only while it's still
+ * empty and not the active one, read again under its lock; doubts dropped from doubts.json and links from tasks.json under theirs, the others kept. A store a newer treefy
  * wrote is never touched.
  */
 export function prune(store: string, list: Stale[]): Stale[] {
@@ -181,6 +195,7 @@ export function prune(store: string, list: Stale[]): Stale[] {
   if (dropped.size) {
     dropDoubts(store, dropped);
   }
+  const held = maybe(() => imagesHeld(store));
   return list.filter((s) => {
     if (s.doubt) {
       return true;
@@ -190,6 +205,12 @@ export function prune(store: string, list: Stale[]): Stale[] {
       return true;
     }
     const path = join(store, s.path);
+    if (
+      s.path.startsWith("images/") &&
+      held?.has(s.path.slice("images/".length)) !== false
+    ) {
+      return false;
+    }
     if (s.path.startsWith("sessions/")) {
       return locked(path, () => {
         const still =

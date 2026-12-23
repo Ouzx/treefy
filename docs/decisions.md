@@ -190,6 +190,7 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
 └── The owner's nineteenth review round, 2026-12-23
     ├── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+    ├── ADR-143 · Notes take images and point at what a PR says; the recorder follows a change over days, to what its review came to → apps/local/shared/notes.ts#saveImage, packages/core/src/notes.ts#Anchor, apps/local/app/modules/find/FindBar.tsx#showText, apps/local/app/modules/record/names.ts#idOf
     └── ADR-144 · An agent is told what treefy ready lists before it stops, and no review opens on empty trees → mod/guard.ts#leftAsk, apps/cli/verbs/ready.ts#bareLeft, apps/local/app/modules/review/SaidTrees.tsx#SaidTrees
 ```
 
@@ -1083,7 +1084,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 
 - **Context:** the owner wants to learn from their own behavior where the app is hard to use, and to read it with their agent. treefy collects nothing, and says so in its README.
 - **Decision, yours, and only when you ask:** a setting, "Record how I use treefy", off at first. On, the page tells the app's own server, on 127.0.0.1, what was done, and the server writes a line of JSON an event to one file in treefy's data folder that only you can read. It is sent nowhere. Off, the page has no listener, and the server refuses events, so an old tab can't go on. The setting says what is written and where, and deletes it.
-- **Decision, what was done, never on what:** names come from the app's code: a key's action, a control's class (apps/local/app/modules/record/names.ts#nameOf). A change, a node and a file get a random id for that page load, so their order and the way back can be read, not which they were. A search is its scope, its length, how much it found and which was picked. The server takes only events of known shapes and no text with a slash, a dot or a space (apps/local/modules/record/record.ts#isUsed), and a test goes round the app over a repo of telling names and finds none of them in the file.
+- **Decision, what was done, never on what:** names come from the app's code: a key's action, a control's class (apps/local/app/modules/record/names.ts#nameOf). A change, a node and a file get an id, so their order and the way back can be read, not which they were (random for each page load at first; the same every day since ADR-143). A search is its scope, its length, how much it found and which was picked. The server takes only events of known shapes and no text with a slash, a dot or a space (apps/local/modules/record/record.ts#isUsed), and a test goes round the app over a repo of telling names and finds none of them in the file.
 - **Decision, a file and no screen:** no summary in the app and no verb for it. What to ask of it isn't known yet, and lines of JSON answer any question put to them.
 - **Consequences:** the file holds at most 5 MB, the oldest lines dropped. A page open as it is turned on elsewhere records from its next load. What was typed can't be read back, so why a search failed has to be asked of its owner.
 
@@ -1094,6 +1095,26 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one line a branch:** `treefy task --says "<one sentence>"`, with `--after <branch>` for what has to merge first and `--repos` for which repo's PR does. An agent writes its own branch's alone, in a file of its own, so ten agents at once never undo each other. `treefy ready` asks for it once; with none, the PR's title is the sentence, so every PR is in the list from the start.
 - **Decision, the order is worked out, never stored:** from the PRs' bases, the lines and the sizes, each time the page reads them (packages/core/src/task.ts#mergeOrder). A merge, a new base or a new line moves it at once, with no agent to remind.
 - **Consequences:** the order knows nothing it isn't told: two PRs that change the same lines and say nothing of each other are placed by size. GitHub shows that conflict once the first is merged.
+
+## ADR-143 · Notes take images and point at what a PR says; the recorder follows a change over days, to what its review came to
+
+- **Context:** the owner, on the review session: "allow me to paste images into the session", "allow me to add review notes to the pr messages as well". A screenshot had to be described in words, and a PR's description, which the agent wrote and can rewrite, was the one text in the app a note couldn't point at.
+- **Decision, an image is a file, the note its name:** the server keeps each one as it's pasted, in the store beside the sessions, and the note lists names (`images`). A name is random, so nothing of the file it came from is kept, and its type is read from its bytes: PNG, JPEG, GIF or WebP, 10 MB at most (apps/local/shared/notes.ts#saveImage). An agent gets a whole path and the words "Image to open", which any agent's file reader takes. In base64 inside the note, `treefy notes` would print megabytes.
+- **Decision, when an image goes:** once no note holds it, by `treefy clean` a day after it was pasted, by the app's prune after thirty (apps/local/shared/clean.ts#stale). The day leaves alone what a draft holds, and what undo may bring back.
+- **Decision, which text:** a place says `text`, the PR's description or the review message, beside the PR and its repo. A review message is one for the whole change, its PRs in several repos too, so it is named by the branch, which is what `treefy message` takes.
+- **Decision, back to the words:** the note keeps the words picked, no position: a description edited since still lights them where they are now, and one that lost them shows the text whole (apps/local/app/modules/find/FindBar.tsx#showText).
+- **Decision, the recorder stays a local file:** the owner: "i want default off otel, and i dont want to send it anyhwere, local file keep only, to record my review behaviour, analyze and make it better with you". Off at first, as ADR-138 has it, and no OpenTelemetry package: it brings an exporter nobody wants, and lines of JSON answer the same questions.
+- **Decision, an id that lasts:** a review goes over days, and ids drawn for each page load couldn't join them. An id is now an HMAC of the project and the change, node or file (apps/local/app/modules/record/names.ts#idOf). Its secret is a file beside the record, deleted with it, so the record alone matches no name, and one begun after a delete can't be joined to the last. With the secret, someone who can guess a branch's name can check the guess, so `usage.key` is never handed over with the file.
+- **Decision, what a review came to:** a change's size as it's opened, each check with how many marks it turned and by what, each verdict, each note by its kind, its kind of place and its images, and the time on each page said with the change open there. Not the scrolling: time on a change and the way back to a node or a file say where a review went back and forth, for a line each instead of hundreds.
+- **What the file can answer**, each question a few lines of `jq` over `usage.jsonl`:
+  - How long does a review take, for its size, over how many days, and on which page: Diff, Review or the Wizard? (`time`, `size`)
+  - Is a big change read as carefully as a small one: minutes a hundred lines, and marks made by "all" against one by one? (`time`, `size`, `check`)
+  - What was approved with nothing checked, or in under a minute? (`verdict`, `check`, `time`)
+  - Which nodes and files are opened again and again in one review, and so didn't explain themselves the first time? (`open`)
+  - Do open flags, or many flows, lead to changes requested? (`size`, `verdict`)
+  - What do notes ask for, on code, on a node or on what the PR says, and where does it take an image to say it? (`note`)
+  - What is done by the mouse that has a key, which keys are never used, and which searches and menus end in nothing? (`press`, `key`, `search`, `menu`)
+- **Consequences:** words that stand twice in a description light twice. A verdict sent to GitHub carries notes' words alone, never their images. A window left open as the record is deleted elsewhere goes on with the old secret until its next load. The file doesn't say why: what a note said, or what made a review slow, is still asked of its owner.
 
 ## ADR-144 · An agent is told what treefy ready lists before it stops, and no review opens on empty trees
 

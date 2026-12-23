@@ -1,6 +1,6 @@
 import { answered } from "@treefy/core";
 import type { Review } from "@treefy/core";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Badge } from "../../shared/bits";
 import type { DocView } from "../../shared/derive";
@@ -11,11 +11,44 @@ import { prsHere, refOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
-import { answers, go, loadMessage, messages, name, src } from "../../store";
-import type { Entry, Pr } from "../../types";
+import {
+  answers,
+  go,
+  here,
+  loadMessage,
+  messages,
+  name,
+  src,
+  writeNote,
+} from "../../store";
+import type { Anchor, Entry, Pr } from "../../types";
 import { WORD } from "../prs/Prs";
+import { placeOf } from "../session/Mention";
 import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
+
+/** A PR's description as a place for a note: the PR, and its repo in a workspace. */
+export const descriptionOf = (pr: Pr) =>
+  JSON.stringify({
+    pr: pr.id,
+    repo: pr.repo,
+    text: "description",
+  } satisfies Anchor);
+
+/** The description or review message heading what a view shows, whole: what F notes with nothing picked. */
+export const textInView = (view: Element | null | undefined) => {
+  const el = [
+    ...(view?.querySelectorAll(
+      ".prd-body[data-at], .dmsg[open] > .dmsg-body"
+    ) ?? []),
+  ].find((x) => {
+    const r = x.getBoundingClientRect();
+    return (
+      r.bottom > view!.getBoundingClientRect().top + 48 && r.top < innerHeight
+    );
+  });
+  return el && placeOf(el);
+};
 
 /**
  * The PR, as GitHub's own page opens on it (ADR-118): its description as its author wrote it, read from GitHub, as Markdown, its
@@ -50,6 +83,12 @@ export function PrView({
     ),
   };
   const names = new Map(views.map((v) => [v.doc.path, v.m.names]));
+  // F, with no words picked, notes the text in view whole
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    here.note = () => writeNote(textInView(page.current));
+    return () => void (here.note = undefined);
+  }, []);
   // A flag with no answer of its own: the PR body it would write leaves it unanswered (PrView.test.ts)
   const open = review.flags.filter((f) => !a[f.text]?.trim());
   const tag = msg && (
@@ -63,7 +102,7 @@ export function PrView({
     </span>
   );
   return (
-    <div class="prview">
+    <div class="prview" ref={page}>
       <div class="prview-in">
         {/* A task's PRs, one in each repo, one after the other; its agent's message in the first one's place */}
         {(prs.length ? prs : [undefined]).map((pr, i) => (
@@ -118,7 +157,19 @@ export function PrView({
                 </button>
               )}
             </div>
-            <div class="prd-body article prose mdv">
+            <div
+              class="prd-body article prose mdv"
+              data-at={
+                msg && !i
+                  ? JSON.stringify({
+                      pr: id.startsWith("branch:") ? id : undefined,
+                      text: "message",
+                    } satisfies Anchor)
+                  : pr && src.value.prBody
+                    ? descriptionOf(pr)
+                    : undefined
+              }
+            >
               {msg && !i ? (
                 <Md text={msg.text} entry={id} />
               ) : pr ? (

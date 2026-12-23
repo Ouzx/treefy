@@ -50,6 +50,7 @@
 @import "./modules/review/flag-flash.css";
 @import "./shared/undo.css";
 @import "./modules/session/fix.css";
+@import "./modules/session/images.css";
 @import "./shared/since.css";
 @import "./modules/review/since-commits.css";
 @import "./modules/prs/prs.css";
