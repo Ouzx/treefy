@@ -426,8 +426,16 @@ function Cards({
               ),
             450
           );
-        } else if (items.length) {
-          check(keysOf(items, u), on, u, titles, "code");
+        } else {
+          // Once all is checked, what the filter hides is unchecked too, as the button does
+          const every = keysOf(all, u);
+          const keys =
+            !on && stateOf(every, marks.value) === "done"
+              ? every
+              : keysOf(items, u);
+          if (keys.length) {
+            check(keys, on, u, titles, "code");
+          }
         }
       } else if (k === "fold") {
         const c = el();

@@ -1,4 +1,4 @@
-import type { FileChange, Hunk } from "@treefy/core";
+import type { TasksSaid, FileChange, Hunk } from "@treefy/core";
 
 import {
   applied,
@@ -28,7 +28,6 @@ import type {
   Snapshot,
   Source,
   Synced,
-  Tasks,
   Tour,
   Doubt,
 } from "./types";
@@ -449,7 +448,7 @@ export function api(key?: string): Source {
       }),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
-    tasks: (name) => json<Tasks>(`/api/tasks?${of(name)}`),
+    tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
     setRecorded: (on) =>
       json<Recorded>("/api/record", {

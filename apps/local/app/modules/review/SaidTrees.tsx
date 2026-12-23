@@ -25,19 +25,24 @@ export function SaidTrees({
   children: ComponentChildren;
 }) {
   const id = route.value.entry ?? "";
-  const texts = usePrBodies(prsHere().get(id) ?? []);
+  const prs = prsHere().get(id) ?? [];
+  const texts = usePrBodies(prs);
   useEffect(() => void (id && loadMessage(id)), [id]);
-  const said = [messages.value.get(id)?.text, ...texts];
+  // Each text with its repo: its trees name files from that repo's top; the review message's, from the workspace's or any of them
+  const said = [
+    { repo: "", text: messages.value.get(id)?.text },
+    ...prs.map((p, i) => ({ repo: p.repo ?? "", text: texts[i] })),
+  ];
   const trees = useMemo(
     () =>
-      said.flatMap((text) =>
+      said.flatMap(({ repo, text }) =>
         prParts(text ?? "").flatMap((p) =>
           "tree" in p
-            ? [{ name: titleOf(p.tree), tree: model(p.tree).tree }]
+            ? [{ name: titleOf(p.tree), repo, tree: model(p.tree).tree }]
             : []
         )
       ),
-    [said.join("\0")]
+    [JSON.stringify(said)]
   );
   if (review.links.length || !trees.length) {
     return <>{children}</>;
@@ -48,23 +53,26 @@ export function SaidTrees({
         No tree doc explains this change yet, so here is what its PR draws. A
         file named in it goes to its change.
       </p>
-      {trees.map(({ name, tree }, i) => (
+      {trees.map(({ name, repo, tree }, i) => (
         <div class="treecard" key={i} style={{ "--i": i }}>
           {name && <div class="tch">{name}</div>}
           <FlowTree
             tree={tree}
             full
             onRef={({ path, line, symbol }) => {
-              // Written from its repo's top: in a workspace, the change has it under that repo's folder
-              const f = review.files.find(
-                (x) => x.path === path || x.path.endsWith(`/${path}`)
-              );
+              const own =
+                repo && !path.startsWith(`${repo}/`) ? `${repo}/${path}` : path;
+              const f =
+                review.files.find((x) => x.path === own) ??
+                (repo
+                  ? undefined
+                  : review.files.find((x) => x.path.endsWith(`/${path}`)));
               if (f) {
                 onFile(f.path);
               } else {
                 go({
                   view: "files",
-                  file: path,
+                  file: own,
                   line,
                   symbol,
                   entry: id,

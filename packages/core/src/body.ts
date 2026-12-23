@@ -157,9 +157,14 @@ export const carries = (texts: readonly string[], d: DocChange) => {
   );
 };
 
-/** An answer that only says what its flag does, that no doc explains the code: "No tree doc covers it yet". */
-const RESTATED =
-  /^(?:there(?:'s| is| are) )?(?:no|not) (?:\w+ )?(?:(?:tree[- ]?)?docs?|flows?|nodes?|(?:yet )?documented|(?:yet )?covered)\b/i;
+/** An answer that only says what its flag does, that no doc explains the code, "No tree doc covers it yet", with no reason in it. */
+const restated = (answer: string) =>
+  /^(?:there(?:'s| is| are) )?(?:no|not) (?:\w+ )?(?:(?:tree[- ]?)?docs?|flows?|nodes?|(?:yet )?documented|(?:yet )?covered)\b/i.test(
+    answer
+  ) &&
+  !/:\s*\S|\b(?:need(?:s|ed)?|require[sd]?|chang\w*|on purpose|because|since)\b/i.test(
+    answer
+  );
 
 /**
  * The answer a body's lines give a flag, worded `text`: `- <flag> → <answer>`, the flag written as the body writes it. Code no node
@@ -173,7 +178,7 @@ const answerOf = (lines: readonly string[], f: Flag, text = f.text) => {
   return lines
     .filter((l) => l.startsWith(head))
     .map((l) => l.slice(head.length).trim())
-    .find((l) => l && !(f.kind === "unexplained" && RESTATED.test(l)));
+    .find((l) => l && !(f.kind === "unexplained" && restated(l)));
 };
 
 /** The lines of a PR body that answer something, `- … → …`: all an app needs of it to know its flags' answers. */

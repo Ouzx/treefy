@@ -53,6 +53,7 @@ export {
   plural,
   priorOf,
   reviewFile,
+  heldAt,
   revOf,
   since,
   span,
@@ -124,11 +125,15 @@ export {
 export {
   leftLines,
   type Left,
+  lineOf,
   mergeOrder,
   type Placed as PlacedWork,
   SAYS,
   saysOf,
   type TaskLine,
+  taskOf,
+  type TasksSaid,
+  waitsOf,
 } from "./task";
 export { idOf, targetOf } from "./review/target";
 export type {

@@ -1,3 +1,4 @@
+import { lineOf, taskOf } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
   useEffect,
@@ -64,7 +65,7 @@ import {
   reposOf,
   titleOf,
 } from "../../shared/prs";
-import { lineOf, tasksHere, taskOf } from "../../shared/tasks";
+import { tasksHere } from "../../shared/tasks";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { useSearched } from "../../shared/used";
@@ -137,7 +138,7 @@ function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
   const said = tasksHere();
   const branch =
     e?.target.kind === "branch" ? e.target.name : e?.branch || prs[0]?.head;
-  const task = branch && taskOf(said, branch);
+  const task = branch && taskOf(said.links, branch);
   return [
     ...prs.flatMap((p) => [
       ["PR", refOf(p, true)] as const,

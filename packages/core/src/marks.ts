@@ -113,6 +113,14 @@ export const revOf = (r: Review) =>
     ? `w:${hash(JSON.stringify(r.files))}`
     : r.repos.map((x) => x.head).join(",");
 
+/**
+ * Whether what was said of a change at the revision `was` holds at `now`: at the same one, or with a repo less, as a part merged with
+ * its branch gone leaves the other repos' commits the ones it was said of.
+ */
+export const heldAt = (was: string, now: string) =>
+  was === now ||
+  (!!now && now.split(",").every((head) => was.split(",").includes(head)));
+
 /** Whose move a change waits on: yours, the agent's, or nobody's once you approved it. */
 export type Turn = "yours" | "agent" | "done";
 
@@ -136,7 +144,7 @@ export function turnOf({
   const state: "approved" | "changes" | undefined =
     must || verdict?.kind === "changes"
       ? "changes"
-      : verdict?.kind === "approved" && verdict.rev === rev
+      : verdict?.kind === "approved" && heldAt(verdict.rev, rev)
         ? "approved"
         : undefined;
   const out = (turn: Turn, why: string) => ({
@@ -147,7 +155,7 @@ export function turnOf({
   if (!seen) {
     return out("yours", "not reviewed yet");
   }
-  if (seen.rev !== rev) {
+  if (!heldAt(seen.rev, rev)) {
     return out("yours", "new changes since you looked");
   }
   const answers = notes.filter(

@@ -1,4 +1,4 @@
-import { turnOf } from "@treefy/core";
+import { heldAt, turnOf } from "@treefy/core";
 import type { Seen, Verdict } from "@treefy/core";
 
 import type { Entry, Lane, Note, Pr } from "../types";
@@ -145,7 +145,7 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
     };
   }
   // Looked at as it is now: nothing in it was written since
-  const looked = !!c.seen && c.seen.rev === c.rev;
+  const looked = !!c.seen && c.rev !== undefined && heldAt(c.seen.rev, c.rev);
   const draft = open.find((p) => p.state === "draft");
   if (draft && !looked) {
     return {

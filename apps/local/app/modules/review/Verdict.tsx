@@ -1,5 +1,5 @@
 import { computed, signal } from "@preact/signals";
-import { revOf } from "@treefy/core";
+import { heldAt, revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -389,7 +389,7 @@ export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
     entry,
     r,
     k === "approve"
-      ? v?.kind === "approved" && v.rev === revOf(r)
+      ? v?.kind === "approved" && heldAt(v.rev, revOf(r))
         ? undefined
         : "approved"
       : v?.kind === "changes"
@@ -510,7 +510,7 @@ export function TurnPill({
 /** The review's verdict: its turn, and Approve and Request changes, each with its key, each pressed again to take it back. */
 export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
   const v = verdicts.value[entry];
-  const approved = v?.kind === "approved" && v.rev === revOf(r);
+  const approved = v?.kind === "approved" && heldAt(v.rev, revOf(r));
   return (
     <span class="verdict">
       {/* Icons alone, their names for a screen reader, their state in the tooltip (round 17) */}

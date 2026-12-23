@@ -160,7 +160,8 @@ export function ChangesPane({
             <AllButton
               done={stateOf(all, m) === "done"}
               what="every change listed here"
-              keyed
+              // With a node picked, the keys take the node's changes, whatever else is listed
+              keyed={node === undefined || scope === "node"}
               onClick={() => checkAll(all, keys, u, titles)}
             />
           )}

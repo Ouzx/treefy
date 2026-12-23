@@ -25,6 +25,12 @@ type Shop = {
   left?: string[];
   /** Agents reviewed it with treefy before: its store holds a tour. */
   toured?: true;
+  /** The repo the next shell command commits in, by its top. */
+  commits?: string;
+  /** How many commits each repo has had: its HEAD. */
+  heads?: Record<string, number>;
+  /** /shop and /plain are repos of one workspace, on one branch. */
+  one?: true;
   /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
   notes?: string;
   /** More files to read, by their path. */
@@ -121,8 +127,18 @@ function shop(on: On, s: Shop = {}) {
       },
     });
     const [cmd, ...rest] = e.argv;
+    // Whether the store holds a tour, and where home is
+    if (cmd === "sh" && rest[1]?.startsWith("for d in tours")) {
+      return done(s.toured ? 0 : 1);
+    }
+    if (cmd === "sh" && rest[1]?.startsWith("printf")) {
+      return done(0, "/home/me");
+    }
     if (cmd === "git") {
-      const dir = rest[1]!;
+      // A path as git resolves it: ~/shop is linked to the shop here
+      const dir = rest[1]!
+        .replace(/^\/home\/me/, "")
+        .replaceAll(/\/[^/]+\/\.\./g, "");
       const top = ["/shop", "/plain"].find(
         (r) => dir === r || dir.startsWith(`${r}/`)
       );
@@ -131,7 +147,13 @@ function shop(on: On, s: Shop = {}) {
       }
       // Where the store is: the repo's git folder, and no superproject around it
       if (rest.includes("--git-common-dir")) {
-        return done(0, `${top}/.git\n`);
+        return done(0, `${s.one ? "/shop" : top}/.git\n`);
+      }
+      if (rest.includes("symbolic-ref")) {
+        return done(0, "wt/pay\n");
+      }
+      if (rest.includes("HEAD")) {
+        return done(0, `${s.heads?.[top] ?? 0}\n`);
       }
       if (rest.includes("--show-superproject-working-tree")) {
         return done(0);
@@ -196,11 +218,7 @@ function shop(on: On, s: Shop = {}) {
         }
       : done(0);
   });
-  on("fs.exists", (_, e) => ({
-    value:
-      DIRS.includes(e.path) ||
-      (!!s.toured && e.path.endsWith("/.git/treefy/tours")),
-  }));
+  on("fs.exists", (_, e) => ({ value: DIRS.includes(e.path) }));
   on("session.cwd", () => ({ value: "/shop" }));
   on("fs.stat", (_, e) => {
     const real = landing(e.path);
@@ -229,6 +247,10 @@ function shop(on: On, s: Shop = {}) {
     (s.tools ??= []).push(
       `${e.tool} ${"notebook_path" in e ? e.notebook_path : "file_path" in e ? e.file_path : ""}`
     );
+    if (e.tool === "Bash" && s.commits) {
+      s.heads = { ...s.heads, [s.commits]: (s.heads?.[s.commits] ?? 0) + 1 };
+      s.commits = undefined;
+    }
     return { result: {} };
   });
   on("classic.Stop", () => (s.held ? { block: s.held } : {}));
@@ -404,23 +426,50 @@ test("a branch with commits of its own: all treefy ready lists holds the stop on
   expect(s.ran?.some((r) => r.startsWith("check"))).toBe(false);
 });
 
-test("a commit or a PR through the shell is checked at the stop as an edit is, in the folder it goes to; other commands aren't", async ($, on) => {
-  const s: Shop = { left: ["- No tour: write one"] };
+test("a commit or a PR through the shell is checked at the stop as an edit is, in the repo whose HEAD it moved, wherever the command went", async ($, on) => {
+  const s: Shop = {};
   shop(on, s);
-  await bash($, "git log --grep=commit && ls docs");
-  await bash($, "git commit-tree HEAD^{tree}");
-  await bash($, "git -C /elsewhere commit -m x");
-  expect((await stop($)).block).toBeUndefined();
-  await bash(
-    $,
-    'cd /plain && cd docs && git -C /shop status && git add -A && git -c user.name=x commit -qm "x"'
-  );
-  expect((await stop($)).block).toBe(LEFT("- No tour: write one", "/plain"));
-  await bash($, "gh pr create --fill");
+  let n = 0;
+  for (const [command, commits, held] of [
+    ["git commit -qm x", "/shop", "/shop"],
+    ["cd /plain && cd docs && git add -A && git commit -qm x", "/plain"],
+    ["(cd /plain && pnpm test) && git commit -qm x", "/shop"],
+    ["pushd /plain && git commit -qm x", "/plain"],
+    ["git -c user.name=x -C '/shop/src' commit --amend", "/shop"],
+    ['cd "$HOME/plain" && git commit -qm x', "/plain"],
+    ["cd ~/plain && git commit -qm x", "/plain"],
+    ["gh pr create --fill", undefined, "/shop"],
+    ["url=$(gh pr create --fill)", undefined, "/shop"],
+    // Words about one, one that failed, one in no repo here
+    ['grep -rn "git commit" docs', undefined, ""],
+    ["git log --grep 'git commit'", undefined, ""],
+    ["git commit --dry-run", undefined, ""],
+    ["git -C /elsewhere commit -m x", undefined, ""],
+    ['echo "then gh pr create"', undefined, ""],
+    ["git log --oneline", undefined, ""],
+  ] as [string, string | undefined, string?][]) {
+    const line = `- ${++n} open flags`;
+    Object.assign(s, { commits, left: [line] });
+    await bash($, command);
+    const at = held ?? commits!;
+    expect([command, (await stop($)).block]).toEqual([
+      command,
+      at ? LEFT(line, at) : undefined,
+    ]);
+  }
+});
+
+test("a branch across a workspace's repos is asked about once, whichever of them changed, and not again for another", async ($, on) => {
+  const s: Shop = { left: ["- No tour: write one"], one: true };
+  shop(on, s);
+  await edit($, "/shop/src/log.ts");
+  Object.assign(s, { commits: "/plain" });
+  await bash($, "git -C /plain commit -qm x");
   expect((await stop($)).block).toBe(LEFT("- No tour: write one"));
-  await bash($, "git -C '/shop/src' commit --amend --no-edit");
-  s.left = ["- 1 open flag"];
-  expect((await stop($)).block).toBe(LEFT("- 1 open flag"));
+  expect(s.ran?.filter((r) => r.startsWith("ready"))).toHaveLength(1);
+  Object.assign(s, { commits: "/plain" });
+  await bash($, "git -C /plain commit -qm y");
+  expect((await stop($)).block).toBeUndefined();
 });
 
 test("a branch with no tree doc in a repo reviewed with treefy: told to draw the flow, once a file, and the stop is held", async ($, on) => {

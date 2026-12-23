@@ -4332,6 +4332,25 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
       await page.keyboard.press("Control+KeyZ");
       await expect(all).toHaveAttribute("aria-label", "Uncheck all");
       await expect.poll(marks).toBe(done);
+      if (name === "the Wizard") {
+        // Taken back from another page too: the steps read with nothing to mark among them
+        await all.click();
+        await expect(all).toHaveAttribute("aria-label", "Check all");
+        await page.keyboard.press("Digit2");
+        await expect(page.locator(".chgpane")).toBeVisible();
+        await page.keyboard.press("Digit3");
+        await expect(all).toHaveAttribute("aria-label", "Check all");
+        await page.keyboard.press("Control+KeyZ");
+        await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+        await expect.poll(marks).toBe(done);
+      }
+      if (name === "Diff") {
+        // Its key does what it says: Backspace twice, with nothing listed
+        await page.keyboard.press("Backspace");
+        await page.keyboard.press("Backspace");
+        await expect(all).toHaveAttribute("aria-label", "Check all");
+        return;
+      }
       // As it was, for the tests after it
       await all.click();
     });

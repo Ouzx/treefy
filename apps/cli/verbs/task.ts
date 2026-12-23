@@ -1,13 +1,13 @@
 import { basename, join } from "node:path";
 
-import { plural, saysOf, submodules } from "@treefy/core";
+import { lineOf, plural, saysOf, submodules, waitsOf } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { saveTaskLine, taskLines } from "@treefy/local/shared/notes";
 import {
   aloneTask,
   branchesOf,
   joinTask,
-  lineOf,
+  tasksSaid,
 } from "@treefy/local/shared/tasks";
 
 import { branchAt, changeAt, sessionHere } from "../shared/repo";
@@ -117,14 +117,16 @@ export async function taskText(
         `- ${b}: ${(await holding(b)).join(", ") || "in no repo here any more"}`
     )
   );
-  const line = lineOf(store, name);
+  const all = tasksSaid(store);
+  const line = lineOf(all, name);
+  const waits = waitsOf(all, name);
   return `${[
     `${branches[0]} is a task of ${branches.length > 1 ? plural(branches.length, "branch", "branches") : "one branch"}:`,
     ...said,
     line
       ? `It says: ${line.says}`
       : 'It says nothing yet: treefy task --says "<one sentence: what it does>"',
-    ...(line?.after.length ? [`After: ${line.after.join(", ")}`] : []),
+    ...(waits.length ? [`After: ${waits.join(", ")}`] : []),
     ...(line?.repos.length ? [`Its PRs in: ${line.repos.join(", ")}`] : []),
   ].join("\n")}\n`;
 }

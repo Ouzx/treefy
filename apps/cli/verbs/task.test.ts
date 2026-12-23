@@ -1,6 +1,7 @@
+import { lineOf } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { saveNote } from "@treefy/local/shared/notes";
-import { joined, lineOf } from "@treefy/local/shared/tasks";
+import { joined, tasksSaid } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
 import { note, run, workspace } from "../shared/workspace";
@@ -64,19 +65,19 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
       run(["task", "--after", "wt/base", "--repos", "lib"], wt)[1]
     ).toContain(`It says: ${says}\nAfter: wt/base\nIts PRs in: lib\n`);
     run(["task", "--says", "Empty batches wait."], wt);
-    expect(lineOf(store, "wt/send")).toMatchObject({
+    expect(lineOf(tasksSaid(store), "wt/send")).toMatchObject({
       says: "Empty batches wait.",
       after: ["wt/base"],
       repos: ["lib"],
     });
     run(["task", "--after", "none"], wt);
-    expect(lineOf(store, "wt/send")?.after).toEqual([]);
+    expect(lineOf(tasksSaid(store), "wt/send")?.after).toEqual([]);
   });
 
   test("a line that names a branch or a repo that isn't here, or its own branch, is refused and changes nothing", () => {
     const { ws, wt, store } = workspace();
     run(["task", "--says", "One thing."], wt);
-    const before = lineOf(store, "wt/send");
+    const before = lineOf(tasksSaid(store), "wt/send");
     for (const [args, why] of [
       [["--after", "nope"], "no branch nope in the repos here"],
       [["--after", "wt/send"], "wt/send can't come after itself"],
@@ -89,7 +90,7 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
       const [code, said] = run(["task", ...args], wt);
       expect([code, said.includes(why)]).toEqual([1, true]);
     }
-    expect(lineOf(store, "wt/send")).toEqual(before);
+    expect(lineOf(tasksSaid(store), "wt/send")).toEqual(before);
   });
 
   test("a joined branch has its task's line, and its agent's session the notes on both", () => {
@@ -110,7 +111,7 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
       }
     };
     as("me", ["task", "--says", "One thing."]);
-    expect(lineOf(store, "wt/send-docs")?.says).toBe("One thing.");
+    expect(lineOf(tasksSaid(store), "wt/send-docs")?.says).toBe("One thing.");
     saveNote(store, note("n-docs", "s1", 1, { entry: "branch:wt/send-docs" }));
     saveNote(store, note("n-other", "s1", 2, { entry: "branch:main" }));
     expect(as("me", ["notes", "--mine"])).toMatch(/^- n-docs on [^]*$/);

@@ -1,6 +1,7 @@
+import type { TaskLine, TasksSaid } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Pr, TaskLine, Tasks } from "../types";
+import type { Pr } from "../types";
 
 // The store, which tasks.ts reads the project open from, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -40,8 +41,8 @@ const line = (branch: string, more: Partial<TaskLine> = {}): TaskLine => ({
 const said = (
   lines: TaskLine[] = [],
   links: Record<string, string> = {}
-): Tasks => ({ lines, links });
-const ids = (prs: Pr[], tasks?: Tasks) => worksOf(prs, tasks).map((w) => w.id);
+): TasksSaid => ({ lines, links });
+const ids = (prs: Pr[], tasks = said()) => worksOf(prs, tasks).map((w) => w.id);
 
 describe("worksOf: the work with a PR open, in the order to merge it", () => {
   test("the PRs of one branch name are one piece, in the order its agent said, the workspace's own last", () => {
@@ -50,7 +51,7 @@ describe("worksOf: the work with a PR open, in the order to merge it", () => {
       pr("wt/pour", { repo: "apps/shop" }),
       pr("wt/pour", { repo: "apps/till" }),
     ];
-    const order = (tasks?: Tasks) =>
+    const order = (tasks = said()) =>
       worksOf(prs, tasks).map((w) => w.prs.map((p) => p.repo ?? ""));
     expect(order()).toEqual([["apps/shop", "apps/till", ""]]);
     expect(order(said([line("wt/pour", { repos: ["till"] })]))).toEqual([
@@ -60,9 +61,9 @@ describe("worksOf: the work with a PR open, in the order to merge it", () => {
 
   test("each after what it's stacked on and what its agent said it waits for, then the smallest first, drafts last", () => {
     const prs = [
-      pr("wt/big", { additions: 900 }),
+      pr("wt/big", { additions: 900, id: "pr:big" }),
       pr("wt/small", { additions: 2 }),
-      pr("wt/on-big", { additions: 1, base: "wt/big" }),
+      pr("wt/on-big", { additions: 1, base: "wt/big", parent: "pr:big" }),
       pr("wt/draft", { additions: 1, state: "draft" }),
     ];
     expect(ids(prs)).toEqual(["wt/small", "wt/big", "wt/on-big", "wt/draft"]);
@@ -82,12 +83,15 @@ describe("worksOf: the work with a PR open, in the order to merge it", () => {
       "wt/a",
       "wt/b",
     ]);
-    expect(worksOf(prs, undefined)[0]!.after).toEqual([]);
+    expect(worksOf(prs, said())[0]!.after).toEqual([]);
   });
 
   test("branches linked into one task are one piece, a branch stacked on the other after it", () => {
     const [work] = worksOf(
-      [pr("wt/pour-docs", { base: "wt/pour" }), pr("wt/pour")],
+      [
+        pr("wt/pour-docs", { base: "wt/pour", parent: "pr:pour" }),
+        pr("wt/pour", { id: "pr:pour" }),
+      ],
       said([line("wt/pour")], { "wt/pour-docs": "wt/pour" })
     );
     expect([work!.id, work!.says, work!.prs.map((p) => p.head)]).toEqual([
@@ -97,9 +101,43 @@ describe("worksOf: the work with a PR open, in the order to merge it", () => {
     ]);
   });
 
+  test("a release from the branch the work lands on holds none of it, nor does a fork's PR of that name", () => {
+    const into = { base: "dev", parent: "pr:release" };
+    const prs = [
+      pr("dev", { additions: 5000, id: "pr:release" }),
+      pr("dev", { additions: 1, fork: true, id: "pr:fork" }),
+      pr("wt/a", { additions: 20, ...into }),
+      pr("wt/b", { additions: 30, ...into }),
+      pr("wt/old", { state: "merged", ...into }),
+      pr("wt/older", { state: "merged", ...into }),
+    ];
+    const works = worksOf(prs, said());
+    expect(works.map((w) => [w.id, w.after])).toEqual([
+      ["pr:fork", []],
+      ["wt/a", []],
+      ["wt/b", []],
+      ["dev", []],
+    ]);
+  });
+
+  test("a piece waits for what any of its branches' agents said, though another's sentence speaks for it", () => {
+    const prs = [
+      pr("wt/pour", { additions: 1 }),
+      pr("wt/kettle", { additions: 9 }),
+    ];
+    const tasks = said(
+      [line("wt/pour"), line("wt/pour-docs", { after: ["wt/kettle"] })],
+      { "wt/pour-docs": "wt/pour" }
+    );
+    expect(worksOf(prs, tasks).map((w) => [w.id, w.after, w.says])).toEqual([
+      ["wt/kettle", [], "Wt/kettle"],
+      ["wt/pour", ["wt/kettle"], "wt/pour does it."],
+    ]);
+  });
+
   test("with no line, its PR's title as a sentence", () => {
     const says = (title: string) =>
-      worksOf([pr("x", { title })], undefined)[0]!.says;
+      worksOf([pr("x", { title })], said())[0]!.says;
     expect(says("fix(till): count the change twice")).toBe(
       "Count the change twice"
     );

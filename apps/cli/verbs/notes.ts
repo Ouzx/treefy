@@ -1,4 +1,4 @@
-import { noteText } from "@treefy/core";
+import { lineOf, noteText } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
   active,
@@ -8,9 +8,8 @@ import {
   markRead,
   notes,
   sessions,
-  taskLines,
 } from "@treefy/local/shared/notes";
-import { lineOf } from "@treefy/local/shared/tasks";
+import { tasksSaid } from "@treefy/local/shared/tasks";
 
 import { sessionHere } from "../shared/repo";
 
@@ -41,11 +40,12 @@ export async function notesText(
 export async function mineText(dir: string) {
   const { store } = await home(io, dir);
   const me = sessionHere();
+  const said = tasksSaid(store);
   const mine =
-    !!me && taskLines(store).some((l) => l.session === me)
+    !!me && said.lines.some((l) => l.session === me)
       ? (entry: string) =>
           entry.startsWith("branch:") &&
-          lineOf(store, entry.slice("branch:".length))?.session === me
+          lineOf(said, entry.slice("branch:".length))?.session === me
       : () => false;
   const open = sessions(store)
     .flatMap((s) => notes(store, s.id))

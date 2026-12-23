@@ -77,16 +77,17 @@ export async function prsRoutes(
       }
       const graph = repo.prsIn(at);
       try {
+        const action = url.pathname.slice("/api/prs/".length);
         const done = await act(
           io,
           gh,
           join(repo.top, at),
           await graph.value(),
-          url.pathname.slice("/api/prs/".length),
+          action,
           body
         );
-        // Its PRs read again, as the page's own are by its next ask, which waits for them
-        if (at) {
+        // Its PRs read again, as the page's own are by its next ask, which waits for them; a file marked Viewed is nothing they show
+        if (at && action !== "viewed") {
           void graph.again().catch(() => {});
         }
         return Response.json(done);

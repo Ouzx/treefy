@@ -1,6 +1,7 @@
 import { join } from "node:path";
 
-import type { TaskLine } from "@treefy/core";
+import { taskOf } from "@treefy/core";
+import type { TasksSaid } from "@treefy/core";
 
 import { edit, got, taskLines } from "./notes";
 
@@ -12,10 +13,6 @@ const fileOf = (store: string) => join(store, "tasks.json");
 /** Each branch that joined another's task, and that task's name. */
 export const joined = (store: string): Record<string, string> =>
   got(fileOf(store)) ?? {};
-
-/** The task a branch is of: the one it joined, else its own name's. */
-export const taskOf = (all: Record<string, string>, branch: string) =>
-  all[branch] ?? branch;
 
 /** The branches of a branch's task, the task's own name first. */
 export function branchesOf(store: string, branch: string) {
@@ -56,11 +53,8 @@ export function aloneTask(store: string, branch: string) {
   });
 }
 
-/** What a branch's agent said of its work: its own line, else its task's, else another branch's of it. */
-export function lineOf(store: string, branch: string): TaskLine | undefined {
-  const all = new Map(taskLines(store).map((l) => [l.entry, l]));
-  const own = [branch, ...branchesOf(store, branch)].find((b) =>
-    all.has(`branch:${b}`)
-  );
-  return own === undefined ? undefined : all.get(`branch:${own}`);
-}
+/** What the agents here said of their work, and the branches that are one task. */
+export const tasksSaid = (store: string): TasksSaid => ({
+  lines: taskLines(store),
+  links: joined(store),
+});

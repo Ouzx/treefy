@@ -2,14 +2,7 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import {
-  endedIn,
-  ENDS,
-  handOver,
-  leftAsk,
-  notesAtStart,
-  refusal,
-} from "./guard";
+import { ending, handOver, leftAsks, notesAtStart, refusal } from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -181,14 +174,14 @@ export const register: Register = (on) => {
 
   // A commit or a PR through the shell changes a repo too, though no file was edited here
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
-    // Where it starts from, asked first: a cd in it moves the session
-    const cwd = ENDS.test(e.command) ? await $.session.cwd() : undefined;
+    // Asked first where it starts from, and where each repo's HEAD is
+    const ended = await $.session
+      .cwd()
+      .then((cwd) => ending($, e.command, cwd))
+      .catch(() => undefined);
     const ran = await next(e);
-    if (cwd !== undefined && ran.deny === undefined && !ran.isError) {
-      const root = await endedIn($, e.command, cwd).catch(() => undefined);
-      if (root) {
-        changed.add(root);
-      }
+    for (const root of (await ended?.().catch(() => [])) ?? []) {
+      changed.add(root);
     }
     return ran;
   });
@@ -205,15 +198,13 @@ export const register: Register = (on) => {
     }
     const roots = [...changed];
     changed.clear();
-    const all = await Promise.all(
-      roots.map(async (root) => {
-        const ask = await leftAsk($, root);
-        const said = asked.get(root) === ask;
-        asked.set(root, ask ?? "");
-        return said ? undefined : ask;
-      })
-    );
-    const said = all.filter((x) => x !== undefined);
+    const said: string[] = [];
+    for (const { of, left, ask } of await leftAsks($, roots)) {
+      if (left && asked.get(of) !== left) {
+        said.push(ask);
+      }
+      asked.set(of, left);
+    }
     const r = await next(e);
     // Another hook's reason stays, ours after it
     return said.length

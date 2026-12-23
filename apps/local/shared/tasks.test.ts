@@ -1,7 +1,8 @@
+import { taskOf } from "@treefy/core";
 import { scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { aloneTask, branchesOf, joined, joinTask, taskOf } from "./tasks";
+import { aloneTask, branchesOf, joined, joinTask } from "./tasks";
 
 describe("tasks.json: the branches linked by hand into one task (ADR-133)", () => {
   test("a branch is a task of its own until it joins another's; the ones that had joined it go with it", () => {

@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { leftLines, mergeOrder, SAYS, saysOf } from "../src";
+import {
+  heldAt,
+  leftLines,
+  lineOf,
+  mergeOrder,
+  SAYS,
+  saysOf,
+  waitsOf,
+} from "../src";
 
 const work = (
   id: string,
@@ -64,4 +72,34 @@ test("what's left reads a line a thing, how to settle it after it, and what it's
       { text: "2 open flags", items: ["a", "b"] },
     ])
   ).toEqual(["- No tour: write one", "- 2 open flags", "  - a", "  - b"]);
+});
+
+test("a branch's line is its own, else its task's, else the first by name of the others'; a task waits for what any of them says", () => {
+  const line = (branch: string, after: string[] = []) => ({
+    after,
+    entry: `branch:${branch}`,
+    repos: [],
+    says: branch,
+    written: "",
+  });
+  const links = { b: "a", c: "a", d: "a" };
+  const said = {
+    lines: [line("d", ["x"]), line("c", ["y"]), line("z")],
+    links,
+  };
+  expect(lineOf(said, "d")?.says).toBe("d");
+  expect(lineOf(said, "b")?.says).toBe("c");
+  expect(
+    lineOf({ ...said, lines: [...said.lines, line("a")] }, "b")?.says
+  ).toBe("a");
+  expect(waitsOf(said, "a")).toEqual(["y", "x"]);
+  expect(lineOf(said, "other")).toBeUndefined();
+});
+
+test("what was said of a change holds while each of its commits is one it was said of: a repo merged and gone changes nothing", () => {
+  expect(heldAt("a,b,c", "a,b,c")).toBe(true);
+  expect(heldAt("a,b,c", "a,c")).toBe(true);
+  expect(heldAt("a,b", "a,d")).toBe(false);
+  expect(heldAt("a", "a,b")).toBe(false);
+  expect(heldAt("a", "")).toBe(false);
 });

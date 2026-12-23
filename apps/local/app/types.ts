@@ -12,13 +12,12 @@ import type {
   Seen,
   Session,
   Target,
-  TaskLine,
+  TasksSaid,
   Tour,
   Verdict,
 } from "@treefy/core";
 
 export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
-export type { TaskLine };
 export {
   newestFirst,
   summary,
@@ -171,6 +170,8 @@ export interface Pr {
   origin?: true;
   /** The repo it's in, by its path from the workspace's top; none for the workspace's own. */
   repo?: string;
+  /** From another repo's branch: whatever its name, none of this one's. */
+  fork?: true;
   /** The commit its branch here points at. */
   tip?: string;
   /** GitHub's: the commit its head points at. */
@@ -191,12 +192,6 @@ export interface Pr {
   worktree?: string;
   /** Stacked on a branch here that moved on since: a restack would rebase it onto that branch's new commits. */
   restack?: true;
-}
-
-/** What the agents here say of their work, for the merge order (ADR-139), and the branches linked into one task, each to that task's name. */
-export interface Tasks {
-  lines: TaskLine[];
-  links: Record<string, string>;
 }
 
 /**
@@ -716,7 +711,7 @@ export interface Source {
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
   about?(name: string, fresh?: (a: About) => void): Promise<About>;
   /** The server only: what the agents say of their work, and the branches that are one task. */
-  tasks?(name: string): Promise<Tasks>;
+  tasks?(name: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */
   recorded?(): Promise<Recorded>;
   /** The server only: records from now on, or no longer. */

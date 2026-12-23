@@ -769,8 +769,14 @@ export function Panels({
             selNode ??
             (scope === "flow" && cur ? rootOf(cur.m.order) : undefined);
           if (whole === undefined) {
-            // As the list's All: the must-read changes left for their own check
-            const keys = items.flatMap((x) => u.change.get(x.key) ?? []);
+            // As the list's button: the must-read changes left for their own check; once all is checked, what the filter hides unchecked too
+            const keysOf = (list: Item[]) =>
+              list.flatMap((x) => u.change.get(x.key) ?? []);
+            const every = keysOf(listed);
+            const keys =
+              !on && stateOf(every, marks.value) === "done"
+                ? every
+                : keysOf(items);
             if (keys.length) {
               check(keys, on, u, titles, "code");
             }

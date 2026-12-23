@@ -17,7 +17,8 @@ const sendJson = (body: string, headers: Record<string, string> = {}) =>
  * from it, as old as can be.
  */
 export function keep<T>(
-  build: () => Promise<T>,
+  /** Given the copy kept, if there is one. */
+  build: (last?: T) => Promise<T>,
   fresh = 0,
   file?: () => Promise<string>
 ) {
@@ -42,7 +43,7 @@ export function keep<T>(
       } catch {}
     })());
   const run = () =>
-    (running ??= build()
+    (running ??= build(last?.value)
       .then((value) => {
         const body = JSON.stringify(value);
         if (file) {
@@ -76,7 +77,7 @@ export function keep<T>(
         ? (await (queued ?? running)!).value
         : (await load(), last ?? (await run())).value,
     /** A build that starts now, or after the one running, however young the copy kept: what it built. */
-    again: async () => (await anew()).value,
+    again: async () => (await load(), await anew()).value,
     /** The answer to an ask: after a tag, the build behind it; with again, a new build. */
     async answer(after: string, again = false): Promise<Response> {
       await load();

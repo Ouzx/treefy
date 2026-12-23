@@ -1,4 +1,4 @@
-import { effect, signal, untracked } from "@preact/signals";
+import { batch, effect, signal, untracked } from "@preact/signals";
 import { idWords } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -833,15 +833,25 @@ export async function readPrs(again = false) {
     void (name.value === at && (graph.value = { at, g }));
   const putInside = (gs: PrGraph[]) =>
     void (name.value === at && (inside.value = { at, graphs: gs }));
-  await Promise.all([
-    src.value.prs(at, again, put).then(put),
-    // Not read, what was read before stays; none here before, there are none to wait for
-    (src.value.prsInside?.(at, again, putInside) ?? Promise.resolve([])).then(
-      putInside,
-      () => inside.value?.at === at || putInside([])
+  const own = src.value.prs(at, again, put);
+  // Set together, so no list is worked out from half of them; what couldn't be read stays as it was, and with none here before,
+  // there are none to wait for
+  const [g, gs] = await Promise.all([
+    own.catch(() => undefined),
+    (src.value.prsInside?.(at, again, putInside) ?? Promise.resolve([])).catch(
+      () => (inside.value?.at === at ? undefined : [])
     ),
     readTasks(),
   ]);
+  batch(() => {
+    if (g) {
+      put(g);
+    }
+    if (gs) {
+      putInside(gs);
+    }
+  });
+  await own;
 }
 
 /** Each project's last sync as the server said it, and the ones syncing now: the PRs tab says when, quietly. */
@@ -866,6 +876,11 @@ export async function sync(at: string, why: Why) {
   }
   asked.set(at, Date.now());
   syncing.value = new Set(syncing.value).add(at);
+  // A repo that's slow to answer holds itself alone: the others' PRs are read here meanwhile
+  const early = setTimeout(
+    () => name.value === at && void readPrs().catch(() => {}),
+    3000
+  );
   const done = await s
     .sync(at, why === "asked")
     .catch((e: unknown): Synced => ({
@@ -873,6 +888,7 @@ export async function sync(at: string, why: Why) {
       remote: true,
       error: e instanceof Error ? e.message : String(e),
     }));
+  clearTimeout(early);
   asked.set(at, Date.parse(done.at));
   const still = new Set(syncing.value);
   still.delete(at);

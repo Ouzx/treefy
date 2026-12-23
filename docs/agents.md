@@ -55,8 +55,8 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it, or in a repo reviewed with treefy whose branch has no tree doc, to draw the flow → mod/guard.ts#handOver, mod/guard.ts#reviewed
         │     a repo with no tree docs that no agent used treefy in, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
-        ├── A commit or a PR through the shell → its repo checked at the stop too, as no edit was seen → mod/guard.ts#endedIn
-        ├── A stop after a change → held once with what's left of it, never twice with the same words; not while it waits for agents it started → mod/guard.ts#leftAsk
+        ├── A commit or a PR through the shell → the repo whose HEAD it moved, or that the PR is of, checked at the stop too, as no edit was seen → mod/guard.ts#ending
+        ├── A stop after a change → held once with what's left of it, once for a branch whatever repos of the workspace changed, never twice with the same words; not while it waits for agents it started → mod/guard.ts#leftAsks
         │     the stop after a hold goes through (ADR-052)
         │   ├── The change is a branch's own commits → all treefy ready lists ← see [[docs/pr]]
         │   └── Not committed yet → its open flags alone → mod/guard.ts#flagsOf

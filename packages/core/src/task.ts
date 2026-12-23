@@ -16,6 +16,40 @@ export interface TaskLine {
   written: string;
 }
 
+/** What the agents say of their work, and the branches linked into one task, each to that task's name. */
+export interface TasksSaid {
+  lines: readonly TaskLine[];
+  links: Readonly<Record<string, string>>;
+}
+
+/** The task a branch is of: the one it was linked to, else its own name's. */
+export const taskOf = (links: TasksSaid["links"], branch: string) =>
+  links[branch] ?? branch;
+
+/** Every line said of a branch's task: the one under the task's own name first, then the others' by theirs. */
+export function linesOf({ lines, links }: TasksSaid, branch: string) {
+  const task = taskOf(links, branch);
+  const nameOf = (l: TaskLine) => l.entry.slice("branch:".length);
+  return lines
+    .filter((l) => taskOf(links, nameOf(l)) === task)
+    .sort(
+      (a, b) =>
+        Number(nameOf(b) === task) - Number(nameOf(a) === task) ||
+        (a.entry < b.entry ? -1 : 1)
+    );
+}
+
+/** What a branch's agent says of it: its own line, else the first of its task's. */
+export function lineOf(said: TasksSaid, branch: string): TaskLine | undefined {
+  const all = linesOf(said, branch);
+  return all.find((l) => l.entry === `branch:${branch}`) ?? all[0];
+}
+
+/** The branches a branch's task waits for, as any of its lines says. */
+export const waitsOf = (said: TasksSaid, branch: string) => [
+  ...new Set(linesOf(said, branch).flatMap((l) => l.after)),
+];
+
 /** The most a sentence has, in characters: two lines of the list. */
 export const SAYS = 140;
 

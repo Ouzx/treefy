@@ -63,9 +63,9 @@ interface Unsent {
   text: string;
   images: string[];
 }
-const unsentKey = () => `treefy:unsent:${name.value}`;
-const unsent = () =>
-  keep.get<Unsent>(unsentKey(), { text: "", images: [] as string[] });
+const unsentKey = (at = name.value) => `treefy:unsent:${at}`;
+const unsent = (at = name.value) =>
+  keep.get<Unsent>(unsentKey(at), { text: "", images: [] as string[] });
 
 /** The image shown large, by its name in the store. */
 const large = signal<string | undefined>(undefined);
@@ -318,6 +318,11 @@ function Dock() {
   const [images, setImages] = useState(() => unsent().images);
   const [coming, setComing] = useState(0);
   const sent = useRef(false);
+  const shown = useRef(true);
+  useEffect(
+    () => ((shown.current = true), () => void (shown.current = false)),
+    []
+  );
   const attach = async (files: readonly File[]) => {
     const { addImage } = src.value;
     if (!addImage) {
@@ -330,8 +335,16 @@ function Dock() {
     for (const f of files) {
       try {
         const x = await addImage(at, f);
-        setImages((was) => (name.value === at ? [...was, x] : was));
+        if (shown.current) {
+          setImages((was) => (name.value === at ? [...was, x] : was));
+        } else {
+          // Folded meanwhile: it waits with what's unsent
+          const was = unsent(at);
+          keep.set(unsentKey(at), { ...was, images: [...was.images, x] });
+        }
       } catch (e) {
+        // A note sent before its images were here waits, now that one won't be
+        sent.current = false;
         toast(
           `The image wasn't added: ${e instanceof Error ? e.message : String(e)}`
         );

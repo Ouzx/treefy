@@ -21,10 +21,18 @@ import type { Kept } from "./keep";
 const readWith = new Map<string, { heads: string; at: number }>();
 const headsOf = (top: string) =>
   io.git(["-C", top, "for-each-ref", "refs/heads"]).catch(() => "");
-/** A repo's PRs read (prs.ts#prGraph), the branches it read them with remembered. */
-async function readPrs(top: string, gh: Gh) {
+/** The repos GitHub didn't answer for the last time their PRs were read, though it had before. */
+const unread = new Set<string>();
+/**
+ * A repo's PRs read (prs.ts#prGraph), the branches it read them with remembered. Where GitHub answered before and doesn't now, the
+ * ones read then stay: a moment without it is no repo without PRs.
+ */
+async function readPrs(top: string, gh: Gh, was?: PrGraph) {
   readWith.set(top, { heads: await headsOf(top), at: Date.now() });
-  return prGraph(io, top, gh);
+  const g = await prGraph(io, top, gh);
+  const lost = g.source === "local" && was?.source === "github";
+  unread[lost ? "add" : "delete"](top);
+  return lost ? was : g;
 }
 /** Whether a branch moved, came or went in a repo since its PRs were read, over a minute ago: an agent's commits there show without a sync. */
 async function moved(top: string) {
@@ -69,7 +77,11 @@ export const repoAt = (
     disk("project")
   );
   // The PRs, read again behind the graph kept once it is a minute old
-  const prs = keep(() => readPrs(top, gh), 60_000, disk("prs"));
+  const prs = keep<PrGraph>(
+    (was) => readPrs(top, gh, was),
+    60_000,
+    disk("prs")
+  );
   // The PRs of each repo in it, by its path; the ones kept where that repo is served too
   const inside = new Map<string, Kept<PrGraph>>();
   const prsIn = (at: string): Kept<PrGraph> => {
@@ -78,8 +90,8 @@ export const repoAt = (
     if (known) {
       return known;
     }
-    const graph = keep(
-      () => readPrs(there, gh),
+    const graph = keep<PrGraph>(
+      (was) => readPrs(there, gh, was),
       60_000,
       async () => join(await cacheOf(await store()), hashOf(there), "prs.json")
     );
@@ -89,35 +101,32 @@ export const repoAt = (
   // The PRs of all of those, a graph each, its ids with the repo's path so #7 of two repos are two. The copies a sync keeps, however
   // old, so a page that asks every few seconds asks GitHub for none: but one whose branches moved here since is read again, once a
   // minute at most, and one being read, as after an action on it, is waited for
-  const prsInside = keep(
-    async () =>
-      (
-        await each(await submodules(io, top), 6, async ([there, prefix]) => {
-          const repo = prefix.slice(0, -1);
-          const kept = prsIn(repo);
-          const g = await (
-            (await moved(there)) ? kept.again() : kept.settled()
-          ).catch(() => undefined);
-          const own = (id: string) => idIn(repo, id);
-          return g
-            ? [
-                {
-                  ...g,
+  const prsInside = keep(async () =>
+    (
+      await each(await submodules(io, top), 6, async ([there, prefix]) => {
+        const repo = prefix.slice(0, -1);
+        const kept = prsIn(repo);
+        const g = await (
+          (await moved(there)) ? kept.again() : kept.settled()
+        ).catch(() => undefined);
+        const own = (id: string) => idIn(repo, id);
+        return g
+          ? [
+              {
+                ...g,
+                repo,
+                prs: g.prs.map((p) => ({
+                  ...p,
+                  id: own(p.id),
                   repo,
-                  prs: g.prs.map((p) => ({
-                    ...p,
-                    id: own(p.id),
-                    repo,
-                    mentions: p.mentions.map(own),
-                    ...(p.parent && { parent: own(p.parent) }),
-                  })),
-                } satisfies PrGraph,
-              ]
-            : [];
-        })
-      ).flat(),
-    0,
-    disk("prs-inside")
+                  mentions: p.mentions.map(own),
+                  ...(p.parent && { parent: own(p.parent) }),
+                })),
+              } satisfies PrGraph,
+            ]
+          : [];
+      })
+    ).flat()
   );
   // Each PR's description as its author wrote it, in the repo it's in, read by gh and kept as the graph is: a minute, then read again
   // behind the copy (ADR-118)
@@ -165,6 +174,9 @@ export const repoAt = (
     await prsIn(at)
       .again()
       .catch(() => {});
+    if (unread.has(there)) {
+      error ??= "GitHub didn't answer for its PRs: the ones read before stay";
+    }
     return { name: basename(there), remote, changed, error };
   };
   const syncAll = async (): Promise<Synced> => {

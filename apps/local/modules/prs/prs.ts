@@ -284,6 +284,7 @@ export async function prGraph(
           .filter((n) => n !== p.number && numbers.has(n))
           .map((n) => `pr:${n}`),
         ...(said && { said }),
+        ...(p.isCrossRepository && { fork: true as const }),
         // A fork's PR comes from no branch here, whatever its name, but one checked out here at its head, as gh pr checkout leaves it
         ...(here.has(p.headRefName) &&
           (!p.isCrossRepository ||

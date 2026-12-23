@@ -136,6 +136,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
 │   │   │     inside=1, a graph for each repo inside a workspace, naming it, from the copies a sync keeps, so gh is asked no more often (ADR-136, apps/local/modules/repos/repo.ts#repoAt)
 │   │   │     but where a branch here moved since, that repo's alone, once a minute at most; and one an action is having read again is waited for (apps/local/modules/repos/repo.ts#moved, apps/local/modules/repos/keep.ts#keep)
+│   │   │     a repo GitHub answered for before and doesn't now keeps the ones read then, and the sync names it (apps/local/modules/repos/repo.ts#readPrs)
 │   │   │     a PR's id there holds its repo's path, pr:app:12, so #12 of two repos are two, in a route, a note and a link; pr:12 is the workspace's own (ADR-142, packages/core/src/pr-id.ts#idIn, packages/core/src/pr-id.ts#idWords)
 │   │   │     an open one whose branch isn't here but origin's copy is says so, and its review reads that copy (apps/local/app/shared/inbox.ts#reviewOf)
 │   │   ├── /api/pr ......... a PR's description as its author wrote it: gh pr view <number> --json body, kept a minute as the PRs are, then read again behind the copy (ADR-118) → apps/local/modules/repos/repo.ts#repoAt

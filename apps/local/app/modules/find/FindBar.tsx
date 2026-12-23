@@ -29,7 +29,7 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import { go, patch, reviews, route, shown } from "../../store";
+import { go, patch, reviews, route, shown, loadMessage } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/Review";
@@ -645,6 +645,12 @@ const textBox = (a: Anchor) =>
  */
 async function showText(a: Anchor) {
   const me = walking;
+  // A review message still to come takes a description's place once it's here
+  const { entry } = route.value;
+  if (entry) {
+    await loadMessage(entry);
+    await drawn();
+  }
   let box = await until(() => textBox(a));
   if (!box && a.text === "description" && me === walking) {
     go({ view: "diff", entry: route.value.entry });

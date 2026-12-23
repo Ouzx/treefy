@@ -1,10 +1,11 @@
 import { computed } from "@preact/signals";
-import { mergeOrder } from "@treefy/core";
+import { lineOf, mergeOrder, taskOf, waitsOf } from "@treefy/core";
+import type { TasksSaid } from "@treefy/core";
 
-import type { Pr, Tasks } from "../types";
+import type { Pr } from "../types";
 import { folder } from "./inbox";
 import { allPrs } from "./prs";
-import { lineOf, tasksHere, taskOf } from "./tasks";
+import { tasksHere } from "./tasks";
 
 /** A piece of work with a PR open: its sentence, and its PRs in the order they merge. */
 export interface Work {
@@ -35,20 +36,34 @@ export function plain(title: string) {
 }
 
 const idOf = (p: Pr) => `${p.repo ?? ""}#${p.number}`;
-/** The PRs among `all` a PR is stacked on: the ones of its repo from the branch it merges into. */
-const under = (p: Pr, all: readonly Pr[]) =>
-  all.filter((x) => x !== p && x.repo === p.repo && x.head === p.base);
+/**
+ * The branches of each repo that work lands on, though a PR takes them on to another: several PRs merged into one already, as into a
+ * `dev` whose release PR is open. Nothing into it waits for that release.
+ */
+function landsOn(prs: readonly Pr[]) {
+  const into = Map.groupBy(
+    prs.filter((p) => p.state === "merged"),
+    (p) => `${p.repo ?? ""}#${p.base}`
+  );
+  return (p: Pr) => (into.get(`${p.repo ?? ""}#${p.head}`)?.length ?? 0) > 1;
+}
 
 /**
  * The work with a PR open in the project's repos, in the order to merge it (ADR-139): the PRs of one branch name one piece, whichever
  * repos they're in, each piece after what it's stacked on and what its agent said it waits for, then the smallest first, drafts last.
  * A piece's own PRs come in the order its agent said its repos do, the workspace's own last, as it points at the others' commits.
  */
-export function worksOf(prs: readonly Pr[], tasks: Tasks | undefined): Work[] {
+export function worksOf(prs: readonly Pr[], tasks: TasksSaid): Work[] {
   const open = prs.filter(
     (p) => p.number && (p.state === "open" || p.state === "draft")
   );
-  const groups = Map.groupBy(open, (p) => taskOf(tasks, p.head));
+  const base = landsOn(prs);
+  /** The PRs among `all` a PR is stacked on, as the atlas has it (modules/prs/prs.ts#prGraph). */
+  const under = (p: Pr, all: readonly Pr[]) =>
+    all.filter((x) => x.id === p.parent && !base(x));
+  // A fork's branch is its own, whatever its name
+  const workOf = (p: Pr) => (p.fork ? p.id : taskOf(tasks.links, p.head));
+  const groups = Map.groupBy(open, workOf);
   const works = [...groups].map(([id, its]): Work => {
     const line = lineOf(tasks, id);
     const said = line?.repos ?? [];
@@ -65,9 +80,9 @@ export function worksOf(prs: readonly Pr[], tasks: Tasks | undefined): Work[] {
       }))
     ).map((x) => x.p);
     const waits = [
-      ...its.flatMap((p) => under(p, open).map((x) => x.head)),
-      ...(line?.after ?? []),
-    ].map((b) => taskOf(tasks, b));
+      ...its.flatMap((p) => under(p, open).map(workOf)),
+      ...waitsOf(tasks, id).map((b) => taskOf(tasks.links, b)),
+    ];
     return {
       id,
       says: line?.says ?? plain(order[0]!.title),

@@ -31,7 +31,9 @@ function useReorder(
   useLayoutEffect(() => {
     const rows = new Map(
       [
-        ...(list.current?.querySelectorAll<HTMLElement>("[data-work]") ?? []),
+        ...(list.current?.querySelectorAll<HTMLElement>(
+          "[data-work]:not(.gone)"
+        ) ?? []),
       ].map((el) => [el.dataset.work!, { el, top: el.offsetTop }])
     );
     const was = last.current;

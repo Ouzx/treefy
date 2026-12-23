@@ -149,18 +149,17 @@ async function refused($: EngineInterface, edited: string, written?: string) {
 /** The repos, by their top folder, that have tree docs, as `treefy docs` lists them: a repo keeps them, so each is asked once. */
 const docful = new Set<string>();
 
+/** Whether a store holds a tour, a pre-review or a line of the merge order: a file in one of their folders. */
+const HOLDS =
+  'for d in tours prereviews lines; do for f in "$1/$d"/*.json; do [ -e "$f" ] && exit 0; done; done; exit 1';
+
 /**
- * Whether agents write through treefy around a repo with no tree doc: its home's store holds a tour, a pre-review or a line of the
- * merge order. A store alone says only that the app opened the repo once.
+ * Whether agents write through treefy around a repo with no tree doc: its home's store holds what one wrote. A store alone, or its
+ * folders empty, says only that the app opened the repo once.
  */
 async function reviewed($: EngineInterface, dir: string) {
   const { store } = await home({ git: gitOf($) }, dir);
-  for (const kind of ["tours", "prereviews", "lines"]) {
-    if (await $.fs.exists(`${store}/${kind}`)) {
-      return true;
-    }
-  }
-  return false;
+  return (await $.process.run(["sh", "-c", HOLDS, "sh", store])).exitCode === 0;
 }
 
 /**
@@ -232,72 +231,162 @@ export async function handOver(
   };
 }
 
-/** A shell command that ends a piece of work: a commit, or a PR written. */
-export const ENDS =
-  /\bgit(?:\s+-[cC]\s+(?:"[^"]*"|'[^']*'|\S+)|\s+--?[\w-]+(?:=\S+)?)*\s+commit(?![\w-])|\bgh\s+pr\s+(?:create|edit|ready)\b/;
-/** Where a command goes: each cd, and git's -C. */
-const INTO = /\b(cd|git\s+-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g;
+/** A command that may commit: whether it did, HEAD tells. And one that writes a PR, where a command stands, not in words about one. */
+const COMMITS = /\bgit\b[^\n]*\bcommit\b/;
+const PR = /(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*gh\s+pr\s+(?:create|edit|ready)\b/;
+/** Where a command goes: each cd and pushd, and git's -C. */
+const INTO =
+  /\b(cd|pushd|git\b[^\n;&|]*?\s-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|()]+))/g;
 
 /**
- * The repo a shell command run in `cwd` ended a piece of work in, by its top folder, for the stop to check: one reviewed with treefy,
- * or with tree docs. An agent that edits through the shell has no edit seen here.
+ * The folders a command run in `cwd` may work in, that one first: each it names, from where its cds have led so far and from `cwd`, as
+ * a cd in brackets ends with them; and the last its cds lead to.
  */
-export async function endedIn(
+async function foldersOf($: EngineInterface, command: string, cwd: string) {
+  const named = [...command.matchAll(INTO)].map((m) => ({
+    cd: !m[1]!.startsWith("git"),
+    to: m[2] ?? m[3] ?? m[4]!,
+  }));
+  const HOME = /^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/;
+  const own = named.some((x) => HOME.test(x.to))
+    ? (await $.process.run(["sh", "-c", 'printf %s "$HOME"'])).stdout
+    : "";
+  const all = new Set([cwd]);
+  let last = cwd;
+  for (const { cd, to } of named) {
+    const path = to.replace(HOME, () => own);
+    const from = (dir: string) =>
+      /^(\/|[A-Za-z]:)/.test(path) ? path : `${dir}/${path}`;
+    all.add(from(last)).add(from(cwd));
+    if (cd) {
+      last = from(last);
+    }
+  }
+  return { all, last };
+}
+
+/**
+ * A shell command that may end a piece of work in some repos: asked before it runs, it gives what to ask once it ran, the repos it did
+ * end one in, by their top folders, each reviewed with treefy or with tree docs. A repo committed in is one whose HEAD moved, so words
+ * about a commit, one refused or one in another folder mark nothing. An agent that edits through the shell has no edit seen here.
+ */
+export async function ending(
   $: EngineInterface,
   command: string,
   cwd: string
-) {
-  const end = ENDS.exec(command);
-  if (!end) {
+): Promise<(() => Promise<string[]>) | undefined> {
+  const [commits, pr] = [COMMITS.test(command), PR.test(command)];
+  if (!commits && !pr) {
     return undefined;
   }
-  // Each cd before it, then the -C of its own git
-  let dir = cwd;
-  for (const m of command.slice(0, end.index + end[0].length).matchAll(INTO)) {
-    const to = m[2] ?? m[3] ?? m[4]!;
-    if (m[1] === "cd" || m.index >= end.index) {
-      dir = /^(\/|[A-Za-z]:)/.test(to) ? to : `${dir}/${to}`;
+  const git = async (dir: string, ...args: string[]) => {
+    const ran = await $.process
+      .run(["git", "-C", dir, "rev-parse", ...args])
+      .catch(() => undefined);
+    return ran?.exitCode === 0 ? ran.stdout.trim() : "";
+  };
+  const head = (root: string) => git(root, "-q", "--verify", "HEAD");
+  const { all, last } = await foldersOf($, command, cwd);
+  const was = new Map<string, string>();
+  for (const dir of commits ? all : []) {
+    const root = await git(dir, "--show-toplevel");
+    if (root && !was.has(root)) {
+      was.set(root, await head(root));
     }
   }
-  const top = await $.process
-    .run(["git", "-C", dir, "rev-parse", "--show-toplevel"])
-    .catch(() => undefined);
-  const root = top?.exitCode === 0 ? top.stdout.trim() : "";
-  return root &&
-    ((await reviewed($, root)) || (await treefy($, root, "docs"))?.trim())
-    ? root
-    : undefined;
+  return async () => {
+    const done = new Set<string>();
+    for (const [root, old] of was) {
+      if ((await head(root)) !== old) {
+        done.add(root);
+      }
+    }
+    const root = pr && (await git(last, "--show-toplevel"));
+    if (root) {
+      done.add(root);
+    }
+    const used: string[] = [];
+    for (const root of done) {
+      if (
+        (await reviewed($, root)) ||
+        (await treefy($, root, "docs"))?.trim()
+      ) {
+        used.push(root);
+      }
+    }
+    return used;
+  };
 }
 
 /** The lines of what's left an agent is told, at most. */
 const SHOWN = 60;
 
+/** What's left of a change an agent made: whose it is, what's left, "" for nothing, and that as the agent is told it. */
+export interface Asked {
+  of: string;
+  left: string;
+  ask: string;
+}
+
 /**
- * What an agent is told as it stops after a change in a repo, or nothing when nothing's left: once the change is a branch's own
- * commits, all `treefy ready` lists; before that, the open flags of what isn't committed, as a tour is asked of no half-done work.
+ * What an agent is told as it stops after changes in some repos: once the change is a branch's own commits, all `treefy ready` lists,
+ * asked once for a branch of a workspace, as it reads the whole of it from any of its repos; before that, each repo's open flags of
+ * what isn't committed, as a tour is asked of no half-done work.
  */
-export async function leftAsk($: EngineInterface, root: string) {
-  const ran = await $.process
-    .run(["sh", "-c", TREEFY, "treefy", "ready"], {
-      cwd: root,
-      timeoutMs: 60_000,
-    })
-    .catch(() => undefined);
-  const [head = "", ...lines] = (ran?.stdout ?? "").trimEnd().split("\n");
-  const entry = /^(?:Left|Nothing left) in branch:(.+?):/.exec(head)?.[1];
-  if (entry !== undefined) {
-    return ran!.exitCode === 1
-      ? [
-          `treefy: before you say ${entry} is done, settle what treefy ready lists for it in ${root}, then run treefy ready there again. If you stop on purpose with it unfinished, tell the person so, and what is left:`,
-          ...lines.slice(0, SHOWN),
-          ...(lines.length > SHOWN
-            ? [`…and ${lines.length - SHOWN} more: treefy ready lists them all`]
-            : []),
-        ].join("\n")
-      : undefined;
+export async function leftAsks(
+  $: EngineInterface,
+  roots: readonly string[]
+): Promise<Asked[]> {
+  const git = gitOf($);
+  const by = new Map<string, string[]>();
+  for (const root of roots) {
+    const [top, branch] = await Promise.all([
+      home({ git }, root).then((h) => h.root),
+      git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"]).catch(
+        () => ""
+      ),
+    ]);
+    const of = `${top} ${branch.trim()}`;
+    by.set(of, [...(by.get(of) ?? []), root]);
   }
-  const flags = await flagsOf($, root);
-  return flags.length ? flagsAsk(root, flags) : undefined;
+  const all = await Promise.all(
+    [...by].map(async ([of, its]): Promise<Asked[]> => {
+      const root = its[0]!;
+      const ran = await $.process
+        .run(["sh", "-c", TREEFY, "treefy", "ready"], {
+          cwd: root,
+          timeoutMs: 60_000,
+        })
+        .catch(() => undefined);
+      const [head = "", ...lines] = (ran?.stdout ?? "").trimEnd().split("\n");
+      const entry = /^(?:Left|Nothing left) in branch:(.+?):/.exec(head)?.[1];
+      if (entry === undefined) {
+        return Promise.all(
+          its.map(async (at) => {
+            const flags = await flagsOf($, at);
+            return { ask: flagsAsk(at, flags), left: flags.join("\n"), of: at };
+          })
+        );
+      }
+      const left = ran!.exitCode === 1 ? lines : [];
+      return [
+        {
+          ask: [
+            `treefy: before you say ${entry} is done, settle what treefy ready lists for it in ${root}, then run treefy ready there again. If you stop on purpose with it unfinished, tell the person so, and what is left:`,
+            ...left.slice(0, SHOWN),
+            ...(left.length > SHOWN
+              ? [
+                  `…and ${left.length - SHOWN} more: treefy ready lists them all`,
+                ]
+              : []),
+          ].join("\n"),
+          left: left.join("\n"),
+          of,
+        },
+      ];
+    })
+  );
+  return all.flat();
 }
 
 /**

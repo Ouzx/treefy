@@ -86,6 +86,20 @@ describe("watchRepo", () => {
     expect(await w.told(2)).toBe(true);
   });
 
+  test("an image kept for a note, or the server's own copies, is no change; a note is", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    write(dir, {
+      ".git/treefy/images/a.png": "x",
+      ".git/treefy/sessions/s1.json": "{}",
+    });
+    const w = watched(dir);
+    await w.ready;
+    write(dir, { ".git/treefy/images/b.png": "x" });
+    expect(await w.told(1, 400)).toBe(false);
+    write(dir, { ".git/treefy/sessions/s1.json": "[]" });
+    expect(await w.told(1)).toBe(true);
+  });
+
   test("a file git ignores, written in a folder it tracks, is no change: an editor's swap file, a build's output; a file it doesn't ignore beside them still is", async () => {
     const dir = repo({ ".gitignore": "*.swp\n*.js\n", "src/job.ts": "a\n" });
     let lists = 0;

@@ -373,6 +373,56 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
     });
   });
 
+  test("a repo GitHub stops answering for keeps the PRs read before, and is named; answered again, they're read anew", async () => {
+    const { ws } = workspace();
+    let answers = true;
+    let lists = 0;
+    const { send, json } = await start(ws, {
+      gh: async (args, cwd) => {
+        lists += Number(args[1] === "list" && cwd === `${ws}/app`);
+        if (cwd === `${ws}/app` && !answers) {
+          throw new Error("HTTP 502");
+        }
+        return args[1] === "view"
+          ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: "a".repeat(40) })
+          : args[1] === "list" && cwd === `${ws}/app`
+            ? JSON.stringify([PR])
+            : "[]";
+      },
+      fetch: async () => true,
+    });
+    const app = async () =>
+      ((await json("/api/prs?inside=1&again=1")) as PrGraph[])
+        .find((g) => g.repo === "app")!
+        .prs.map((x) => x.number);
+    await again(send);
+    expect(await app()).toEqual([7]);
+    answers = false;
+    expect(await again(send)).toMatchObject({
+      error: "app: GitHub didn't answer for its PRs: the ones read before stay",
+      failed: ["app"],
+    });
+    expect(await app()).toEqual([7]);
+    answers = true;
+    expect(await again(send)).not.toHaveProperty("error");
+    // A file marked Viewed changes nothing they show: they aren't read again for it
+    const before = lists;
+    const viewed = await send(
+      "POST",
+      "/api/prs/viewed?repo=app",
+      JSON.stringify({
+        number: 7,
+        path: "src/job.ts",
+        sha: "a".repeat(40),
+        viewed: true,
+      }),
+      { "content-type": "application/json" }
+    );
+    expect(viewed.status).toBe(200);
+    await json("/api/prs?inside=1&again=1");
+    expect(lists).toBe(before);
+  });
+
   test("a branch in several repos' origins is one, naming both; one here in any of them is that one's change", async () => {
     const { ws, origins } = workspace();
     for (const origin of Object.values(origins)) {

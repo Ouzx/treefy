@@ -1,3 +1,4 @@
+import { signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
@@ -150,6 +151,15 @@ export function Wizard() {
   );
 }
 
+/** The steps read with nothing to mark, by project and change: here, not in the page, as an undo after you left it changes them too. */
+const seenBy = signal<Readonly<Record<string, ReadonlySet<string>>>>({});
+const seenAt = (key: string) =>
+  seenBy.value[key] ?? new Set(kept.get<string[]>(key, []));
+function keepSeen(key: string, steps: ReadonlySet<string>) {
+  kept.set(key, [...steps]);
+  seenBy.value = { ...seenBy.value, [key]: steps };
+}
+
 /** The tour, a step at a time: the steps down the side, the step's words, its node in its flow, and the changes to review. */
 function Walk({
   id,
@@ -208,9 +218,7 @@ function Walk({
     return () => void (walked.value = undefined);
   }, [review, steps]);
   const seenKey = `treefy:seen:${name.value}:${id}`;
-  const [seen, setSeen] = useState<ReadonlySet<string>>(
-    () => new Set(kept.get<string[]>(seenKey, []))
-  );
+  const seen = seenAt(seenKey);
   const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
   const step = steps[i];
   const calls =
@@ -229,17 +237,15 @@ function Walk({
   const to = (k: number) =>
     patch({ step: Math.max(0, Math.min(steps.length - 1, k)) });
   // A step with nothing to mark is done once read, and not done again when you say so
-  const seeing = (k: number, on: boolean) =>
-    setSeen((s) => {
-      const n = new Set(s);
-      if (on) {
-        n.add(stepId(steps[k]!));
-      } else {
-        n.delete(stepId(steps[k]!));
-      }
-      kept.set(seenKey, [...n]);
-      return n;
-    });
+  const seeing = (k: number, on: boolean) => {
+    const n = new Set(seenAt(seenKey));
+    if (on) {
+      n.add(stepId(steps[k]!));
+    } else {
+      n.delete(stepId(steps[k]!));
+    }
+    keepSeen(seenKey, n);
+  };
   const see = (k: number) => seeing(k, true);
   /** A step's check, pressed or keyed: done or not, its changes marked or unmarked; one with none, read or not. */
   const flipStep = (k: number, on = !doneAt(k)) => {
@@ -267,10 +273,7 @@ function Walk({
       titles,
       "code",
       false,
-      (did) => {
-        setSeen(did ? now : was);
-        kept.set(seenKey, [...(did ? now : was)]);
-      }
+      (did) => keepSeen(seenKey, did ? now : was)
     );
   };
   const next = () => {

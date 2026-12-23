@@ -3,21 +3,24 @@ import { basename, join } from "node:path";
 import {
   carries,
   excused,
+  firstLine,
   idOf,
   integration,
   leftLines,
+  lineOf,
   openFlags,
   placeText,
   plural,
   quiet,
   review,
   unanswered,
+  waitsOf,
 } from "@treefy/core";
 import type { Bodies, Left, NeedlessKind, Review, Tour } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
-import { branchesOf, lineOf } from "@treefy/local/shared/tasks";
+import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
 
 import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
 
@@ -100,11 +103,12 @@ function placeLeft(store: string, whole: Review): Left[] {
     return [];
   }
   const { name } = whole.target;
-  const line = lineOf(store, name);
+  const said = tasksSaid(store);
+  const line = lineOf(said, name);
   const inner = whole.repos.flatMap((x) => (x.path ? [basename(x.path)] : []));
   const apart = inner.length > 1 && !inner.some((r) => line?.repos.includes(r));
-  const both = (line?.after ?? []).filter((b) =>
-    lineOf(store, b)?.after.some((x) => branchesOf(store, name).includes(x))
+  const both = waitsOf(said, name).filter((b) =>
+    waitsOf(said, b).some((x) => branchesOf(store, name).includes(x))
   );
   return [
     ...one(
@@ -285,7 +289,7 @@ export async function readyOf(dir: string, word?: string) {
     ...list(
       `${plural(notesOn.length, "open note")} on it`,
       'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
-      notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
+      notesOn.map((n) => `${n.id}: ${firstLine(n)}`)
     ),
   ]);
   return { entry, left, whole, spare: spared(whole, bodies) };
