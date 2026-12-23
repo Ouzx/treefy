@@ -202,7 +202,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 
 | Key | Does |
 | --- | --- |
-| `1` to `7` | Overview, Review, Wizard, PRs, Files, Docs, Diff |
+| `1` to `7` | Overview, Review, Wizard, Diff, then PRs, Files, Docs at the right |
 | `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |

@@ -1,0 +1,122 @@
+/* Show shortcuts (ADR-141): each control's key small on it, from its tooltip's own (shared/Tip.tsx#tip), so a new control has it with its
+   tip. After the words of a button, a tab or a menu's row; on an icon alone, over its lower right corner, taking no room */
+.show-keys [data-cap]::after {
+  content: attr(data-cap);
+  /* Drawn, never read out: a screen reader has the key from aria-keyshortcuts */
+  content: attr(data-cap) / "";
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  height: 14px;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
+  opacity: 0.8;
+  font: 500 9.5px/1 var(--font-mono);
+  letter-spacing: 0;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: fade var(--duration-quick) var(--ease-smooth-out);
+}
+:where(.show-keys [data-cap]) {
+  position: relative;
+}
+.show-keys
+  :where(
+    .iconbtn,
+    .btn[aria-label],
+    .flowpane .phead .btn,
+    .cm,
+    .dockfab,
+    .flowopen,
+    .shapes,
+    .sx-mode
+  )[data-cap]::after {
+  position: absolute;
+  z-index: 1;
+  right: -3px;
+  bottom: -3px;
+  height: 12px;
+  min-width: 12px;
+  padding: 0 2px;
+  background: var(--bg-2);
+  box-shadow: 0 0 0 1px var(--border-2);
+  color: var(--fg-2);
+  opacity: 1;
+  font-size: 9px;
+}
+.show-keys .sx-mode[data-cap]::after {
+  right: 13px;
+}
+.show-keys .dockfab[data-cap]::after {
+  right: 2px;
+  bottom: 2px;
+}
+/* In a menu, at the end of the row's words, in their column; in a field, at its end */
+.show-keys .mi[data-cap] > :nth-child(2),
+.show-keys :is(.mi, .mmore, .mmenu button)[data-cap]::after {
+  grid-area: 1 / 2;
+}
+.show-keys :is(.mi, .mmore, .mmenu button)[data-cap]::after {
+  place-self: center end;
+  margin-left: auto;
+}
+.show-keys [data-cap]:has(> input)::after {
+  position: absolute;
+  right: 10px;
+  top: calc(50% - 7px);
+  color: var(--fg-3);
+}
+/* A round check is smaller than its key, which sits under it, in the row's own room; a note's button beside it moves its own aside */
+.show-keys .ck[data-cap]::after {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 50%;
+  translate: -50%;
+  height: 11px;
+  background: none;
+  color: var(--fg-2);
+  font-size: 8.5px;
+}
+/* A slim bar, on a wide screen (modules/review/zen-head.css), has no room under it */
+@media (min-width: 901px) {
+  .show-keys[data-zen="slim"] .chin .chz .ck[data-cap]::after {
+    content: none;
+  }
+}
+.show-keys .grp .cm[data-cap]::after {
+  right: 10px;
+}
+/* A key acts on the row or the card picked, so the others show none; and one that draws its key already (the box's button) keeps that */
+.show-keys :is(.ck, .cm, .ix-row *)[data-cap]::after {
+  content: none;
+}
+.show-keys
+  :is(
+    .chg.sel,
+    .nodecard.sel,
+    .flowpane .grp.sel,
+    .wfold.sel,
+    .ix-row:focus-within
+  )
+  [data-cap]::after {
+  content: attr(data-cap);
+  content: attr(data-cap) / "";
+}
+.show-keys [data-cap]:has(.kbds)::after {
+  content: none;
+}
+/* A phone's tabs, icons side by side, have no room after them */
+@media (max-width: 560px) {
+  .show-keys .tab[data-cap]::after {
+    position: absolute;
+    right: 0;
+    bottom: 5px;
+    height: 12px;
+    min-width: 12px;
+    padding: 0 2px;
+    font-size: 9px;
+  }
+}

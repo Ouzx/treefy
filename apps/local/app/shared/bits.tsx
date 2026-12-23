@@ -164,7 +164,8 @@ export function Tabs<T extends string>({
   onChange,
 }: {
   label: string;
-  value: T;
+  /** None while a search shows what every tab holds. */
+  value: T | undefined;
   options: { value: T; label: ComponentChildren }[];
   onChange: (v: T) => void;
 }) {

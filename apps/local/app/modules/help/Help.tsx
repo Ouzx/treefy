@@ -1,10 +1,11 @@
 import { Fragment } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { Tabs } from "../../shared/bits";
 import { Question } from "../../shared/icons";
-import { caps, findKeys, hit, inField } from "../../shared/keys";
-import { Modal, onTop } from "../../shared/Modal";
+import { caps, findKeys } from "../../shared/keys";
+import { Modal } from "../../shared/Modal";
+import { SearchField } from "../../shared/SearchField";
 import { Keyed, Keys } from "../../shared/Tip";
 import { helpOpen } from "../../store";
 import { LegendTab } from "./Legend";
@@ -57,22 +58,10 @@ export function Help() {
 
 /**
  * Every key, place by place, and a search over them: what they do, where, and their caps, every word typed. Its field waits for the
- * box's key, as /, or a click, so till then Q and E switch Help's tabs.
+ * box's key, as /, a letter or a click, so till then Q and E switch Help's tabs.
  */
 function KeysTab() {
   const [q, setQ] = useState("");
-  const field = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (!inField(e) && hit(e, "box") && onTop(field.current)) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        field.current?.focus();
-      }
-    };
-    document.addEventListener("keydown", key, true);
-    return () => document.removeEventListener("keydown", key, true);
-  }, []);
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const found = findKeys(q);
   const boxRows = BOX.filter(([label, chord]) => {
@@ -84,18 +73,12 @@ function KeysTab() {
   });
   return (
     <>
-      <div class="ksearch">
-        <input
-          class="input"
-          type="search"
-          placeholder="Search the keys: what they do, or the keys"
-          aria-label="Search the keys"
-          value={q}
-          onInput={(e) => setQ(e.currentTarget.value)}
-          ref={field}
-        />
-        <Keys chord="/" />
-      </div>
+      <SearchField
+        label="Search the keys"
+        hint="Search the keys: what they do, or the keys"
+        value={q}
+        onInput={setQ}
+      />
       <div class="mb">
         {!q.trim() && (
           <p class="kmotions">

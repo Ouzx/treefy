@@ -130,7 +130,7 @@
     font-size: var(--text-2xl);
   }
 }
-/* A phone: the top bar keeps the switchers and the box; the theme, the chime and the keys wait in the box and Settings */
+/* A phone: the top bar keeps the switchers and the box; the theme, the chime, the legend and the keys wait in the box and Settings */
 @media (max-width: 560px) {
   .brand-word,
   .topbar .roomy {

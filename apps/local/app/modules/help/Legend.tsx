@@ -434,16 +434,16 @@ const Part = ({ place }: { place: Place }) => {
   );
 };
 
-/** Help opened at its Legend tab, at the page's part, the popover closed. */
-function openLegend() {
+/** Help opened at its Legend tab, at the page's part, the popover closed: from the popover, and the box. */
+export function openLegend() {
   document.querySelector<HTMLElement>("#dotkey")?.hidePopover();
   helpTab.value = "legend";
   helpOpen.value = true;
 }
 
 /**
- * The legend button every page has in its header, the word beside its icon: its popover holds the page's part and everywhere's,
- * side by side, and opens the whole legend in Help. H opens it on any page.
+ * The top bar's legend button, beside Help's (ADR-141): its popover holds the page's part and everywhere's, side by side, and opens
+ * the whole legend in Help. H opens it on any page.
  */
 export function LegendButton() {
   const place = placeOf(route.value.view);
@@ -473,12 +473,12 @@ export function LegendButton() {
     <>
       <button
         type="button"
-        class="btn small lgdbtn"
+        class="iconbtn roomy lgdbtn"
         popovertarget="dotkey"
         aria-label="Legend: what this page's marks and colors mean"
-        {...tip("What this page's marks and colors mean", "legend")}
+        {...tip("Legend: what this page's marks and colors mean", "legend")}
       >
-        <Info size={14} /> <span class="lgdw">Legend</span>
+        <Info />
       </button>
       <div
         id="dotkey"

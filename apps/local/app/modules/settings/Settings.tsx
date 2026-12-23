@@ -1,9 +1,18 @@
+import { createContext } from "preact";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { Seg, Tabs } from "../../shared/bits";
 import { Folder, Gear, Volume } from "../../shared/icons";
+import { light, literal } from "../../shared/lit";
 import { Modal } from "../../shared/Modal";
+import { SearchField } from "../../shared/SearchField";
 import { chime } from "../../shared/sound";
 import { Keyed, tip } from "../../shared/Tip";
 import { autoSize, CODE_SIZES, plural } from "../../shared/util";
@@ -27,7 +36,17 @@ import {
 } from "../../store";
 import type { Settings } from "../../store";
 import { drop, load, recorded, turn } from "../record/recorder";
+import { found, holds, typedIn } from "./found";
 import { askLink, linked, loadLinked, needLink, unlinked } from "./LinkedRepos";
+
+/** The words typed in the settings' search; none while it's empty. */
+const Typed = createContext<string[]>([]);
+
+/** A tab's groups, a title over its rows each; with words typed in the search, what they find of them (found.ts). */
+function Groups({ children }: { children: ComponentChildren }) {
+  const typed = useContext(Typed);
+  return <>{typed.length ? found(children, typed) : children}</>;
+}
 
 /** A switch: on or off. */
 function Toggle({
@@ -97,6 +116,7 @@ function LinkedRepos() {
   const shown = !!l && l.project === name.value;
   const s = src.value;
   const at = name.value;
+  const typed = useContext(Typed);
   const names = needs.map((r) => r.repo).join("\n");
   useEffect(() => {
     if (shown && s.near && names) {
@@ -120,6 +140,15 @@ function LinkedRepos() {
     }
   }, [shown]);
   if (!(shown && s.link && s.unlink)) {
+    return null;
+  }
+  const says = `The repos ${at}'s tree docs link into: a link whose first folder is a name here, as [[billing/docs/pay]], opens that repo's doc. Kept for this project, out of its repo.`;
+  if (
+    !holds(
+      `Linked repos ${says} ${names} ${Object.entries(l.repos).flat().join(" ")}`,
+      typed
+    )
+  ) {
     return null;
   }
   // Refused: the reason shows in place, under the form
@@ -156,11 +185,7 @@ function LinkedRepos() {
   return (
     <div ref={box}>
       <h4>Linked repos</h4>
-      <p class="sh2 xrepo-hint">
-        The repos {at}'s tree docs link into: a link whose first folder is a
-        name here, as [[billing/docs/pay]], opens that repo's doc. Kept for this
-        project, out of its repo.
-      </p>
+      <p class="sh2 xrepo-hint">{says}</p>
       {needs.length > 0 && (
         <section class="lk-need" aria-label="Repos to link">
           <div class="lk-head">
@@ -367,31 +392,67 @@ export function SettingsButton() {
   );
 }
 
-/** Settings in tabs, each a group of what they hold: System for the app as this browser keeps it, Project for the project open. */
+/**
+ * Settings in tabs, each a group of what they hold: System for the app as this browser keeps it, Project for the project open. Its
+ * search finds in both: the rows left, under their groups, the words typed lit; Esc empties it, then closes the dialog (ADR-141).
+ */
 export function SettingsDialog() {
   // Asked from a link or a badge: at Linked repos
   const [tab, setTab] = useState<"system" | "project">(() =>
     askLink.peek() === undefined ? "system" : "project"
   );
   const n = needLink.value.length;
+  const [q, setQ] = useState("");
+  const typed = typedIn(q);
+  const body = useRef<HTMLDivElement>(null);
+  // Where the tab was as the search began, gone back to as it's emptied
+  const place = useRef(0);
+  const search = (to: string) => {
+    if (!typed.length) {
+      place.current = body.current!.scrollTop;
+    }
+    setQ(to);
+  };
+  useLayoutEffect(() => {
+    body.current!.scrollTop = typed.length ? 0 : place.current;
+  }, [typed.join(" ")]);
+  useEffect(() => {
+    light(
+      "set-all",
+      typed.length
+        ? new RegExp(typed.map((w) => literal(w).source).join("|"), "gi")
+        : undefined,
+      ".sfound :is(h4, .sl, .sh2, .sc button)"
+    );
+    return () => light("set-all", undefined);
+  }, [typed.join(" ")]);
   return (
     <Modal
       cls="settings"
       icon={<Gear />}
       title="Settings"
-      onClose={() => (settingsOpen.value = false)}
+      onClose={(outside) =>
+        q && !outside ? search("") : (settingsOpen.value = false)
+      }
       tools={
-        version.value && (
-          <span class="faint mono sver" title="The version of treefy">
-            treefy {version.value}
-          </span>
-        )
+        <>
+          <SearchField label="Search settings" value={q} onInput={search} />
+          {version.value && (
+            <span class="faint mono sver" title="The version of treefy">
+              treefy {version.value}
+            </span>
+          )}
+        </>
       }
     >
       <Tabs
         label="Settings"
-        value={tab}
-        onChange={setTab}
+        value={typed.length ? undefined : tab}
+        onChange={(to) => {
+          place.current = 0;
+          setQ("");
+          setTab(to);
+        }}
         options={[
           { value: "system", label: "System" },
           {
@@ -409,9 +470,19 @@ export function SettingsDialog() {
           },
         ]}
       />
-      <div class="sbody2" key={tab}>
-        {tab === "system" ? <SystemTab /> : <ProjectTab />}
-      </div>
+      {typed.length ? (
+        <div class="sbody2 sfound" key="found" ref={body}>
+          <Typed.Provider value={typed}>
+            <SystemTab />
+            <ProjectTab />
+          </Typed.Provider>
+          <p class="sempty">Nothing called that.</p>
+        </div>
+      ) : (
+        <div class="sbody2" key={tab} ref={body}>
+          {tab === "system" ? <SystemTab /> : <ProjectTab />}
+        </div>
+      )}
     </Modal>
   );
 }
@@ -424,7 +495,7 @@ function SystemTab() {
     <Toggle on={!!s[key]} label={label} onChange={(v) => set({ [key]: v })} />
   );
   return (
-    <>
+    <Groups>
       <h4>Look</h4>
       <Row label="Theme">
         <Seg
@@ -496,17 +567,18 @@ function SystemTab() {
         {on("autoZen", "Auto zen")}
       </Row>
       <Row
-        label="Header in zen"
-        hint="Slim: one line over what you read, and slim file bars; the pointer or the keys at the top bring the full header back. Full: as out of zen."
+        label="Squeeze more"
+        hint="The headers and bars held over what you read slim all the time, as zen slims them, and a little more; the pointer or the keys on a header bring it back whole."
       >
-        <Seg
-          value={s.zenHeader}
-          onChange={(zenHeader) => set({ zenHeader })}
-          options={[
-            { value: "slim", label: "Slim" },
-            { value: "full", label: "Full" },
-          ]}
-        />
+        {on("squeeze", "Squeeze more")}
+      </Row>
+      <Row
+        label="Show shortcuts"
+        hint={
+          <Keyed text="Each button's key small on it, as its tooltip says it; on a card or a row, the picked one's. [[help]] lists them all." />
+        }
+      >
+        {on("showKeys", "Show shortcuts")}
       </Row>
       <Row
         label="Line height"
@@ -737,7 +809,7 @@ function SystemTab() {
           Reset
         </button>
       </Row>
-    </>
+    </Groups>
   );
 }
 
@@ -748,7 +820,7 @@ function Recording() {
   useEffect(() => void load(), []);
   return (
     r && (
-      <>
+      <Groups>
         <h4>Your own use</h4>
         <Row
           label="Record how I use treefy"
@@ -778,7 +850,7 @@ function Recording() {
             </button>
           </Row>
         )}
-      </>
+      </Groups>
     )
   );
 }
@@ -786,11 +858,14 @@ function Recording() {
 /** The project open: the repos its docs link into, and its review marks. */
 function ProjectTab() {
   const entry = project.value?.entries.find((e) => e.id === active.value);
+  const searching = useContext(Typed).length > 0;
   if (!project.value) {
-    return <p class="sh2 sempty">Open a project to see its settings.</p>;
+    return searching ? null : (
+      <p class="sh2 sempty">Open a project to see its settings.</p>
+    );
   }
   return (
-    <>
+    <Groups>
       <p class="sh2 sfor">
         For <b>{name.value}</b>, kept for it alone.
       </p>
@@ -823,6 +898,6 @@ function ProjectTab() {
           Clear
         </button>
       </Row>
-    </>
+    </Groups>
   );
 }

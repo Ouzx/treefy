@@ -52,14 +52,14 @@ export function rangesOf(els: Iterable<Element>, re: RegExp): Range[] {
   return ranges;
 }
 
-/** The patterns lit now, by their highlight's name. */
-const lights = new Map<string, RegExp>();
+/** The patterns lit now, by their highlight's name, each with where it's lit. */
+const lights = new Map<string, { re: RegExp; of: string }>();
 let frame = 0;
 let watching: MutationObserver | undefined;
 
-/** The code rows on screen: drawn and within the window. */
-const onScreen = () =>
-  [...document.querySelectorAll(CODE)].filter((el) => {
+/** The code rows, or what else `of` picks, on screen: drawn and within the window. */
+const onScreen = (of: string) =>
+  [...document.querySelectorAll(of)].filter((el) => {
     const r = el.getBoundingClientRect();
     return r.bottom > 0 && r.top < innerHeight && r.height > 0;
   });
@@ -69,9 +69,8 @@ function draw() {
   if (!CSS.highlights) {
     return;
   }
-  const els = onScreen();
-  for (const [name, re] of lights) {
-    CSS.highlights.set(name, new Highlight(...rangesOf(els, re)));
+  for (const [name, { re, of }] of lights) {
+    CSS.highlights.set(name, new Highlight(...rangesOf(onScreen(of), re)));
   }
 }
 const soon = () => {
@@ -79,15 +78,18 @@ const soon = () => {
 };
 
 /**
- * Lights every match of `re` in the code on screen under the highlight `name`, kept as rows draw and scroll; none takes it away. The
- * page's styles say how each looks (::highlight(name)).
+ * Lights every match of `re` in the code on screen, or in what else `of` picks, under the highlight `name`, kept as rows draw and
+ * scroll; none takes it away. The page's styles say how each looks (::highlight(name)).
  */
-export function light(name: string, re: RegExp | undefined) {
+export function light(name: string, re: RegExp | undefined, of = CODE) {
   if (typeof document === "undefined") {
     return;
   }
   if (re) {
-    lights.set(name, re.global ? re : new RegExp(re.source, `${re.flags}g`));
+    lights.set(name, {
+      of,
+      re: re.global ? re : new RegExp(re.source, `${re.flags}g`),
+    });
   } else {
     lights.delete(name);
     CSS.highlights?.delete(name);

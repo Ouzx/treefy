@@ -1,0 +1,85 @@
+/* Squeeze more (ADR-141): what's held over or beside what you read trimmed, no action hidden. The heights each other part reads
+   (shared/base.css), then each bar's own padding, and one line where a title had another under it. The view's header is its slim line, in
+   zen and out (modules/review/zen-head.css) */
+.squeeze {
+  --bar: 44px;
+  --views: 34px;
+  --line: 28px;
+  --slim: 26px;
+  --ch: 36px;
+}
+.squeeze .tab::before {
+  inset: 4px 2px;
+}
+/* Review's and Diff's headers, whole under the pointer; a pane's bar, a card's */
+.squeeze .rhead {
+  padding-block: 6px;
+}
+.squeeze .dbar {
+  min-height: 36px;
+  padding-block: 3px;
+}
+.squeeze .phead {
+  min-height: 40px;
+  padding-block: 3px;
+}
+/* Its words beside its title where they fit whole; else on a line under it that the title's own height cuts off */
+.squeeze .phead .pt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  height: 1.5em;
+  overflow: hidden;
+}
+.squeeze .phead .t {
+  max-width: 100%;
+}
+.squeeze .panes4 > .chgpane {
+  --stick: 39px;
+}
+.squeeze .ch {
+  padding-block: 4px;
+}
+.squeeze .chz {
+  margin-block: -4px;
+  padding-block: 4px;
+}
+/* The Wizard's bar */
+.squeeze .wnav {
+  padding-block: 5px;
+}
+.squeeze .wnav .btn {
+  height: 28px;
+}
+/* Files: the file's row, the list's head, its words the legend's too, and the outline's; the PRs' and Docs' sides */
+.squeeze .vhead {
+  padding-block: 4px;
+}
+.squeeze .covtip {
+  min-height: 28px;
+  padding-block: 2px;
+}
+.squeeze .sx-mode {
+  padding-top: 6px;
+}
+.squeeze .side .sh {
+  gap: 0;
+  padding-block: 6px;
+}
+.squeeze .side .sh > .muted {
+  display: none;
+}
+.squeeze .vside-h {
+  padding-block: 6px 4px;
+}
+.squeeze :is(.sx-mode, .vside-h) .seg button {
+  height: 24px;
+}
+.squeeze :is(.prside, .atlas-side) .head {
+  gap: 6px;
+  padding-block: 8px;
+}
+.squeeze .docpanel .dph {
+  padding-block: 2px;
+}

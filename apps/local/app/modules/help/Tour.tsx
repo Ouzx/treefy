@@ -1,5 +1,5 @@
 import { batch, effect, signal } from "@preact/signals";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { Book, Check, X } from "../../shared/icons";
@@ -166,7 +166,8 @@ export function Tour() {
     look();
     return () => cancelAnimationFrame(f);
   }, [stop]);
-  useEffect(() => {
+  // As the step shows, before the paint: pressed twice fast, it goes on twice
+  useLayoutEffect(() => {
     if (i === undefined || !stop) {
       return;
     }
@@ -249,6 +250,20 @@ export function Tour() {
           <p>
             <Keyed text={stop.text} />
           </p>
+          {last && (
+            // Set as it's pressed, so the keys show on the page around the card at once (ADR-141)
+            <div class="tour-ask" role="group" aria-labelledby="tour-ask">
+              <span id="tour-ask">Show the keys on the buttons?</span>
+              <Seg
+                value={settings.value.showKeys ? "yes" : "no"}
+                onChange={(v) => set({ showKeys: v === "yes" })}
+                options={[
+                  { value: "yes", label: "Yes" },
+                  { value: "no", label: "No" },
+                ]}
+              />
+            </div>
+          )}
           {tried && (
             <p class="tour-ack" role="status">
               <Check size={12} /> That's <Keys k={tried} />: it works here as

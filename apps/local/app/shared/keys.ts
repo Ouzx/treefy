@@ -11,10 +11,10 @@ export const KEYS = {
   overview: ["1"],
   review: ["2"],
   wizard: ["3"],
-  prs: ["4"],
-  files: ["5"],
-  docs: ["6"],
-  diff: ["7"],
+  diff: ["4"],
+  prs: ["5"],
+  files: ["6"],
+  docs: ["7"],
   // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
@@ -153,6 +153,28 @@ export const caps = (chord: string, mac = isMac()) =>
 
 /** An action's first key, as a sentence names it: "Shift Enter", "⇧ Return" on a Mac. */
 export const keyName = (a: Action) => caps(KEYS[a][0]).join(" ");
+
+/** The actions a key does pressed twice, and once doesn't. */
+export const TWICE: ReadonlySet<Action> = new Set([
+  "markNode",
+  "unmarkNode",
+  "switchPr",
+]);
+
+/** The long names as signs, on every keyboard, where a key has a button's corner to fit in. */
+const SIGNS: Record<string, string> = {
+  Shift: "⇧",
+  Enter: "↵",
+  Return: "↵",
+  Backspace: "⌫",
+};
+
+/** An action's first key as it fits on a button: its signs close to what follows them, ×2 on one pressed twice: ⇧G, Alt T, ⌘K, ↵×2. */
+export const cap = (a: Action, mac = isMac()) =>
+  caps(KEYS[a][0], mac)
+    .map((c) => SIGNS[c] ?? c)
+    .join(" ")
+    .replaceAll(/([⇧⌘⌥⌃]) /g, "$1") + (TWICE.has(a) ? "×2" : "");
 
 /** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
 const parts = (chord: string) => {
@@ -331,8 +353,8 @@ export const HELP: [
     "Anywhere",
     [
       [
-        "Overview, Review, Wizard, PRs, Files, Docs, Diff",
-        ["overview", "review", "wizard", "prs", "files", "docs", "diff"],
+        "Overview, Review, Wizard, Diff, PRs, Files, Docs",
+        ["overview", "review", "wizard", "diff", "prs", "files", "docs"],
       ],
       ["The box: anything a few keys away", ["box"]],
       [

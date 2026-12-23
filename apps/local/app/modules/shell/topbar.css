@@ -19,7 +19,7 @@
   backdrop-filter: var(--blur);
 }
 .bar {
-  height: 56px;
+  height: var(--bar);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -74,14 +74,14 @@
   flex: none;
 }
 /* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height. --top, their height, is 0 while
-   they're away, set at one end of the slide modules/shell/zen.ts#slide makes by a transform. It isn't inherited, so a fold restyles
-   the boxes that read it, never the whole page: each one that reads it is listed here */
+   they're away, else --bars (shared/base.css), set at one end of the slide modules/shell/zen.ts#slide makes by a transform. It isn't
+   inherited, so a fold restyles the boxes that read it, never the whole page: each one that reads it is listed here */
 @property --top {
   syntax: "<length>";
   inherits: false;
-  initial-value: 101px;
+  initial-value: 0px;
 }
-.zen
+:root:not(.zen)
   :is(
     .topbar,
     main,
@@ -93,13 +93,13 @@
     .mapwrap,
     .ix-main
   ) {
-  --top: 0px;
+  --top: var(--bars);
 }
 .topbar {
-  translate: 0 calc(var(--top) - 101px);
+  translate: 0 calc(var(--top) - var(--bars));
 }
 .topbar + main {
-  margin-top: calc(var(--top) - 101px);
+  margin-top: calc(var(--top) - var(--bars));
 }
 /* The page slid down past the window's foot is cut there, so it never makes the window scroll; as tall as the window, so a short page
    never cuts a menu off */

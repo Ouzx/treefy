@@ -1,5 +1,6 @@
 import { SHAPES } from "../../shared/graph";
 import type { Shape } from "../../shared/graph";
+import { tip } from "../../shared/Tip";
 
 const SHAPE_ICONS: Record<Shape, preact.JSX.Element> = {
   radial: (
@@ -55,6 +56,7 @@ export function ShapePicker({
       role="radiogroup"
       aria-label="The atlas's shape"
       style={{ "--at": SHAPES.findIndex((s) => s.value === value) }}
+      {...tip("The atlas's shape", "prevTab", "nextTab")}
     >
       {SHAPES.map((s) => (
         <button
@@ -63,7 +65,7 @@ export function ShapePicker({
           role="radio"
           aria-checked={value === s.value}
           class={value === s.value ? "on" : ""}
-          title={s.label}
+          {...tip(s.label)}
           aria-label={s.label}
           onClick={() => onChange(s.value)}
         >

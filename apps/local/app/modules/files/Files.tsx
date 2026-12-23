@@ -222,7 +222,10 @@ export function Files() {
                   ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ""}; the ones no tree doc names are shaded${review ? ", and a dot marks what this change touches" : ""}.`
                   : `The files tree docs name${review ? ", and the ones this change touches" : ""}.`}
               </div>
-              <div style={{ position: "relative" }}>
+              <div
+                style={{ position: "relative" }}
+                {...keyTip("Filter the files", "filter")}
+              >
                 <span
                   style={{
                     position: "absolute",

@@ -117,6 +117,8 @@ export function NoiseMenu({
               aria-checked={hide.includes(kind)}
               class={`mi nrow ${hide.includes(kind) ? "on" : ""}`}
               onClick={() => flip(kind)}
+              {...(kind === "space" &&
+                tip("Hide or show the changes of whitespace alone", "space"))}
             >
               <span class="nck">
                 {hide.includes(kind) && <Check size={11} />}

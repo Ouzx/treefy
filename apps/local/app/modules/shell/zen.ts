@@ -53,9 +53,6 @@ export const zen = signal(false);
 export const msOf = (v: string) =>
   Number(v.trim().replace(/m?s$/, "")) * (v.trim().endsWith("ms") ? 1 : 1000);
 
-/** The bars' height, --top's own (topbar.css): how far they and the page slide. */
-const BARS = 101;
-
 /** The motion tokens the bars slide by. */
 const motionOf = () => {
   const css = getComputedStyle(document.documentElement);
@@ -67,15 +64,16 @@ const motionOf = () => {
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A view's header in slim zen (ADR-135), the root's data-zen, which modules/review/zen-head.css reads: `slim`, its one line;
- * `peek`, the whole header laid over what you read, under the pointer or the keys; `back`, the same as the bars come back.
+ * A view's header when slim, in zen (ADR-135) or with Squeeze more (ADR-141), the root's data-zen, which modules/review/zen-head.css
+ * reads: `slim`, its one line; `peek`, the whole header laid over what you read, under the pointer or the keys; `back`, the same as
+ * the bars come back.
  */
 type Head = "slim" | "peek" | "back";
 /** The bars held over what a pane shows, which a head moves: a pane's own, and each card's. */
 const HELD = ".phead, .chg > .ch";
 
 /**
- * Puts the header in a state, or out of slim zen. What you read never moves: the held bars go to their new places at once and
+ * Puts the header in a state, or whole for good. What you read never moves: the held bars go to their new places at once and
  * slide there from their old ones by a transform, as the bars do.
  */
 function headTo(to: Head | undefined) {
@@ -119,11 +117,15 @@ const letGo = () => {
  * Folds the bars away (`on`) or brings them back (ADR-120), on the compositor: the bars, the page and the find bar move by a
  * transform, and the page is laid out once, at one end, never each frame. Folding, the layout is set at once and they slide up from
  * where they stood; coming back, they slide down over the folded layout, then it is set. A pane near its foot, which the taller page
- * would scroll back at once, is held where it stood and scrolls back with the slide. With less motion asked for, at once. `slim`:
- * the view's header cut to its line meanwhile (headTo), and what's under it sliding that much further.
+ * would scroll back at once, is held where it stood and scrolls back with the slide. With less motion asked for, at once. The view's
+ * header is cut to its line meanwhile (headTo), what's under it sliding that much further; `squeezed`, it's a line all the time.
  */
-export function slide(on: boolean, slim = false) {
+export function slide(on: boolean, squeezed: boolean) {
   const root = document.documentElement;
+  // How far the bars and the page slide: the bars' height (topbar.css)
+  const BARS =
+    document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0;
+  const rest = on || squeezed ? "slim" : undefined;
   const was = root.classList.contains("zen");
   const moved = [
     ...document.querySelectorAll<HTMLElement>(".topbar, .topbar + main, .fd"),
@@ -138,21 +140,21 @@ export function slide(on: boolean, slim = false) {
   const to = on ? 0 : BARS;
   if (!main || at === to || still()) {
     root.classList.toggle("zen", on);
-    headTo(on && slim ? "slim" : undefined);
+    headTo(rest);
     letGo();
     sliding.value = undefined;
     return;
   }
   // Folding from shown: where each scrolled box stood before the layout changed, so one the taller page scrolled back is held there
   const fresh: typeof held = [];
-  if (!was) {
+  if (was) {
+    headTo(rest ?? "back");
+  } else {
     const tops = [document.scrollingElement!, ...main.querySelectorAll("*")]
       .filter((box) => box.scrollTop > 0)
       .map((box) => [box, box.scrollTop] as const);
     root.classList.add("zen");
-    if (slim) {
-      headTo("slim");
-    }
+    headTo("slim");
     for (const [box, top] of tops) {
       const now = box.scrollTop;
       if (top - now > 0.5) {
@@ -167,14 +169,12 @@ export function slide(on: boolean, slim = false) {
       }
     }
     held.push(...fresh);
-  } else if (root.dataset.zen) {
-    headTo(on ? "slim" : "back");
   }
   // What's under a slim header goes as much further as the header was cut by
   const head = main.querySelector(".zhead");
   const under = head?.nextElementSibling as HTMLElement | null | undefined;
   const cut =
-    head && under
+    !squeezed && head && under
       ? (head.querySelector(".zfull")!.getBoundingClientRect().height -
           head.getBoundingClientRect().height) /
         zoomOf()
@@ -228,7 +228,7 @@ export function slide(on: boolean, slim = false) {
   mine[0]!.onfinish = () => {
     root.classList.toggle("zen", on);
     if (!on) {
-      headTo(undefined);
+      headTo(rest);
     }
     for (const m of mine) {
       m.cancel();
@@ -248,13 +248,16 @@ const LATE = 800;
 /** How long a header brought back stays once the pointer or the keys leave it, so a slip off its edge doesn't close it. */
 const LINGER = 200;
 
+/** How long the pointer rests on a slim header out of zen before it opens: one on its way to the bars over it goes past. */
+const PASS = 120;
+
 /** How long the bars take to slide, with a margin: the token's 250 ms. */
 const SLIDE = 400;
 
 /**
  * Auto zen on the page, while `on()` (its setting): each scroll of a main area through zenStep. Either way, the pointer at the
- * window's top edge, or the focus moving into the bars, brings them back. A slim header comes back whole over what you read while
- * the pointer or the keys' focus is in it, and slims again once they leave (ADR-135). Gives the way to stop it.
+ * window's top edge, or the focus moving into the bars, brings them back. A slim header, in zen or out, comes back whole over what you
+ * read while the pointer or the keys' focus is in it, and slims again once they leave (ADR-135). Gives the way to stop it.
  */
 export function watchZen(on: () => boolean) {
   const runs = new WeakMap<Element, Run>();
@@ -284,20 +287,34 @@ export function watchZen(on: () => boolean) {
       zen.value = r.zen;
     }
   };
-  // The pointer or the focus at `el`: in what `opens` a slim header, it opens; out of it and the panes' bars, it closes a moment
-  // later, unless a menu it opened is up or the keys are still in it. A pane's bar in sight at its pane's top opens it for the keys
-  // alone: it would move from under the pointer
+  // The pointer or the focus at `el`: in what `opens` a slim header, it opens, the keys' at once; out of it and the panes' bars, it
+  // closes a moment later, unless a menu it opened is up or the keys are still in it. A pane's bar in sight at its pane's top opens it
+  // for the keys alone: it would move from under the pointer
   const root = document.documentElement;
   let leaving: ReturnType<typeof setTimeout> | undefined;
-  const peek = (el: EventTarget | null, opens = ".zhead") => {
+  let coming: ReturnType<typeof setTimeout> | undefined;
+  const peek = (el: EventTarget | null, keys = false) => {
     const { zen: head } = root.dataset;
-    if (el instanceof Element && el.closest(".zhead, .phead")) {
+    const at = el instanceof Element ? el.closest(".zhead, .phead") : null;
+    if (at) {
       clearTimeout(leaving);
       leaving = undefined;
-      if (head === "slim" && el.closest(opens)) {
-        headTo("peek");
-      }
-    } else if (head === "peek") {
+    }
+    if (head === "slim" && at && (keys || at.matches(".zhead"))) {
+      coming ??= setTimeout(
+        () => {
+          coming = undefined;
+          if (root.dataset.zen === "slim") {
+            headTo("peek");
+          }
+        },
+        keys || zen.value ? 0 : PASS
+      );
+      return;
+    }
+    clearTimeout(coming);
+    coming = undefined;
+    if (!at && head === "peek") {
       leaving ??= setTimeout(() => {
         leaving = undefined;
         if (
@@ -355,7 +372,7 @@ export function watchZen(on: () => boolean) {
       if (zen.value && (e.target as Element).closest?.(".topbar")) {
         zen.value = false;
       } else if (root.classList.contains("kb")) {
-        peek(e.target, ".zhead, .phead");
+        peek(e.target, true);
       }
     },
     opts
@@ -364,6 +381,7 @@ export function watchZen(on: () => boolean) {
     stop.abort(),
     root.removeEventListener("pointerleave", left),
     clearTimeout(leaving),
+    clearTimeout(coming),
     unsee()
   );
 }

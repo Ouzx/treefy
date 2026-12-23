@@ -35,7 +35,7 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "The views",
-    text: "Overview, Review, Wizard, PRs, Files, Docs and Diff: one repo, seven ways in. The number row goes to each, [[overview]] to [[diff]].",
+    text: "Overview, Review, Wizard and Diff for a change; PRs, Files and Docs, at the right, for the repo around it. The number row goes to each, [[overview]] to [[docs]].",
     route: { view: "overview" },
     target: ".tabs",
   },
@@ -170,7 +170,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Views and panes",
-    text: "The number row goes to each view, [[overview]] to [[diff]]; [[prevTab]] and [[nextTab]] switch the tabs within one; [[leftPanel]] and [[rightPanel]] show or hide a review's side panels.",
+    text: "The number row goes to each view, [[overview]] to [[docs]]; [[prevTab]] and [[nextTab]] switch the tabs within one; [[leftPanel]] and [[rightPanel]] show or hide a review's side panels.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".tabs",
   },

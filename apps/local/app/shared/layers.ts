@@ -4,7 +4,8 @@
  * the page's, which backs out of what's picked. So Settings opened during the tour closes first, whatever opened which.
  */
 export interface Layer {
-  close: () => void;
+  /** Closes it: `outside` when a press outside it asks, not Esc. */
+  close: (outside?: boolean) => void;
   /** Whether a click there is inside it; a layer without one doesn't close on a click outside. */
   holds?: (target: unknown) => boolean;
 }
@@ -32,7 +33,7 @@ export function layers() {
     outside(target: unknown) {
       const top = stack.at(-1);
       if (top?.holds && !top.holds(target)) {
-        top.close();
+        top.close(true);
         return true;
       }
       return false;

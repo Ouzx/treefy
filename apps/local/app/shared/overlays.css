@@ -192,7 +192,8 @@
   translate: 0 -50%;
   pointer-events: none;
 }
-.ksearch:focus-within > .kbds {
+.ksearch:focus-within > .kbds,
+.ksearch > :not(:placeholder-shown) + .kbds {
   visibility: hidden;
 }
 .krow {

@@ -74,7 +74,10 @@ export function RootPane({
           type="button"
           class={`prrow ${route.value.mode === "pr" ? "on" : ""}`}
           onClick={() => patch({ mode: "pr" })}
-          {...tip("The PR: its own description, then treefy's part")}
+          {...tip(
+            "The PR: its own description, then treefy's part",
+            "description"
+          )}
         >
           <PullRequest size={14} />
           <span class="prrow-t">

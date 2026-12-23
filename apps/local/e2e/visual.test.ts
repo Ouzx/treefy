@@ -2251,20 +2251,253 @@ test.describe("slim headers in zen (ADR-135)", () => {
     }
   });
 
-  test("Settings' Header in zen at Full keeps the headers as they are", async ({
+  test("Squeeze more: slim out of zen as in it, and slimmer; the pointer resting on the line opens the header, one passing over it doesn't", async ({
     page,
   }) => {
     await open(page, long("#review"), "dark", undefined, undefined, false, {
-      zenHeader: "full",
+      squeeze: true,
+      autoZen: false,
+      lines: "whole",
     });
-    await down(page);
-    expect(await state(page)).toBeUndefined();
-    expect(await bars(page)).toEqual({
-      line: 0,
-      full: 69,
-      pane: 125,
-      file: 168,
+    await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 1500));
+    await page.waitForTimeout(500);
+    const slim = { line: 79 + 28, full: 0, pane: 0, file: 79 + 28 + 26 };
+    expect(await bars(page)).toEqual(slim);
+    const was = await line(page);
+    // On its way to the tabs
+    await page.mouse.move(1200, 600);
+    await page.mouse.move(1200, 105);
+    await page.mouse.move(1200, 60);
+    await page.waitForTimeout(400);
+    expect(await state(page)).toBe("slim");
+    await page.mouse.move(1200, 105);
+    await expect.poll(() => state(page)).toBe("peek");
+    await page.waitForTimeout(400);
+    expect((await bars(page)).line).toBe(0);
+    expect(await line(page)).toEqual(was);
+    await page.mouse.move(1200, 700);
+    await expect.poll(() => state(page)).toBe("slim");
+    // In zen, the bars gone too, and back
+    await page.keyboard.press("Alt+KeyZ");
+    await page.waitForTimeout(700);
+    expect(await bars(page)).toEqual({ ...slim, line: 28, file: 28 + 26 });
+    await page.keyboard.press("Alt+KeyZ");
+    await page.waitForTimeout(700);
+    expect(await bars(page)).toEqual(slim);
+  });
+});
+
+test.describe("round 19's frame (ADR-141)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const REVIEW = "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2";
+
+  for (const width of [390, 1440]) {
+    test(`${width}px: PRs, Files and Docs at the right, the number row going to each in its place on screen`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "#overview");
+      const tabs = page.locator("nav.tabs .tab");
+      for (const [i, name] of [
+        "Overview",
+        "Review",
+        "Wizard",
+        "Diff",
+        "PRs",
+        "Files",
+        "Docs",
+      ].entries()) {
+        await page.keyboard.press(`Digit${i + 1}`);
+        await expect(tabs.nth(i)).toHaveAttribute("aria-label", name);
+        await expect(tabs.nth(i)).toHaveAttribute("aria-current", "page");
+      }
+      const edge = await tabs
+        .last()
+        .evaluate((el) => innerWidth - el.getBoundingClientRect().right);
+      expect(edge).toBeLessThanOrEqual(16);
+      const gap = await tabs.evaluateAll(
+        (els) =>
+          els[4]!.getBoundingClientRect().left -
+          els[3]!.getBoundingClientRect().right
+      );
+      expect(gap).toBeGreaterThan(width < 900 ? 24 : 400);
+      expect(await overflow(page)).toEqual([]);
     });
+  }
+
+  test("the legend beside Help, an icon alone; H opens it under its button and shuts it", async ({
+    page,
+  }) => {
+    await open(page, REVIEW);
+    const legend = page.locator(".topbar .lgdbtn");
+    await expect(legend).toHaveText("");
+    expect(
+      await legend.evaluate((el) =>
+        [...el.parentElement!.children].at(-1)!.getAttribute("aria-label")
+      )
+    ).toBe("Keyboard shortcuts");
+    await expect(page.locator("nav.tabs .btn")).toHaveCount(0);
+    await page.keyboard.press("KeyH");
+    const box = page.locator("#dotkey");
+    await expect(box).toBeVisible();
+    await page.waitForTimeout(400);
+    const at = (await box.boundingBox())!;
+    const by = (await legend.boundingBox())!;
+    expect(at.y).toBeGreaterThanOrEqual(by.y + by.height);
+    expect(Math.abs(at.x + at.width - by.x - by.width)).toBeLessThan(2);
+    await page.keyboard.press("KeyH");
+    await expect(box).toBeHidden();
+  });
+
+  test("Settings' search: / or a letter goes into it, both tabs' rows left by their words, Enter on to the first; Esc empties it, then closes", async ({
+    page,
+  }) => {
+    await open(page, REVIEW);
+    await page.keyboard.press("KeyP");
+    const field = page.getByRole("searchbox", { name: "Search settings" });
+    const rows = page.locator(".sbody2 .srow .sl");
+    await page.keyboard.press("Slash");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    await page.keyboard.type("marks");
+    // One of the Project tab's, and System's whose words hold it
+    await expect(rows.filter({ hasText: "Review marks" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Double Space" })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Theme" })).toHaveCount(0);
+    await expect
+      .poll(() => page.evaluate(() => CSS.highlights.get("set-all")?.size ?? 0))
+      .toBeGreaterThan(1);
+    await field.fill("ferry");
+    await expect(page.getByText("Nothing called that.")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue("");
+    await expect(rows.first()).toHaveText("Theme");
+    // From a row, a letter the dialog has no key for begins a search; its first row left takes A and D
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("KeyU");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("u");
+    await field.fill("wrap");
+    await page.keyboard.press("Enter");
+    const wrap = page.getByRole("switch", { name: "Wrap long lines of code" });
+    await expect(wrap).toBeFocused();
+    await page.keyboard.press("KeyD");
+    await expect(wrap).toHaveAttribute("aria-checked", "true");
+    await page.keyboard.press("KeyA");
+    await expect(wrap).toHaveAttribute("aria-checked", "false");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".modal.settings")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".modal.settings")).toHaveCount(0);
+  });
+
+  test("W and S walk every row of the settings, each in turn", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    await page.keyboard.press("KeyP");
+    const rows = await page
+      .locator(".sbody2 .srow:has(.sc button, .sc input) .sl")
+      .allTextContents();
+    expect(rows.length).toBeGreaterThan(20);
+    const seen: string[] = [];
+    for (let i = 0; i < rows.length + 4; i++) {
+      await page.keyboard.press("KeyS");
+      seen.push(
+        await page.evaluate(
+          () =>
+            document.activeElement?.closest(".srow")?.querySelector(".sl")
+              ?.textContent ?? ""
+        )
+      );
+    }
+    expect([...new Set(seen)]).toEqual(rows);
+  });
+
+  test("the tour declined: where to find it later, its keys inside its card", async ({
+    page,
+  }) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "#overview", "dark", undefined, undefined, false, {
+        toured: false,
+      });
+      await page.locator(".tour-offer button", { hasText: "No" }).click();
+      const card = page.locator(".tour-offer[role=status]");
+      await expect(card.locator("kbd").first()).toBeVisible();
+      expect(
+        await card.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [...el.querySelectorAll("kbd")].every((k) => {
+            const b = k.getBoundingClientRect();
+            return b.left >= r.left + 8 && b.right <= r.right - 8;
+          });
+        })
+      ).toBe(true);
+    }
+  });
+
+  for (const width of [1024, 1440]) {
+    test(`${width}px: Show shortcuts puts each control's key on it, no bar taller and nothing past an edge; off, none`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const hash of [REVIEW, views.diff, views.files, views.prs]) {
+        await open(page, hash, "dark", undefined, undefined, true, {
+          showKeys: true,
+        });
+        if (hash === views.diff) {
+          await page.keyboard.press("KeyS");
+          await page.waitForTimeout(400);
+        }
+        const caps = await page.evaluate(() => {
+          const shown = [
+            ...document.querySelectorAll<HTMLElement>("[data-cap]"),
+          ].filter(
+            (el) =>
+              el.getClientRects().length > 0 &&
+              getComputedStyle(el, "::after").content !== "none"
+          );
+          return shown.map((el) => el.dataset.cap);
+        });
+        expect(caps).toEqual(expect.arrayContaining(["1", "7", "H", "?"]));
+        expect(await overflow(page)).toEqual([]);
+        // The top bar and the tabs as tall as without them, no row wrapped
+        expect(
+          await page.locator(".topbar").evaluate((el) => el.offsetHeight)
+        ).toBe(101);
+      }
+      await expect(page).toHaveScreenshot(`shortcuts-${width}.png`);
+      await open(page, REVIEW);
+      expect(
+        await page
+          .locator(".tab")
+          .first()
+          .evaluate((el) => getComputedStyle(el, "::after").content)
+      ).toBe("none");
+    });
+  }
+
+  test("the tour's last step asks for the keys on the buttons, and sets it as it's pressed", async ({
+    page,
+  }) => {
+    await open(page, "#overview", "dark", undefined, undefined, false, {
+      toured: false,
+    });
+    await page.locator(".tour-offer button", { hasText: "Yes" }).click();
+    const n = page.locator(".tour-card .tour-h .tour-n");
+    await expect(n).toHaveText(/^1 of /);
+    const all = Number((await n.textContent())!.split(" ").at(-1));
+    for (let i = 1; i < all; i++) {
+      await expect(page.locator(".tour-ask")).toHaveCount(0);
+      await page.keyboard.press("KeyD");
+      await expect(n).toHaveText(`${i + 1} of ${all}`);
+    }
+    await page.locator(".tour-ask button", { hasText: "Yes" }).click();
+    await expect(page.locator("html")).toHaveClass(/show-keys/);
+    await page.locator(".tour-ask button", { hasText: "No" }).click();
+    await expect(page.locator("html")).not.toHaveClass(/show-keys/);
   });
 });
 
@@ -3267,7 +3500,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
     await page.keyboard.press("Escape");
     await expect(page.locator(".palette")).toHaveCount(0);
   }
-  await page.keyboard.press("7");
+  await page.keyboard.press("4");
   await page.locator(".chg[data-hunk] .ch").first().click();
   await expect(page.locator(".chg.sel")).toBeVisible();
   await page.waitForTimeout(100);

@@ -24,7 +24,14 @@
     sans-serif;
   --font-mono:
     "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --top: 101px;
+  /* The heights of what's held over the page, which modules/shell/zen.ts and the headers under them read too: the top bar, the views'
+     row, both with their edge; a header's line and a card's bar when slim, and a card's bar whole (modules/review/zen-head.css) */
+  --bar: 56px;
+  --views: 44px;
+  --bars: calc(var(--bar) + var(--views) + 1px);
+  --line: 33px;
+  --slim: 29px;
+  --ch: 44px;
 }
 /* The shared tokens are rem, the app's pixels at 16px a rem: its root holds 16px, whatever the browser's own size */
 html {

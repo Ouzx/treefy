@@ -1,17 +1,15 @@
-/* The legend, on every page: a button at the right end of the views' row, its word beside its icon (modules/help/Legend.tsx#LegendButton) */
+/* The legend, on every page: the top bar's button beside Help's (modules/help/Legend.tsx#LegendButton) */
 .lgdbtn {
-  align-self: center;
-  flex: none;
-  margin-left: auto;
   anchor-name: --legend;
 }
-/* Its popover drops from it, its right edge the button's: the page's part beside everywhere's, the whole legend a press away */
+/* Its popover drops from it, its right edge the button's, or the window's where a phone has no button: the page's part beside
+   everywhere's, the whole legend a press away */
 .dotkey {
   position: fixed;
   position-anchor: --legend;
   inset: auto;
-  top: anchor(bottom);
-  right: anchor(right);
+  top: anchor(bottom, 48px);
+  right: anchor(right, 16px);
   margin: 6px 0 0;
   width: min(780px, calc(calc(100 * var(--vw)) - 32px));
   max-height: min(720px, calc(calc(100 * var(--vh)) - 140px));

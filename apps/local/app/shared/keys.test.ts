@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import {
+  cap,
   caps,
   enterOpens,
   controlOf,
@@ -42,20 +43,22 @@ describe("the keys, as a game lays them out", () => {
       "overview",
       "review",
       "wizard",
+      "diff",
       "prs",
       "files",
       "docs",
-      "diff",
     ];
     views.forEach((v, i) =>
       expect(hit(press(String(i + 1), `Digit${i + 1}`), v)).toBe(true)
     );
   });
 
-  test("Diff, the last tab: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
+  test("Diff, beside the Wizard: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
     const anywhere = HELP[0]![1].find(([, a]) => a.includes("overview"))!;
-    expect(anywhere[1].at(-1)).toBe("diff");
-    expect(anywhere[0]).toMatch(/, Diff$/);
+    expect(anywhere[1].indexOf("diff")).toBe(3);
+    expect(anywhere[0]).toBe(
+      "Overview, Review, Wizard, Diff, PRs, Files, Docs"
+    );
     const diff = HELP.find(([place]) => place === "Diff")![1].flatMap(
       ([, a]) => a
     );
@@ -334,6 +337,18 @@ describe("the keys, as a game lays them out", () => {
 
   test("keys are drawn as the OS labels them: ⌘ ⌥ ⇧ on a Mac, Ctrl Alt Shift elsewhere", () => {
     expect(caps("Mod+Shift+F", true)).toEqual(["⌘", "⇧", "F"]);
+    // As it fits on a button: its signs, close; a key pressed twice says so
+    expect(
+      (["github", "newSession", "box", "nextNode", "markNode"] as const).map(
+        (a) => [cap(a, false), cap(a, true)]
+      )
+    ).toEqual([
+      ["⇧G", "⇧G"],
+      ["Alt T", "⌥T"],
+      ["Ctrl K", "⌘K"],
+      ["⇧↵", "⇧↵"],
+      ["↵×2", "↵×2"],
+    ]);
     expect(caps("Mod+Shift+F", false)).toEqual(["Ctrl", "Shift", "F"]);
     expect(caps("Alt+ArrowLeft", true)).toEqual(["⌥", "←"]);
     expect(caps("Alt+ArrowLeft", false)).toEqual(["Alt", "←"]);

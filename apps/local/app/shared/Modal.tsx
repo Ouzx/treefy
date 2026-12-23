@@ -69,7 +69,7 @@ export const pushLayer = (l: Layer) => LAYERS.open(l);
  */
 export function useLayer(
   open: boolean,
-  close: () => void,
+  close: Layer["close"],
   ref?: RefObject<Element | null> | RefObject<Element | null>[]
 ) {
   const c = useRef(close);
@@ -79,7 +79,7 @@ export function useLayer(
     const refs = ref && (Array.isArray(ref) ? ref : [ref]);
     return open
       ? LAYERS.open({
-          close: () => c.current(),
+          close: (outside) => c.current(outside),
           holds:
             refs && ((t) => refs.some((r) => !!r.current?.contains(t as Node))),
         })
@@ -109,7 +109,7 @@ export function Modal({
   scrim?: string;
   /** It asks before an action, as an alert dialog does. */
   alert?: boolean;
-  onClose: () => void;
+  onClose: Layer["close"];
   children: ComponentChildren;
 }) {
   const box = useRef<HTMLDivElement>(null);

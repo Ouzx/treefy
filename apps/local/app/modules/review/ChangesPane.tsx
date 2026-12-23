@@ -158,7 +158,8 @@ export function ChangesPane({
               type="button"
               class="btn small ghost"
               {...tip(
-                "Mark every change listed here reviewed; a must-read one only by its own check"
+                "Mark every change listed here reviewed; a must-read one only by its own check",
+                "markNode"
               )}
               onClick={() => check(keys, true, u, titles, "code")}
             >

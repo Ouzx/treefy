@@ -2,6 +2,35 @@
 .modal.settings {
   width: min(620px, 100%);
 }
+/* Its search in its header, between its name and its version; on a phone a line of its own */
+.settings .ksearch {
+  flex: 0 1 240px;
+  min-width: 120px;
+  padding: 0;
+}
+.settings .ksearch .input {
+  height: 32px;
+}
+.settings .ksearch > .kbds {
+  right: 8px;
+  top: 50%;
+}
+@media (max-width: 560px) {
+  .settings .mh {
+    flex-wrap: wrap;
+  }
+  .settings .ksearch {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+/* What the search left, of every tab: as tall as a tab of rows, so the dialog holds still as you type; with no row, it says so */
+.sbody2.sfound {
+  height: 760px;
+}
+.sfound:has(.srow) > .sempty {
+  display: none;
+}
 .sbody2 {
   padding: 4px 20px 20px;
   max-height: min(calc(72 * var(--vh)), 760px);
@@ -29,7 +58,7 @@
   border-bottom: 1px solid var(--border);
 }
 /* The last row's rule would only repeat the dialog's own edge under it */
-.sbody2 > .srow:last-child {
+.sbody2 > .srow:is(:last-child, :has(+ .sempty)) {
   border-bottom: 0;
 }
 .srow .sl {
