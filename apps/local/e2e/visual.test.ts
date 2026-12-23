@@ -3534,6 +3534,16 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(await overflow(page)).toEqual([]);
   });
 
+  test("Files with none picked opens a file its docs name, in the repo that has it", async ({
+    page,
+  }) => {
+    await openQuay(page, "#files");
+    await expect(page.locator(".fl .src").first()).toBeVisible();
+    await expect(page.locator(".vbody, .viewer").first()).not.toContainText(
+      "isn't on disk"
+    );
+  });
+
   test("Review's PR view shows each repo's message, one after the other", async ({
     page,
   }) => {

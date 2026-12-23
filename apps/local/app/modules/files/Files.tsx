@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Empty, Seg } from "../../shared/bits";
+import { placeIn } from "../../shared/derive";
 import type { Naming } from "../../shared/FileSide";
 import { FileTree } from "../../shared/FileTree";
 import { Code, FileIcon, Search } from "../../shared/icons";
@@ -113,13 +114,17 @@ export function Files() {
       loadReview(r.entry).catch(() => {});
     }
   }, [r.entry]);
+  // The whole repo, once the server lists it; a snapshot holds only the files named and changed
+  const repoFiles = useRepoFiles();
+  const onDisk = useMemo(() => new Set(repoFiles?.files), [repoFiles]);
   const named = useMemo(() => {
     const map = new Map<string, Naming[]>();
     for (const f of p.catalog.flows) {
       const m = model(f.tree);
       for (const [id, n] of m.byId) {
         for (const pl of places(n)) {
-          const list = map.get(pl.path) ?? [];
+          const at = placeIn(onDisk, f.path, pl.path);
+          const list = map.get(at) ?? [];
           list.push({
             doc: f.path,
             title: f.title,
@@ -128,19 +133,17 @@ export function Files() {
             symbol: pl.symbol,
             line: pl.line,
           });
-          map.set(pl.path, list);
+          map.set(at, list);
         }
       }
     }
     return map;
-  }, [p]);
+  }, [p, onDisk]);
   const changed = new Set(review?.files.map((f) => f.path) ?? []);
   const known = useMemo(
     () => [...new Set([...named.keys(), ...changed])].sort(),
     [named, review]
   );
-  // The whole repo, once the server lists it; a snapshot holds only the files named and changed
-  const repoFiles = useRepoFiles();
   const all = useMemo(
     () =>
       repoFiles ? [...new Set([...repoFiles.files, ...known])].sort() : known,
@@ -164,7 +167,11 @@ export function Files() {
           .map((h) => h.x)
       : hits.map((h) => h.x);
   }, [q, all]);
-  const path = r.file ?? known[0] ?? all[0];
+  const path =
+    r.file ??
+    known.find((x) => onDisk.has(x) || changed.has(x)) ??
+    known[0] ??
+    all[0];
   // A phone shows the files or the file, one at a time; a file opened, from the list or anywhere, shows the file
   const [mobile, setMobile] = useState<"list" | "file">("file");
   useEffect(() => setMobile("file"), [r.file, r.line, r.symbol]);

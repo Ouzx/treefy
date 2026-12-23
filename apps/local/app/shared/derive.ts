@@ -241,6 +241,24 @@ export function factsOf(cat: Catalog) {
   };
 }
 
+/**
+ * A file a doc names, by its path from the workspace's top: a repo's docs name its files from its own top, so from the doc's folder up,
+ * the first place that has it; as written where none does.
+ */
+export function placeIn(files: ReadonlySet<string>, doc: string, path: string) {
+  for (
+    let at = doc.lastIndexOf("/");
+    at > 0;
+    at = doc.lastIndexOf("/", at - 1)
+  ) {
+    const own = `${doc.slice(0, at)}/${path}`;
+    if (files.has(own)) {
+      return own;
+    }
+  }
+  return path;
+}
+
 /** A flag's words without the doc and node it is shown under; git's "hunk" said as the app says it, a change. The PR body keeps the core's words. */
 export const flagWords = (f: Flag, names?: Map<string, string>) => {
   const node = "node" in f && names?.get(f.node);
