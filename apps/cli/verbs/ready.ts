@@ -60,6 +60,10 @@ const list = (text: string, how: string, items: string[]): Left[] =>
 const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
 
+/** The repos a change changes: one its part is merged in already, its branch still here, has nothing left to say or to walk through. */
+const changedRepos = ({ repos }: Pick<Review, "repos">) =>
+  repos.filter((x) => x.base !== x.head);
+
 /** Lines of code no flow explains that ask for none yet: a fix this small may stand on its answers alone. */
 const FEW = 20;
 
@@ -105,7 +109,9 @@ function placeLeft(store: string, whole: Review): Left[] {
   const { name } = whole.target;
   const said = tasksSaid(store);
   const line = lineOf(said, name);
-  const inner = whole.repos.flatMap((x) => (x.path ? [basename(x.path)] : []));
+  const inner = changedRepos(whole).flatMap((x) =>
+    x.path ? [basename(x.path)] : []
+  );
   const apart = inner.length > 1 && !inner.some((r) => line?.repos.includes(r));
   const both = waitsOf(said, name).filter((b) =>
     waitsOf(said, b).some((x) => branchesOf(store, name).includes(x))
@@ -231,7 +237,7 @@ export async function readyOf(dir: string, word?: string) {
       : !whole.repos.some((o) => o.path && p.startsWith(`${o.path}/`));
   const missed = (x?: Tour) =>
     x && !old(x) && whole.repos.some((o) => o.path)
-      ? whole.repos
+      ? changedRepos(whole)
           .filter(
             ({ path }) =>
               !x.steps.some((s) =>

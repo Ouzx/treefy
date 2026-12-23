@@ -75,6 +75,26 @@ test("a change no flow explains wants its flow, whatever its flags are answered 
   ).not.toContain(NONE);
 });
 
+test("a repo the branch is merged in already asks for nothing: no tour step there, no word on whose PR goes first", () => {
+  const { ws, wt } = workspace();
+  fx.git(
+    ws,
+    "submodule",
+    "add",
+    "-q",
+    fx.repo({ "src/app.ts": "run()\n" }),
+    "app"
+  );
+  fx.git(ws, "commit", "-qm", "add app");
+  // Its branch stands where main does: all of it is in
+  fx.git(`${ws}/app`, "branch", "wt/send");
+  run(LINE, wt);
+  run(["tour", "--write", "-"], wt, TOUR);
+  const left = run(["ready"], wt)[1];
+  expect(left).not.toContain("no step in");
+  expect(left).not.toContain("which of its PRs");
+});
+
 describe("treefy notes and treefy tour", () => {
   /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and the CLI and treefy ready, run with it from `cwd`. */
   const faked = (cwd: string) => {

@@ -157,14 +157,18 @@ export const carries = (texts: readonly string[], d: DocChange) => {
   );
 };
 
-/** An answer that only says what its flag does, that no doc explains the code, "No tree doc covers it yet", with no reason in it. */
+/**
+ * An answer that only says what its flag does, that no doc explains the code: "No tree doc covers it yet", whatever comes after, as a
+ * doc that comes later explains nothing now; without a "yet", one that gives no reason.
+ */
 const restated = (answer: string) =>
   /^(?:there(?:'s| is| are) )?(?:no|not) (?:\w+ )?(?:(?:tree[- ]?)?docs?|flows?|nodes?|(?:yet )?documented|(?:yet )?covered)\b/i.test(
     answer
   ) &&
-  !/:\s*\S|\b(?:need(?:s|ed)?|require[sd]?|chang\w*|on purpose|because|since)\b/i.test(
-    answer
-  );
+  (/\byet\b/i.test(answer.split(/[:;,.]/)[0]!) ||
+    !/:\s*\S|\b(?:need(?:s|ed)?|require[sd]?|chang\w*|on purpose|because|since)\b/i.test(
+      answer
+    ));
 
 /**
  * The answer a body's lines give a flag, worded `text`: `- <flag> → <answer>`, the flag written as the body writes it. Code no node

@@ -53,6 +53,7 @@ test("that no doc covers it yet is no answer to code no node explains: it says w
     "No doc for this area.",
     "There is no flow here yet",
     "not documented yet",
+    "no tree doc covers it yet: the docs are being moved, and this change's flows come with them",
     "no existing node names it",
   ]) {
     expect([why, says(why)]).toEqual([why, []]);
