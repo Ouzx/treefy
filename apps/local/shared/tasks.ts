@@ -1,6 +1,8 @@
 import { join } from "node:path";
 
-import { edit, got } from "./notes";
+import type { TaskLine } from "@treefy/core";
+
+import { edit, got, taskLines } from "./notes";
 
 // A task is one branch name in every repo of a workspace. Names an agent gave differently are linked by hand, kept in the store's
 // tasks.json: each name that joined another, and that other, the task's own name (ADR-133). A name no branch has any more is ignored
@@ -52,4 +54,13 @@ export function aloneTask(store: string, branch: string) {
         .map(([b, id]) => [b, id === branch ? heir! : id])
     );
   });
+}
+
+/** What a branch's agent said of its work: its own line, else its task's, else another branch's of it. */
+export function lineOf(store: string, branch: string): TaskLine | undefined {
+  const all = new Map(taskLines(store).map((l) => [l.entry, l]));
+  const own = [branch, ...branchesOf(store, branch)].find((b) =>
+    all.has(`branch:${b}`)
+  );
+  return own === undefined ? undefined : all.get(`branch:${own}`);
 }

@@ -10,7 +10,6 @@ import {
   Columns,
   Diff,
   Folder,
-  Inbox,
   Logo,
   Monitor,
   Moon,
@@ -18,7 +17,6 @@ import {
   Orbit,
   Pulse,
   Question,
-  ReviewPlus,
   Search,
   Sun,
   UpDown,
@@ -49,7 +47,6 @@ import {
   home,
   name,
   names,
-  offered,
   paletteOpen,
   patch,
   project,
@@ -62,7 +59,6 @@ import {
   toast,
   toasts,
   undo,
-  walks,
   writeNote,
 } from "../../store";
 import type { Tab, View } from "../../store";
@@ -80,7 +76,6 @@ import { PeekKeys } from "../peek/Peek";
 import { Confirm } from "../prs/actions";
 import { Atlas } from "../prs/Atlas";
 import { TurnBell } from "../prs/TurnBell";
-import { Queue } from "../queue/Queue";
 import { ReviewView } from "../review/Review";
 import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
 import { Mention, notePicked } from "../session/Mention";
@@ -93,9 +88,7 @@ import { slide, watchZen, zen } from "./zen";
 
 const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
   { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
-  { view: "queue", label: "Queue", icon: <Inbox size={15} /> },
   { view: "review", label: "Review", icon: <Columns size={15} /> },
-  { view: "plus", label: "Review+", icon: <ReviewPlus size={15} /> },
   { view: "wizard", label: "Wizard", icon: <Wand size={15} /> },
   { view: "prs", label: "PRs", icon: <Branch size={15} /> },
   { view: "files", label: "Files", icon: <Code size={15} /> },
@@ -217,8 +210,6 @@ export function Shell() {
               "files",
               "docs",
               "diff",
-              "queue",
-              "plus",
               "box",
               "session",
               "nextNote",
@@ -294,7 +285,7 @@ export function Shell() {
         void openInEditor();
       } else if (a === "zen") {
         zen.value = !zen.value;
-      } else if (offered(a)) {
+      } else {
         goView(a);
       }
     };
@@ -450,7 +441,7 @@ export function Shell() {
           )}
           {p &&
             (r.view === "review" ||
-              walks(r.view) ||
+              r.view === "wizard" ||
               r.view === "docs" ||
               r.view === "diff" ||
               (r.view === "files" && r.entry)) && (
@@ -505,7 +496,7 @@ export function Shell() {
           </button>
         </div>
         <nav class="tabs" aria-label="Views" ref={tabs}>
-          {TABS.filter((t) => offered(t.view)).map((t) => (
+          {TABS.map((t) => (
             <button
               type="button"
               key={t.view}
@@ -581,14 +572,11 @@ export function Shell() {
 }
 
 function Page({ view }: { view: View }) {
-  if (view === "queue") {
-    return <Queue />;
-  }
   if (view === "review") {
     return <ReviewView />;
   }
-  if (walks(view)) {
-    return <Wizard key={view} plus={view === "plus"} />;
+  if (view === "wizard") {
+    return <Wizard />;
   }
   if (view === "docs") {
     return <Atlas key={view} kind="docs" />;

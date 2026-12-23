@@ -3,8 +3,6 @@ import type {
   Doubt,
   FileChange,
   Hunk,
-  Lane as Cost,
-  Left,
   Marked,
   NoteKind,
   Review,
@@ -13,17 +11,14 @@ import type {
   ReviewNote as Note,
   Seen,
   Session,
-  Size,
   Target,
-  TaskCard,
+  TaskLine,
   Tour,
   Verdict,
 } from "@treefy/core";
 
-import type { Shown } from "../shared/ready";
-
 export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
-export type { Shown };
+export type { TaskLine };
 export {
   newestFirst,
   summary,
@@ -166,8 +161,6 @@ export interface Pr {
   mentions: string[];
   /** The lines of an open one's body that answer a flag (`- <flag> → <answer>`). */
   said?: string;
-  /** An open one's description, its first paragraph, 300 characters at most. */
-  lead?: string;
   /** Its review entry, when its branch is here. */
   entry?: string;
   /** The repo it's in, by its path from the workspace's top; none for the workspace's own. */
@@ -194,89 +187,10 @@ export interface Pr {
   restack?: true;
 }
 
-/** A task's part in one repo of the workspace: its branch there, what it changes, and its PR. */
-export interface TaskPart {
-  /** The repo's path from the workspace's top, "" for its own; and its folder's name. */
-  repo: string;
-  name: string;
-  branch: string;
-  /** The branch's review entry. */
-  entry: string;
-  added: number;
-  removed: number;
-  pr?: Omit<Pr, "files" | "mentions" | "lead" | "conflicts">;
-  /** It has no PR, where GitHub has the repo's others. */
-  early?: true;
-  /** The worktree it's checked out in, by its folder. */
-  worktree?: string;
-}
-
-/** An ask of a task's agent: when, and its answer, once it settled it. */
-export interface Asked {
-  at: string;
-  answered?: string;
-  reply?: string;
-}
-
-/** Another task this one collides with: the files git can't merge, and its migrations whose number the other's take too. */
-export interface TaskClash {
-  with: string;
-  files: string[];
-  numbers: string[];
-}
-
-/** A task whose work is in: its branches are here still, to clean up. */
-export interface Merged {
-  /** The name its branches share; of names linked by hand, the one the others joined. */
-  id: string;
-  title: string;
-  branches: { name: string; entry: string }[];
-  parts: TaskPart[];
-  /** ISO 8601: its newest commit. */
-  date?: string;
-}
-
-/** One piece of work, across the repos of a workspace (ADR-133): a branch name, or several linked by hand, and all its reviewer needs to know which to open. */
-export interface Task extends Merged {
-  /** Each branch, and the revision its review read (`revOf`): what a verdict is for. */
-  branches: { name: string; entry: string; rev: string }[];
-  /** With no card: the first paragraph of its PR's description. */
-  lead?: string;
-  card?: TaskCard;
-  /** Its card is older than its last commit. */
-  old?: true;
-  works: Shown[];
-  lane: Cost;
-  size: Size;
-  /** Must-read code in it; the pre-review's ✗ calls; and how many places need you, those, its ? calls and the doubts, as its trees mark them. */
-  must: boolean;
-  wrong: number;
-  looks: number;
-  /** The flags neither its PRs nor you answered. */
-  open: number;
-  /** What's left for its agent before it's yours to look at, each with what settles it. */
-  left: Left[];
-  /** When its agent was last asked for that from here, and when it answered, with what. */
-  asked?: Asked;
-  /** The tasks here to merge before it: one it's stacked on, or its card names. */
-  after: string[];
-  /** By the other task's name. */
-  clashes: TaskClash[];
-  /** With no open PR, on GitHub: not up for review yet, so it holds and clashes with none. */
-  early?: true;
-}
-
-/** The work here as tasks, in the order they're best merged; and the ones already in, whose branches are still here. */
+/** What the agents here say of their work, for the merge order (ADR-139), and the branches linked into one task, each to that task's name. */
 export interface Tasks {
-  tasks: Task[];
-  merged: Merged[];
-}
-
-/** How far a read of the tasks is: what it reads now, and how much of it is done; nothing when none is under way. */
-export interface Far {
-  step?: "prs" | "tasks" | "clashes";
-  done?: number;
-  of?: number;
+  lines: TaskLine[];
+  links: Record<string, string>;
 }
 
 /** What the recorder keeps of how you use treefy (ADR-138), an event each: what was done, never on what. */
@@ -295,7 +209,6 @@ export type Used =
       kind: "change" | "node" | "file" | "step";
       id?: string;
       n?: number;
-      lane?: Cost;
       code?: number;
       files?: number;
     }
@@ -734,16 +647,8 @@ export interface Source {
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
   about?(name: string, fresh?: (a: About) => void): Promise<About>;
-  /** The server only: the work here as tasks, in the order they're best merged (ADR-133); kept, as a project is, and read anew when `again`. */
-  tasks?(
-    name: string,
-    fresh?: (t: Tasks) => void,
-    again?: boolean
-  ): Promise<Tasks>;
-  /** The server only: how far the read of the tasks is. */
-  tasksFar?(name: string): Promise<Far>;
-  /** The server only: makes a branch part of another's task, or with none, a task of its own again. */
-  linkTask?(name: string, branch: string, other?: string): Promise<unknown>;
+  /** The server only: what the agents say of their work, and the branches that are one task. */
+  tasks?(name: string): Promise<Tasks>;
   /** The server only: whether it records how you use treefy, and where. */
   recorded?(): Promise<Recorded>;
   /** The server only: records from now on, or no longer. */

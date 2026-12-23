@@ -2,11 +2,11 @@ import { computed, signal } from "@preact/signals";
 import { excused, openFlags } from "@treefy/core";
 import type { Bodies, Review } from "@treefy/core";
 
-import { name, project, reviewed, walks } from "../store";
+import { name, project, reviewed } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, byRank, holds } from "./inbox";
-import { few } from "./queue";
+import { few } from "./util";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -403,7 +403,7 @@ export function viewOn(
 ): Route {
   const entry =
     open ??
-    (view === "review" || walks(view) || view === "diff"
+    (view === "review" || view === "wizard" || view === "diff"
       ? leadEntry(entries, by)?.id
       : undefined);
   // The PRs page has the project's own alone

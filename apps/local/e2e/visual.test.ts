@@ -2732,7 +2732,7 @@ test.describe("keys and a pointer react-doctor asked for", () => {
   });
 });
 
-/** Serves quay, a workspace whose work is three tasks (e2e/setup.ts), and opens it at a route. */
+/** Serves quay, a workspace whose work is in the repos inside it (e2e/setup.ts), and opens it at a route. */
 async function openQuay(page: Page, hash: string, theme?: "light" | "dark") {
   const { origin, headers } = server();
   const r = await page.request.post(`${origin}/api/projects`, {
@@ -2741,30 +2741,6 @@ async function openQuay(page: Page, hash: string, theme?: "light" | "dark") {
   });
   expect(r.ok()).toBe(true);
   await open(page, hash, theme, "quay");
-}
-
-for (const theme of ["light", "dark"] as const) {
-  for (const width of widths) {
-    test.describe(`the tasks, ${width}px, ${theme}`, () => {
-      test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
-
-      for (const [name, hash, at] of [
-        ["queue", "#queue?entry=branch%3Awt%2Fquiet-bells", ".tcard"],
-        ["plus", "#plus?entry=branch%3Awt%2Fquiet-bells", ".tcard"],
-        ["plus-step", "#plus?entry=branch%3Awt%2Fquiet-bells&step=1", ".chg"],
-        ["plus-end", "#plus?entry=branch%3Awt%2Fquiet-bells&step=4", ".wcard"],
-      ] as const) {
-        test(`${name}: nothing past the window's edge, and as it looked`, async ({
-          page,
-        }) => {
-          await openQuay(page, hash, theme);
-          await page.locator(at).first().waitFor();
-          expect(await overflow(page)).toEqual([]);
-          await expect(page).toHaveScreenshot(`${name}-${width}-${theme}.png`);
-        });
-      }
-    });
-  }
 }
 
 /** quay's PRs as GitHub would list them, made up: No bell between ten and six in both of its repos, the empty berth's in one. */
@@ -2947,7 +2923,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
       await page.request.get(`${origin}/api/record`, { headers })
     ).json()) as { on: boolean; path: string; bytes: number };
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
-  await openQuay(page, "#queue");
+  await openQuay(page, "#overview");
   // Off: nothing leaves the page for it
   const sent: string[] = [];
   page.on(
@@ -2957,7 +2933,6 @@ test("the recorder: off at first, turned on in the settings; what was done is in
       r.url().includes("/api/record") &&
       sent.push(r.url())
   );
-  await page.locator(".qu-row").first().click();
   await page.keyboard.press("s");
   await page.keyboard.press("p");
   const row = page.locator(".srow", { hasText: "Record how I use treefy" });
@@ -2971,10 +2946,9 @@ test("the recorder: off at first, turned on in the settings; what was done is in
     "true"
   );
   await page.keyboard.press("Escape");
-  // A round of the app over names that tell: tasks, trees, a menu left, a search, a note, Diff, a page error
-  await page.locator(".qu-row", { hasText: "No bell between" }).click();
-  await page.locator(".ttree .grp.press").nth(3).click();
-  await expect(page.locator(".wcard h2").first()).toContainText("The bells");
+  // A round of the app over names that tell: a change, its trees, a menu left, a search, a note, Diff, a page error
+  await page.locator(".ix-row", { hasText: "quiet-bells" }).first().click();
+  await page.locator(".grp.press").nth(1).click();
   await page.keyboard.press("s");
   await page.locator("[aria-label='Switch the change under review']").click();
   await page.keyboard.press("Escape");
@@ -3015,10 +2989,10 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   const of = (t: string) => lines.filter((l) => l.t === t);
   expect(new Set(lines.map((l) => l.s)).size).toBe(1);
   expect(of("page").map((l) => l.page)).toEqual(
-    expect.arrayContaining(["queue", "plus", "diff"])
+    expect.arrayContaining(["overview", "review", "diff"])
   );
   expect(of("press").map((l) => l.what)).toEqual(
-    expect.arrayContaining(["qu-row", "grp", "ch"])
+    expect.arrayContaining(["ix-row", "grp", "ch"])
   );
   expect(of("key").map((l) => l.what)).toEqual(
     expect.arrayContaining(["down", "box", "diff", "note"])
@@ -3033,10 +3007,6 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(of("history")).toMatchObject([{ way: "back" }]);
   expect(of("error")).toMatchObject([{ name: "TypeError" }]);
   expect(of("time").every((l) => Number(l.ms) > 0)).toBe(true);
-  expect(of("open").find((l) => l.kind === "change")).toMatchObject({
-    lane: "look",
-    code: expect.any(Number),
-  });
   // Nothing of theirs: no name, path, title, author or typed word, whole or in part; its ids are drawn at random
   const said = JSON.stringify(
     lines.map(({ s: _, id: _id, ...l }) => l)
@@ -3080,400 +3050,4 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.keyboard.press("1");
   await page.waitForTimeout(4500);
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
-});
-
-test.describe("the queue (ADR-133)", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
-
-  const titles = (page: Page) =>
-    page.locator("section .qu-row .qu-t").allTextContents();
-
-  /** Presses a key, and waits till the server has what it did: a page closed sooner takes it along, and the next test starts from there. */
-  const kept = async (
-    page: Page,
-    key: string,
-    method = "POST",
-    path = "/api/marks"
-  ) => {
-    const done = page.waitForResponse(
-      (r) => r.request().method() === method && r.url().includes(path)
-    );
-    await page.keyboard.press(key);
-    expect((await done).ok()).toBe(true);
-  };
-
-  test("the second tab, after Overview, which the app opens on: how many tasks wait, those its card is enough for first; an approved one leaves and the next is picked, and undo brings it back", async ({
-    page,
-  }) => {
-    await openQuay(page, "");
-    await expect(page.locator(".hero h1")).toHaveText("quay");
-    const tabs = page.locator("nav.tabs .tab");
-    await expect(tabs.nth(0)).toHaveAttribute("aria-current", "page");
-    await expect(tabs.nth(0)).toHaveText("Overview");
-    await tabs.nth(1).click();
-    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
-    const all = await titles(page);
-    expect(all).toEqual([
-      "An empty berth says it is empty",
-      "No bell between ten and six",
-    ]);
-    await expect(page.locator(".qu-card h2").first()).toHaveText(all[0]!);
-    await kept(page, "r");
-    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
-    await expect(page.locator(".qu-card h2").first()).toHaveText(all[1]!);
-    await expect.poll(() => titles(page)).toEqual([all[1]]);
-    await kept(page, "Control+z");
-    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
-    await expect.poll(() => titles(page)).toEqual(all);
-  });
-
-  test("a task of two branches joins another whole, in one press and one ask", async ({
-    page,
-  }) => {
-    const { origin, headers } = server();
-    const about = { headers, params: { project: "quay" } };
-    const post = async (data: object) =>
-      expect(
-        (
-          await page.request.post(`${origin}/api/tasks`, { ...about, data })
-        ).ok()
-      ).toBe(true);
-    const [bells, names] = ["wt/quiet-bells", "wt/bell-names"];
-    await openQuay(page, "#queue");
-    await post({ branch: names, with: bells });
-    try {
-      await openQuay(
-        page,
-        `#queue?entry=${encodeURIComponent(`branch:${bells}`)}`
-      );
-      const asks: number[] = [];
-      page.on("response", (r) => {
-        if (r.request().method() === "POST" && r.url().includes("/api/tasks")) {
-          asks.push(r.status());
-        }
-      });
-      const read = page.waitForResponse(
-        (r) => /\/api\/tasks\?.*again=1/.test(r.url()),
-        { timeout: 10_000 }
-      );
-      await page.locator("[aria-label='More for this task']").click();
-      await page.locator(".mi", { hasText: "An empty berth" }).click();
-      await read;
-      expect(asks).toEqual([200]);
-    } finally {
-      await post({ branch: names });
-      await post({ branch: bells });
-    }
-  });
-
-  test("R held down judges one task, not the next as it comes; in Review+ it doesn't take its verdict back", async ({
-    page,
-  }) => {
-    const { keyboard } = page;
-    await openQuay(page, "#queue");
-    await page.locator(".qu-row").first().waitFor();
-    await keyboard.down("r");
-    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
-    // Down already, so this is the key's repeat
-    await page.waitForTimeout(300);
-    await keyboard.down("r");
-    await page.waitForTimeout(300);
-    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
-    await keyboard.up("r");
-    await kept(page, "Control+z");
-    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
-    await openQuay(page, "#plus?entry=branch%3Awt%2Fquiet-bells");
-    const approve = page.locator(".rp-head .vbtn.ok");
-    await approve.waitFor({ timeout: 10_000 });
-    await keyboard.down("r");
-    await expect(approve).toHaveAttribute("aria-pressed", "true");
-    await page.waitForTimeout(300);
-    await keyboard.down("r");
-    await page.waitForTimeout(300);
-    await expect(approve).toHaveAttribute("aria-pressed", "true");
-    await keyboard.up("r");
-    await kept(page, "r");
-    await expect(approve).toHaveAttribute("aria-pressed", "false");
-  });
-
-  test("with less motion a judged task is gone at once, no row on its way out", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await openQuay(page, "#queue");
-    await page.locator(".qu-row").first().waitFor();
-    await page.evaluate(() => {
-      const seen = new MutationObserver(() => {
-        if (document.querySelector("[data-going]")) {
-          document.title = "a row went slowly";
-        }
-      });
-      seen.observe(document.body, {
-        attributes: true,
-        childList: true,
-        subtree: true,
-      });
-    });
-    await kept(page, "r");
-    await expect(page.locator(".qu-h")).toHaveText("1 waits for you");
-    expect(await page.title()).not.toBe("a row went slowly");
-    await kept(page, "Control+z");
-    await expect(page.locator(".qu-h")).toHaveText("2 wait for you");
-  });
-
-  test("Space answers the task's question otherwise, Enter keeps it, and undo gives its agent's answer back", async ({
-    page,
-  }) => {
-    await openQuay(page, "#queue?entry=branch%3Awt%2Fquiet-bells");
-    await page.locator(".tc-ask").waitFor();
-    await page.keyboard.press("Space");
-    await page.keyboard.type("Yes, fog too");
-    await page.keyboard.press("Enter");
-    await expect(page.locator(".tc-answer.yours")).toContainText(
-      "Yes, fog too"
-    );
-    // Its note to the agent goes too, so the task is yours again
-    await kept(page, "Control+z", "DELETE", "/api/notes");
-    await expect(page.locator(".tc-answer.yours")).toHaveCount(0);
-  });
-
-  test("one press asks the agent of each task that isn't ready, once; the task says when it was asked, and what its agent answered", async ({
-    page,
-  }) => {
-    const ENTRY = "branch:wt/bell-names";
-    await openQuay(page, `#queue?entry=${encodeURIComponent(ENTRY)}`);
-    const fold = page.locator(".qu-fold", { hasText: "Not ready yet" });
-    await expect(fold.locator("summary .btn")).toHaveText("Ask its agent");
-    await page.keyboard.press("c");
-    await expect(page.locator(".toast")).toContainText(
-      "waits in the review session until its agent answers"
-    );
-    await expect(page.locator(".tc-asked")).toContainText(
-      "Asked just now, no answer yet"
-    );
-    await expect(fold.locator("summary")).toContainText("all asked");
-    await expect(page.locator(".tc-left .btn")).toHaveCount(0);
-    // Its own agent has it, on its branch, and answers it
-    const { origin, headers } = server();
-    const about = { headers, params: { project: "quay" } };
-    const { active } = await (
-      await page.request.get(`${origin}/api/sessions`, about)
-    ).json();
-    const notes = await (
-      await page.request.get(`${origin}/api/notes`, {
-        headers,
-        params: { project: "quay", session: active },
-      })
-    ).json();
-    const ask = notes.find((n: { entry?: string }) => n.entry === ENTRY);
-    expect(ask.text).toContain("wt/bell-names isn't ready for my review yet");
-    expect(ask.text).toContain("- No tour");
-    const done = await page.request.post(`${origin}/api/notes/resolve`, {
-      ...about,
-      data: { id: ask.id, resolved: true, reply: "A tour is on its way." },
-    });
-    expect(done.ok()).toBe(true);
-    await expect(page.locator(".tc-asked")).toContainText(
-      "A tour is on its way."
-    );
-    await expect(page.locator(".tc-left .btn")).toHaveText("Ask again");
-    await kept(page, "Control+z", "DELETE", "/api/notes");
-    await expect(page.locator(".tc-asked")).toHaveCount(0);
-  });
-
-  test("a task's card is its trees, what the change touched and no more, what needs you marked; a press on a node opens Review+ there, its trees down the side", async ({
-    page,
-  }) => {
-    await openQuay(page, "#queue?entry=branch%3Awt%2Fquiet-bells");
-    const nodes = page.locator(".ttree .grp");
-    const names = () =>
-      nodes.evaluateAll((all) =>
-        all.map((n) => (n as HTMLElement).dataset.name)
-      );
-    await expect
-      .poll(names)
-      .toEqual([
-        "quay-api: what it reads",
-        "The bells",
-        "quay-web: what it reads",
-        "The bells",
-      ]);
-    // The rest of a flow is a press away
-    await page.locator(".tt-more").click();
-    await expect(nodes).toHaveCount(5);
-    await page.locator(".tt-more").click();
-    await expect(nodes).toHaveCount(4);
-    // One place needs you, counted so on its row, and in Review+
-    await expect(page.locator(".ttree .grp.need")).toHaveCount(1);
-    await expect(page.locator(".qu-row.on .qu-asks")).toContainText(
-      "1 place to look at"
-    );
-    await nodes.nth(3).click();
-    const step = page.locator(".wcard h2").first();
-    await expect(step).toContainText("The bells in quay-web");
-    await expect(page.locator(".wside .tt-need")).toHaveText(
-      "1 place to look at"
-    );
-    const lit = page.locator(".wside .ftree:has(.grp.sel)");
-    await expect(lit).toHaveAttribute("data-at", /quay-web\/docs\/index\.md/);
-    // One step back is the queue again
-    await page.goBack();
-    await expect(page.locator(".qu-card .ttree")).toBeVisible();
-    await page.goForward();
-    await expect(step).toContainText("The bells in quay-web");
-    await page.waitForTimeout(300);
-    // The keys go on in the reading order: what needs you first, so the other repo's bells come after
-    await page.keyboard.press("s");
-    await expect(step).toContainText("The bells in quay-api");
-    await expect(lit).toHaveAttribute("data-at", /quay-api\/docs\/index\.md/);
-  });
-
-  for (const width of [1920, 1440, 1000]) {
-    test(`${width}px: a task's trees keep to their column, on its card and down Review+'s side: a long label is cut, its marks in sight`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      const long = `① The bells ${"of every pier along the quay, ".repeat(12)}rung`;
-      await page.route(/\/api\/review\?/, async (route) => {
-        const r = await route.fetch();
-        return r.status() === 200
-          ? route.fulfill({
-              response: r,
-              body: (await r.text())
-                .replaceAll("The bells →", `${long} →`)
-                .replaceAll(
-                  /(```(?:tree|diff)\\n)( ?)/g,
-                  "$1$2Legend: ① must read\\n$2"
-                ),
-            })
-          : route.fulfill({ response: r });
-      });
-      const ENTRY = "entry=branch%3Awt%2Fquiet-bells";
-      for (const [hash, column] of [
-        [`#queue?${ENTRY}`, ".tc-main"],
-        [`#plus?${ENTRY}`, ".wside"],
-      ] as const) {
-        await openQuay(page, hash);
-        const marks = page.locator(`${column} .ttree .chip.must`);
-        await expect(marks).toHaveCount(2);
-        const at = await page.locator(column).evaluate((box) => {
-          const { right } = box.getBoundingClientRect();
-          const all = (s: string) => [...box.querySelectorAll<HTMLElement>(s)];
-          return {
-            past: all(".ttree .grp, .ttree .gside, .ttree .gside > *")
-              .filter((x) => x.getBoundingClientRect().right > right + 0.5)
-              .map((x) => x.className),
-            cut: all(".ttree .nm").filter(
-              (x) =>
-                x.scrollWidth > x.clientWidth &&
-                getComputedStyle(x).textOverflow === "ellipsis"
-            ).length,
-          };
-        });
-        expect([hash, at]).toEqual([hash, { past: [], cut: 2 }]);
-      }
-    });
-  }
-
-  test("Review+: a call read is remembered by what it is; another in its place, from a fresh pre-review, isn't read", async ({
-    page,
-  }) => {
-    // Calls on a file the change leaves alone: nothing of theirs to mark, so each is done once read
-    let title = "Who rings at noon?";
-    await page.route(/\/api\/prereview\?/, (route) =>
-      route.fulfill({
-        json: {
-          entry: "branch:wt/quiet-bells",
-          title: "Calls",
-          created: "2026-12-22T10:00:00Z",
-          steps: [
-            { title, text: "Look.", at: { file: "README.md" }, call: "?" },
-          ],
-        },
-      })
-    );
-    // What the verdict, the last stop, lists as not read
-    const left = page.locator(".rp-verdict li", { hasText: "Who rings" });
-    const open = async (step: number) => {
-      await page.goto("about:blank");
-      await openQuay(
-        page,
-        `#plus?entry=branch%3Awt%2Fquiet-bells&step=${step}`
-      );
-      await page
-        .locator(step > 1 ? ".rp-verdict" : ".wcard h2", {
-          hasText: step > 1 ? "" : title,
-        })
-        .waitFor({ timeout: 10_000 });
-    };
-    await open(99);
-    await expect(left).toHaveText(title);
-    await open(1);
-    await page.getByRole("button", { name: "Skip" }).click();
-    await open(99);
-    await expect(left).toHaveCount(0);
-    title = "Who rings at midnight?";
-    await open(99);
-    await expect(left).toHaveText(title);
-    title = "Who rings at noon?";
-    await open(99);
-    await expect(left).toHaveCount(0);
-  });
-
-  test("a task no tree covers says so, its files under it, and one press asks its agent for the nodes", async ({
-    page,
-  }) => {
-    await openQuay(page, "#queue?entry=branch%3Awt%2Fbell-names");
-    await expect(page.locator(".tt-none")).toContainText(
-      "No tree covers this yet."
-    );
-    await expect(page.locator(".tt-file .tt-name")).toHaveText(
-      "quay-web/src/names.ts"
-    );
-    await page.locator(".tt-none button").click();
-    await expect(page.locator(".tt-none")).toContainText(
-      "Asked its agent for one"
-    );
-  });
-
-  test("a file pressed in Review+'s side puts the keys on its card, that once: gone and come back to by the keys, they walk the steps", async ({
-    page,
-  }) => {
-    await openQuay(page, "#plus?entry=branch%3Awt%2Fbell-names");
-    const keys = page.locator(".rplus .wizard");
-    await page.locator(".wside .tt-go").click();
-    await expect(keys).toHaveAttribute("data-keys", "change");
-    // Each key once the page has drawn what the one before did
-    const press = async (key: string) => {
-      await page.waitForTimeout(200);
-      await page.keyboard.press(key);
-    };
-    await press("a");
-    await expect(keys).toHaveAttribute("data-keys", "node");
-    await press("w");
-    await expect(page.locator(".rp-stop.on")).toContainText("The task");
-    await press("s");
-    await expect(page.locator(".wside .tt-file.on")).toBeVisible();
-    await page.waitForTimeout(200);
-    await expect(keys).toHaveAttribute("data-keys", "node");
-  });
-
-  test("Review+ walks the task: its card, the steps, the verdict; approved there, the next task is one press away", async ({
-    page,
-  }) => {
-    await openQuay(page, "#queue?entry=branch%3Awt%2Fempty-berth");
-    await page.locator(".qu-open").click();
-    await expect(page.locator(".rp-head h1")).toHaveText(
-      "An empty berth says it is empty"
-    );
-    await expect(page.locator(".rp-stop").first()).toContainText("The task");
-    await expect(page.locator(".rp-stop").last()).toContainText("Your verdict");
-    await page.locator(".rp-stop").last().click();
-    await page.locator(".rp-verdict .ok").click();
-    await expect(page.locator(".rp-next")).toContainText(
-      "Next: No bell between ten and six"
-    );
-    await page.locator(".rp-verdict .ok").click();
-    await expect(page.locator(".rp-next")).toHaveCount(0);
-  });
 });

@@ -776,7 +776,7 @@ const asked = new Map<string, number>();
 
 /**
  * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again, or answers
- * its last sync again while that is under SYNC_EVERY old, but on Read again; then the page reads them and the tasks, and the project when the sync
+ * its last sync again while that is under SYNC_EVERY old, but on Read again; then the page reads them and the project when the sync
  * moved any of the remote's branches here, so the change switcher and the PR lists show what landed. The next is due counted from
  * the sync's own time. A failure is said where the time is, once, never as a toast. A snapshot has no remote: Read again reads its
  * PRs again.

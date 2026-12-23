@@ -216,3 +216,12 @@ export function inView(
   const shift = Math.min(0, view - gutter - (left + width));
   return Math.max(shift, gutter - left);
 }
+
+/** A list as an ask of an agent names it: its first 20, then how many more and the command that lists them all, as a note has a longest length. */
+export const few = (items: readonly string[], command: string) =>
+  items.length > 20
+    ? [
+        ...items.slice(0, 20),
+        `and ${items.length - 20} more: \`${command}\` lists them`,
+      ]
+    : [...items];

@@ -6,7 +6,6 @@ test("the legend's places: everywhere's first, then each page's, in the views' o
   expect(PLACES.map((p) => p.label)).toEqual([
     "Everywhere",
     "Overview",
-    "Queue",
     "Review",
     "Wizard",
     "PRs",
@@ -16,21 +15,11 @@ test("the legend's places: everywhere's first, then each page's, in the views' o
 });
 
 test("each page opens the legend at its own place; a page with none, a drawn tree's, at everywhere's", () => {
-  for (const v of [
-    "queue",
-    "review",
-    "wizard",
-    "prs",
-    "files",
-    "docs",
-    "overview",
-  ]) {
+  for (const v of ["review", "wizard", "prs", "files", "docs", "overview"]) {
     expect(placeOf(v)).toBe(v);
   }
   expect(placeOf("draw")).toBe("all");
   // Diff's cards are Review's, and so are their marks and colors
   expect(placeOf("diff")).toBe("review");
-  // Review+ walks the Wizard's steps
-  expect(placeOf("plus")).toBe("wizard");
   expect(placeOf("all")).toBe("all");
 });

@@ -324,15 +324,11 @@ test("api: the work as tasks, two names made one task, and an action on a PR of 
       String(url),
       init?.body && JSON.parse(String(init.body)),
     ]),
-    Response.json({ tasks: [], merged: [] })
+    Response.json({ lines: [], links: {} })
   );
   try {
     const src = api();
-    expect(await src.tasks!("tea")).toEqual({ tasks: [], merged: [] });
-    await src.tasks!("tea", undefined, true);
-    await src.tasksFar!("tea");
-    await src.linkTask!("tea", "wt/a-web", "wt/a");
-    await src.linkTask!("tea", "wt/a-web");
+    expect(await src.tasks!("tea")).toEqual({ lines: [], links: {} });
     await src.act!("tea", "review", { number: 7 }, "apps/web");
     await src.act!("tea", "review", { number: 7 }, "");
   } finally {
@@ -340,10 +336,6 @@ test("api: the work as tasks, two names made one task, and an action on a PR of 
   }
   expect(asked).toEqual([
     ["GET", "/api/tasks?project=tea", undefined],
-    ["GET", "/api/tasks?project=tea&again=1", undefined],
-    ["GET", "/api/tasks?project=tea&far=1", undefined],
-    ["POST", "/api/tasks?project=tea", { branch: "wt/a-web", with: "wt/a" }],
-    ["POST", "/api/tasks?project=tea", { branch: "wt/a-web" }],
     ["POST", "/api/prs/review?project=tea&repo=apps%2Fweb", { number: 7 }],
     ["POST", "/api/prs/review?project=tea", { number: 7 }],
   ]);

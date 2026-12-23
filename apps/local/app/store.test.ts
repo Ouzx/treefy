@@ -108,7 +108,7 @@ test("on Overview, a change the server tells reads again every review read here:
 
 test("on any other view, only what's on screen is read again, the one open and one a view shows beside it; the rest let go, and read anew once shown", async () => {
   await sleep(3000);
-  store.route.value = { view: "queue", entry: "branch:open" };
+  store.route.value = { view: "review", entry: "branch:open" };
   await store.loadTour("branch:other");
   const hide = store.showReview("branch:sick");
   asked.length = 0;
@@ -485,19 +485,7 @@ test("a mark made again with what it remembered, as undoing an unmark does, is a
   expect(store.marked.value.k).toEqual(was.k);
 });
 
-test("the app's home is Overview, the queue a tab only where the server reads the work as tasks: a snapshot page has none", () => {
-  const was = store.src.value;
-  store.src.value = { ...was, tasks: async () => ({ tasks: [], merged: [] }) };
-  expect([store.home(), store.offered("queue")]).toEqual([
-    { view: "overview" },
-    true,
-  ]);
-  store.src.value = { ...was, tasks: undefined };
-  expect(store.offered("queue")).toBe(false);
-  store.src.value = was;
-  expect(store.fromHash("#queue?entry=branch%3Awt%2Fx")).toEqual({
-    view: "queue",
-    entry: "branch:wt/x",
-  });
-  expect(store.fromHash("#plus?step=1")).toEqual({ view: "plus", step: 1 });
+test("the app's home is Overview; a link to a page it no longer has goes there", () => {
+  expect(store.home()).toEqual({ view: "overview" });
+  expect(store.fromHash("#queue?entry=branch%3Awt%2Fx")).toBeUndefined();
 });

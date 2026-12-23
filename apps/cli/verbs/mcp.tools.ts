@@ -140,15 +140,30 @@ export const TOOLS = [
     },
   },
   {
-    name: "card",
+    name: "task",
     description:
-      'Saves the task card of a change, or, without markdown, gives back the one saved: the first thing the person reviewing reads, always the same four questions. Markdown: "# <title>", then "## What it does" (a line or two, 300 characters at most), "## Does it work" (each line "- proven: <what>: `<command>`", the command last on its line, one that treefy proof -- <command> ran and passed on this code, or "- not proven: <what, and why>"), "## Needs you" ("- <question> → <what you do if they say nothing>", or "Nothing.") and "## Merge order" ("- after <branch>: <why>", or "Any order."); on a deep change, "## Reviews" too ("- <who>: <n> found, <n> fixed"). An incomplete card is refused with every problem, and nothing is saved.',
+      "A branch's place in the merge order the person reads in the treefy app, saved, or with nothing given but the repo, given back: one sentence on what the work does, in the words of someone who uses it, and the branches that have to merge before it. treefy works the order out from every branch's line, its PRs' own bases and their size, so say only your own branch's, and say it again when what it waits for changes. What isn't given stays as it was. A task is one branch name in every repo it touches.",
     inputSchema: {
       type: "object",
       properties: {
         repo,
         target,
-        markdown: { type: "string", description: "The card, to save." },
+        says: {
+          type: "string",
+          description: "One sentence: what it does, 140 characters at most.",
+        },
+        after: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "The branches to merge before it, past the ones its PRs are stacked on; none given clears them.",
+        },
+        repos: {
+          type: "array",
+          items: { type: "string" },
+          description:
+            "With a PR in several repos: their folders' names, the one whose PR merges first, first.",
+        },
       },
       required: ["repo"],
     },
@@ -230,7 +245,7 @@ export const TOOLS = [
   {
     name: "next",
     description:
-      "What to do now in the change where you work, one call: the open notes the person left in the treefy app's review session, the doubts on the change, and what treefy ready lists before it's ready to merge (open flags, the PR body's flows, the tour, pre-review and task card, the ✗ calls), each with the command that settles it.",
+      "What to do now in the change where you work, one call: the open notes the person left in the treefy app's review session, the doubts on the change, and what treefy ready lists before it's ready to merge (open flags, the PR body's flows, the tour and pre-review, the ✗ calls, its place in the merge order), each with the command that settles it.",
     inputSchema: {
       type: "object",
       properties: { repo, target },
@@ -259,4 +274,7 @@ export type ToolInput = {
   title?: string;
   label?: string;
   words?: string;
+  says?: string;
+  after?: string[];
+  repos?: string[];
 };

@@ -808,7 +808,7 @@ describe("where work stands", () => {
     expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
   });
 
-  test("GET /api/prs?inside=1: the PRs of the repos inside, each with its repo, from the read the tasks share; GET /api/pr reads one's description there", async () => {
+  test("GET /api/prs?inside=1: the PRs of the repos inside, each with its repo, kept until a sync; GET /api/pr reads one's description there", async () => {
     const ws = repo({ "README.md": "ws\n" });
     for (const name of ["app", "web"]) {
       git(ws, "submodule", "add", "-q", repo({ "a.ts": "a\n" }), name);
@@ -827,15 +827,13 @@ describe("where work stands", () => {
           : JSON.stringify(cwd === ws ? [{ ...PR, number: 1 }] : [PR]);
       },
     });
-    await json("/api/tasks");
-    const before = lists;
     const inside = await json("/api/prs?inside=1");
+    const before = lists;
     // A branch with no PR isn't one, and a repo whose PRs can't be read has none
     expect(inside.map((p: Pr) => [p.repo, p.number, p.entry, p.title])).toEqual(
       [["app", 7, "branch:wt/send", "Send"]]
     );
-    expect(lists).toBe(before);
-    // Older than a minute, still the copy the tasks and a sync keep: the bell's own polling asks GitHub for none of them
+    // Older than a minute, still the copy a sync keeps: the bell's own polling asks GitHub for none of them
     const now = Date.now;
     Date.now = () => now() + 61_000;
     try {

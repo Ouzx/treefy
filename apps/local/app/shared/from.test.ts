@@ -98,17 +98,6 @@ describe("a note's place in the app, from the route it was written on", () => {
     ).toBe("Wizard › step 3 › pour.ts 4");
   });
 
-  test("the queue, on the task picked; Review+, its step counted from 1", () => {
-    expect(fromRoute({ view: "queue", entry: ENTRY })).toEqual({
-      view: "queue",
-      entry: ENTRY,
-      label: "Queue",
-    });
-    expect(fromRoute({ view: "plus", entry: ENTRY, step: 1 })?.label).toBe(
-      "Review+ › step 2"
-    );
-  });
-
   test("Files: the file, its side and lines; its search left out", () => {
     const r: Route = {
       view: "files",

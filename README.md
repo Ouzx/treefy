@@ -141,9 +141,9 @@ Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real ap
 
 Every branch, worktree and PR in one inbox, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there and offers what's next.
 
-### The queue and Review+: many PRs, one at a time
+### The merge order: every open PR, in the order to merge it
 
-The queue lists the work as tasks, a branch name in every repo of a workspace being one, by what each takes of you: **Quick** (its card is enough), **Look**, **Sample** (one rule over many files) and **Deep**. The one picked shows what it does, what it asks you, the trees of what it changed across its repos with the places to look at marked, and beside them whether it works, each line by the command that proved it, its PRs and what to merge first. Approve it there, or send it back. A task that isn't ready names what's left, and one press asks each task's own agent for it. **Review+** walks one task the same way, its trees down the side, what needs you first, your verdict last.
+Overview starts with it: one line for each piece of work, a branch name in every repo of a workspace being one piece, with one sentence on what it does and its PRs in the order they merge. treefy works the order out from what each PR is stacked on, what each agent says its branch waits for, and size; a merge or a new base moves it at once.
 
 ### Review: a change by its flows
 
@@ -202,7 +202,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 
 | Key | Does |
 | --- | --- |
-| `1` to `7`, `Shift` `1` `2` | Overview, Review, Wizard, PRs, Files, Docs, Diff; the queue and Review+ |
+| `1` to `7` | Overview, Review, Wizard, PRs, Files, Docs, Diff |
 | `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs or panes within a view |
@@ -288,7 +288,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy review [<branch> \| <worktree> \| <commit>] [--json \| --body]` | A change beside its tree docs: each flow it touches as a diff tree, the flags, each hunk with its nodes. With no word, the branch here when it has commits of its own, else the uncommitted changes; a worktree named by its path reads the same way, `worktree:<path>` its uncommitted changes |
 | `treefy review --comments <folder> [<branch> \| <worktree> \| <commit>]` | The comments a PR's flows continue in once they pass half a body's room, a file each in the folder: their paths, none when the body holds them all |
 | `treefy check <body.md> [<branch> \| <worktree> \| <commit>]` | Fails when a PR body leaves a flag unanswered; answer each as `- <flag> → <answer>` |
-| `treefy ready [<branch> \| <worktree> \| <commit>]` | Everything left before the whole change is ready to merge, at once, each with its command: in each repo a branch spans, the flags its own PR's body doesn't answer and a body whose flows are out of date; a tour, pre-review or task card missing or older than its last commit, or a tour or pre-review with no step in one of its repos; a proven line of the card with no passing run on this code; the pre-review's ✗ calls; open notes. Fails until nothing is left |
+| `treefy ready [<branch> \| <worktree> \| <commit>]` | Everything left before the whole change is ready to merge, at once, each with its command: in each repo a branch spans, the flags its own PR's body doesn't answer and a body whose flows are out of date; a tour or pre-review missing, older than its last commit, or with no step in one of its repos; no line in the merge order; the pre-review's ✗ calls; open notes. Fails until nothing is left |
 | `treefy files <base> <url> [<body.md>]` | The files changed since the branch left `<base>`, as a tree linked to the PR's diff page, written under the body's `## Changed files` |
 | `treefy docs [<path>...]` | The tree docs whose nodes name these files, with those nodes; with none, every tree doc |
 | `treefy init` | Sets treefy up in a repo with no tree doc: `docs/index.md`, the root tree, linking `docs/overview.md`, a first flow whose node names the README, and the store; then says what to do next. A repo with tree docs is left alone, said with how many and its root. Either way it says whether the treefy plugin is on in Claude Code |
@@ -301,8 +301,7 @@ A flag that points at a mistake gets fixed; the rest are answered in the PR body
 | `treefy notes --resolve <id> [--reply <text>]` | Marks a note resolved, with the reply the app shows beside it |
 | `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md> \| --write -]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
 | `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md> \| --write -]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
-| `treefy card [<branch> \| <worktree> \| <commit>] [--write <card.md> \| --write -]` | Saves the task card, the first thing its reviewer reads: what it does, does it work, needs you, merge order; or prints the one saved, or the format |
-| `treefy proof [<branch> \| <worktree> \| <commit>] -- <command>` | Runs a command of the repo and keeps what it said with the code it ran on, for the card's proven lines; with no `--`, lists the runs kept |
+| `treefy task [<branch>] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]` | A branch's line in the merge order: what it does, the branches that merge before it past its PRs' own bases, and with a PR in several repos, which merges first; with nothing given, what it says now |
 | `treefy task [<branch>] [--with <branch> \| --alone]` | The branches that are one task: the same name in every repo is one already; `--with` makes a branch part of another's, `--alone` a task of its own again |
 | `treefy message [<branch> \| <worktree> \| <commit>] [--write <message.md> \| --write -]` | Saves the review message, what your agent wants you to know first, as Markdown: the app's PR view shows it in place of the PR's description, which stays written for GitHub; or prints the one saved |
 | `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |

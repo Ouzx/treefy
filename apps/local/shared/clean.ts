@@ -14,8 +14,7 @@ import {
   sessionFile,
   writable,
 } from "./notes";
-import { cardEntry } from "./ready";
-import { aloneTask, branchesOf, joined } from "./tasks";
+import { aloneTask, joined } from "./tasks";
 
 // Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
 // Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
@@ -52,10 +51,9 @@ const maybe = <T>(read: () => T) => {
 
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
- * pre-review or a message whose entry is gone; a card or runs whose task is, each branch of it; a doubt no change holds; a session
- * with no note that isn't the active one; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a
- * branch of that name starts its own task; not while the card its task shows is that branch's. What's gone is the core's (`gone`,
- * `unheld`).
+ * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; a session with no note that isn't
+ * the active one; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
+ * own task. What's gone is the core's (`gone`, `unheld`).
  */
 export async function stale(
   store: string,
@@ -70,8 +68,7 @@ export async function stale(
     ["tours", "the tour of"],
     ["prereviews", "the pre-review of"],
     ["messages", "the review message of"],
-    ["cards", "the task card of"],
-    ["proofs", "the runs of"],
+    ["lines", "the place in the merge order of"],
   ] as const) {
     for (const name of names(join(store, folder))) {
       const entry =
@@ -108,15 +105,9 @@ export async function stale(
       .flat()
       .map((b) => `branch:${b}`),
   ]);
-  /** A branch's task has none of its branches any more. */
-  const over = (branch: string) =>
-    branchesOf(store, branch).every((b) => lost.has(`branch:${b}`));
   const of = (list: typeof files) =>
     list.flatMap((f) =>
-      lost.has(f.entry) &&
-      (!/^(cards|proofs)\//.test(f.path) ||
-        !f.entry.startsWith("branch:") ||
-        over(f.entry.slice("branch:".length)))
+      lost.has(f.entry)
         ? [
             {
               path: f.path,
@@ -144,8 +135,7 @@ export async function stale(
         : []
     ),
     ...Object.entries(links).flatMap(([link, task]) =>
-      lost.has(`branch:${link}`) &&
-      (over(link) || cardEntry(store, `branch:${task}`) !== `branch:${link}`)
+      lost.has(`branch:${link}`)
         ? [
             {
               path: "tasks.json",

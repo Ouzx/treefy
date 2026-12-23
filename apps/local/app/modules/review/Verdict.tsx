@@ -24,10 +24,9 @@ import {
   sessionOpen,
   settings,
   src,
-  step,
   toast,
 } from "../../store";
-import type { Pr, Task } from "../../types";
+import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
@@ -354,70 +353,6 @@ export function judge(
       : kind === "changes"
         ? "Changes requested: write each must-fix in the session"
         : "Verdict taken back"
-  );
-}
-
-/**
- * A task judged, from its card or from Review+: approved, sent back, or a verdict taken back, on each of its branches at the revision
- * its card was read at, and to the PR of each of its repos, open or a draft, as the setting says. Judging it is looking at it. A step undo takes
- * back, since the next task is already in front of you.
- */
-export function judgeTask(
-  t: Pick<Task, "title" | "branches" | "parts">,
-  kind: Verdict["kind"] | undefined
-) {
-  const before = t.branches.map((b) => reviewed.value[b.entry]?.verdict);
-  const give = () => {
-    const at = new Date().toISOString();
-    for (const { entry, rev } of t.branches) {
-      changeReview(
-        { verdict: kind ? { kind, rev, at } : null, seen: { rev, at } },
-        entry
-      );
-    }
-  };
-  give();
-  const several = t.parts.length > 1;
-  toGitHub(
-    t.branches.map((b) => b.entry),
-    kind,
-    t.parts.flatMap(({ repo, name: folder, pr }) => {
-      const sha = pr?.tip ?? pr?.sha;
-      return pr?.number && takes(pr.state) && sha
-        ? [
-            {
-              repo,
-              ...(several && { name: folder }),
-              number: pr.number,
-              title: pr.title,
-              sha,
-            },
-          ]
-        : [];
-    })
-  );
-  if (kind === "changes") {
-    nextKind.value = "must-fix";
-    sessionOpen.value = true;
-  }
-  const did =
-    kind === "approved"
-      ? "Approved"
-      : kind === "changes"
-        ? "Sent back"
-        : "Verdict taken back";
-  step(
-    `${t.title}, ${did.toLowerCase()}`,
-    () => {
-      for (const [i, { entry }] of t.branches.entries()) {
-        changeReview({ verdict: before[i] ?? null }, entry);
-      }
-    },
-    give
-  );
-  toast(
-    `${did}: ${t.title}${kind === "changes" ? ". Write each must-fix in the session" : ""}`,
-    "judged"
   );
 }
 

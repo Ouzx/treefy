@@ -252,6 +252,13 @@ describe("treefy check --commit: a commit refused while a flag of what it holds 
         node("docs/decisions.md", "ADR-079 · the gate")
       )
     ).toBe(false);
+    // A label's own colon ends the place, so its words before it stand for it
+    expect(
+      answers(
+        ["- docs/x.md › Doubts: why"],
+        node("docs/x.md", "Doubts: where it was unsure")
+      )
+    ).toBe(true);
   });
 
   test("a blank line right after Flags answered: starts the paragraph at its first line", () => {

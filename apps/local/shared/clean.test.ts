@@ -58,10 +58,8 @@ function fixture() {
     [`prereviews/${at(`worktree:${deleted}`)}`]: "{}",
     [`messages/${at("branch:wt/old")}`]: "{}",
     [`messages/${at("branch:wt/send")}`]: "{}",
-    [`cards/${at("branch:wt/old")}`]: "{}",
-    [`cards/${at("branch:wt/send")}`]: "{}",
-    [`proofs/${at("branch:wt/old")}`]: "[]",
-    [`proofs/${at("branch:wt/send")}`]: "[]",
+    [`lines/${at("branch:wt/old")}`]: "{}",
+    [`lines/${at("branch:wt/send")}`]: "{}",
     "tours/notes.txt": "not a tour",
     "tours/%E0%A4%A.json": "{}",
     "cache/v1/r1/review-a.json": review({ kind: "branch", name: "wt/old" }),
@@ -108,7 +106,7 @@ const files = (dir: string): string[] =>
     .sort();
 
 describe("stale: what no change here uses any more, and what's never touched", () => {
-  test("tours, pre-reviews, messages, cards, runs and review copies of changes that are gone, doubts no change holds, sessions with no note but the active one", async () => {
+  test("tours, pre-reviews, messages, lines of the merge order and review copies of changes that are gone, doubts no change holds, sessions with no note but the active one", async () => {
     const { dir, store, deleted } = fixture();
     expect(await stale(store, dir)).toEqual([
       {
@@ -132,13 +130,8 @@ describe("stale: what no change here uses any more, and what's never touched", (
         at: expect.any(Number),
       },
       {
-        path: `cards/${at("branch:wt/old")}`,
-        why: "the task card of branch:wt/old, a branch that's gone",
-        at: expect.any(Number),
-      },
-      {
-        path: `proofs/${at("branch:wt/old")}`,
-        why: "the runs of branch:wt/old, a branch that's gone",
+        path: `lines/${at("branch:wt/old")}`,
+        why: "the place in the merge order of branch:wt/old, a branch that's gone",
         at: expect.any(Number),
       },
       {
@@ -178,46 +171,20 @@ describe("stale: what no change here uses any more, and what's never touched", (
     ]);
   });
 
-  test("a task's card and runs are there while a branch of it is, whichever it's named after; a link of a branch that's gone goes", async () => {
+  test("a link of a branch that's gone goes, the other branches' stay", async () => {
     const { dir, store } = fixture();
-    const of = async () =>
-      (await stale(store, dir))
-        .filter((s) => /cards|proofs|tasks/.test(s.path))
-        .map((s) => [s.path, s.link, s.why]);
-    // wt/old is merged and deleted; the work it's one task with goes on
     joinTask(store, "wt/send", "wt/old");
     joinTask(store, "wt/gone", "wt/old");
-    expect(await of()).toEqual([
-      [
-        "tasks.json",
-        "wt/gone",
-        "the link of wt/gone to wt/old's task, a branch that's gone",
-      ],
+    const links = async () =>
+      (await stale(store, dir)).flatMap((s) => (s.link ? [s.why] : []));
+    expect(await links()).toEqual([
+      "the link of wt/gone to wt/old's task, a branch that's gone",
     ]);
     prune(store, await stale(store, dir));
     expect(joined(store)).toEqual({ "wt/send": "wt/old" });
     git(dir, "branch", "-qD", "wt/send");
-    expect((await of()).map(([path, link]) => link ?? path)).toEqual([
-      `cards/${at("branch:wt/old")}`,
-      `cards/${at("branch:wt/send")}`,
-      `proofs/${at("branch:wt/old")}`,
-      `proofs/${at("branch:wt/send")}`,
-      "wt/send",
-    ]);
     await pruneOld(store, dir);
     expect(joined(store)).toEqual({});
-  });
-
-  test("the link of a branch that's gone stays while the card its task shows is that branch's", async () => {
-    const { dir, store } = fixture();
-    rmSync(`${store}/cards/${at("branch:wt/send")}`);
-    joinTask(store, "wt/old", "wt/send");
-    const of = async () =>
-      (await stale(store, dir)).map((s) => s.link ?? s.path);
-    expect(await of()).not.toContain("wt/old");
-    expect(await of()).not.toContain(`cards/${at("branch:wt/old")}`);
-    write(store, { [`cards/${at("branch:wt/send")}`]: "{}" });
-    expect(await of()).toContain("wt/old");
   });
 
   test("a store not made yet has nothing stale", async () => {
@@ -240,8 +207,7 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
             `prereviews/${at("branch:wt/old")}`,
             `prereviews/${at(`worktree:${deleted}`)}`,
             `messages/${at("branch:wt/old")}`,
-            `cards/${at("branch:wt/old")}`,
-            `proofs/${at("branch:wt/old")}`,
+            `lines/${at("branch:wt/old")}`,
             "sessions/empty.json",
             "cache/v1/r1/review-a.json",
           ].includes(f)

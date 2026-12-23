@@ -1,7 +1,6 @@
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
 import { Fragment } from "preact";
-import type { ComponentChildren } from "preact";
 import {
   useEffect,
   useLayoutEffect,
@@ -24,7 +23,6 @@ import {
   Arrow,
   ArrowLeft,
   Check,
-  Inbox,
   Message,
   Wand,
 } from "../../shared/icons";
@@ -41,7 +39,6 @@ import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
-import { needsOf } from "../../shared/needs";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
@@ -70,19 +67,8 @@ import {
   tours,
   writeNote,
 } from "../../store";
-import type { Route } from "../../store";
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
-import {
-  CardStop,
-  judgeHere,
-  PlusHead,
-  standsAt,
-  VerdictStop,
-} from "../plus/parts";
-import { plusSteps, stepAt } from "../plus/steps";
-import type { Place } from "../plus/steps";
-import { callKey, TaskTree } from "../plus/TaskTree";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
@@ -118,8 +104,7 @@ interface Stop {
 const ASK =
   "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.";
 
-/** The Wizard; `plus`, Review+: the same walk under the task (modules/plus/). */
-export function Wizard({ plus = false }: { plus?: boolean }) {
+export function Wizard() {
   const p = project.value!;
   const r = route.value;
   const id = r.entry ?? firstEntry(p.entries)?.id;
@@ -159,14 +144,7 @@ export function Wizard({ plus = false }: { plus?: boolean }) {
     return <Loading text="Reading the tour…" />;
   }
   return (
-    <Walk
-      key={id}
-      id={id}
-      review={review}
-      tour={tour}
-      entry={entryIn(p, id)}
-      plus={plus}
-    />
+    <Walk key={id} id={id} review={review} tour={tour} entry={entryIn(p, id)} />
   );
 }
 
@@ -176,13 +154,11 @@ function Walk({
   review,
   tour,
   entry,
-  plus,
 }: {
   id: string;
   review: Review;
   tour: Tour | null;
   entry?: Entry;
-  plus: boolean;
 }) {
   const p = project.value!;
   const m = marks.value;
@@ -191,10 +167,6 @@ function Walk({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
-  // Before any step is picked, the place a link names: a node of the trees, or a file (modules/plus/TaskTree.tsx)
-  const asked = useRef(
-    plus && route.value.step === undefined ? route.value : undefined
-  );
   // A PR's files checked whole here marked Viewed on GitHub
   useViewed(entry?.id, u.files);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
@@ -204,34 +176,19 @@ function Walk({
   );
   const pre = prereviews.value.get(id);
   const doubted = doubtsOf(review);
-  const needs = useMemo(
-    () => needsOf(review, views, pre, doubted),
-    [review, views, pre, doubted]
-  );
   const excused = excusedIn(id, review);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
-  const task = plus && !!entry && entry.target.kind !== "commit";
-  const steps = useMemo(() => {
-    const walk = walkOf({
-      own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
-      auto: autoTour(review, views, u, rank, pre, doubted),
-      needless: needlessOf(review),
-      excused,
-      keyOf: (x) => u.change.get(x.key),
-    });
-    const looks = pre?.steps.filter((s) => s.call === "✗" || s.call === "?");
-    return plus
-      ? plusSteps(
-          walk,
-          task,
-          pre && looks
-            ? fromTour({ ...pre, steps: looks }, review, views, u, pre, []).map(
-                (s, k) => ({ ...s, call: looks[k]!.call })
-              )
-            : []
-        )
-      : walk;
-  }, [tour, review, views, u, rank, pre, doubted, excused, task]);
+  const steps = useMemo(
+    () =>
+      walkOf({
+        own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
+        auto: autoTour(review, views, u, rank, pre, doubted),
+        needless: needlessOf(review),
+        excused,
+        keyOf: (x) => u.change.get(x.key),
+      }),
+    [tour, review, views, u, rank, pre, doubted, excused]
+  );
   // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = {
@@ -248,7 +205,7 @@ function Walk({
     };
     return () => void (walked.value = undefined);
   }, [review, steps]);
-  const seenKey = `treefy:seen${plus ? "+" : ""}:${name.value}:${id}`;
+  const seenKey = `treefy:seen:${name.value}:${id}`;
   const [seen, setSeen] = useState<ReadonlySet<string>>(
     () => new Set(kept.get<string[]>(seenKey, []))
   );
@@ -264,9 +221,6 @@ function Walk({
       : [];
   const doneAt = (k: number) => {
     const s = steps[k]!;
-    if (s.stop === "verdict") {
-      return !!standsAt(id, review);
-    }
     return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(stepId(s));
   };
   const done = steps.filter((_, k) => doneAt(k)).length;
@@ -391,77 +345,12 @@ function Walk({
             `[data-fold="${CSS.escape(key)}"]`
           )
         : hunkIn(main.current, key)?.closest(".chg");
-  // A new step opens on the steps; gone on from among the changes, at its first change left; gone to from the trees, at the change there
-  const land = useRef<{ step: number; pick?: string }>(undefined);
+  // A new step opens on the steps; gone on from among the changes, at its first change left
   useEffect(() => {
     const go = into.current;
     into.current = false;
-    const there = land.current?.step === i ? land.current : undefined;
-    if (there) {
-      land.current = undefined;
-    }
-    setPick(there?.pick ?? (go ? HEAD : undefined));
+    setPick(go ? HEAD : undefined);
   }, [i]);
-  /** Goes to a place of the trees: the step that reads it, at its change there. */
-  const goTo = (
-    at: Place,
-    keys: readonly string[],
-    go: (r: Partial<Route>) => unknown = patch
-  ) => {
-    const found = stepAt(steps, (x) => u.change.get(x.key), at, keys);
-    if (!found) {
-      return toast("No step of the walk reads it", "edge");
-    }
-    if (found.fold) {
-      unfold(found.fold, true);
-    }
-    setGone(at.file ?? `${at.doc}#${at.node}`);
-    if (found.step === i) {
-      setPick(found.pick);
-    } else {
-      land.current = found;
-      go({ step: found.step });
-    }
-  };
-  useLayoutEffect(() => {
-    const { doc, node, file } = asked.current ?? {};
-    if (node !== undefined || file) {
-      goTo(
-        { doc, node, file },
-        (file ? u.files.get(file) : u.node.get(`${doc}#${node}`)) ?? [],
-        // The step in the link's place, no step of its own to go back to
-        (r) => fill({ ...r, doc: undefined, node: undefined, file: undefined })
-      );
-    }
-  }, []);
-  // What the trees light: every place the step's changes are read under, or the picked card's alone; and the one picked, the place
-  // pressed while it's among them, else the step's own node
-  const [gone, setGone] = useState<string>();
-  const read = useMemo(() => {
-    const folded = step?.folds?.flatMap((f) => f.items) ?? [];
-    const its =
-      card && !card.fold ? card.its : [...(step?.items ?? []), ...folded];
-    const keys = new Set([
-      ...(card ? [] : (step?.keys ?? [])),
-      ...its.flatMap((x) => u.change.get(x.key) ?? []),
-    ]);
-    const lit = new Set([
-      ...(step?.folds && !card
-        ? []
-        : [...u.node].flatMap(([at, ks]) =>
-            ks.some((k) => keys.has(k)) ? [at] : []
-          )),
-      ...its.map((x) => x.f.path),
-      // A call where nothing changed has a line of its own
-      ...(step && !step.stop && !step.keys.length ? [callKey(step)] : []),
-    ]);
-    const node =
-      card && step?.parts
-        ? step.parts.find((x) => x.items.some((y) => its.includes(y)))?.node
-        : step?.node;
-    const own = node === undefined ? undefined : `${step!.v!.doc.path}#${node}`;
-    return { lit, sel: gone && lit.has(gone) ? gone : own };
-  }, [step, card, u, gone]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -528,7 +417,6 @@ function Walk({
         "sinceWhole",
         "moreUp",
         "moreDown",
-        ...(task ? (["approve", "changes"] as const) : []),
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -541,17 +429,6 @@ function Walk({
       const last = space.current;
       space.current = undefined;
       clearTimeout(lone.current);
-      if (k === "approve" || k === "changes") {
-        judgeHere(id, review, k === "approve" ? "approved" : "changes");
-        return e.preventDefault();
-      }
-      // The card's next question before the next step
-      const ask =
-        k === "act" && main.current?.querySelector<HTMLElement>("[data-asks]");
-      if (ask) {
-        ask.click();
-        return e.preventDefault();
-      }
       const atHead = pick === HEAD;
       const row = () => sideRow();
       const ends = (down: boolean) =>
@@ -693,11 +570,8 @@ function Walk({
   });
   // The step open lit by a pill that slides from the one before, placed again when the steps change; in view in the list as the keys go
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
-  /** Where the step open is in the side: its row, or its first node or file in the trees. */
-  const sideRow = () =>
-    document.querySelector<HTMLElement>(
-      ".wside :is(.wi.on, .grp.sel, .tt-file.on)"
-    ) ?? document.querySelector<HTMLElement>(".wside .grp.linked");
+  /** The step open's row in the side. */
+  const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
   useEffect(() => void reveal(sideRow(), false), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
@@ -707,26 +581,12 @@ function Walk({
   );
   // Where a step is, as a chapter: its flow's title, or its file
   const chapter = (s: Step) =>
-    s.part ??
     s.group ??
     (s.at.doc
       ? (titles.get(s.at.doc) ?? s.at.doc)
       : s.at.file
         ? (s.at.file.split("/").pop() ?? s.at.file)
         : "The whole change");
-  /** Review+'s first stop or its last, over and under the trees. */
-  const stopRow = (k: number, icon: ComponentChildren) => (
-    <button
-      key={k}
-      type="button"
-      class={`wi rp-stop ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
-      aria-current={k === i ? "step" : undefined}
-      onClick={() => to(k)}
-    >
-      <span class="wn">{doneAt(k) ? <Check size={11} /> : icon}</span>
-      <span class="wt">{steps[k]!.title}</span>
-    </button>
-  );
   const ask = () =>
     void askAgent(ASK).catch((e: unknown) =>
       toast(
@@ -775,270 +635,217 @@ function Walk({
         ))}
       </div>
     );
-  const panes = (
+  return (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
-        {!plus && (
-          <div class="whead">
-            <div class={tour ? "wk agt" : "wk"}>
-              <Wand size={14} />{" "}
-              {tour
-                ? "A tour from your agent"
-                : "A walk through the changed nodes"}
-            </div>
-            <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
-            <div class="wfor">
-              <EntryIcon entry={entry} size={13} />{" "}
-              <span class="mono">{entry?.label ?? what(review)}</span>
-            </div>
-            {tour?.intro && (
-              <div
-                class="prose small"
-                dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
-              />
-            )}
-            {!tour && (
-              <div class="wnone">
-                No agent wrote a tour for this change yet, so this one starts
-                with what wants a look: the pre-review's ✗ and ?, doubts and
-                must-read changes. Then a step for each flow, and one last step
-                with everything that needs no reading of its own.
-                <button type="button" class="btn small" onClick={ask}>
-                  <Message size={13} /> Ask for a tour
-                </button>
-              </div>
-            )}
-            {pre === null && (
-              <div class="wnone">
-                No pre-review yet: a fresh agent's call on each place, ✗ wrong,
-                ? worth a look, ✓ fine to skim, so the risky parts come first.
-                <button type="button" class="btn small" onClick={askPrereview}>
-                  <Message size={13} /> Ask for a pre-review
-                </button>
-              </div>
-            )}
-            <div class="wprog">
-              <Ring done={done} total={steps.length} />
-              <span class="num">
-                {done}/{steps.length} steps done
-              </span>
-              {done > 0 && (
-                <button
-                  type="button"
-                  class="btn small wreset"
-                  onClick={uncheckAll}
-                  title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
-                >
-                  Uncheck all
-                </button>
-              )}
-            </div>
+        <div class="whead">
+          <div class={tour ? "wk agt" : "wk"}>
+            <Wand size={14} />{" "}
+            {tour
+              ? "A tour from your agent"
+              : "A walk through the changed nodes"}
           </div>
-        )}
-        {plus && (
-          <div class="rp-side">
-            {steps.map(
-              (s, k) => s.stop === "card" && stopRow(k, <Inbox size={14} />)
-            )}
-            <TaskTree
-              entry={id}
-              review={review}
-              views={views}
-              u={u}
-              needs={needs}
-              lit={read.lit}
-              sel={read.sel}
-              onGo={goTo}
-              onCheck={(keys, kind) =>
-                check(
-                  keys,
-                  !keys.every((k) => marks.value.has(k)),
-                  u,
-                  titles,
-                  kind
-                )
-              }
+          <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
+          <div class="wfor">
+            <EntryIcon entry={entry} size={13} />{" "}
+            <span class="mono">{entry?.label ?? what(review)}</span>
+          </div>
+          {tour?.intro && (
+            <div
+              class="prose small"
+              dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
             />
-            {steps.map(
-              (s, k) => s.stop === "verdict" && stopRow(k, <Check size={14} />)
+          )}
+          {!tour && (
+            <div class="wnone">
+              No agent wrote a tour for this change yet, so this one starts with
+              what wants a look: the pre-review's ✗ and ?, doubts and must-read
+              changes. Then a step for each flow, and one last step with
+              everything that needs no reading of its own.
+              <button type="button" class="btn small" onClick={ask}>
+                <Message size={13} /> Ask for a tour
+              </button>
+            </div>
+          )}
+          {pre === null && (
+            <div class="wnone">
+              No pre-review yet: a fresh agent's call on each place, ✗ wrong, ?
+              worth a look, ✓ fine to skim, so the risky parts come first.
+              <button type="button" class="btn small" onClick={askPrereview}>
+                <Message size={13} /> Ask for a pre-review
+              </button>
+            </div>
+          )}
+          <div class="wprog">
+            <Ring done={done} total={steps.length} />
+            <span class="num">
+              {done}/{steps.length} steps done
+            </span>
+            {done > 0 && (
+              <button
+                type="button"
+                class="btn small wreset"
+                onClick={uncheckAll}
+                title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
+              >
+                Uncheck all
+              </button>
             )}
           </div>
-        )}
-        {!plus && (
-          <ol class="wlist" ref={list}>
-            {steps.map((s, k) => {
-              const head = chapter(s);
-              return (
-                <Fragment key={k}>
-                  {head !== (k ? chapter(steps[k - 1]!) : "") && (
-                    <li class="wgrp">{head}</li>
-                  )}
-                  <li class="wli">
-                    {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
-                    <button
-                      type="button"
-                      class="wck"
-                      aria-label={`${doneAt(k) ? "Mark not done" : "Mark done"}: ${s.title}`}
-                      title={
-                        doneAt(k)
-                          ? "Done: press to mark it not done"
-                          : "Mark it done"
-                      }
-                      onClick={() => flipStep(k)}
-                    />
-                    <button
-                      type="button"
-                      class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
-                      onClick={() => to(k)}
-                      aria-current={k === i ? "step" : undefined}
-                    >
-                      <span class="wn">
-                        {doneAt(k) ? <Check size={11} /> : k + 1}
-                      </span>
-                      <span class="wt">{s.title}</span>
-                      {s.call && <CallMark call={s.call} />}
-                    </button>
-                  </li>
-                </Fragment>
-              );
-            })}
-          </ol>
-        )}
+        </div>
+        <ol class="wlist" ref={list}>
+          {steps.map((s, k) => {
+            const head = chapter(s);
+            return (
+              <Fragment key={k}>
+                {head !== (k ? chapter(steps[k - 1]!) : "") && (
+                  <li class="wgrp">{head}</li>
+                )}
+                <li class="wli">
+                  {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
+                  <button
+                    type="button"
+                    class="wck"
+                    aria-label={`${doneAt(k) ? "Mark not done" : "Mark done"}: ${s.title}`}
+                    title={
+                      doneAt(k)
+                        ? "Done: press to mark it not done"
+                        : "Mark it done"
+                    }
+                    onClick={() => flipStep(k)}
+                  />
+                  <button
+                    type="button"
+                    class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
+                    onClick={() => to(k)}
+                    aria-current={k === i ? "step" : undefined}
+                  >
+                    <span class="wn">
+                      {doneAt(k) ? <Check size={11} /> : k + 1}
+                    </span>
+                    <span class="wt">{s.title}</span>
+                    {s.call && <CallMark call={s.call} />}
+                  </button>
+                </li>
+              </Fragment>
+            );
+          })}
+        </ol>
       </aside>
       <main class="wmain" ref={main}>
         {step ? (
-          <div
-            class={`wcard ${step.stop === "card" ? "rp-card" : ""}`}
-            key={i}
-            data-at={JSON.stringify(step.at)}
-          >
-            {step.stop === "card" ? (
-              <CardStop entry={id} />
-            ) : (
-              <>
-                <div class="wmeta">
-                  Step {i + 1} of {steps.length}
-                  {chapter(step) && ` · ${chapter(step)}`}
-                  {doneAt(i) && (
-                    <span class="wdone">
-                      <Check size={12} /> done
-                    </span>
-                  )}
-                  {/* The steps at the top too, beside where you are */}
-                  <span class="wtop">
-                    <button
-                      type="button"
-                      class="iconbtn sm"
-                      disabled={i === 0}
-                      onClick={() => to(i - 1)}
-                      {...tip("Previous step", "prevNode")}
-                      aria-label="Previous step"
-                    >
-                      <ArrowLeft size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      class="iconbtn sm"
-                      disabled={i === steps.length - 1}
-                      onClick={() => to(i + 1)}
-                      {...tip("Next step", "nextNode")}
-                      aria-label="Next step"
-                    >
-                      <Arrow size={14} />
-                    </button>
-                  </span>
-                </div>
-                <h2>
-                  {step.title}
-                  {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
-                  {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
-                </h2>
-                {step.text && (
-                  <div
-                    class="prose"
-                    dangerouslySetInnerHTML={{ __html: md(step.text) }}
-                  />
-                )}
-                {step.at.doc && step.node === undefined && step.at.node && (
-                  <div class="callout">
-                    <span>
-                      This step names {step.at.node} in {step.at.doc}, which
-                      this change doesn't have. <LinkAsk path={step.at.doc} />
-                    </span>
-                  </div>
-                )}
-                {/* In Review+ the flow is beside it, down the side */}
-                {!plus && step.v && (step.node !== undefined || step.parts) && (
-                  <Context
-                    v={step.v}
-                    ids={step.parts?.map((x) => x.node) ?? [step.node!]}
-                    u={u}
-                    onOpen={(n) =>
-                      go({
-                        view: "review",
-                        mode: "split",
-                        entry: id,
-                        doc: step.v!.doc.path,
-                        node: n,
-                      })
-                    }
-                  />
-                )}
-                {step.v && step.node !== undefined && (
-                  <NodeCard
-                    v={step.v}
-                    id={step.node}
-                    has={step.items.length > 0}
-                    sel={pick === HEAD}
-                    bare
-                  />
-                )}
-                {step.parts?.map((x) => (
-                  <section class="wpart" key={x.node}>
-                    <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
-                    <NodeCard
-                      v={step.v!}
-                      id={x.node}
-                      has={x.items.length > 0}
-                      bare
-                    />
-                    {listed(x.items, x.node)}
-                  </section>
-                ))}
-                {!step.parts && !step.folds && listed(step.items, step.node)}
-                {step.folds && (
-                  <Folds
-                    folds={step.folds}
-                    open={open}
-                    pick={pick}
-                    onFold={(f) => {
-                      setPick(foldKey(f));
-                      unfold(f.title);
-                    }}
-                    onCheck={(f) =>
-                      check(
-                        f.keys,
-                        !f.keys.every((k) => marks.value.has(k)),
-                        u,
-                        titles,
-                        "code"
-                      )
-                    }
-                    draw={(items) => listed(items)}
-                  />
-                )}
-                {step.place && <NamedCode place={step.place} />}
-                {step.stop === "verdict" && (
-                  <VerdictStop
-                    entry={id}
-                    review={review}
-                    steps={steps}
-                    doneAt={doneAt}
-                    onStep={to}
-                  />
-                )}
-              </>
+          <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
+            <div class="wmeta">
+              Step {i + 1} of {steps.length}
+              {chapter(step) && ` · ${chapter(step)}`}
+              {doneAt(i) && (
+                <span class="wdone">
+                  <Check size={12} /> done
+                </span>
+              )}
+              {/* The steps at the top too, beside where you are */}
+              <span class="wtop">
+                <button
+                  type="button"
+                  class="iconbtn sm"
+                  disabled={i === 0}
+                  onClick={() => to(i - 1)}
+                  {...tip("Previous step", "prevNode")}
+                  aria-label="Previous step"
+                >
+                  <ArrowLeft size={14} />
+                </button>
+                <button
+                  type="button"
+                  class="iconbtn sm"
+                  disabled={i === steps.length - 1}
+                  onClick={() => to(i + 1)}
+                  {...tip("Next step", "nextNode")}
+                  aria-label="Next step"
+                >
+                  <Arrow size={14} />
+                </button>
+              </span>
+            </div>
+            <h2>
+              {step.title}
+              {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
+              {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
+            </h2>
+            {step.text && (
+              <div
+                class="prose"
+                dangerouslySetInnerHTML={{ __html: md(step.text) }}
+              />
             )}
+            {step.at.doc && step.node === undefined && step.at.node && (
+              <div class="callout">
+                <span>
+                  This step names {step.at.node} in {step.at.doc}, which this
+                  change doesn't have. <LinkAsk path={step.at.doc} />
+                </span>
+              </div>
+            )}
+            {step.v && (step.node !== undefined || step.parts) && (
+              <Context
+                v={step.v}
+                ids={step.parts?.map((x) => x.node) ?? [step.node!]}
+                u={u}
+                onOpen={(n) =>
+                  go({
+                    view: "review",
+                    mode: "split",
+                    entry: id,
+                    doc: step.v!.doc.path,
+                    node: n,
+                  })
+                }
+              />
+            )}
+            {step.v && step.node !== undefined && (
+              <NodeCard
+                v={step.v}
+                id={step.node}
+                has={step.items.length > 0}
+                sel={pick === HEAD}
+                bare
+              />
+            )}
+            {step.parts?.map((x) => (
+              <section class="wpart" key={x.node}>
+                <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
+                <NodeCard
+                  v={step.v!}
+                  id={x.node}
+                  has={x.items.length > 0}
+                  bare
+                />
+                {listed(x.items, x.node)}
+              </section>
+            ))}
+            {!step.parts && !step.folds && listed(step.items, step.node)}
+            {step.folds && (
+              <Folds
+                folds={step.folds}
+                open={open}
+                pick={pick}
+                onFold={(f) => {
+                  setPick(foldKey(f));
+                  unfold(f.title);
+                }}
+                onCheck={(f) =>
+                  check(
+                    f.keys,
+                    !f.keys.every((k) => marks.value.has(k)),
+                    u,
+                    titles,
+                    "code"
+                  )
+                }
+                draw={(items) => listed(items)}
+              />
+            )}
+            {step.place && <NamedCode place={step.place} />}
           </div>
         ) : (
           <Empty icon={<Check size={20} />} title="Nothing to walk through">
@@ -1075,41 +882,31 @@ function Walk({
                 Skip
               </button>
             )}
-            {step.stop !== "verdict" && (
-              <button
-                type="button"
-                class="btn primary"
-                onClick={finish}
-                {...tip(
-                  "Mark it reviewed and go on",
-                  ...(pick === undefined ? (["act"] as const) : [])
-                )}
-              >
-                <Check size={14} />{" "}
-                {step.keys.length
-                  ? doneAt(i)
-                    ? "Reviewed"
-                    : "Mark reviewed"
-                  : "Read"}
-                {i < steps.length - 1 ? (
-                  <>
-                    , next <Arrow size={14} />
-                  </>
-                ) : null}
-              </button>
-            )}
+            <button
+              type="button"
+              class="btn primary"
+              onClick={finish}
+              {...tip(
+                "Mark it reviewed and go on",
+                ...(pick === undefined ? (["act"] as const) : [])
+              )}
+            >
+              <Check size={14} />{" "}
+              {step.keys.length
+                ? doneAt(i)
+                  ? "Reviewed"
+                  : "Mark reviewed"
+                : "Read"}
+              {i < steps.length - 1 ? (
+                <>
+                  , next <Arrow size={14} />
+                </>
+              ) : null}
+            </button>
           </div>
         )}
       </main>
     </div>
-  );
-  return plus ? (
-    <div class="rplus">
-      <PlusHead review={review} entry={entry} u={u} where={step?.title} />
-      {panes}
-    </div>
-  ) : (
-    panes
   );
 }
 

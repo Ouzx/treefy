@@ -18,18 +18,16 @@ import {
   ID,
   listing as listingOf,
   newestFirst,
-  placeOfRun,
   reviewFile,
   summary,
 } from "@treefy/core";
 import type {
   Doubt,
   Io,
-  Proof,
   ReviewMessage,
   ReviewNote as Note,
   Session,
-  TaskCard,
+  TaskLine,
   Tour,
 } from "@treefy/core";
 
@@ -480,37 +478,18 @@ export const message = (
 export const saveMessage = (store: string, m: ReviewMessage) =>
   put(tourFile(store, m.entry, "messages"), m);
 
-/** The task card an agent wrote for an entry, if any: kept as a tour is, a file each (ADR-132). */
-export const card = (store: string, entry: string): TaskCard | undefined =>
-  got(tourFile(store, entry, "cards"));
-
-export const saveCard = (store: string, c: TaskCard) =>
-  put(tourFile(store, c.entry, "cards"), c);
-
-/** Each task card kept. */
-export const cards = (store: string): TaskCard[] => {
-  const dir = join(store, "cards");
+/** What each branch's agent said of its work, for the merge order: a file each, as a tour is, so agents never write over each other's (ADR-139). */
+export const taskLines = (store: string): TaskLine[] => {
+  const dir = join(store, "lines");
   return existsSync(dir)
     ? readdirSync(dir).flatMap((f) =>
-        f.endsWith(".json") ? [got(join(dir, f)) as TaskCard] : []
+        f.endsWith(".json") ? [got(join(dir, f)) as TaskLine] : []
       )
     : [];
 };
 
-/** The commands treefy ran for an entry, oldest first. */
-export const proofs = (store: string, entry: string): Proof[] =>
-  got(tourFile(store, entry, "proofs")) ?? [];
-
-/** Keeps a run: the last of each command in each folder it ran in, fifty at most. */
-export const saveProof = (store: string, entry: string, p: Proof) =>
-  edit<Proof[]>(tourFile(store, entry, "proofs"), (all = []) =>
-    [
-      ...all.filter(
-        (x) => x.command !== p.command || placeOfRun(x) !== placeOfRun(p)
-      ),
-      p,
-    ].slice(-50)
-  );
+export const saveTaskLine = (store: string, l: TaskLine) =>
+  put(tourFile(store, l.entry, "lines"), l);
 
 // Doubts: where agents were unsure as they worked, one file for the home, the newest 500 kept
 const doubtFile = (store: string) => join(store, "doubts.json");

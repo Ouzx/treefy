@@ -6,7 +6,7 @@ import type { Review } from "@treefy/core";
 import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
-import type { PrGraph, Project, Source, Task } from "../../types";
+import type { PrGraph, Project, Source } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -21,25 +21,14 @@ import type { PrGraph, Project, Source, Task } from "../../types";
 const {
   askingVerdict,
   judgeKey,
-  judgeTask,
   nextYours,
   sendVerdict,
   tellViewed,
   VerdictBar,
   verdicts,
 } = await import("./Verdict");
-const {
-  name,
-  project,
-  redo,
-  reviewed,
-  reviews,
-  route,
-  settings,
-  src,
-  toasts,
-  undo,
-} = await import("../../store");
+const { name, project, reviewed, reviews, route, settings, src, toasts } =
+  await import("../../store");
 const { graph, inside } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
@@ -283,79 +272,6 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     expect(posted.map((p) => (p[2] as { number: number }).number)).toEqual([
       7, 3,
     ]);
-  });
-
-  const task = {
-    title: "Steep the alarm",
-    branches: [{ name: "wt/steep-alarm", entry: ENTRY, rev: revOf(r) }],
-    parts: [
-      { repo: "", name: "tea-timer", entry: ENTRY, pr: G.prs[0] },
-      {
-        repo: "web",
-        name: "web",
-        entry: ENTRY,
-        pr: { ...G.prs[0]!, number: 3, title: "In web", tip: "beef" },
-      },
-      { repo: "lib", name: "lib", entry: ENTRY },
-    ],
-  } as unknown as Task;
-  const kind = () => verdicts.value[ENTRY]?.kind;
-
-  test("a task's verdict goes to the PR of each of its repos, at the tip read there; said once, naming each", async () => {
-    src.value = {
-      ...src.value,
-      act: async (...all: unknown[]) => posted.push(all),
-    } as unknown as Source;
-    judgeTask(task, "approved");
-    expect(verdicts.value[ENTRY]).toMatchObject({ kind: "approved" });
-    // Judged from its card alone, it's looked at too
-    expect(reviewed.value[ENTRY]?.seen?.rev).toBe(revOf(r));
-    await settle();
-    expect(posted).toEqual([
-      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }, ""],
-      [
-        "tea-timer",
-        "review",
-        { number: 3, verdict: "approve", sha: "beef" },
-        "web",
-      ],
-    ]);
-    expect(said()).toContain(
-      "Sent to GitHub as your review: tea-timer #7, web #3 approved"
-    );
-  });
-
-  test("a task's draft PR gets its verdict as an open one's does; a merged one none", async () => {
-    const [one, two] = task.parts;
-    judgeTask(
-      {
-        ...task,
-        parts: [
-          { ...one!, pr: { ...one!.pr!, state: "draft" } },
-          { ...two!, pr: { ...two!.pr!, state: "merged" } },
-        ],
-      },
-      "approved"
-    );
-    await settle();
-    expect(posted.map((p) => p[2])).toEqual([
-      { number: 7, verdict: "approve", sha: HEAD },
-    ]);
-  });
-
-  test("a task's verdict is a step: undo puts back what you said before, redo says it again", async () => {
-    settings.value = { ...settings.value, ghVerdict: "never" };
-    judgeTask(task, "changes");
-    judgeTask(task, "approved");
-    expect(kind()).toBe("approved");
-    await undo();
-    expect(kind()).toBe("changes");
-    await undo();
-    expect(kind()).toBeUndefined();
-    await redo();
-    expect(kind()).toBe("changes");
-    judgeTask(task, undefined);
-    expect(kind()).toBeUndefined();
   });
 
   test("Viewed: told with the head reviewed, one post at a time; a failure said once, the rest of that turn not sent", async () => {

@@ -4,7 +4,7 @@ import { each, review, submodules, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { SYNC_EVERY } from "../../app/types";
-import type { Far, Pr, PrGraph, Synced } from "../../app/types";
+import type { Pr, PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
 import { io } from "../../shared/io";
@@ -12,9 +12,8 @@ import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanes as lanesOf } from "../prs/lanes";
-import { baseIn, basesOf, prGraph } from "../prs/prs";
+import { basesOf, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
-import { tasksOf } from "../tasks/tasks";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
 
@@ -54,7 +53,7 @@ export const repoAt = (
   );
   // The PRs, read again behind the graph kept once it is a minute old
   const prs = keep(() => prGraph(io, top, gh), 60_000, disk("prs"));
-  // The PRs of each repo in it, by its path: a workspace's tasks have a PR in each; the ones kept where that repo is served too
+  // The PRs of each repo in it, by its path; the ones kept where that repo is served too
   const inside = new Map<string, Kept<PrGraph>>();
   const prsIn = (at: string): Kept<PrGraph> => {
     const there = join(top, at);
@@ -70,8 +69,8 @@ export const repoAt = (
     inside.set(at, graph);
     return graph;
   };
-  // The PRs of all of those, each with the repo it's in: the copies the tasks and a sync keep, however old, so a page that asks for
-  // them every few seconds asks GitHub for none
+  // The PRs of all of those, each with the repo it's in: the copies a sync keeps, however old, so a page that asks for them every few
+  // seconds asks GitHub for none
   const prsInside = keep(
     async () =>
       (
@@ -188,26 +187,6 @@ export const repoAt = (
     }
     return r;
   };
-  // The work here as tasks, across its repos (ADR-133): read again behind the copy kept, as a project is
-  let far: Far = {};
-  const tasks = keep(
-    () =>
-      tasksOf(
-        io,
-        {
-          top,
-          store,
-          path,
-          project,
-          reviewOf,
-          prsIn,
-          baseIn: (at, branch) => baseIn(join(top, at), branch, gh),
-        },
-        (now) => (far = now)
-      ).finally(() => (far = {})),
-    0,
-    disk("tasks")
-  );
   // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
   const ahead = () => {
     void project
@@ -253,8 +232,6 @@ export const repoAt = (
     prs,
     prsIn,
     prsInside,
-    tasks,
-    far: () => far,
     prBody,
     sync,
     lanes,

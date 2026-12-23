@@ -7,17 +7,19 @@ import {
   integration,
   leftLines,
   openFlags,
+  placeText,
   plural,
   quiet,
   review,
   unanswered,
 } from "@treefy/core";
-import type { Bodies, NeedlessKind, Review } from "@treefy/core";
+import type { Bodies, Left, NeedlessKind, Review, Tour } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { checked, flagsLeft } from "@treefy/local/shared/ready";
+import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
+import { branchesOf, lineOf } from "@treefy/local/shared/tasks";
 
-import { changeAt, elsewhereOf, prsOf } from "../shared/repo";
+import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
 
 /** What each kind of code that needs no node is, counted. */
 const KIND: Record<NeedlessKind, string> = {
@@ -50,13 +52,53 @@ export function spared(whole: Review, bodies: Bodies) {
     : [];
 }
 
+const list = (text: string, how: string, items: string[]): Left[] =>
+  items.length ? [{ text, how, items }] : [];
+const one = (on: unknown, text: string, how: string): Left[] =>
+  on ? [{ text, how }] : [];
+
+/**
+ * What's left of a change's place in the merge order (ADR-139), a branch's alone: the sentence the person's list shows; with a PR in
+ * several repos, which merges first, the workspace's own, which points at the others, always last; and nothing it waits for that
+ * waits for it.
+ */
+function placeLeft(store: string, whole: Review): Left[] {
+  if (whole.target.kind !== "branch") {
+    return [];
+  }
+  const { name } = whole.target;
+  const line = lineOf(store, name);
+  const inner = whole.repos.flatMap((x) => (x.path ? [basename(x.path)] : []));
+  const apart = inner.length > 1 && !inner.some((r) => line?.repos.includes(r));
+  const both = (line?.after ?? []).filter((b) =>
+    lineOf(store, b)?.after.some((x) => branchesOf(store, name).includes(x))
+  );
+  return [
+    ...one(
+      !line,
+      "No line in the merge order",
+      `say it in one sentence with treefy task --says "<what it does>"${apart ? ` --repos ${inner.join(",")} (the repo whose PR merges first, first)` : ""}, and --after <branch> for each branch that has to merge before it`
+    ),
+    ...one(
+      line && apart,
+      `It has a PR in ${inner.join(" and ")}, and nothing says which merges first`,
+      `treefy task --repos ${inner.join(",")}, the first to merge first`
+    ),
+    ...list(
+      "It waits for work that waits for it",
+      "one of them merges first: treefy task --after <branch>, or --after none",
+      both
+    ),
+  ];
+}
+
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
  * as the core reviews it from the home's top: a branch in every repo that has it. In each repo, the flags its own open PR's body
  * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers) and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
- * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; the notes
- * open on it. Its entry, nothing left once it's ready, the whole change's review, and the code that needs no node (`spared`).
+ * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
+ * in the merge order; the notes open on it. Its entry, nothing left once it's ready, the whole change's review, and the code that needs no node (`spared`).
  */
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
@@ -110,9 +152,10 @@ export async function readyOf(dir: string, word?: string) {
             ? unanswered(r, pr.body)
             : r.flags;
       return [
-        ...flagsLeft(
-          open.map((f) => quiet(f.text)),
-          where
+        ...list(
+          `${plural(open.length, "open flag")}${where}`,
+          'fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+          open.map((f) => quiet(f.text))
         ),
         ...(pr &&
         r.docs.some(
@@ -130,7 +173,86 @@ export async function readyOf(dir: string, word?: string) {
       ];
     })
   );
-  const own = await checked(io, store, root, whole);
-  const left = leftLines([...parts.flat(), ...own.left]);
+  // The change's last commit, in ms; none for uncommitted changes
+  const last = Math.max(
+    0,
+    ...whole.repos
+      .filter((x) => x.head)
+      .map(
+        (x) =>
+          Number(
+            git("-C", join(root, x.path), "log", "-1", "--format=%ct", x.head)
+          ) * 1000
+      )
+  );
+  const old = (x: Tour) => Date.parse(x.written) < last;
+  // One tour and one pre-review cover the whole change: each of its repos needs a step there, as another repo's agent may write over
+  // its part. A place is in a submodule by its path; in the home's own repo, outside them all
+  const inRepo = (p: string, path: string) =>
+    path
+      ? p.startsWith(`${path}/`)
+      : !whole.repos.some((o) => o.path && p.startsWith(`${o.path}/`));
+  const missed = (x?: Tour) =>
+    x && !old(x) && whole.repos.some((o) => o.path)
+      ? whole.repos
+          .filter(
+            ({ path }) =>
+              !x.steps.some((s) =>
+                [s.at.doc, s.at.file].some(
+                  (p) => p !== undefined && inRepo(p, path)
+                )
+              )
+          )
+          .map((o) => o.path || basename(root))
+      : [];
+  const walk = tour(store, entry);
+  const pre = prereview(store, entry);
+  const [unwalked, unjudged] = [missed(walk), missed(pre)];
+  const wrong = pre && !old(pre) ? pre.steps.filter((s) => s.call === "✗") : [];
+  const notesOn = sessions(store)
+    .flatMap((s) => notes(store, s.id))
+    .filter((n) => n.entry === entry && !n.resolved);
+  const left = leftLines([
+    ...parts.flat(),
+    ...one(!walk, "No tour", "write one with treefy tour --write <tour.md>"),
+    ...one(
+      walk && old(walk),
+      "The tour is older than the change's last commit",
+      "check it still holds, then write it again with treefy tour --write <tour.md>"
+    ),
+    ...one(
+      unwalked.length,
+      `The tour has no step in ${unwalked.join(", ")}`,
+      "one tour covers the whole change, so print it with treefy tour, add steps there, and write it again"
+    ),
+    ...one(
+      !pre,
+      "No pre-review",
+      "have a fresh agent write one with treefy prereview --write <prereview.md>"
+    ),
+    ...one(
+      pre && old(pre),
+      "The pre-review is older than the change's last commit",
+      "have a fresh agent pre-review it again"
+    ),
+    ...one(
+      unjudged.length,
+      `The pre-review has no step in ${unjudged.join(", ")}`,
+      "one covers the whole change, so have a fresh agent add its calls there"
+    ),
+    ...placeLeft(store, whole),
+    ...list(
+      `${plural(wrong.length, "place")} the pre-review calls ✗`,
+      "fix each and pre-review again, or say why in the PR body",
+      wrong.map(
+        (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
+      )
+    ),
+    ...list(
+      `${plural(notesOn.length, "open note")} on it`,
+      'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
+      notesOn.map((n) => `${n.id}: ${n.text.split("\n")[0]}`)
+    ),
+  ]);
   return { entry, left, whole, spare: spared(whole, bodies) };
 }

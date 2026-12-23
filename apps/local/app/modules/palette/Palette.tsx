@@ -35,7 +35,6 @@ import {
   Fit,
   Gear,
   History,
-  Inbox,
   Message,
   Monitor,
   Orbit,
@@ -43,7 +42,6 @@ import {
   PullRequest,
   Pulse,
   Question,
-  ReviewPlus,
   Search,
   Swatches,
   Tree,
@@ -62,7 +60,7 @@ import {
   reposOf,
   titleOf,
 } from "../../shared/prs";
-import { taskAt, tasksHere } from "../../shared/tasks";
+import { lineOf, tasksHere, taskOf } from "../../shared/tasks";
 import { Keys } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { useSearched } from "../../shared/used";
@@ -79,7 +77,6 @@ import {
   home,
   name,
   names,
-  offered,
   open as openProject,
   paletteOpen,
   patch,
@@ -89,7 +86,6 @@ import {
   route,
   settingsOpen,
   src,
-  walks,
   writeNote,
 } from "../../store";
 import type { Route, Tab } from "../../store";
@@ -123,9 +119,7 @@ interface Item extends Found {
 
 const VIEWS: [Tab, string, ComponentChildren][] = [
   ["overview", "Overview", <Pulse />],
-  ["queue", "Queue", <Inbox />],
   ["review", "Review", <Columns />],
-  ["plus", "Review+", <ReviewPlus />],
   ["wizard", "Wizard", <Wand />],
   ["prs", "PRs", <Branch />],
   ["files", "Files", <Code />],
@@ -133,9 +127,12 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["diff", "Diff", <Diff />],
 ];
 
-/** What a change, or a PR whose branch isn't here, is found by besides its name: its PRs' words, its repos, its last commit's, its task's. */
+/** What a change, or a PR whose branch isn't here, is found by besides its name: its PRs' words, its repos, its last commit's, and what its agent says it does. */
 function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
-  const t = taskAt(e?.id);
+  const said = tasksHere();
+  const branch =
+    e?.target.kind === "branch" ? e.target.name : e?.branch || prs[0]?.head;
+  const task = branch && taskOf(said, branch);
   return [
     ...prs.flatMap((p) => [
       ["PR", refOf(p, true)] as const,
@@ -154,10 +151,10 @@ function foundBy(prs: readonly Pr[], e?: Entry): NonNullable<Item["also"]> {
           ["author", e.author ?? ""] as const,
         ]
       : []),
-    ...(t
+    ...(branch && task
       ? [
-          ["task", t.title] as const,
-          ...t.branches.map((b) => ["linked branch", b.name] as const),
+          ["does", lineOf(said, branch)?.says ?? ""] as const,
+          ["task", task === branch ? "" : task] as const,
         ]
       : []),
   ];
@@ -259,7 +256,7 @@ export function Palette() {
       return [];
     }
     const out: Item[] = [];
-    for (const [view, label, icon] of VIEWS.filter(([v]) => offered(v))) {
+    for (const [view, label, icon] of VIEWS) {
       out.push({
         group: "Go to",
         label,
@@ -418,10 +415,10 @@ export function Palette() {
       act("Open on GitHub", <External />, () => void openOnGitHub());
     }
     // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (modules/find/FindBar.tsx#findKey)
-    const findHere = r.view === "review" || walks(r.view);
+    const findHere = r.view === "review" || r.view === "wizard";
     if (findHere) {
       act(
-        walks(r.view)
+        r.view === "wizard"
           ? "Find in the steps"
           : "Find in this review: its flows and code",
         <Search />,

@@ -45,12 +45,13 @@ function token(text: string, place: string, words: boolean) {
 
 /**
  * Whether a line of that paragraph answers a flag: it names the flag's place before its first ": ", as a token; a doc's node, by
- * its doc and its label's words before " · " too, so "docs/decisions.md › ADR-079, ADR-083" answers each.
+ * its doc and its label's words before " · " or ": " too, so "docs/decisions.md › ADR-079, ADR-083" answers each, and
+ * "docs/notes.md › Doubts" a node whose label goes on after a colon, which would end the place here.
  */
 export function answers(lines: readonly string[], f: Flag) {
   const place = placeOf(f);
   const [doc, label] = place.split(" › ");
-  const key = label?.split(" · ")[0];
+  const key = label?.split(/ · |: /)[0];
   return lines.some((l) => {
     const head = l.split(": ")[0]!;
     const [at, labels] = head.split(" › ");

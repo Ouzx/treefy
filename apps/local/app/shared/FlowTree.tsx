@@ -37,8 +37,6 @@ export interface Decor {
   calls?: readonly TourStep[];
   /** Your agent's doubts on it, behind the same mark. */
   doubts?: readonly Doubted[];
-  /** It needs you: edged, in the trees of a task (modules/plus/TaskTree.tsx). */
-  need?: boolean;
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -135,7 +133,6 @@ function Block({
     p.sel === g.id && "sel",
     p.linked?.has(g.id) && "linked",
     d.state === "done" && "done",
-    d.need && "need",
     pressable && "press",
     !classic && (full ? "full" : "short"),
     grow !== undefined && "grow",

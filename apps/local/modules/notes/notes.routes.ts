@@ -24,10 +24,8 @@ import type { Repo } from "../repos/repo";
 
 /** Where in the app a note was written: the views and the tours, and what each keeps of it. */
 const WRITTEN_IN = [
-  "queue",
   "overview",
   "review",
-  "plus",
   "wizard",
   "files",
   "docs",

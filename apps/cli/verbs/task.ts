@@ -1,23 +1,44 @@
 import { basename, join } from "node:path";
 
-import { plural, submodules } from "@treefy/core";
+import { plural, saysOf, submodules } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
-import { branchAt } from "@treefy/local/shared/ready";
-import { aloneTask, branchesOf, joinTask } from "@treefy/local/shared/tasks";
+import { saveTaskLine, taskLines } from "@treefy/local/shared/notes";
+import {
+  aloneTask,
+  branchesOf,
+  joinTask,
+  lineOf,
+} from "@treefy/local/shared/tasks";
 
-import { changeAt } from "../shared/repo";
+import { branchAt, changeAt, sessionHere } from "../shared/repo";
+
+/** What `treefy task` changes of a branch's task. */
+export interface TaskSays {
+  /** One sentence on what it does. */
+  says?: string;
+  /** The branches to merge before it; "none", none. */
+  after?: string[];
+  /** The repos its PRs merge in, the first to merge first. */
+  repos?: string[];
+  /** The branch whose task it's part of. */
+  other?: string;
+  /** A task of its own again. */
+  alone?: boolean;
+}
 
 /**
- * The task a branch is of, as its branches and the repos each is in (ADR-133): the same name in every repo is one already; `other`
- * makes the branch part of that one's task, and `alone` a task of its own again.
+ * The task a branch is of (ADR-133): its branches and the repos each is in, the same name in every repo one already, and its place in
+ * the merge order (ADR-139): what its agent says it does, and what merges before it. Given any of those, that one is changed first,
+ * the others kept.
  */
 export async function taskText(
   dir: string,
   word?: string,
-  { other, alone }: { other?: string; alone?: boolean } = {}
+  { says, after, repos: first, other, alone }: TaskSays = {}
 ) {
   const { root, store, target } = await changeAt(dir, word);
   const repos = ["", ...(await submodules(io, root)).map(([, path]) => path)];
+  const nameOf = (path: string) => basename(join(root, path));
   /** The repos a branch is in, by their folders' names. */
   const holding = async (branch: string) => {
     const has = await Promise.all(
@@ -34,9 +55,7 @@ export async function taskText(
           .catch(() => "")
       )
     );
-    return repos
-      .filter((_, i) => has[i]!.trim())
-      .map((path) => basename(join(root, path)));
+    return repos.filter((_, i) => has[i]!.trim()).map(nameOf);
   };
   const here = async (branch: string) => {
     if (!(await holding(branch)).length) {
@@ -48,7 +67,7 @@ export async function taskText(
     target.kind === "branch"
       ? target.name
       : target.kind === "worktree"
-        ? await branchAt(io, target.path)
+        ? await branchAt(target.path)
         : undefined;
   if (!name) {
     throw new Error(
@@ -61,6 +80,36 @@ export async function taskText(
   } else if (other) {
     joinTask(store, name, await here(other));
   }
+  if (says !== undefined || after || first) {
+    const entry = `branch:${name}`;
+    const own = taskLines(store).find((l) => l.entry === entry);
+    if (says === undefined && !own) {
+      throw new Error(
+        `${name} has no sentence yet: give it one with --says "<what it does>"`
+      );
+    }
+    const before = (after ?? own?.after ?? []).filter((b) => b !== "none");
+    for (const b of after ? before : []) {
+      if (branchesOf(store, name).includes(await here(b))) {
+        throw new Error(`${name} can't come after itself (${b})`);
+      }
+    }
+    const unknown = first?.find((r) => !repos.some((p) => nameOf(p) === r));
+    if (unknown !== undefined) {
+      throw new Error(
+        `no repo ${unknown} here: the repos are ${repos.map(nameOf).join(", ")}`
+      );
+    }
+    const session = sessionHere();
+    saveTaskLine(store, {
+      entry,
+      says: says === undefined ? own!.says : saysOf(says),
+      after: before,
+      repos: first ?? own?.repos ?? [],
+      ...(session && { session }),
+      written: new Date().toISOString(),
+    });
+  }
   const branches = branchesOf(store, name);
   const said = await Promise.all(
     branches.map(
@@ -68,5 +117,14 @@ export async function taskText(
         `- ${b}: ${(await holding(b)).join(", ") || "in no repo here any more"}`
     )
   );
-  return `${branches[0]} is a task of ${branches.length > 1 ? plural(branches.length, "branch", "branches") : "one branch"}:\n${said.join("\n")}\n`;
+  const line = lineOf(store, name);
+  return `${[
+    `${branches[0]} is a task of ${branches.length > 1 ? plural(branches.length, "branch", "branches") : "one branch"}:`,
+    ...said,
+    line
+      ? `It says: ${line.says}`
+      : 'It says nothing yet: treefy task --says "<one sentence: what it does>"',
+    ...(line?.after.length ? [`After: ${line.after.join(", ")}`] : []),
+    ...(line?.repos.length ? [`Its PRs in: ${line.repos.join(", ")}`] : []),
+  ].join("\n")}\n`;
 }

@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { fresh } from "../build";
-import { saveCard, savePrereview, saveTour } from "../shared/notes";
+import { saveTaskLine, savePrereview, saveTour } from "../shared/notes";
 
 const local = join(import.meta.dirname, "..");
 
@@ -404,8 +404,8 @@ export default async function setup() {
     TREEFY_E2E_FERRY: ferry,
     TREEFY_E2E_SCHED: join(ferry, "ferry-tide-window-scheduler"),
   });
-  // quay, a workspace whose work is tasks, for the queue and Review+: one in two repos with a question, one its card is enough for,
-  // and one with nothing written for its reviewer yet
+  // quay, a workspace whose work is in the repos inside it: one piece in two of them, one in one, and one with nothing written for
+  // its reviewer yet
   const quay = join(dir, "quay");
   const parts = { "quay-api": ["bells", "berths"], "quay-web": ["bells"] };
   const bell = (part: string, more = "") =>
@@ -432,28 +432,23 @@ export default async function setup() {
   run(quay, by("Kit Moss", 4), "commit", "-qm", "chore: its two submodules");
   const store = join(quay, ".git/treefy");
   const written = "2026-11-30T10:00:00Z";
-  for (const { id, title, does, at, needs } of [
+  for (const { id, title, does, at } of [
     {
       at: { "quay-api": "bells", "quay-web": "bells" },
       does: "The quay's bells rest between ten and six, but for a storm.",
       id: "wt/quiet-bells",
-      needs: [
-        { default: "No, only a storm does", question: "Should fog ring them?" },
-      ],
       title: "No bell between ten and six",
     },
     {
       at: { "quay-api": "berths" },
       does: "A berth with no ship says so, in place of nothing.",
       id: "wt/empty-berth",
-      needs: [],
       title: "An empty berth says it is empty",
     },
     {
       at: { "quay-web": "bells" },
       does: "",
       id: "wt/bell-names",
-      needs: [],
       title: "",
     },
   ]) {
@@ -478,16 +473,7 @@ export default async function setup() {
       text: "What it reads now, and when there is nothing.",
       title: `The ${part} in ${name}`,
     }));
-    saveCard(store, {
-      does,
-      entry,
-      needs,
-      order: [],
-      reviews: [],
-      title,
-      works: [{ proven: false, text: "On a day with two storms" }],
-      written,
-    });
+    saveTaskLine(store, { after: [], entry, repos: [], says: does, written });
     saveTour(store, { entry, intro: does, steps, title, written });
     savePrereview(store, {
       entry,

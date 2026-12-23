@@ -17,6 +17,17 @@ export const git = (...args: string[]) =>
 export const topOf = (dir: string) =>
   git("-C", dir, "rev-parse", "--show-toplevel").trim();
 
+/** The branch a folder has checked out, if any. */
+export const branchAt = async (dir: string) =>
+  (
+    await io
+      .git(["-C", dir, "symbolic-ref", "-q", "--short", "HEAD"])
+      .catch(() => "")
+  ).trim() || undefined;
+
+/** The Claude session that runs this, when one does: a task's line keeps it, so the notes on it find the agent that wrote the change. */
+export const sessionHere = () => process.env.CLAUDE_CODE_SESSION_ID;
+
 /**
  * Whether a path to write is inside the repo at `root` by its real path, as io's `inside` reads: the path or its nearest folder
  * that is there, links resolved, so a link the repo commits can't lead a write out of it; a link that leads nowhere is outside.

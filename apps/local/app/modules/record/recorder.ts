@@ -1,7 +1,6 @@
 import { effect, signal } from "@preact/signals";
 
 import { takenAs } from "../../shared/keys";
-import { taskAt } from "../../shared/tasks";
 import { hearUsed, used } from "../../shared/used";
 import { route, src, toast, version } from "../../store";
 import type { Route } from "../../store";
@@ -138,13 +137,7 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
       tell({ t: "page" });
     }
     if (r.entry && r.entry !== old.entry) {
-      const t = taskAt(r.entry);
-      tell({
-        t: "open",
-        kind: "change",
-        id: idOf(r.entry),
-        ...(t && { lane: t.lane, code: t.size.code, files: t.size.files }),
-      });
+      tell({ t: "open", kind: "change", id: idOf(r.entry) });
     }
     if (r.node !== undefined && (r.node !== old.node || r.doc !== old.doc)) {
       tell({ t: "open", kind: "node", id: idOf(`${r.doc}#${r.node}`) });

@@ -14,25 +14,6 @@ export {
   unanswered,
   WORD,
 } from "./body";
-export {
-  CARD,
-  cardFor,
-  cardText,
-  leftLines,
-  type Left,
-  commandsIn,
-  deep,
-  type Lane,
-  laneOf,
-  type Proof,
-  type ProofState,
-  placeOfRun,
-  provenBy,
-  type Size,
-  sizeOf,
-  type TaskCard,
-  type Works,
-} from "./card";
 export { blocks, type Block } from "./fences";
 export { diff, merge, type Step } from "./diff";
 export {
@@ -138,7 +119,16 @@ export {
   submodules,
   worktrees,
 } from "./review/repo";
-export { idOf, ontoOf, targetOf } from "./review/target";
+export {
+  leftLines,
+  type Left,
+  mergeOrder,
+  type Placed as PlacedWork,
+  SAYS,
+  saysOf,
+  type TaskLine,
+} from "./task";
+export { idOf, targetOf } from "./review/target";
 export type {
   Attach,
   Catalog,

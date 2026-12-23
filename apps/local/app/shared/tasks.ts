@@ -1,71 +1,35 @@
 import { signal } from "@preact/signals";
-import { useEffect } from "preact/hooks";
 
-import { changes, name, src } from "../store";
-import type { Far, Tasks } from "../types";
-import { paced } from "./util";
+import { name, src } from "../store";
+import type { Tasks } from "../types";
 
-// The work here as tasks (modules/tasks/tasks.ts on the server), read by the queue and Review+, and kept while the project is open
+// What the agents here say of their work (modules/tasks/tasks.routes.ts on the server), which the merge order and the box read
 
-/** The tasks last read, and the project they're of; or why they weren't. */
-const read = signal<{ at: string; all?: Tasks; failed?: string } | undefined>(
-  undefined
-);
-const ofHere = () => (read.value?.at === name.value ? read.value : undefined);
-/** The tasks of the project open, once read. */
-export const tasksHere = () => ofHere()?.all;
-/** The task a change is part of, by its entry. */
-export const taskAt = (entry: string | undefined) =>
-  tasksHere()?.tasks.find((t) => t.branches.some((b) => b.entry === entry));
+const read = signal<{ at: string; all: Tasks } | undefined>(undefined);
+/** What they say in the project open, once read. */
+export const tasksHere = () =>
+  read.value?.at === name.value ? read.value.all : undefined;
 
-/** Reads the tasks: the copy kept first, then the one built behind it; anew, past every copy, when `again`. */
-export async function readTasks(again = false) {
+/** Reads it; not read, what was read before stays. */
+export async function readTasks() {
   const at = name.value;
-  const put = (all: Tasks) => name.value === at && (read.value = { at, all });
-  try {
-    const all = await src.value.tasks?.(at, put, again);
-    if (all) {
-      put(all);
-    }
-  } catch (e) {
-    // What was read before stays: an older list tells more than none
-    if (name.value === at && !tasksHere()) {
-      read.value = { at, failed: e instanceof Error ? e.message : String(e) };
-    }
+  const all = await src.value.tasks?.(at).catch(() => undefined);
+  if (all && name.value === at) {
+    read.value = { at, all };
   }
 }
-const follow = paced(() => void readTasks(), 3000);
 
-/** How far the project's first read is, asked while there are no tasks to show yet: on a big workspace it takes seconds. */
-export const far = signal<Far>({});
+/** The task a branch is of: the one it was linked to, else its own name's. */
+export const taskOf = (tasks: Tasks | undefined, branch: string) =>
+  tasks?.links[branch] ?? branch;
 
-/** The tasks for a page that shows them: read as it opens, and again as the server tells a change. */
-export function useTasks() {
-  const at = name.value;
-  const told = changes.value;
-  useEffect(() => void readTasks(), [at]);
-  useEffect(() => {
-    if (told) {
-      follow();
-    }
-  }, [told]);
-  const waits = !ofHere();
-  useEffect(() => {
-    if (!waits) {
-      return;
-    }
-    const t = setInterval(
-      () =>
-        void src.value.tasksFar?.(at).then(
-          (now) => name.value === at && (far.value = now),
-          () => {}
-        ),
-      300
-    );
-    return () => {
-      clearInterval(t);
-      far.value = {};
-    };
-  }, [at, waits]);
-  return ofHere();
+/** What a branch's agent says of it: its own line, else its task's, else another branch's of it. */
+export function lineOf(tasks: Tasks | undefined, branch: string) {
+  const task = taskOf(tasks, branch);
+  const lines = tasks?.lines ?? [];
+  return (
+    lines.find((l) => l.entry === `branch:${branch}`) ??
+    lines.find((l) => l.entry === `branch:${task}`) ??
+    lines.find((l) => taskOf(tasks, l.entry.slice("branch:".length)) === task)
+  );
 }

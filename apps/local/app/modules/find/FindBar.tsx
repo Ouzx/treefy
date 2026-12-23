@@ -28,7 +28,7 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import { patch, reviews, route, shown, walks } from "../../store";
+import { patch, reviews, route, shown } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/Review";
@@ -63,7 +63,7 @@ export const walked = signal<
  */
 const findable = () =>
   route.value.view === "review" ||
-  walks(route.value.view) ||
+  route.value.view === "wizard" ||
   route.value.view === "diff";
 
 /**
@@ -93,7 +93,7 @@ export function FindBar() {
   return on ? (
     <Bar
       key={route.value.view}
-      wizard={walks(route.value.view)}
+      wizard={route.value.view === "wizard"}
       diff={route.value.view === "diff"}
     />
   ) : null;
@@ -637,7 +637,7 @@ export async function showPlace(a: Anchor) {
   const me = walking;
   await drawn();
   const r = route.value;
-  const wizard = walks(r.view);
+  const wizard = r.view === "wizard";
   if (
     me !== walking ||
     !(wizard || (r.view === "review" && (r.mode ?? "split") === "split"))

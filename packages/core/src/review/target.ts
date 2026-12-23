@@ -105,7 +105,6 @@ export interface Part {
   base: string;
   head: string;
   tip?: string;
-  onto?: string[];
   changes: FileChange[];
 }
 
@@ -121,19 +120,6 @@ async function prBase(
     }
   }
   return undefined;
-}
-
-/**
- * What a branch is compared with in a repo: the branch its open PR merges into there, `want`, else the integration branch, as its
- * refs and the commits they point at. A review made on other commits is out of date, though its branch hasn't moved.
- */
-export async function ontoOf(io: Io, dir: string, want?: string) {
-  const refs =
-    (want && (await prBase(io, dir, want))) || (await integration(io, dir));
-  const tips = refs.length
-    ? (await io.git(["-C", dir, "rev-parse", ...refs])).trim().split("\n")
-    : [];
-  return { refs, tips };
 }
 
 export async function parts(
@@ -242,17 +228,15 @@ export async function parts(
     if (!head) {
       continue;
     }
-    const { refs, tips } = await ontoOf(
-      io,
-      dir,
-      target.bases?.[prefix.slice(0, -1)]
-    );
+    const want = target.bases?.[prefix.slice(0, -1)];
+    const refs =
+      (want && (await prBase(io, dir, want))) || (await integration(io, dir));
     const base = await baseOf(io, dir, head, refs);
     // Main's tip (or the PR's base's), the first of its refs that moved past the base: never a local main behind it
     let tip: string | undefined;
     for (const r of base === EMPTY ? [] : refs) {
       if (Number(await run(dir, "rev-list", "--count", `${base}..${r}`)) > 0) {
-        tip = tips[refs.indexOf(r)];
+        tip = (await run(dir, "rev-parse", r)).trim();
         break;
       }
     }
@@ -262,7 +246,6 @@ export async function parts(
       base,
       head,
       ...(tip && { tip }),
-      onto: tips,
       changes: patch(await run(dir, ...DIFF, base, head)),
     });
   }

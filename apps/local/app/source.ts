@@ -4,7 +4,6 @@ import { applied, fileKey, newestFirst, resolvedAs, summary } from "./types";
 import type {
   About,
   Commit,
-  Far,
   Lanes,
   Linked,
   Note,
@@ -418,9 +417,7 @@ export function api(key?: string): Source {
       }),
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
-    tasks: (name, fresh, again) =>
-      kept<Tasks>(`/api/tasks?${of(name)}${again ? "&again=1" : ""}`, fresh),
-    tasksFar: (name) => json<Far>(`/api/tasks?${of(name)}&far=1`),
+    tasks: (name) => json<Tasks>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
     setRecorded: (on) =>
       json<Recorded>("/api/record", {
@@ -440,12 +437,6 @@ export function api(key?: string): Source {
       )),
     dropRecorded: async () =>
       void (await ok(await fetch("/api/record", { method: "DELETE" }))),
-    linkTask: (name, branch, other) =>
-      json(`/api/tasks?${of(name)}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ branch, ...(other && { with: other }) }),
-      }),
     act: (name, action, input, repo) =>
       json(
         `/api/prs/${action}?${of(name)}${repo ? `&repo=${enc(repo)}` : ""}`,

@@ -31,7 +31,7 @@ const flag = () => at("usage.on");
 
 const NAME = /^[a-z][\w>-]{0,60}$/i;
 const ID = /^[a-z0-9]{4,16}$/;
-const PAGE = /^(overview|queue|review|plus|wizard|prs|files|docs|diff|draw)$/;
+const PAGE = /^(overview|review|wizard|prs|files|docs|diff|draw)$/;
 const WAY = /^(back|forward)$/;
 const number = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;
@@ -50,7 +50,6 @@ const SHAPES: Record<string, Record<string, Check>> = {
     kind: text(/^(change|node|file|step)$/),
     "id?": text(ID),
     "n?": number,
-    "lane?": text(/^(quick|look|sample|deep)$/),
     "code?": number,
     "files?": number,
   },

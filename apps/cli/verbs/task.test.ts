@@ -1,28 +1,13 @@
 import * as fx from "@treefy/core/test/fixture";
-import { card } from "@treefy/local/shared/notes";
-import { joined } from "@treefy/local/shared/tasks";
+import { saveNote } from "@treefy/local/shared/notes";
+import { joined, lineOf } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
-import { run, workspace } from "../shared/workspace";
+import { note, run, workspace } from "../shared/workspace";
 
-const CARD = `# Send only full batches
-
-## What it does
-
-An empty batch is no longer sent.
-
-## Does it work
-
-- proven: The job reads: \`test -f src/job.ts\`
-
-## Needs you
-
-Nothing.
-
-## Merge order
-
-Any order.
-`;
+/** What a task with no line says of it. */
+const NONE =
+  'It says nothing yet: treefy task --says "<one sentence: what it does>"\n';
 
 describe("treefy task: the branches that are one task (ADR-133)", () => {
   test("a branch name is a task wherever it is; another name joins it with --with, and leaves with --alone", () => {
@@ -32,16 +17,16 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     const top = ws.slice(ws.lastIndexOf("/") + 1);
     expect(run(["task"], wt)).toEqual([
       0,
-      `wt/send is a task of one branch:\n- wt/send: ${top}, lib\n`,
+      `wt/send is a task of one branch:\n- wt/send: ${top}, lib\n${NONE}`,
     ]);
     expect(run(["task", "wt/send-docs", "--with", "wt/send"], ws)).toEqual([
       0,
-      `wt/send is a task of 2 branches:\n- wt/send: ${top}, lib\n- wt/send-docs: ${top}\n`,
+      `wt/send is a task of 2 branches:\n- wt/send: ${top}, lib\n- wt/send-docs: ${top}\n${NONE}`,
     ]);
     expect(joined(store)).toEqual({ "wt/send-docs": "wt/send" });
     expect(run(["task", "wt/send-docs", "--alone"], ws)).toEqual([
       0,
-      `wt/send-docs is a task of one branch:\n- wt/send-docs: ${top}\n`,
+      `wt/send-docs is a task of one branch:\n- wt/send-docs: ${top}\n${NONE}`,
     ]);
     expect(joined(store)).toEqual({});
   });
@@ -64,16 +49,72 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     expect(joined(store)).toEqual({});
   });
 
-  test("a joined branch has its task's card, whose runs count from either branch", () => {
+  test("its line in the merge order: a sentence, what merges before it and which repo's PR goes first, each changed alone", () => {
+    const { ws, wt, store } = workspace();
+    fx.branch(ws, "wt/base", { "b.md": "b\n" });
+    const says = "An empty batch is no longer sent.";
+    // The order alone says nothing of the work
+    expect(run(["task", "--after", "wt/base"], wt)[1]).toContain(
+      "wt/send has no sentence yet"
+    );
+    expect(run(["task", "--says", says], wt)[1]).toMatch(
+      /\nIt says: An empty batch is no longer sent\.\n$/
+    );
+    expect(
+      run(["task", "--after", "wt/base", "--repos", "lib"], wt)[1]
+    ).toContain(`It says: ${says}\nAfter: wt/base\nIts PRs in: lib\n`);
+    run(["task", "--says", "Empty batches wait."], wt);
+    expect(lineOf(store, "wt/send")).toMatchObject({
+      says: "Empty batches wait.",
+      after: ["wt/base"],
+      repos: ["lib"],
+    });
+    run(["task", "--after", "none"], wt);
+    expect(lineOf(store, "wt/send")?.after).toEqual([]);
+  });
+
+  test("a line that names a branch or a repo that isn't here, or its own branch, is refused and changes nothing", () => {
+    const { ws, wt, store } = workspace();
+    run(["task", "--says", "One thing."], wt);
+    const before = lineOf(store, "wt/send");
+    for (const [args, why] of [
+      [["--after", "nope"], "no branch nope in the repos here"],
+      [["--after", "wt/send"], "wt/send can't come after itself"],
+      [
+        ["--repos", "nope"],
+        `no repo nope here: the repos are ${ws.slice(ws.lastIndexOf("/") + 1)}, lib`,
+      ],
+      [["--says", ""], "--says is empty"],
+    ] as const) {
+      const [code, said] = run(["task", ...args], wt);
+      expect([code, said.includes(why)]).toEqual([1, true]);
+    }
+    expect(lineOf(store, "wt/send")).toEqual(before);
+  });
+
+  test("a joined branch has its task's line, and its agent's session the notes on both", () => {
     const { ws, wt, store } = workspace();
     fx.branch(ws, "wt/send-docs", { "b.md": "b\n" });
-    expect(run(["task", "wt/send-docs", "--with", "wt/send"], ws)[0]).toBe(0);
-    expect(run(["card", "wt/send-docs", "--write", "-"], ws, CARD)[0]).toBe(0);
-    expect(card(store, "branch:wt/send")?.title).toBe("Send only full batches");
-    expect(run(["proof", "--", "test", "-f", "src/job.ts"], wt)[0]).toBe(0);
-    // The run was in lib, which the other branch isn't in
-    expect(run(["ready", "wt/send-docs"], ws)[1]).not.toMatch(
-      /proven line|No task card/
-    );
+    run(["task", "wt/send-docs", "--with", "wt/send"], ws);
+    const as = (session: string, args: string[]) => {
+      const before = process.env.CLAUDE_CODE_SESSION_ID;
+      process.env.CLAUDE_CODE_SESSION_ID = session;
+      try {
+        return run(args, wt)[1];
+      } finally {
+        if (before === undefined) {
+          delete process.env.CLAUDE_CODE_SESSION_ID;
+        } else {
+          process.env.CLAUDE_CODE_SESSION_ID = before;
+        }
+      }
+    };
+    as("me", ["task", "--says", "One thing."]);
+    expect(lineOf(store, "wt/send-docs")?.says).toBe("One thing.");
+    saveNote(store, note("n-docs", "s1", 1, { entry: "branch:wt/send-docs" }));
+    saveNote(store, note("n-other", "s1", 2, { entry: "branch:main" }));
+    expect(as("me", ["notes", "--mine"])).toMatch(/^- n-docs on [^]*$/);
+    expect(as("me", ["notes", "--mine"])).not.toContain("n-other");
+    expect(as("someone else", ["notes", "--mine"])).toContain("No open note");
   });
 });

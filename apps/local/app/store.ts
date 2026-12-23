@@ -22,10 +22,8 @@ import type {
 } from "./types";
 
 export type View =
-  | "queue"
   | "overview"
   | "review"
-  | "plus"
   | "wizard"
   | "docs"
   | "prs"
@@ -36,10 +34,8 @@ export type View =
 export type Tab = Exclude<View, "draw">;
 export type Mode = "split" | "map" | "flags" | "pr";
 const VIEWS: View[] = [
-  "queue",
   "overview",
   "review",
-  "plus",
   "wizard",
   "prs",
   "files",
@@ -423,12 +419,6 @@ export async function redo() {
 export const go = (r: Route) => (route.value = r);
 /** The page the app opens on, and treefy's mark goes to. */
 export const home = (): Route => ({ view: "overview" });
-/** Whether a view has a tab here: the queue and Review+ only where the source reads the work as tasks. */
-export const offered = (view: View) =>
-  (view !== "queue" && view !== "plus") || !!src.value.tasks;
-/** Whether a view walks a change's steps: the Wizard, and Review+, which is built on it. */
-export const walks = (view: View) => view === "wizard" || view === "plus";
-
 /** The texts drawn in this page, by id: the server's as read, and a snapshot page's own, which has no server to keep them. */
 const drawings = new Map<string, string>();
 /** Draws a text's trees on a page of their own: kept by the server for its run, else by the page; a step of its own. */
@@ -471,7 +461,7 @@ export const replace = (r: Route) => {
  * changed replaces them. `changes` counts them, for whatever else on screen wants to follow.
  */
 export const changes = signal(0);
-/** The entries a view draws besides the one open, as a task's branches or a PR's: once for each place that shows it. */
+/** The entries a view draws besides the one open, as a PR's: once for each place that shows it. */
 const drawn: string[] = [];
 /** Reads a review a view shows besides the one open, and keeps it read while it's shown: until what this gives is called. */
 export function showReview(entry: string) {
@@ -925,7 +915,7 @@ export async function askAgent(
   text: string,
   at: Anchor = {},
   kind?: NoteKind,
-  /** The change it's on; "" for one about several. */
+  /** The change it's on. */
   entry = route.value.entry
 ) {
   const session = (sessionId.value ??= newSessionId());

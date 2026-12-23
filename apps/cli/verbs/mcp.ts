@@ -7,7 +7,6 @@ import { home, resolveNote } from "@treefy/local/shared/notes";
 
 import pkg from "../package.json";
 import { topOf } from "../shared/repo";
-import { cardOf } from "./card";
 import { docOf, sectionOf } from "./doc";
 import { docs } from "./docs";
 import { doubtOf, dropOf } from "./doubt";
@@ -18,6 +17,7 @@ import { messageOf } from "./message";
 import { nextOf, nextText } from "./next";
 import { notesText } from "./notes";
 import { reviewText } from "./review";
+import { taskText } from "./task";
 import { tourOf } from "./tour";
 
 /** treefy mcp: an MCP server over stdio, one JSON-RPC message a line, answered in order. */
@@ -108,8 +108,12 @@ export async function tool(
   if (name === "message") {
     return messageOf(dir, a.target, a.markdown);
   }
-  if (name === "card") {
-    return cardOf(dir, a.target, a.markdown);
+  if (name === "task") {
+    return taskText(dir, a.target, {
+      says: a.says,
+      after: a.after,
+      repos: a.repos,
+    });
   }
   if (name === "doubt") {
     return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);

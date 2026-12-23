@@ -269,21 +269,6 @@ export const External = (p: P) =>
     <path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4" />,
     p
   );
-/** Three dots: what else there is. */
-export const More = (p: P) =>
-  svg(<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" />, p);
-/** Tasks waiting in a tray: the queue. */
-export const Inbox = (p: P) =>
-  svg(
-    <path d="M4 13.5 6.4 5.6A2 2 0 0 1 8.3 4h7.4a2 2 0 0 1 1.9 1.6L20 13.5V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 13.5h4.5a3.5 3.5 0 0 0 7 0H20" />,
-    p
-  );
-/** Review's columns with a plus: Review+. */
-export const ReviewPlus = (p: P) =>
-  svg(
-    <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5M11 4v16M17.5 3.5v6M14.5 6.5h6" />,
-    p
-  );
 export const Columns = (p: P) =>
   svg(
     <>

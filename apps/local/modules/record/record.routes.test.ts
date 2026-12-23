@@ -8,7 +8,7 @@ import type { Recorded } from "../../app/types";
 import { start } from "../../shared/fixture";
 import { CAP } from "./record";
 
-const AT = { at: "2026-12-22T10:00:00.000Z", s: "ab12cd34", page: "queue" };
+const AT = { at: "2026-12-22T10:00:00.000Z", s: "ab12cd34", page: "overview" };
 const press = (what: string, more: object = {}) => ({
   ...AT,
   t: "press",
@@ -44,7 +44,7 @@ async function recorder() {
 test("off at first: it says so and where it would write, refuses events, and leaves no file", async () => {
   const { say, state, file } = await recorder();
   expect(await state()).toEqual({ on: false, path: file, bytes: 0 });
-  expect((await say("POST", [press("qu-row")])).status).toBe(409);
+  expect((await say("POST", [press("ix-row")])).status).toBe(409);
   expect(existsSync(file)).toBe(false);
 });
 
@@ -62,17 +62,17 @@ test("on, each event is a line of JSON in a file only you can read; off again, r
     picked: true,
     rank: 1,
   };
-  expect((await say("POST", [press("qu-row"), search])).status).toBe(204);
+  expect((await say("POST", [press("ix-row"), search])).status).toBe(204);
   expect((await say("POST", [press("tt-go", { by: "key" })])).status).toBe(204);
   expect(lines()).toEqual([
-    press("qu-row"),
+    press("ix-row"),
     search,
     press("tt-go", { by: "key" }),
   ]);
   expect(statSync(file).mode & 0o777).toBe(0o600);
   expect((await state()).bytes).toBe(statSync(file).size);
   await say("PUT", { on: false });
-  expect((await say("POST", [press("qu-row")])).status).toBe(409);
+  expect((await say("POST", [press("ix-row")])).status).toBe(409);
   expect(lines()).toHaveLength(3);
   expect((await say("DELETE")).status).toBe(204);
   expect(existsSync(file)).toBe(false);
@@ -86,16 +86,16 @@ test("only the shapes it knows, whatever a page sends: no key it doesn't know, n
     press("src/pay.ts"),
     press("wt/refund-once"),
     press("Pay a refund once"),
-    press("qu-row", { title: "x" }),
-    press("qu-row", { page: "elsewhere" }),
-    press("qu-row", { s: "a session" }),
+    press("ix-row", { title: "x" }),
+    press("ix-row", { page: "elsewhere" }),
+    press("ix-row", { s: "a session" }),
     { ...AT, t: "typed", what: "x" },
     { ...AT, t: "open", kind: "file", id: "docs/pay.md" },
     { ...AT, t: "error", name: "TypeError", place: "it broke at pay()" },
     { ...AT, t: "search", where: "prs", chars: "refund", found: 1 },
-    "qu-row",
+    "ix-row",
   ]) {
-    expect([bad, (await say("POST", [press("qu-row"), bad])).status]).toEqual([
+    expect([bad, (await say("POST", [press("ix-row"), bad])).status]).toEqual([
       bad,
       400,
     ]);

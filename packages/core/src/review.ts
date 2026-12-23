@@ -138,7 +138,6 @@ export async function review(
       path: p.prefix.slice(0, -1),
       base: p.base,
       head: p.head,
-      ...(p.onto && { onto: p.onto }),
     });
     out.docs.push(...r.docs);
     out.files.push(...r.files);

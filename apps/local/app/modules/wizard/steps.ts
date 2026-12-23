@@ -33,9 +33,6 @@ export interface Step {
   parts?: { node: string; items: Item[] }[];
   /** The closing step's groups, each folded to a line (walk.ts). */
   folds?: Fold[];
-  /** Review+'s own (modules/plus/steps.ts): the head it's listed under, and a stop that is no step of the change, the task's card or the verdict. */
-  part?: string;
-  stop?: "card" | "verdict";
 }
 
 /** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */

@@ -15,9 +15,6 @@ export const KEYS = {
   files: ["5"],
   docs: ["6"],
   diff: ["7"],
-  // The two of round 18: Review+ beside Review until they become one, so every view keeps its number
-  queue: ["Shift+1"],
-  plus: ["Shift+2"],
   // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
@@ -95,8 +92,6 @@ export const KEYS = {
   split: ["V"],
   space: ["Shift+V"],
   commits: ["C"],
-  // The queue's: the agent of each task that isn't ready asked for what's left
-  askAll: ["C"],
   approve: ["R"],
   changes: ["Shift+R"],
   stackUp: ["PageUp"],
@@ -339,7 +334,6 @@ export const HELP: [
         "Overview, Review, Wizard, PRs, Files, Docs, Diff",
         ["overview", "review", "wizard", "prs", "files", "docs", "diff"],
       ],
-      ["The queue: what waits for you; Review+", ["queue", "plus"]],
       ["The box: anything a few keys away", ["box"]],
       [
         "Twice: the box at prs:, to switch to a PR; three times, at projects:",
@@ -388,26 +382,6 @@ export const HELP: [
       [
         "In the review session: start a new one; copy its open notes",
         ["newSession", "copyNotes"],
-      ],
-    ],
-  ],
-  [
-    "Queue",
-    [
-      ["Up or down the tasks", ["up", "down"]],
-      ["Open the task picked in Review+", ["in", "open"]],
-      [
-        "Answer its next question; ask its agent for what's left, when it isn't ready",
-        ["act"],
-      ],
-      [
-        "Ask the agent of each task that isn't ready for what's left of it, once",
-        ["askAll"],
-      ],
-      ["Approve it, or take it back", ["approve"]],
-      [
-        "Send it back: a must-fix to write in the session; or take that back",
-        ["changes"],
       ],
     ],
   ],
@@ -479,21 +453,6 @@ export const HELP: [
     [
       ["The flag before, or the next with no answer", ["up", "down"]],
       ["Show where the flag at hand is", ["showFlag"]],
-    ],
-  ],
-  [
-    "Review+",
-    [
-      [
-        "Its steps as the Wizard's are walked, the task's card first",
-        ["up", "down", "out", "in"],
-      ],
-      ["Answer the card's next question", ["act"]],
-      ["Approve the task, or take it back", ["approve"]],
-      [
-        "Send it back: a must-fix to write in the session; or take that back",
-        ["changes"],
-      ],
     ],
   ],
   [
