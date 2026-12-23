@@ -605,10 +605,19 @@ describe("the keys move the same way on every page, in every dialog and menu, an
     );
   });
 
-  test("the atlases' side, where W and S walk: Shift and the side arrows move its line, as they move Review's tree's (round 11)", () => {
-    expect(at("PRs and Docs")).toEqual(
-      expect.arrayContaining(["narrower", "wider"])
-    );
+  test("Shift and the side arrows move the main line of every page that has one, as they move Review's tree's (rounds 11 and 19)", () => {
+    for (const place of [
+      "Review",
+      "Wizard",
+      "Files",
+      "Overview",
+      "PRs and Docs",
+      "Diff",
+    ]) {
+      expect(at(place), place).toEqual(
+        expect.arrayContaining(["narrower", "wider"])
+      );
+    }
   });
 
   test("Overview: D goes into the row picked, as Enter does", () => {
@@ -644,18 +653,18 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
   const at = (place: string) =>
     HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
 
-  test("Alt and W or S open the lines above or below the change picked, Shift and W or S scroll the side the keys are on", () => {
+  test("Alt and W or S open the lines above or below the change picked; Shift and W or S are the arrows ↑ and ↓ (round 19)", () => {
     expect(KEYS.moreUp).toEqual(["Alt+W"]);
     expect(KEYS.moreDown).toEqual(["Alt+S"]);
-    expect(KEYS.sideUp).toEqual(["Shift+W"]);
-    expect(KEYS.sideDown).toEqual(["Shift+S"]);
+    expect(KEYS.scrollUp).toEqual(["ArrowUp", "Shift+W"]);
+    expect(KEYS.scrollDown).toEqual(["ArrowDown", "Shift+S"]);
     expect(hit(press("∑", "KeyW", { altKey: true }), "moreUp")).toBe(true);
-    expect(hit(press("W", "KeyW", { shiftKey: true }), "sideUp")).toBe(true);
+    expect(hit(press("W", "KeyW", { shiftKey: true }), "scrollUp")).toBe(true);
+    expect(hit(press("S", "KeyS", { shiftKey: true }), "scrollDown")).toBe(
+      true
+    );
     expect(hit(press("W", "KeyW", { shiftKey: true }), "moreUp")).toBe(false);
     expect(hit(press("S", "KeyS", { shiftKey: true }), "down")).toBe(false);
-    expect(at("Anywhere")).toEqual(
-      expect.arrayContaining(["sideUp", "sideDown"])
-    );
     for (const place of ["Review", "Wizard", "Diff"]) {
       expect(at(place)).toEqual(expect.arrayContaining(["moreUp", "moreDown"]));
     }
@@ -664,8 +673,6 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
   test("the arrows scroll the right side, whatever side the keys are on; the keys' dialog says which", () => {
     const row = HELP[0]![1].find(([, a]) => a.includes("scrollUp"))!;
     expect(row[0]).toMatch(/right side/);
-    const side = HELP[0]![1].find(([, a]) => a.includes("sideUp"))!;
-    expect(side[0]).toMatch(/side the keys are on/);
   });
 
   test("Alt and Q or E the flow before or after, as Q and E switch the tabs", () => {

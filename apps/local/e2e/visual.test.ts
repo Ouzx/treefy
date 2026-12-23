@@ -1006,7 +1006,7 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const WHY =
-    "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n";
+    "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n\n```diff\n Ringing\n-├── a bell\n+├── a sand timer\n └── the cup is ready\n```\n";
   const withPr = async (page: Page) => {
     await fakePrs(page, {
       "wt/steep-alarm": {
@@ -1053,10 +1053,15 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     await expect(msg).toContainText("#12");
     await expect(msg.locator("h2", { hasText: "Why" })).toBeVisible();
     await expect(msg.locator("strong")).toHaveText("a minute");
-    await expect(msg.locator(".treecard .ftree")).toBeVisible();
+    await expect(msg.locator(".treecard .ftree").first()).toBeVisible();
     expect(
       await page.locator(".diffpanes > .chgpane").evaluate((p) => p.scrollTop)
     ).toBe(0);
+    // A diff tree's lines are what the PR adds and removes, never their signs as text (round 19)
+    await expect(msg.locator(".treecard .gl.add")).toContainText(
+      "a sand timer"
+    );
+    await expect(msg.locator(".treecard .gl.del")).toContainText("a bell");
     await msg.locator("summary").click();
     await expect(msg.locator("h2")).toBeHidden();
     await open(page, views.diff);
@@ -3050,4 +3055,482 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.keyboard.press("1");
   await page.waitForTimeout(4500);
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
+});
+
+/** The review of a long file's one change, as if you had read an earlier version of it: its card offers what moved since. */
+async function readBefore(page: Page) {
+  const line = (n: number, by = `+ ${n}`) =>
+    `export const step${n} = (n: number) => n ${by};`;
+  await page.route(/\/api\/marks\?/, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({
+          json: {
+            [`commit:${process.env.TREEFY_E2E_LONG}`]: {
+              marks: ["c:src/steps.ts:old"],
+              marked: {
+                "c:src/steps.ts:old": {
+                  rev: "old",
+                  at: "2026-11-30T10:00:00Z",
+                  file: "src/steps.ts",
+                  lines: [
+                    ...[197, 198, 199].map((n) => ` ${line(n)}`),
+                    `-${line(200)}`,
+                    `+${line(200, "* 9")}`,
+                    ...[201, 202, 203].map((n) => ` ${line(n)}`),
+                  ],
+                },
+              },
+            },
+          },
+        })
+      : route.continue()
+  );
+}
+
+test.describe("the minimap's sizes (round 19)", () => {
+  for (const width of [1440, 390]) {
+    test(`${width}px: at each size, the toggle of what moved since your review and the code stay clear of the strip`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await readBefore(page);
+      for (const [size, wide] of Object.entries({
+        s: 8,
+        m: 14,
+        l: 22,
+        xl: 32,
+      })) {
+        await open(
+          page,
+          `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`,
+          "dark",
+          undefined,
+          undefined,
+          true,
+          { lines: "whole", minimapSize: size }
+        );
+        await page
+          .locator(".sincetoggle button", { hasText: "Whole" })
+          .click({ timeout: 5000 });
+        await page.locator(".minimap.on").waitFor();
+        await page.waitForTimeout(300);
+        const at = await page.evaluate(() => {
+          const of = (s: string) =>
+            document.querySelector(s)!.getBoundingClientRect();
+          return {
+            strip: of(".minimap .mm").width,
+            left: of(".minimap .mmview").left,
+            toggle: of(".sincetoggle").right,
+            code: of(".minimap ~ .cscroll").right,
+          };
+        });
+        expect(at.strip).toBe(wide);
+        expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
+        expect(at.code).toBeLessThanOrEqual(at.left);
+        expect(await overflow(page)).toEqual([]);
+      }
+    });
+  }
+
+  test("picked in Settings, every strip takes it at once, its drawing with it; a press on the widest lands where it points", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
+    const strip = page.locator(".minimap.on .mm");
+    await strip.waitFor();
+    await page.keyboard.press("KeyP");
+    await page
+      .locator(".srow", { hasText: "Minimap size" })
+      .getByRole("button", { name: "XL", exact: true })
+      .click();
+    await page.keyboard.press("Escape");
+    await expect
+      .poll(() =>
+        strip.evaluate((c: HTMLCanvasElement) => [c.width, c.clientWidth])
+      )
+      .toEqual([32, 32]);
+    const box = (await strip.boundingBox())!;
+    await page.mouse.click(box.x + 28, box.y + box.height * 0.9);
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const r = document.querySelector(".chgpane")!.getBoundingClientRect();
+          return Number(
+            document
+              .elementFromPoint(r.left + 300, r.top + r.height / 2)
+              ?.closest(".cl")
+              ?.querySelector(".ln")?.textContent
+          );
+        })
+      )
+      .toBeGreaterThan(340);
+  });
+});
+
+test.describe("your agent's words stay inside the window (round 19)", () => {
+  /** What's open, on screen, and whether it scrolls inside. */
+  const popped = (page: Page) =>
+    page.evaluate(() => {
+      const el = document.querySelector(".cpop:popover-open")!;
+      const r = el.getBoundingClientRect();
+      return {
+        in:
+          r.top >= 0 &&
+          r.left >= 0 &&
+          r.bottom <= innerHeight &&
+          r.right <= innerWidth,
+        more: el.scrollHeight > el.clientHeight + 1,
+      };
+    });
+  for (const [width, height, scale] of [
+    [1440, 900, 1],
+    [1440, 420, 1],
+    [1440, 700, 1.25],
+    [390, 620, 1],
+  ] as const) {
+    test(`${width} by ${height} at ${scale * 100}%: a long one opened at the pane's top, its middle and its foot, scrolled within`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await open(page, views.diff, "dark", undefined, undefined, true, {
+        lines: "whole",
+        scale,
+      });
+      const mark = page.locator(".lcall > .call").first();
+      await mark.waitFor();
+      await mark.evaluate((el) => {
+        el.nextElementSibling!.querySelector(".cpop-c > div")!.append(
+          "Steep it again, and mind the clock. ".repeat(60)
+        );
+      });
+      for (const part of [0.05, 0.5, 0.95]) {
+        await mark.evaluate((el, part) => {
+          const p = el.closest(".pane")!;
+          const r = p.getBoundingClientRect();
+          p.scrollTop +=
+            (el.getBoundingClientRect().top - (r.top + r.height * part)) /
+            (Number(getComputedStyle(document.documentElement).zoom) || 1);
+        }, part);
+        await page.waitForTimeout(150);
+        await mark.evaluate((el: HTMLElement) => el.click());
+        await page.waitForTimeout(250);
+        const at = await popped(page);
+        expect(at.in, `at ${part}`).toBe(true);
+        if (height < 500) {
+          expect(at.more, `at ${part}`).toBe(true);
+          const pane = page.locator(".chgpane");
+          const was = await pane.evaluate((p) => p.scrollTop);
+          await page.keyboard.press("Shift+KeyS");
+          await expect
+            .poll(() =>
+              page.evaluate(
+                () => document.querySelector(".cpop:popover-open")!.scrollTop
+              )
+            )
+            .toBeGreaterThan(20);
+          expect(await pane.evaluate((p) => p.scrollTop)).toBe(was);
+        }
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+      }
+    });
+  }
+});
+
+test.describe("the tree motions, everywhere (round 19)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  for (const [name, hash, line] of [
+    ["Diff", views.diff, ".diffpanes > .sideline"],
+    ["the Wizard", views.wizard, ".wizard > .sideline"],
+    ["Files", views.files, ".split2 > .sideline"],
+    ["Overview", views.overview, ".grid-2 > .sideline"],
+    ["the PRs", views.prs, ".atlas-wrap > .sideline"],
+    ["Docs", views.docs, ".atlas-wrap > .sideline"],
+  ] as const) {
+    test(`${name}: Shift and ← moves its line left, Shift and → right, that one alone; kept as the page opens again`, async ({
+      page,
+    }) => {
+      await open(page, hash);
+      await page.locator(line).waitFor({ state: "attached" });
+      const all = () =>
+        page.evaluate(() =>
+          [...document.querySelectorAll(".sideline")].map(
+            (x) => x.getBoundingClientRect().left
+          )
+        );
+      const x = () =>
+        page.locator(line).evaluate((el) => el.getBoundingClientRect().left);
+      const [at, others] = [await x(), await all()];
+      await page.keyboard.press("Shift+ArrowLeft");
+      await expect.poll(x).toBeLessThan(at - 20);
+      expect(
+        (await all()).filter((v, i) => Math.abs(v - others[i]!) > 1)
+      ).toHaveLength(1);
+      await page.keyboard.press("Shift+ArrowRight");
+      await expect.poll(async () => Math.abs((await x()) - at)).toBeLessThan(2);
+      await page.keyboard.press("Shift+ArrowLeft");
+      const left = await x();
+      await page.reload();
+      await page.locator(line).waitFor({ state: "attached" });
+      await expect
+        .poll(async () => Math.abs((await x()) - left))
+        .toBeLessThan(2);
+    });
+  }
+
+  test("Files' outline, once pressed: W and S walk it, Shift and ← moves its own line; A goes back to the files, whose line it is again", async ({
+    page,
+  }) => {
+    await open(page, views.files.replace("brew.ts", "timer.ts"));
+    const wide = (s: string) =>
+      page.locator(s).evaluate((el) => el.getBoundingClientRect().width);
+    const [side, tree] = [await wide(".vside"), await wide(".split2 > .side")];
+    await page.locator(".vside .ol-b").first().click();
+    await page.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(() => wide(".vside")).toBeGreaterThan(side + 20);
+    expect(await wide(".split2 > .side")).toBe(tree);
+    await page.keyboard.press("KeyS");
+    await expect(page.locator(".vside .ol-b").nth(1)).toBeFocused();
+    await page.keyboard.press("KeyA");
+    await expect(page.locator(".split2 .xtree [data-path]:focus")).toHaveCount(
+      1
+    );
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect.poll(() => wide(".split2 > .side")).toBeGreaterThan(tree + 20);
+  });
+
+  test("Review's map: W and S down its rows, A and D along one, Enter goes to the changes; its PR view's files the same", async ({
+    page,
+  }) => {
+    const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
+    await open(page, `${steep}&mode=map`);
+    await page.locator(".mtable2").waitFor();
+    await page.keyboard.press("KeyS");
+    await page.keyboard.press("KeyS");
+    await expect(page.locator(".mtable2 .mpill:focus")).toHaveCount(1);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".panes4 .chg.sel")).toBeVisible();
+    await open(page, `${steep}&mode=pr`);
+    await page.locator(".prb-files").waitFor();
+    await page.keyboard.press("KeyS");
+    await page.keyboard.press("KeyS");
+    await expect(page.locator(".prb-files button").nth(1)).toBeFocused();
+    await page.keyboard.press("KeyD");
+    await expect(page.locator(".diffpanes")).toBeVisible();
+  });
+
+  test("Shift and W or S scroll what ↑ and ↓ do, wherever the keys are: Review's changes from its tree, Diff, a dialog", async ({
+    page,
+  }) => {
+    const step = async (key: string, pane: string) => {
+      const y = () => page.locator(pane).evaluate((p) => p.scrollTop);
+      const was = await y();
+      await page.keyboard.press(key);
+      await page.waitForTimeout(500);
+      return (await y()) - was;
+    };
+    await open(page, views.review);
+    // The keys on the tree
+    await page.keyboard.press("KeyA");
+    for (const pane of [".chgpane", ".diffpanes > .chgpane"]) {
+      expect(await step("Shift+KeyS", pane)).toBe(64);
+      expect(await step("ArrowDown", pane)).toBe(64);
+      expect(await step("Shift+KeyW", pane)).toBe(-64);
+      expect(await step("ArrowUp", pane)).toBe(-64);
+      await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
+    }
+    await page.keyboard.press("KeyP");
+    await page.locator(".modal.settings").waitFor();
+    const down = await step("Shift+KeyS", ".modal.settings .sbody2");
+    expect(down).toBeGreaterThan(0);
+    expect(await step("ArrowDown", ".modal.settings .sbody2")).toBe(down);
+  });
+});
+
+test.describe("matches lit in the frame you pick them (round 19)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const lit = (page: Page) =>
+    page.evaluate(() => CSS.highlights.get("sel-all")?.size ?? 0);
+  /** Where a word of code stands on screen. */
+  const wordOn = (page: Page, word: string) =>
+    page.evaluate((word) => {
+      for (const src of document.querySelectorAll(".cl .src")) {
+        const walk = document.createTreeWalker(src, NodeFilter.SHOW_TEXT);
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          const i = t.textContent!.indexOf(word);
+          if (i !== -1) {
+            const r = new Range();
+            r.setStart(t, i);
+            r.setEnd(t, i + word.length);
+            const b = r.getBoundingClientRect();
+            if (b.top > 250 && b.bottom < innerHeight - 50) {
+              return { x: b.left, y: b.top + b.height / 2, w: b.width };
+            }
+          }
+        }
+      }
+      throw new Error(`no ${word} on screen`);
+    }, word);
+
+  test("a press on a word lights its other places, whole words alone; one past a line's end, or elsewhere, lights none", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    const at = await wordOn(page, "notify");
+    await page.mouse.click(at.x + at.w / 2, at.y);
+    await expect.poll(() => lit(page)).toBeGreaterThan(1);
+    const words = await page.evaluate(() =>
+      [...CSS.highlights.get("sel-all")!].map(String)
+    );
+    expect(new Set(words)).toEqual(new Set(["notify"]));
+    await page.mouse.click(at.x + 700, at.y);
+    await expect.poll(() => lit(page)).toBe(0);
+    await page.mouse.click(at.x + at.w / 2, at.y);
+    await expect.poll(() => lit(page)).toBeGreaterThan(1);
+    await page.locator(".dbar .dfacts").click();
+    await expect.poll(() => lit(page)).toBe(0);
+  });
+
+  test("a 7,000-line card: lit as you drag, never a frame behind; every line a scroll brings is lit as it shows, the picked one far gone", async ({
+    page,
+  }) => {
+    await open(page, LONG_CARD, "dark", undefined, undefined, false);
+    await page.waitForTimeout(1000);
+    const at = await wordOn(page, "schema");
+    // After each frame: what's selected, and what's lit
+    await page.evaluate(() => {
+      const w = window as unknown as { seen: [string, string, number][] };
+      w.seen = [];
+      const frame = () => {
+        setTimeout(() => {
+          const h = CSS.highlights.get("sel-all");
+          w.seen.push([
+            String(getSelection()),
+            String([...(h ?? [])][0] ?? ""),
+            h?.size ?? 0,
+          ]);
+        }, 0);
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+    await page.mouse.move(at.x + 1, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + at.w - 1, at.y, { steps: 24 });
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+    const seen = await page.evaluate(
+      () => (window as unknown as { seen: [string, string, number][] }).seen
+    );
+    const late = seen.filter(
+      ([sel, h]) => (sel.length > 1 ? sel : "") !== h.toString()
+    );
+    expect(seen.filter(([sel]) => sel.length > 1).length).toBeGreaterThan(3);
+    expect(late.length).toBeLessThanOrEqual(1);
+    // Down the card, a screen at a time: each line in sight that holds it is lit, in the frame it shows
+    const dark = await page.evaluate(
+      () =>
+        new Promise<number>((done) => {
+          const pane = document.querySelector<HTMLElement>(".chgpane")!;
+          let missed = 0;
+          let n = 0;
+          const step = () => {
+            pane.scrollTop += 700;
+            requestAnimationFrame(() =>
+              setTimeout(() => {
+                const on = new Set(
+                  [...CSS.highlights.get("sel-all")!].map((r) =>
+                    (r as Range).startContainer.parentElement!.closest(".src")
+                  )
+                );
+                for (const src of document.querySelectorAll(".cl .src")) {
+                  const r = src.getBoundingClientRect();
+                  missed +=
+                    r.bottom > 0 &&
+                    r.top < innerHeight &&
+                    src.textContent!.includes("schema") &&
+                    !on.has(src)
+                      ? 1
+                      : 0;
+                }
+                if (++n < 40) {
+                  step();
+                } else {
+                  done(missed);
+                }
+              }, 0)
+            );
+          };
+          step();
+        })
+    );
+    expect(dark).toBe(0);
+  });
+});
+
+test.describe("Check all turns into Uncheck all, to start again (round 19)", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const steep =
+    "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0";
+  for (const [name, hash, bar] of [
+    ["Diff", views.diff, ".dbar"],
+    ["Review", steep, ".chgpane > .phead"],
+    ["the Wizard", views.wizard, ".wprog"],
+  ] as const) {
+    test(`${name}: with the noise hidden too, all of it unmarked as one step undo takes back`, async ({
+      page,
+    }) => {
+      await open(page, hash);
+      if (name === "Review") {
+        await page
+          .locator(bar)
+          .getByRole("button", { name: "All", exact: true })
+          .click();
+      }
+      const all = page.locator(bar).locator(".ckall");
+      const marks = () =>
+        page.evaluate(
+          () =>
+            document.querySelectorAll(".chg.done, .wi.done, .chg .ck.done")
+              .length
+        );
+      await expect(all).toHaveAttribute("aria-label", "Check all");
+      // The must-read left for its own check: checked one by one till all is
+      await all.click();
+      for (const c of await page.locator(".chg.todo > .ch .ck").all()) {
+        await c.click();
+      }
+      if (name === "the Wizard") {
+        for (const c of await page
+          .locator(".wli:has(.wi:not(.done)) .wck")
+          .all()) {
+          await c.click();
+        }
+      }
+      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      if (name !== "the Wizard") {
+        // Reviewed hidden: nothing listed, and still all of it
+        await page.keyboard.press("Shift+KeyF");
+        await page
+          .locator(".menu .mi", { hasText: /reviewed/i })
+          .first()
+          .click();
+        await page.keyboard.press("Escape");
+        await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      }
+      const done = await marks();
+      await all.click();
+      await expect(all).toHaveAttribute("aria-label", "Check all");
+      expect(await page.locator(".chg.done, .wi.done").count()).toBe(0);
+      await page.keyboard.press("Control+KeyZ");
+      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      await expect.poll(marks).toBe(done);
+      // As it was, for the tests after it
+      await all.click();
+    });
+  }
 });

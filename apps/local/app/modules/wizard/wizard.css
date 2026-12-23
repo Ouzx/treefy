@@ -2,7 +2,7 @@
 .wizard {
   height: calc(calc(100 * var(--vh)) - var(--top));
   display: grid;
-  grid-template-columns: 336px minmax(0, 1fr);
+  grid-template-columns: min(var(--side-l, 336px), 50%) minmax(0, 1fr);
 }
 .wside {
   border-right: 1px solid var(--border);

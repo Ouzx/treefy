@@ -3,10 +3,13 @@
     --root-w: 220px;
   }
   .wizard {
-    grid-template-columns: 280px minmax(0, 1fr);
+    grid-template-columns: min(var(--side-l, 280px), 50%) minmax(0, 1fr);
   }
   .grid-2 {
     grid-template-columns: 1fr;
+  }
+  .grid-2 > .sideline {
+    display: none;
   }
   .atlas-wrap {
     grid-template-columns: 1fr;

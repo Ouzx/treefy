@@ -29,7 +29,6 @@ import {
 } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
-import { roomy, scrollerOf } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
@@ -88,15 +87,10 @@ export function Viewer({
   }>(() => kept.get("treefy:files-panel", { open: true, tab: "outline" }));
   useEffect(() => kept.set("treefy:files-panel", panel), [panel]);
   const body$ = useRef<HTMLDivElement>(null);
-  // Shift and W or S scroll the side the keys are on: the files' tree when W and S walk it, else the file you read; the arrows the
-  // file you read, always
+  // The arrows scroll the file you read, whether or not W and S walk the files' tree
   useEffect(() => {
-    viewHere.pane = () =>
-      roomy(scrollerOf(document.activeElement?.closest(".xtree"))) ??
-      body$.current;
-    viewHere.right = () => body$.current;
-    return () =>
-      void ((viewHere.pane = undefined), (viewHere.right = undefined));
+    viewHere.read = () => body$.current;
+    return () => void (viewHere.read = undefined);
   }, []);
   // The lines picked in the view, by a selection over them: what its history tells of. A selection that ends at a line's very start leaves that line out
   const [picked, setPicked] = useState<[number, number]>();
@@ -751,7 +745,7 @@ export function Viewer({
             />
           )}
         </div>
-        {panel.open && shown && <SideLine name="outline" />}
+        {panel.open && shown && <SideLine name="outline" keys="inside" />}
         {panel.open && shown && (
           <aside
             class="vside"

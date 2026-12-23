@@ -35,6 +35,7 @@ import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
 import { graph, headOf, prsHere, refsOf } from "../../shared/prs";
+import { SideLine } from "../../shared/SideLine";
 import { pressKey } from "../../shared/Tip";
 import { paced, plural } from "../../shared/util";
 import {
@@ -524,6 +525,7 @@ export function Overview() {
               </div>
             )}
           </div>
+          <SideLine name="overview" keys />
           <div class="stack">
             <div class="card">
               <div class="card-pad" style={{ paddingBottom: "6px" }}>

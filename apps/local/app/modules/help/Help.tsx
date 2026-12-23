@@ -100,7 +100,7 @@ function KeysTab() {
         {!q.trim() && (
           <p class="kmotions">
             <strong>Tree motions</strong>{" "}
-            <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks, [[scrollUp]] [[scrollDown]] scroll the right side, what you read, [[sideUp]] [[sideDown]] the side they're on. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
+            <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks, [[scrollUp]] [[scrollDown]] scroll the right side, what you read. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
           </p>
         )}
         {!found.length && !boxRows.length && (

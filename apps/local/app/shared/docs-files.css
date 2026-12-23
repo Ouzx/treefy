@@ -2,7 +2,16 @@
 .split2 {
   height: calc(calc(100 * var(--vh)) - var(--top));
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-columns: min(var(--side-l, 300px), 50%) minmax(0, 1fr);
+}
+/* The panel at its left and its line over its edge, in one grid area (shared/SideLine.tsx): Files' files, the Wizard's steps */
+@media (min-width: 901px) {
+  :is(.split2, .wizard) > :is(aside, .sideline) {
+    grid-area: 1 / 1;
+  }
+  :is(.split2, .wizard) > :not(aside, .sideline) {
+    grid-area: 1 / 2;
+  }
 }
 .side {
   border-right: 1px solid var(--border);

@@ -184,6 +184,21 @@
 .btn.small.square {
   width: 28px;
 }
+/* Check all turned into Uncheck all: a strike drawn over its checks, which fade behind it (review/Review.tsx#AllButton) */
+.ckall path {
+  transition:
+    stroke-dashoffset var(--duration-medium) var(--ease-smooth-out),
+    stroke-opacity var(--duration-medium) var(--ease-smooth-out);
+}
+.ckall .strike {
+  stroke-dasharray: 25 60;
+}
+.ckall:not(.done) .strike {
+  stroke-dashoffset: 27;
+}
+.ckall.done path:not(.strike) {
+  stroke-opacity: 0.4;
+}
 .btn[disabled] {
   opacity: 0.45;
   cursor: default;

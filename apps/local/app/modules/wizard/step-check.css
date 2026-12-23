@@ -24,7 +24,7 @@
   box-shadow: 0 0 0 3px var(--accent-soft-2);
   transition: box-shadow var(--duration-quick) var(--ease-smooth-out);
 }
-/* The tour's progress: Uncheck all at its end, once a step is done */
-.wreset {
+/* The tour's progress: Check all or Uncheck all at its end */
+.wprog > .ckall {
   margin-left: auto;
 }

@@ -371,8 +371,8 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     if (!reading) {
       return;
     }
-    here.pane = () => document.querySelector(".docpanel");
-    return () => void (here.pane = undefined);
+    here.read = () => document.querySelector(".docpanel");
+    return () => void (here.read = undefined);
   }, [reading]);
   // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (shared/Modal.tsx#useLayer). W and S walk the
   // side's list, the map gliding to each; D or Enter goes in, the doc read or the PR reviewed, and A comes out, the doc closed or the

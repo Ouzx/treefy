@@ -143,7 +143,7 @@ describe("the keys' tour: how treefy moves", () => {
     }
   });
 
-  test("opens with the tree motions by that name, and teaches the newer keys: a whole node at once, the next node, the side the keys are on, more of a file, the box by kind", () => {
+  test("opens with the tree motions by that name, and teaches the newer keys: a whole node at once, the next node, more of a file, the box by kind", () => {
     expect(KEY_STEPS[0]!.title).toBe("Tree motions");
     expect(KEY_STEPS[0]!.text).toMatch(/description/);
     expect(KEY_STEPS[0]!.text).toMatch(/line along/);
@@ -161,8 +161,6 @@ describe("the keys' tour: how treefy moves", () => {
       "switchPr",
       "prevFlow",
       "nextFlow",
-      "sideUp",
-      "sideDown",
     ]) {
       expect(keys, k).toContain(k);
     }

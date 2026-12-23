@@ -40,7 +40,8 @@ import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
 import { entryIn, excusedIn } from "../../shared/prs";
-import { flash, reveal, revealCard, roomy } from "../../shared/scroll";
+import { flash, reveal, revealCard } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { tip } from "../../shared/Tip";
 import { ancestors } from "../../shared/tree";
 import { store as kept } from "../../shared/util";
@@ -75,6 +76,7 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { NamedCode, NodeCard } from "../review/NodeCard";
 import { askPrereview } from "../review/ReadFirst";
 import {
+  AllButton,
   check,
   docRows,
   doubtsOf,
@@ -250,17 +252,26 @@ function Walk({
       check(s.keys, on, u, titles, s.v ? "tree" : "code");
     }
   };
-  // Every step not done again at once: their changes unmarked as one step undo takes back, and the steps read, unread
-  const uncheckAll = () => {
-    const keys = [...new Set(steps.flatMap((s) => s.keys))].filter((x) =>
-      marks.value.has(x)
+  // Every step done, or, once all are, none, at once, as one step undo takes back: their changes, and the steps with nothing to mark
+  const checkSteps = (on: boolean) => {
+    const was = seen;
+    const now = new Set(
+      on
+        ? [...seen, ...steps.filter((s) => !s.keys.length).map(stepId)]
+        : undefined
     );
-    if (keys.length) {
-      check(keys, false, u, titles, "code", true);
-    }
-    setSeen(new Set());
-    kept.set(seenKey, []);
-    toast("Every step of the tour is not done again");
+    check(
+      [...new Set(steps.flatMap((s) => s.keys))],
+      on,
+      u,
+      titles,
+      "code",
+      false,
+      (did) => {
+        setSeen(did ? now : was);
+        kept.set(seenKey, [...(did ? now : was)]);
+      }
+    );
   };
   const next = () => {
     if (step && !step.keys.length) {
@@ -282,18 +293,9 @@ function Walk({
   // F, anywhere, adds the step to the review session
   useEffect(() => {
     here.note = step && (() => writeNote(step.at));
-    // Shift and W or S scroll the side the keys are on: the steps, else the step's cards
-    here.pane = () =>
-      roomy(pick === undefined && document.querySelector(".wside")) ??
-      document.querySelector(".wmain");
-    // The arrows, the step's cards whichever side the keys are on
-    here.right = () => document.querySelector(".wmain");
-    return () =>
-      void (
-        (here.note = undefined),
-        (here.pane = undefined),
-        (here.right = undefined)
-      );
+    // The arrows scroll the step's cards, whichever side the keys are on
+    here.read = () => document.querySelector(".wmain");
+    return () => void ((here.note = undefined), (here.read = undefined));
   });
   useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
   // A rewritten change opens old beside new where the step's pane is wide enough
@@ -681,15 +683,12 @@ function Walk({
             <span class="num">
               {done}/{steps.length} steps done
             </span>
-            {done > 0 && (
-              <button
-                type="button"
-                class="btn small wreset"
-                onClick={uncheckAll}
-                title="Mark every step not done: their changes unmarked, a step Ctrl+Z takes back"
-              >
-                Uncheck all
-              </button>
+            {steps.length > 1 && (
+              <AllButton
+                done={done === steps.length}
+                what="every step"
+                onClick={() => checkSteps(done < steps.length)}
+              />
             )}
           </div>
         </div>
@@ -732,6 +731,7 @@ function Walk({
           })}
         </ol>
       </aside>
+      <SideLine name="steps" keys />
       <main class="wmain" ref={main}>
         {step ? (
           <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>

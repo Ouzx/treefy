@@ -1,7 +1,7 @@
 /**
  * The app's keys, as a game lays them out, for the left hand on W A S D and the right on the arrows (ADR-111): the number row picks
- * the view, W A S D move what's picked, Shift and W or S scroll the side they're on, the arrows scroll the right side, what you read
- * (Shift, a page), Q and E switch the tabs or panes within a view, Alt and W or S open lines, Alt and Q or E switch flows, Space does the main thing where you are, Enter opens and Esc
+ * the view, W A S D move what's picked, the arrows scroll the right side, what you read (Shift, a page), as Shift and W or S do for the
+ * left hand alone, Q and E switch the tabs or panes within a view, Alt and W or S open lines, Alt and Q or E switch flows, Space does the main thing where you are, Enter opens and Esc
  * backs out; Shift with a key is its variant, Ctrl or ⌘ with it a step further; the rest sit where a game puts them, around the
  * left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
  * the rest by what they type (KeyboardEvent.key). Each key is written as a chord: "Mod+K", "Shift+R", "Space", "ArrowLeft".
@@ -51,16 +51,14 @@ export const KEYS = {
   down: ["S"],
   out: ["A"],
   in: ["D"],
-  // The arrows scroll the right side, what you read, whichever side the keys are on (ADR-111)
-  scrollUp: ["ArrowUp"],
-  scrollDown: ["ArrowDown"],
+  // The arrows scroll the right side, what you read, whichever side the keys are on (ADR-111); Shift and W or S do the same, for the
+  // left hand on the keys and the right on the mouse (ADR-140)
+  scrollUp: ["ArrowUp", "Shift+W"],
+  scrollDown: ["ArrowDown", "Shift+S"],
   scrollLeft: ["ArrowLeft"],
   scrollRight: ["ArrowRight"],
   pageUp: ["Shift+ArrowUp"],
   pageDown: ["Shift+ArrowDown"],
-  // Shift and W or S scroll the side the keys are on, for the left hand
-  sideUp: ["Shift+W"],
-  sideDown: ["Shift+S"],
   prevTab: ["Q"],
   nextTab: ["E"],
   act: ["Space"],
@@ -83,7 +81,7 @@ export const KEYS = {
   // Alt and the wheel over Review's or Diff's cards: the next change down, the one before up, a notch each (modules/review/wheel.ts);
   // a wheel's, so no key press is it
   jump: ["Alt+Wheel"],
-  // The line between the tree and the changes; in the atlases, the side's (ADR-116)
+  // A page's main line, moved left or right: between Review's tree and the changes, elsewhere its side's (ADR-116, ADR-140)
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
   leftPanel: ["Z"],
@@ -348,10 +346,9 @@ export const HELP: [
         ["close"],
       ],
       [
-        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too; a few lines, a page with Shift",
+        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too; a few lines, a page with Shift and an arrow",
         ["scrollUp", "scrollDown", "pageUp", "pageDown"],
       ],
-      ["Scroll the side the keys are on, a few lines", ["sideUp", "sideDown"]],
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
       ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
       ["Undo the last mark, resolve, delete or git action", ["undo"]],
@@ -430,7 +427,10 @@ export const HELP: [
         "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
         ["moreUp", "moreDown"],
       ],
-      ["The tree narrower or wider", ["narrower", "wider"]],
+      [
+        "The line between the tree and the code left or right",
+        ["narrower", "wider"],
+      ],
       ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],
       ["The flow's tree beside the code, folded or back", ["treePanel"]],
       ["The change picked old beside new, or back", ["split"]],
@@ -453,6 +453,17 @@ export const HELP: [
     [
       ["The flag before, or the next with no answer", ["up", "down"]],
       ["Show where the flag at hand is", ["showFlag"]],
+    ],
+  ],
+  [
+    "Review's Map and its PR",
+    [
+      ["Up or down the map's rows, or the PR's files", ["up", "down"]],
+      [
+        "Along a row of the map, a file at a time; or open the PR's file",
+        ["out", "in"],
+      ],
+      ["Review the changes a number counts; open the file", ["open"]],
     ],
   ],
   [
@@ -490,6 +501,7 @@ export const HELP: [
         "The next step, or the one before, in its changes when you were in them",
         ["nextNode", "prevNode"],
       ],
+      ["The line beside the steps left or right", ["narrower", "wider"]],
     ],
   ],
   [
@@ -504,6 +516,15 @@ export const HELP: [
       ["Where a name is defined, under its line", ["peek"]],
       ["Where it's used", ["uses"]],
       ["In a peek: up or down its places", ["up", "down"]],
+      ["In a peek: open the place picked", ["open"]],
+      [
+        "In the outline or the history, once pressed: up or down it, back to the files, or open",
+        ["up", "down", "out", "in"],
+      ],
+      [
+        "The line beside the files left or right; the outline's, once pressed in it",
+        ["narrower", "wider"],
+      ],
     ],
   ],
   ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
@@ -525,6 +546,7 @@ export const HELP: [
         "The row's merge when ready, clean up, review in a worktree",
         ["merge", "cleanup", "checkout"],
       ],
+      ["The line between the columns left or right", ["narrower", "wider"]],
     ],
   ],
   [
@@ -543,10 +565,7 @@ export const HELP: [
         ["scrollUp", "scrollLeft", "scrollDown", "scrollRight"],
       ],
       ["The shape before or after", ["prevTab", "nextTab"]],
-      [
-        "The line beside the map left or right: the side wider or narrower",
-        ["narrower", "wider"],
-      ],
+      ["The line beside the map left or right", ["narrower", "wider"]],
       ["Zoom in or out", ["zoomIn", "zoomOut"]],
       ["Fit the whole map in view", ["act"]],
       ["Review the PR picked; read the doc picked", ["open"]],
@@ -589,6 +608,7 @@ export const HELP: [
       ["Hide or show whitespace-only changes", ["space"]],
       ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
       ["The files' list", ["rightPanel"]],
+      ["The line beside the files' list left or right", ["narrower", "wider"]],
       ["Approve the change, or take it back", ["approve"]],
       ["Request changes: a must-fix to write; or take it back", ["changes"]],
       ["Open its PR on GitHub, in a new tab", ["github"]],
