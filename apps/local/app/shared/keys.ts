@@ -346,9 +346,10 @@ export const HELP: [
         ["close"],
       ],
       [
-        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too; a few lines, a page with Shift and an arrow",
-        ["scrollUp", "scrollDown", "pageUp", "pageDown"],
+        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too",
+        ["scrollUp", "scrollDown"],
       ],
+      ["The same, a page at a time", ["pageUp", "pageDown"]],
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
       ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
       ["Undo the last mark, resolve, delete or git action", ["undo"]],
