@@ -1,5 +1,5 @@
 import { batch, effect, signal } from "@preact/signals";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { Book, Check, X } from "../../shared/icons";
@@ -166,7 +166,8 @@ export function Tour() {
     look();
     return () => cancelAnimationFrame(f);
   }, [stop]);
-  useEffect(() => {
+  // As the step shows, before the paint: pressed twice fast, it goes on twice
+  useLayoutEffect(() => {
     if (i === undefined || !stop) {
       return;
     }

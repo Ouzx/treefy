@@ -102,9 +102,11 @@
 .cl.fd-on > .ln:first-of-type {
   box-shadow: inset 3px 0 0 var(--amber-fill);
 }
-/* Every match of the find on screen, and of Files' search in its file, lit; the one gone to stronger, over them (shared/lit.ts) */
+/* Every match of the find on screen, of Files' search in its file and of the settings' search, lit; the one gone to stronger, over
+   them (shared/lit.ts) */
 ::highlight(fd-all),
-::highlight(sx-all) {
+::highlight(sx-all),
+::highlight(set-all) {
   background-color: rgba(245, 166, 35, 0.22);
 }
 ::highlight(fd-hit) {

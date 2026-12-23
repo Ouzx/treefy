@@ -1,9 +1,6 @@
-/* A phone's width: the legend's button its icon alone, Help's rows one under another and its sub-tabs scrolled sideways, the PRs'
-   map without its own legend, which the Legend button and H show */
+/* A phone's width: Help's rows one under another and its sub-tabs scrolled sideways, the PRs' map without its own legend, which H
+   and the box's Legend show */
 @media (max-width: 560px) {
-  .lgdbtn .lgdw {
-    display: none;
-  }
   .modal .mb,
   .modal .mb > .lgd {
     grid-template-columns: minmax(0, 1fr);

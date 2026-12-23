@@ -42,6 +42,16 @@ describe("Esc and a click outside act on the topmost layer only, whatever opened
     expect(t).not.toHaveBeenCalled();
   });
 
+  test("a layer is told whether a press outside closes it or Esc does: a search with words in it empties on Esc alone", () => {
+    const s = layers();
+    const close = vi.fn<(outside?: boolean) => void>();
+    s.open({ close, holds: () => false });
+    s.esc();
+    expect(close).toHaveBeenLastCalledWith();
+    s.outside("the page");
+    expect(close).toHaveBeenLastCalledWith(true);
+  });
+
   test("a layer taken off from under another leaves the top as it was", () => {
     const s = layers();
     const a = vi.fn<() => void>();

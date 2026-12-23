@@ -42,20 +42,22 @@ describe("the keys, as a game lays them out", () => {
       "overview",
       "review",
       "wizard",
+      "diff",
       "prs",
       "files",
       "docs",
-      "diff",
     ];
     views.forEach((v, i) =>
       expect(hit(press(String(i + 1), `Digit${i + 1}`), v)).toBe(true)
     );
   });
 
-  test("Diff, the last tab: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
+  test("Diff, beside the Wizard: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
     const anywhere = HELP[0]![1].find(([, a]) => a.includes("overview"))!;
-    expect(anywhere[1].at(-1)).toBe("diff");
-    expect(anywhere[0]).toMatch(/, Diff$/);
+    expect(anywhere[1].indexOf("diff")).toBe(3);
+    expect(anywhere[0]).toBe(
+      "Overview, Review, Wizard, Diff, PRs, Files, Docs"
+    );
     const diff = HELP.find(([place]) => place === "Diff")![1].flatMap(
       ([, a]) => a
     );

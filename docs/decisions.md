@@ -179,16 +179,18 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-129 · ① `cloudflare.config.ts` per mode, deployed with `cf` (Orkide's ADR-049; supersedes ADR-002) → apps/api/cloudflare.config.ts
 ├── The owner's seventeenth review round, 2026-12-21
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
-└── The owner's eighteenth review round, 2026-12-22
-    ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
-    ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
-    ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
-    ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
-    ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
-    ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
-    ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
-    ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
-    └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+├── The owner's eighteenth review round, 2026-12-22
+│   ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
+│   ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
+│   ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
+│   ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
+│   ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
+│   ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+│   ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
+│   ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
+│   └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+└── The owner's nineteenth review round, 2026-12-23
+    └── ADR-141 · The views for looking around at the right, the settings searched, the bars squeezed, the keys on the buttons → apps/local/app/modules/shell/Shell.tsx#Shell, apps/local/app/modules/settings/found.ts#found
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1092,3 +1094,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one line a branch:** `treefy task --says "<one sentence>"`, with `--after <branch>` for what has to merge first and `--repos` for which repo's PR does. An agent writes its own branch's alone, in a file of its own, so ten agents at once never undo each other. `treefy ready` asks for it once; with none, the PR's title is the sentence, so every PR is in the list from the start.
 - **Decision, the order is worked out, never stored:** from the PRs' bases, the lines and the sizes, each time the page reads them (packages/core/src/task.ts#mergeOrder). A merge, a new base or a new line moves it at once, with no agent to remind.
 - **Consequences:** the order knows nothing it isn't told: two PRs that change the same lines and say nothing of each other are placed by size. GitHub shows that conflict once the first is merged.
+
+## ADR-141 · The views for looking around at the right, the settings searched, the bars squeezed, the keys on the buttons
+
+- **Context:** the owner, on the frame around what they read: the PRs, Files and Docs tabs "are not the first parts we need to use"; the legend's button took a place of its own in the views' row; and the settings had grown to more rows than one looks through.
+- **Decision, the tabs in two groups:** the views a review goes through at the left, Overview, Review, Wizard and Diff, and the ones for looking around at the right, PRs, Files and Docs (apps/local/app/modules/shell/Shell.tsx#Shell). The number row follows what's on screen, so Diff is 4 and PRs, Files and Docs are 5, 6 and 7 (apps/local/app/shared/keys.ts#KEYS). The line under the open one still slides, across the room between them too. A tab has a tooltip now, what its view is for and its key.
+- **Decision, the legend beside Help:** an icon, as Help's is, its name and key in its tooltip (apps/local/app/modules/help/Legend.tsx#LegendButton). A phone's bar has no room for either: both wait in the box, which gets a Legend command.
+- **Decision, a search in the settings:** in the dialog's header, so it takes no row. It finds in both tabs at once, by a row's title, words, options and keys and by its group's title, and keeps the groups' titles over what's left. It reads the rows as they are written, before they are drawn (apps/local/app/modules/settings/found.ts#found): a list of words beside each row would be one more thing to forget. W, S, A, D, Q and E stay the dialog's keys, so a word that starts with one of them needs / first; any other letter begins a search by itself.
+- **Decision, a sentence names one key:** a key in a sentence drew all its ways ("Ctrl K or Ctrl P or Ctrl Shift P or / or F3"), wider than the card that says where to find the tour. It draws the first (apps/local/app/shared/Tip.tsx#Keyed); the keys' dialog and a tooltip list them all.
+- **Consequences:** three number keys moved, and Diff's too: a habit of 7 for Diff opens Docs for a while.

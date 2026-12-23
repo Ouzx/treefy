@@ -37,11 +37,11 @@ export function Keys({ k, chord }: { k?: Action | Action[]; chord?: string }) {
   );
 }
 
-/** A sentence with keys in it, written [[action]]: its words, each key drawn as caps. */
+/** A sentence with keys in it, written [[action]]: its words, each action's first key drawn as caps; its others are the keys' dialog's. */
 export const Keyed = ({ text }: { text: string }) => (
   <>
     {keyed(text).map((p, i) =>
-      typeof p === "string" ? p : <Keys key={i} k={p.key} />
+      typeof p === "string" ? p : <Keys key={i} chord={KEYS[p.key][0]} />
     )}
   </>
 );

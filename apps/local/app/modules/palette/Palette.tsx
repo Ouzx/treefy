@@ -35,6 +35,7 @@ import {
   Fit,
   Gear,
   History,
+  Info,
   Message,
   Monitor,
   Orbit,
@@ -93,6 +94,7 @@ import type { Commit, Def, Entry, Pr } from "../../types";
 import { blameOn, filterFiles } from "../files/Files";
 import { searchCode } from "../files/Search";
 import { findOpen } from "../find/FindBar";
+import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs } from "../prs/Prs";
 import { openPr } from "../review/Review";
@@ -121,10 +123,10 @@ const VIEWS: [Tab, string, ComponentChildren][] = [
   ["overview", "Overview", <Pulse />],
   ["review", "Review", <Columns />],
   ["wizard", "Wizard", <Wand />],
+  ["diff", "Diff", <Diff />],
   ["prs", "PRs", <Branch />],
   ["files", "Files", <Code />],
   ["docs", "Docs", <Orbit />],
-  ["diff", "Diff", <Diff />],
 ];
 
 /** What a change, or a PR whose branch isn't here, is found by besides its name: its PRs' words, its repos, its last commit's, and what its agent says it does. */
@@ -382,6 +384,12 @@ export function Palette() {
       <Message />,
       () => writeNote(),
       "session"
+    );
+    act(
+      "Legend: what the marks and colors mean, page by page",
+      <Info />,
+      openLegend,
+      "legend"
     );
     act(
       "Keyboard shortcuts",

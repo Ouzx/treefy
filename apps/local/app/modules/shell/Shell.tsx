@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 
@@ -86,15 +87,61 @@ import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, watchZen, zen } from "./zen";
 
-const TABS: { view: Tab; label: string; icon: ComponentChildren }[] = [
-  { view: "overview", label: "Overview", icon: <Pulse size={15} /> },
-  { view: "review", label: "Review", icon: <Columns size={15} /> },
-  { view: "wizard", label: "Wizard", icon: <Wand size={15} /> },
-  { view: "prs", label: "PRs", icon: <Branch size={15} /> },
-  { view: "files", label: "Files", icon: <Code size={15} /> },
-  { view: "docs", label: "Docs", icon: <Orbit size={15} /> },
-  { view: "diff", label: "Diff", icon: <Diff size={15} /> },
+/**
+ * The views, in the order of their number keys: the ones a review goes through at the left, the ones for looking around at the right
+ * (ADR-141). Each says what it's for in its tooltip, beside its key.
+ */
+const TABS: {
+  view: Tab;
+  label: string;
+  says: string;
+  icon: ComponentChildren;
+}[] = [
+  {
+    view: "overview",
+    label: "Overview",
+    says: "Whose move each change waits on",
+    icon: <Pulse size={15} />,
+  },
+  {
+    view: "review",
+    label: "Review",
+    says: "The change by its flows",
+    icon: <Columns size={15} />,
+  },
+  {
+    view: "wizard",
+    label: "Wizard",
+    says: "The change a step at a time",
+    icon: <Wand size={15} />,
+  },
+  {
+    view: "diff",
+    label: "Diff",
+    says: "The change file by file",
+    icon: <Diff size={15} />,
+  },
+  {
+    view: "prs",
+    label: "PRs",
+    says: "Every PR and branch on one map",
+    icon: <Branch size={15} />,
+  },
+  {
+    view: "files",
+    label: "Files",
+    says: "Every file, and the nodes that name it",
+    icon: <Code size={15} />,
+  },
+  {
+    view: "docs",
+    label: "Docs",
+    says: "Every tree doc on one map",
+    icon: <Orbit size={15} />,
+  },
 ];
+/** The first of the views at the right. */
+const RIGHT: Tab = "prs";
 
 /** The entry a review opens on when none is picked: the first variant, else the newest commit. */
 export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
@@ -119,7 +166,7 @@ export function flipMute() {
 export function Shell() {
   const p = project.value;
   const r = route.value;
-  // The tab underline slides to the view open
+  // The tab underline slides to the view open, across the room between the two sides
   const tabs = useSlide<HTMLElement>(r.view, '[aria-current="page"]');
   useEffect(() => {
     let bt: { n: number; at: number } | undefined;
@@ -206,10 +253,10 @@ export function Shell() {
               "overview",
               "review",
               "wizard",
+              "diff",
               "prs",
               "files",
               "docs",
-              "diff",
               "box",
               "session",
               "nextNote",
@@ -485,6 +532,7 @@ export function Shell() {
           <MuteButton />
           <ThemeButton />
           <SettingsButton />
+          {p && <LegendButton />}
           <button
             type="button"
             class="iconbtn roomy"
@@ -497,19 +545,21 @@ export function Shell() {
         </div>
         <nav class="tabs" aria-label="Views" ref={tabs}>
           {TABS.map((t) => (
-            <button
-              type="button"
-              key={t.view}
-              class="tab"
-              aria-label={t.label}
-              aria-current={r.view === t.view ? "page" : undefined}
-              onClick={() => goView(t.view)}
-            >
-              {t.icon}
-              <span class="tlbl">{t.label}</span>
-            </button>
+            <Fragment key={t.view}>
+              {t.view === RIGHT && <span class="spacer" />}
+              <button
+                type="button"
+                class="tab"
+                aria-label={t.label}
+                aria-current={r.view === t.view ? "page" : undefined}
+                onClick={() => goView(t.view)}
+                {...tip(t.says, t.view)}
+              >
+                {t.icon}
+                <span class="tlbl">{t.label}</span>
+              </button>
+            </Fragment>
           ))}
-          {p && <LegendButton />}
         </nav>
       </header>
       <main>

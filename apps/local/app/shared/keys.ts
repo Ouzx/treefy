@@ -11,10 +11,10 @@ export const KEYS = {
   overview: ["1"],
   review: ["2"],
   wizard: ["3"],
-  prs: ["4"],
-  files: ["5"],
-  docs: ["6"],
-  diff: ["7"],
+  diff: ["4"],
+  prs: ["5"],
+  files: ["6"],
+  docs: ["7"],
   // Ctrl or ⌘ and P as VS Code's Quick Open, and with Shift its commands: the box at >
   box: ["Mod+K", "Mod+P", "Mod+Shift+P", "/", "F3"],
   help: ["?", "F1"],
@@ -331,8 +331,8 @@ export const HELP: [
     "Anywhere",
     [
       [
-        "Overview, Review, Wizard, PRs, Files, Docs, Diff",
-        ["overview", "review", "wizard", "prs", "files", "docs", "diff"],
+        "Overview, Review, Wizard, Diff, PRs, Files, Docs",
+        ["overview", "review", "wizard", "diff", "prs", "files", "docs"],
       ],
       ["The box: anything a few keys away", ["box"]],
       [
