@@ -73,6 +73,8 @@ export interface Entry {
   /** Both: the commits this one has that origin's lacks, and the other way; none when there are none. */
   ahead?: number;
   behind?: number;
+  /** On origin alone, in a workspace: the repos whose origin has it, by their paths from its top, "" its own. */
+  repos?: string[];
 }
 
 /** A repo as the UI opens it: where HEAD is, its tree docs and variants, and what there is to review. */
@@ -86,7 +88,7 @@ export interface Project {
   catalog: Catalog;
   /** The variants first (branches, worktrees with changes), then the newest commits on HEAD. */
   entries: Entry[];
-  /** The branches only origin has, after a fetch, newest first: the change switcher lists them after the ones here (ADR-121). */
+  /** The branches only origin has, in the repo and those inside it, after a fetch, newest first: the change switcher lists them after the ones here (ADR-121). */
   remote?: Entry[];
 }
 
@@ -139,7 +141,7 @@ export interface Def {
 
 /** A PR, or a branch here with none, as the PR atlas draws it. */
 export interface Pr {
-  /** `pr:<number>`, or `branch:<name>` for a branch with no PR. */
+  /** `pr:<number>`, or `branch:<name>` for a branch with no PR; in a repo inside a workspace, that repo's path in it (pr-id.ts#idIn). */
   id: string;
   number?: number;
   title: string;
@@ -157,12 +159,16 @@ export interface Pr {
   additions: number;
   deletions: number;
   files: string[];
+  /** Its labels on GitHub. */
+  labels?: string[];
   /** The PRs its title or body names (#n). */
   mentions: string[];
   /** The lines of an open one's body that answer a flag (`- <flag> → <answer>`). */
   said?: string;
   /** Its review entry, when its branch is here. */
   entry?: string;
+  /** An open one whose branch isn't here, but origin's copy is, after a fetch: reviewed as that has it, never checked out (ADR-121). */
+  origin?: true;
   /** The repo it's in, by its path from the workspace's top; none for the workspace's own. */
   repo?: string;
   /** The commit its branch here points at. */
@@ -324,7 +330,11 @@ export interface Checks {
 
 /** The PRs of a repo, from GitHub when `gh` can reach it, else its branches alone; and the branch they merge into. */
 export interface PrGraph {
+  /** The repo they're in, by its path from the workspace's top; none for the workspace's own. */
+  repo?: string;
   base: string;
+  /** The branch the repo's own checkout is on. */
+  on?: string;
   source: "github" | "local";
   prs: Pr[];
   /** How the repo merges a PR, as GitHub's own button picks it. */
@@ -338,14 +348,16 @@ export interface PrGraph {
 export const SYNC_EVERY = 5 * 60_000;
 
 /**
- * A repo synced with its remote (ADR-117): when, whether it has a remote to fetch, whether it moved any of the remote's branches
- * here (never when answered again), and why the fetch failed, when it did.
+ * A repo synced with its remote (ADR-117), and each repo inside it with its own (ADR-142): when, whether any has a remote to fetch,
+ * whether it moved any of the remotes' branches here (never when answered again), and why a fetch failed, when one did; `failed`, the
+ * repos whose fetch did while others' didn't.
  */
 export interface Synced {
   at: string;
   remote: boolean;
   moved?: boolean;
   error?: string;
+  failed?: string[];
 }
 
 /** A connection you draw between two PRs (or branches), with a word on why. */
@@ -397,10 +409,12 @@ export interface About {
   /** The branch PRs merge into, as the PRs read it, and how many commits it holds. */
   base: string;
   commits: number;
-  /** Its branches here; its worktrees but its own folder. */
+  /** Its branches here; its worktrees but its own folder; those of the repos inside it among them. */
   branches: number;
   worktrees: number;
-  /** Its PRs as GitHub counts them, the drafts among the open; none when gh can't read them. */
+  /** How many repos those are in, when there are others inside it. */
+  repos?: number;
+  /** Its PRs as GitHub counts them, and those of the repos inside it, the drafts among the open; none when gh can't read any. */
   prs?: { open: number; merged: number; closed: number };
   /** The repos linked to it: each one's name, folder, the branch it has out, and its name here when it's served. */
   related: { name: string; path: string; branch?: string; project?: string }[];
@@ -677,8 +691,12 @@ export interface Source {
     again?: boolean,
     fresh?: (g: PrGraph) => void
   ): Promise<PrGraph>;
-  /** The server only: the PRs of the repos inside it, each with its `repo`; kept, as the PRs are. */
-  prsInside?(name: string, fresh?: (prs: Pr[]) => void): Promise<Pr[]>;
+  /** The server only: the PRs of each repo inside it, and its branches with none; kept, as the PRs are; `again`, once an action's read is done. */
+  prsInside?(
+    name: string,
+    again?: boolean,
+    fresh?: (graphs: PrGraph[]) => void
+  ): Promise<PrGraph[]>;
   /**
    * The server only: a PR's description as its author wrote it, read from GitHub; kept as the PRs are, the one read behind the copy
    * going to `fresh` when it differs (ADR-118).

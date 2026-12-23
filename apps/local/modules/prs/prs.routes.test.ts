@@ -4,9 +4,17 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import type { Lane, Lanes, Pr } from "../../app/types";
+import type {
+  Lane,
+  Lanes,
+  Pr,
+  PrGraph,
+  Project,
+  Synced,
+} from "../../app/types";
 import { start, PR, fixture } from "../../shared/fixture";
 import { io } from "../../shared/io";
+import { fetchRemote } from "../repos/sync";
 import { lanes } from "./lanes";
 import type { Gh } from "./prs";
 
@@ -267,6 +275,120 @@ describe("syncing with the remote (ADR-117)", () => {
     // Answered again, it moved nothing for the tab that asks
     expect(await (await sync(send)).json()).toEqual({ ...fresh, moved: false });
     expect(runs).toBe(2);
+  });
+});
+
+describe("syncing a workspace: each repo inside it with its own remote (ADR-142)", () => {
+  /** A workspace of app and web, each cloned from a bare origin of its own. */
+  const workspace = () => {
+    const ws = repo({ "README.md": "ws\n" });
+    const origins = Object.fromEntries(
+      ["app", "web"].map((name) => {
+        const origin = `${scratch()}/${name}.git`;
+        const from = repo({ "a.ts": "a\n" });
+        git(from, "clone", "-q", "--bare", from, origin);
+        git(ws, "submodule", "add", "-q", origin, name);
+        return [name, origin];
+      })
+    );
+    git(ws, "commit", "-qm", "the repos");
+    return { ws, origins };
+  };
+  /** A branch pushed to an origin by someone else: here only once it's fetched. */
+  const push = (origin: string, name: string) => {
+    const other = `${scratch()}/other`;
+    git(origin, "clone", "-q", origin, other);
+    git(other, "checkout", "-qb", name);
+    const tip = commit(other, { "a.ts": `${name}\n` }, name);
+    git(other, "push", "-q", "origin", name);
+    return tip;
+  };
+  const again = async (send: Awaited<ReturnType<typeof start>>["send"]) =>
+    (
+      await send("POST", "/api/sync?again=1", "{}", {
+        "content-type": "application/json",
+      })
+    ).json() as Promise<Synced>;
+
+  test("a PR of a repo inside whose branch isn't here is reviewed once it's synced, as origin has it, nothing checked out", async () => {
+    const { ws, origins } = workspace();
+    const tip = push(origins.web!, "wt/theirs");
+    const { send, json } = await start(ws, {
+      gh: async (args, cwd) =>
+        args[1] === "list" && cwd === `${ws}/web`
+          ? JSON.stringify([
+              {
+                ...PR,
+                headRefName: "wt/theirs",
+                headRefOid: tip,
+                labels: [{ name: "tea" }],
+              },
+            ])
+          : "[]",
+      fetch: fetchRemote,
+    });
+    const web = async () =>
+      ((await json("/api/prs?inside=1")) as PrGraph[]).find(
+        (g) => g.repo === "web"
+      )!.prs[0]!;
+    expect(await web()).not.toHaveProperty("origin");
+    expect(await again(send)).toEqual({
+      at: expect.any(String),
+      remote: true,
+      moved: true,
+    });
+    await json("/api/prs?inside=1&again=1");
+    expect(await web()).toMatchObject({ origin: true, labels: ["tea"] });
+    expect(await web()).not.toHaveProperty("entry");
+    const p = (await json("/api/project")) as Project;
+    expect(p.remote).toMatchObject([
+      { id: "branch:wt/theirs", place: "origin", repos: ["web"] },
+    ]);
+    const r = await json("/api/review?entry=branch%3Awt%2Ftheirs");
+    expect(r.repos).toMatchObject([{ path: "web", head: tip }]);
+    expect(r.files.map((f: { path: string }) => f.path)).toEqual(["web/a.ts"]);
+    expect(git(`${ws}/web`, "branch", "--format=%(refname:short)").trim()).toBe(
+      "main"
+    );
+  });
+
+  test("a repo whose fetch fails stops no other, and is named with git's words", async () => {
+    const { ws, origins } = workspace();
+    push(origins.web!, "wt/theirs");
+    const { send } = await start(ws, {
+      gh: async () => "[]",
+      fetch: async (top) => {
+        if (top === `${ws}/app`) {
+          throw new Error("could not read from remote repository");
+        }
+        return top === ws ? false : fetchRemote(top);
+      },
+    });
+    expect(await again(send)).toEqual({
+      at: expect.any(String),
+      remote: true,
+      moved: true,
+      error: "app: could not read from remote repository",
+      failed: ["app"],
+    });
+  });
+
+  test("a branch in several repos' origins is one, naming both; one here in any of them is that one's change", async () => {
+    const { ws, origins } = workspace();
+    for (const origin of Object.values(origins)) {
+      push(origin, "wt/both");
+      push(origin, "wt/mine");
+    }
+    branch(`${ws}/app`, "wt/mine", { "a.ts": "mine\n" });
+    const { send, json } = await start(ws, {
+      gh: async () => "[]",
+      fetch: async (top) => (top === ws ? false : fetchRemote(top)),
+    });
+    await again(send);
+    const p = (await json("/api/project")) as Project;
+    expect(p.remote?.map((e) => [e.id, e.repos])).toEqual([
+      ["branch:wt/both", ["app", "web"]],
+    ]);
   });
 });
 
@@ -808,7 +930,7 @@ describe("where work stands", () => {
     expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
   });
 
-  test("GET /api/prs?inside=1: the PRs of the repos inside, each with its repo, kept until a sync; GET /api/pr reads one's description there", async () => {
+  test("GET /api/prs?inside=1: a graph for each repo inside, its ids naming it, kept until a sync; GET /api/pr reads one's description there", async () => {
     const ws = repo({ "README.md": "ws\n" });
     for (const name of ["app", "web"]) {
       git(ws, "submodule", "add", "-q", repo({ "a.ts": "a\n" }), name);
@@ -829,10 +951,16 @@ describe("where work stands", () => {
     });
     const inside = await json("/api/prs?inside=1");
     const before = lists;
-    // A branch with no PR isn't one, and a repo whose PRs can't be read has none
-    expect(inside.map((p: Pr) => [p.repo, p.number, p.entry, p.title])).toEqual(
-      [["app", 7, "branch:wt/send", "Send"]]
-    );
+    // A repo whose PRs can't be read has its branches alone; #7 of one repo is never another's
+    expect(
+      inside.map((g: PrGraph) => [
+        g.repo,
+        g.prs.map((p) => [p.repo, p.id, p.number, p.entry]),
+      ])
+    ).toEqual([
+      ["app", [["app", "pr:app:7", 7, "branch:wt/send"]]],
+      ["web", [["web", "branch:web:wt/send", undefined, "branch:wt/send"]]],
+    ]);
     // Older than a minute, still the copy a sync keeps: the bell's own polling asks GitHub for none of them
     const now = Date.now;
     Date.now = () => now() + 61_000;
@@ -841,6 +969,12 @@ describe("where work stands", () => {
       const tag = encodeURIComponent(old.headers.get("x-treefy-tag")!);
       expect((await get(`/api/prs?inside=1&after=${tag}`)).status).toBe(204);
       expect(lists).toBe(before);
+      // But where an agent committed since, that repo's alone are read again
+      git(`${ws}/web`, "branch", "wt/new", "wt/send");
+      const next = await get(`/api/prs?inside=1&after=${tag}`);
+      const web = ((await next.json()) as PrGraph[])[1]!;
+      expect(web.prs.map((p) => p.head)).toEqual(["wt/new", "wt/send"]);
+      expect(lists).toBe(before + 2);
     } finally {
       Date.now = now;
     }

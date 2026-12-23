@@ -63,7 +63,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     named by a double-click on its name in the window, Enter keeping it, Esc leaving it; never F2, the settings': PUT /api/sessions/name (apps/local/shared/notes.ts#renameSession, apps/local/modules/notes/notes.routes.ts)
 │   │     the name in the window, its list and treefy notes --sessions; at most 80 characters, none taking it away
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted, its images' paths to open and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
-│   │     on the description of PR #7 (app), or on the review message (treefy message) of its branch, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
+│   │     on the description of PR app #7, or on the review message (treefy message) of its branch, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
 │   │     an image as "Image to open: <its whole path>", in --mine, --json, treefy next, treefy mcp's notes and the copied prompt too (apps/local/shared/notes.ts#forAgent)
 │   │     --session names another, --all every one, --json as JSON, --sessions lists them (apps/local/shared/notes.ts#sessionList)
 │   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)

@@ -3,6 +3,7 @@ import { blocks } from "./fences";
 import type { FileChange, Io } from "./git";
 import { plural } from "./marks";
 import { parse } from "./parse";
+import { idWords } from "./pr-id";
 import { review } from "./review";
 import { catalog } from "./review/catalog";
 import { idOf, targetOf } from "./review/target";
@@ -23,10 +24,8 @@ export interface Anchor {
   lines?: [number, number];
   /** A symbol in `file`, as code references name one. */
   symbol?: string;
-  /** A PR, pr:<number>, or a branch with none, branch:<name>. */
+  /** A PR, pr:<number>, or a branch with none, branch:<name>; in a repo inside a workspace, with that repo's path (pr-id.ts). */
   pr?: string;
-  /** The PR's repo, by its path in the workspace; none for the workspace's own. */
-  repo?: string;
   /**
    * Which of a change's texts, when it's on one: a PR's description, or the review message its agent saved, `pr` then its branch, the
    * change's own where it has PRs in several repos; `node` is a node of a tree in it.
@@ -288,10 +287,10 @@ export const kindWord = (k: NoteKind) =>
 const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
-/** A change's text as a reader names it: `the description of PR #7 (app)`, a node of a tree in it after it; a review message by the verb that writes it. */
+/** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it; a review message by the verb that writes it. */
 const textAt = (a: Anchor) => {
   const pr = a.pr?.startsWith("pr:")
-    ? ` of PR #${a.pr.slice(3)}${a.repo ? ` (${a.repo})` : ""}`
+    ? ` of PR ${idWords(a.pr)}`
     : a.pr
       ? ` of ${a.pr}`
       : "";

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Check } from "../../shared/icons";
 import { Modal } from "../../shared/Modal";
+import { graphs, isWorkspace, refOf, repoName } from "../../shared/prs";
 import { go, name, src, toast } from "../../store";
 import type {
   CheckoutPlan,
@@ -54,6 +55,15 @@ export const Broom = () => (
   </svg>
 );
 
+/** A PR by its number, with its repo's name in a workspace: what an action asks for names the repo it runs in. */
+const named = (p: Pr) => refOf(p, isWorkspace());
+/** A folder of a repo inside, from the workspace's own. */
+const under = (p: Pick<Pr, "repo">, path: string) =>
+  p.repo && !path.startsWith("/") ? `${p.repo}/${path}` : path;
+
+/** Whether a PR merged and its branch is still here, to clean up. */
+export const leftOver = (p: Pr) => p.state === "merged" && !!p.entry;
+
 /** An action's dry run: what it would change, and the tag that runs exactly that; its refusal said in a toast. */
 async function planOf<T>(
   action: "restack" | "cleanup" | "checkout",
@@ -76,12 +86,12 @@ async function planOf<T>(
 /** Asks before a restack, with each rebase it runs, where, and the branches that move with each; a worktree with uncommitted changes holds it. */
 export async function askRestack(p: Pr, done: (moved: string[]) => void) {
   const at = name.value;
-  const x = await planOf<RestackPlan>("restack", { branch: p.head });
+  const x = await planOf<RestackPlan>("restack", { branch: p.head }, p.repo);
   if (!x) {
     return;
   }
   asking.value = {
-    title: `Restack ${p.head} onto ${x.plan.onto}?`,
+    title: `Restack ${p.head} onto ${x.plan.onto}${isWorkspace() ? ` in ${repoName(p.repo)}` : ""}?`,
     lines: x.plan.steps.map((s) => (
       <>
         Rebase <b>{s.branch}</b> onto <span class="mono">{s.on}</span>'s new tip
@@ -92,7 +102,7 @@ export async function askRestack(p: Pr, done: (moved: string[]) => void) {
         )}
         , in{" "}
         {s.worktree ? (
-          <span class="mono">{s.worktree}</span>
+          <span class="mono">{under(p, s.worktree)}</span>
         ) : (
           "a worktree made for it, removed after"
         )}
@@ -102,15 +112,17 @@ export async function askRestack(p: Pr, done: (moved: string[]) => void) {
     note: "Runs git rebase --update-refs at each step, replaying every commit the branch holds past where it met the one below; a conflict stops it, the rebase undone. Nothing is pushed: the PRs keep their commits on GitHub until you push.",
     ...(x.plan.dirty.length
       ? {
-          blocked: `Uncommitted changes in ${x.plan.dirty.join(", ")}: commit or stash them first.`,
+          blocked: `Uncommitted changes in ${x.plan.dirty.map((d) => under(p, d)).join(", ")}: commit or stash them first.`,
         }
       : {}),
     go: "Restack",
     run: async () => {
-      const r = (await src.value.act!(at, "restack", {
-        branch: p.head,
-        tag: x.tag,
-      })) as Restacked;
+      const r = (await src.value.act!(
+        at,
+        "restack",
+        { branch: p.head, tag: x.tag },
+        p.repo
+      )) as Restacked;
       done(r.done);
       if (r.stopped) {
         const s = r.stopped;
@@ -124,42 +136,40 @@ export async function askRestack(p: Pr, done: (moved: string[]) => void) {
 }
 
 /**
- * Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why; in the project's own repo,
- * or in each of the workspace's repos given (`where`), one ask for them all.
+ * Asks before a clean up: each branch it deletes and its worktree, and each merged one it keeps, with why; the branches of the merged
+ * PRs given, each in its own repo, else every merged one still here, in each repo that has one: one ask for them all.
  */
 export async function askCleanup(
-  only: string[] | undefined,
-  done: (moved: string[]) => void,
-  where: { repo: string; name?: string; only?: string[] }[] = [
-    { repo: "", ...(only && { only }) },
-  ]
+  prs: readonly Pr[] | undefined,
+  done: (moved: string[]) => void
 ) {
   const at = name.value;
+  const where: { repo?: string; only?: string[] }[] = prs
+    ? prs.map((p) => ({ repo: p.repo, only: [p.head] }))
+    : graphs.value.filter((g) => g.prs.some(leftOver));
+  const many = isWorkspace();
   const all = (
     await Promise.all(
-      where.map(async (w) => {
-        const x = await planOf<CleanPlan>(
-          "cleanup",
-          w.only ? { only: w.only } : {},
-          w.repo
-        );
-        return x && { ...w, ...x };
+      where.map(async ({ repo, only }) => {
+        const input = only ? { only } : {};
+        const x = await planOf<CleanPlan>("cleanup", input, repo);
+        return x && { ...x, input, repo };
       })
     )
   ).filter((x) => x !== undefined);
   if (!all.length) {
     return;
   }
-  const remove = all.flatMap((x) =>
-    x.plan.remove.map((r) => ({ ...r, repo: x.name }))
+  const remove = all.flatMap(({ plan, repo }) =>
+    plan.remove.map((r) => ({ ...r, repo }))
   );
-  const kept = all.flatMap((x) =>
-    x.plan.kept.map((k) => ({ ...k, repo: x.name }))
+  const kept = all.flatMap(({ plan, repo }) =>
+    plan.kept.map((k) => ({ ...k, repo }))
   );
   const n = remove.length;
-  const inRepo = (repo?: string) => (repo ? ` in ${repo}` : "");
+  const inRepo = (repo?: string) => (many ? ` in ${repoName(repo)}` : "");
   asking.value = {
-    title: only ? `Delete ${only[0]}?` : "Clean up the merged branches?",
+    title: prs ? `Delete ${prs[0]!.head}?` : "Clean up the merged branches?",
     lines: [
       ...remove.map((r) => (
         <>
@@ -167,7 +177,8 @@ export async function askCleanup(
           {inRepo(r.repo)}, merged in #{r.pr}
           {r.worktree && (
             <>
-              , and remove its worktree <span class="mono">{r.worktree}</span>
+              , and remove its worktree{" "}
+              <span class="mono">{under(r, r.worktree)}</span>
             </>
           )}
           .
@@ -185,29 +196,33 @@ export async function askCleanup(
     danger: true,
     go: n === 1 ? `Delete ${remove[0]!.branch}` : `Delete ${n} branches`,
     run: async () => {
-      const gone: string[] = [];
+      const gone: { branch: string; repo?: string }[] = [];
+      const said = () =>
+        gone.map((x) => `${x.branch}${inRepo(x.repo)}`).join(", ");
       try {
-        for (const x of all.filter((y) => y.plan.remove.length)) {
+        for (const { repo, input, tag } of all.filter(
+          (x) => x.plan.remove.length
+        )) {
           const r = (await src.value.act!(
             at,
             "cleanup",
-            { ...(x.only && { only: x.only }), tag: x.tag },
-            x.repo
+            { ...input, tag },
+            repo
           )) as {
             removed: CleanPlan["remove"];
             stopped?: { branch: string; error: string };
           };
-          gone.push(...r.removed.map((y) => `${y.branch}${inRepo(x.name)}`));
+          gone.push(...r.removed.map((x) => ({ branch: x.branch, repo })));
           if (r.stopped) {
             throw new Error(
-              `${gone.length ? `Deleted ${gone.join(", ")}; ` : ""}${r.stopped.branch}${inRepo(x.name)} stays: ${r.stopped.error}`
+              `${gone.length ? `Deleted ${said()}; ` : ""}${r.stopped.branch}${inRepo(repo)} stays: ${r.stopped.error}`
             );
           }
         }
       } finally {
-        done(gone);
+        done(gone.map((x) => x.branch));
       }
-      return `Deleted ${gone.join(", ")}: nothing pushed`;
+      return `Deleted ${said()}: nothing pushed`;
     },
   };
 }
@@ -215,26 +230,31 @@ export async function askCleanup(
 /** Asks before checking a PR out in a worktree of its own: where, on which branch, and the one line git's exclude file gains; then opens its review. */
 export async function askCheckout(p: Pr, done: (moved: string[]) => void) {
   const at = name.value;
-  const x = await planOf<CheckoutPlan>("checkout", { number: p.number });
+  const x = await planOf<CheckoutPlan>(
+    "checkout",
+    { number: p.number },
+    p.repo
+  );
   if (!x) {
     return;
   }
   asking.value = {
-    title: `Review #${p.number} in a worktree?`,
+    title: `Review ${named(p)} in a worktree?`,
     lines: [
       <>
         Check out{" "}
         <b>
-          #{p.number} {p.title}
+          {named(p)} {p.title}
         </b>
         {p.author ? `, by ${p.author},` : ""} on its branch{" "}
         <span class="mono">{x.plan.branch}</span>, into a new worktree{" "}
-        <span class="mono">{x.plan.path}</span>.
+        <span class="mono">{under(p, x.plan.path)}</span>.
       </>,
       ...(x.plan.ignore
         ? [
             <>
-              Add <span class="mono">/worktrees/</span> to the repo's own{" "}
+              Add <span class="mono">/worktrees/</span> to{" "}
+              {p.repo ? `${repoName(p.repo)}'s` : "the repo's"} own{" "}
               <span class="mono">.git/info/exclude</span>, so git ignores that
               folder there; nothing tracked changes.
             </>,
@@ -244,26 +264,29 @@ export async function askCheckout(p: Pr, done: (moved: string[]) => void) {
     note: `Runs gh pr checkout ${p.number} --worktree ${x.plan.path}. Once it merges, its card offers to remove it.`,
     go: "Check out and review",
     run: async () => {
-      const r = (await src.value.act!(at, "checkout", {
-        number: p.number,
-        tag: x.tag,
-      })) as { entry: string; path: string };
+      const r = (await src.value.act!(
+        at,
+        "checkout",
+        { number: p.number, tag: x.tag },
+        p.repo
+      )) as { entry: string; path: string };
       done([]);
       go({ view: "review", entry: r.entry });
-      return `Checked out #${p.number} in ${r.path}`;
+      return `Checked out ${named(p)} in ${under(p, r.path)}`;
     },
   };
 }
 
 /** Asks before turning on auto-merge, naming the PR and the method; what stands in its way is said too. */
 export function askMerge(p: Pr, method: Method, done: () => void) {
+  const at = name.value;
   asking.value = {
-    title: `Merge #${p.number} when it's ready?`,
+    title: `Merge ${named(p)} when it's ready?`,
     lines: [
       <>
         GitHub merges{" "}
         <b>
-          #{p.number} {p.title}
+          {named(p)} {p.title}
         </b>{" "}
         into <span class="mono">{p.base}</span> with {WAY[method]}, once its
         checks pass and its reviews are in; if they already are, at once.
@@ -287,13 +310,14 @@ export function askMerge(p: Pr, method: Method, done: () => void) {
     note: `Runs gh pr merge ${p.number} --auto --${method}.`,
     go: "Merge when ready",
     run: async () => {
-      const r = (await src.value.act!(name.value, "merge", {
-        number: p.number,
-        method,
-        sha: p.sha,
-      })) as { said?: string };
+      const r = (await src.value.act!(
+        at,
+        "merge",
+        { number: p.number, method, sha: p.sha },
+        p.repo
+      )) as { said?: string };
       done();
-      return r.said || `Auto-merge is on for #${p.number}`;
+      return r.said || `Auto-merge is on for ${named(p)}`;
     },
   };
 }

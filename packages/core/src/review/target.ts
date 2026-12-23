@@ -218,11 +218,16 @@ export async function parts(
         (await run(dir, "rev-parse", "-q", "--verify", ref)).trim()
       )
     );
-  // The branch here, in each repo that has it; else, after a fetch, origin's copy alone, read as it is, nothing checked out (ADR-121)
-  let heads = await at(`refs/heads/${target.name}`);
-  if (!heads.some(Boolean)) {
-    heads = await at(`refs/remotes/origin/${target.name}`);
-  }
+  // The branch here, in each repo that has it; else, after a fetch, origin's copy alone, read as it is, nothing checked out (ADR-121):
+  // where no repo has it here, and in a repo an open PR comes from it in, though only the others have it here (ADR-142)
+  const here = await at(`refs/heads/${target.name}`);
+  const none = !here.some(Boolean);
+  const away =
+    none || target.bases ? await at(`refs/remotes/origin/${target.name}`) : [];
+  const heads = here.map(
+    (head, i) =>
+      head || (none || target.bases?.[repos[i]![1].slice(0, -1)] ? away[i] : "")
+  );
   for (const [i, [dir, prefix]] of repos.entries()) {
     const head = heads[i];
     if (!head) {

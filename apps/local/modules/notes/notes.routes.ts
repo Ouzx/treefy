@@ -138,7 +138,6 @@ function flaw(x: unknown): string | undefined {
           "lines",
           "symbol",
           "pr",
-          "repo",
           "text",
           "quote",
           "from",
@@ -165,9 +164,6 @@ function flaw(x: unknown): string | undefined {
     }
     if (at.pr !== undefined && !(string(at.pr) && PR.test(at.pr))) {
       return `${name}.pr is a PR, pr:<number>, or a branch, branch:<name>`;
-    }
-    if (at.repo !== undefined && !(string(at.repo) && safe(at.repo) && at.pr)) {
-      return `${name}.repo is the path of the repo ${name}.pr is in`;
     }
     if (
       at.text !== undefined &&

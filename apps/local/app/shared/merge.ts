@@ -1,7 +1,10 @@
+import { computed } from "@preact/signals";
 import { mergeOrder } from "@treefy/core";
 
 import type { Pr, Tasks } from "../types";
-import { lineOf, taskOf } from "./tasks";
+import { folder } from "./inbox";
+import { allPrs } from "./prs";
+import { lineOf, tasksHere, taskOf } from "./tasks";
 
 /** A piece of work with a PR open: its sentence, and its PRs in the order they merge. */
 export interface Work {
@@ -32,7 +35,6 @@ export function plain(title: string) {
 }
 
 const idOf = (p: Pr) => `${p.repo ?? ""}#${p.number}`;
-const folder = (repo = "") => repo.slice(repo.lastIndexOf("/") + 1);
 /** The PRs among `all` a PR is stacked on: the ones of its repo from the branch it merges into. */
 const under = (p: Pr, all: readonly Pr[]) =>
   all.filter((x) => x !== p && x.repo === p.repo && x.head === p.base);
@@ -77,3 +79,6 @@ export function worksOf(prs: readonly Pr[], tasks: Tasks | undefined): Work[] {
   });
   return mergeOrder(works);
 }
+
+/** The project's, by its PRs and lines as last read. */
+export const works = computed(() => worksOf(allPrs.value, tasksHere()));

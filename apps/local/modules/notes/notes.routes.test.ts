@@ -127,16 +127,15 @@ describe("notes and tours", () => {
     }
   });
 
-  test("a note on a PR's description or a review message: which text, the PR and its repo; anything else refused", async () => {
+  test("a note on a PR's description or a review message: which text and which PR; anything else refused", async () => {
     const { post } = await start(fixture());
-    const at = { pr: "pr:7", repo: "app", text: "description", quote: "Why" };
+    const at = { pr: "pr:app:7", text: "description", quote: "Why" };
     expect((await post({ ...NOTE, at })).status).toBe(200);
     expect((await post({ ...NOTE, at: { text: "message" } })).status).toBe(200);
     for (const bad of [
       { ...at, text: "title" },
-      { ...at, repo: "../app" },
-      { ...at, repo: 7 },
-      { repo: "app", text: "description" },
+      { ...at, pr: "pr:app:x" },
+      { ...at, repo: "app" },
     ]) {
       expect([bad, (await post({ ...NOTE, at: bad })).status]).toEqual([
         bad,

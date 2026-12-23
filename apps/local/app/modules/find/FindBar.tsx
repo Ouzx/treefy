@@ -635,7 +635,7 @@ const textBox = (a: Anchor) =>
     ),
   ].find((el) => {
     const at = JSON.parse(el.dataset.at!) as Anchor;
-    return at.text === a.text && at.pr === a.pr && at.repo === a.repo;
+    return at.text === a.text && at.pr === a.pr;
   });
 
 /**

@@ -1,0 +1,136 @@
+/* ── The merge order, the right column's first card (ADR-142): a row a piece of work, its PRs small beneath its sentence ── */
+.mo {
+  overflow: hidden;
+}
+.mo-list {
+  position: relative;
+  border-top: 1px solid var(--border);
+}
+.mo-row {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  padding: 12px 16px 12px 0;
+  background: var(--surface);
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
+  animation: ix-in var(--duration-medium) var(--ease-smooth-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--duration-stagger) / 2);
+}
+.mo-row + .mo-row {
+  border-top: 1px solid var(--border);
+}
+.mo-row:hover {
+  background: var(--bg-2);
+}
+/* One that left: over the others, where it stood, till it has faded */
+.mo-row.gone {
+  position: absolute;
+  inset-inline: 0;
+  border-top: 0;
+  pointer-events: none;
+}
+.mo-main,
+.mo-prs {
+  padding-left: 48px;
+}
+/* Its sentence's button is the whole row's, but for the PRs over it */
+.mo-main {
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  scroll-margin: calc(var(--top) + 8px) 0 8px;
+}
+.mo-main::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.kb .mo-main:focus-visible {
+  outline: none;
+}
+.kb .mo-main:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  border-radius: var(--radius-s);
+}
+.mo-main:active .mo-says {
+  transform: scale(0.992);
+}
+.mo-n {
+  position: absolute;
+  left: 0;
+  width: 48px;
+  text-align: center;
+  color: var(--fg-3);
+  font-weight: 600;
+}
+.mo-says {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  transform-origin: left;
+  transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+.mo-prs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 2px;
+  margin-left: -6px;
+}
+.mo-pr,
+.ix-prs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.mo-pr {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-smooth-out);
+}
+.mo-pr:hover {
+  background: var(--active);
+  color: var(--fg);
+}
+.mo-pr:active {
+  transform: scale(var(--press));
+}
+:is(.mo-pr, .ix-prs) .pchk {
+  margin-top: 0;
+}
+.mo-then {
+  flex: none;
+  margin-right: 4px;
+  color: var(--fg-3);
+}
+.mo-none {
+  padding: 0 20px 20px;
+  font-size: var(--text-md);
+}
+.mo-row > .skel {
+  width: 70%;
+  height: 16px;
+  margin: 10px 0 10px 48px;
+}
+/* In the inbox, a change's PRs under its title where their repos are worth saying */
+.ix-prs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}

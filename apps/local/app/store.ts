@@ -862,7 +862,6 @@ const placeKey = (a: Anchor) =>
     a.lines,
     a.symbol,
     a.pr,
-    a.repo,
     a.text,
     a.quote,
   ]);

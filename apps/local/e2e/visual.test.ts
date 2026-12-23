@@ -1,8 +1,10 @@
 import { readFileSync, statSync } from "node:fs";
+import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { saveTaskLine } from "../shared/notes";
 import { open, overflow } from "./open";
 
 const views = {
@@ -3177,16 +3179,19 @@ async function openQuay(page: Page, hash: string, theme?: "light" | "dark") {
   await open(page, hash, theme, "quay");
 }
 
-/** quay's PRs as GitHub would list them, made up: No bell between ten and six in both of its repos, the empty berth's in one. */
-async function quayPrs(page: Page) {
+/**
+ * quay's PRs as GitHub would list them, made up: No bell between ten and six in both of its repos, the empty berth's in one; with
+ * `more`, by a PR's id, what else one says.
+ */
+async function quayPrs(page: Page, more: Record<string, object> = {}) {
   const pr = (
     repo: string,
     number: number,
     head: string,
     title: string,
-    more: object = {}
+    own: object = {}
   ) => ({
-    id: `pr:${number}`,
+    id: `pr:${repo}:${number}`,
     number,
     title,
     state: "open",
@@ -3200,7 +3205,8 @@ async function quayPrs(page: Page) {
     files: [],
     mentions: [],
     repo,
-    ...more,
+    ...own,
+    ...more[`pr:${repo}:${number}`],
   });
   const prs = [
     pr("quay-api", 12, "wt/quiet-bells", "feat: no bell between ten and six", {
@@ -3208,6 +3214,8 @@ async function quayPrs(page: Page) {
     }),
     pr("quay-api", 14, "wt/empty-berth", "An empty berth says so", {
       author: "robin-ash",
+      files: ["src/berths.ts"],
+      labels: ["harbor board"],
     }),
     pr("quay-api", 9, "wt/tide-table", "The tide table reads faster", {
       state: "merged",
@@ -3217,7 +3225,17 @@ async function quayPrs(page: Page) {
       base: "next",
     }),
   ];
-  await page.route(/\/api\/prs\?.*inside=1/, (r) => r.fulfill({ json: prs }));
+  const graphs = ["quay-api", "quay-web"].map((repo) => ({
+    repo,
+    base: "main",
+    on: "main",
+    source: "github",
+    method: "squash",
+    prs: prs.filter((p) => p.repo === repo),
+  }));
+  await page.route(/\/api\/prs\?.*inside=1/, (r) =>
+    r.fulfill({ json: graphs })
+  );
   await page.route(/\/api\/pr\?/, (r) => {
     const q = new URL(r.request().url()).searchParams;
     return r.fulfill({
@@ -3293,12 +3311,18 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(await found("prs: web 5")).toEqual([[bells, both]]);
     expect(await found("prs: sam-l")).toEqual([[bells, "author sam-lee"]]);
     expect(await found("prs: next bells")).toEqual([[bells, "into next"]]);
-    // What its agent says it does, in words its title doesn't have
-    expect(await found("prs: berth no ship")).toEqual([
+    // What its agent says it does, a label, a file of it
+    expect(await found("prs: in place")).toEqual([
       [
         "#14 An empty berth says so",
         "does A berth with no ship says so, in place of nothing.",
       ],
+    ]);
+    expect(await found("prs: harbor")).toEqual([
+      ["#14 An empty berth says so", "label harbor board"],
+    ]);
+    expect(await found("prs: berths.ts")).toEqual([
+      ["#14 An empty berth says so", "file quay-api/src/berths.ts"],
     ]);
     // One whose branch isn't here
     expect(await found("prs: merged")).toEqual([
@@ -3307,8 +3331,19 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
         "merged · quay-api · wt/tide-table → main",
       ],
     ]);
+    // In a search of everything too
+    expect(await found("tide table")).toEqual([
+      [
+        "#9 The tide table reads faster",
+        "merged · quay-api · wt/tide-table → main",
+      ],
+    ]);
     expect(await found("branches: web names")).toEqual([
       ["wt/bell-names", "quay-web · feat: bell-names"],
+    ]);
+    // A branch with a PR is a branch too, and says it
+    expect(await found("branches: quiet")).toEqual([
+      ["wt/quiet-bells", `quay-api #12 · quay-web #5 ${bells}`],
     ]);
     expect(await found("prs: bell-na")).toEqual([
       ["wt/bell-names", "quay-web · feat: bell-names"],
@@ -3318,6 +3353,180 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbell-names/);
+  });
+
+  test("Overview's right column opens with the merge order: a row a piece of work, its PRs as they merge; a press opens its review, on a PR that one's", async ({
+    page,
+  }) => {
+    const checks = { state: "fail", pass: 1, fail: 1, pending: 0, failing: [] };
+    await quayPrs(page, {
+      "pr:quay-api:14": { state: "draft" },
+      "pr:quay-web:5": { checks },
+    });
+    await openQuay(page, "#overview");
+    const card = page.locator(".grid-2 > .stack").nth(1).locator("> *").first();
+    await expect(card.locator("h3")).toHaveText("Merge order");
+    const rows = card.locator(".mo-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.nth(0)).toHaveText(
+      /^1The quay's bells rest between ten and six, but for a storm\.quay-api #12quay-web #5$/
+    );
+    await expect(rows.nth(0).locator(".pchk")).toHaveAttribute(
+      "aria-label",
+      "1 of 2 checks failing"
+    );
+    // A draft last, said so
+    await expect(rows.nth(1)).toHaveText(/quay-api #14draft$/);
+    expect(await overflow(page)).toEqual([]);
+    await rows.nth(1).locator(".mo-pr").click();
+    await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
+    await page.goBack();
+    // By the keys: the last row going up, then the one above; D opens it
+    await expect(rows).toHaveCount(2);
+    await page.keyboard.press("w");
+    await expect(rows.nth(1).locator(".mo-main")).toBeFocused();
+    await page.keyboard.press("w");
+    await page.keyboard.press("d");
+    await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fquiet-bells/);
+  });
+
+  test("an agent's new line moves its row while you look, sliding there, and says why in its tooltip; one that merged leaves", async ({
+    page,
+  }) => {
+    const store = join(process.env.TREEFY_E2E_QUAY!, ".git/treefy");
+    const line = {
+      after: [] as string[],
+      entry: "branch:wt/empty-berth",
+      repos: [],
+      says: "A berth with no ship says so, in place of nothing.",
+      written: "2026-11-30T10:00:00Z",
+    };
+    const more: Record<string, object> = {};
+    await quayPrs(page, more);
+    await openQuay(page, "#overview");
+    const says = page.locator(".mo-says");
+    const [berth, bells] = [
+      line.says,
+      "The quay's bells rest between ten and six, but for a storm.",
+    ];
+    // The smaller first, till its agent says it waits for the other
+    await expect(says).toHaveText([berth, bells]);
+    await page.evaluate(() => {
+      const slid: string[] = [];
+      const real = Element.prototype.animate;
+      Element.prototype.animate = function animate(frames, how) {
+        slid.push(JSON.stringify(frames));
+        return real.call(this, frames, how);
+      };
+      Object.assign(globalThis, { slid });
+    });
+    const slid = () =>
+      page.evaluate(() => (globalThis as unknown as { slid: string[] }).slid);
+    try {
+      saveTaskLine(store, { ...line, after: ["wt/quiet-bells"] });
+      await expect(says).toHaveText([bells, berth], { timeout: 15_000 });
+      expect(
+        (await slid()).filter((f) => f.includes("translateY"))
+      ).toHaveLength(2);
+      await expect(page.locator(".mo-main").nth(1)).toHaveAttribute(
+        "title",
+        `After 1: ${bells}`
+      );
+    } finally {
+      saveTaskLine(store, line);
+    }
+    await expect(says).toHaveText([berth, bells], { timeout: 15_000 });
+    // Merged since: gone from the list, once it has faded
+    await quayPrs(page, { "pr:quay-api:14": { state: "merged" } });
+    saveTaskLine(store, { ...line, written: "2026-11-30T11:00:00Z" });
+    await expect(says).toHaveText([bells], { timeout: 15_000 });
+    expect((await slid()).some((f) => f.includes("opacity"))).toBe(true);
+    saveTaskLine(store, line);
+  });
+
+  test("Overview: a branch with PRs in two repos is one row, held by what's wrong in either; one only origin has is a row to review", async ({
+    page,
+  }) => {
+    await quayPrs(page, {
+      "pr:quay-web:5": { state: "draft" },
+      "pr:quay-api:9": {
+        state: "open",
+        head: "wt/tide-table",
+        origin: true,
+        updated: "2026-11-30T10:00:00Z",
+      },
+    });
+    await openQuay(page, "#overview");
+    const row = (text: string) => page.locator(".ix-row", { hasText: text });
+    await expect(row("feat: no bell between ten and six")).toHaveCount(1);
+    await expect(
+      row("feat: no bell between ten and six").locator(".ix-prs > span")
+    ).toHaveText(["quay-api #12", "quay-web #5draft"]);
+    await expect(
+      row("feat: no bell between ten and six").locator(".ix-why")
+    ).toHaveText("quay-web #5 is a draft");
+    const tide = row("The tide table reads faster");
+    await expect(tide.locator(".ix-go")).toHaveText(/Review it/);
+    await tide.locator(".ix-main").click();
+    await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Ftide-table/);
+    await expect(
+      page.locator("[aria-label='Switch the change under review']")
+    ).toContainText("#9 The tide table reads faster");
+  });
+
+  test("an action on an inner repo's PR names that repo as it asks, and runs there", async ({
+    page,
+  }) => {
+    const sha = "a".repeat(40);
+    await quayPrs(page, {
+      "pr:quay-api:12": { sha, review: "approved" },
+      "pr:quay-web:5": { sha, review: "approved" },
+    });
+    const asked: unknown[] = [];
+    await page.route(/\/api\/prs\/merge\?/, (r) => {
+      asked.push([
+        new URL(r.request().url()).searchParams.get("repo"),
+        r.request().postDataJSON(),
+      ]);
+      return r.fulfill({ json: {} });
+    });
+    await openQuay(page, "#overview");
+    // Of its two, the next in the order they merge, one a press
+    await page.getByRole("button", { name: "Merge quay-api #12" }).click();
+    const ask = page.locator(".pask");
+    await expect(ask).toContainText("Merge quay-api #12 when it's ready?");
+    await ask.getByRole("button", { name: "Merge when ready" }).click();
+    await expect(page.locator(".toasts, .toast").first()).toContainText(
+      "Auto-merge is on for quay-api #12"
+    );
+    expect(asked).toEqual([
+      ["quay-api", { number: 12, method: "squash", sha }],
+    ]);
+  });
+
+  test("the PRs page lists every repo's PRs under its name, its map the picked one's; an inner PR picked has its card, and is found again by its address", async ({
+    page,
+  }) => {
+    await quayPrs(page);
+    await openQuay(page, "#prs");
+    await expect(page.locator(".pgroup b")).toHaveText([
+      "quay-api",
+      "quay-web",
+    ]);
+    const map = page.locator(".atlas-repo");
+    await expect(map).toHaveText("quay-api");
+    await expect(page.locator(".g-nodes > [data-id^='pr:']")).toHaveCount(3);
+    await page.locator(".pgroup", { hasText: "quay-web" }).click();
+    await expect(map).toHaveText("quay-web");
+    await expect(page.locator(".g-nodes > [data-id^='pr:']")).toHaveCount(1);
+    await page.locator(".pitem", { hasText: "#14" }).click();
+    await expect(map).toHaveText("quay-api");
+    await expect(page).toHaveURL(/pr=pr%3Aquay-api%3A14/);
+    await page.reload();
+    await expect(page.locator(".pcard")).toContainText(
+      "quay-api #14 An empty berth says so"
+    );
+    expect(await overflow(page)).toEqual([]);
   });
 
   test("Review's PR view shows each repo's message, one after the other", async ({
@@ -3358,19 +3567,27 @@ test("a change no tree doc explains draws the trees of its PR's message in the f
     r.fulfill({
       json: [
         {
-          additions: 3,
           base: "main",
-          created: "2026-11-28T10:00:00Z",
-          deletions: 0,
-          entry: "branch:wt/bell-names",
-          files: [],
-          head: "wt/bell-names",
-          id: "pr:21",
-          mentions: [],
-          number: 21,
+
           repo: "quay-web",
-          state: "open",
-          title: "Each bell has a name",
+          source: "github",
+          prs: [
+            {
+              additions: 3,
+              base: "main",
+              created: "2026-11-28T10:00:00Z",
+              deletions: 0,
+              entry: "branch:wt/bell-names",
+              files: [],
+              head: "wt/bell-names",
+              id: "pr:quay-web:21",
+              mentions: [],
+              number: 21,
+              repo: "quay-web",
+              state: "open",
+              title: "Each bell has a name",
+            },
+          ],
         },
       ],
     })
@@ -3483,7 +3700,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   );
   await page.keyboard.press("Escape");
   // A round of the app over names that tell: a change, its trees, a menu left, a search, a note, Diff, a page error
-  await page.locator(".ix-row", { hasText: "quiet-bells" }).first().click();
+  await page.locator(".ix-main", { hasText: "quay-web #5" }).click();
   await page.locator(".grp.press").nth(1).click();
   await page.keyboard.press("s");
   await page.locator("[aria-label='Switch the change under review']").click();

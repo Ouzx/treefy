@@ -1,7 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import { useEffect } from "preact/hooks";
 
-import { answered, graph, turns } from "../../shared/prs";
+import { answered, graphs, refOf, repoName, turns } from "../../shared/prs";
 import { chime } from "../../shared/sound";
 import { store as kept } from "../../shared/util";
 import {
@@ -35,25 +35,31 @@ function tell(news: { title: string; body: string }[]) {
   }
 }
 
-// Each read of the PRs against the one before, per project: an agent's branch with new commits, a check that started failing
-let before: { at: string; g: PrGraph } | undefined;
+// Each read of the PRs against the one before, per project and repo: an agent's branch with new commits, a check that started failing
+let before = new Map<string, PrGraph>();
 effect(() => {
-  const now = graph.value;
-  if (!now) {
-    return;
-  }
-  const was = before?.at === now.at ? before.g : undefined;
+  const now = new Map(
+    graphs.value.map((g) => [`${name.peek()}\n${g.repo ?? ""}`, g])
+  );
+  const was = before;
   before = now;
-  if (!was || !turnsOn.peek()) {
+  if (!turnsOn.peek()) {
     return;
   }
+  const news = [...now].flatMap(([key, g]) => {
+    const old = was.get(key);
+    return old && old !== g
+      ? turns(old, g, g.repo ? g.on : project.peek()?.head.branch)
+      : [];
+  });
   tell(
-    turns(was, now.g, project.peek()?.head.branch).map((t) => {
-      const what = t.pr.number ? `#${t.pr.number} ${t.pr.title}` : t.pr.title;
+    news.map((t) => {
+      const what = t.pr.number ? `${refOf(t.pr)} ${t.pr.title}` : t.pr.title;
+      const where = t.pr.repo ? ` in ${repoName(t.pr.repo)}` : "";
       return t.kind === "commits"
-        ? { title: `New commits on ${t.pr.head}`, body: what }
+        ? { title: `New commits on ${t.pr.head}${where}`, body: what }
         : {
-            title: `Checks failing on ${t.pr.number ? `#${t.pr.number}` : t.pr.head}`,
+            title: `Checks failing on ${t.pr.number ? refOf(t.pr) : t.pr.head}`,
             body: t.pr.checks!.failing.map((f) => f.name).join(", ") || what,
           };
     })
@@ -122,7 +128,7 @@ export function TurnBell() {
       return toast("I won't tell you when it's your turn");
     }
     // What's news counts from the next read on, not from whatever was read before the bell was on
-    before = undefined;
+    before = new Map();
     // The sound you'll hear; and a press lets the page play it from now on
     if (settings.value.sound) {
       chime("turn", settings.value.volume);

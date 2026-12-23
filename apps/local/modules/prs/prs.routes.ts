@@ -27,7 +27,7 @@ export async function prsRoutes(
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/prs": {
       try {
-        // Its own, as the graph the PRs page draws; or `inside`, those of the repos in it, each with the repo it's in
+        // Its own, as the graph the PRs page draws; or `inside`, a graph for each repo in it, naming that repo
         return await (q("inside") ? repo.prsInside : repo.prs).answer(
           q("after"),
           q("again") === "1"
@@ -85,7 +85,7 @@ export async function prsRoutes(
           url.pathname.slice("/api/prs/".length),
           body
         );
-        // Its PRs read again, as the page's own are by its next ask
+        // Its PRs read again, as the page's own are by its next ask, which waits for them
         if (at) {
           void graph.again().catch(() => {});
         }
@@ -116,7 +116,7 @@ export async function prsRoutes(
       if (!ok) {
         return fail(
           400,
-          'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), a note of at most 500 characters'
+          'a link is {"from", "to", "note"?}: two different PRs (pr:<n>) or branches (branch:<name>), or pr:<path>:<n> in a repo inside, a note of at most 500 characters'
         );
       }
       saveLink(await store(), l);

@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { firstLine, placeText } from "@treefy/core";
+import { firstLine, idWords, placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { placeRoute, routeOf } from "../../shared/from";
@@ -82,11 +82,7 @@ export function anchorWords(a?: Anchor) {
     parts.push("Review message");
   }
   if (a.pr) {
-    parts.push(
-      a.pr.startsWith("pr:")
-        ? `PR #${a.pr.slice(3)}${a.repo ? ` (${a.repo})` : ""}`
-        : `branch ${a.pr.slice(7)}`
-    );
+    parts.push(`${a.pr.startsWith("pr:") ? "PR " : ""}${idWords(a.pr)}`);
   }
   if (a.text === "description") {
     parts.push("description");

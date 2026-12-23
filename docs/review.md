@@ -6,6 +6,7 @@ Legend: ① must read
 ├── 1. What to review → packages/core/src/review/target.ts#targetOf
 │   ├── A branch ..... its commits since it left its base, in the repo and each submodule that has it
 │   │     one none has here, only origin's copy after a fetch: that copy, read as it is, nothing checked out (ADR-121) (packages/core/src/review/target.ts#parts)
+│   │     one here in some repos, with an open PR in another from origin's copy alone: that copy too, as the app asks it (ADR-142)
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index; in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review/target.ts#untracked)
@@ -78,7 +79,7 @@ A range, `commit:<from>..<to>`, reads from where its ends meet, their merge base
 
 A branch name reviews as one group in the repo and every submodule that has a branch by that name, so one task's `wt/<topic>` across repos reads as one change. Paths in a submodule start with the submodule's path.
 
-A branch no repo here has, but origin's copy does after a fetch (`refs/remotes/origin/<name>`), reviews as that copy, in each repo that has it, nothing checked out, so the app reviews a branch someone else pushed as it stands on origin (ADR-121). A branch here of that name, in any repo, comes first: origin's copy is read only when none has it. Its id stays `branch:<name>`, so once it is checked out the same review, its marks and its verdict, go on with the branch here; each mark remembers the head it was made on.
+A branch no repo here has, but origin's copy does after a fetch (`refs/remotes/origin/<name>`), reviews as that copy, in each repo that has it, nothing checked out, so the app reviews a branch someone else pushed as it stands on origin (ADR-121). A branch here of that name, in any repo, comes first: origin's copy is read only when none has it, or in a repo an open PR comes from it in, which the app knows from GitHub, so a change with a PR in two repos and its branch here in one is reviewed whole (ADR-142). Its id stays `branch:<name>`, so once it is checked out the same review, its marks and its verdict, go on with the branch here; each mark remembers the head it was made on.
 
 ## Its PR's base, given per repo
 

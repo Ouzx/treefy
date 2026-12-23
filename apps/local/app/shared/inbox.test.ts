@@ -108,7 +108,7 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       why: "uncommitted changes",
       next: "review",
     });
-    expect(sort(branch({ pr: pr("pr:4", { state: "draft" }) }))).toEqual({
+    expect(sort(branch({ prs: [pr("pr:4", { state: "draft" })] }))).toEqual({
       section: "writing",
       why: "a draft PR",
       next: "review",
@@ -146,9 +146,13 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
         branch({ seen, verdict: { kind: "changes", rev: "r2", at: seen.at } })
       )
     ).toEqual({ section: "agent", why: "changes requested", next: "review" });
-    expect(sort({ kind: "pr", pr: pr("pr:9", { review: "changes" }) })).toEqual(
-      { section: "agent", why: "changes requested on GitHub", next: "checkout" }
-    );
+    expect(
+      sort({ kind: "pr", prs: [pr("pr:9", { review: "changes" })] })
+    ).toEqual({
+      section: "agent",
+      why: "changes requested on GitHub",
+      next: "checkout",
+    });
     // New commits since you asked: yours again, even while the agent is still at it
     expect(
       sort(
@@ -169,8 +173,10 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
     const seen = { rev: "r2", at: before(HOUR / 2) };
     const approved = { kind: "approved" as const, rev: "r2", at: seen.at };
     const open = pr("pr:7", { sha: "a".repeat(40), checks: pass });
-    const head = open.sha;
-    expect(sort(branch({ seen, verdict: approved, pr: open, head }))).toEqual({
+    const heads = { "": open.sha! };
+    expect(
+      sort(branch({ seen, verdict: approved, prs: [open], heads }))
+    ).toEqual({
       section: "merge",
       why: "approved, checks passing",
       next: "merge",
@@ -183,8 +189,8 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
             seen,
             verdict: approved,
             marked: true,
-            pr: open,
-            ...(other && { head: other }),
+            prs: [open],
+            ...(other && { heads: { "": other } }),
           })
         )
       ).toEqual({
@@ -197,8 +203,8 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       sort(
         branch({
           seen,
-          pr: { ...open, review: "approved" },
-          head: "b".repeat(40),
+          prs: [{ ...open, review: "approved" }],
+          heads: { "": "b".repeat(40) },
         })
       )
     ).toEqual({
@@ -214,11 +220,13 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
     expect(
       sort({
         kind: "pr",
-        pr: {
-          ...open,
-          review: "approved",
-          checks: { ...pass, state: "pending", pending: 1 },
-        },
+        prs: [
+          {
+            ...open,
+            review: "approved",
+            checks: { ...pass, state: "pending", pending: 1 },
+          },
+        ],
       })
     ).toEqual({
       section: "merge",
@@ -230,8 +238,8 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
         branch({
           seen,
           verdict: approved,
-          pr: { ...open, auto: "squash" },
-          head,
+          prs: [{ ...open, auto: "squash" }],
+          heads,
         })
       )
     ).toEqual({
@@ -251,15 +259,17 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
         branch({
           seen,
           verdict: approved,
-          pr: {
-            ...open,
-            checks: {
-              ...pass,
-              state: "fail",
-              fail: 1,
-              failing: [{ name: "lint" }],
+          prs: [
+            {
+              ...open,
+              checks: {
+                ...pass,
+                state: "fail",
+                fail: 1,
+                failing: [{ name: "lint" }],
+              },
             },
-          },
+          ],
         })
       )
     ).toEqual({
@@ -269,7 +279,11 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
     });
     expect(
       sort(
-        branch({ seen, verdict: approved, pr: { ...open, merge: "conflicts" } })
+        branch({
+          seen,
+          verdict: approved,
+          prs: [{ ...open, merge: "conflicts" }],
+        })
       )
     ).toEqual({
       section: "agent",
@@ -282,7 +296,7 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
         branch({
           seen,
           marked: true,
-          pr: { ...open, review: "approved" },
+          prs: [{ ...open, review: "approved" }],
           notes: [note("n1", { kind: "must-fix" })],
         })
       )?.section
@@ -297,30 +311,30 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       tip: "c1",
       sha: "c1",
     });
-    expect(sort({ kind: "pr", pr: merged })).toEqual({
+    expect(sort({ kind: "pr", prs: [merged] })).toEqual({
       section: "merged",
       why: "merged; its branch is still here",
       next: "cleanup",
     });
     expect(
-      sort({ kind: "pr", pr: { ...merged, worktree: "worktrees/x" } })
+      sort({ kind: "pr", prs: [{ ...merged, worktree: "worktrees/x" }] })
     ).toEqual({
       section: "merged",
       why: "merged; its branch and worktree are still here",
       next: "cleanup",
     });
     // A branch other PRs merge into (a release PR from dev, a back-merge from main) is never offered for clean-up
-    expect(sort({ kind: "pr", pr: merged, into: true })).toEqual({
+    expect(sort({ kind: "pr", prs: [merged], into: true })).toEqual({
       section: "merged",
       why: "merged; other PRs merge into its branch, which stays",
     });
     const gone = { ...merged, entry: undefined, tip: undefined };
     expect(
-      sort({ kind: "pr", pr: { ...gone, closed: before(LATELY - HOUR) } })
+      sort({ kind: "pr", prs: [{ ...gone, closed: before(LATELY - HOUR) }] })
     ).toEqual({ section: "merged", why: "merged" });
-    expect(sort({ kind: "pr", pr: gone })).toBeUndefined();
+    expect(sort({ kind: "pr", prs: [gone] })).toBeUndefined();
     // A branch that moved on past what merged is work again, its merged PR no longer its
-    expect(sort(branch({ pr: { ...merged, tip: "c2" } }))).toEqual({
+    expect(sort(branch({ prs: [{ ...merged, tip: "c2" }] }))).toEqual({
       section: "yours",
       why: "not reviewed yet",
       next: "review",
@@ -333,10 +347,10 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
     const merged = { state: "merged" } as Pr;
     expect(benched({})).toBe(false);
     expect(benched({ stale: "idle" })).toBe(true);
-    expect(benched({ stale: "idle", pr: merged })).toBe(true);
+    expect(benched({ stale: "idle", prs: [merged] })).toBe(true);
     // An open or draft PR, or uncommitted changes in its worktree, keep it someone's turn
-    expect(benched({ stale: "idle", pr: open })).toBe(false);
-    expect(benched({ stale: "gone", pr: draft })).toBe(false);
+    expect(benched({ stale: "idle", prs: [open] })).toBe(false);
+    expect(benched({ stale: "gone", prs: [draft] })).toBe(false);
     expect(benched({ stale: "merged", dirty: true })).toBe(false);
   });
 
@@ -345,10 +359,10 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       expect(sort(branch({ stale }))).toBeUndefined();
       // A branch with no PR on GitHub has the atlas's own, as a branch with no PR yet
       expect(
-        sort(branch({ stale, pr: pr("branch:wt/x", { state: "local" }) }))
+        sort(branch({ stale, prs: [pr("branch:wt/x", { state: "local" })] }))
       ).toBeUndefined();
     }
-    expect(sort(branch({ stale: "idle", pr: pr("pr:4") }))).toEqual({
+    expect(sort(branch({ stale: "idle", prs: [pr("pr:4")] }))).toEqual({
       section: "yours",
       why: "not reviewed yet",
       next: "review",
@@ -363,7 +377,7 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       tip: "c1",
       sha: "c1",
     });
-    expect(sort(branch({ stale: "gone", pr: merged }))).toEqual({
+    expect(sort(branch({ stale: "gone", prs: [merged] }))).toEqual({
       section: "merged",
       why: "merged; its branch is still here",
       next: "cleanup",
@@ -371,34 +385,137 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
   });
 
   test("a PR whose branch isn't here: yours when it's open, in progress as a draft, none once closed", () => {
-    expect(sort({ kind: "pr", pr: pr("pr:8") })).toEqual({
+    expect(sort({ kind: "pr", prs: [pr("pr:8")] })).toEqual({
       section: "yours",
       why: "its branch isn't here",
       next: "checkout",
     });
-    expect(sort({ kind: "pr", pr: pr("pr:8"), news: true })).toEqual({
+    expect(sort({ kind: "pr", prs: [pr("pr:8")], news: true })).toEqual({
       section: "yours",
       why: "changed since you looked",
       next: "checkout",
     });
     expect(
-      sort({ kind: "pr", pr: pr("pr:8", { review: "required" }) })?.why
+      sort({ kind: "pr", prs: [pr("pr:8", { review: "required" })] })?.why
     ).toBe("review required");
-    expect(sort({ kind: "pr", pr: pr("pr:8", { state: "draft" }) })).toEqual({
-      section: "writing",
-      why: "a draft PR",
-      next: "checkout",
-    });
+    expect(sort({ kind: "pr", prs: [pr("pr:8", { state: "draft" })] })).toEqual(
+      {
+        section: "writing",
+        why: "a draft PR",
+        next: "checkout",
+      }
+    );
     expect(
-      sort({ kind: "pr", pr: pr("pr:8", { state: "closed" }) })
+      sort({ kind: "pr", prs: [pr("pr:8", { state: "closed" })] })
     ).toBeUndefined();
     // Its branch here, with no change of its own left: its review opens
     expect(
-      sort({ kind: "pr", pr: pr("pr:8", { entry: "branch:pr:8" }) })
+      sort({ kind: "pr", prs: [pr("pr:8", { entry: "branch:pr:8" })] })
     ).toEqual({
       section: "yours",
       why: "no change of its own here",
       next: "review",
+    });
+  });
+});
+
+describe("sortOf in a workspace: a change's PRs in several repos, one row by them all (ADR-142)", () => {
+  const seen = { rev: "r2", at: before(HOUR / 2) };
+  const a = "a".repeat(40);
+  const b = "b".repeat(40);
+  const app = pr("pr:app:12", {
+    number: 12,
+    repo: "app",
+    sha: a,
+    checks: pass,
+  });
+  const web = pr("pr:web:5", { number: 5, repo: "web", sha: b, checks: pass });
+  const read = { app: a, web: b };
+  const two = (x: Partial<Pr>, more: Partial<Change> = {}) =>
+    sort(
+      branch({
+        seen,
+        marked: true,
+        heads: read,
+        prs: [app, { ...web, ...x }],
+        ...more,
+      })
+    );
+
+  test("ready to merge only when every one is; what holds it names the PR it's on", () => {
+    expect(two({})).toEqual({
+      section: "merge",
+      why: "every change reviewed, checks passing",
+      next: "merge",
+    });
+    expect(
+      two({ checks: { ...pass, state: "pending", pending: 1 } })?.why
+    ).toBe("every change reviewed, checks running");
+    expect(two({ checks: { ...pass, state: "fail", fail: 1 } })).toEqual({
+      section: "agent",
+      why: "every change reviewed, but web #5's checks fail",
+      next: "review",
+    });
+    expect(two({ merge: "conflicts" })?.why).toBe(
+      "every change reviewed, but web #5 conflicts with main"
+    );
+    expect(two({ state: "draft" })).toEqual({
+      section: "merge",
+      why: "every change reviewed, checks passing, web #5 still a draft",
+      next: "review",
+    });
+    expect(two({}, { heads: { ...read, web: a } })).toEqual({
+      section: "merge",
+      why: "every change reviewed, checks passing, GitHub's head of web #5 isn't the one reviewed here",
+      next: "review",
+    });
+    expect(two({ review: "approved" }, { marked: false })?.section).toBe(
+      "yours"
+    );
+  });
+
+  test("a draft in one, or changes asked in one, says which; auto-merge is on once it is in each", () => {
+    expect(two({ state: "draft" }, { seen: undefined })).toMatchObject({
+      section: "writing",
+      why: "web #5 is a draft",
+    });
+    expect(two({ review: "changes" }, { rev: undefined })).toMatchObject({
+      section: "agent",
+      why: "changes requested on GitHub in web #5",
+    });
+    expect(two({ auto: "squash" })?.next).toBe("merge");
+    expect(
+      sort(
+        branch({
+          seen,
+          marked: true,
+          heads: read,
+          prs: [app, web].map((p) => ({ ...p, auto: "squash" as const })),
+        })
+      )
+    ).toEqual({
+      section: "merge",
+      why: "every change reviewed, checks passing; auto-merge on",
+    });
+  });
+
+  test("merged once each is: one still open keeps it where that one is", () => {
+    const merged = { state: "merged" as const, closed: before(HOUR) };
+    expect(two(merged)?.section).toBe("merge");
+    expect(
+      sort({
+        kind: "branch",
+        prs: [app, web].map((p) => ({
+          ...p,
+          ...merged,
+          entry: "branch:wt/x",
+          tip: p.sha!,
+        })),
+      })
+    ).toEqual({
+      section: "merged",
+      why: "merged; its branch is still here",
+      next: "cleanup",
     });
   });
 });
@@ -433,7 +550,7 @@ describe("rowsOf: every branch, worktree and PR, once each", () => {
       }),
     ];
     const rows = rowsOf(entries, prs);
-    expect(rows.map((r) => [r.id, r.pr?.id, !!r.dirty])).toEqual([
+    expect(rows.map((r) => [r.id, r.prs[0]?.id, !!r.dirty])).toEqual([
       ["branch:a", "pr:5", true],
       ["branch:b", "branch:b", false],
       ["worktree:/w/a", undefined, false],
@@ -453,11 +570,57 @@ describe("rowsOf: every branch, worktree and PR, once each", () => {
       }),
     ];
     expect(
-      rowsOf([entry("branch:a")], prs).map((r) => [r.id, r.pr?.id])
+      rowsOf([entry("branch:a")], prs).map((r) => [r.id, r.prs[0]?.id])
     ).toEqual([
       ["branch:a", "pr:4"],
       ["pr:2", "pr:2"],
       ["pr:3", "pr:3"],
+    ]);
+  });
+});
+
+describe("rowsOf in a workspace (ADR-142)", () => {
+  const at = (head: string, more: Partial<Entry> = {}): Entry => ({
+    id: `branch:${head}`,
+    target: { kind: "branch", name: head },
+    label: head,
+    ...more,
+  });
+  const of = (rows: ReturnType<typeof rowsOf>) =>
+    rows.map((r) => [r.id, r.prs.map((p) => p.id)]);
+
+  test("a branch with PRs in several repos is one row with each on it, the one only origin has there among them", () => {
+    const here = { head: "x", entry: "branch:x" };
+    const prs = [
+      pr("branch:x", { ...here, number: undefined, state: "local" }),
+      pr("pr:app:2", { ...here, number: 2, repo: "app" }),
+      pr("pr:app:1", { ...here, number: 1, repo: "app", state: "merged" }),
+      pr("pr:web:9", { head: "x", origin: true, number: 9, repo: "web" }),
+    ];
+    expect(of(rowsOf([at("x")], prs))).toEqual([
+      ["branch:x", ["pr:app:2", "pr:web:9"]],
+    ]);
+  });
+
+  test("a PR whose branch only origin has is that branch's row, to review; one on no branch here or there its own, one row for the PRs of a name in several repos", () => {
+    const away = { head: "y", origin: true as const, repo: "web" };
+    const prs = [
+      pr("pr:web:3", { ...away, number: 3 }),
+      ...["app", "web"].map((repo) =>
+        pr(`pr:${repo}:8`, {
+          head: "done",
+          number: 8,
+          repo,
+          state: "merged",
+          closed: before(HOUR),
+        })
+      ),
+      pr("pr:web:4", { head: "patch-1", number: 4, repo: "web" }),
+    ];
+    expect(of(rowsOf([], prs, [at("y", { place: "origin" })]))).toEqual([
+      ["branch:y", ["pr:web:3"]],
+      ["pr:app:8", ["pr:app:8", "pr:web:8"]],
+      ["pr:web:4", ["pr:web:4"]],
     ]);
   });
 });
@@ -552,8 +715,8 @@ describe("rowsOf and a branch that moved past its PR", () => {
       sha: "a".repeat(40),
       tip,
     });
-    expect(rowsOf([e], [merged("a".repeat(40))])[0]!.pr?.number).toBe(3);
-    expect(rowsOf([e], [merged("b".repeat(40))])[0]!.pr).toBeUndefined();
+    expect(rowsOf([e], [merged("a".repeat(40))])[0]!.prs[0]?.number).toBe(3);
+    expect(rowsOf([e], [merged("b".repeat(40))])[0]!.prs).toEqual([]);
   });
 });
 

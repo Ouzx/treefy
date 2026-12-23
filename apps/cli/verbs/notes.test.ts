@@ -191,8 +191,7 @@ describe("treefy notes and treefy tour", () => {
       store,
       note("n-said", "s1", 1, {
         at: {
-          pr: "pr:7",
-          repo: "app",
+          pr: "pr:app:7",
           text: "description",
           quote: "a minute before",
         },
@@ -206,7 +205,7 @@ describe("treefy notes and treefy tour", () => {
     activate(store, "s1");
     expect(run(["notes"], wt)[1]).toContain(
       t(
-        "- n-said on branch:wt/send, at lib/src/job.ts:2, on the description of PR #7 (app), the review message (treefy message) of PR #7 › ring the bell",
+        "- n-said on branch:wt/send, at lib/src/job.ts:2, on the description of PR app #7, the review message (treefy message) of PR #7 › ring the bell",
         "  > a minute before",
         "  Say why a minute.",
         ""

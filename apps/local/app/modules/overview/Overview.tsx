@@ -34,7 +34,16 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
-import { graph, headOf, prsHere, refsOf } from "../../shared/prs";
+import {
+  allPrs,
+  filesOf,
+  graphOf,
+  graphs,
+  headsOf,
+  prsHere,
+  refsOf,
+  remotes,
+} from "../../shared/prs";
 import { pressKey } from "../../shared/Tip";
 import { paced, plural } from "../../shared/util";
 import {
@@ -50,7 +59,7 @@ import {
   src,
   toast,
 } from "../../store";
-import type { About, Lanes } from "../../types";
+import type { About, Lanes, Pr } from "../../types";
 import { LaneGraph } from "../prs/Lanes";
 import { MiniAtlas } from "../prs/MiniAtlas";
 import { isNews, readPrs } from "../prs/Prs";
@@ -59,6 +68,7 @@ import { goLink, linked, needLink } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Around } from "./Around";
 import { EntryRow, InboxRow } from "./InboxRow";
+import { MergeOrder } from "./MergeOrder";
 import { pageOf, Pager } from "./pager";
 
 /** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */
@@ -125,8 +135,8 @@ export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
   const facts = useMemo(() => factsOf(cat), [cat]);
-  // W and S walk the inbox's rows, then the recent commits; D or Enter on one opens it, as its button does; a PR's keys press the
-  // focused row's action
+  // W and S walk the inbox's rows, then the recent commits and the merge order; D or Enter on one opens it, as its button does; a
+  // PR's keys press the focused row's action
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["up", "down", "in", "merge", "cleanup", "checkout"]);
@@ -134,7 +144,7 @@ export function Overview() {
         return;
       }
       const row = document.activeElement?.closest<HTMLElement>(
-        ".ix-main, .entries .entry"
+        ".ix-main, .entries .entry, .mo-main"
       );
       if (k === "up" || k === "down") {
         e.preventDefault();
@@ -142,7 +152,7 @@ export function Overview() {
         walk(
           [
             ...document.querySelectorAll<HTMLElement>(
-              ".ix-main, .entries .entry"
+              ".ix-main, .entries .entry, .mo-main"
             ),
           ].filter((x) => !x.closest("details:not([open])")),
           k === "down"
@@ -159,12 +169,12 @@ export function Overview() {
   }, []);
 
   // The PRs, read once a project; a change the server tells reads them again, as the store reads the reviews again, so each row follows it
-  const g = graph.value?.at === name.value ? graph.value.g : undefined;
+  const none = !graphs.value.length;
   useEffect(() => {
-    if (!g) {
+    if (none) {
       readPrs().catch(() => {});
     }
-  }, [g]);
+  }, [none]);
   const told = changes.value;
   useEffect(() => {
     if (told) {
@@ -198,42 +208,60 @@ export function Overview() {
   }, []);
 
   const now = Date.now();
+  // Each change here, and each origin has a PR for, with its PRs in every repo
+  const by = prsHere();
+  const changed = useMemo(
+    () =>
+      rowsOf(
+        p.entries,
+        allPrs.value,
+        remotes.value.filter((e) => by.has(e.id))
+      ),
+    [p.entries, allPrs.value, remotes.value, by]
+  );
   const groups = groupOf(
-    rowsOf(p.entries, g?.prs ?? []).flatMap((row): Sorting[] => {
-      const id = row.entry?.id;
+    changed.flatMap((row): Sorting[] => {
+      const { entry, prs } = row;
+      const id = entry?.id;
       const r = id ? reviews.value.get(id) : undefined;
       const sorted = sortOf(
         {
-          kind: row.entry
-            ? (row.entry.target.kind as "branch" | "worktree")
-            : "pr",
-          ...(row.pr && { pr: row.pr }),
-          ...(row.entry?.date && { date: row.entry.date }),
+          kind: entry ? (entry.target.kind as "branch" | "worktree") : "pr",
+          prs,
+          ...(entry?.date && { date: entry.date }),
           ...(row.dirty && { dirty: true }),
-          ...(row.entry?.stale && { stale: row.entry.stale }),
+          ...(entry?.stale && { stale: entry.stale }),
           ...(id && {
             rev: r && revOf(r),
-            head: headOf(r),
+            heads: headsOf(r),
             notes: notes.value.filter((n) => n.entry === id),
             seen: seen.value[id],
             verdict: verdicts.value[id],
             marked: !!r && markedAll(id, r),
           }),
-          ...(!row.entry && g && row.pr && { news: isNews(g, row.pr) }),
-          ...(g &&
-            row.pr &&
-            (row.pr.head === g.base ||
-              g.prs.some((q) => q.base === row.pr!.head)) && { into: true }),
+          ...(!entry && { news: prs.some(isNews) }),
+          into: prs.some((x) => {
+            const g = graphOf(x);
+            return (
+              x.head === g?.base || !!g?.prs.some((q) => q.base === x.head)
+            );
+          }),
         },
         now
       );
       if (!sorted) {
         return [];
       }
+      // The newest of what each of its PRs says
+      const last = (of: (x: Pr) => string | undefined) =>
+        prs
+          .flatMap((x) => of(x) ?? [])
+          .sort()
+          .at(-1);
       const date =
         sorted.section === "merged"
-          ? row.pr?.closed
-          : (row.entry?.date ?? row.pr?.updated ?? row.pr?.created);
+          ? last((x) => x.closed)
+          : (entry?.date ?? last((x) => x.updated) ?? last((x) => x.created));
       return [{ ...row, sorted, ...(date && { date }) }];
     })
   );
@@ -242,16 +270,16 @@ export function Overview() {
     if (r) {
       return r.docs.map((d) => d.title);
     }
-    if (row.entry) {
-      return cat.flows
-        .filter((f) => f.variants.includes(row.entry!.id))
-        .map((f) => f.title);
-    }
-    return [
-      ...new Set(
-        (row.pr?.files ?? []).flatMap((f) => facts.byFile.get(f) ?? [])
-      ),
-    ];
+    const flows = cat.flows.filter((f) =>
+      f.variants.includes(row.entry?.id ?? "")
+    );
+    return flows.length
+      ? flows.map((f) => f.title)
+      : [
+          ...new Set(
+            row.prs.flatMap(filesOf).flatMap((f) => facts.byFile.get(f) ?? [])
+          ),
+        ];
   };
 
   const commits = p.entries.filter((e) => e.target.kind === "commit");
@@ -286,6 +314,7 @@ export function Overview() {
     firstEntry(p.entries.filter((e) => !e.integrated));
   const latest = lead && reviews.value.get(lead.id);
   const leadPrs = lead && prsHere().get(lead.id);
+  const inRepos = about?.repos ? `in ${about.repos} repos` : undefined;
   const empty = SECTIONS.filter((s) => !groups.some(([x]) => x === s));
   return (
     <>
@@ -404,18 +433,20 @@ export function Overview() {
                   title={
                     about && !about.prs
                       ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
-                      : undefined
+                      : inRepos
                   }
                 />
                 <Stat
                   k="Branches"
                   icon={<Branch size={BIG} />}
                   v={about?.branches}
+                  title={inRepos}
                 />
                 <Stat
                   k="Worktrees"
                   icon={<Worktree size={BIG} />}
                   v={about?.worktrees}
+                  title={inRepos}
                 />
               </>
             )}
@@ -478,7 +509,6 @@ export function Overview() {
                             key={`${s}:${row.id}`}
                             row={row}
                             i={i}
-                            g={g}
                             flows={flowsOf(row)}
                           />
                         ))}
@@ -525,6 +555,7 @@ export function Overview() {
             )}
           </div>
           <div class="stack">
+            <MergeOrder />
             <div class="card">
               <div class="card-pad" style={{ paddingBottom: "6px" }}>
                 <h3>Health</h3>

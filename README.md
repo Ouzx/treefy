@@ -223,7 +223,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `G` | The next change whose turn is yours |
 | `Shift` `M`, `Shift` `X`, `Shift` `D` | A PR's merge when ready, clean up, review in a worktree, on the PR side and Overview's rows |
 | `Shift` `F`, `H` | In Review, the noise filter; anywhere, the legend, `H` again to close it |
-| `⌘` `K`, `⌘` `P` or `/` | The box: any view, change, flow, node, file or command; `prs:`, `branches:`, `commits:` and `projects:` narrow it, each found by any of its words (number, title, branch, repo, author, state), `⌘` `Shift` `P` opens it at its commands |
+| `⌘` `K`, `⌘` `P` or `/` | The box: any view, change, flow, node, file or command; `prs:`, `branches:`, `commits:` and `projects:` narrow it, each found by any of its words (number, title, branch, repo, author, state, label, file), `⌘` `Shift` `P` opens it at its commands |
 | `` ` `` twice, three times | The box at `prs:`, to switch to a PR by its name; at `projects:`, to switch the project |
 | `⌘` `F` | Find in the page on Review and the Wizard; elsewhere, search the code |
 | `⌘` `Z`, `⌘` `Shift` `Z` | Undo the last mark, resolve or git action, back where it was made; redo |

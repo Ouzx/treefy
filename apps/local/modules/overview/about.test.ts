@@ -2,7 +2,7 @@ import type { Io } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Gh } from "../prs/prs";
-import { aboutOf, prCounts } from "./about";
+import { aboutOf, prCounts, sumPrs } from "./about";
 
 /** git as a repo with these answers prints them, by the command's words after -C <folder>; an answer left out fails, as git does. */
 const fake = (answers: Record<string, string>, asked: string[] = []): Io => ({
@@ -72,6 +72,31 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     expect(
       asked.some((a) => a.includes("shortlog") && / -e\b|email/.test(a))
     ).toBe(false);
+  });
+
+  test("in a workspace, the branches and worktrees of every repo inside it, and how many repos (ADR-142); the commits its own", async () => {
+    const about = await aboutOf(
+      fake(
+        repo({
+          [`${ROOT}: submodule status --recursive`]: ` ${TIP} lid (heads/main)\n`,
+          [`${ROOT}/lid: for-each-ref --format=%(refname) refs/heads`]:
+            "refs/heads/main\nrefs/heads/wt/lid\n",
+          [`${ROOT}/lid: worktree list --porcelain`]: [
+            `worktree ${ROOT}/lid\nHEAD aaa\nbranch refs/heads/main\n`,
+            "worktree /work/lid-2\nHEAD bbb\nbranch refs/heads/wt/lid\n",
+          ].join("\n"),
+          [`${ROOT}/lid: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}/lid\n`,
+        })
+      ),
+      ROOT,
+      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+    );
+    expect(about).toMatchObject({
+      commits: 1234,
+      branches: 5,
+      worktrees: 3,
+      repos: 2,
+    });
   });
 
   test("the base as git has it: origin's when there is no branch of its name here, as a fresh clone has", async () => {
@@ -223,6 +248,16 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
       contributors: [],
     });
   });
+});
+
+test("sumPrs: the PRs of every repo gh could read, as one count; none when it could read none", () => {
+  const a = { open: 2, merged: 5, closed: 1 };
+  expect(sumPrs([a, undefined, { open: 1, merged: 0, closed: 3 }])).toEqual({
+    open: 3,
+    merged: 5,
+    closed: 4,
+  });
+  expect(sumPrs([undefined, undefined])).toBeUndefined();
 });
 
 describe("prCounts: a repo's PRs by state, as GitHub counts them", () => {

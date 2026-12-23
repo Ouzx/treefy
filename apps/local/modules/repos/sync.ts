@@ -2,15 +2,32 @@ import { spawn } from "node:child_process";
 
 import { io } from "../../shared/io";
 
+/** Each repo's fetch now running: a second ask for it, as a workspace's and its submodule's own at once, gets that one. */
+const fetching = new Map<string, Promise<boolean>>();
+
+/** Fetches a repo's remote (fetchFrom), never twice at once. */
+export function fetchRemote(
+  top: string,
+  how?: Parameters<typeof fetchFrom>[1]
+): Promise<boolean> {
+  let run = fetching.get(top);
+  if (!run) {
+    run = fetchFrom(top, how).finally(() => fetching.delete(top));
+    fetching.set(top, run);
+  }
+  return run;
+}
+
 /**
  * Fetches a repo's remote, origin else the first it has, pruning the branches gone from it, as the app does by itself (ADR-117):
  * nothing asks for a password, neither git nor ssh, on a terminal or in a window (an askpass, as a desktop's password dialog), and
  * git is ended after `limit` ms with everything it started, so a sign-in or a dead network never holds it. ssh runs in batch mode
  * on top of the command your setup gives git (GIT_SSH_COMMAND, else the repo's core.sshCommand; with only GIT_SSH, its program as
- * it is). False for a repo with no remote, left alone; a failure rejects with git's words, or that the remote didn't answer in time.
+ * it is). Its submodules are left to a fetch of their own. False for a repo with no remote, left alone; a failure rejects with git's
+ * words, or that the remote didn't answer in time.
  * `git` is the program run, a test's stand-in.
  */
-export async function fetchRemote(
+async function fetchFrom(
   top: string,
   { git = "git", limit = 60_000 }: { git?: string; limit?: number } = {}
 ) {
@@ -43,6 +60,7 @@ export async function fetchRemote(
         "fetch",
         "--prune",
         "--quiet",
+        "--no-recurse-submodules",
         remote,
       ],
       {

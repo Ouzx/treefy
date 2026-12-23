@@ -27,11 +27,10 @@ import { placeOf } from "../session/Mention";
 import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
 
-/** A PR's description as a place for a note: the PR, and its repo in a workspace. */
+/** A PR's description as a place for a note: the PR's. */
 export const descriptionOf = (pr: Pr) =>
   JSON.stringify({
     pr: pr.id,
-    repo: pr.repo,
     text: "description",
   } satisfies Anchor);
 

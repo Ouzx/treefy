@@ -107,7 +107,7 @@ describe("fetchRemote: the remote's branches brought in, by itself (ADR-117)", (
       "utf-8"
     ).split("\n");
     expect(args).toMatch(
-      /^-c core\.fsmonitor=false -c credential\.interactive=false -C .* fetch --prune --quiet origin$/
+      /^-c core\.fsmonitor=false -c credential\.interactive=false -C .* fetch --prune --quiet --no-recurse-submodules origin$/
     );
     // An empty GIT_ASKPASS makes git skip core.askPass and SSH_ASKPASS, the desktop's password window
     expect([terminal, askpass, sshAskpass, ssh]).toEqual([

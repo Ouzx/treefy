@@ -7,7 +7,15 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import { graph, headOf, inside, prsHere, repoName } from "../../shared/prs";
+import {
+  allPrs,
+  graph,
+  headsOf,
+  inside,
+  prsHere,
+  remotes,
+  repoName,
+} from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { used } from "../../shared/used";
 import { store as kept } from "../../shared/util";
@@ -238,7 +246,7 @@ let viewing = Promise.resolve();
 let failing = false;
 
 /**
- * Tells GitHub the files of a change's PR checked whole (`done`) since it was last told, as Viewed, and those unchecked since as
+ * Tells GitHub the files of a change's PRs, each in its own repo, checked whole (`done`) since it was last told, as Viewed, and those unchecked since as
  * not, at the head reviewed, as the setting says; the PRs read first when nothing read them yet. A failure is said once, and the
  * rest of that turn isn't sent; none is told for no change, a worktree's or a commit's.
  */
@@ -255,24 +263,37 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
   const now = new Set(done);
   told.set(entry, now);
   const turns = before ? viewedTurns(before, now) : [];
-  const sha = headOf(reviews.value.get(entry));
+  const heads = headsOf(reviews.value.get(entry));
   const act = src.value?.act;
-  if (!turns.length || !sha || !settings.value.ghViewed || !act) {
+  if (!turns.length || !settings.value.ghViewed || !act) {
     return;
   }
   viewing = viewing.then(async () => {
-    if (graph.value?.at !== at) {
+    if (graph.value?.at !== at || inside.value?.at !== at) {
       await readPrs().catch(() => {});
     }
-    const pr =
-      name.value === at
-        ? prsHere()
-            .get(entry)
-            ?.find((p) => !p.repo)
-        : undefined;
-    for (const t of pr?.number ? turns : []) {
+    const prs = name.value === at ? (prsHere().get(entry) ?? []) : [];
+    for (const { path, viewed } of turns) {
+      // The repo the file is in, the innermost whose folder holds it, and its PR there
+      const repo = Object.keys(heads)
+        .filter((r) => !r || path.startsWith(`${r}/`))
+        .sort((a, b) => b.length - a.length)[0];
+      const pr = prs.find((p) => (p.repo ?? "") === repo);
+      if (!pr?.number) {
+        continue;
+      }
       try {
-        await act(at, "viewed", { number: pr!.number, sha, ...t });
+        await act(
+          at,
+          "viewed",
+          {
+            number: pr.number,
+            sha: heads[repo!],
+            path: repo ? path.slice(repo.length + 1) : path,
+            viewed,
+          },
+          pr.repo
+        );
         failing = false;
       } catch (e) {
         if (!failing) {
@@ -406,16 +427,18 @@ export function useLooked(entry: string, r: Review | undefined) {
  */
 export async function nextYours() {
   const entries = project.value?.entries ?? [];
-  const prs = graph.value?.at === name.value ? graph.value.g.prs : [];
+  // Those origin alone has a PR for too, as the inbox lists them
+  const by = prsHere();
+  const away = remotes.value.filter((e) => by.has(e.id));
   const rows = new Map(
-    rowsOf(entries, prs).flatMap((r) => (r.entry ? [[r.entry.id, r]] : []))
+    rowsOf(entries, allPrs.value, away).map((r) => [r.id, r])
   );
-  const list = entries.filter(
+  const list = [...entries, ...away].filter(
     (e) =>
       e.target.kind !== "commit" &&
       !benched({
         stale: e.stale,
-        pr: rows.get(e.id)?.pr,
+        prs: rows.get(e.id)?.prs,
         dirty: rows.get(e.id)?.dirty,
       })
   );

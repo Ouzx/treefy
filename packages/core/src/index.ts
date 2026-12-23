@@ -103,6 +103,7 @@ export {
   type Note,
   type Tree,
 } from "./parse";
+export { idIn, idWords } from "./pr-id";
 export { catalog, crumbs, docsNaming, each } from "./review/catalog";
 export {
   generated,

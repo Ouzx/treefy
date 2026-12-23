@@ -15,7 +15,6 @@ import type {
   Linked,
   Note,
   Placed,
-  Pr,
   PrGraph,
   Recorded,
   PrLink,
@@ -430,8 +429,11 @@ export function api(key?: string): Source {
       }),
     prs: (name, again, fresh) =>
       kept<PrGraph>(`/api/prs?${of(name)}${again ? "&again=1" : ""}`, fresh),
-    prsInside: (name, fresh) =>
-      kept<Pr[]>(`/api/prs?${of(name)}&inside=1`, fresh),
+    prsInside: (name, again, fresh) =>
+      kept<PrGraph[]>(
+        `/api/prs?${of(name)}&inside=1${again ? "&again=1" : ""}`,
+        fresh
+      ),
     prBody: async (name, { number, repo }, fresh) =>
       (
         await kept<{ body: string }>(
