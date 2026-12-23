@@ -43,6 +43,36 @@ test("a PR body's answers (ADR-122): each flag's after its arrow, the flag as th
   ]);
 });
 
+test("that no doc covers it yet is no answer to code no node explains: it says what the flag does, not why it needs none", () => {
+  const says = (why: string) =>
+    Object.values(
+      answered(review, `- src/log.ts: 1 hunk no node explains → ${why}`)
+    );
+  for (const why of [
+    "no tree doc covers it yet; its flows are drawn above",
+    "No doc for this area.",
+    "There is no flow here yet",
+    "not documented yet",
+    "no existing node names it",
+  ]) {
+    expect([why, says(why)]).toEqual([why, []]);
+  }
+  for (const why of [
+    "a log line; no flow names logging",
+    "no behavior changes: a rename",
+    "Not used in production: a dev script",
+  ]) {
+    expect(says(why)).toEqual([why]);
+  }
+  // Another kind of flag is about a doc, and may well say there is none
+  expect(
+    answered(
+      review,
+      "- docs/brew.md › heat: @<!-- -->kettle backs no code → no doc change needed"
+    )
+  ).toHaveProperty(["docs/brew.md › heat: @kettle backs no code"]);
+});
+
 test("a workspace's flags are answered by the PR of the repo each is in, as that repo's own review words them", () => {
   const text = "src/log.ts: 1 hunk no node explains";
   const workspace = {

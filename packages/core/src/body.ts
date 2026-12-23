@@ -157,16 +157,23 @@ export const carries = (texts: readonly string[], d: DocChange) => {
   );
 };
 
-/** The answer a body's lines give a flag, worded `text`: `- <flag> → <answer>`, the flag written as the body writes it. Code beside must-read code takes none: it needs its node. */
+/** An answer that only says what its flag does, that no doc explains the code: "No tree doc covers it yet". */
+const RESTATED =
+  /^(?:there(?:'s| is| are) )?(?:no|not) (?:\w+ )?(?:(?:tree[- ]?)?docs?|flows?|nodes?|(?:yet )?documented|(?:yet )?covered)\b/i;
+
+/**
+ * The answer a body's lines give a flag, worded `text`: `- <flag> → <answer>`, the flag written as the body writes it. Code no node
+ * explains wants why it needs none, so that no doc covers it yet is no answer; beside must-read code it takes none: it needs its node.
+ */
 const answerOf = (lines: readonly string[], f: Flag, text = f.text) => {
   if (f.kind === "unexplained" && f.must) {
     return undefined;
   }
   const head = `- ${quiet(text)} → `;
   return lines
-    .find((l) => l.startsWith(head) && l.slice(head.length).trim())
-    ?.slice(head.length)
-    .trim();
+    .filter((l) => l.startsWith(head))
+    .map((l) => l.slice(head.length).trim())
+    .find((l) => l && !(f.kind === "unexplained" && RESTATED.test(l)));
 };
 
 /** The lines of a PR body that answer something, `- … → …`: all an app needs of it to know its flags' answers. */

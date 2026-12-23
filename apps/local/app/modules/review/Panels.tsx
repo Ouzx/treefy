@@ -87,6 +87,7 @@ import {
   titlesOf,
 } from "./Review";
 import { RootPane } from "./RootPane";
+import { SaidTrees } from "./SaidTrees";
 import { useAltWheel, wheelStop } from "./wheel";
 
 /**
@@ -1089,19 +1090,22 @@ export function Panels({
           </button>
           {path === LOOSE ? (
             <div class="loosehelp">
-              <p>
-                No node in any tree doc names this code, by symbol or by path.
-                Some of it needs none, by rule or by its agent&apos;s word, and
-                says so. The rest wants a node that explains it, or an answer in{" "}
-                <button
-                  type="button"
-                  class="linkish"
-                  onClick={() => patch({ mode: "flags" })}
-                >
-                  Flags
-                </button>
-                .
-              </p>
+              <SaidTrees review={review} onFile={pickFile}>
+                <p>
+                  No node in any tree doc names this code, by symbol or by path.
+                  Some of it needs none, by rule or by its agent&apos;s word,
+                  and says so. The rest wants a node that explains it, or an
+                  answer in{" "}
+                  <button
+                    type="button"
+                    class="linkish"
+                    onClick={() => patch({ mode: "flags" })}
+                  >
+                    Flags
+                  </button>
+                  .
+                </p>
+              </SaidTrees>
               {explainAsk(review) && <ExplainAsk review={review} />}
             </div>
           ) : cur ? (

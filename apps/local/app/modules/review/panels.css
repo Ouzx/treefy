@@ -36,10 +36,15 @@
 .panes4:not(.manual, .noflow, .snapping) > .flowpane {
   min-width: 260px;
 }
+/* Its PR's trees show each node in full, its code under its name: room for a path */
+.panes4:not(.manual, .noflow, .snapping) > .flowpane:has(.saidtrees) {
+  min-width: 360px;
+}
 /* Its rows set its width, not its header's title, which ellipsizes to fit them, nor its words around the tree (flags, sections, a
    node's opened under it), which wrap to it */
 .flowpane > .phead > .pt,
-.flowpane > :not(.phead, .ftree),
+.flowpane > :not(.phead, .ftree, :has(> .saidtrees)),
+.saidtrees > p,
 .flowpane .grp > .gx {
   contain: inline-size;
 }
@@ -274,6 +279,22 @@
   display: grid;
   gap: 16px;
   justify-items: start;
+}
+/* The trees its PR draws, where no doc has a flow for the change: as wide as the pane, each rising in after the one before */
+.loosehelp:has(.saidtrees) {
+  max-width: none;
+  align-content: start;
+  overflow: auto;
+}
+.saidtrees {
+  display: grid;
+  gap: 12px;
+  min-width: 100%;
+}
+.saidtrees .treecard {
+  margin: 0;
+  animation: fade-up var(--duration-fast) var(--ease-smooth-out) backwards;
+  animation-delay: calc(var(--i) * var(--duration-stagger));
 }
 .linkish {
   border: 0;

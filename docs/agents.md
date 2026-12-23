@@ -53,10 +53,13 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
         │     the store: .git/treefy/ of the outermost repo (packages/core/src/git.ts#home), by where the path lands, its links followed and its .. folded
         │     a doc's verbs: treefy doc edit, section set and doc add, or MCP's doc and section; the store's: treefy notes, tour, prereview and doubt
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
-        ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it → mod/guard.ts#handOver
-        │     a repo with no tree docs, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
-        ├── A stop after edits → held once while the change has open flags, each to fix or answer in the PR body → mod/guard.ts#flagsOf
+        ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it, or in a repo reviewed with treefy whose branch has no tree doc, to draw the flow → mod/guard.ts#handOver, mod/guard.ts#reviewed
+        │     a repo with no tree docs that no agent used treefy in, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
+        ├── A commit or a PR through the shell → its repo checked at the stop too, as no edit was seen → mod/guard.ts#endedIn
+        ├── A stop after a change → held once with what's left of it, never twice with the same words; not while it waits for agents it started → mod/guard.ts#leftAsk
         │     the stop after a hold goes through (ADR-052)
+        │   ├── The change is a branch's own commits → all treefy ready lists ← see [[docs/pr]]
+        │   └── Not committed yet → its open flags alone → mod/guard.ts#flagsOf
         └── A session's start → in a repo with treefy's store, the open notes the person left in the app handed to the agent once, as treefy notes prints them (ADR-115) → mod/guard.ts#notesAtStart
               started, resumed or cleared; a compaction says nothing again; none open, no store or no treefy, nothing (mod/register.tsx#register)
 ```

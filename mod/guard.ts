@@ -3,7 +3,7 @@ import type { EngineInterface } from "claude-code";
 import { home, isTest, treeDoc } from "../packages/core/src";
 
 // The guard: an agent's edit of a tree doc or the store is refused, read by the core here; its first edit of any other file gets the
-// tree-doc nodes that name it, and its stop is held once while the change it made has open flags. Those two ask the installed treefy,
+// tree-doc nodes that name it, and its stop is held once with what's left of the change it made. Those two ask the installed treefy,
 // so the guard and the CLI agree on one version; with none, they say nothing.
 
 /** Runs the installed treefy with the words after it: on the PATH or where its installer puts it; exit 127 when there's none. */
@@ -150,9 +150,24 @@ async function refused($: EngineInterface, edited: string, written?: string) {
 const docful = new Set<string>();
 
 /**
+ * Whether agents write through treefy around a repo with no tree doc: its home's store holds a tour, a pre-review or a line of the
+ * merge order. A store alone says only that the app opened the repo once.
+ */
+async function reviewed($: EngineInterface, dir: string) {
+  const { store } = await home({ git: gitOf($) }, dir);
+  for (const kind of ["tours", "prereviews", "lines"]) {
+    if (await $.fs.exists(`${store}/${kind}`)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * What the first edit of a file hands over: the tree-doc nodes that name it, as `treefy docs <file>` lists them, to read and update in
  * the same change, and a word on doubts when one is must-read; where none does, a nudge to name it in its flow (Markdown and tests
- * need no node). And its repo's top folder, for the stop to check, when that repo has tree docs. Outside a repo, nothing.
+ * need no node), or, in a repo reviewed with treefy that has no tree doc on this branch, to draw one, as its review would show empty
+ * trees. And its repo's top folder, for the stop to check, when treefy is used there. Outside a repo, nothing.
  */
 export async function handOver(
   $: EngineInterface,
@@ -192,27 +207,100 @@ export async function handOver(
       ].join("\n"),
     };
   }
-  // No tree docs at all: treefy isn't set up in this repo, and there's nothing to keep true. One that has them is asked once
+  const code = !/\.md$/i.test(path) && !isTest(path);
+  // No tree docs at all: treefy isn't set up in this repo, or not on this branch. One that has them is asked once
   if (!docful.has(root)) {
-    if (!(await treefy($, root, "docs"))?.trim()) {
+    const docs = await treefy($, root, "docs");
+    if (docs === undefined || (!docs.trim() && !(await reviewed($, root)))) {
       return {};
+    }
+    if (!docs.trim()) {
+      return {
+        root,
+        ...(code && {
+          note: `treefy: ${root} has no tree doc on this branch, so the person's review of ${path} would show empty trees. In this same change, draw the flow it's part of, naming this code: treefy init starts the docs, treefy doc edit writes the flow.`,
+        }),
+      };
     }
     docful.add(root);
   }
   return {
     root,
-    ...(!/\.md$/i.test(path) &&
-      !isTest(path) && {
-        note: `treefy: no tree-doc node in ${root} names ${path}. If it belongs to a flow, name it in that flow's tree doc.`,
-      }),
+    ...(code && {
+      note: `treefy: no tree-doc node in ${root} names ${path}. If it belongs to a flow, name it in that flow's tree doc.`,
+    }),
   };
+}
+
+/** A command that ends a piece of work, a commit or a PR written; the folder it goes to first, by its last cd or git's -C before it. */
+const ENDS = /\bgit\b[^\n;&|]*\bcommit\b|\bgh\s+pr\s+(?:create|edit|ready)\b/;
+const INTO =
+  /(?:\bcd|\bgit\s+-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))(?=[\s;&|]|$)/g;
+
+/**
+ * The repo a shell command ended a piece of work in, by its top folder, for the stop to check: one reviewed with treefy, or with tree
+ * docs. An agent that edits through the shell has no edit seen here. Nothing for any other command.
+ */
+export async function endedIn(
+  $: EngineInterface,
+  command: string,
+  cwd: string
+) {
+  const at = ENDS.exec(command);
+  if (!at) {
+    return undefined;
+  }
+  const last = [...command.slice(0, at.index + at[0].length).matchAll(INTO)].at(
+    -1
+  );
+  const to = last?.[1] ?? last?.[2] ?? last?.[3];
+  const dir = to ? (/^(\/|[A-Za-z]:)/.test(to) ? to : `${cwd}/${to}`) : cwd;
+  const top = await $.process
+    .run(["git", "-C", dir, "rev-parse", "--show-toplevel"])
+    .catch(() => undefined);
+  const root = top?.exitCode === 0 ? top.stdout.trim() : "";
+  return root &&
+    ((await reviewed($, root)) || (await treefy($, root, "docs"))?.trim())
+    ? root
+    : undefined;
+}
+
+/** The lines of what's left an agent is told, at most. */
+const SHOWN = 60;
+
+/**
+ * What an agent is told as it stops after a change in a repo, or nothing when nothing's left: once the change is a branch's own
+ * commits, all `treefy ready` lists; before that, the open flags of what isn't committed, as a tour is asked of no half-done work.
+ */
+export async function leftAsk($: EngineInterface, root: string) {
+  const ran = await $.process
+    .run(["sh", "-c", TREEFY, "treefy", "ready"], {
+      cwd: root,
+      timeoutMs: 60_000,
+    })
+    .catch(() => undefined);
+  const [head = "", ...lines] = (ran?.stdout ?? "").trimEnd().split("\n");
+  const entry = /^(?:Left|Nothing left) in branch:(.+?):/.exec(head)?.[1];
+  if (entry !== undefined) {
+    return ran!.exitCode === 1
+      ? [
+          `treefy: before you say ${entry} is done, settle what treefy ready lists for it in ${root}, then run treefy ready there again. If you stop on purpose with it unfinished, tell the person so, and what is left:`,
+          ...lines.slice(0, SHOWN),
+          ...(lines.length > SHOWN
+            ? [`…and ${lines.length - SHOWN} more: treefy ready lists them all`]
+            : []),
+        ].join("\n")
+      : undefined;
+  }
+  const flags = await flagsOf($, root);
+  return flags.length ? flagsAsk(root, flags) : undefined;
 }
 
 /**
  * The open flags of the change in a repo, as `treefy review` reads it with no word (the branch's own commits, else the uncommitted
  * changes): `treefy check` on an empty body lists each one unanswered, a line each, whatever the size of the change's diff.
  */
-export async function flagsOf($: EngineInterface, root: string) {
+async function flagsOf($: EngineInterface, root: string) {
   const ran = await $.process
     .run(["sh", "-c", TREEFY, "treefy", "check", "/dev/null"], { cwd: root })
     .catch(() => undefined);
@@ -253,7 +341,7 @@ export async function notesAtStart($: EngineInterface, cwd: string) {
 }
 
 /** What open flags ask of the agent before it stops. */
-export const flagsAsk = (root: string, flags: string[]) =>
+const flagsAsk = (root: string, flags: string[]) =>
   [
     `treefy: the change in ${root} has open flags. Fix the docs or the code each one points at, or answer it in the PR body as "- <flag> → <answer>":`,
     ...flags.map((f) => `- ${f}`),

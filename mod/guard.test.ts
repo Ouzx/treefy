@@ -21,6 +21,10 @@ type Shop = {
   ran?: string[];
   /** Every tool that ran, and its file. */
   tools?: string[];
+  /** What `treefy ready` lists for the branch wt/pay; unset, the change isn't committed, and ready names no branch. */
+  left?: string[];
+  /** Agents reviewed it with treefy before: its store holds a tour. */
+  toured?: true;
   /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
   notes?: string;
   /** More files to read, by their path. */
@@ -168,6 +172,16 @@ function shop(on: On, s: Shop = {}) {
             : "docs/upload.md: Uploads\n"
       );
     }
+    if (words[0] === "ready") {
+      return s.left
+        ? done(
+            s.left.length ? 1 : 0,
+            s.left.length
+              ? `Left in branch:wt/pay:\n${s.left.join("\n")}\n`
+              : "Nothing left in branch:wt/pay: no open flag.\n"
+          )
+        : done(1, "Left in worktree:/shop:\n- No tour: write one\n");
+    }
     // treefy check on an empty body: every flag unanswered, on stderr, else nothing
     const open = s.flags ?? [];
     return open.length
@@ -182,7 +196,12 @@ function shop(on: On, s: Shop = {}) {
         }
       : done(0);
   });
-  on("fs.exists", (_, e) => ({ value: DIRS.includes(e.path) }));
+  on("fs.exists", (_, e) => ({
+    value:
+      DIRS.includes(e.path) ||
+      (!!s.toured && e.path.endsWith("/.git/treefy/tours")),
+  }));
+  on("session.cwd", () => ({ value: "/shop" }));
   on("fs.stat", (_, e) => {
     const real = landing(e.path);
     const file = real in FILES || real in (s.files ?? {});
@@ -221,6 +240,8 @@ const edit = ($: Engine, file_path: string) =>
   $.tool.call({ tool: "Edit", file_path, old_string: "a", new_string: "b" });
 const stop = ($: Engine, stop_hook_active = false) =>
   $.classic.Stop({ stop_hook_active });
+const bash = ($: Engine, command: string) =>
+  $.tool.call({ tool: "Bash", command });
 
 const HANDED = t(
   "treefy: tree docs in /shop name src/upload.ts. Read them before you change it further, and update their nodes and sections in the same change:",
@@ -346,9 +367,83 @@ test("a stop after an edit is held once while the change has open flags, the set
   expect(s.ran?.filter((r) => r.startsWith("check"))).toEqual([
     "check /dev/null in /shop",
   ]);
-  s.held = "Run the tests first.";
+  // The same flags after another edit: said already
   await edit($, "/shop/src/log.ts");
-  expect((await stop($)).block).toBe(`Run the tests first.\n\n${FLAGS}`);
+  expect((await stop($)).block).toBeUndefined();
+  s.held = "Run the tests first.";
+  s.flags = ["src/pay.ts: 1 hunk no node explains"];
+  await edit($, "/shop/src/pay.ts");
+  expect((await stop($)).block).toBe(
+    `Run the tests first.\n\n${FLAGS.replace("src/log.ts", "src/pay.ts")}`
+  );
+});
+
+const LEFT = (line: string, root = "/shop") =>
+  t(
+    `treefy: before you say wt/pay is done, settle what treefy ready lists for it in ${root}, then run treefy ready there again. If you stop on purpose with it unfinished, tell the person so, and what is left:`,
+    line
+  );
+
+test("a branch with commits of its own: all treefy ready lists holds the stop once, said again only when it changed; nothing left, nothing said", async ($, on) => {
+  const s: Shop = { left: ["- No tour: write one"] };
+  shop(on, s);
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBe(LEFT("- No tour: write one"));
+  expect((await stop($, true)).block).toBeUndefined();
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBeUndefined();
+  s.left = ["- No pre-review: have a fresh agent write one"];
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBe(
+    LEFT("- No pre-review: have a fresh agent write one")
+  );
+  s.left = [];
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBeUndefined();
+  // Ready read the branch each time: its flags are among what it lists
+  expect(s.ran?.some((r) => r.startsWith("check"))).toBe(false);
+});
+
+test("a commit or a PR through the shell is checked at the stop as an edit is, in the folder it goes to; other commands aren't", async ($, on) => {
+  const s: Shop = { left: ["- No tour: write one"] };
+  shop(on, s);
+  await bash($, "git log --oneline && ls docs");
+  await bash($, "git -C /elsewhere commit -m x");
+  expect((await stop($)).block).toBeUndefined();
+  await bash($, 'cd /plain && git add -A && git commit -qm "x"');
+  expect((await stop($)).block).toBe(LEFT("- No tour: write one", "/plain"));
+  await bash($, "gh pr create --fill");
+  expect((await stop($)).block).toBe(LEFT("- No tour: write one"));
+  await bash($, "git -C '/shop/src' commit --amend --no-edit");
+  s.left = ["- 1 open flag"];
+  expect((await stop($)).block).toBe(LEFT("- 1 open flag"));
+});
+
+test("a branch with no tree doc in a repo reviewed with treefy: told to draw the flow, once a file, and the stop is held", async ($, on) => {
+  shop(on, {
+    left: ["- No flow explains its code"],
+    plain: true,
+    toured: true,
+  });
+  expect((await edit($, "/shop/src/log.ts")).context).toEqual([
+    "treefy: /shop has no tree doc on this branch, so the person's review of src/log.ts would show empty trees. In this same change, draw the flow it's part of, naming this code: treefy init starts the docs, treefy doc edit writes the flow.",
+  ]);
+  expect((await edit($, "/shop/src/log.test.ts")).context).toBeUndefined();
+  expect((await stop($)).block).toBe(LEFT("- No flow explains its code"));
+});
+
+test("a stop that waits for agents it started isn't held; the one after they're back is", async ($, on) => {
+  shop(on, { left: ["- No tour: write one"] });
+  await edit($, "/shop/src/log.ts");
+  const task = { description: "", id: "a1", status: "running" };
+  const wait = (type: string) =>
+    $.classic.Stop({
+      background_tasks: [{ ...task, type }],
+      stop_hook_active: false,
+    });
+  expect((await wait("subagent")).block).toBeUndefined();
+  // A dev server left running holds nothing back
+  expect((await wait("shell")).block).toBe(LEFT("- No tour: write one"));
 });
 
 test("a change with no open flags stops at once", async ($, on) => {

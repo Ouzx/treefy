@@ -57,6 +57,39 @@ const list = (text: string, how: string, items: string[]): Left[] =>
 const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
 
+/** Lines of code no flow explains that ask for none yet: a fix this small may stand on its answers alone. */
+const FEW = 20;
+
+/**
+ * The repos of a change whose trees would be empty: code there wants a node, and no node of any flow explains any of it. Answering each
+ * flag leaves the person a review with nothing to read it by, so it wants the flow it's part of, but for a few lines (ADR-144).
+ */
+function bareLeft(whole: Review, root: string): Left[] {
+  const inner = whole.repos.flatMap((x) => (x.path ? [x.path] : []));
+  const repoOf = (file: string) =>
+    inner.find((p) => file.startsWith(`${p}/`)) ?? "";
+  const lit = new Set(whole.links.map((l) => repoOf(l.file)));
+  const loose = new Map<string, number>();
+  for (const f of whole.flags) {
+    const file =
+      f.kind === "unexplained" && whole.files.find((x) => x.path === f.file);
+    if (file && f.kind === "unexplained") {
+      const lines = file.hunks
+        .filter((_, i) => !f.hunks.length || f.hunks.includes(i))
+        .flatMap((h) => h.lines)
+        .filter((l) => /^[+-]/.test(l)).length;
+      loose.set(repoOf(f.file), (loose.get(repoOf(f.file)) ?? 0) + lines);
+    }
+  }
+  return [...loose].flatMap(([repo, lines]) =>
+    one(
+      lines > FEW && !lit.has(repo),
+      `No flow explains any of its code${inner.length ? ` in ${repo || basename(root)}` : ""}, so its trees are empty`,
+      "draw the flow it's part of, naming this code: treefy docs lists the docs there are, treefy doc edit or treefy doc add writes it, treefy init starts a repo that has none; answering the flags doesn't stand in for it"
+    )
+  );
+}
+
 /**
  * What's left of a change's place in the merge order (ADR-139), a branch's alone: the sentence the person's list shows; with a PR in
  * several repos, which merges first, the workspace's own, which points at the others, always last; and nothing it waits for that
@@ -94,7 +127,7 @@ function placeLeft(store: string, whole: Review): Left[] {
 
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
- * as the core reviews it from the home's top: a branch in every repo that has it. In each repo, the flags its own open PR's body
+ * as the core reviews it from the home's top: a branch in every repo that has it. A flow for its code, where none explains any. In each repo, the flags its own open PR's body
  * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers) and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
@@ -154,7 +187,7 @@ export async function readyOf(dir: string, word?: string) {
       return [
         ...list(
           `${plural(open.length, "open flag")}${where}`,
-          'fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+          'fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
           open.map((f) => quiet(f.text))
         ),
         ...(pr &&
@@ -213,6 +246,7 @@ export async function readyOf(dir: string, word?: string) {
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
   const left = leftLines([
+    ...bareLeft(whole, root),
     ...parts.flat(),
     ...one(!walk, "No tour", "write one with treefy tour --write <tour.md>"),
     ...one(

@@ -2913,6 +2913,50 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
   });
 });
 
+test("a change no tree doc explains draws the trees of its PR's message in the flow's place; a file named in one goes to its change (ADR-144)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route(/\/api\/prs\?.*inside=1/, (r) =>
+    r.fulfill({
+      json: [
+        {
+          additions: 3,
+          base: "main",
+          created: "2026-11-28T10:00:00Z",
+          deletions: 0,
+          entry: "branch:wt/bell-names",
+          files: [],
+          head: "wt/bell-names",
+          id: "pr:21",
+          mentions: [],
+          number: 21,
+          repo: "quay-web",
+          state: "open",
+          title: "Each bell has a name",
+        },
+      ],
+    })
+  );
+  await page.route(/\/api\/pr\?/, (r) =>
+    r.fulfill({
+      json: {
+        body: "Why it changes.\n\n```tree\nA bell's name\n├── read it → src/names.ts#names\n└── none → its number\n```\n",
+      },
+    })
+  );
+  await openQuay(page, "#review?entry=branch%3Awt%2Fbell-names");
+  const said = page.locator(".saidtrees");
+  await expect(said.locator(".treecard")).toHaveCount(1);
+  await expect(said).toContainText("A bell's name");
+  await said.locator("button.s-coderef").click();
+  await expect(page.locator(".chg.sel")).toContainText("names.ts");
+  // The words over the button that asks for the flow stay
+  await expect(page.locator(".loosehelp button").last()).toContainText(
+    "Ask your agent to explain it"
+  );
+});
+
 test("the recorder: off at first, turned on in the settings; what was done is in its file, by names from the app's code, and none of the repo's names, paths or typed words are", async ({
   page,
 }) => {

@@ -43,6 +43,38 @@ describe("treefy ready reads the change's place in the merge order (ADR-139)", (
   });
 });
 
+test("a change no flow explains wants its flow, whatever its flags are answered with; a few lines, or one node on any of it, don't", () => {
+  const lines = (n: number) =>
+    Array.from({ length: n }, (_, i) => `export const a${i} = ${i};\n`).join(
+      ""
+    );
+  const left = (files: Record<string, string>) => {
+    const dir = fx.repo({ "a.ts": "a\n" });
+    fx.branch(dir, "wt/big", files);
+    fx.git(dir, "checkout", "-q", "wt/big");
+    return run(["ready"], dir)[1];
+  };
+  const NONE = "- No flow explains any of its code, so its trees are empty: ";
+  expect(left({ "src/pour.ts": lines(30) })).toContain(NONE);
+  expect(left({ "src/pour.ts": lines(20) })).not.toContain(NONE);
+  expect(left({ "src/pour.test.ts": lines(30) })).not.toContain(NONE);
+  expect(
+    left({
+      "docs/index.md": t(
+        "# Tea",
+        "",
+        "```tree",
+        "Tea",
+        "└── pour → src/pour.ts",
+        "```",
+        ""
+      ),
+      "src/pour.ts": lines(30),
+      "src/other.ts": lines(30),
+    })
+  ).not.toContain(NONE);
+});
+
 describe("treefy notes and treefy tour", () => {
   /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and the CLI and treefy ready, run with it from `cwd`. */
   const faked = (cwd: string) => {
@@ -73,7 +105,7 @@ describe("treefy notes and treefy tour", () => {
     const pr = `${bin}/lib.json`;
     const FLAG = "scripts/job.ts: 1 hunk no node explains";
     const flagged = [
-      '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+      '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
       `  - ${FLAG}`,
     ];
     // Once its PR answers it: said apart from what's left, with the agent's reason
@@ -291,7 +323,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        '- 1 open flag in app: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"',
+        '- 1 open flag in app: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
         `  - ${APP}`,
         "- No tour: write one with treefy tour --write <tour.md>",
         "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
@@ -403,7 +435,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        `- 1 open flag in ${basename(ws)}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>"`,
+        `- 1 open flag in ${basename(ws)}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet`,
         "  - notes.txt: 1 hunk no node explains",
         "Needs no node: 1 submodule, by rule; 1 file excused by its agent:",
         ...EXCUSED.slice(1),

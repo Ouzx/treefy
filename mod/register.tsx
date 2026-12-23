@@ -2,7 +2,7 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { flagsAsk, flagsOf, handOver, notesAtStart, refusal } from "./guard";
+import { endedIn, handOver, leftAsk, notesAtStart, refusal } from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -122,11 +122,12 @@ export const register: Register = (on) => {
   }).catch(() => ({ type: "engine", ref: 0 }));
 
   // The guard, on every surface: an edit of a tree doc or the store is refused, naming the verb that writes it; any other edit's
-  // file gets its flow once, found while the edit waits (mod/guard.ts); the repos with tree docs whose files changed since a stop
-  // last checked them
+  // file gets its flow once, found while the edit waits (mod/guard.ts); the repos treefy is used in that changed since a stop last
+  // checked them, and what a stop last said is left in each
   const found = new Map<string, ReturnType<typeof handOver>>();
   const told = new Set<string>();
   const changed = new Set<string>();
+  const asked = new Map<string, string>();
   on(
     "tool.call",
     { tool: /^(Edit|MultiEdit|Write|NotebookEdit)$/ },
@@ -171,20 +172,41 @@ export const register: Register = (on) => {
     }
   );
 
-  // Before a stop after changes: their open flags hold it once; the stop that follows a hold goes through
+  // A commit or a PR through the shell changes a repo too, though no file was edited here
+  on("tool.call", { tool: "Bash" }, async ($, e, next) => {
+    const ran = await next(e);
+    if (ran.deny === undefined && !ran.isError) {
+      const root = await endedIn($, e.command, await $.session.cwd()).catch(
+        () => undefined
+      );
+      if (root) {
+        changed.add(root);
+      }
+    }
+    return ran;
+  });
+
+  // Before a stop after changes: what's left of them holds it once, and never twice with the same words; the stop that follows a hold
+  // goes through, and so does one that only waits for the agents it started
   on("classic.Stop", async ($, e, next) => {
-    if (e.stop_hook_active || !changed.size) {
+    if (
+      e.stop_hook_active ||
+      !changed.size ||
+      e.background_tasks?.some((t) => /^(subagent|workflow)$/.test(t.type))
+    ) {
       return next(e);
     }
     const roots = [...changed];
     changed.clear();
-    const said: string[] = [];
-    for (const root of roots) {
-      const flags = await flagsOf($, root);
-      if (flags.length) {
-        said.push(flagsAsk(root, flags));
-      }
-    }
+    const all = await Promise.all(
+      roots.map(async (root) => {
+        const ask = await leftAsk($, root);
+        const said = asked.get(root) === ask;
+        asked.set(root, ask ?? "");
+        return said ? undefined : ask;
+      })
+    );
+    const said = all.filter((x) => x !== undefined);
     const r = await next(e);
     // Another hook's reason stays, ours after it
     return said.length
@@ -205,7 +227,7 @@ export const register: Register = (on) => {
   });
   // A /clear goes on under a new session, with no session.start: what this one was told and changed ends with it
   on("session.end", ($, e, next) => {
-    for (const set of [found, told, changed]) {
+    for (const set of [found, told, changed, asked]) {
       set.clear();
     }
     return next(e);

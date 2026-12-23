@@ -100,6 +100,8 @@ Code with no node is in one of three states (ADR-131), and only the last is a fl
 - **Needs none, says its agent.** The flag stays, answered in the PR body as `- <flag> → <reason>`; every view shows the reason with the file.
 - **Missing.** Everything else. In a file a must-read node names, an answer in a PR body doesn't count, and the flag says so: that code gets its node, or the reviewer answers it themself.
 
+An answer in the PR's body says why the code needs no node: "a log line". That no tree doc covers it yet is what the flag says already, so it counts as no answer (packages/core/src/body.ts#answered).
+
 ## A node change with no code behind it
 
 A node is backed by a link to it or to a node below it. A node with no code reference below it is backed by its nearest node above that has one. Below a flagged node nothing more is flagged, so a new branch of nodes reads as one flag.

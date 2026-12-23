@@ -20,6 +20,7 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 ├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/verbs/files.ts#files
 │     written under the body's `## Changed files` heading (apps/cli/verbs/files.ts#into)
 └── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs/ready.ts#readyOf
+    ├── A repo of it whose code no flow explains at all, past twenty lines → the flow drawn: an answer doesn't stand in for it → apps/cli/verbs/ready.ts#bareLeft
     ├── In each repo the branch is in: flags its own open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag; in the workspace's own repo, the ones no PR of the change answers
     ├── In each repo: a doc whose flows its PR doesn't show as they are now, whole in its body or a comment they continue in → write them again → packages/core/src/body.ts#carries
     ├── No tour or pre-review, one older than the change's last commit, or one with no step in one of its repos

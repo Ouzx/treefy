@@ -179,16 +179,18 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-129 · ① `cloudflare.config.ts` per mode, deployed with `cf` (Orkide's ADR-049; supersedes ADR-002) → apps/api/cloudflare.config.ts
 ├── The owner's seventeenth review round, 2026-12-21
 │   └── ADR-130 · A review message apart from the PR's description, shown in Review's PR view; Diff shows the PR's, its bar's buttons icons alone → apps/cli/verbs/message.ts#messageOf
-└── The owner's eighteenth review round, 2026-12-22
-    ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
-    ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
-    ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
-    ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
-    ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
-    ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
-    ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
-    ├── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
-    └── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+├── The owner's eighteenth review round, 2026-12-22
+│   ├── ADR-131 · Code with no node in three states, only the missing one a flag to act on; the Wizard ends in one folded step → packages/core/src/review/needless.ts#needless, packages/core/src/review/needless.ts#importsOnly
+│   ├── ADR-132 · A task card and proof by runs: withdrawn, by ADR-139
+│   ├── ADR-133 · A task is a branch name across a workspace's repos → apps/local/shared/tasks.ts#joinTask, apps/local/modules/prs/prs.routes.ts#prsRoutes
+│   ├── ADR-134 · Review+, a task on one page beside Review: withdrawn, by ADR-139
+│   ├── ADR-135 · A slim header in zen, the full one back under the pointer; the files' panel shows every name, its rows clear of the session's button → apps/local/app/modules/review/ZenHead.tsx#ZenHead
+│   ├── ADR-136 · A workspace's PRs are those of every repo in it, a branch's PRs one entry → apps/local/app/shared/prs.ts#prsByEntry, apps/local/modules/repos/repo.ts#repoAt
+│   ├── ADR-137 · A task's trees as its card's body: withdrawn, by ADR-139
+│   └── ADR-138 · A recorder of your own use, off at first, on your computer alone, that writes no words → apps/local/modules/record/record.ts#record, apps/local/app/modules/record/recorder.ts#start
+└── The owner's nineteenth review round, 2026-12-23
+    ├── ADR-139 · One line an agent for the merge order, in place of the queue, Review+, task cards and proofs → packages/core/src/task.ts#mergeOrder, apps/local/app/shared/merge.ts#worksOf
+    └── ADR-144 · An agent is told what treefy ready lists before it stops, and no review opens on empty trees → mod/guard.ts#leftAsk, apps/cli/verbs/ready.ts#bareLeft, apps/local/app/modules/review/SaidTrees.tsx#SaidTrees
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1092,3 +1094,13 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, one line a branch:** `treefy task --says "<one sentence>"`, with `--after <branch>` for what has to merge first and `--repos` for which repo's PR does. An agent writes its own branch's alone, in a file of its own, so ten agents at once never undo each other. `treefy ready` asks for it once; with none, the PR's title is the sentence, so every PR is in the list from the start.
 - **Decision, the order is worked out, never stored:** from the PRs' bases, the lines and the sizes, each time the page reads them (packages/core/src/task.ts#mergeOrder). A merge, a new base or a new line moves it at once, with no agent to remind.
 - **Consequences:** the order knows nothing it isn't told: two PRs that change the same lines and say nothing of each other are placed by size. GitHub shows that conflict once the first is merged.
+
+## ADR-144 · An agent is told what treefy ready lists before it stops, and no review opens on empty trees
+
+- **Context:** the owner opened a PR of thousands of lines and found "Code no node explains" and nothing beside it. Its branch had no tree doc, so the guard took the repo for one that doesn't use treefy and said nothing; the agent had answered each flag with "no tree doc covers it yet". The owner: "i dont want to see the empty trees, anymore", and "i want my agent to treefy ready before saying me 'its done!'".
+- **Decision, the stop:** once a change is a branch's own commits, the guard runs `treefy ready` as the agent stops and holds that stop once with all it lists. The owner chose one reminder over a loop: the same list is never said twice, and an agent that stops on purpose says what is left. Before the first commit it says the open flags alone, as it did. A stop that waits for agents it started isn't one.
+- **Decision, seen through the shell:** many agents write files and commit through Bash, which no edit hook sees, so a `git commit` or a `gh pr` command marks its repo for the stop too. Any other command marks nothing: another session may be at work in the same checkout.
+- **Decision, a branch with no docs:** a repo counts as using treefy once an agent has left a tour, a pre-review or a line there, though this branch has no tree doc. A store alone doesn't count, as the app makes one in any repo it opens.
+- **Decision, a flow or it isn't ready:** where no flow explains any of a repo's code in the change, past twenty lines of it, `treefy ready` asks for the flow, whatever the flags are answered with. That no doc covers the code yet is no longer an answer to any flag.
+- **Decision, the trees that are there:** where a change has no flow to show, Review draws the trees of its PR's description and its agent's message in that place. Agents draw them there when they skip the docs, and they are what the owner reads.
+- **Consequences:** a stop after commits takes as long as `treefy ready`, a second or a few, as it asks GitHub for each repo's PR. A small config change with no flow stands on its answers.
