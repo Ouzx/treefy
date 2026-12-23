@@ -217,6 +217,30 @@ export function inView(
   return Math.max(shift, gutter - left);
 }
 
+/**
+ * Where what a mark opens goes in a window `view` high, and the room it has there: under the lines the mark speaks of (`end`, their
+ * foot), else over the mark, else right under it, over those lines; with room for all `need` px of it nowhere, over or under the mark
+ * by which has more. Everything in the same pixels, `gap` between it and the mark, `gutter` from the window's edge.
+ */
+export function popRoom(
+  mark: { top: number; bottom: number },
+  end: number,
+  need: number,
+  view: number,
+  gap: number,
+  gutter: number
+): { at: "end" | "over" | "under"; room: number } {
+  const under = view - gutter - mark.bottom - gap;
+  const over = mark.top - gap - gutter;
+  const room = view - gutter - end - gap;
+  if (room >= need) {
+    return { at: "end", room };
+  }
+  return over >= need || (under < need && over > under)
+    ? { at: "over", room: over }
+    : { at: end > mark.bottom ? "under" : "end", room: under };
+}
+
 /** A list as an ask of an agent names it: its first 20, then how many more and the command that lists them all, as a note has a longest length. */
 export const few = (items: readonly string[], command: string) =>
   items.length > 20

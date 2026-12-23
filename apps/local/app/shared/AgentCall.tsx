@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./calls";
 import { callPlace, worst } from "./first";
 import { render as md } from "./md";
-import { plural } from "./util";
+import { inView, plural, popRoom, zoomOf } from "./util";
 
 /** Where lines are: "line 4" or "lines 4–9". */
 const onLines = ([a, b]: readonly [number, number]) =>
@@ -18,18 +18,29 @@ const whereOf = (at: TourStep["at"]) =>
       (at.file ? "the whole file" : at.node ? `the node ${at.node}` : "");
 
 /**
- * What a mark opens, kept inside the window as it opens: over its mark where it would pass the window's foot, to the mark's left
- * where it would pass its right edge. The browser's own fallbacks can wait for a scroll to apply; this never does.
+ * What a mark opens (`el`, right after its mark), kept inside the window: on the side with room for it (shared/util.ts#popRoom), no
+ * taller than that room, the rest a scroll inside it, and moved sideways off the window's edge. Measured on screen, which the app's
+ * size zooms, and set in the page's own pixels; its height by its content, as it may be cut already. The browser's own fallbacks can
+ * wait for a scroll to apply, and none of them cuts to the room there is.
  */
-export function keepIn(el: HTMLElement) {
-  el.classList.remove("cp-up", "cp-left");
+function keepIn(el: HTMLElement) {
+  const z = zoomOf();
+  el.classList.remove("cp-over", "cp-under");
+  el.style.marginLeft = "";
   const r = el.getBoundingClientRect();
-  if (r.bottom > innerHeight - 4 && r.top > innerHeight - r.bottom) {
-    el.classList.add("cp-up");
+  const { at, room } = popRoom(
+    el.previousElementSibling!.getBoundingClientRect(),
+    r.top - 6 * z,
+    (el.scrollHeight + el.offsetHeight - el.clientHeight) * z,
+    innerHeight,
+    6 * z,
+    8
+  );
+  if (at !== "end") {
+    el.classList.add(`cp-${at}`);
   }
-  if (r.right > innerWidth - 4) {
-    el.classList.add("cp-left");
-  }
+  el.style.maxHeight = `${Math.floor(room / z)}px`;
+  el.style.marginLeft = `${inView(r.left, el.offsetWidth * z, innerWidth, 8) / z}px`;
 }
 
 /** Each mark's way to show what it opens as a hover does, or to let it go, by its element: a hover on its lines' numbers asks. */
@@ -68,8 +79,10 @@ export function CallPop({
     held.current ||= pin;
     // Shown by a hover, it leaves the page its keys (bits.tsx#covered)
     pop.current?.classList.toggle("cpeek", !held.current);
-    if (!pop.current?.matches(":popover-open")) {
-      pop.current?.showPopover();
+    if (pop.current && !pop.current.matches(":popover-open")) {
+      pop.current.showPopover();
+      // Before its first frame: never seen where it doesn't fit
+      keepIn(pop.current);
     }
   };
   const leave = () => {
@@ -98,8 +111,6 @@ export function CallPop({
       setOpen(on);
       if (!on) {
         held.current = false;
-      } else if (el) {
-        requestAnimationFrame(() => keepIn(el));
       }
     };
     el?.addEventListener("toggle", toggled);
@@ -108,6 +119,20 @@ export function CallPop({
       el?.removeEventListener("toggle", toggled)
     );
   }, []);
+  // Open, it goes with its mark as the page under it scrolls or the window's size changes, and fits where it comes to
+  useEffect(() => {
+    const el = pop.current;
+    if (!open || !el) {
+      return;
+    }
+    const again = (e: Event) => e.target !== el && keepIn(el);
+    addEventListener("scroll", again, { capture: true, passive: true });
+    addEventListener("resize", again);
+    return () => {
+      removeEventListener("scroll", again, { capture: true });
+      removeEventListener("resize", again);
+    };
+  }, [open]);
   const say =
     calls.length + doubts.length > 1
       ? `Your agent's marks here: ${[calls.length && plural(calls.length, "call"), doubts.length && plural(doubts.length, "doubt")].filter(Boolean).join(", ")}`
