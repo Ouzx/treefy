@@ -114,7 +114,7 @@ function placeLeft(store: string, whole: Review): Left[] {
     ),
     ...one(
       line && apart,
-      `It has a PR in ${inner.join(" and ")}, and nothing says which merges first`,
+      `It changes ${inner.join(" and ")}, and nothing says which of its PRs merges first`,
       `treefy task --repos ${inner.join(",")}, the first to merge first`
     ),
     ...list(

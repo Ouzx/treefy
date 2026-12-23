@@ -232,29 +232,33 @@ export async function handOver(
   };
 }
 
-/** A command that ends a piece of work, a commit or a PR written; the folder it goes to first, by its last cd or git's -C before it. */
-const ENDS = /\bgit\b[^\n;&|]*\bcommit\b|\bgh\s+pr\s+(?:create|edit|ready)\b/;
-const INTO =
-  /(?:\bcd|\bgit\s+-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))(?=[\s;&|]|$)/g;
+/** A shell command that ends a piece of work: a commit, or a PR written. */
+export const ENDS =
+  /\bgit(?:\s+-[cC]\s+(?:"[^"]*"|'[^']*'|\S+)|\s+--?[\w-]+(?:=\S+)?)*\s+commit(?![\w-])|\bgh\s+pr\s+(?:create|edit|ready)\b/;
+/** Where a command goes: each cd, and git's -C. */
+const INTO = /\b(cd|git\s+-C)\s+(?:"([^"]+)"|'([^']+)'|([^\s;&|]+))/g;
 
 /**
- * The repo a shell command ended a piece of work in, by its top folder, for the stop to check: one reviewed with treefy, or with tree
- * docs. An agent that edits through the shell has no edit seen here. Nothing for any other command.
+ * The repo a shell command run in `cwd` ended a piece of work in, by its top folder, for the stop to check: one reviewed with treefy,
+ * or with tree docs. An agent that edits through the shell has no edit seen here.
  */
 export async function endedIn(
   $: EngineInterface,
   command: string,
   cwd: string
 ) {
-  const at = ENDS.exec(command);
-  if (!at) {
+  const end = ENDS.exec(command);
+  if (!end) {
     return undefined;
   }
-  const last = [...command.slice(0, at.index + at[0].length).matchAll(INTO)].at(
-    -1
-  );
-  const to = last?.[1] ?? last?.[2] ?? last?.[3];
-  const dir = to ? (/^(\/|[A-Za-z]:)/.test(to) ? to : `${cwd}/${to}`) : cwd;
+  // Each cd before it, then the -C of its own git
+  let dir = cwd;
+  for (const m of command.slice(0, end.index + end[0].length).matchAll(INTO)) {
+    const to = m[2] ?? m[3] ?? m[4]!;
+    if (m[1] === "cd" || m.index >= end.index) {
+      dir = /^(\/|[A-Za-z]:)/.test(to) ? to : `${dir}/${to}`;
+    }
+  }
   const top = await $.process
     .run(["git", "-C", dir, "rev-parse", "--show-toplevel"])
     .catch(() => undefined);

@@ -372,7 +372,7 @@ describe("treefy notes and treefy tour", () => {
     run(LINE, wt);
     // A PR in each of two repos: which merges first is the agent's to say
     expect(ready()[1]).toContain(
-      "- It has a PR in app and lib, and nothing says which merges first: treefy task --repos app,lib, the first to merge first"
+      "- It changes app and lib, and nothing says which of its PRs merges first: treefy task --repos app,lib, the first to merge first"
     );
     run(["task", "--repos", "lib,app"], wt);
     both([lib]);

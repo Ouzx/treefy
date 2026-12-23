@@ -2,7 +2,14 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { endedIn, handOver, leftAsk, notesAtStart, refusal } from "./guard";
+import {
+  endedIn,
+  ENDS,
+  handOver,
+  leftAsk,
+  notesAtStart,
+  refusal,
+} from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -174,11 +181,11 @@ export const register: Register = (on) => {
 
   // A commit or a PR through the shell changes a repo too, though no file was edited here
   on("tool.call", { tool: "Bash" }, async ($, e, next) => {
+    // Where it starts from, asked first: a cd in it moves the session
+    const cwd = ENDS.test(e.command) ? await $.session.cwd() : undefined;
     const ran = await next(e);
-    if (ran.deny === undefined && !ran.isError) {
-      const root = await endedIn($, e.command, await $.session.cwd()).catch(
-        () => undefined
-      );
+    if (cwd !== undefined && ran.deny === undefined && !ran.isError) {
+      const root = await endedIn($, e.command, cwd).catch(() => undefined);
       if (root) {
         changed.add(root);
       }

@@ -407,10 +407,14 @@ test("a branch with commits of its own: all treefy ready lists holds the stop on
 test("a commit or a PR through the shell is checked at the stop as an edit is, in the folder it goes to; other commands aren't", async ($, on) => {
   const s: Shop = { left: ["- No tour: write one"] };
   shop(on, s);
-  await bash($, "git log --oneline && ls docs");
+  await bash($, "git log --grep=commit && ls docs");
+  await bash($, "git commit-tree HEAD^{tree}");
   await bash($, "git -C /elsewhere commit -m x");
   expect((await stop($)).block).toBeUndefined();
-  await bash($, 'cd /plain && git add -A && git commit -qm "x"');
+  await bash(
+    $,
+    'cd /plain && cd docs && git -C /shop status && git add -A && git -c user.name=x commit -qm "x"'
+  );
   expect((await stop($)).block).toBe(LEFT("- No tour: write one", "/plain"));
   await bash($, "gh pr create --fill");
   expect((await stop($)).block).toBe(LEFT("- No tour: write one"));
