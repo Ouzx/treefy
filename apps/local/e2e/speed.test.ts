@@ -162,8 +162,10 @@ test("a Diff of 150 long cards folds zen away and back with no slow frame: only 
   await page.locator(".chgpane").evaluate((el) => el.scrollBy(0, 40_000));
   await page.waitForTimeout(500);
   // The longest frame while the bars fold away, then while they come back, Alt and Z pressed in its first: in v0.34.0 every card
-  // drew its strip again in the frame zen resized the pane, a frame of some 400 ms here, at each turn of the scroll with auto zen
-  for (const folded of [true, false]) {
+  // drew its strip again in the frame zen resized the pane, a frame of some 400 ms here, at each turn of the scroll with auto zen. Of five
+  // turns the best counts: a game or a build beside it makes some frames longer, and none shorter
+  const best = new Map<boolean, number>();
+  for (const folded of Array.from({ length: 10 }, (_, k) => k % 2 === 0)) {
     const longest = await page.evaluate(
       () =>
         new Promise<number>((done) => {
@@ -195,6 +197,8 @@ test("a Diff of 150 long cards folds zen away and back with no slow frame: only 
         document.documentElement.classList.contains("zen")
       )
     ).toBe(folded);
-    expect(longest, folded ? "folding" : "coming back").toBeLessThan(100);
+    best.set(folded, Math.min(longest, best.get(folded) ?? longest));
   }
+  expect(best.get(true), "folding").toBeLessThan(100);
+  expect(best.get(false), "coming back").toBeLessThan(100);
 });

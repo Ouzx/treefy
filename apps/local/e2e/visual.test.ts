@@ -4311,6 +4311,11 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
             document.querySelectorAll(".chg.done, .wi.done, .chg .ck.done")
               .length
         );
+      // Marks are kept by change: what the test before left marked, its page closed before the last was saved, unmarked first
+      await expect(all).toBeVisible();
+      if ((await all.getAttribute("aria-label")) === "Uncheck all") {
+        await all.click();
+      }
       await expect(all).toHaveAttribute("aria-label", "Check all");
       // The must-read left for its own check: checked one by one till all is
       await all.click();
