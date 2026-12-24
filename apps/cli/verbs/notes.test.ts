@@ -98,6 +98,13 @@ describe("treefy notes and treefy tour", () => {
         ""
       ),
     ]);
+    // A session that isn't there is no "nothing to do"
+    for (const args of [[], ["--json"]]) {
+      expect(run(["notes", "--session", "s9", ...args], ws)).toEqual([
+        1,
+        "treefy: no session s9: treefy notes --sessions lists them\n",
+      ]);
+    }
     expect(run(["notes", "main"], ws)).toEqual([
       1,
       "treefy: too many words: main\n",

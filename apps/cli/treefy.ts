@@ -16,7 +16,6 @@ import {
 } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
-  active,
   doubts,
   forAgent,
   home,
@@ -24,7 +23,6 @@ import {
   notes,
   resolveNote,
   sessionList,
-  sessions,
 } from "@treefy/local/shared/notes";
 
 import pkg from "./package.json";
@@ -52,7 +50,7 @@ import { linkOf } from "./verbs/link";
 import { mcp } from "./verbs/mcp";
 import { messageOf } from "./verbs/message";
 import { nextOf, nextText } from "./verbs/next";
-import { mineText, notesText } from "./verbs/notes";
+import { mineText, notesText, sessionsFor } from "./verbs/notes";
 import { orderText } from "./verbs/order";
 import { readyOf } from "./verbs/ready";
 import { reviewText } from "./verbs/review";
@@ -319,17 +317,13 @@ try {
     } else if (values.sessions) {
       process.stdout.write(sessionList(store));
     } else if (values.json) {
-      // The session the app shows, unless another is named: the agent reads where the person left off
-      const id = values.session ?? active(store);
-      const open = sessions(store)
-        .filter((x) => values.all || x.id === id)
+      const list = sessionsFor(store, values);
+      const open = list
         .flatMap((x) => notes(store, x.id).filter((n) => !n.resolved))
         .map((n) => forAgent(store, n));
       markRead(
         store,
-        sessions(store)
-          .filter((x) => values.all || x.id === id)
-          .map((x) => x.id)
+        list.map((x) => x.id)
       );
       process.stdout.write(`${JSON.stringify(open, null, 2)}\n`);
     } else {

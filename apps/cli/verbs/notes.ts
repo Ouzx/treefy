@@ -14,6 +14,24 @@ import { tasksSaid } from "@treefy/local/shared/tasks";
 import { sessionHere } from "../shared/repo";
 
 /**
+ * The sessions asked for: every one, the one named, else the one the app shows, as the agent reads where the person left off. One named
+ * that isn't there is refused, as no notes would read as nothing to do.
+ */
+export function sessionsFor(
+  store: string,
+  o: { session?: string; all?: boolean }
+) {
+  const id = o.session ?? active(store);
+  const list = sessions(store).filter((x) => o.all || x.id === id);
+  if (!list.length && o.session !== undefined) {
+    throw new Error(
+      `no session ${o.session}: treefy notes --sessions lists them`
+    );
+  }
+  return list;
+}
+
+/**
  * The open notes of the session the app shows, or the one named, or every one's, as Markdown; `how` says how to resolve one. The
  * sessions listed are marked read, so a note edited in the app after this says so (shared/notes.ts#saveNote).
  */
@@ -23,8 +41,7 @@ export async function notesText(
   how?: string
 ) {
   const { store } = await home(io, dir);
-  const id = o.session ?? active(store);
-  const list = sessions(store).filter((x) => o.all || x.id === id);
+  const list = sessionsFor(store, o);
   if (!list.length) {
     return "No review session yet: leave notes in the treefy app.\n";
   }
