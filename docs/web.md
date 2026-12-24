@@ -28,7 +28,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     every POST and PUT JSON only, one check, else 415: another site's page can't send that without asking first (apps/local/server.ts#serve)
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same; again=1 a build that starts then, as after a change; have=<tag> a copy the page holds, not sent again (apps/local/modules/repos/keep.ts#keep)
-│   │     while a page listens and all it needs is watched, nothing is built whose stamp stayed: what it was read from, git's config, the refs, the worktrees and what each changed, the tree docs, read once for all that ask (apps/local/modules/repos/scene.ts, apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/scene.ts#reviewStamp)
+│   │     while a page listens and all it needs is watched, nothing is built whose stamp stayed: what it was read from, git's config and attributes, the refs, where a shallow clone is cut, the worktrees and what each changed, in git's index and past it, the tree docs, read once for all that ask (apps/local/modules/repos/scene.ts, apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/scene.ts#reviewStamp)
 │   │     so a file an agent saves has its own worktree's review and the project built again, no other; a day at most, in case a build reads what no stamp holds
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
@@ -158,7 +158,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one under five minutes old answered again, nothing fetched and nothing moved, unless asked again=1, as Read again asks: each tab keeps its own clock, and they share one fetch (apps/local/app/types.ts#SYNC_EVERY)
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
-│   │   │     where a branch stands asked of git once for its commit and the base's
+│   │   │     where a branch stands asked of git once for its commit and the base's, and where a shallow clone is cut
 │   │   │     the base as the PRs read it (apps/local/modules/prs/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
 │   │   ├── /api/about ...... what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
 │   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)

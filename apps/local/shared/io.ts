@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
-import { readFile, realpath, stat } from "node:fs/promises";
-import { join, sep } from "node:path";
+import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { join, resolve, sep } from "node:path";
 
 import type { Io } from "@treefy/core";
 
@@ -89,8 +89,9 @@ export const io: Io = {
   },
   // One git reads them all: a name a line, each answered by a line that says its kind and its size in bytes, then the bytes
   texts: async (dir, names) => {
-    // A name with a line break would be two: git show takes it as it is
-    const asked = names.filter((n) => !n.includes("\n"));
+    // A name with a line break would be two, and git leaves out a return at its end: git show takes it as it is
+    const odd = (n: string) => /[\r\n]/.test(n);
+    const asked = names.filter((n) => !odd(n));
     const out = asked.length
       ? await gitBytes(
           ["-C", dir, "cat-file", "--batch"],
@@ -113,7 +114,7 @@ export const io: Io = {
     }
     return Promise.all(
       names.map((n) =>
-        n.includes("\n")
+        odd(n)
           ? io.git(["-C", dir, "show", n]).catch(() => undefined)
           : found.get(n)
       )
@@ -134,6 +135,32 @@ export const gitDo = (args: string[]) =>
           : done()
     )
   );
+
+/** A file's mark: another whenever it was written, by its time, size and inode; a folder's is "/", none "-". */
+export const markOf = (path: string) =>
+  lstat(path, { bigint: true }).then(
+    (s) =>
+      s.isDirectory() ? "/" : `${s.mtimeNs} ${s.size} ${s.ino} ${s.mode}`,
+    () => "-"
+  );
+
+/** The git folder a checkout shares with its worktrees, as git finds it: its .git, or the one a file of that name, then `commondir`, lead to. */
+export async function gitFolder(dir: string) {
+  const at = join(dir, ".git");
+  const link = await readFile(at, "utf-8").catch(() => undefined);
+  if (link === undefined) {
+    return at;
+  }
+  const own = resolve(dir, link.replace(/^gitdir: /, "").trim());
+  const shared = await readFile(join(own, "commondir"), "utf-8").catch(
+    () => "."
+  );
+  return resolve(own, shared.trim());
+}
+
+/** The mark of where a shallow clone's history is cut, which a fetch may move with no branch moved; "-" for a whole one. */
+export const cutOf = async (dir: string) =>
+  markOf(join(await gitFolder(dir), "shallow"));
 
 /** A regular file's real path when it is inside `root`, both with their links resolved; else undefined (io's read). */
 export async function inside(root: string, path: string) {

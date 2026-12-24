@@ -126,6 +126,7 @@ export {
   linkedDir,
   lookingIn,
   once,
+  statusOf,
   submodules,
   uncommitted,
   worktrees,

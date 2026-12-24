@@ -8,7 +8,7 @@ Legend: ① must read
 │   │     one none has here, only origin's copy after a fetch: that copy, read as it is, nothing checked out (ADR-121) (packages/core/src/review/target.ts#parts)
 │   │     one here in some repos, with an open PR in another from origin's copy alone: that copy too, as the app asks it (ADR-142)
 │   │     its submodules are those .gitmodules names, the index holds and are checked out; one git can't read stops no other (packages/core/src/review/repo.ts#submodules, packages/core/src/review/repo.ts#lookingIn)
-│   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index; in a repo with no commit yet, all its files as added
+│   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index (packages/core/src/review/repo.ts#statusOf, packages/core/src/review/repo.ts#uncommitted); in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review/target.ts#untracked)
 │   ├── A commit ..... against its parent; the first commit against nothing

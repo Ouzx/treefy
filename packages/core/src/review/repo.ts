@@ -249,8 +249,8 @@ export async function selfOf(io: Io, root: string) {
 export const lookingIn = (run: (...more: string[]) => Promise<string>) =>
   run().catch(() => run("--ignore-submodules=dirty"));
 
-/** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
-export async function uncommitted(io: Io, dir: string) {
+/** What a worktree changed and hasn't committed, untracked files included, each led by git's two letters for it, in the index and past it. */
+export async function statusOf(io: Io, dir: string) {
   return z(
     await lookingIn((...more) =>
       io.git([
@@ -265,8 +265,11 @@ export async function uncommitted(io: Io, dir: string) {
         ...more,
       ])
     )
-  ).map((e) => e.slice(3));
+  ).map((e) => [e.slice(0, 2), e.slice(3)] as const);
 }
+/** The paths of those. */
+export const uncommitted = async (io: Io, dir: string) =>
+  (await statusOf(io, dir)).map(([, path]) => path);
 
 /** The files a version holds: a commit's tree, or the working tree's files ('' as `rev`), deleted ones left out. */
 export async function filesAt(io: Io, dir: string, rev: string) {

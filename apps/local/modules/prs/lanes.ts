@@ -3,10 +3,14 @@ import type { Io } from "@treefy/core";
 import type { Lane, Lanes } from "../../app/types";
 import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
+import { cutOf } from "../../shared/io";
 import { known } from "../../shared/known";
 import { baseOf, refOf } from "./prs";
 
-/** Where a branch left the base, how far each is ahead since, and its newest commits past it: by the two tips, as it never changes. */
+/**
+ * Where a branch left the base, how far each is ahead since, and its newest commits past it: by the two tips, and where a shallow clone
+ * is cut, as it never changes but for that.
+ */
 const placed = known<{
   fork: string;
   behind: number;
@@ -45,6 +49,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     await run("log", "--first-parent", `-n${most}`, FORMAT, ref).catch(() => "")
   );
   const top = line[0]?.rev ?? ref;
+  const cut = await cutOf(root);
   const others = refs.filter(([h]) => h !== base);
   const at = new Map<string, string[]>();
   for (const [h, tip] of others) {
@@ -56,7 +61,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     0,
     most
   )) {
-    const place = await placed(`${top} ${rev}`, async () => {
+    const place = await placed(`${top} ${rev} ${cut}`, async () => {
       const fork = (await run("merge-base", top, rev!).catch(() => "")).trim();
       if (!fork) {
         return undefined;

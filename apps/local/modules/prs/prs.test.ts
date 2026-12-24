@@ -212,6 +212,29 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
     expect(await read()).toEqual([1, 1, true]);
   });
 
+  test("in a clone made whole, where a branch stands is counted again, though neither it nor the base moved", async () => {
+    const up = repo({ a: "0\n" });
+    git(up, "checkout", "-qb", "side");
+    for (const n of [1, 2, 3, 4]) {
+      commit(up, { side: `${n}\n` }, `side ${n}`);
+    }
+    git(up, "checkout", "-q", "main");
+    for (const n of [1, 2]) {
+      commit(up, { a: `${n}\n` }, `main ${n}`);
+    }
+    branch(up, "feat", { feat: "1\n" });
+    git(up, "merge", "-q", "--no-ff", "-m", "merge side", "side");
+    const dir = `${scratch()}/clone`;
+    const all = ["--no-single-branch", "-b", "main"];
+    git(up, "clone", "-q", "--depth", "3", ...all, `file://${up}`, dir);
+    git(dir, "branch", "-q", "feat", "origin/feat");
+    const behind = async () => (await lanes(io, dir)).lanes[0]!.behind;
+    const cut = await behind();
+    git(dir, "fetch", "-q", "--unshallow", "origin");
+    const whole = Number(git(dir, "rev-list", "--count", "feat..main"));
+    expect([cut < whole, await behind()]).toEqual([true, whole]);
+  });
+
   test("a branch with no PR names its files as they are now: a renamed one by its new path, one with an accent unquoted", async () => {
     const lines = "1\n2\n3\n4\n5\n";
     const dir = repo({ "src/a/job.ts": lines, "src/é.ts": "1\n" });

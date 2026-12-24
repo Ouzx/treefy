@@ -1,4 +1,4 @@
-import { rmSync } from "node:fs";
+import { renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
 import { review, targetOf } from "@treefy/core";
@@ -18,6 +18,7 @@ import { lanes } from "../prs/lanes";
 import {
   holding,
   lanesStamp,
+  placesStamp,
   projectStamp,
   reviewStamp,
   sceneOf,
@@ -28,7 +29,7 @@ const doc = (title: string, ...nodes: string[]) =>
 
 /**
  * A workspace whose docs link into its submodule's and into a linked repo's; wt/a in both of its repos, wt/b in the top alone, each
- * with a worktree; and a commit on main.
+ * with a worktree, wt/o in the submodule alone, rewording its doc; and a commit on main.
  */
 const workspace = () => {
   const lib = repo({
@@ -62,6 +63,8 @@ const workspace = () => {
   commit(a, { "src/a.ts": "export const a = 2;\n" }, "a");
   commit(b, { "src/b.ts": "export const b = 2;\n" }, "b");
   commit(l, { "src/l.ts": "export const l = 2;\n" }, "l");
+  const o = wt(join(top, "lib"), "wt/o", "lib-o");
+  commit(o, { "docs/index.md": doc("Lib", "└── l, new → src/l.ts#l") }, "o");
   return { top, lib: join(top, "lib"), beside, a, b, l };
 };
 
@@ -70,7 +73,7 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     const w = workspace();
     const linked = { beside: w.beside };
     const head = git(w.top, "rev-parse", "HEAD").trim();
-    const inside = git(w.lib, "rev-parse", "HEAD").trim();
+    const inside = git(w.lib, "rev-parse", "wt/o").trim();
     const ids = [
       "branch:wt/a",
       "branch:wt/b",
@@ -148,6 +151,25 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     const inLib = await after(() => commit(w.l, { "src/m.ts": "m\n" }, "m"));
     expect(inLib.changed).toContain("branch:wt/a");
     expect(inLib.stamped).not.toContain("branch:wt/b");
+    // A file moved by hand is one gone and one new, until git's index says it's the same
+    await after(() =>
+      renameSync(join(w.a, "src/new.ts"), join(w.a, "src/newer.ts"))
+    );
+    expect((await after(() => git(w.a, "add", "-A"))).changed).toContain(A);
+    // The submodule's doc its commit wrote, written in another worktree of it too
+    expect(
+      (
+        await after(() =>
+          write(w.l, { "docs/index.md": doc("Lib", "└── l, twice") })
+        )
+      ).changed
+    ).toContain(`commit:${inside}`);
+    // How the checkout has git read files, uncommitted: a branch's own diff too
+    expect(
+      (await after(() => write(w.top, { ".gitattributes": "*.ts -diff\n" })))
+        .changed
+    ).toContain("branch:wt/a");
+    await after(() => rmSync(join(w.top, ".gitattributes")));
     // Main moves on, here, and as a fetch brings it; origin says which branch is its default
     await after(() =>
       commit(
@@ -200,6 +222,22 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     await after(() => git(w.lib, "branch", "wt/b", "wt/a"));
     await after(() => git(w.lib, "checkout", "-q", "--detach", "wt/a"));
   }, 120_000);
+
+  test("a shallow clone made whole has another stamp, though no branch moved: more history is there to read", async () => {
+    const up = repo({ "a.ts": "a\n" });
+    commit(up, { "a.ts": "b\n" }, "two");
+    const dir = join(scratch(), "clone");
+    git(up, "clone", "-q", "--depth", "1", `file://${up}`, dir);
+    const stamps = async () => {
+      const s = await sceneOf(io, dir, {});
+      return [projectStamp(s), lanesStamp(s), placesStamp(s)];
+    };
+    const before = await stamps();
+    expect(await stamps()).toEqual(before);
+    git(dir, "fetch", "-q", "--unshallow", "origin");
+    const now = await stamps();
+    expect(now.filter((x, i) => x === before[i])).toEqual([]);
+  });
 
   test("an entry it can't tell has no stamp: a word that may name another commit tomorrow, a worktree that isn't there, one that moved a submodule", async () => {
     const w = workspace();
