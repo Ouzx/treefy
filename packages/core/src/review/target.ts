@@ -6,6 +6,7 @@ import {
   baseOf,
   headBranch,
   integration,
+  rootless,
   submodules,
   worktrees,
   z,
@@ -201,10 +202,15 @@ export async function parts(
       (
         await run(root, "rev-parse", "--verify", `${target.from}^{commit}`)
       ).trim();
-    const base = from
-      ? (await run(root, "merge-base", from, head)).trim() || from
-      : (await run(root, "rev-parse", "-q", "--verify", `${head}^`)).trim() ||
-        EMPTY;
+    const met = (
+      await (from
+        ? run(root, "merge-base", from, head)
+        : run(root, "rev-parse", "-q", "--verify", `${head}^`))
+    ).trim();
+    if (!met) {
+      await rootless(io, root);
+    }
+    const base = met || from || EMPTY;
     return [
       {
         dir: root,

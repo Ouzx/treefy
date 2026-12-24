@@ -17,6 +17,7 @@ Legend: ① must read
 │   └── No word → the current branch when it has commits of its own, else the uncommitted changes here
 ├── 2. The base → packages/core/src/review/repo.ts#baseOf
 │   ├── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)
+│   ├── None → a branch with no history in common is all new; a clone that only lacks it, shallow or of one branch, says the command that fetches it → packages/core/src/review/repo.ts#rootless
 │   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review/target.ts#prBase
 │         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts

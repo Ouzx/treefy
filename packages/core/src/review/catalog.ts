@@ -113,10 +113,16 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     const was = read.get(dir);
     const now = new Map<string, Changed>();
     const found = await each(heads, 8, async ([ref, head]) => {
+      const name = ref!.slice("refs/heads/".length);
       const key = `${head} ${tips}`;
       let of = was?.get(key);
       if (!of) {
-        const base = await baseOf(io, dir, head!, refs);
+        const base = await baseOf(io, dir, head!, refs).catch(() => undefined);
+        // One whose base can't be read, as in a clone that lacks it, is listed all the same: its review says why. Asked again each
+        // time, as fetching what is missing moves no branch
+        if (base === undefined) {
+          return { name, paths: undefined, docs: new Map<string, TreeDoc>() };
+        }
         const paths = z(
           await run(
             "diff",
@@ -130,11 +136,11 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
         of = { paths, docs: await titles(io, dir, head!, base, paths) };
       }
       now.set(key, of);
-      return { name: ref!.slice("refs/heads/".length), ...of };
+      return { name, ...of };
     });
     read.set(dir, now);
     for (const { name, paths, docs } of found) {
-      if (!paths.length) {
+      if (paths && !paths.length) {
         continue;
       }
       const entry = named.get(name) ?? {

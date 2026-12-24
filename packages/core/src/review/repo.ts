@@ -126,7 +126,38 @@ export async function integration(io: Io, dir: string): Promise<string[]> {
   return (remote ? pair(remote) : usual).filter((r) => found.has(r));
 }
 
-/** Where a branch left the integration branch: the newest commit it shares with it, or the empty tree. */
+/**
+ * Whether a commit with no base truly has none, so it reads against the empty tree. Rejects where the clone only lacks it, a shallow
+ * one or one that fetched no integration branch (`main` false), with the command that fetches it: the whole repo would read as new,
+ * each file explained by its own node, and no flag would say so. Once that ran neither holds, so no one is sent round.
+ */
+export async function rootless(io: Io, dir: string, main = true) {
+  const run = (...args: string[]) => io.git(["-C", dir, ...args]);
+  const [shallow, origin] = await Promise.all([
+    run("rev-parse", "--is-shallow-repository").then(
+      (out) => out.trim() === "true"
+    ),
+    run("for-each-ref", "--count=1", "refs/remotes/origin"),
+  ]);
+  if (!shallow && (main || !origin)) {
+    return;
+  }
+  const named = origin && !main;
+  const steps = [
+    ...(origin ? ['git remote set-branches origin "*"'] : []),
+    `git fetch${shallow ? " --unshallow" : ""}${origin ? " origin" : ""}`,
+    ...(named ? ["git remote set-head origin --auto"] : []),
+  ];
+  throw new Error(
+    `the clone in ${dir} lacks the commit this change started from, so the whole repo would read as new. Run there, then ask again${
+      named
+        ? ", with origin's default branch in place of --auto where git can't tell it"
+        : ""
+    }: ${steps.join(" && ")}`
+  );
+}
+
+/** Where a branch left the integration branch: the newest commit it shares with it, or the empty tree; rejects as `rootless` does. */
 export async function baseOf(
   io: Io,
   dir: string,
@@ -134,11 +165,13 @@ export async function baseOf(
   refs?: string[]
 ): Promise<string> {
   const from = refs ?? (await integration(io, dir));
-  return (
-    (from.length &&
-      (await io.git(["-C", dir, "merge-base", head, ...from])).trim()) ||
-    EMPTY
-  );
+  const base =
+    from.length &&
+    (await io.git(["-C", dir, "merge-base", head, ...from])).trim();
+  if (!base) {
+    await rootless(io, dir, from.length > 0);
+  }
+  return base || EMPTY;
 }
 
 /** A repo's worktrees: each one's folder, head and branch. */

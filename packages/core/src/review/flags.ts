@@ -379,15 +379,16 @@ export const orphans = ({ docs, out }: Loaded): Flag[] =>
         )
   );
 
-/** What another worktree changes: on its branch since its base, and not committed yet. None for one git can't read (a branch with no commits yet). */
+/** What another worktree changes: on its branch since its base, and not committed yet. Of one git can't read, what it could: a clone may lack its branch's base. */
 async function changesOf(
   io: Io,
   w: { path: string; head: string; branch?: string },
   /** The integration branch's refs, the same in every worktree of a repo; none given, only what isn't committed counts. */
   refs?: string[]
 ) {
+  let out = new Set<string>();
   try {
-    const out = new Set(await uncommitted(io, w.path));
+    out = new Set(await uncommitted(io, w.path));
     if (refs && w.branch && w.head) {
       for (const f of z(
         await io.git([
@@ -403,10 +404,8 @@ async function changesOf(
         out.add(f);
       }
     }
-    return out;
-  } catch {
-    return new Set<string>();
-  }
+  } catch {}
+  return out;
 }
 
 /**

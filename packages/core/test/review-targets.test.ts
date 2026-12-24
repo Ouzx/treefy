@@ -21,7 +21,7 @@ import {
   submodules,
   targetOf,
 } from "../src";
-import type { Io } from "../src";
+import type { Io, Target } from "../src";
 import { integration } from "../src/review/repo";
 import {
   branch,
@@ -705,6 +705,60 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect((await catalog(io, dir)).variants.map((v) => v.id)).toContain(
       "branch:wt/lib"
     );
+  });
+
+  test("a clone that lacks where a branch left main says so, with the command that fetches it, never the whole repo as new", async () => {
+    const origin = base();
+    branch(origin, "wt/send", { "src/job.ts": SEND });
+    for (const n of [1, 2, 3]) {
+      commit(origin, { "src/more.ts": `${n}\n` });
+    }
+    const send: Target = { kind: "branch", name: "wt/send" };
+    const head: Target = { kind: "commit", rev: "HEAD" };
+    for (const [target, ...how] of [
+      [send, "--depth=1"],
+      [send, "--depth=1", "--no-single-branch"],
+      [send, "--single-branch"],
+      [head, "--depth=1"],
+    ] as const) {
+      dir = `${scratch()}/clone`;
+      git(
+        origin,
+        "clone",
+        "-q",
+        ...how,
+        "-b",
+        "wt/send",
+        `file://${origin}`,
+        dir
+      );
+      // The branch stays in the catalog, so its review can say why
+      expect((await catalog(io, dir)).variants.map((v) => v.id)).toEqual([
+        "branch:wt/send",
+      ]);
+      const said = await review(io, dir, target).then(
+        () => "",
+        (e: Error) => e.message
+      );
+      expect(said).toContain("the whole repo would read as new");
+      execFileSync("sh", ["-c", said.slice(said.lastIndexOf(": ") + 2)], {
+        cwd: dir,
+        stdio: "ignore",
+      });
+      expect((await review(io, dir, target)).files.map((f) => f.path)).toEqual([
+        "src/job.ts",
+      ]);
+    }
+  });
+
+  test("a branch with no history in common with main is all new, as nothing is left to fetch", async () => {
+    dir = base();
+    git(dir, "checkout", "-q", "--orphan", "pages");
+    git(dir, "rm", "-rqf", ".");
+    commit(dir, { "index.html": "hi\n" });
+    expect((await wt("pages")).files.map((f) => [f.path, f.status])).toEqual([
+      ["index.html", "added"],
+    ]);
   });
 
   test("one submodule git can't read stops no review: a repo added with no .gitmodules, a .gitmodules in conflict, a git folder gone", async () => {
