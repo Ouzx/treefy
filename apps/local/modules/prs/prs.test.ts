@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+
 import {
   branch,
   commit,
@@ -6,15 +8,39 @@ import {
   scratch,
   signed,
 } from "@treefy/core/test/fixture";
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { isoDate } from "../../shared/data";
 import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import { gh, pr } from "./fixture";
 import { lanes } from "./lanes";
-import { basesOf, prGraph } from "./prs";
+import { basesOf, gh as ghCli, NoAnswer, prGraph } from "./prs";
 import type { Gh } from "./prs";
+
+describe("gh: the GitHub CLI, run in a repo's folder", () => {
+  test("one that never answers is ended, so the PRs are read again; a clone and a checkout take as long as they need", async () => {
+    // A gh on the PATH that takes 1.5 s, in a program it starts itself, as one waiting on a dead network or a keyring's window
+    const bin = scratch();
+    writeFileSync(`${bin}/gh`, "#!/bin/sh\nsleep 1.5\necho done\n", {
+      mode: 0o755,
+    });
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    onTestFinished(() => void (process.env.PATH = path));
+    const start = Date.now();
+    const late = await ghCli(["pr", "list"], bin, 200).catch((e: unknown) => e);
+    expect(late).toBeInstanceOf(NoAnswer);
+    expect(String(late)).toContain("gh pr list didn't answer in 0.2 s");
+    expect(Date.now() - start).toBeLessThan(1200);
+    for (const args of [
+      ["repo", "clone", "a/b"],
+      ["pr", "checkout", "7"],
+    ]) {
+      expect(await ghCli(args, bin, 200)).toBe("done\n");
+    }
+  });
+});
 
 describe("prGraph: the PRs and the branches with none, as the PR atlas draws them", () => {
   test("a branch of signed commits is drawn as any other, whether or not your git config has git log say who signed each", async () => {

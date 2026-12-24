@@ -10,26 +10,41 @@ import { isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
 import { mergeAhead, merging } from "../../shared/merges";
 
+/** A gh ended because it didn't answer in time: what it asked of GitHub may have been done. */
+export class NoAnswer extends Error {}
+
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
- * fails: not installed, signed out, a repo GitHub doesn't know, or a refusal.
+ * fails: not installed, signed out, a repo GitHub doesn't know, or a refusal; and with NoAnswer once `limit` ms have passed, as on a
+ * network that dropped or behind a keyring's window, since whatever waits for it would wait for good. Two minutes hold a thousand
+ * open PRs, ten asks GitHub itself ends at ten seconds each; a clone and a checkout bring a repo's commits, so they have no limit.
  */
 export type Gh = (args: string[], cwd: string) => Promise<string>;
 
-export const gh: Gh = (args, cwd) =>
-  new Promise((resolve, reject) =>
+export const gh = (args: string[], cwd: string, limit = 120_000) =>
+  new Promise<string>((resolve, reject) => {
+    const what = args.slice(0, 2).join(" ");
+    const timeout = what === "repo clone" || what === "pr checkout" ? 0 : limit;
     execFile(
       "gh",
       args,
-      { cwd, encoding: "utf-8", maxBuffer: Infinity },
+      {
+        cwd,
+        encoding: "utf-8",
+        maxBuffer: Infinity,
+        timeout,
+        killSignal: "SIGKILL",
+      },
       (e, out, err) =>
         e
           ? reject(
-              new Error(err.trim() || `gh ${args.slice(0, 2).join(" ")} failed`)
+              e.killed
+                ? new NoAnswer(`gh ${what} didn't answer in ${limit / 1000} s`)
+                : new Error(err.trim() || `gh ${what} failed`)
             )
           : resolve(out)
-    )
-  );
+    );
+  });
 
 /** A check as gh lists it: a check run (its status, then its conclusion) or a commit status (its state). */
 interface GhCheck {

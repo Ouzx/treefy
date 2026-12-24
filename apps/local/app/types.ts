@@ -822,5 +822,8 @@ export function imageType(path: string): string | undefined {
   return Object.hasOwn(IMAGES, ext) ? IMAGES[ext] : undefined;
 }
 
+/** What an action on a PR says when gh never answered: the page then never says it wasn't done. */
+export const MAYBE = "it may have gone through all the same";
+
 /** The largest image the server sends and Files draws: 10 MB; a larger one reads as its size. */
 export const IMAGE_CAP = 10 * 1024 * 1024;

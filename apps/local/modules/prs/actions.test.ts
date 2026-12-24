@@ -20,7 +20,7 @@ import { describe, expect, test } from "vitest";
 import { io } from "../../shared/io";
 import { act, cleanup, cleanupPlan, restack, restackPlan } from "./actions";
 import { gh, pr } from "./fixture";
-import { prGraph } from "./prs";
+import { NoAnswer, prGraph } from "./prs";
 import type { Gh } from "./prs";
 
 /** main ← a ← b ← c, a commit each on a file of its own; then a moves on, so b and c need a restack. */
@@ -756,5 +756,46 @@ describe("checkout: a PR whose branch isn't here, in a worktree of its own", () 
         act(io, run, dir, after, "checkout", bad)
       ).rejects.toMatchObject({ status: 400 });
     }
+  });
+});
+
+describe("an action gh never answered", () => {
+  const sha = "a".repeat(40);
+  const graph = async (dir: string) =>
+    prGraph(io, dir, gh([pr(7, "wt/send", "main", { headRefOid: sha })]));
+  const ASKS = [
+    ["merge", { number: 7, method: "squash", sha }],
+    ["review", { number: 7, verdict: "approve", sha }],
+    ["viewed", { number: 7, path: "src/a.ts", viewed: true, sha }],
+  ] as const;
+
+  test.each(ASKS)(
+    "%s says it may have gone through, as GitHub may have done it all the same",
+    async (action, input) => {
+      const dir = repo({ "src/a.ts": "a\n" });
+      const run: Gh = async (args) => {
+        if (args[1] === "view") {
+          return JSON.stringify({ id: "PR_7", headRefOid: sha });
+        }
+        throw new NoAnswer("gh didn't answer in 120 s");
+      };
+      await expect(
+        act(io, run, dir, await graph(dir), action, input)
+      ).rejects.toMatchObject({
+        status: 502,
+        message:
+          "gh didn't answer in 120 s: it may have gone through all the same, so look at #7 on GitHub before you ask again",
+      });
+    }
+  );
+
+  test("a head it couldn't read sent nothing, and says no such thing", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    const run: Gh = async () => {
+      throw new NoAnswer("gh didn't answer in 120 s");
+    };
+    await expect(
+      act(io, run, dir, await graph(dir), "review", ASKS[1][1])
+    ).rejects.toMatchObject({ message: "gh didn't answer in 120 s" });
   });
 });

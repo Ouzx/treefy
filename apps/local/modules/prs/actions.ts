@@ -13,6 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { headBranch, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
+import { MAYBE } from "../../app/types";
 import type {
   CheckoutPlan,
   CleanPlan,
@@ -25,7 +26,7 @@ import type {
 } from "../../app/types";
 import { safe, worktrees } from "../../shared/data";
 import { gitDo } from "../../shared/io";
-import { held, METHODS, shown } from "./prs";
+import { held, METHODS, NoAnswer, shown } from "./prs";
 import type { Gh } from "./prs";
 
 /** Why an action on the PRs is refused, with the HTTP status that says so. */
@@ -36,6 +37,17 @@ export class Refusal extends Error {
     this.status = status;
   }
 }
+
+const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** Refuses an action on a PR in gh's words; one gh never answered may have been done, so it says that, never that it wasn't. */
+const unsent = (number: number) => (e: unknown) => {
+  throw new Refusal(
+    502,
+    e instanceof NoAnswer
+      ? `${e.message}: ${MAYBE}, so look at #${number} on GitHub before you ask again`
+      : said(e)
+  );
+};
 
 const object = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -94,9 +106,7 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
         sha,
       ],
       root
-    ).catch((e: unknown) => {
-      throw new Refusal(502, e instanceof Error ? e.message : String(e));
-    })
+    ).catch(unsent(number))
   ).trim();
 }
 
@@ -187,9 +197,7 @@ export async function review(
           : ["--request-changes", "--body", body!]),
       ],
       root
-    ).catch((e: unknown) => {
-      throw new Refusal(502, said(e));
-    })
+    ).catch(unsent(number))
   ).trim();
 }
 
@@ -250,9 +258,7 @@ export async function viewed(
       `path=${path}`,
     ],
     root
-  ).catch((e: unknown) => {
-    throw new Refusal(502, said(e));
-  });
+  ).catch(unsent(number));
   return { number, path, viewed: on };
 }
 
@@ -261,7 +267,6 @@ const full = (root: string, path: string) =>
   isAbsolute(path) ? path : join(root, path);
 /** A branch here as git finds it, whole: a tag of the same name would be read first. */
 const head = (branch: string) => `refs/heads/${branch}`;
-const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** A branch name as a request sends one: one git takes for a branch, as written; @{-1} and the like, which git would expand, aren't. */
 async function branchName(io: Io, root: string, v: unknown) {

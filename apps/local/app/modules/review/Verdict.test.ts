@@ -6,6 +6,7 @@ import type { Review } from "@treefy/core";
 import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
+import { MAYBE } from "../../types";
 import type { Pr, PrGraph, Project, Source } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
@@ -211,6 +212,16 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     await settle();
     expect(said().at(-1)).toBe(
       "Not sent to GitHub: #7 on GitHub isn't at the head you reviewed: ccccccc there, d516cd0 here. Fetch or push it, and review that first. Your verdict is kept here"
+    );
+  });
+
+  test("one gh never answered isn't said unsent, as GitHub may have it", async () => {
+    const why = `gh pr review didn't answer in 120 s: ${MAYBE}, so look at #7 on GitHub before you ask again`;
+    answer = () => Promise.reject(new Error(why));
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(said().at(-1)).toBe(
+      `Perhaps sent to GitHub: ${why}. Your verdict is kept here`
     );
   });
 

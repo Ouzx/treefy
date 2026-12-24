@@ -141,6 +141,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     inside=1, a graph for each repo inside a workspace, naming it, from the copies a sync keeps, so gh is asked no more often (ADR-136, apps/local/modules/repos/repo.ts#repoAt)
 │   │   │     but where a branch here moved since, that repo's alone, once a minute at most; and one an action is having read again is waited for (apps/local/modules/repos/repo.ts#moved, apps/local/modules/repos/keep.ts#keep)
 │   │   │     a repo GitHub answered for before and doesn't now keeps the ones read then, and the sync names it (apps/local/modules/repos/repo.ts#readPrs)
+│   │   │     a gh that hasn't answered in two minutes is ended, so nothing waits for it for good; a clone and a checkout take what they need (apps/local/modules/prs/prs.ts#gh)
 │   │   │     a PR's id there holds its repo's path, pr:app:12, so #12 of two repos are two, in a route, a note and a link; pr:12 is the workspace's own (ADR-142, packages/core/src/pr-id.ts#idIn, packages/core/src/pr-id.ts#idWords)
 │   │   │     an open one whose branch isn't here but origin's copy is says so, and its review reads that copy (apps/local/app/shared/inbox.ts#reviewOf)
 │   │   ├── /api/pr ......... a PR's description as its author wrote it: gh pr view <number> --json body, kept a minute as the PRs are, then read again behind the copy (ADR-118) → apps/local/modules/repos/repo.ts#repoAt
@@ -192,6 +193,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each review reads them; a change drops the reviews held, and their copies on disk are kept by them (apps/local/shared/links.ts#linkedRepos)
 │   │   ├── /api/prs/merge .. auto-merge on for an open PR, with the method you confirmed, for the head you saw: gh pr merge --auto → apps/local/modules/prs/actions.ts#merge
 │   │   │     a draft, one merged or closed, or a head that moved since → 409; gh's own refusal → 502, in its words
+│   │   │     an action gh never answered, a verdict and Viewed too, says it may have gone through, never that it wasn't (apps/local/modules/prs/prs.ts#NoAnswer)
 │   │   │     an action is a POST of JSON only, so another site's page can't send one; each refusal says why (apps/local/modules/prs/actions.ts#Refusal)
 │   │   │     one repo's actions run one at a time, so two at once can't undo each other's rebase (apps/local/modules/prs/actions.ts#act)
 │   │   │     repo=<path> runs any of these on the PRs of one of its submodules, by its path here; any other → 400 (apps/local/modules/prs/prs.routes.ts#prsRoutes)

@@ -35,12 +35,16 @@ import {
   src,
   toast,
 } from "../../store";
+import { MAYBE } from "../../types";
 import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
+/** How an action on GitHub that failed is led in: as not done, unless gh never answered and it may be. */
+const undone = (done: string, e: unknown) =>
+  said(e).includes(MAYBE) ? `Perhaps ${done}` : `Not ${done}`;
 
 /** A PR a verdict goes to: its repo by its path in the workspace, "" its own, with its folder's name when the change is in several; and the head you reviewed. */
 interface GhPr {
@@ -89,7 +93,7 @@ export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
       sent.push(prWord(p));
     } catch (e) {
       toast(
-        `Not sent to GitHub: ${p.name ? `${p.name}: ` : ""}${said(e)}. Your verdict is kept here`
+        `${undone("sent to GitHub", e)}: ${p.name ? `${p.name}: ` : ""}${said(e)}. Your verdict is kept here`
       );
     }
   }
@@ -297,7 +301,7 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
         failing = false;
       } catch (e) {
         if (!failing) {
-          toast(`Not marked Viewed on GitHub: ${said(e)}`);
+          toast(`${undone("marked Viewed on GitHub", e)}: ${said(e)}`);
         }
         failing = true;
         return;
