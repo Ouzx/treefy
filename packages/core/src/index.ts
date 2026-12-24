@@ -135,6 +135,7 @@ export {
   type TaskLine,
   taskOf,
   type TasksSaid,
+  waitsFor,
   waitsOf,
 } from "./task";
 export { type MergePr, plain, type Work, worksOf } from "./works";

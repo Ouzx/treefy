@@ -26,7 +26,7 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them, a
 │   │     asked for → by the card's Arrange, a note to your agent, and by treefy ready once a branch has its PR (apps/cli/verbs/ready.ts#placeLeft)
 │   ├── After what it's stacked on, as the atlas has it, and what its agents said it waits for; one that isn't here holds nothing, nor does a release from the branch work lands on; that holds whatever was arranged → packages/core/src/works.ts#landsOn
 │   ├── Of those free to go, as arranged; the ones not placed yet last, the fewest lines first, drafts after them
-│   ├── Two that wait for each other → as if they didn't
+│   ├── Two that wait for each other → as if they didn't, and what waits for one of them after it → packages/core/src/task.ts#waitsFor
 │   └── Its own PRs → in the order its agent gave its repos, the workspace's own last, as it points at the others' commits
 └── 4. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace> → apps/local/modules/prs/prs.routes.ts#prsRoutes
       one of the submodules here, else 400; gh runs there, on that repo's own PRs

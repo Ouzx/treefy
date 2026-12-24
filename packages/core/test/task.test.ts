@@ -54,6 +54,23 @@ describe("the merge order", () => {
       "a b"
     );
   });
+
+  test("ones that wait for each other come where they'd be if they didn't, and what waits for one of them after it", () => {
+    const loop = [work("a", 2, ["b"]), work("b", 3, ["a"])];
+    expect(ids(mergeOrder([work("x", 1, ["a"]), ...loop]))).toBe("a x b");
+    expect(ids(mergeOrder([...loop, work("last", 9)]))).toBe("a b last");
+    // Three round, each through the next
+    expect(
+      ids(
+        mergeOrder([
+          work("a", 1, ["b"]),
+          work("b", 2, ["c"]),
+          work("c", 3, ["a"]),
+          work("x", 0, ["c"]),
+        ])
+      )
+    ).toBe("a b c x");
+  });
 });
 
 test("a line's sentence is one, in the room the list has", () => {

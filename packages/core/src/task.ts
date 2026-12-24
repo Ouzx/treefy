@@ -82,9 +82,34 @@ export interface Placed {
   size: number;
 }
 
+/** Whether a piece of work waits for another, through what others wait for too. */
+export function waitsFor(
+  works: readonly Pick<Placed, "id" | "after">[],
+  from: string,
+  to: string
+) {
+  const seen = new Set<string>();
+  const left = [from];
+  while (left.length) {
+    const next = left.pop();
+    const at = works.find((w) => w.id === next);
+    for (const id of at?.after ?? []) {
+      if (id === to) {
+        return true;
+      }
+      if (!seen.has(id)) {
+        seen.add(id);
+        left.push(id);
+      }
+    }
+  }
+  return false;
+}
+
 /**
  * The order to merge in: each after the ones it waits for, and of those free to go, as the agents arranged them; then the ones not
- * placed yet, a draft last, the smallest first. Ones that wait for each other come as if they didn't.
+ * placed yet, a draft last, the smallest first. Ones that wait for each other, through others too, come as if they didn't, and what
+ * waits for one of them after it.
  */
 export function mergeOrder<T extends Placed>(works: readonly T[]): T[] {
   const left = [...works].sort(
@@ -94,12 +119,19 @@ export function mergeOrder<T extends Placed>(works: readonly T[]): T[] {
       a.size - b.size ||
       (a.id < b.id ? -1 : 1)
   );
+  // What each comes after: none that waits for it too, so one is always free
+  const after = new Map(
+    works.map((t) => [
+      t,
+      t.after.filter((id) => id !== t.id && !waitsFor(works, id, t.id)),
+    ])
+  );
   const out: T[] = [];
   while (left.length) {
     const free = left.findIndex(
-      (t) => !t.after.some((id) => left.some((x) => x !== t && x.id === id))
+      (t) => !after.get(t)!.some((id) => left.some((x) => x.id === id))
     );
-    out.push(...left.splice(Math.max(0, free), 1));
+    out.push(...left.splice(free, 1));
   }
   return out;
 }

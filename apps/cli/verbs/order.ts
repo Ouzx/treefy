@@ -1,6 +1,13 @@
 import { basename, join } from "node:path";
 
-import { each, plural, submodules, taskOf, worksOf } from "@treefy/core";
+import {
+  each,
+  plural,
+  submodules,
+  taskOf,
+  waitsFor,
+  worksOf,
+} from "@treefy/core";
 import type { Work } from "@treefy/core";
 import type { Pr } from "@treefy/local/app/types";
 import { clash, gh, graphIn, prGraph } from "@treefy/local/modules/prs/prs";
@@ -72,25 +79,6 @@ function entry(
   ];
 }
 
-/** Whether a piece of work waits for another, through what others wait for too. */
-function waits(works: readonly Work[], from: string, to: string) {
-  const seen = new Set<string>();
-  const left = [from];
-  while (left.length) {
-    const at = works.find((w) => w.id === left.pop());
-    for (const id of at?.after ?? []) {
-      if (id === to) {
-        return true;
-      }
-      if (!seen.has(id)) {
-        seen.add(id);
-        left.push(id);
-      }
-    }
-  }
-  return false;
-}
-
 /**
  * The merge order the person reads on Overview (ADR-146): every piece of work with a PR open, in every repo of the workspace, as the app
  * lists it. Given branches, the first to merge first, the order is that one from now on, and is given back; one that would put work
@@ -144,7 +132,7 @@ export async function orderText(
         (id) =>
           (given.includes(w.id) || given.includes(id)) &&
           order.indexOf(id) > order.indexOf(w.id) &&
-          !waits(works, id, w.id)
+          !waitsFor(works, id, w.id)
       );
       if (late !== undefined) {
         throw new Error(
