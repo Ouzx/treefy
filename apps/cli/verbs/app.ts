@@ -31,6 +31,10 @@ export const askApp = (port: number, path: string, body?: object) =>
     ...(body && { body: JSON.stringify(body), method: "POST" }),
   });
 
+/** How long a launch waits for the treefy app that has its port to take its repo, in ms: one that took it since it looked is starting, slowly on a busy machine; one there before may be, or it's another program. */
+const STARTING = 10_000;
+const THERE = 3000;
+
 /**
  * The app on a port, as treefy app shows it: the one already serving it takes the repo (none outside one) and, when `show`, shows
  * it at the route; else this process serves it. Its address with the run's key, and the port it is on.
@@ -59,7 +63,8 @@ export async function appAt(
     run = await serve({ port, root, front: shareBy() });
   } catch (error) {
     // Another launch took the port since, as two agents start treefy app at once: it takes this repo, as soon as its key is written
-    for (let i = 0; free && i < 20; i++) {
+    const until = performance.now() + (free ? STARTING : THERE);
+    while (performance.now() < until) {
       await sleep(100);
       const url = await handOver(port, root, show, route);
       if (url) {

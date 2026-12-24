@@ -425,6 +425,63 @@ describe.runIf(process.platform === "linux")(
   }
 );
 
+test("treefy app started while another is starting on its port, its key not written yet, waits for it and hands it its repo", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer } = await import("node:http");
+  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+  const taken: string[] = [];
+  // The other one, listening already: it answers as this version does, by the key it writes a second later
+  const other = createServer((req, res) => {
+    if (req.headers.authorization !== "Bearer theirs") {
+      res.writeHead(401).end();
+      return;
+    }
+    if (req.url?.startsWith("/api/version")) {
+      res.end(JSON.stringify({ version: pkg.version }));
+      return;
+    }
+    let body = "";
+    req.on("data", (d) => (body += d));
+    req.on("end", () => {
+      taken.push((JSON.parse(body) as { path: string }).path);
+      res.end(JSON.stringify({ name: "a" }));
+    });
+  });
+  const port = await new Promise<number>((done) =>
+    other.listen(0, "127.0.0.1", () =>
+      done((other.address() as { port: number }).port)
+    )
+  );
+  const cwd = fx.repo({ "a.ts": "a\n" });
+  const late = setTimeout(() => {
+    mkdirSync(`${config}/treefy/keys`, { recursive: true });
+    writeFileSync(`${config}/treefy/keys/${port}`, "theirs", { mode: 0o600 });
+  }, 1000);
+  try {
+    const run = spawn(
+      "bun",
+      [`${CLI}`, "app", "--no-open", "--port", String(port)],
+      {
+        cwd,
+        env: { ...process.env, XDG_CONFIG_HOME: config, XDG_DATA_HOME: config },
+      }
+    );
+    let said = "";
+    for (const s of [run.stdout, run.stderr]) {
+      s.on("data", (d: Buffer) => (said += d.toString()));
+    }
+    const code = await new Promise((done) => run.on("exit", done));
+    expect([said.trim(), code, taken]).toEqual([
+      `http://127.0.0.1:${port}/?key=theirs`,
+      0,
+      [cwd],
+    ]);
+  } finally {
+    clearTimeout(late);
+    other.close();
+  }
+}, 20_000);
+
 test("treefy app started in three repos at the same moment: one serves, the others hand it theirs and end", async () => {
   const { spawn } = await import("node:child_process");
   const { createServer } = await import("node:net");
