@@ -5103,6 +5103,23 @@ test.describe("the session, when it can't and when it's folded", () => {
   });
 });
 
+test.describe("Files beside a review: what the review says of a file, on the side that is so", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the lines a branch changed are marked on its file, never on the working tree's copy of it", async ({
+    page,
+  }) => {
+    const at = "#files?entry=branch%3Awt%2Fsteep-alarm&file=src%2Fnotify.ts";
+    const marks = page.locator(".fl.changed");
+    await open(page, `${at}&side=head&line=1`);
+    await expect(marks.first()).toBeVisible();
+    await open(page, `${at}&line=1`);
+    await expect(page.locator(".vhead")).toContainText("working tree");
+    await expect(page.locator(".fl").first()).toBeVisible();
+    await expect(marks).toHaveCount(0);
+  });
+});
+
 /**
  * The page's changes told by the test in the server's place, and one file's text answered with what `says` holds, each read of it
  * counted.

@@ -214,9 +214,13 @@ export function Viewer({
     }
     return { byLine, whole };
   }, [text, names, step]);
+  // The lines the change touches, on the file after it: its own side, or the working tree when the change is what's uncommitted there
+  const after = at
+    ? at.side === "head"
+    : r.entry === `worktree:${project.value?.root}`;
   const touched = useMemo(() => {
     const set = new Set<number>();
-    if (!change || at?.side === "base" || step) {
+    if (!change || !after || step) {
       return set;
     }
     for (const h of change.hunks) {
@@ -231,7 +235,7 @@ export function Viewer({
       }
     }
     return set;
-  }, [change, at?.side, step]);
+  }, [change, after, step]);
   // The lines to show: a symbol's, else a range or one line; a step back, the line the change started from
   const aim = useMemo(
     (): [number, number] | undefined =>
