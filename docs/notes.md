@@ -43,7 +43,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   ├── Its images → pasted, or dropped anywhere on the window, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Session.tsx#Images
 │   │   │     several, or one alone with no words; PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, anything else refused in words; a spreadsheet's cells paste as words
 │   │   │     large in a dialog at a press, Esc back; edited with its note, and there again when its delete is undone
-│   │   │     what's unsent, its words and images, is there after a fold or a reload, apart for each project (apps/local/app/modules/session/Session.tsx#unsent)
+│   │   │     what's unsent, its words, images and suggested fix, is there after a fold or a reload, apart for each project; a sent note's edit after a fold (apps/local/app/modules/session/Session.tsx#unsent, apps/local/app/modules/session/Session.tsx#composer)
+│   │   │     what you write while a note is saved stays in the field, the next note's (apps/local/app/modules/session/Session.tsx#Dock)
 │   │   │     where it points, what it asks and the sent note it edits too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
 │   │   ├── On what a PR says → its description, in Diff and in Review's PR view, or the change's review message: words picked there, a node of a tree in it, or by F with none picked the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrView.tsx#textInView

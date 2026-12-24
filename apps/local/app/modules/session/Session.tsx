@@ -1,6 +1,6 @@
-import { signal } from "@preact/signals";
+import { batch, effect, signal } from "@preact/signals";
 import { firstLine, idWords, placeText } from "@treefy/core";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { placeRoute, routeOf } from "../../shared/from";
 import {
@@ -65,10 +65,49 @@ let restored = sessionOpen.peek();
 interface Unsent {
   text: string;
   images: string[];
+  /** A fix suggested for the lines the first place names: which, how they read, and as edited here. */
+  fix?: { for: string; from: string; to: string };
 }
 const unsentKey = (at = name.value) => `treefy:unsent:${at}`;
 const unsent = (at = name.value) =>
   keep.get<Unsent>(unsentKey(at), { text: "", images: [] as string[] });
+/** The sent note edited in each project, as written so far, till it's sent or let go: never kept as what's unsent. */
+const edits = new Map<string, Unsent>();
+/** What the composer holds: here, not in it, so folded it loses nothing, and a note saved meanwhile is out of it as it opens again. */
+const composer = signal<Unsent>(unsent());
+effect(() => {
+  const at = name.value;
+  composer.value = (editing.peek() && edits.get(at)) || unsent(at);
+});
+/** Changes it, kept at once, so a reload right after a key loses nothing. */
+const compose = (x: Partial<Unsent>) => {
+  composer.value = { ...composer.value, ...x };
+  if (editing.value) {
+    edits.set(name.value, composer.value);
+  } else {
+    keep.set(unsentKey(), composer.value);
+  }
+};
+/** A sent note back in the composer as a draft: its words, places, kind and fix as they were. */
+const editNote = (n: Note) => {
+  if (editing.value?.id === n.id) {
+    return;
+  }
+  const { file, lines } = n.at;
+  batch(() => {
+    editing.value = n;
+    noteRefs.value = placesOf(n);
+    nextKind.value = n.kind;
+    compose({
+      text: n.text,
+      images: n.images ?? [],
+      fix:
+        n.suggest && file && lines
+          ? { for: `${file}:${lines.join("-")}`, ...n.suggest }
+          : undefined,
+    });
+  });
+};
 
 /** The image shown large, by its name in the store. */
 const large = signal<string | undefined>(undefined);
@@ -313,17 +352,11 @@ function Dock() {
   const refs = noteRefs.value;
   const s = sessionList.value.find((x) => x.id === id);
   const open = list.filter((n) => !n.resolved);
-  const [text, setText] = useState(() => unsent().text);
+  const { text, images, fix } = composer.value;
   // Its images: each kept by the server as it comes, the note holding their names; how many are on their way, and whether the note
   // was sent before they came
-  const [images, setImages] = useState(() => unsent().images);
   const [coming, setComing] = useState(0);
   const sent = useRef(false);
-  const shown = useRef(true);
-  useEffect(
-    () => ((shown.current = true), () => void (shown.current = false)),
-    []
-  );
   const attach = async (files: readonly File[]) => {
     const { addImage } = src.value;
     if (!addImage) {
@@ -336,10 +369,10 @@ function Dock() {
     for (const f of files) {
       try {
         const x = await addImage(at, f);
-        if (shown.current) {
-          setImages((was) => (name.value === at ? [...was, x] : was));
+        if (name.value === at) {
+          compose({ images: [...composer.value.images, x] });
         } else {
-          // Folded meanwhile: it waits with what's unsent
+          // Another project opened meanwhile: it waits with what's unsent there
           const was = unsent(at);
           keep.set(unsentKey(at), { ...was, images: [...was.images, x] });
         }
@@ -388,14 +421,15 @@ function Dock() {
   const menuBox = useRef<HTMLDivElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   useLayer(menu, () => setMenu(false), [menuBox, menuBtn]);
-  // A suggested fix for the lines the first chip names: how they read, and as edited here
-  const [fix, setFix] = useState<
-    { for: string; from: string; to: string } | undefined
-  >();
+  // The lines the first chip names, which a fix can be suggested for; another there, and the one suggested goes
   const lines =
     refs[0]?.file && refs[0].lines && !refs[0].doc ? refs[0] : undefined;
   const forKey = lines ? `${lines.file}:${lines.lines!.join("-")}` : "";
-  useEffect(() => setFix((f) => (f?.for === forKey ? f : undefined)), [forKey]);
+  useEffect(() => {
+    if (fix && fix.for !== forKey) {
+      compose({ fix: undefined });
+    }
+  }, [forKey]);
   const suggest = async () => {
     if (!lines) {
       return;
@@ -413,7 +447,7 @@ function Dock() {
       .split(/\r?\n/)
       .slice(lines.lines![0] - 1, lines.lines![1])
       .join("\n");
-    setFix({ for: forKey, from, to: from });
+    compose({ fix: { for: forKey, from, to: from } });
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -435,49 +469,22 @@ function Dock() {
       )
     );
   };
-  // A sent note back in the composer as a draft: its words, places, kind and fix as they were
   const draft = editing.value;
   useEffect(() => {
-    if (!draft) {
-      return;
+    if (draft) {
+      box.current?.focus();
     }
-    setText(draft.text);
-    setImages(draft.images ?? []);
-    noteRefs.value = placesOf(draft);
-    nextKind.value = draft.kind;
-    const first = draft.at;
-    setFix(
-      draft.suggest && first.file && first.lines
-        ? {
-            for: `${first.file}:${first.lines.join("-")}`,
-            from: draft.suggest.from,
-            to: draft.suggest.to,
-          }
-        : undefined
-    );
-    box.current?.focus();
   }, [draft?.id]);
-  const clear = () => {
-    // A sent note's draft put away: what was being written before it is back
-    const was = editing.value ? unsent() : { text: "", images: [] };
-    editing.value = undefined;
-    setText(was.text);
-    setImages(was.images);
-    noteRefs.value = [];
-    nextKind.value = undefined;
-    setFix(undefined);
-  };
-  // What's unsent is each project's own, and never a sent note's draft; kept as it's drawn, so a reload right after a key loses nothing
-  const of = useRef(name.value);
-  useLayoutEffect(() => {
-    if (of.current !== name.value) {
-      of.current = name.value;
-      setText(unsent().text);
-      setImages(unsent().images);
-    } else if (!draft) {
-      keep.set(unsentKey(), { text, images });
-    }
-  }, [name.value, text, images, draft]);
+  const clear = () =>
+    batch(() => {
+      // A sent note's draft put away: what was being written before it is back
+      const was = editing.value ? unsent() : { text: "", images: [] };
+      editing.value = undefined;
+      edits.delete(name.value);
+      noteRefs.value = [];
+      nextKind.value = undefined;
+      compose({ text: was.text, images: was.images, fix: undefined });
+    });
   // Its size, dragged from its top-left corner or its left or top edge, kept in this browser, within the window
   const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
     keep.get("treefy:session-size", undefined)
@@ -542,6 +549,8 @@ function Dock() {
       return;
     }
     setBusy(true);
+    const at = name.value;
+    const sending = composer.value;
     try {
       const entry = route.value.entry;
       // Written before the sessions were read: the note starts one
@@ -577,7 +586,27 @@ function Dock() {
           images: images.length,
         });
       }
-      clear();
+      if (name.value === at) {
+        // What you wrote, pasted or picked while it was saved stays: the next note's, or more of an edit, which stays open
+        const now = composer.value;
+        if (
+          now === sending &&
+          noteRefs.value === refs &&
+          nextKind.value === kind
+        ) {
+          clear();
+        } else if (!was) {
+          noteRefs.value = noteRefs.value.filter((a) => !refs.includes(a));
+          nextKind.value = nextKind.value === kind ? undefined : nextKind.value;
+          compose({
+            text: now.text.startsWith(text)
+              ? now.text.slice(text.length)
+              : now.text,
+            images: now.images.filter((x) => !images.includes(x)),
+            fix: now.fix === fix ? undefined : now.fix,
+          });
+        }
+      }
     } catch (err) {
       toast(
         `The note wasn't saved: ${err instanceof Error ? err.message : String(err)}`
@@ -843,7 +872,7 @@ function Dock() {
               </span>
               <button
                 type="button"
-                onClick={() => setFix(undefined)}
+                onClick={() => compose({ fix: undefined })}
                 aria-label="Drop the suggestion"
                 title="Drop the suggestion"
               >
@@ -855,7 +884,9 @@ function Dock() {
               spellcheck={false}
               rows={Math.min(12, fix.to.split("\n").length + 1)}
               value={fix.to}
-              onInput={(e) => setFix({ ...fix, to: e.currentTarget.value })}
+              onInput={(e) =>
+                compose({ fix: { ...fix, to: e.currentTarget.value } })
+              }
               aria-label="The lines as they should read"
             />
           </div>
@@ -892,7 +923,7 @@ function Dock() {
                 : "A note or a question for your agent"
             }
             value={text}
-            onInput={(e) => setText(e.currentTarget.value)}
+            onInput={(e) => compose({ text: e.currentTarget.value })}
             onKeyDown={(e) => {
               // Enter adds the note; Mod and Enter copies the notes instead (copyNotes)
               if (
@@ -911,7 +942,7 @@ function Dock() {
           <Images
             list={images}
             coming={coming}
-            onDrop={(x) => setImages(images.filter((i) => i !== x))}
+            onDrop={(x) => compose({ images: images.filter((i) => i !== x) })}
           />
           {lines && !fix && !src.value.snapshot && (
             <div class="dfield-bar">
@@ -995,7 +1026,7 @@ function Item({ n }: { n: Note }) {
               "Edit it: back to the composer as a draft, sent again in its place"
             )}
             aria-label="Edit the note"
-            onClick={() => (editing.value = n)}
+            onClick={() => editNote(n)}
           >
             <Pencil size={14} />
           </button>

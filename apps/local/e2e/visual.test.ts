@@ -4779,3 +4779,88 @@ test("a peek reads its file as it is now, not as it was first read: lines come o
     writeFileSync(teas, was);
   }
 });
+
+test.describe("the session keeps the words you type", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a sent note edited keeps its new words over a fold, until it's sent or let go", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    await page.keyboard.press("KeyT");
+    const field = page.getByRole("textbox", { name: "Your note" });
+    await field.fill("Steep it longer");
+    await field.press("Enter");
+    const note = page.locator(".dnote", { hasText: "Steep it longer" });
+    await note.getByRole("button", { name: "Edit the note" }).click();
+    await field.fill("Steep it longer, four minutes");
+    await page.keyboard.press("F4");
+    await expect(page.locator(".dock")).toHaveCount(0);
+    await page.keyboard.press("F4");
+    await expect(page.locator(".dedit")).toBeVisible();
+    await expect(field).toHaveValue("Steep it longer, four minutes");
+    // Let go, and edited again: the note's own words, none of the edit let go
+    await page.locator(".dedit").getByRole("button").click();
+    await expect(field).toHaveValue("");
+    await note.getByRole("button", { name: "Edit the note" }).click();
+    await expect(field).toHaveValue("Steep it longer");
+    await page.locator(".dedit").getByRole("button").click();
+  });
+
+  test("words typed while a note is saved stay in the field, the next note's", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    await page.keyboard.press("KeyT");
+    const field = page.getByRole("textbox", { name: "Your note" });
+    let save = () => {};
+    const held = new Promise<void>((done) => (save = done));
+    await page.route("**/api/notes?*", async (route) => {
+      if (route.request().method() === "POST") {
+        await held;
+      }
+      await route.continue();
+    });
+    await field.fill("Warm the pot first");
+    await field.press("Enter");
+    await field.fill("And the cups");
+    save();
+    await expect(
+      page.locator(".dnote", { hasText: "Warm the pot first" })
+    ).toBeVisible();
+    await expect(field).toHaveValue("And the cups");
+    await field.press("Enter");
+    await expect(
+      page.locator(".dnote", { hasText: "And the cups" })
+    ).toBeVisible();
+    await expect(field).toHaveValue("");
+    // Folded as it's saved, it's still sent: opened again, the field is empty
+    await field.fill("Then pour");
+    await field.press("Enter");
+    await page.keyboard.press("F4");
+    await expect(page.locator(".dock")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("F4");
+    await expect(
+      page.locator(".dnote", { hasText: "Then pour" })
+    ).toBeVisible();
+    await expect(field).toHaveValue("");
+  });
+
+  test("a fix being suggested keeps its words over a fold", async ({
+    page,
+  }) => {
+    await open(page, "#files?file=src%2Fteas.ts");
+    await page.locator(".vbody .fl .ln").nth(2).click();
+    await page.getByRole("button", { name: "Suggest a fix…" }).click();
+    const fix = page.getByRole("textbox", {
+      name: "The lines as they should read",
+    });
+    await fix.fill("  /** Seconds to steep, at most. */");
+    await page.keyboard.press("F4");
+    await expect(page.locator(".dock")).toHaveCount(0);
+    await page.keyboard.press("F4");
+    await expect(fix).toHaveValue("  /** Seconds to steep, at most. */");
+    await page.locator(".dchip button").click();
+  });
+});
