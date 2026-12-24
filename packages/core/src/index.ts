@@ -125,6 +125,7 @@ export {
   integration,
   linkedDir,
   lookingIn,
+  once,
   submodules,
   uncommitted,
   worktrees,

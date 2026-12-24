@@ -14,6 +14,23 @@ export const emptyTree = async (io: Pick<Io, "git">, dir: string) =>
 
 export const z = (out: string) => out.split("\0").filter(Boolean);
 
+/**
+ * An `Io` that asks git each thing once, for a run that writes nothing in between: a review's parts ask the same of the refs, the
+ * worktrees and the merge bases, and the reviews of a change's repos do again.
+ */
+export function once(io: Io): Io {
+  const asked = new Map<string, Promise<string>>();
+  return {
+    ...io,
+    git: (args) => {
+      const key = args.join("\0");
+      const out = asked.get(key) ?? io.git(args);
+      asked.set(key, out);
+      return out;
+    },
+  };
+}
+
 /** Runs `fn` on each item, at most `n` at once, the results in the items' order. */
 export async function each<T, R>(
   items: T[],

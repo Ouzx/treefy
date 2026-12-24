@@ -13,7 +13,7 @@ import {
 import { linksOf } from "./review/links";
 import { load } from "./review/load";
 import type { Loaded } from "./review/load";
-import { selfOf, worktrees } from "./review/repo";
+import { once, selfOf, worktrees } from "./review/repo";
 import { parts } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
 import { around, linkedDocs, shelve, version } from "./review/workspace";
@@ -80,11 +80,12 @@ async function one(
  * itself goes by resolves in it (`selfOf`).
  */
 export async function review(
-  io: Io,
+  given: Io,
   root: string,
   target: Target,
   linked: Readonly<Record<string, string>> = {}
 ): Promise<Review> {
+  const io = once(given);
   const list = await parts(io, root, target);
   const loaded = await Promise.all(list.map((p) => load(io, p)));
   const others = await around(io, root, list);

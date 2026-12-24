@@ -916,6 +916,25 @@ describe("targets: a branch, a worktree, a commit", () => {
   });
 });
 
+/** The repo's git, each command it's asked written down. */
+const heard = () => {
+  const asked: string[] = [];
+  const told: Io = {
+    ...io,
+    git: (args) => (asked.push(args.join(" ")), io.git(args)),
+  };
+  return { asked, told };
+};
+
+test("a review asks git for each thing once, however many of its parts need it", async () => {
+  dir = base();
+  branch(dir, "wt/send", { "src/job.ts": SEND });
+  const { asked, told } = heard();
+  const r = await review(told, dir, { kind: "branch", name: "wt/send" });
+  expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
+  expect(asked.filter((a, i) => asked.indexOf(a) !== i)).toEqual([]);
+});
+
 test("the tree docs that name given files, across the repo and its submodules, as the review reads their references", async () => {
   const lib = repo({
     "lib.ts": "export function load() {\n  return 1\n}\n",

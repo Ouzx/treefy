@@ -8,6 +8,7 @@ import {
   integration,
   leftLines,
   lineOf,
+  once,
   openFlags,
   placeText,
   plural,
@@ -17,8 +18,15 @@ import {
   unanswered,
   waitsOf,
 } from "@treefy/core";
-import type { Bodies, Left, NeedlessKind, Review, Tour } from "@treefy/core";
-import { io } from "@treefy/local/shared/io";
+import type {
+  Bodies,
+  Io,
+  Left,
+  NeedlessKind,
+  Review,
+  Tour,
+} from "@treefy/core";
+import { io as disk } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
 import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
@@ -62,7 +70,7 @@ const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
 
 /** A branch by the shortest name git reads as it: its own, or with heads/ before it where a tag has that; "" for one not here. */
-const shortest = async (at: string, ref: string) =>
+const shortest = async (io: Io, at: string, ref: string) =>
   (
     await io.git(["-C", at, "for-each-ref", "--format=%(refname:short)", ref])
   ).trim();
@@ -160,6 +168,8 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
  */
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
+  // The whole change and each repo's part ask git much the same
+  const io = once(disk);
   const entry = idOf(target);
   const linked = linkedRepos(store);
   const whole = await review(io, root, target, linked);
@@ -181,15 +191,15 @@ export async function readyOf(dir: string, word?: string) {
       const from =
         pr &&
         !(await integration(io, at)).some((x) => x.endsWith(`/${pr.base}`)) &&
-        ((await shortest(at, `refs/remotes/origin/${pr.base}`)) ||
-          (await shortest(at, `refs/heads/${pr.base}`)) ||
+        ((await shortest(io, at, `refs/remotes/origin/${pr.base}`)) ||
+          (await shortest(io, at, `refs/heads/${pr.base}`)) ||
           pr.base);
       // The branch here, else origin's copy, as the review reads it
       const rev =
         from &&
         name &&
-        ((await shortest(at, `refs/heads/${name}`)) ||
-          (await shortest(at, `refs/remotes/origin/${name}`)));
+        ((await shortest(io, at, `refs/heads/${name}`)) ||
+          (await shortest(io, at, `refs/remotes/origin/${name}`)));
       const r =
         from && rev
           ? await review(io, at, { kind: "commit", from, rev }, linked)
