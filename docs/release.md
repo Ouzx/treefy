@@ -11,7 +11,7 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │   └── The Linux binary run once, as `--version` → apps/cli/treefy.ts
 ├── 3. ① The checksums → only for a tag: the five binaries, install.sh, install.ps1 and the icon gathered, SHA256SUMS over them
 │     treefy.png the site's mark (apps/web/public/icon-512.png), treefy.ico its sizes for Windows, PNGs packed in one file (scripts/treefy.ico)
-├── 4. ① The release → one made from the tag with generated notes, holding them all
+├── 4. ① The release → once CI's build and tests pass on the tag too, one made from it with generated notes, holding them all (.github/workflows/ci.yml)
 │     a tag with a dash in it (v0.2.0-rc.1) is a pre-release, never the latest
 ├── 5. ① Installing → the CLI and the app together: the treefy command, and the app in the menu and on the desktop
 │   ├── Linux and macOS → curl -fsSL https://treefy.ouzx.me/install.sh | sh, the site sending it to the latest release's → scripts/install.sh

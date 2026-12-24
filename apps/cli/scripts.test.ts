@@ -9,14 +9,14 @@ const scripts = join(import.meta.dirname, "..", "..", "scripts");
 
 /**
  * Stand-ins for commands, first on a PATH that has no claude unless one is a stand-in: each records its words, its folder and
- * whether git's GIT_DIR reached it, then exits 0. What they were asked, a line each.
+ * whether git's GIT_DIR reached it, then exits 0, or 1 for the words FAILS names. What they were asked, a line each.
  */
 const fakes = (...names: string[]) => {
   const bin = fx.scratch();
   for (const name of names) {
     writeFileSync(
       join(bin, name),
-      `#!/bin/sh\necho "${name} $* in $(pwd) GIT_DIR=\${GIT_DIR-}" >> "${bin}/asked"\n`,
+      `#!/bin/sh\necho "${name} $* in $(pwd) GIT_DIR=\${GIT_DIR-}" >> "${bin}/asked"\ncase "$*" in *"\${FAILS:-nothing}"*) exit 1 ;; esac\n`,
       { mode: 0o755 }
     );
   }
@@ -47,28 +47,34 @@ const run = (
     env: { ...process.env, ...env },
   });
 
-test("the app's checks run when what's pushed changes the look's tokens or the core, in one Playwright run, git's hook variables left out", () => {
-  const dir = fx.repo({
-    "apps/local/e2e/.shots/a.png": "png",
-    "packages/look/tokens.css": ":root {}\n",
-    "README.md": "r\n",
-  });
-  fx.git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
-  fx.commit(dir, { "README.md": "readme\n" });
-  const quiet = fakes("node", "pnpm");
-  const env = { PATH: quiet.PATH, GIT_DIR: join(dir, ".git") };
-  expect(run("sh", "app-checks.sh", dir, env).stdout).toBe(
-    "app checks: nothing pushed changes apps/local, packages/look or packages/core\n"
-  );
-  expect(quiet.asked("pnpm")).toEqual([]);
-  fx.commit(dir, { "packages/look/tokens.css": ":root { --x: 1 }\n" });
-  const app = fakes("node", "pnpm");
+test("the app's checks: none with no baselines; else its look, then its speed, each asked of Turbo though the one before failed, git's hook variables left out", () => {
+  const dir = fx.repo({ "apps/local/package.json": "{}\n" });
+  const env = { GIT_DIR: join(dir, ".git") };
+  const none = fakes("node", "pnpm");
   expect(
-    run("sh", "app-checks.sh", dir, { ...env, PATH: app.PATH }).status
-  ).toBe(0);
-  expect(app.asked("pnpm")).toEqual([
-    `pnpm exec playwright test -c e2e/playwright.config.ts visual speed in ${dir}/apps/local GIT_DIR=`,
-  ]);
+    run("sh", "app-checks.sh", dir, { ...env, PATH: none.PATH })
+  ).toMatchObject({
+    status: 0,
+    stdout: expect.stringContaining("app checks: skipped, no baselines yet"),
+  });
+  expect(none.asked("pnpm")).toEqual([]);
+  fx.write(dir, { "apps/local/e2e/.shots/a.png": "png" });
+  for (const [FAILS, status] of [
+    ["nothing", 0],
+    ["test:visual", 1],
+    ["test:speed", 1],
+  ] as const) {
+    const app = fakes("node", "pnpm");
+    expect(
+      run("sh", "app-checks.sh", dir, { ...env, FAILS, PATH: app.PATH }).status
+    ).toBe(status);
+    expect(app.asked("pnpm")).toEqual(
+      ["test:visual", "test:speed"].map(
+        (t) =>
+          `pnpm exec turbo run ${t} --output-logs=errors-only in ${dir} GIT_DIR=`
+      )
+    );
+  }
 });
 
 test("the mod's checks: none where there's no claude; else its tests, then a typecheck where Claude Code's declarations are here", () => {

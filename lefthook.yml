@@ -14,8 +14,9 @@ commit-msg:
       run: bun apps/cli/treefy.ts check --commit {1}
 
 # What CI ran, in its order, stopping at the first that fails; Turbo replays the results it cached
+# Every step runs, whatever failed before it, so one run names all there is to fix (ADR-145). `pnpm checks` runs the same by hand, and
+# Turbo keeps what passed: the push after it runs again only what changed since
 pre-push:
-  piped: true
   jobs:
     # The messages built first: the lint reads their generated module, and a string just added must be in it
     - name: messages
@@ -26,12 +27,8 @@ pre-push:
       run: pnpm exec sherif
     - name: unused code
       run: pnpm exec knip
-    - name: typecheck
-      run: pnpm exec turbo run typecheck --output-logs=errors-only
-    - name: test, with coverage
-      run: pnpm exec turbo run test --output-logs=errors-only
-    - name: build
-      run: pnpm exec turbo run build --output-logs=errors-only
+    - name: typecheck, tests with coverage, build
+      run: pnpm exec turbo run typecheck test build --continue --output-logs=errors-only
     - name: bundle size
       run: pnpm size
     - name: the app's look and speed

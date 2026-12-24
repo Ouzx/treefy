@@ -26,8 +26,8 @@ Legend: ① must read
 
 | Where | Runs | When |
 | --- | --- | --- |
-| pre-push hook | `pnpm check`, `sherif`, the i18n build and `knip`, typecheck, test with coverage, build, `pnpm size`; the app's look and speed when `apps/local` changed | each push, in order, stopping at the first that fails |
-| CI, Build and test | a clean install, `turbo run build test` | each push to `main` and each pull request |
+| pre-push hook | `pnpm check`, `sherif`, the i18n build and `knip`, typecheck, test with coverage, build, `pnpm size`; the app's look and speed when what it's built from changed | each push, every step whatever failed before it; by hand with `pnpm checks` |
+| CI, Build and test | a clean install, `turbo run build test` | each push to `main`, each pull request, and each release's tag before it is published |
 | By hand | `pnpm e2e:prepare` then `pnpm test:e2e` | as the site's flows change |
 
 ## Deploy

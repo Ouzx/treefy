@@ -10,6 +10,7 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "check": "ultracite check",
+    "checks": "lefthook run pre-push --force",
     "fix": "ultracite fix",
     "commit": "cz",
     "prepare": "lefthook install",

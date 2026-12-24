@@ -1,6 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 
 import { open } from "./open";
+import { test } from "./test";
 
 /**
  * How fast the app draws a long change: a card of 7,000 added lines opens with its first lines in sight, scrolls through without a

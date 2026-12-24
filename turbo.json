@@ -27,6 +27,15 @@
       "dependsOn": ["^build", "cf-typegen", "^types"],
       "outputs": []
     },
+    "test:visual": {
+      "dependsOn": ["build"],
+      "inputs": ["$TURBO_DEFAULT$", "e2e/.shots/**"],
+      "outputs": []
+    },
+    "test:speed": {
+      "dependsOn": ["build"],
+      "outputs": []
+    },
     "test:e2e": {
       "dependsOn": ["build"],
       "outputs": ["playwright-report/**", "test-results/**"]

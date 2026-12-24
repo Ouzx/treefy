@@ -1,11 +1,13 @@
 name: CI
 
 # One backstop job: the checks run before every push in the git hooks (lefthook.yml), so this catches only a hook skipped with
-# --no-verify: a clean install, then every package's build and tests (ADR-114). The release workflow stays its own.
+# --no-verify: a clean install, then every package's build and tests (ADR-114).
 on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs it on the tag, and publishes nothing until it passes
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

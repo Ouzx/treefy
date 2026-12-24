@@ -1,11 +1,12 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { saveTaskLine } from "../shared/notes";
 import { open, overflow } from "./open";
+import { test } from "./test";
 
 const views = {
   overview: "#overview",
@@ -2581,7 +2582,7 @@ async function serveHarbor(page: Page) {
   });
 }
 
-// Last, as they serve more repos than the sample: each test before them sees the sample alone
+// Last, as they serve more repos than the sample: a worker runs the tests in this order, so each before them sees the sample alone
 for (const width of [390, 1440]) {
   test.describe(`Overview of a repo with a history, ${width}px`, () => {
     // Tall enough to hold the whole page, its right column's cards too
@@ -2725,7 +2726,7 @@ test.describe("the project switcher", () => {
   });
 });
 
-/** Serves ferry, a clone of a bare origin, and its submodule with a long name (e2e/setup.ts); last, after the switcher's order test. */
+/** Serves ferry, a clone of a bare origin, and its submodule with a long name (e2e/setup.ts); after the switcher's order test, which sees no more than harbor's. */
 async function serveFerry(page: Page) {
   const { origin, headers } = server();
   for (const at of ["FERRY", "SCHED"]) {
@@ -2767,7 +2768,8 @@ test.describe("the project switcher as wide as its names (round 13)", () => {
       expect(fits).toEqual({ whole: true, oneLine: true, beside: true });
       expect(await overflow(page)).toEqual([]);
       await page.waitForTimeout(300);
-      await expect(page.locator(".menu")).toHaveScreenshot(
+      // Its own block of the list: the repos beside it are whichever its worker served before
+      await expect(page.locator('[data-project="ferry"]')).toHaveScreenshot(
         `switcher-wide-${theme}.png`
       );
     });
@@ -2828,7 +2830,7 @@ const wide = (file: string) =>
 test.describe("a file with no change of lines, and a card that can't be drawn", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  const moved = `commit%3A${process.env.TREEFY_E2E_MOVED}`;
+  const moved = () => `commit%3A${process.env.TREEFY_E2E_MOVED}`;
 
   for (const view of ["diff", "review"]) {
     test(`${view}: a file moved as it is, one made executable and a picture each draw their card`, async ({
@@ -2836,7 +2838,7 @@ test.describe("a file with no change of lines, and a card that can't be drawn", 
     }) => {
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
-      await open(page, `#${view}?entry=${moved}`);
+      await open(page, `#${view}?entry=${moved()}`);
       await expect(page.locator(".chg[data-hunk]")).toHaveCount(5);
       for (const says of [
         "renamed from docs/guide.md",
@@ -2867,7 +2869,7 @@ test.describe("a file with no change of lines, and a card that can't be drawn", 
         },
       })
     );
-    await open(page, `#diff?entry=${moved}`);
+    await open(page, `#diff?entry=${moved()}`);
     const broken = page.locator(".chg[data-hunk]", { hasText: "src/leaf.ts" });
     await expect(broken).toContainText("can't be drawn");
     await expect(page.locator(".chg[data-hunk]")).toHaveCount(5);

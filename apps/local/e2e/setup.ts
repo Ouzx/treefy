@@ -14,15 +14,19 @@ import { saveTaskLine, savePrereview, saveTour } from "../shared/notes";
 
 const local = join(import.meta.dirname, "..");
 
-/**
- * The sample the checks run on: the app's tour sample (sample.ts) in a folder of its own, with a branch that adds a long file under the
- * steep node, as a migration's snapshot would; then a server on it, its link handed to the tests. Built first when its build is old;
- * the folder removed once they're done.
- */
-export default async function setup() {
+/** Before the checks: the app built when its build is old, once for every worker. */
+export default function build() {
   if (!fresh()) {
     execFileSync("node", ["build.ts"], { cwd: local, stdio: "inherit" });
   }
+}
+
+/**
+ * The sample a worker's checks run on: the app's tour sample (sample.ts) in a folder of its own, with a branch that adds a long file
+ * under the steep node, as a migration's snapshot would; then a server on it, its link handed to the tests. What it returns stops the
+ * server and removes the folder.
+ */
+export async function serve() {
   const dir = mkdtempSync(join(tmpdir(), "treefy-e2e-"));
   execFileSync(
     "bun",
@@ -494,14 +498,8 @@ export default async function setup() {
   });
   const server = spawn(
     "bun",
-    // Another port by TREEFY_E2E_PORT, for a second worktree's checks running at once
-    [
-      join(local, "server.ts"),
-      "--port",
-      process.env.TREEFY_E2E_PORT ?? "8790",
-      "--repo",
-      repo,
-    ],
+    // A free port: other workers' servers, and another worktree's, run at once
+    [join(local, "server.ts"), "--port", "0", "--repo", repo],
     {
       // Its config and its data here too, never yours: what a test records goes to the second
       env: {

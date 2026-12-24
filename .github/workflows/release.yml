@@ -15,6 +15,12 @@ permissions:
   contents: read
 
 jobs:
+  # The same checks as a push to main, on the tag: beside the build, so they add little time
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
   # The CLI as one binary for each OS and CPU, cross-compiled on one runner: Bun's own runtimes for each target, with the web app inside.
   cli:
     name: CLI binaries
@@ -41,11 +47,11 @@ jobs:
           path: apps/cli/dist/treefy-cli-*
           if-no-files-found: error
 
-  # Only a tag publishes: every file, the checksums, the installers and the icon, on one release made from the tag.
+  # Only a tag publishes, and only once the checks pass on it (ADR-145): every file, the checksums, the installers and the icon, on one release made from the tag.
   release:
     name: Publish
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: cli
+    needs: [checks, cli]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
