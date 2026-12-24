@@ -141,10 +141,11 @@ export function locked<T>(path: string, change: () => T): T {
       return false;
     }
   };
-  // The lock itself, never what it may link to: a link to nothing is a lock as old as the link; none, no age
+  // The lock itself, never what it may link to: a link to nothing is a lock as old as the link; none, no age. One dated ahead, its
+  // writer gone and the clock set back since, is as old as it is ahead, else it would read as none and be asked for again without end
   const age = (file: string) => {
     try {
-      return Date.now() - lstatSync(file).mtimeMs;
+      return Math.abs(Date.now() - lstatSync(file).mtimeMs);
     } catch {
       return -1;
     }

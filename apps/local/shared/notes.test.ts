@@ -276,33 +276,39 @@ describe("the store", () => {
     expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
   });
 
-  test("a lock left behind as a link to nothing is taken over once it is old, never waited on forever", async () => {
-    const store = `${scratch()}/treefy`;
-    mkdirSync(`${store}/sessions`, { recursive: true });
-    const lock = `${store}/sessions/s1.json.lock`;
-    symlinkSync(`${store}/nowhere`, lock);
-    const old = new Date(Date.now() - 60_000);
-    lutimesSync(lock, old, old);
-    // In a process of its own, as the server is: a writer that spins never ends, and is stopped
-    const writer = `${scratch()}/writer.ts`;
-    writeFileSync(
-      writer,
-      t(
-        `import { saveNote } from ${JSON.stringify(join(import.meta.dirname, "notes.ts"))};`,
-        'saveNote(process.argv[2], { id: "n1", session: "s1", entry: "branch:wt/send", at: {}, text: "a note", created: "2026-11-25T10:00:00.000Z" });',
-        ""
-      )
-    );
-    await new Promise((done, failed) =>
-      execFile("bun", [writer, store], { timeout: 8000 }, (err, _out, said) =>
-        err
-          ? failed(new Error(said || `${err.message} ${err.signal ?? ""}`))
-          : done(undefined)
-      )
-    );
-    expect(notes(store, "s1").map((n) => n.id)).toEqual(["n1"]);
-    expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
-  });
+  test.each([
+    ["as a link to nothing, once it is old,", -60_000],
+    ["dated ahead, as by a clock set back since,", 3_600_000],
+  ])(
+    "a lock left behind %s is taken over, never waited on forever",
+    async (_, off) => {
+      const store = `${scratch()}/treefy`;
+      mkdirSync(`${store}/sessions`, { recursive: true });
+      const lock = `${store}/sessions/s1.json.lock`;
+      symlinkSync(`${store}/nowhere`, lock);
+      const made = new Date(Date.now() + off);
+      lutimesSync(lock, made, made);
+      // In a process of its own, as the server is: a writer that spins never ends, and is stopped
+      const writer = `${scratch()}/writer.ts`;
+      writeFileSync(
+        writer,
+        t(
+          `import { saveNote } from ${JSON.stringify(join(import.meta.dirname, "notes.ts"))};`,
+          'saveNote(process.argv[2], { id: "n1", session: "s1", entry: "branch:wt/send", at: {}, text: "a note", created: "2026-11-25T10:00:00.000Z" });',
+          ""
+        )
+      );
+      await new Promise((done, failed) =>
+        execFile("bun", [writer, store], { timeout: 8000 }, (err, _out, said) =>
+          err
+            ? failed(new Error(said || `${err.message} ${err.signal ?? ""}`))
+            : done(undefined)
+        )
+      );
+      expect(notes(store, "s1").map((n) => n.id)).toEqual(["n1"]);
+      expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
+    }
+  );
 
   test("a lock its writer left behind is taken over by one waiter at a time: two never both get in", async () => {
     const dir = scratch();
