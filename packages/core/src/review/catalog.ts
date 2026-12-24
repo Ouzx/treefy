@@ -7,6 +7,7 @@ import { normal, resolve } from "./paths";
 import { name, walk } from "./refs";
 import {
   baseOf,
+  each,
   filesAt,
   integration,
   selfOf,
@@ -68,24 +69,6 @@ async function titles(
   return new Map(
     md.flatMap((path, i) => (docs[i] ? [[path, docs[i]] as const] : []))
   );
-}
-
-/** Runs `fn` on each item, at most `n` at once, the results in the items' order. */
-export async function each<T, R>(
-  items: T[],
-  n: number,
-  fn: (item: T) => Promise<R>
-): Promise<R[]> {
-  const out: R[] = [];
-  let next = 0;
-  const work = async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]!);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(n, items.length) }, work));
-  return out;
 }
 
 /** What a branch changed since its base: its files, and the tree docs among them. */

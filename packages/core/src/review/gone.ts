@@ -2,10 +2,11 @@ import { patch } from "../git";
 import type { FileChange, Io } from "../git";
 import { doubtsIn } from "../notes";
 import type { Doubt } from "../notes";
-import { catalog, each } from "./catalog";
+import { catalog } from "./catalog";
 import { DIFF } from "./diff-options";
 import {
   baseOf,
+  each,
   integration,
   submodules,
   uncommitted,

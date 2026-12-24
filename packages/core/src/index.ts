@@ -105,7 +105,7 @@ export {
   type Tree,
 } from "./parse";
 export { idIn, idWords } from "./pr-id";
-export { catalog, crumbs, docsNaming, each } from "./review/catalog";
+export { catalog, crumbs, docsNaming } from "./review/catalog";
 export {
   generated,
   GLUE,
@@ -118,6 +118,7 @@ export { LIVE } from "./review/diff-options";
 export {
   branchOf,
   docPaths,
+  each,
   integration,
   linkedDir,
   submodules,

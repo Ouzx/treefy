@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 
-import { answerLines, each, idIn } from "@treefy/core";
+import { answerLines, each, idIn, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { holds } from "../../app/shared/inbox";
@@ -602,13 +602,9 @@ export async function basesOf(
   run: Gh = gh,
   wait = 3000
 ) {
-  const subs = (
-    await io
-      .git(["-C", top, "submodule", "status", "--recursive"])
-      .catch(() => "")
-  )
-    .split("\n")
-    .flatMap((l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.[1] ?? []);
+  const subs = (await submodules(io, top).catch(() => [])).map(([, prefix]) =>
+    prefix.slice(0, -1)
+  );
   const found = await Promise.all(
     ["", ...subs].map(async (path) => {
       const dir = path ? join(top, path) : top;

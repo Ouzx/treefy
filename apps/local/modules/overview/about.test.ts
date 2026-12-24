@@ -5,7 +5,11 @@ import type { Gh } from "../prs/prs";
 import { aboutOf, prCounts, sumPrs } from "./about";
 
 /** git as a repo with these answers prints them, by the command's words after -C <folder>; an answer left out fails, as git does. */
-const fake = (answers: Record<string, string>, asked: string[] = []): Io => ({
+const fake = (
+  answers: Record<string, string>,
+  asked: string[] = [],
+  modules = ""
+): Io => ({
   git: async (args) => {
     const at = args[0] === "-C" ? `${args[1]}: ` : "";
     const words = `${at}${args.slice(args[0] === "-C" ? 2 : 0).join(" ")}`;
@@ -16,7 +20,7 @@ const fake = (answers: Record<string, string>, asked: string[] = []): Io => ({
     }
     return hit;
   },
-  read: async () => undefined,
+  read: async (dir) => (dir === ROOT ? modules : undefined),
 });
 
 const ROOT = "/work/kettle";
@@ -78,7 +82,9 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     const about = await aboutOf(
       fake(
         repo({
-          [`${ROOT}: submodule status --recursive`]: ` ${TIP} lid (heads/main)\n`,
+          [`${ROOT}: --literal-pathspecs ls-files -s -z -- .gitmodules lid`]: `160000 ${TIP} 0\tlid\0`,
+          [`${ROOT}/lid: --literal-pathspecs --git-dir=.git ls-files -s -z -- .gitmodules`]:
+            "",
           [`${ROOT}/lid: for-each-ref --format=%(refname) refs/heads`]:
             "refs/heads/main\nrefs/heads/wt/lid\n",
           [`${ROOT}/lid: worktree list --porcelain`]: [
@@ -86,7 +92,9 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
             "worktree /work/lid-2\nHEAD bbb\nbranch refs/heads/wt/lid\n",
           ].join("\n"),
           [`${ROOT}/lid: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}/lid\n`,
-        })
+        }),
+        [],
+        '[submodule "lid"]\n\tpath = lid\n'
       ),
       ROOT,
       { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }

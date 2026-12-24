@@ -7,16 +7,94 @@ export const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 export const z = (out: string) => out.split("\0").filter(Boolean);
 
-/** The repo's initialized submodules, nested ones included: each folder, and its path with a slash. */
-export async function submodules(
+/** Runs `fn` on each item, at most `n` at once, the results in the items' order. */
+export async function each<T, R>(
+  items: T[],
+  n: number,
+  fn: (item: T) => Promise<R>
+): Promise<R[]> {
+  const out: R[] = [];
+  let next = 0;
+  const work = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, work));
+  return out;
+}
+
+/** The paths a repo's .gitmodules names, read line by line: one in conflict, which git can't read, names both sides'. */
+const namedIn = async (io: Pick<Io, "read">, dir: string) =>
+  ((await io.read(dir, ".gitmodules")) ?? "").split("\n").flatMap((line) => {
+    const path = /^\s*path\s*=(.*)$/i.exec(line)?.[1]?.trim();
+    return path?.startsWith('"')
+      ? [path.slice(1, path.lastIndexOf('"')).replaceAll(/\\(.)/g, "$1")]
+      : path
+        ? [path]
+        : [];
+  });
+
+/** Those of the paths named that the repo's index holds as repos of their own, each once, as a conflict holds one several times. */
+const gitlinks = async (
   io: Pick<Io, "git">,
+  dir: string,
+  named: string[],
+  ...options: string[]
+) => [
+  ...new Set(
+    z(
+      await io.git([
+        "-C",
+        dir,
+        "--literal-pathspecs",
+        ...options,
+        "ls-files",
+        "-s",
+        "-z",
+        "--",
+        ".gitmodules",
+        ...named,
+      ])
+    ).flatMap((l) => {
+      const path = l.slice(l.indexOf("\t") + 1);
+      return l.startsWith("160000 ") && named.includes(path) ? [path] : [];
+    })
+  ),
+];
+
+/**
+ * The repo's submodules checked out, nested ones included: each folder, and its path with a slash. Read from .gitmodules and the
+ * index, never by `git submodule status`, which stops at the first it can't read (a repo added with no mapping, a .gitmodules in
+ * conflict, a git folder gone) and starts a dozen processes; a repo with no .gitmodules is asked nothing.
+ */
+export async function submodules(
+  io: Pick<Io, "git" | "read">,
   root: string
 ): Promise<[string, string][]> {
-  const out = await io.git(["-C", root, "submodule", "status", "--recursive"]);
-  return out.split("\n").flatMap((l): [string, string][] => {
-    const m = /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l);
-    return m ? [[`${root}/${m[1]}`, `${m[1]}/`]] : [];
-  });
+  const out: [string, string][] = [];
+  const below = async (prefix: string, links: string[]) => {
+    const found = await each(links, 8, async (path) => {
+      const dir = `${root}/${prefix}${path}`;
+      // With its own .git named, one not checked out, or whose git folder is gone, fails, where git would read the repo around it
+      return gitlinks(io, dir, await namedIn(io, dir), "--git-dir=.git").catch(
+        () => undefined
+      );
+    });
+    for (const [i, path] of links.entries()) {
+      const inner = found[i];
+      if (inner) {
+        out.push([`${root}/${prefix}${path}`, `${prefix}${path}/`]);
+        await below(`${prefix}${path}/`, inner);
+      }
+    }
+  };
+  const named = await namedIn(io, root);
+  if (named.length) {
+    await below("", await gitlinks(io, root, named));
+  }
+  return out;
 }
 
 /** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */

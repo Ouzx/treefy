@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { escapeRegExp, symbolLines } from "@treefy/core";
+import { escapeRegExp, submodules, symbolLines } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
@@ -240,19 +240,11 @@ async function repoOf(
       rev: rev || undefined,
     };
   }
-  const subs = (
-    await io
-      .git(["-C", root, "submodule", "status", "--recursive"])
-      .catch(() => "")
-  )
-    .split("\n")
-    .flatMap(
-      (l) => /^[ +U][0-9a-f]+ (.+?)(?: \(.*\))?$/.exec(l)?.slice(1, 2) ?? []
-    );
-  const sub = subs
-    .filter((s) => path.startsWith(`${s}/`))
-    .sort((a, b) => b.length - a.length)[0];
-  return { dir: sub ? join(root, sub) : root, prefix: sub ? `${sub}/` : "" };
+  // The deepest that holds it, as one inside another has the longer path
+  const [dir, prefix] = (await submodules(io, root).catch(() => []))
+    .filter(([, p]) => path.startsWith(p))
+    .sort(([, a], [, b]) => b.length - a.length)[0] ?? [root, ""];
+  return { dir, prefix };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  rmSync,
   symlinkSync,
   unlinkSync,
 } from "node:fs";
@@ -17,6 +18,7 @@ import {
   named,
   patch,
   review,
+  submodules,
   targetOf,
 } from "../src";
 import type { Io } from "../src";
@@ -644,6 +646,69 @@ describe("targets: a branch, a worktree, a commit", () => {
     // Once it's here too, the one here
     git(`${dir}/lib`, "branch", "wt/x", tip);
     expect(await files()).toEqual(["src/job.ts", "lib/lib.ts"]);
+  });
+
+  test("the submodules checked out, nested ones and a path with a space or a quote too; none whose folder git leaves empty", async () => {
+    const inner = repo({ "a.ts": "export const a = 1\n" });
+    const lib = repo({ "b.ts": "export const b = 1\n" });
+    git(lib, "submodule", "add", "-q", inner, "deps/inner");
+    git(lib, "commit", "-qm", "inner");
+    dir = base();
+    for (const [from, at] of [
+      [lib, "lib"],
+      [lib, "my lib"],
+      [inner, "off"],
+      [inner, 'q"#; [a]'],
+    ] as const) {
+      git(dir, "submodule", "add", "-q", from, at);
+    }
+    git(dir, "commit", "-qm", "libs");
+    git(dir, "submodule", "deinit", "-q", "-f", "off");
+    git(`${dir}/lib`, "submodule", "update", "-q", "--init");
+    expect(await submodules(io, dir)).toEqual([
+      [`${dir}/lib`, "lib/"],
+      [`${dir}/lib/deps/inner`, "lib/deps/inner/"],
+      [`${dir}/my lib`, "my lib/"],
+      [`${dir}/q"#; [a]`, 'q"#; [a]/'],
+    ]);
+  });
+
+  test("one submodule git can't read stops no review: a repo added with no .gitmodules, a .gitmodules in conflict, a git folder gone", async () => {
+    const lib = repo({ "a.ts": "export const a = 1\n" });
+    // A repo inside, added as git add -A adds one: no submodule, as nothing names it one
+    dir = base();
+    mkdirSync(`${dir}/nested`);
+    repo({ "a.ts": "export const a = 1\n" }, `${dir}/nested`);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "nested");
+    write(dir, { "src/job.ts": SEND });
+    expect(
+      (await review(io, dir, await targetOf(io, dir))).files.map((f) => f.path)
+    ).toEqual(["src/job.ts"]);
+    expect(await submodules(io, dir)).toEqual([]);
+
+    // Two branches that each add a submodule, merged
+    dir = base();
+    git(dir, "checkout", "-qb", "wt/one");
+    git(dir, "submodule", "add", "-q", lib, "one");
+    git(dir, "commit", "-qm", "one");
+    git(dir, "checkout", "-qb", "wt/two", "main");
+    git(dir, "submodule", "add", "-q", lib, "two");
+    git(dir, "commit", "-qm", "two");
+    expect(() => git(dir, "merge", "wt/one")).toThrow("merge wt/one");
+    expect(git(dir, "status", "--short")).toContain("AA .gitmodules");
+    expect((await submodules(io, dir)).map(([, p]) => p)).toEqual([
+      "one/",
+      "two/",
+    ]);
+
+    // Its git folder deleted by hand: left out, the other read
+    dir = base();
+    git(dir, "submodule", "add", "-q", lib, "one");
+    git(dir, "submodule", "add", "-q", lib, "two");
+    git(dir, "commit", "-qm", "both");
+    rmSync(`${dir}/.git/modules/one`, { recursive: true });
+    expect((await submodules(io, dir)).map(([, p]) => p)).toEqual(["two/"]);
   });
 
   test("a branch in the repo and in its submodules reviews as one group", async () => {
