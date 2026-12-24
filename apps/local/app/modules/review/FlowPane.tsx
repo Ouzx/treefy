@@ -11,6 +11,7 @@ import { shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { rootOf } from "../../shared/tree";
+import { toggle } from "../../shared/util";
 import {
   active,
   go,
@@ -24,7 +25,6 @@ import {
   writeNote,
 } from "../../store";
 import { resolveDoc } from "../docs/Docs";
-import { toggle } from "./Panels";
 
 /** The flow: the doc's tree as blocks, each node's review state, its chips, and what opens under it. */
 export function FlowPane({

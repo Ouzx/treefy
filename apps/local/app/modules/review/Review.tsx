@@ -51,7 +51,6 @@ import { Rounds } from "./Rounds";
 import { judgeKey, useLooked, useViewed } from "./Verdict";
 import { ZenHead } from "./ZenHead";
 
-/** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
 /** The doubts a review holds, each on the hunk that adds its lines; found again once the project's doubts are read again. */
 export function doubtsOf(r: Review): Doubted[] {
@@ -65,6 +64,7 @@ export function doubtsOf(r: Review): Doubted[] {
   return out;
 }
 
+/** A node's name short enough for a chip or a title: a root's sentence is cut at its colon, anything else at 60 characters. */
 export function short(name: string) {
   if (name.length <= 60) {
     return name;

@@ -287,10 +287,6 @@ const trimEnd = (list: Span[]): Span[] => {
 };
 
 /**
- * A node's line read as three parts: its name, up to its leader dots or its first arrow; what it says about it, after them; and the
- * code it names, taken out of both, with the brackets, commas and arrows that only held code. A name that is only code stays code.
- */
-/**
  * Spans with their markers taken out, which draw as pills before a line's words, in the order written; a group left with no
  * words goes, and a marker taken out between two spaces leaves one, as the plugin does (mod/view.tsx#unmarked).
  */
@@ -336,6 +332,10 @@ export function filtered(m: TreeModel, marker?: string) {
   };
 }
 
+/**
+ * A node's line read as three parts: its name, up to its leader dots or its first arrow; what it says about it, after them; and the
+ * code it names, taken out of both, with the brackets, commas and arrows that only held code. A name that is only code stays code.
+ */
 export function parts(all: Span[]): {
   name: Span[];
   desc: Span[];

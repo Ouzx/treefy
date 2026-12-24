@@ -10,7 +10,7 @@ import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
 import { light } from "../../shared/lit";
 import { readSince } from "../../shared/text";
 import { useSearched } from "../../shared/used";
-import { plural, splitPath } from "../../shared/util";
+import { plural, splitPath, toggle } from "../../shared/util";
 import { fill, go, name, reviews, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
 import { marked } from "../peek/Peek";
@@ -173,21 +173,13 @@ export function SearchPane({
       side: at && sideIn(review?.files, h.path, at.side),
     });
   };
-  const flip = (key: string) =>
-    setShut((x) => {
-      const n = new Set(x);
-      if (!n.delete(key)) {
-        n.add(key);
-      }
-      return n;
-    });
   const list = (key: string, head: ComponentChildren, rows: Hit[]) => (
     <div class="sx-g" key={key}>
       <button
         type="button"
         class="sx-gh"
         aria-expanded={!shut.has(key)}
-        onClick={() => flip(key)}
+        onClick={() => setShut((x) => toggle(x, key))}
       >
         <ChevronRight
           size={13}

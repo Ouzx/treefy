@@ -11,6 +11,7 @@ import { fileTree } from "./files";
 import type { Dir } from "./files";
 import { ChevronRight, FoldAll, PathIcon, UpDown } from "./icons";
 import { which } from "./keys";
+import { toggle } from "./util";
 
 interface Row {
   dir: boolean;
@@ -122,13 +123,7 @@ export function FileTree({
   const grew = useRef<string | undefined>(undefined);
   const flip = (path: string) => {
     grew.current = isOpen(path) ? undefined : path;
-    setFlipped((c) => {
-      const n = new Set(c);
-      if (!n.delete(path)) {
-        n.add(path);
-      }
-      return n;
-    });
+    setFlipped((c) => toggle(c, path));
   };
   const foldAll = (open: boolean) => (
     (grew.current = undefined),

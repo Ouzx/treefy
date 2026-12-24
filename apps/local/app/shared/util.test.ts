@@ -12,7 +12,15 @@ import {
   rowOf,
   sideWidth,
   sizeOf,
+  toggle,
 } from "./util";
+
+test("toggle turns one item of a set, the set given as it was", () => {
+  const set = new Set(["a", "b"]);
+  expect([...toggle(set, "b")]).toEqual(["a"]);
+  expect([...toggle(set, "c")]).toEqual(["a", "b", "c"]);
+  expect([...set]).toEqual(["a", "b"]);
+});
 
 describe("runs: a list in runs of items next to each other that belong together", () => {
   test("each run the items in a row it joins, in order; an item apart from its kind starts a run of its own", () => {

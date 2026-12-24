@@ -13,7 +13,7 @@ import { reveal, still } from "../../shared/scroll";
 import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
 import { links as linksOf, model, places } from "../../shared/tree";
-import { ago, plural } from "../../shared/util";
+import { ago, plural, toggle } from "../../shared/util";
 import { go, name, project, src, writeNote } from "../../store";
 import type { Commit } from "../../types";
 
@@ -567,13 +567,3 @@ function Doc({
     </>
   );
 }
-
-const toggle = (set: ReadonlySet<string>, id: string) => {
-  const s = new Set(set);
-  if (s.has(id)) {
-    s.delete(id);
-  } else {
-    s.add(id);
-  }
-  return s;
-};

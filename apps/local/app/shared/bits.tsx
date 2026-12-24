@@ -208,7 +208,6 @@ export function Ring({ done, total }: { done: number; total: number }) {
   );
 }
 
-/** Spans in their looks: code references and wikilinks are buttons that go where they point. */
 /**
  * A marker as the Claude plugin draws it: a pill tinted and ringed in its hue, one of six by its number, a dot and the number in
  * the text's ink; solid when its filter is picked. Its legend name, when there is one, is its tooltip.
@@ -235,6 +234,7 @@ export const Pill = ({
   );
 };
 
+/** Spans in their looks: code references and wikilinks are buttons that go where they point. */
 export function Spans({
   spans,
   onRef,

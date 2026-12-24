@@ -5,6 +5,7 @@ import { Pill } from "../../shared/bits";
 import { FlowTree } from "../../shared/FlowTree";
 import { Logo } from "../../shared/icons";
 import { filtered, model } from "../../shared/tree";
+import { toggle } from "../../shared/util";
 import { draw, drawing, go, home, route } from "../../store";
 
 /** A paste that holds a tree draws it on a page of its own; any other is left to the page. */
@@ -126,15 +127,7 @@ function Drawn({ src }: { src: string }) {
             : 0,
         })}
         onPress={(id) => setSel((s) => (s === id ? undefined : id))}
-        onFold={(id) =>
-          setClosed((c) => {
-            const n = new Set(c);
-            if (!n.delete(id)) {
-              n.add(id);
-            }
-            return n;
-          })
-        }
+        onFold={(id) => setClosed((c) => toggle(c, id))}
       />
     </section>
   );

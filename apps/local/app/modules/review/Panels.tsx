@@ -50,7 +50,7 @@ import { SideLine } from "../../shared/SideLine";
 import { useText } from "../../shared/text";
 import { pressKey, tip } from "../../shared/Tip";
 import { ancestors, rootOf } from "../../shared/tree";
-import { flowDrag, store as kept } from "../../shared/util";
+import { flowDrag, store as kept, toggle } from "../../shared/util";
 import {
   askAgent,
   fill,
@@ -121,16 +121,6 @@ function useOther(
     return docView(review, d);
   }, [flow, text, review]);
 }
-
-export const toggle = (set: ReadonlySet<string>, id: string) => {
-  const s = new Set(set);
-  if (s.has(id)) {
-    s.delete(id);
-  } else {
-    s.add(id);
-  }
-  return s;
-};
 
 /** The four panels: the root tree, the flow, the changes for what is picked in it, and the files (off until asked for). */
 export function Panels({

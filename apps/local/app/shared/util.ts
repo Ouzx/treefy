@@ -75,6 +75,15 @@ export const runs = <T>(xs: readonly T[], same: (a: T, b: T) => boolean) =>
     return out;
   }, []);
 
+/** A set with one of its items turned: in it when it wasn't, out of it when it was. */
+export const toggle = (set: ReadonlySet<string>, id: string) => {
+  const s = new Set(set);
+  if (!s.delete(id)) {
+    s.add(id);
+  }
+  return s;
+};
+
 /** A path split for display: its folder (with the slash) and its name. */
 export const splitPath = (p: string) => {
   const i = p.lastIndexOf("/");
@@ -111,7 +120,6 @@ export function hue(name: string) {
   return `oklch(53% 0.14 ${h % 360})`;
 }
 
-/** Copies text; resolves whether the clipboard took it. */
 /**
  * How much the app is zoomed (the Size setting, CSS zoom on the page): pointer positions and bounding boxes are in screen pixels,
  * while a length the app sets is in its own, so a place taken from the pointer is divided by it.
@@ -119,6 +127,7 @@ export function hue(name: string) {
 export const zoomOf = () =>
   Number(getComputedStyle(document.documentElement).zoom) || 1;
 
+/** Copies text; resolves whether the clipboard took it. */
 export async function copy(text: string) {
   try {
     await navigator.clipboard.writeText(text);
@@ -162,7 +171,6 @@ export const MINIMAP_WIDE = { s: 8, m: 14, l: 22, xl: 32 };
 export const autoSize = (width: number) =>
   width < 1800 ? 1 : width < 2200 ? 1.1 : width < 3000 ? 1.2 : 1.4;
 
-/** The size the settings ask for: the one picked, else auto by the screen's width. */
 /**
  * A code row's height in CSS pixels, its lines `code` pixels and spaced by `space`: whole device pixels at the app's `zoom` and the
  * screen's density `dpr`, so a list of rows has no seams where a fraction of a pixel falls between two of them.
@@ -170,6 +178,7 @@ export const autoSize = (width: number) =>
 export const rowOf = (code: number, space: number, zoom: number, dpr: number) =>
   Math.round(code * 1.6 * space * zoom * dpr) / (zoom * dpr);
 
+/** The size the settings ask for: the one picked, else auto by the screen's width. */
 export const sizeOf = (size: number | "auto", width: number) =>
   size === "auto" ? autoSize(width) : size;
 
