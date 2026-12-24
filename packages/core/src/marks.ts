@@ -229,6 +229,13 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
   let best: { r: T; shared: number } | undefined;
   for (const r of reviewed) {
     const theirs = after(r.lines);
+    // They share the shorter one's lines at most
+    if (
+      Math.min(theirs.length, mine.length) * 2 <
+      Math.max(theirs.length, mine.length)
+    ) {
+      continue;
+    }
     const known = sharedBy.get(r) ?? new WeakMap<readonly string[], number>();
     sharedBy.set(r, known);
     const shared =

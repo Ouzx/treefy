@@ -50,6 +50,16 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
     expect(lastReviewed(now, [])).toBeUndefined();
   });
 
+  test("a mark that can't share half the longer of the two is passed over by its length alone", () => {
+    const now = Array.from({ length: 9 }, (_, i) => `+${i}`);
+    const few = { lines: now.slice(0, 4), rev: "r1", at: at(9) };
+    const half = { lines: now.slice(0, 5), rev: "r2", at: at(8) };
+    vi.mocked(merge).mockClear();
+    expect(lastReviewed(now, [few])).toBeUndefined();
+    expect(merge).not.toHaveBeenCalled();
+    expect(lastReviewed(now, [few, half])).toBe(half);
+  });
+
   test("each mark is compared with a hunk's lines once: a check elsewhere, which keeps both, diffs neither again", () => {
     const now = ["+one", "+two", "+three", "+four"];
     const a = {

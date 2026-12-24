@@ -22,6 +22,7 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
 │   └── 4-column rails, notes at the rail plus 5, leader dots lined up
 ├── 5. Two versions as one diff tree → packages/core/src/diff.ts#diff
 │   └── Lines compared by kind, depth and words; the fewest marked → packages/core/src/diff.ts#merge
+│         two lists of thousands compared by the changes between them, not each line with every other (packages/core/src/diff.ts#search)
 └── 6. Tree docs → packages/core/src/doc.ts#treeDoc
     ├── A title, the tree, then a section for each node that needs more words
     ├── A section names its node by the node's label → packages/core/src/doc.ts#label

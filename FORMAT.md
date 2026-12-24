@@ -77,7 +77,7 @@ Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes pl
 ```
 
 - Lines compare by kind, depth and words, not by rails, branch shape or leader dots: a sibling added below a line doesn't mark it, and re-padded dots are not changes.
-- The fewest marked lines (a longest common subsequence); in each run of changes, removed lines come first.
+- The fewest marked lines (a longest common subsequence), or close to the fewest between two trees of thousands of lines that differ by more than a thousand; in each run of changes, removed lines come first.
 - Each line is drawn as it reads in its own version, so the unmarked and `+` lines are exactly the tidied tree after.
 - A line that keeps its words and depth but sits under a new parent reads as unchanged, as in a line diff.
 
