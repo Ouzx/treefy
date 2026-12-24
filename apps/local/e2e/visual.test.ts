@@ -5297,6 +5297,47 @@ test("a peek reads its file as it is now, not as it was first read: lines come o
   }
 });
 
+test.describe("words picked in code offer to go into the session once, and never in Esc's way", () => {
+  const pick = async (page: Page) => {
+    await open(page, "#files?file=src%2Fbrew.ts");
+    const word = page.locator(".vbody .fl .src span", { hasText: /^teaOf$/ });
+    await word.last().dblclick();
+    await expect(page.locator(".mpop")).toBeVisible();
+  };
+
+  test("F12 on the word, let go once its definition is there: the offer goes, and one Esc closes the peek", async ({
+    page,
+  }) => {
+    await pick(page);
+    await page.keyboard.down("F12");
+    await expect(page.locator(".pk-l.hit").first()).toBeVisible();
+    await page.waitForTimeout(150);
+    await page.keyboard.up("F12");
+    await page.waitForTimeout(100);
+    await expect(page.locator(".mpop")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pk")).toHaveCount(0, { timeout: 1000 });
+  });
+
+  test("Esc puts the offer away, and it stays away until other words are picked", async ({
+    page,
+  }) => {
+    await pick(page);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(100);
+    await expect(page.locator(".mpop")).toHaveCount(0);
+    // Any other key let go leaves it away; other words picked bring it back
+    await page.keyboard.press("Control");
+    await page.waitForTimeout(100);
+    await expect(page.locator(".mpop")).toHaveCount(0);
+    await page
+      .locator(".vbody .fl .src span", { hasText: /^brew$/ })
+      .first()
+      .dblclick();
+    await expect(page.locator(".mpop")).toBeVisible();
+  });
+});
+
 test.describe("the session keeps the words you type", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

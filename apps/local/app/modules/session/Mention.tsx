@@ -3,6 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
 import { CopyIcon, External, Message, Search } from "../../shared/icons";
+import { hit } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
@@ -113,9 +114,12 @@ export function Mention() {
   useLayer(!!pop || !!menu, () => (setPop(undefined), setMenu(undefined)));
   wordsPicked = pop?.at;
   useEffect(() => {
+    // Put away by Esc or by the peek of the word picked, they're offered again only once other words are: any key let go offers
+    // them, Esc and F12 too, and the offer came back over the peek and took each Esc from it
+    let put = false;
     const look = () =>
       setTimeout(() => {
-        const p = project.value && picked();
+        const p = !put && project.value ? picked() : undefined;
         const z = zoomOf();
         setPop(
           p && {
@@ -130,7 +134,20 @@ export function Mention() {
       }, 0);
     const up = (e: Event) =>
       !(e.target as Element).closest?.(".mpop, .mmenu") && look();
-    const gone = () => getSelection()?.isCollapsed && setPop(undefined);
+    const key = (e: KeyboardEvent) => {
+      if (hit(e, "close") || hit(e, "peek") || hit(e, "uses")) {
+        put = true;
+        setPop(undefined);
+      } else if (e.type === "keyup") {
+        up(e);
+      }
+    };
+    const gone = () => {
+      put = false;
+      if (getSelection()?.isCollapsed) {
+        setPop(undefined);
+      }
+    };
     const away = () => (setPop(undefined), setMenu(undefined));
     const down = (e: PointerEvent) =>
       !(e.target as Element).closest?.(".mmenu") && setMenu(undefined);
@@ -170,7 +187,8 @@ export function Mention() {
       });
     };
     document.addEventListener("pointerup", up);
-    document.addEventListener("keyup", up);
+    document.addEventListener("keydown", key);
+    document.addEventListener("keyup", key);
     document.addEventListener("selectionchange", gone);
     document.addEventListener("scroll", away, true);
     document.addEventListener("pointerdown", down);
@@ -178,7 +196,8 @@ export function Mention() {
     addEventListener("blur", away);
     return () => {
       document.removeEventListener("pointerup", up);
-      document.removeEventListener("keyup", up);
+      document.removeEventListener("keydown", key);
+      document.removeEventListener("keyup", key);
       document.removeEventListener("selectionchange", gone);
       document.removeEventListener("scroll", away, true);
       document.removeEventListener("pointerdown", down);
