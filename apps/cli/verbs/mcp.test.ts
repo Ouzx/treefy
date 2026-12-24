@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, symlinkSync } from "node:fs";
 
+import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { activate, notes, saveNote, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
@@ -30,6 +31,18 @@ const calls = (list: [string, Record<string, unknown>][]) => {
     .map((l) => JSON.parse(l).result)
     .map((r) => [r.isError === true, r.content[0].text as string]);
 };
+
+test("a file named by an absolute path through a link to the repo is the repo's own", () => {
+  const { wt } = workspace();
+  const link = `${fx.scratch()}/link`;
+  symlinkSync(wt, link);
+  const [through, own] = calls([
+    ["docs", { repo: link, paths: [`${link}/src/job.ts`] }],
+    ["docs", { repo: wt, paths: ["src/job.ts"] }],
+  ]);
+  expect(through![1]).toContain("- send it (src/job.ts#send)");
+  expect(through).toEqual(own);
+});
 
 describe("treefy notes and treefy tour", () => {
   test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review, docs and message", () => {

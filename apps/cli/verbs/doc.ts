@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, relative } from "node:path";
+import { dirname } from "node:path";
 
 import { newDoc, review, setSection, setTitle, setTree } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
-import { inRepo, linkedAt, topOf } from "../shared/repo";
+import { fromTop, inRepo, linkedAt, topOf } from "../shared/repo";
 
 /** The flags the doc verbs report, each with its fix; none refuses a write, as a flow can be written before its code. */
 const FIX = {
@@ -12,10 +12,6 @@ const FIX = {
   orphan: "rename it to a node's label, or remove it",
   unreachable: "link it from a node of a doc the root reaches",
 } as const;
-
-/** A path from a folder, as git writes one. */
-const from = (top: string, path: string) =>
-  relative(top, path).replaceAll("\\", "/");
 
 /**
  * Writes a tree doc in the repo around a folder, its new text made from what it holds (nothing when it's new); a format error
@@ -28,7 +24,7 @@ async function write(
   make: (md: string | undefined) => string
 ) {
   const root = topOf(dir);
-  const at = from(root, path);
+  const at = fromTop(root, path);
   let text: string;
   try {
     if (!inRepo(root, path)) {
@@ -51,7 +47,7 @@ async function write(
   );
   const flags = r.flags.flatMap((f) =>
     (f.kind === "stale" || f.kind === "orphan" || f.kind === "unreachable") &&
-    f.doc === from(top, path)
+    f.doc === fromTop(top, path)
       ? [`- ${f.text} → ${FIX[f.kind]}`]
       : []
   );

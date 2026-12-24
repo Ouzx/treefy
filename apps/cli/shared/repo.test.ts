@@ -10,6 +10,7 @@ import {
   entryWord,
   folder,
   git,
+  fromTop,
   inRepo,
   linkedAt,
   targetIn,
@@ -58,6 +59,18 @@ test("a path to write is in the repo by where it lands: a new file in a new fold
   expect(inRepo(dir, `${out}/b.md`)).toBe(false);
   expect(inRepo(dir, `${dir}/away/b.md`)).toBe(false);
   expect(inRepo(dir, `${dir}/nowhere`)).toBe(false);
+});
+
+test("a path from the repo's top is as typed, or by where a link to the repo leads it; a link the repo holds keeps its own name", () => {
+  const dir = fx.repo({ "docs/a.md": "a\n", "src/a.ts": "a\n" });
+  symlinkSync("a.ts", `${dir}/src/same.ts`);
+  const link = `${fx.scratch()}/link`;
+  symlinkSync(dir, link);
+  expect(fromTop(dir, `${dir}/docs/new/b.md`)).toBe("docs/new/b.md");
+  expect(fromTop(dir, `${link}/docs/new/b.md`)).toBe("docs/new/b.md");
+  expect(fromTop(dir, `${link}/src/same.ts`)).toBe("src/same.ts");
+  expect(fromTop(dir, `${dir}/src/same.ts`)).toBe("src/same.ts");
+  expect(fromTop(`${dir}/docs`, `${link}/src/a.ts`)).toBe("../src/a.ts");
 });
 
 test("a project with no repo linked has none", async () => {

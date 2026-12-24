@@ -1,11 +1,11 @@
 import { readFileSync, statSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 
 import { idOf, treeDoc } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { home } from "@treefy/local/shared/notes";
 
-import { changeAt, topOf } from "../shared/repo";
+import { changeAt, fromTop, topOf } from "../shared/repo";
 
 /**
  * The file a word names, as a path from here, from this repo's top or from its home's: that home (a submodule's or a worktree's
@@ -37,7 +37,7 @@ export async function fileOf(word: string) {
       }
     })
     .find((p) => p && statSync(p, { throwIfNoEntry: false })?.isFile());
-  const path = at && relative(root, at).split(sep).join("/");
+  const path = at && fromTop(root, at);
   if (!path || path.startsWith("../") || isAbsolute(path)) {
     return undefined;
   }

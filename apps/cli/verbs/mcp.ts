@@ -1,12 +1,12 @@
 import { existsSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 import { io } from "@treefy/local/shared/io";
 import { home, resolveNote } from "@treefy/local/shared/notes";
 
 import pkg from "../package.json";
-import { topOf } from "../shared/repo";
+import { fromTop, topOf } from "../shared/repo";
 import { docOf, sectionOf } from "./doc";
 import { docs } from "./docs";
 import { doubtOf, dropOf } from "./doubt";
@@ -154,8 +154,6 @@ export async function tool(
   }
   return docs(
     top,
-    (a.paths ?? []).map((p) =>
-      relative(top, resolve(top, p)).replaceAll("\\", "/")
-    )
+    (a.paths ?? []).map((p) => fromTop(top, resolve(top, p)))
   );
 }

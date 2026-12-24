@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 
 import { doubtsIn, idOf, review, targetOf } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { doubts, dropDoubt, home, saveDoubt } from "@treefy/local/shared/notes";
 
-import { topOf } from "../shared/repo";
+import { fromTop, topOf } from "../shared/repo";
 
 /**
  * The doubts the change here holds, as Markdown; given a place, `<file>:<first>[-<last>]` from this folder, and why, a doubt on
@@ -31,7 +31,7 @@ export async function doubtOf(dir: string, place?: string, why?: string) {
     );
   }
   const top = topOf(dir);
-  const file = relative(top, resolve(top, path)).replaceAll("\\", "/");
+  const file = fromTop(top, resolve(top, path));
   if (file.startsWith("../") || isAbsolute(file)) {
     throw new Error(`${path} is outside the repo`);
   }

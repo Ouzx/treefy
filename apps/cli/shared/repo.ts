@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { lstatSync, realpathSync } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { headBranch, CONTINUED, targetOf } from "@treefy/core";
 import type { Target } from "@treefy/core";
@@ -37,20 +37,43 @@ export const branchAt = (dir: string) =>
 /** The Claude session that runs this, when one does: a task's line keeps it, so the notes on it find the agent that wrote the change. */
 export const sessionHere = () => process.env.CLAUDE_CODE_SESSION_ID;
 
+/** A path, or its nearest folder that is there. */
+function there(path: string) {
+  let at = resolve(path);
+  while (!lstatSync(at, { throwIfNoEntry: false })) {
+    at = dirname(at);
+  }
+  return at;
+}
+
 /**
  * Whether a path to write is inside the repo at `root` by its real path, as io's `inside` reads: the path or its nearest folder
  * that is there, links resolved, so a link the repo commits can't lead a write out of it; a link that leads nowhere is outside.
  */
 export function inRepo(root: string, path: string) {
-  let at = resolve(path);
-  while (!lstatSync(at, { throwIfNoEntry: false })) {
-    at = dirname(at);
-  }
   try {
-    const [top, real] = [realpathSync(root), realpathSync(at)];
+    const [top, real] = [realpathSync(root), realpathSync(there(path))];
     return real === top || real.startsWith(top + sep);
   } catch {
     return false;
+  }
+}
+
+/**
+ * A path from the repo's top, as git writes one. git gives the top by its real path, so a path typed through a link to the repo, or to
+ * a folder around it, is read by where its folder really is; the file keeps its own name, as git names a link it holds by the link's.
+ */
+export function fromTop(top: string, path: string) {
+  const from = (p: string) => relative(top, p).replaceAll("\\", "/");
+  const typed = from(path);
+  if (!(typed.startsWith("../") || isAbsolute(typed))) {
+    return typed;
+  }
+  const at = there(dirname(resolve(path)));
+  try {
+    return from(join(realpathSync(at), relative(at, resolve(path))));
+  } catch {
+    return typed;
   }
 }
 

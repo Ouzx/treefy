@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import {
@@ -31,6 +31,7 @@ import pkg from "./package.json";
 import {
   elsewhereOf,
   leaveHook,
+  fromTop,
   linkedAt,
   prsOf,
   targetIn,
@@ -117,7 +118,7 @@ try {
     process.stdout.write(
       await docs(
         top,
-        args.map((p) => relative(top, resolve(p)).replaceAll("\\", "/"))
+        args.map((p) => fromTop(top, resolve(p)))
       )
     );
   } else if (
