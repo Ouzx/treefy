@@ -27,7 +27,7 @@ export async function overviewRoutes(
   let about = kept.get(repo);
   if (!about) {
     let counted: { at: number; prs: Promise<About["prs"]> } | undefined;
-    about = keep(async () => {
+    const build = async () => {
       if (!counted || Date.now() - counted.at > COUNTED) {
         const inner = await submodules(io, repo.top).catch(() => []);
         counted = {
@@ -44,11 +44,18 @@ export async function overviewRoutes(
         linked: linkedRepos(await repo.store()),
         served: (top) => [...repos].find(([, r]) => r.top === top)?.[0],
       });
+    };
+    about = keep(build, 0, undefined, async () => {
+      const places = await repo.places();
+      // The count of the PRs read again once it is due; the repos linked, and the ones served, which it names
+      return counted && Date.now() - counted.at <= COUNTED && places
+        ? `${places} ${JSON.stringify([linkedRepos(await repo.store()), [...repos.keys()]])}`
+        : undefined;
     });
     kept.set(repo, about);
   }
   try {
-    return await about.answer(q("after"));
+    return await about.answer(q);
   } catch (e) {
     return fail(500, `the repo wasn't read: ${message(e)}`);
   }

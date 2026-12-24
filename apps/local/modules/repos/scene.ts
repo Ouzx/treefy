@@ -1,0 +1,222 @@
+import { lstat } from "node:fs/promises";
+import { join } from "node:path";
+
+import {
+  docPaths,
+  each,
+  submodules,
+  uncommitted,
+  worktrees,
+} from "@treefy/core";
+import type { Io } from "@treefy/core";
+
+import { hashOf } from "../../shared/http";
+
+/** A worktree as a scene has it: its folder, commit and branch, and a mark for each file it changed and hasn't committed. */
+interface Tree {
+  path: string;
+  head: string;
+  branch?: string;
+  dirty: Record<string, string>;
+}
+
+/** One repo of a workspace as a scene has it: its refs, each with its commit, its worktrees, and a mark for each tree doc its checkout holds. */
+interface Part {
+  prefix: string;
+  refs: Record<string, string>;
+  trees: Tree[];
+  docs: Record<string, string>;
+}
+
+/**
+ * What the reviews of a workspace and its lists are read from, but for what commits hold, which never changes: read in one go, so
+ * whoever kept an answer sees whether it still stands by its stamp, and builds it again only when not. Whatever a review comes to
+ * read past this belongs in its stamp here.
+ */
+export interface Scene {
+  parts: Part[];
+  /** The repos linked to the project, each folder's tree docs as its worktrees hold them. */
+  linked: Record<string, Record<string, Record<string, string>>>;
+}
+
+/** A file's mark: another whenever it was written, by its time, size and inode; a folder's (a submodule there) is "/". */
+const markOf = (path: string) =>
+  lstat(path, { bigint: true }).then(
+    (s) =>
+      s.isDirectory() ? "/" : `${s.mtimeNs} ${s.size} ${s.ino} ${s.mode}`,
+    () => "-"
+  );
+const marksOf = async (dir: string, paths: string[]) =>
+  Object.fromEntries(
+    await each(paths, 32, async (p) => [p, await markOf(join(dir, p))] as const)
+  );
+/** The tree docs a checkout holds, each with its mark; one git can't read has none, until it can. */
+const docsIn = async (io: Io, dir: string) =>
+  marksOf(dir, await docPaths(io, dir, "").catch(() => ["?"]));
+
+export async function sceneOf(
+  io: Io,
+  top: string,
+  linked: Readonly<Record<string, string>>
+): Promise<Scene> {
+  const repos: [string, string][] = [[top, ""], ...(await submodules(io, top))];
+  const parts = await each(repos, 6, async ([dir, prefix]): Promise<Part> => {
+    const [refs, trees, docs] = await Promise.all([
+      io.git([
+        "-C",
+        dir,
+        "for-each-ref",
+        "--format=%(refname) %(objectname) %(symref) %(upstream)",
+        "refs/heads",
+        "refs/remotes",
+      ]),
+      worktrees(io, dir).then((all) =>
+        each(all, 4, async (w) => ({
+          ...w,
+          dirty: await marksOf(
+            w.path,
+            await uncommitted(io, w.path).catch(() => ["?"])
+          ),
+        }))
+      ),
+      docsIn(io, dir),
+    ]);
+    return {
+      prefix,
+      refs: Object.fromEntries(
+        refs
+          .split("\n")
+          .filter(Boolean)
+          .map((l) => [l.slice(0, l.indexOf(" ")), l.slice(l.indexOf(" ") + 1)])
+      ),
+      trees,
+      docs,
+    };
+  });
+  return {
+    parts,
+    linked: Object.fromEntries(
+      await Promise.all(
+        Object.entries(linked).map(async ([name, folder]) => {
+          const all = await worktrees(io, folder).catch(() => []);
+          return [
+            name,
+            Object.fromEntries(
+              await Promise.all(
+                [...new Set([folder, ...all.map((w) => w.path)])].map(
+                  async (dir, i) => [
+                    `${all.find((w) => w.path === dir)?.branch ?? i} ${dir}`,
+                    await docsIn(io, dir),
+                  ]
+                )
+              )
+            ),
+          ] as const;
+        })
+      )
+    ),
+  };
+}
+
+const stamp = (x: unknown) => hashOf(JSON.stringify(x));
+
+const placesIn = (p: Part) => [
+  p.prefix,
+  p.refs,
+  p.trees.map(({ dirty: _, ...w }) => w),
+];
+/** The stamp of what is read from the top's refs and its worktrees' places alone, as the lanes are. */
+export const lanesStamp = ({ parts }: Scene) =>
+  stamp(parts.slice(0, 1).map(placesIn));
+/** The same of the whole workspace, and of the repos linked to it, each with the branch its worktrees have out. */
+export const placesStamp = ({ parts, linked }: Scene) =>
+  stamp([
+    parts.map(placesIn),
+    Object.entries(linked).map(([name, at]) => [name, Object.keys(at)]),
+  ]);
+
+/** The stamp of the project: of all there is. */
+export const projectStamp = (s: Scene) => stamp(s);
+
+const isDoc = (path: string) => /\.md$/i.test(path);
+
+/**
+ * The stamp of an entry's review (core's review.ts#review), or undefined for one that can't be told: what it compares, in each repo
+ * that has its part; the worktrees there with the docs each changed, which it may overlap; the tree docs of the other repos, as
+ * their checkouts hold them; the linked repos'. `bases` is the branch each repo's PR merges into.
+ */
+export function reviewStamp(
+  { parts, linked }: Scene,
+  id: string,
+  bases: Readonly<Record<string, string>> = {}
+): string | undefined {
+  const [kind, name] = [
+    id.slice(0, id.indexOf(":")),
+    id.slice(id.indexOf(":") + 1),
+  ];
+  /** A repo with a part in the review: the refs its base comes from, its worktrees, and their changed docs. */
+  const inside = (p: Part, own: string[]) => {
+    const main = p.refs["refs/remotes/origin/HEAD"]
+      ?.split(" ")[1]
+      ?.replace(/^refs\/remotes\/origin\//, "");
+    const into = bases[p.prefix.slice(0, -1)];
+    return [
+      ...own,
+      ...["main", "master", main, into].flatMap((n) =>
+        n ? [`refs/heads/${n}`, `refs/remotes/origin/${n}`] : []
+      ),
+    ]
+      .map((r) => p.refs[r]?.split(" ")[0] ?? "")
+      .concat(
+        main ?? "",
+        into ?? "",
+        JSON.stringify(
+          p.trees.map((w) => [
+            w.path,
+            w.head,
+            w.branch,
+            Object.entries(w.dirty).filter(([f]) => isDoc(f)),
+          ])
+        )
+      );
+  };
+  // The names the repo goes by are its top's worktrees' folders
+  const around = [
+    parts.map((p) => p.prefix),
+    parts[0]?.trees.map((w) => w.path),
+    linked,
+  ];
+  if (kind === "branch") {
+    const refs = [`refs/heads/${name}`, `refs/remotes/origin/${name}`];
+    return stamp([
+      around,
+      parts.map((p) => [
+        refs.some((r) => p.refs[r]) && inside(p, refs),
+        !p.refs[refs[0]!] && p.docs,
+      ]),
+    ]);
+  }
+  if (kind === "commit") {
+    // A commit by its whole hash, or a range of two: any other word may name another one tomorrow
+    return /^[0-9a-f]{40,64}(\.\.[0-9a-f]{40,64})?$/.test(name)
+      ? stamp([around, parts.map((p) => (p.prefix ? p.docs : inside(p, [])))])
+      : undefined;
+  }
+  const mine = parts.find((p) => p.trees.some((w) => w.path === name));
+  const tree = mine?.trees.find((w) => w.path === name);
+  // One with thousands of files changed is dearer to look at than to review; a submodule it moved is a folder, whose commit no mark tells
+  if (
+    !mine ||
+    !tree ||
+    Object.keys(tree.dirty).length > 1000 ||
+    Object.entries(tree.dirty).some(([f, m]) => m === "/" || f === "?")
+  ) {
+    return undefined;
+  }
+  return stamp([
+    around,
+    tree,
+    inside(mine, []),
+    parts.map((p) => p !== mine && p.docs),
+  ]);
+}

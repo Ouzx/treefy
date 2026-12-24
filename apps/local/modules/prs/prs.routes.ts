@@ -28,10 +28,7 @@ export async function prsRoutes(
     case "GET /api/prs": {
       try {
         // Its own, as the graph the PRs page draws; or `inside`, a graph for each repo in it, naming that repo
-        return await (q("inside") ? repo.prsInside : repo.prs).answer(
-          q("after"),
-          q("again") === "1"
-        );
+        return await (q("inside") ? repo.prsInside : repo.prs).answer(q);
       } catch (e) {
         return fail(500, `the PRs weren't read: ${message(e)}`);
       }
@@ -47,7 +44,7 @@ export async function prsRoutes(
         return fail(400, `no repo ${at} here`);
       }
       try {
-        return await repo.prBody(Number(n), at).answer(q("after"));
+        return await repo.prBody(Number(n), at).answer(q);
       } catch (e) {
         return fail(500, `the PR's description wasn't read: ${message(e)}`);
       }
@@ -57,7 +54,7 @@ export async function prsRoutes(
     }
     case "GET /api/lanes": {
       try {
-        return await repo.lanes.answer(q("after"));
+        return await repo.lanes.answer(q);
       } catch (e) {
         return fail(500, `the branches weren't read: ${message(e)}`);
       }

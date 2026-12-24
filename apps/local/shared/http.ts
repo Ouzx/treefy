@@ -18,8 +18,8 @@ export const imageSent = (bytes: Uint8Array, type: string) =>
     },
   });
 
-/** A short name for some text, as a tag or a folder's name. */
-export const hashOf = (text: string) =>
+/** A short name for some text, or its bytes, as a tag or a folder's name. */
+export const hashOf = (text: string | Uint8Array) =>
   createHash("sha256").update(text).digest("base64url").slice(0, 16);
 export const message = (e: unknown) =>
   e instanceof Error ? e.message : String(e);

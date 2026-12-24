@@ -117,9 +117,11 @@ export { gone, unheld } from "./review/gone";
 export { LIVE } from "./review/diff-options";
 export {
   branchOf,
+  docPaths,
   integration,
   linkedDir,
   submodules,
+  uncommitted,
   worktrees,
 } from "./review/repo";
 export {

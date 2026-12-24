@@ -26,7 +26,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     git run with core.fsmonitor off, so a repo's own config runs no program on git status (apps/local/shared/io.ts#io)
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     every POST and PUT JSON only, one check, else 415: another site's page can't send that without asking first (apps/local/server.ts#serve)
-│   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same (apps/local/modules/repos/keep.ts#keep)
+│   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same; again=1 a build that starts then, as after a change; have=<tag> a copy the page holds, not sent again (apps/local/modules/repos/keep.ts#keep)
+│   │     while a page listens and all it needs is watched, nothing is built whose stamp stayed: what it was read from, the refs, the worktrees and what each changed, the tree docs, read once for all that ask (apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/scene.ts#reviewStamp)
+│   │     so a file an agent saves has its own worktree's review and the project built again, no other; ten minutes at most, as git's config is in no stamp
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
 │   │     the copies kept on disk too, under the code's version, so a server started later answers at once ← see [[docs/notes]]

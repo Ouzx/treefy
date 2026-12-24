@@ -345,6 +345,9 @@ export async function serve({
     ]) {
       const answer = await routes(ask, repo, served);
       if (answer) {
+        if (req.method !== "GET") {
+          repo.wrote();
+        }
         return answer;
       }
     }

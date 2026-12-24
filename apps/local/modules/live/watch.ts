@@ -27,7 +27,12 @@ export function watchRepo(
   changed: () => void,
   wait = 300,
   most = 1000
-): { ready: Promise<void>; stop: () => void } {
+): {
+  ready: Promise<void>;
+  /** How many changes its folders told so far, but for the store's: the same number twice, and nothing changed between; undefined while a folder may be missing. */
+  seen: () => number | undefined;
+  stop: () => void;
+} {
   const watchers = new Map<string, FSWatcher>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let first = 0;
@@ -39,10 +44,14 @@ export function watchRepo(
   let written = new Map<string, Set<string>>();
   // Whether the folders to watch may be others than the ones watched
   let moved = false;
+  // Whether each one it needs is watched: not while it sets them, nor when one was missed
+  let whole = false;
+  let count = 0;
   const arm = async () => {
-    moved = false;
+    whole = false;
+    let all = true;
     // What git couldn't say, or a folder that couldn't be watched (the system's limit), is asked again the next time
-    const missed = () => ((moved = true), "");
+    const missed = () => ((all = false), "");
     try {
       const git = (
         await io.git([
@@ -84,7 +93,7 @@ export function watchRepo(
       // Each folder to watch, with what a name in it is: a change, none, or a worktree's file, its path there
       const want = new Map<
         string,
-        (file: string) => boolean | [string, string]
+        (file: string) => boolean | "store" | [string, string]
       >();
       for (const t of trees) {
         const ls = (...args: string[]) =>
@@ -106,7 +115,12 @@ export function watchRepo(
         }
       }
       const walk = (dir: string, rel: string) => {
-        want.set(dir, (f) => !QUIET.test(rel + f));
+        want.set(
+          dir,
+          (f) =>
+            !QUIET.test(rel + f) &&
+            (/^treefy(\/|$)/.test(rel + f) ? "store" : true)
+        );
         try {
           for (const e of readdirSync(dir, { withFileTypes: true })) {
             if (e.isDirectory() && !QUIET.test(`${rel}${e.name}/`)) {
@@ -129,11 +143,16 @@ export function watchRepo(
               // Its folder removed or moved, or a file of its name in it: the watch dropped, to be set again
               if (kind === "rename" && name === basename(dir)) {
                 (w.close(), watchers.delete(dir));
+                count++;
                 return settle(true, true);
               }
               const what = name ? keep(name) : true;
               if (what) {
-                settle(what, !name || folders(kind, dir, name));
+                count += what === "store" ? 0 : 1;
+                settle(
+                  what === "store" ? true : what,
+                  !name || folders(kind, dir, name)
+                );
               }
             });
             watchers.set(dir, w);
@@ -147,9 +166,8 @@ export function watchRepo(
           (w.close(), watchers.delete(dir));
         }
       }
-    } catch {
-      missed();
-    }
+      whole = all;
+    } catch {}
   };
   /** Whether what was written in a folder may change the folders to watch: a folder made, what git ignores, a submodule, a worktree moved. */
   const folders = (kind: string, dir: string, name: string) =>
@@ -177,12 +195,12 @@ export function watchRepo(
   let arming = arm();
   const pass = async () => {
     queued = false;
-    const [all, files] = [sure, written];
-    [sure, written] = [false, new Map()];
+    const [all, files, anew] = [sure, written, moved];
+    [sure, written, moved] = [false, new Map(), false];
     if (!all && (await ignored(files))) {
       return;
     }
-    if (moved) {
+    if (anew || !whole) {
       await arm();
     }
     if (!stopped) {
@@ -214,6 +232,7 @@ export function watchRepo(
   };
   return {
     ready: arming,
+    seen: () => (whole && !moved ? count : undefined),
     stop: () => {
       stopped = true;
       clearTimeout(timer);

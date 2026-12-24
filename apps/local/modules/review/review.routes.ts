@@ -14,16 +14,14 @@ export async function reviewRoutes(
 ): Promise<Response | undefined> {
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/project": {
-      return repo.project.answer(q("after"));
+      return repo.project.answer(q);
     }
     case "GET /api/review": {
       if (!q("entry")) {
         return fail(400, "entry is required");
       }
       try {
-        return await repo
-          .reviewOf(q("entry"))
-          .answer(q("after"), q("again") === "1");
+        return await repo.reviewOf(q("entry")).answer(q);
       } catch (e) {
         return fail(404, message(e));
       }

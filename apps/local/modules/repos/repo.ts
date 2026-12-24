@@ -16,6 +16,14 @@ import { basesOf, graphIn, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
+import {
+  lanesStamp,
+  placesStamp,
+  projectStamp,
+  reviewStamp,
+  sceneOf,
+} from "./scene";
+import type { Scene } from "./scene";
 
 /** Each repo's branches here as its PRs were last read with, and when. */
 const readWith = new Map<string, { heads: string; at: number }>();
@@ -71,10 +79,35 @@ export const repoAt = (
   // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
   const disk = (key: string) => async () =>
     join(await cacheOf(await store()), hashOf(top), `${key}.json`);
+  // What the answers below stand on (scene.ts), read once for all that ask until the watcher hears of a change; a repo linked, which no
+  // one watches, read again every few seconds. None while no page listens, or a folder isn't watched, or git can't say: then each is built
+  let scene:
+    | { at: number; when: number; read: Promise<Scene | undefined> }
+    | undefined;
+  const now = async () => {
+    const at = watched?.seen();
+    if (at === undefined) {
+      return undefined;
+    }
+    const linked = linkedRepos(await store());
+    const most = Object.keys(linked).length ? 2000 : 60_000;
+    if (scene?.at !== at || Date.now() - scene.when > most) {
+      scene = {
+        at,
+        when: Date.now(),
+        read: sceneOf(io, top, linked).catch(() => undefined),
+      };
+    }
+    return scene.read;
+  };
   const project = keep(
     async () => ({ ...(await projectOf(io, top)), name }),
     0,
-    disk("project")
+    disk("project"),
+    async () => {
+      const s = await now();
+      return s && projectStamp(s);
+    }
   );
   // The PRs, read again behind the graph kept once it is a minute old
   const prs = keep<PrGraph>(
@@ -191,7 +224,15 @@ export const repoAt = (
       ? Promise.resolve({ ...last, moved: false })
       : (syncing ??= syncAll().finally(() => (syncing = undefined)));
   // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
-  const lanes = keep(() => lanesOf(io, top), 0, disk("lanes"));
+  const lanes = keep(
+    () => lanesOf(io, top),
+    0,
+    disk("lanes"),
+    async () => {
+      const s = await now();
+      return s && lanesStamp(s);
+    }
+  );
   // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
   // one kept. Each reads the links into the repos linked to the project there (links.ts), and its copy on disk is kept by them
   // too. The newest 100 asked for are held, the one asked for longest ago dropped first: asked again, it starts from its copy on disk
@@ -223,7 +264,11 @@ export const repoAt = (
           async () =>
             disk(
               `review-${hashOf(`${id}\0${JSON.stringify(linkedRepos(await store()))}\0${JSON.stringify(await bases())}`)}`
-            )()
+            )(),
+          async () => {
+            const s = await now();
+            return s && reviewStamp(s, id, await bases());
+          }
         ))
       );
     }
@@ -255,7 +300,13 @@ export const repoAt = (
   // to the review file, its own or another app's, is told apart, as the review alone is read again for it. A repo whose home is
   // another, a submodule served on its own, has the home's store outside its git folder, so the store is watched for it too.
   // Gives what is kept once all watch
-  let watched: { ready: Promise<unknown>; stop: () => void } | undefined;
+  let watched:
+    | {
+        ready: Promise<unknown>;
+        seen: () => number | undefined;
+        stop: () => void;
+      }
+    | undefined;
   const watching = (on: boolean) => {
     if (on && !watched) {
       const repo = watchRepo(io, top, () => tell(name));
@@ -266,6 +317,7 @@ export const repoAt = (
       );
       watched = {
         ready: Promise.all([repo.ready, marks.ready, kept.ready]),
+        seen: repo.seen,
         stop: () => (repo.stop(), marks.stop(), kept.stop()),
       };
     } else if (!on) {
@@ -289,6 +341,13 @@ export const repoAt = (
     forget: () => reviews.clear(),
     ahead,
     watching,
+    /** Something here was written by an ask: what is asked next is read anew, before the watcher hears of it. */
+    wrote: () => void (scene = undefined),
+    /** The stamp of where the workspace's branches and worktrees stand, for an answer read from those. */
+    places: async () => {
+      const s = await now();
+      return s && placesStamp(s);
+    },
   };
 };
 
