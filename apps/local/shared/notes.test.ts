@@ -144,6 +144,42 @@ describe("home", () => {
     }
   });
 
+  test("a submodule checked out in a worktree of its superproject: the superproject, whose store stays when the worktree goes", async () => {
+    const lib = repo({ "l.ts": "l\n" });
+    const ws = repo({ "a.ts": "a\n" });
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    const other = `${scratch()}/wt-x`;
+    git(ws, "worktree", "add", "-q", "-b", "wt/x", other);
+    git(other, "submodule", "update", "-q", "--init");
+    // Its git folder is in that worktree's own: .git/worktrees/wt-x/modules/lib
+    expect(git(`${other}/lib`, "rev-parse", "--git-common-dir").trim()).toBe(
+      `${ws}/.git/worktrees/wt-x/modules/lib`
+    );
+    for (const dir of [other, `${other}/lib`]) {
+      expect(await home(io, dir)).toEqual({
+        root: ws,
+        store: `${ws}/.git/treefy`,
+      });
+    }
+  });
+
+  test("a repo whose git folder isn't its .git: a bare clone's worktree and one kept elsewhere, each its own root", async () => {
+    const from = repo({ "a.ts": "a\n" });
+    const at = scratch();
+    git(at, "clone", "-q", "--bare", from, "kettle.git");
+    git(`${at}/kettle.git`, "worktree", "add", "-q", "-b", "wt/x", `${at}/x`);
+    expect(await home(io, `${at}/x`)).toEqual({
+      root: `${at}/x`,
+      store: `${at}/kettle.git/treefy`,
+    });
+    git(at, "init", "-q", `--separate-git-dir=${at}/apart.git`, "apart");
+    expect(await home(io, `${at}/apart`)).toEqual({
+      root: `${at}/apart`,
+      store: `${at}/apart.git/treefy`,
+    });
+  });
+
   test("outside a repo, it says so", async () => {
     await expect(home(io, scratch())).rejects.toThrow(/not a git repository/);
   });

@@ -73,10 +73,10 @@ export async function applyHunk(
   }
 }
 
-/** Whether a folder is in the workspace a repo is served from, so a write never leaves it: its outermost repo is the repo's, as the notes' store is found. */
+/** Whether a folder is in the workspace a repo is served from, so a write never leaves it: its outermost repo is the repo's, as they have one store. */
 export async function inside(top: string, dir: string) {
   try {
-    return (await home(io, dir)).root === (await home(io, top)).root;
+    return (await home(io, dir)).store === (await home(io, top)).store;
   } catch {
     return false;
   }
