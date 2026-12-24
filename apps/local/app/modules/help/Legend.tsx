@@ -1,3 +1,4 @@
+import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
@@ -5,6 +6,7 @@ import { Badge, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
 import { KIND_ORDER, KINDS } from "../../shared/derive";
 import { DOTS } from "../../shared/FlowTree";
+import { holds, wordsOf } from "../../shared/found";
 import {
   Alert,
   Check,
@@ -174,7 +176,7 @@ function ReviewPart() {
       {row(<span class="dkl done" />, "Reviewed: its header turns green")}
       {row(
         <Keys k="jump" />,
-        "Over the cards: the next change or the one before, a notch each, into the next file as one runs out"
+        "Over the cards: the next change or the one before, a notch each, into the next file as one runs out; Alt and W or S do the same"
       )}
       <h4>Read first</h4>
       {row(
@@ -423,6 +425,40 @@ const PARTS: Record<Place, () => ComponentChildren> = {
   docs: DocsPart,
   overview: OverviewPart,
 };
+
+/** A part's rows as a search leaves them, under their headings: what's drawn is read before it is, its words with it. */
+function rowsOf(place: Place, typed: readonly string[]) {
+  const out: { title: string; rows: ComponentChildren[] }[] = [];
+  const read = (c: ComponentChildren) => {
+    for (const x of toChildArray(c)) {
+      if (typeof x !== "object") {
+        continue;
+      }
+      const { class: cls, children } = x.props as {
+        class?: string;
+        children?: ComponentChildren;
+      };
+      if (x.type === "h4") {
+        out.push({ title: wordsOf(children), rows: [] });
+      } else if (cls === "dk") {
+        const at = out.at(-1)!;
+        if (holds(`${at.title} ${wordsOf(children)}`, typed)) {
+          at.rows.push(x);
+        }
+      } else {
+        read(children);
+      }
+    }
+  };
+  read(PARTS[place]());
+  return out.filter((g) => g.rows.length);
+}
+
+/** What Help's search finds in the legend: each place's rows, under the place and what they're of. */
+export const legendFound = (typed: readonly string[]) =>
+  PLACES.flatMap(({ value, label }) =>
+    rowsOf(value, typed).map((g) => ({ ...g, title: `${label}: ${g.title}` }))
+  );
 
 /** One place's part of the legend. */
 const Part = ({ place }: { place: Place }) => {

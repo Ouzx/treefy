@@ -9,6 +9,7 @@ import {
 } from "preact/hooks";
 
 import { Seg, Tabs } from "../../shared/bits";
+import { found, holds, typedIn } from "../../shared/found";
 import { Folder, Gear, Volume } from "../../shared/icons";
 import { light, literal } from "../../shared/lit";
 import { Modal } from "../../shared/Modal";
@@ -36,7 +37,6 @@ import {
 } from "../../store";
 import type { Settings } from "../../store";
 import { drop, load, recorded, turn } from "../record/recorder";
-import { found, holds, typedIn } from "./found";
 import { askLink, linked, loadLinked, needLink, unlinked } from "./LinkedRepos";
 
 /** The words typed in the settings' search; none while it's empty. */
@@ -435,16 +435,14 @@ export function SettingsDialog() {
         q && !outside ? search("") : (settingsOpen.value = false)
       }
       tools={
-        <>
-          <SearchField label="Search settings" value={q} onInput={search} />
-          {version.value && (
-            <span class="faint mono sver" title="The version of treefy">
-              treefy {version.value}
-            </span>
-          )}
-        </>
+        version.value && (
+          <span class="faint mono sver" title="The version of treefy">
+            treefy {version.value}
+          </span>
+        )
       }
     >
+      <SearchField label="Search the settings" value={q} onInput={search} />
       <Tabs
         label="Settings"
         value={typed.length ? undefined : tab}
@@ -802,6 +800,30 @@ function SystemTab() {
           {on("sound", "Chime when you check")}
         </span>
       </Row>
+      {s.sound && (
+        <Row
+          label="Chime when you uncheck"
+          hint="Two knocks falling as a check comes off; a longer fall as the whole change does."
+        >
+          <span class="vol">
+            {s.unsound && (
+              <button
+                type="button"
+                class="iconbtn"
+                title="Play them: one unchecked, then all"
+                aria-label="Play the uncheck chimes"
+                onClick={() => (
+                  chime("undo", s.volume),
+                  setTimeout(() => chime("undoAll", s.volume), 600)
+                )}
+              >
+                <Volume />
+              </button>
+            )}
+            {on("unsound", "Chime when you uncheck")}
+          </span>
+        </Row>
+      )}
       <Recording />
       <h4>Start over</h4>
       <Row label="Settings" hint="Every setting here as it came.">

@@ -12,6 +12,7 @@ import {
   saveTour,
   tour,
 } from "@treefy/local/shared/notes";
+import { arrange } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
@@ -225,6 +226,11 @@ describe("treefy notes and treefy tour", () => {
     );
     run(["prereview", "--write", file], wt);
     run(LINE, wt);
+    // Its PR open, its place among the others is an agent's to say (ADR-146)
+    expect(ready()[1]).toContain(
+      "- Nobody gave it a place in the merge order: treefy order lists every open PR's work; arrange it with treefy order <branch> <branch> …, all of them, the first to merge first\n"
+    );
+    arrange(store, ["wt/send"]);
     run(["notes", "--resolve", "n-open"], wt);
     expect(ready()).toEqual([
       1,
@@ -390,6 +396,7 @@ describe("treefy notes and treefy tour", () => {
       });
     };
     run(LINE, wt);
+    arrange(store, ["wt/send"]);
     // A PR in each of two repos: which merges first is the agent's to say
     expect(ready()[1]).toContain(
       "- It changes app and lib, and nothing says which of its PRs merges first: treefy task --repos app,lib, the first to merge first"

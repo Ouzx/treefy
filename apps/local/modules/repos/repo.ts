@@ -1,6 +1,6 @@
 import { basename, join, relative } from "node:path";
 
-import { each, idIn, review, submodules, targetOf } from "@treefy/core";
+import { each, review, submodules, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { SYNC_EVERY } from "../../app/types";
@@ -12,7 +12,7 @@ import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanes as lanesOf } from "../prs/lanes";
-import { basesOf, prGraph } from "../prs/prs";
+import { basesOf, graphIn, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
@@ -98,7 +98,7 @@ export const repoAt = (
     inside.set(at, graph);
     return graph;
   };
-  // The PRs of all of those, a graph each, its ids with the repo's path so #7 of two repos are two. The copies a sync keeps, however
+  // The PRs of all of those, a graph each (graphIn). The copies a sync keeps, however
   // old, so a page that asks every few seconds asks GitHub for none: but one whose branches moved here since is read again, once a
   // minute at most, and one being read, as after an action on it, is waited for
   const prsInside = keep(async () =>
@@ -109,22 +109,7 @@ export const repoAt = (
         const g = await (
           (await moved(there)) ? kept.again() : kept.settled()
         ).catch(() => undefined);
-        const own = (id: string) => idIn(repo, id);
-        return g
-          ? [
-              {
-                ...g,
-                repo,
-                prs: g.prs.map((p) => ({
-                  ...p,
-                  id: own(p.id),
-                  repo,
-                  mentions: p.mentions.map(own),
-                  ...(p.parent && { parent: own(p.parent) }),
-                })),
-              } satisfies PrGraph,
-            ]
-          : [];
+        return g ? [graphIn(repo, g)] : [];
       })
     ).flat()
   );

@@ -258,6 +258,28 @@ describe("wordsIn: what a query finds an item by", () => {
     expect(wordsIn("order nowhere", pr)).toBeUndefined();
   });
 
+  test("a repo's letters and a number, as front#173, are that PR's, the whole number before one it starts; another repo's or number isn't", () => {
+    const of = (ref: string, label = "A cup") => ({
+      label,
+      hint: "app",
+      also: [["PR", ref]] as const,
+    });
+    const at = (q: string, ref: string) => wordsIn(q, of(ref))?.score;
+    expect(at("front#173", "book-front #173")).toBeGreaterThan(
+      at("front#17", "book-front #173")!
+    );
+    expect(at("bf#173", "book-front #173")).toBeDefined();
+    expect(at("front#", "book-front #9")).toBeDefined();
+    expect(at("front#173", "book-front #17")).toBeUndefined();
+    expect(at("front#173", "book-back #173")).toBeUndefined();
+    // Before a row whose words only hold it, and beside other words
+    expect(at("front#173", "book-front #173")).toBeGreaterThan(
+      wordsIn("front#173", { label: "See front#173" })!.score
+    );
+    expect(wordsIn("front#173 cup", of("book-front #173"))).toBeDefined();
+    expect(wordsIn("front#173 tea", of("book-front #173"))).toBeUndefined();
+  });
+
   test("found by what its row doesn't show, it says by what; by what its row shows already, the row stays as it is", () => {
     expect(wordsIn("sam", pr)?.hint).toBe("author sam-lee");
     expect(wordsIn("order merg sam", pr)?.hint).toBe(

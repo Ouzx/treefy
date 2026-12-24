@@ -1,11 +1,11 @@
 # Tasks
 
 ```tree
-Legend: ① worked out each time from what GitHub and the agents say, so a merge, a new base or a new line moves it at once
-Tasks: one piece of work, whatever repos it's in, and the order to merge them → apps/local/app/shared/merge.ts#worksOf
+Legend: ① read each time from what GitHub and the agents say, so a merge, a new base, a new line or a new arrangement moves it at once
+Tasks: one piece of work, whatever repos it's in, and the order to merge them, as the agents arrange it → packages/core/src/works.ts#worksOf
 │     what the agents say read by the app from GET /api/tasks, files alone, with the PRs, and again as the server tells a change (apps/local/modules/tasks/tasks.routes.ts#tasksRoutes, apps/local/app/shared/tasks.ts#readTasks)
 │     drawn as Overview's Merge order, the right column's first card (ADR-142, apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder) ← see [[docs/web]]
-│     and the rest of its file, the project's own order kept worked out among it (apps/local/app/shared/merge.ts)
+│     by the core's rules, the same for the page and for treefy order (apps/local/app/shared/merge.ts, packages/core/src/works.ts)
 ├── 1. What one task is → a branch name, in every repo of the workspace that has it → packages/core/src/task.ts#taskOf
 │   ├── Two names, one piece of work → linked by hand: treefy task <branch> --with <branch> → apps/local/shared/tasks.ts#joinTask, apps/local/shared/tasks.ts#joined, apps/local/shared/tasks.ts#branchesOf, apps/local/shared/tasks.ts, apps/cli/verbs/task.ts#taskText
 │   │     the task keeps the second one's name; what had joined the first goes with it
@@ -16,14 +16,19 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them �
 │   ├── What it does → one sentence, 140 characters at most → packages/core/src/task.ts#saysOf
 │   ├── --after → the branches that merge before it, past its PRs' own bases; none clears them; the task waits for what any of its branches says → packages/core/src/task.ts#waitsOf
 │   ├── --repos → with a PR in several repos, the one that merges first, first
-│   └── Not said, or waiting for work that waits for it → treefy ready lists it → apps/cli/verbs/ready.ts#placeLeft
+│   └── Not said, not placed, or waiting for work that waits for it → treefy ready lists it → apps/cli/verbs/ready.ts#placeLeft
 ├── 3. ① The order to merge in, of the work with a PR open → packages/core/src/task.ts#mergeOrder
-│   ├── After what it's stacked on, as the atlas has it, and what its agents said it waits for; one that isn't here holds nothing, nor does a release from the branch work lands on → apps/local/app/shared/merge.ts#landsOn
-│   ├── Of those free to go, the fewest lines first, drafts last
+│   ├── Arranged by the agents → treefy order <branch> <branch> …, the first to merge first; or the MCP tool order → apps/cli/verbs/order.ts#orderText, apps/local/shared/tasks.ts#arrange
+│   │     with none, it prints the order: each one's PRs, lines, commits, what it merges after and whose lines it changes too, which an agent weighs
+│   │     one list for the workspace, in the store's order.json: the last one said stands; one left out that had a place keeps it after them (apps/local/shared/tasks.ts#arranged, packages/core/src/task.ts#TasksSaid)
+│   │     refused, nothing changed → work before what it's stacked on or waits for, a branch with no PR open
+│   │     asked for → by the card's Arrange, a note to your agent, and by treefy ready once a branch has its PR (apps/cli/verbs/ready.ts#placeLeft)
+│   ├── After what it's stacked on, as the atlas has it, and what its agents said it waits for; one that isn't here holds nothing, nor does a release from the branch work lands on; that holds whatever was arranged → packages/core/src/works.ts#landsOn
+│   ├── Of those free to go, as arranged; the ones not placed yet last, the fewest lines first, drafts after them
 │   ├── Two that wait for each other → as if they didn't
 │   └── Its own PRs → in the order its agent gave its repos, the workspace's own last, as it points at the others' commits
 └── 4. An action on its PRs → the PR's own route with repo=<the repo's path in the workspace> → apps/local/modules/prs/prs.routes.ts#prsRoutes
       one of the submodules here, else 400; gh runs there, on that repo's own PRs
 ```
 
-No agent keeps the order: each says one thing about its own branch, and treefy works the rest out. An order written down by one of ten agents would be wrong as soon as another opened a PR.
+What each branch does and waits for is its own agent's to say; the order is one list the agents arrange together, each with the whole of it in front of it. An order written down goes stale as soon as another PR opens, so nothing rests on it alone: what a PR is stacked on always holds, one that merged leaves, and a new one waits at the end until its agent, asked by `treefy ready`, gives it a place.

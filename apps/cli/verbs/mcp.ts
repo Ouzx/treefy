@@ -16,6 +16,7 @@ import type { ToolInput } from "./mcp.tools";
 import { messageOf } from "./message";
 import { nextOf, nextText } from "./next";
 import { notesText } from "./notes";
+import { orderText } from "./order";
 import { reviewText } from "./review";
 import { taskText } from "./task";
 import { tourOf } from "./tour";
@@ -114,6 +115,9 @@ export async function tool(
       after: a.after,
       repos: a.repos,
     });
+  }
+  if (name === "order") {
+    return orderText(dir, a.branches);
   }
   if (name === "doubt") {
     return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);

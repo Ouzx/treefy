@@ -54,13 +54,21 @@ const SOUNDS = {
     gap: 0.085,
     dur: 1.8,
   },
+  // Unchecked: a check's bell turned round, falling and soft, as a thing put back; everything unchecked goes on down
+  undo: { partials: WOOD, notes: [880, 587.33], gap: 0.09, dur: 0.7 },
+  undoAll: {
+    partials: WOOD,
+    notes: [1174.66, 880, 698.46, 587.33, 440],
+    gap: 0.075,
+    dur: 1,
+  },
   // Your turn: a doorbell's two notes, falling
   turn: { partials: GLASS, notes: [1318.51, 1046.5], gap: 0.16, dur: 1.4 },
 };
 
 /**
  * A chime, made on the spot: a code change checked rings a glass bell, a node or a flow knocks on wood, a flow reviewed is a rising
- * chord, the whole change a longer one. Browsers start audio only after a press, which a check always is; anything that fails stays quiet.
+ * chord, the whole change a longer one; unchecked, wood knocks downward, all of it further down. Browsers start audio only after a press, which a check always is; anything that fails stays quiet.
  */
 export function chime(kind: keyof typeof SOUNDS, volume = 0.6) {
   try {
@@ -86,7 +94,7 @@ export function chime(kind: keyof typeof SOUNDS, volume = 0.6) {
       }
     };
     notes.forEach((f, i) =>
-      strike(f, i * gap, kind === "tree" ? (i ? 0.8 : 0.95) : i ? 0.55 : 0.7)
+      strike(f, i * gap, partials === WOOD ? (i ? 0.8 : 0.95) : i ? 0.55 : 0.7)
     );
   } catch {}
 }

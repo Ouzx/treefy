@@ -1,33 +1,18 @@
-import type { TaskLine, TasksSaid } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Pr } from "../types";
-
-// The store, which tasks.ts reads the project open from, sets the page's theme on the document: a stand-in for the browser's
-(globalThis as { document?: unknown }).document = {
-  documentElement: {
-    setAttribute() {},
-    removeAttribute() {},
-    style: { setProperty() {} },
-    classList: { toggle() {} },
-  },
-};
-(globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { plain, worksOf } = await import("./merge");
+import { plain, worksOf } from "../src/index";
+import type { MergePr, TaskLine, TasksSaid } from "../src/index";
 
 let n = 0;
-const pr = (head: string, more: Partial<Pr> = {}): Pr => ({
+const pr = (head: string, more: Partial<MergePr> = {}): MergePr => ({
   id: `pr:${++n}`,
   number: n,
   title: head,
   state: "open",
   base: "main",
   head,
-  created: "2026-12-20T10:00:00Z",
   additions: 10,
   deletions: 0,
-  files: [],
-  mentions: [],
   ...more,
 });
 const line = (branch: string, more: Partial<TaskLine> = {}): TaskLine => ({
@@ -40,9 +25,11 @@ const line = (branch: string, more: Partial<TaskLine> = {}): TaskLine => ({
 });
 const said = (
   lines: TaskLine[] = [],
-  links: Record<string, string> = {}
-): TasksSaid => ({ lines, links });
-const ids = (prs: Pr[], tasks = said()) => worksOf(prs, tasks).map((w) => w.id);
+  links: Record<string, string> = {},
+  order?: string[]
+): TasksSaid => ({ lines, links, ...(order && { order }) });
+const ids = (prs: MergePr[], tasks = said()) =>
+  worksOf(prs, tasks).map((w) => w.id);
 
 describe("worksOf: the work with a PR open, in the order to merge it", () => {
   test("the PRs of one branch name are one piece, in the order its agent said, the workspace's own last", () => {
@@ -70,6 +57,69 @@ describe("worksOf: the work with a PR open, in the order to merge it", () => {
     expect(
       ids(prs, said([line("wt/small", { after: ["wt/on-big"] })]))
     ).toEqual(["wt/big", "wt/on-big", "wt/small", "wt/draft"]);
+  });
+
+  test("as the agents arranged them, whatever their size; the ones not placed yet last, a merged one's place gone", () => {
+    const prs = [
+      pr("wt/big", { additions: 900 }),
+      pr("wt/small", { additions: 2 }),
+      pr("wt/new", { additions: 1 }),
+      pr("wt/draft", { state: "draft" }),
+      pr("wt/done", { state: "merged" }),
+    ];
+    const order = ["wt/done", "wt/draft", "wt/big", "wt/small"];
+    expect(
+      worksOf(prs, said([], {}, order)).map((w) => [w.id, w.placed])
+    ).toEqual([
+      ["wt/draft", true],
+      ["wt/big", true],
+      ["wt/small", true],
+      ["wt/new", false],
+    ]);
+  });
+
+  test("an arranged order never puts one before what it's stacked on, nor before what it was said to wait for since", () => {
+    const prs = [
+      pr("wt/a", { id: "pr:a" }),
+      pr("wt/on-a", { base: "wt/a", parent: "pr:a" }),
+      pr("wt/b"),
+    ];
+    expect(ids(prs, said([], {}, ["wt/on-a", "wt/b", "wt/a"]))).toEqual([
+      "wt/b",
+      "wt/a",
+      "wt/on-a",
+    ]);
+    expect(
+      ids(
+        prs,
+        said([line("wt/b", { after: ["wt/on-a"] })], {}, [
+          "wt/b",
+          "wt/a",
+          "wt/on-a",
+        ])
+      )
+    ).toEqual(["wt/a", "wt/on-a", "wt/b"]);
+  });
+
+  test("a branch that joined another's task has that one's place; its lines and commits are its PRs' together, none where one can't be counted", () => {
+    const prs = [
+      pr("wt/pour", { additions: 5, deletions: 2, commits: 3 }),
+      pr("wt/pour-docs", { additions: 1, commits: 1 }),
+      pr("wt/kettle", { commits: undefined }),
+    ];
+    const [first, second] = worksOf(
+      prs,
+      said([], { "wt/pour-docs": "wt/pour" }, ["wt/kettle", "wt/pour-docs"])
+    );
+    expect(first).toMatchObject({ id: "wt/kettle", placed: true });
+    expect(first).not.toHaveProperty("commits");
+    expect(second).toMatchObject({
+      id: "wt/pour",
+      placed: true,
+      added: 6,
+      removed: 2,
+      commits: 4,
+    });
   });
 
   test("a base of the same name in another repo stacks nothing; one merged, or never opened, holds nothing", () => {

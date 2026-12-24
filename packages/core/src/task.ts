@@ -16,10 +16,12 @@ export interface TaskLine {
   written: string;
 }
 
-/** What the agents say of their work, and the branches linked into one task, each to that task's name. */
+/** What the agents say of their work, the branches linked into one task, each to that task's name, and the order they arranged. */
 export interface TasksSaid {
   lines: readonly TaskLine[];
   links: Readonly<Record<string, string>>;
+  /** The tasks by name, the first to merge first, as an agent last arranged them (`treefy order`); none, before one has. */
+  order?: readonly string[];
 }
 
 /** The task a branch is of: the one it was linked to, else its own name's. */
@@ -72,6 +74,8 @@ export interface Placed {
   id: string;
   /** The ones here that merge before it. */
   after: readonly string[];
+  /** Its place as an agent arranged it; none, not placed yet. */
+  place?: number;
   /** None of its PRs can merge yet: each is a draft. */
   draft?: boolean;
   /** The lines it changes. */
@@ -79,12 +83,13 @@ export interface Placed {
 }
 
 /**
- * The order to merge in: each after the ones it waits for, and of those free to go, a draft last, the smallest first. Ones that wait
- * for each other come as if they didn't.
+ * The order to merge in: each after the ones it waits for, and of those free to go, as the agents arranged them; then the ones not
+ * placed yet, a draft last, the smallest first. Ones that wait for each other come as if they didn't.
  */
 export function mergeOrder<T extends Placed>(works: readonly T[]): T[] {
   const left = [...works].sort(
     (a, b) =>
+      (a.place ?? works.length) - (b.place ?? works.length) ||
       Number(!!a.draft) - Number(!!b.draft) ||
       a.size - b.size ||
       (a.id < b.id ? -1 : 1)

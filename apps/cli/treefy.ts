@@ -44,6 +44,7 @@ import { mcp } from "./verbs/mcp";
 import { messageOf } from "./verbs/message";
 import { nextOf, nextText } from "./verbs/next";
 import { mineText, notesText } from "./verbs/notes";
+import { orderText } from "./verbs/order";
 import { readyOf } from "./verbs/ready";
 import { reviewText } from "./verbs/review";
 import { taskText } from "./verbs/task";
@@ -406,6 +407,11 @@ try {
         alone: values.alone,
       })
     );
+  } else if (command === "order") {
+    if (args.some((a) => a.startsWith("-"))) {
+      usage();
+    }
+    process.stdout.write(await orderText(".", args));
   } else if (command === "doubt") {
     // Only a leading --drop is an option: the words after the place are why, quoted or not, whatever they look like
     const drop =
@@ -510,6 +516,7 @@ function usage(): never {
       "       treefy notes --resolve <id> [--reply <text>]",
       "       treefy tour [<branch> | <worktree> | <commit>] [--write <tour.md> | --write -]   (-: on stdin)",
       '       treefy task [<branch>] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]   (its place in the merge order the person sees: what it does, the branches that merge before it past its PRs\' own bases, "none" for none, and the repo whose PR merges first)',
+      "       treefy order [<branch>...]   (the merge order of every PR open, with each one's size, commits and what it conflicts with; given branches, the first to merge first, arranges it so)",
       "       treefy task [<branch>] [--with <branch> | --alone]   (the branches that are one task: the same name in every repo is one already; --with makes this branch part of that one's task, --alone a task of its own again)",
       "       treefy message [<branch> | <worktree> | <commit>] [--write <message.md> | --write -]   (the review message, Markdown: shown in treefy app's PR view in place of the PR's description)",
       "       treefy prereview [<branch> | <worktree> | <commit>] [--write <prereview.md> | --write -]   (a fresh agent's ✓ ? ✗ on each place; -: on stdin)",
@@ -521,7 +528,7 @@ function usage(): never {
       "       treefy section set <path>#[<label>]   (the node's section, or with no label the root's words, on stdin; nothing on stdin removes them)",
       "       treefy clean [--yes]   (what's stale in the store: tours, pre-reviews, doubts, emptied sessions, images no note holds and copies of changes that are gone; --yes deletes them, never marks or notes)",
       "       treefy remove [--yes]   (deletes the store, after a y/N on a terminal or with --yes; never a tree doc)",
-      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, task, link, doc, section and next, each on the repo it names)",
+      "       treefy mcp   (an MCP server over stdio: notes, resolve, tour, review, docs, doubt, prereview, message, task, order, link, doc, section and next, each on the repo it names)",
     ].join("\n")
   );
   process.exit(2);

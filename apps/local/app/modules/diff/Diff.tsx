@@ -288,7 +288,7 @@ function Cards({
     toast(`The ${down ? "last" : "first"} change`, "edge");
   };
   // Alt and the wheel, the next change or the one before, into the next card or the one before as a file runs out (round 15)
-  useAltWheel(pane, (down) => {
+  const jump = (down: boolean) => {
     if (!pane.current) {
       return;
     }
@@ -307,7 +307,8 @@ function Cards({
     } else {
       pick(to);
     }
-  });
+  };
+  useAltWheel(pane, jump);
   // F, anywhere, adds the card picked to the review session, with none its PR's message while it's in view; the arrows scroll the cards
   useEffect(() => {
     here.note = () => {
@@ -326,7 +327,7 @@ function Cards({
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
   // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks
-  // them; Alt and W or S opens more of the file, V old beside new, Shift and Q what moved since your review
+  // them; Alt and W or S goes a change on or back, with Shift opens more of the file, V old beside new, Shift and Q what moved since your review
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || covered()) {
@@ -342,6 +343,8 @@ function Cards({
         "sinceWhole",
         "moreUp",
         "moreDown",
+        "jumpUp",
+        "jumpDown",
         "split",
         "space",
         "filter",
@@ -447,6 +450,8 @@ function Cards({
         flipSince(el());
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(el(), pane.current, k === "moreUp");
+      } else if (k === "jumpUp" || k === "jumpDown") {
+        jump(k === "jumpDown");
       } else if (k === "split") {
         // As the card's button: only a card with old and new lines both turns
         const parts = selItem ? cardOf(selItem).filter((x) => x.i >= 0) : [];

@@ -89,6 +89,7 @@ import {
   what,
 } from "../review/Review";
 import { useViewed } from "../review/Verdict";
+import { useAltWheel, wheelStop } from "../review/wheel";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
@@ -399,6 +400,29 @@ function Walk({
       );
     }
   };
+  // Alt and the wheel, or Alt and W or S: the step's next change or the one before, as in Review and Diff
+  const jump = (down: boolean) => {
+    if (!main.current) {
+      return;
+    }
+    pressed();
+    acted.current = undefined;
+    const cards = stops.flatMap((c) => (c.its.length ? [c.its] : []));
+    // From the steps or the step's own words, down is into its first change
+    const to =
+      down && !card
+        ? cards[0]?.[0]
+        : wheelStop(main.current, cards, pick, down);
+    if (!to) {
+      flash(cardEl(pick), "edge");
+      toast(`This step's ${down ? "last" : "first"} change`, "edge");
+    } else if (to.key === pick) {
+      revealCard(cardEl(pick), undefined, pick);
+    } else {
+      setPick(to.key);
+    }
+  };
+  useAltWheel(main, jump);
   // The keys walk the tour as Review walks a flow: W and S the steps, D into the step's changes where you left them, W and S there a
   // card at a time, never past the step's ends, A back out. Space marks what's picked: a step, and on to the next; a card, and on to
   // the step's next one left; Ctrl and Space unmarks it, Shift and Space folds a card. Enter twice marks the whole step, Backspace twice
@@ -422,6 +446,8 @@ function Walk({
         "sinceWhole",
         "moreUp",
         "moreDown",
+        "jumpUp",
+        "jumpDown",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -532,6 +558,8 @@ function Walk({
         flipSince(cardEl(pick));
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(cardEl(pick), main.current, k === "moreUp");
+      } else if (k === "jumpUp" || k === "jumpDown") {
+        jump(k === "jumpDown");
       } else if (k === "fold") {
         const el = cardEl(pick);
         if (card?.fold) {

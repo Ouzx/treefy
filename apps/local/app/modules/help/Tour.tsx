@@ -2,6 +2,7 @@ import { batch, effect, signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
+import { holds, wordsOf } from "../../shared/found";
 import { Book, Check, X } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
@@ -348,6 +349,21 @@ export function TourOffer() {
   );
 }
 
+/** What Help's search finds in the tours: their steps, each started by a press as in the tab. */
+export const toursFound = (typed: readonly string[]) =>
+  TOURS.flatMap((t, k) =>
+    t.steps.flatMap((s, i) =>
+      holds(`${t.name} ${s.title} ${wordsOf(<Keyed text={s.text} />)}`, typed)
+        ? [{ tour: t.name, k, i, title: s.title }]
+        : []
+    )
+  );
+/** Starts a tour at one of its steps, Help closed. */
+export const startAt = (k: number, i: number) => {
+  helpOpen.value = false;
+  void startTour(i, k);
+};
+
 /**
  * The help dialog's Tours tab: a tab per tour, each listing its steps by their titles, as a docs section, each starting the tour
  * there; a finished one checked Done.
@@ -356,10 +372,7 @@ export function ToursTab() {
   const k = TOURS[tourTab.value] ? tourTab.value : 0;
   const t = TOURS[k]!;
   const done = (name: string) => toursDone.value.includes(name);
-  const go = (i: number) => {
-    helpOpen.value = false;
-    void startTour(i, k);
-  };
+  const go = (i: number) => startAt(k, i);
   return (
     <div class="mb">
       <p class="faint tours-intro">

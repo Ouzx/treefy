@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 
-import { answerLines } from "@treefy/core";
+import { answerLines, each, idIn } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { holds } from "../../app/shared/inbox";
@@ -407,6 +407,30 @@ export async function prGraph(
     }
   }
 
+  // How many commits an open one brings, counted here by GitHub's own rule, its head's that its base lacks: asked of GitHub, each PR's
+  // would come whole. None where its head or its base isn't here
+  await each(
+    prs.filter((p) => p.number && (p.state === "open" || p.state === "draft")),
+    8,
+    async (p) => {
+      const into = away.has(p.base) ? `origin/${p.base}` : p.base;
+      const n = await io
+        .git([
+          "-C",
+          root,
+          "rev-list",
+          "--count",
+          p.sha ?? p.tip ?? "",
+          `^${into}`,
+          "--",
+        ])
+        .catch(() => "");
+      if (n.trim()) {
+        p.commits = Number(n);
+      }
+    }
+  );
+
   // Where each branch here is checked out, but for the repo's own folder; and one stacked on a branch here that moved on since
   const out = await worktrees(io, root);
   for (const p of prs) {
@@ -635,3 +659,19 @@ const clash = async (io: Io, root: string, a: string, b: string) =>
       .catch(() => undefined);
     return out?.split("\0").slice(1).filter(Boolean);
   })) ?? [];
+
+/** A repo's graph as the workspace it's inside names it: each id with the repo's path, so #7 of two repos are two. */
+export function graphIn(repo: string, g: PrGraph): PrGraph {
+  const own = (id: string) => idIn(repo, id);
+  return {
+    ...g,
+    repo,
+    prs: g.prs.map((p) => ({
+      ...p,
+      id: own(p.id),
+      repo,
+      mentions: p.mentions.map(own),
+      ...(p.parent && { parent: own(p.parent) }),
+    })),
+  };
+}

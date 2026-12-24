@@ -14,8 +14,9 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The atlas, small, for the overview: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a change.
- * A doc dragged stays where it's dropped, kept in this browser by project, until a button in the corner puts them all back. Pressed,
- * it opens in the atlas, as the room around the docs opens the whole of it.
+ * A doc dragged stays where it's dropped, and the room around the docs dragged moves the whole map, both kept in this browser by
+ * project until a button in the corner puts all back. Pressed, a doc opens in the atlas, and the room opens the whole of it; let go
+ * after a drag, neither opens anything.
  */
 export function MiniAtlas({
   cat,
@@ -37,49 +38,76 @@ export function MiniAtlas({
   );
   const key = `treefy:stars:${name.value}`;
   const [put, setPut] = useState(() => kept.get<Record<string, Pt>>(key, {}));
+  const skyKey = `treefy:sky:${name.value}`;
+  const [sky, setSky] = useState(() => kept.get<Pt>(skyKey, { x: 0, y: 0 }));
   const [held, setHeld] = useState<string>();
+  const svg = useRef<SVGSVGElement>(null);
   // A press, and whether it moved enough to be a drag: the click after one opens nothing
   const drag = useRef<{ from: Pt; at: Pt; moved: boolean }>(undefined);
   const at = (p: string) => ({ ...stars.get(p)!, ...put[p] });
   const keep = (all: Record<string, Pt>) => (setPut(all), kept.set(key, all));
   const size = { w: box.x1 - box.x0, h: box.y1 - box.y0 };
 
-  const move = (e: PointerEvent, p: string) => {
+  const within = (v: number, a: number, b: number) =>
+    Math.min(b, Math.max(a, v));
+
+  const grab = (e: PointerEvent, at: Pt) => {
+    if (e.button === 0) {
+      (e.currentTarget as Element).setPointerCapture(e.pointerId);
+      drag.current = {
+        from: { x: e.clientX, y: e.clientY },
+        at,
+        moved: false,
+      };
+    }
+  };
+  /** Where a drag has taken what it holds, a doc or, as "", the map; none while it's still a press. */
+  const move = (e: PointerEvent, what: string): Pt | undefined => {
     const d = drag.current;
     if (!d) {
-      return;
+      return undefined;
     }
     const [dx, dy] = [e.clientX - d.from.x, e.clientY - d.from.y];
     // A press that barely moves is still a press
     if (!d.moved && Math.hypot(dx, dy) < 4) {
-      return;
+      return undefined;
     }
     d.moved = true;
-    setHeld(p);
-    const svg = (e.currentTarget as SVGElement).ownerSVGElement!;
-    const r = svg.getBoundingClientRect();
+    setHeld(what);
+    const r = svg.current!.getBoundingClientRect();
     const scale = Math.min(r.width / size.w, r.height / size.h);
-    const within = (v: number, a: number, b: number) =>
-      Math.min(b - 40, Math.max(a + 40, v));
-    setPut({
-      ...put,
-      [p]: {
-        x: within(d.at.x + dx / scale, box.x0, box.x1),
-        y: within(d.at.y + dy / scale, box.y0, box.y1),
-      },
-    });
+    return { x: d.at.x + dx / scale, y: d.at.y + dy / scale };
   };
-  /** Every doc back to its own place, gliding there. */
+  /** A drag let go of: kept, if it moved. */
+  const drop = (keepIt: () => void) => {
+    if (drag.current?.moved) {
+      keepIt();
+    }
+    setHeld(undefined);
+  };
+  /** The click a press ends in: nothing after a drag. */
+  const press = (open: () => void) => {
+    const { moved } = drag.current ?? {};
+    drag.current = undefined;
+    if (!moved) {
+      open();
+    }
+  };
+  /** The map and every doc back to their own places, gliding there. */
   const back = () => {
     const from = put;
+    const off = sky;
     kept.set(key, {});
+    kept.set(skyKey, { x: 0, y: 0 });
     if (still()) {
+      setSky({ x: 0, y: 0 });
       return setPut({});
     }
     const t0 = performance.now();
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / 350);
       const k = 1 - (1 - t) ** 3;
+      setSky({ x: off.x * (1 - k), y: off.y * (1 - k) });
       setPut(
         t === 1
           ? {}
@@ -108,24 +136,38 @@ export function MiniAtlas({
       {/* The room around the docs, under them */}
       <button
         type="button"
-        class="ma-room"
+        class={`ma-room ${held === "" ? "held" : ""}`}
         aria-label="Open the atlas"
-        onClick={() => go({ view: "docs", entry })}
+        onPointerDown={(e) => grab(e, sky)}
+        onPointerMove={(e) => {
+          const to = move(e, "");
+          // Never so far that no doc is left in sight
+          if (to) {
+            setSky({
+              x: within(to.x, -size.w / 2, size.w / 2),
+              y: within(to.y, -size.h / 2, size.h / 2),
+            });
+          }
+        }}
+        onLostPointerCapture={() => drop(() => kept.set(skyKey, sky))}
+        onClick={() => press(() => go({ view: "docs", entry }))}
       />
-      {Object.keys(put).some((p) => stars.has(p)) && !held && (
-        <button
-          type="button"
-          class="iconbtn sm ma-back"
-          aria-label="Put the docs back"
-          {...tip("Put the docs you moved back in their places")}
-          onClick={back}
-        >
-          <Undo size={14} />
-        </button>
-      )}
+      {(Object.keys(put).some((p) => stars.has(p)) || !!sky.x || !!sky.y) &&
+        held === undefined && (
+          <button
+            type="button"
+            class="iconbtn sm ma-back"
+            aria-label="Put the docs back"
+            {...tip("Put the map and the docs you moved back in their places")}
+            onClick={back}
+          >
+            <Undo size={14} />
+          </button>
+        )}
       <svg
+        ref={svg}
         role="img"
-        viewBox={`${box.x0} ${box.y0} ${size.w} ${size.h}`}
+        viewBox={`${box.x0 - sky.x} ${box.y0 - sky.y} ${size.w} ${size.h}`}
         aria-label="The tree docs as an atlas"
       >
         {edges.map((e) => (
@@ -143,30 +185,23 @@ export function MiniAtlas({
               data-at={JSON.stringify({ doc: s.path })}
               class={`a-doc ${s.root ? "root" : ""} ${lit.changed.has(s.path) ? "changed" : ""} ${s.loose ? "orphan" : ""} ${held === s.path ? "held" : ""}`}
               transform={`translate(${x},${y})`}
-              onPointerDown={(e) => {
-                if (e.button === 0) {
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = {
-                    from: { x: e.clientX, y: e.clientY },
-                    at: { x, y },
-                    moved: false,
-                  };
+              onPointerDown={(e) => grab(e, { x, y })}
+              onPointerMove={(e) => {
+                const to = move(e, s.path);
+                if (to) {
+                  setPut({
+                    ...put,
+                    [s.path]: {
+                      x: within(to.x, box.x0 - sky.x + 40, box.x1 - sky.x - 40),
+                      y: within(to.y, box.y0 - sky.y + 40, box.y1 - sky.y - 40),
+                    },
+                  });
                 }
               }}
-              onPointerMove={(e) => move(e, s.path)}
-              onLostPointerCapture={() => {
-                if (drag.current?.moved) {
-                  keep(put);
-                }
-                setHeld(undefined);
-              }}
+              onLostPointerCapture={() => drop(() => keep(put))}
               onClick={(e) => {
                 e.stopPropagation();
-                const { moved } = drag.current ?? {};
-                drag.current = undefined;
-                if (!moved) {
-                  go({ view: "docs", entry, doc: s.path });
-                }
+                press(() => go({ view: "docs", entry, doc: s.path }));
               }}
             >
               <title>{s.title}</title>

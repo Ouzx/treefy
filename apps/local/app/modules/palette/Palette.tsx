@@ -57,6 +57,7 @@ import {
   allPrs,
   changesOf,
   filesOf,
+  graphs,
   prsHere,
   refOf,
   refsOf,
@@ -117,6 +118,8 @@ interface Item extends Found {
   run?: () => void;
   /** The file a place opens. */
   path?: string;
+  /** A page on GitHub it opens, in a new tab. */
+  href?: string;
   /** What it is, which prs:, branches:, commits: and projects: search. */
   kind?: "pr" | "branch" | "commit" | "project";
   /** A recent one, as it was kept. */
@@ -196,6 +199,30 @@ const awayItem = (p: Pr): Item => ({
   route: { view: "prs", pr: p.id },
 });
 
+/** The PR `front#173` names where the list hasn't it, as one older than the newest hundred: on GitHub, by its repo's other PRs' address. */
+function lostItem(text: string): Item | undefined {
+  const [, repo, n] = /^(.+?)\s*#(\d+)$/.exec(text) ?? [];
+  if (!repo) {
+    return undefined;
+  }
+  const [at] = graphs.value
+    .flatMap((g) => {
+      const by = fuzzy(repo, repoName(g.repo));
+      const url = g.prs.find((p) => p.url)?.url;
+      return by && url ? [{ g, url, score: by.score }] : [];
+    })
+    .sort((a, b) => b.score - a.score);
+  return !at || at.g.prs.some((p) => p.number === Number(n))
+    ? undefined
+    : {
+        group: "On GitHub",
+        label: `${repoName(at.g.repo)} #${n}`,
+        hint: "an older one, opens on GitHub",
+        icon: <PullRequest />,
+        href: at.url.replace(/\d+$/, n!),
+      };
+}
+
 /** What each scope's query asks for, said in the box while it's empty. */
 const ASK: Record<Scope, string> = {
   all: "Search changes, flows, nodes, files…",
@@ -205,7 +232,7 @@ const ASK: Record<Scope, string> = {
   line: "Go to a line in this file…",
   history: "contents:word  path:src/  message:word…",
   pr: "A PR by its number…",
-  prs: "A PR by its number, title, branch, repo, author, label or file…",
+  prs: "A PR by its number, repo#number, title, branch, author, label or file…",
   branches: "A branch or a worktree, by its name, repo or last commit…",
   commits: "A commit, by its subject or author…",
   projects: "A project to switch to, by its name…",
@@ -713,7 +740,7 @@ export function Palette() {
         {
           group: "Prefixes",
           label: "123  A PR",
-          hint: "its number",
+          hint: "its number; with a few letters of its repo first, that repo's: app#123",
           icon: <Branch />,
           run: () => setQ(""),
         },
@@ -796,8 +823,9 @@ export function Palette() {
         ...best(byWords(pool), 200),
         ...best(byWords(rest), 200),
       ].slice(0, 200);
-      if (words.length) {
-        return words;
+      const lost = kind === "pr" ? lostItem(text) : undefined;
+      if (words.length || lost) {
+        return [...words, ...near(lost ? [lost] : [])];
       }
       // No PR of these words, but a branch: said so in one row, which opens it
       const [none] =
@@ -838,11 +866,13 @@ export function Palette() {
       const k = kindIn(text);
       const lead =
         k === "branch" ? branches : k ? items.filter((i) => i.kind === k) : [];
+      const lost = lostItem(text);
       return [
         ...plain(lead.slice(0, 40)),
         ...match([...items, ...away, ...named]).filter(
           (x) => !lead.includes(x.i)
         ),
+        ...near(lost ? [lost] : []),
       ];
     }
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
@@ -890,6 +920,10 @@ export function Palette() {
       return i.run?.();
     }
     picked(n);
+    if (i.href) {
+      close();
+      return void window.open(i.href, "_blank", "noopener");
+    }
     const next = remember(
       recents,
       i.kept ??

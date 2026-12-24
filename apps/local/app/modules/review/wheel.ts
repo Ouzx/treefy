@@ -49,7 +49,7 @@ export function wheelTo(
 }
 
 /**
- * Alt and the wheel in a pane of cards, Review's or Diff's (round 15): the change after or before the one picked or in view, in
+ * Alt and the wheel, or Alt and W or S, in a pane of cards, Review's, Diff's or a step's (round 15): the change after or before the one picked or in view, in
  * `cards` (the list's, each its changes) as the keys walk them, its first change for a folded card; none past the ends. Picked, it
  * lands as a change the keys pick does.
  */
@@ -61,14 +61,16 @@ export function wheelStop(
 ) {
   const z = zoomOf();
   const b = box.getBoundingClientRect();
-  // Under the pane's own header held at its top, as the keys' card in view is found
+  // Under the pane's own header held at its top, as the keys' card in view is found; not the Wizard's bar, held at its foot
   const line = Math.max(
     b.top,
-    ...[...box.children].flatMap((c) =>
-      getComputedStyle(c).position === "sticky"
-        ? [c.getBoundingClientRect().bottom]
-        : []
-    )
+    ...[...box.children].flatMap((c) => {
+      const r = c.getBoundingClientRect();
+      return getComputedStyle(c).position === "sticky" &&
+        r.top < (b.top + b.bottom) / 2
+        ? [r.bottom]
+        : [];
+    })
   );
   const els = new Map(
     [...box.querySelectorAll<HTMLElement>(".chg[data-hunk], .hpart")].map(

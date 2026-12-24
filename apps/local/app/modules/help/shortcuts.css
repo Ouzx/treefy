@@ -13,3 +13,10 @@
 .kmotions strong {
   color: var(--fg);
 }
+/* What Help's search found, as tall as a tab, so the dialog holds still as you type */
+.hfound {
+  height: 640px;
+}
+.hfound > .faint {
+  grid-column: 1 / -1;
+}

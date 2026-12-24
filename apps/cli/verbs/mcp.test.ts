@@ -108,6 +108,7 @@ describe("treefy notes and treefy tour", () => {
       "prereview",
       "message",
       "task",
+      "order",
       "link",
       "doc",
       "section",

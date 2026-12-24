@@ -167,7 +167,7 @@ const hueOf = (s?: Span) =>
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
-/** The press over a whole row: figure spaces, more than the widest row holds, clipped by the row. */
+/** The press under a row's words: figure spaces, more than the widest row holds, clipped by the row. */
 const SPAN = "\u2007".repeat(160);
 
 /** How marks look in a row: quiet, so the name leads. */
@@ -915,7 +915,7 @@ export function view(
         hover={tinted ? undefined : { backgroundColor: HOVER }}
       >
         {under(r)}
-        {/* A click anywhere on the row highlights it, beneath the fold presses drawn after it, so a badge or a dot still folds. */}
+        {/* A click on the row beside its words highlights it, beneath what's drawn after it: a badge or a dot still folds, and the words can be selected, to copy or to quote. */}
         <Box
           position="absolute"
           top={0}
@@ -950,12 +950,13 @@ export function view(
           marginLeft: step ? 0 : 0.25,
           marginRight: 0.75,
         })}
-        {/* The words wrap, the rails running down beside them; code follows them, or the line under them when there's no room. */}
+        {/* The words wrap, the rails running down beside them; code follows them, or the line under them when there's no room. Placed, so
+            they're over the row's press, and no wider than they are, so the rest of the row still takes it. */}
         <Box
+          position="relative"
           flexDirection="row"
           flexWrap="wrap"
           alignItems="center"
-          flexGrow={1}
           flexShrink={1}
           minWidth={0}
           columnGap={1.25}

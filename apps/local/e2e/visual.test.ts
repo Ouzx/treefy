@@ -5,6 +5,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { saveTaskLine } from "../shared/notes";
+import { arrange } from "../shared/tasks";
 import { open, overflow } from "./open";
 import { test } from "./test";
 
@@ -41,9 +42,11 @@ for (const theme of ["light", "dark"] as const) {
       test("Help's shortcuts fit their dialog", async ({ page }) => {
         await open(page, views.review, theme);
         await page.keyboard.press("F1");
-        // The number row picks a tab once the dialog is there: pressed sooner, it's lost and the shot is the Legend's
-        await expect(page.locator(".modal .dtabs")).toBeVisible();
-        await page.keyboard.press("Digit2");
+        // It opens in its search, where → turns the tabs while it's empty
+        await expect(
+          page.getByRole("searchbox", { name: "Search the help" })
+        ).toBeFocused();
+        await page.keyboard.press("ArrowRight");
         await expect(
           page.locator(".modal .dtabs [aria-selected=true]")
         ).toHaveText(/Shortcuts/);
@@ -563,6 +566,45 @@ test.describe("Alt and the wheel, change to change (round 15)", () => {
       await page.locator(".chgpane").evaluate((p) => p.scrollTop)
     ).toBeGreaterThan(top);
     expect(await at(page)).toBe(was);
+  });
+
+  test("Alt and W or S do as Alt and the wheel, in Diff and among a step's changes in the Wizard", async ({
+    page,
+  }) => {
+    await open(page, views.diff);
+    await page.locator(".chg[data-hunk]:not([data-reading])").first().waitFor();
+    const order = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>(".chgpane .hpart")].map(
+        (e) => e.dataset.hunk!
+      )
+    );
+    const press = async (key: string) => {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(700);
+    };
+    await press("Alt+KeyS");
+    expect(await at(page)).toBe(order[1]);
+    await press("Alt+KeyS");
+    expect(await at(page)).toBe(order[2]);
+    await press("Alt+KeyW");
+    expect(await at(page)).toBe(order[1]);
+
+    await open(page, views.wizard);
+    const cards = page.locator(".wmain .chg[data-hunk]");
+    await cards.first().waitFor();
+    const picked = page.locator(".wmain .chg.sel");
+    await expect(picked).toHaveCount(0);
+    await press("Alt+KeyS");
+    await expect(picked).toHaveCount(1);
+    // Never past the step's ends
+    await press("Alt+KeyS");
+    await expect(page.locator(".toast").last()).toContainText(
+      "This step's last change"
+    );
+    await press("Alt+KeyW");
+    await expect(page.locator(".toast").last()).toContainText(
+      "This step's first change"
+    );
   });
 
   test("in Review, a long file read whole: down to its next change and back, at once with less motion", async ({
@@ -2358,17 +2400,15 @@ test.describe("round 19's frame (ADR-141)", () => {
     await expect(box).toBeHidden();
   });
 
-  test("Settings' search: / or a letter goes into it, both tabs' rows left by their words, Enter on to the first; Esc empties it, then closes", async ({
+  test("Settings' search: open, you type at once, both tabs' rows left by their words, a letter left out too, Enter on to the first; Esc empties it, then closes", async ({
     page,
   }) => {
     await open(page, REVIEW);
     await page.keyboard.press("KeyP");
-    const field = page.getByRole("searchbox", { name: "Search settings" });
+    const field = page.getByRole("searchbox", { name: "Search the settings" });
     const rows = page.locator(".sbody2 .srow .sl");
-    await page.keyboard.press("Slash");
-    await expect(field).toBeFocused();
-    await expect(field).toHaveValue("");
     await page.keyboard.type("marks");
+    await expect(field).toHaveValue("marks");
     // One of the Project tab's, and System's whose words hold it
     await expect(rows.filter({ hasText: "Review marks" })).toHaveCount(1);
     await expect(rows.filter({ hasText: "Double Space" })).toHaveCount(1);
@@ -2376,13 +2416,26 @@ test.describe("round 19's frame (ADR-141)", () => {
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.get("set-all")?.size ?? 0))
       .toBeGreaterThan(1);
+    await field.fill("dble spce");
+    await expect(rows.filter({ hasText: "Double Space" })).toHaveCount(1);
     await field.fill("ferry");
     await expect(page.getByText("Nothing called that.")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue("");
     await expect(rows.first()).toHaveText("Theme");
-    // From a row, a letter the dialog has no key for begins a search; its first row left takes A and D
-    await page.keyboard.press("Tab");
+    // Empty, → and ← turn the tabs. From a row, / or a letter the dialog has no key for goes back to it; its first row left takes A
+    // and D
+    const tab = page.locator(".settings [role=tab][aria-selected=true]");
+    await page.keyboard.press("ArrowRight");
+    await expect(tab).toHaveText(/^Project/);
+    await page.keyboard.press("ArrowLeft");
+    await expect(tab).toHaveText("System");
+    await page.keyboard.press("ArrowDown");
+    await expect(field).not.toBeFocused();
+    await page.keyboard.press("Slash");
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue("");
+    await page.keyboard.press("ArrowDown");
     await page.keyboard.press("KeyU");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("u");
@@ -2400,6 +2453,44 @@ test.describe("round 19's frame (ADR-141)", () => {
     await expect(page.locator(".modal.settings")).toHaveCount(0);
   });
 
+  test("Help's search goes over the keys, the legend and the tours at once, a letter left out too; a tab ends it, a tour's step starts it", async ({
+    page,
+  }) => {
+    await open(page, REVIEW);
+    await page.keyboard.press("F1");
+    const field = page.getByRole("searchbox", { name: "Search the help" });
+    const found = page.locator(".hfound");
+    await page.keyboard.type("reviewed");
+    await expect(field).toHaveValue("reviewed");
+    await expect(
+      found.locator("h4", { hasText: /^Everywhere: / }).first()
+    ).toBeVisible();
+    await expect(
+      found.locator(".krow", { hasText: "Mark what you picked reviewed" })
+    ).not.toHaveCount(0);
+    await expect(found.locator(".dk").first()).toBeVisible();
+    await expect(found.locator(".tours button").first()).toBeVisible();
+    await expect(page.locator(".modal [aria-selected=true]")).toHaveCount(0);
+    // A key by its cap, and a word with a letter left out
+    await field.fill("alt z");
+    await expect(found.locator(".krow").first()).toContainText("Zen mode");
+    await field.fill("whtespace");
+    await expect(
+      found.locator(".krow", { hasText: "whitespace-only" }).first()
+    ).toBeVisible();
+    await field.fill("ferry");
+    await expect(found).toHaveText("Nothing in Help says “ferry”.");
+    await page.keyboard.press("Escape");
+    await expect(field).toHaveValue("");
+    await expect(page.locator(".modal [aria-selected=true]")).toHaveText(
+      "Legend"
+    );
+    await field.fill("tree motions");
+    await found.locator(".tours button", { hasText: "Tree motions" }).click();
+    await expect(page.locator(".modal")).toHaveCount(0);
+    await expect(page.locator(".tour-card")).toContainText("Tree motions");
+  });
+
   test("W and S walk every row of the settings, each in turn", async ({
     page,
   }) => {
@@ -2411,7 +2502,8 @@ test.describe("round 19's frame (ADR-141)", () => {
     expect(rows.length).toBeGreaterThan(20);
     const seen: string[] = [];
     for (let i = 0; i < rows.length + 4; i++) {
-      await page.keyboard.press("KeyS");
+      // Out of the search, on to the first row; then the keys
+      await page.keyboard.press(i ? "KeyS" : "ArrowDown");
       seen.push(
         await page.evaluate(
           () =>
@@ -3376,14 +3468,32 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     const rows = card.locator(".mo-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toHaveText(
-      /^1The quay's bells rest between ten and six, but for a storm\.quay-api #12quay-web #5$/
+      /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5\d*\+\d+−\d+$/
     );
+    // Its place large, cut by the row's left and foot, as the band's icons are by their cells'
+    const cut = await rows.nth(0).evaluate((row) => {
+      const [r, n] = [row, row.querySelector(".mo-n")!].map((el) =>
+        el.getBoundingClientRect()
+      );
+      return {
+        clips: getComputedStyle(row).overflow,
+        left: n!.left < r!.left,
+        foot: n!.bottom > r!.bottom,
+        tall: n!.height > 50,
+      };
+    });
+    expect(cut).toEqual({
+      clips: "hidden",
+      left: true,
+      foot: true,
+      tall: true,
+    });
     await expect(rows.nth(0).locator(".pchk")).toHaveAttribute(
       "aria-label",
       "1 of 2 checks failing"
     );
     // A draft last, said so
-    await expect(rows.nth(1)).toHaveText(/quay-api #14draft$/);
+    await expect(rows.nth(1)).toHaveText(/quay-api#14draft\d*\+\d+−\d+$/);
     expect(await overflow(page)).toEqual([]);
     await rows.nth(1).locator(".mo-pr").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
@@ -3395,6 +3505,35 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await page.keyboard.press("w");
     await page.keyboard.press("d");
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fquiet-bells/);
+  });
+
+  test("the merge order as an agent arranged it, whatever the sizes; what it didn't place comes last, and a press asks your agent to arrange it", async ({
+    page,
+  }) => {
+    const store = join(process.env.TREEFY_E2E_QUAY!, ".git/treefy");
+    await quayPrs(page, {});
+    await openQuay(page, "#overview");
+    const rows = page.locator(".mo-row");
+    const card = page.locator(".mo");
+    await expect(card.locator(".ov-head")).toContainText("by size so far");
+    await expect(rows.nth(1)).toContainText("The quay's bells");
+    try {
+      arrange(store, ["wt/quiet-bells"]);
+      await expect(rows.nth(0)).toContainText("The quay's bells", {
+        timeout: 15_000,
+      });
+      await expect(card.locator(".ov-head")).toContainText("1 not placed yet");
+      arrange(store, ["wt/quiet-bells", "wt/empty-berth"]);
+      await expect(card.locator(".ov-head .faint")).toHaveCount(0, {
+        timeout: 15_000,
+      });
+    } finally {
+      arrange(store, []);
+    }
+    await card.getByRole("button", { name: "Arrange" }).click();
+    await expect(page.locator(".dock")).toContainText(
+      "Arrange the merge order"
+    );
   });
 
   test("an agent's new line moves its row while you look, sliding there, and says why in its tooltip; one that merged leaves", async ({
@@ -3629,7 +3768,7 @@ test("a change no tree doc explains draws the trees of its PR's message in the f
   );
 });
 
-test("Overview's atlas: a doc dragged stays where it's dropped over a reload, a press on it still opens it, and one button puts them back", async ({
+test("Overview's atlas: a doc dragged stays where it's dropped, and the room around the docs drags the whole map, over a reload; a press on a doc still opens it, and one button puts all back", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3655,8 +3794,27 @@ test("Overview's atlas: a doc dragged stays where it's dropped over a reload, a 
   await page.reload();
   await expect(doc).toHaveAttribute("transform", put!);
 
+  // The room around the docs moves the whole map, and let go it opens nothing; kept over a reload too
+  const map = page.locator(".mini-atlas > svg");
+  const view = await map.getAttribute("viewBox");
+  const room = (await page.locator(".ma-room").boundingBox())!;
+  await page.mouse.move(room.x + 12, room.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(room.x + 72, room.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  await expect(page).toHaveURL(/#overview/);
+  const gone = (await doc.locator(".disc").boundingBox())!;
+  expect(Math.abs(gone.x - moved.x - 60)).toBeLessThan(2);
+  expect(Math.abs(gone.y - moved.y - 28)).toBeLessThan(2);
+  const panned = await map.getAttribute("viewBox");
+  expect(panned).not.toBe(view);
+  await page.reload();
+  await expect(map).toHaveAttribute("viewBox", panned!);
+
   await page.locator(".ma-back").click();
   await expect(doc).toHaveAttribute("transform", own!);
+  await expect(map).toHaveAttribute("viewBox", view!);
   await expect(page.locator(".ma-back")).toHaveCount(0);
   await doc.locator(".disc").click();
   await expect(page).toHaveURL(/#docs\?.*doc=/);
@@ -4158,6 +4316,8 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     }
     await page.keyboard.press("KeyP");
     await page.locator(".modal.settings").waitFor();
+    // Out of its search, on to its first row
+    await page.keyboard.press("ArrowDown");
     const down = await step("Shift+KeyS", ".modal.settings .sbody2");
     expect(down).toBeGreaterThan(0);
     expect(await step("ArrowDown", ".modal.settings .sbody2")).toBe(down);
@@ -4284,6 +4444,48 @@ test.describe("matches lit in the frame you pick them (round 19)", () => {
     );
     expect(dark).toBe(0);
   });
+});
+
+test("unchecking is silent till the setting has it ring: two knocks falling; a check rings as before", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The notes the page strikes, by their pitch, on the browser's own sound
+  await page.addInitScript(() => {
+    const struck: number[] = [];
+    Object.assign(globalThis, { struck });
+    const real = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function createOscillator() {
+      const o = real.call(this);
+      const start = o.start.bind(o);
+      o.start = (at) => {
+        struck.push(Math.round(o.frequency.value));
+        start(at);
+      };
+      return o;
+    };
+  });
+  const struck = () =>
+    page.evaluate(() =>
+      (globalThis as unknown as { struck: number[] }).struck.splice(0)
+    );
+  for (const unsound of [false, true]) {
+    await open(page, views.diff, "dark", undefined, undefined, true, {
+      unsound,
+    });
+    const ck = page.locator(".chg > .ch .ck").first();
+    await ck.click();
+    await expect.poll(struck).toContain(1319);
+    await ck.click();
+    await page.waitForTimeout(200);
+    const fell = await struck();
+    if (unsound) {
+      expect(fell).toEqual(expect.arrayContaining([880, 587]));
+      expect(fell).not.toContain(440);
+    } else {
+      expect(fell).toEqual([]);
+    }
+  }
 });
 
 test.describe("Check all turns into Uncheck all, to start again (round 19)", () => {

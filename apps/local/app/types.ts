@@ -157,6 +157,8 @@ export interface Pr {
   url?: string;
   additions: number;
   deletions: number;
+  /** The commits an open one brings, where they're here to count. */
+  commits?: number;
   files: string[];
   /** Its labels on GitHub. */
   labels?: string[];

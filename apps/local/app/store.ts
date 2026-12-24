@@ -147,6 +147,8 @@ export interface Settings {
   /** Every node in full; else each on one line, the picked one in full. */
   details: boolean;
   sound: boolean;
+  /** Unchecking rings too, with sounds of its own. */
+  unsound: boolean;
   volume: number;
   /** After a check, go on to the next thing to review. */
   advance: boolean;
@@ -210,6 +212,7 @@ export const DEFAULTS: Settings = {
   tree: "modern",
   details: false,
   sound: true,
+  unsound: false,
   volume: 0.6,
   advance: true,
   fold: true,

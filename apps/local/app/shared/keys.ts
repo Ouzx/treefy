@@ -1,7 +1,7 @@
 /**
  * The app's keys, as a game lays them out, for the left hand on W A S D and the right on the arrows (ADR-111): the number row picks
  * the view, W A S D move what's picked, the arrows scroll the right side, what you read (Shift, a page), as Shift and W or S do for the
- * left hand alone, Q and E switch the tabs or panes within a view, Alt and W or S open lines, Alt and Q or E switch flows, Space does the main thing where you are, Enter opens and Esc
+ * left hand alone, Q and E switch the tabs or panes within a view, Alt and W or S go a change on or back, Alt and Q or E switch flows, Space does the main thing where you are, Enter opens and Esc
  * backs out; Shift with a key is its variant, Ctrl or ⌘ with it a step further; the rest sit where a game puts them, around the
  * left hand. Letters and digits match by where they sit (KeyboardEvent.code), so W A S D stay together on any layout;
  * the rest by what they type (KeyboardEvent.key). Each key is written as a chord: "Mod+K", "Shift+R", "Space", "ArrowLeft".
@@ -76,11 +76,13 @@ export const KEYS = {
   nextFlow: ["Alt+E"],
   // The card picked: what moved since your review, or the whole; more of the file around what you read, above or below
   sinceWhole: ["Shift+Q"],
-  moreUp: ["Alt+W"],
-  moreDown: ["Alt+S"],
+  moreUp: ["Alt+Shift+W"],
+  moreDown: ["Alt+Shift+S"],
   // Alt and the wheel over Review's or Diff's cards: the next change down, the one before up, a notch each (modules/review/wheel.ts);
-  // a wheel's, so no key press is it
+  // a wheel's, so no key press is it; the same for the left hand alone, Alt and W or S
   jump: ["Alt+Wheel"],
+  jumpUp: ["Alt+W"],
+  jumpDown: ["Alt+S"],
   // A page's main line, moved left or right: between Review's tree and the changes, elsewhere its side's (ADR-116, ADR-140)
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
@@ -415,7 +417,7 @@ export const HELP: [
       ],
       [
         "Over the changes: the next change or the one before, a notch each, into the next file or the one before as one runs out",
-        ["jump"],
+        ["jump", "jumpUp", "jumpDown"],
       ],
       [
         "Out to the tree, at the node you're on; or into its changes, where you left them",
@@ -499,6 +501,10 @@ export const HELP: [
       [
         "Out to the steps; or into the step's changes, where you left them",
         ["out", "in"],
+      ],
+      [
+        "Over the step's changes: the next one or the one before, a notch each",
+        ["jump", "jumpUp", "jumpDown"],
       ],
       [
         "Mark what you picked reviewed: a step, and on to the next; a card, and on to the step's next one",
@@ -609,7 +615,7 @@ export const HELP: [
       ],
       [
         "Over the cards: the next change or the one before, a notch each, into the next card or the one before as one runs out",
-        ["jump"],
+        ["jump", "jumpUp", "jumpDown"],
       ],
       [
         "Mark the card picked reviewed, and on to the next one left; it never unmarks",
@@ -655,7 +661,10 @@ export const HELP: [
         ["out", "in"],
       ],
       ["Press what you picked", ["act", "open"]],
-      ["In Help's Shortcuts, go into its search", ["box"]],
+      [
+        "Settings and Help open in their search: type at once; back to it from their rows",
+        ["box"],
+      ],
     ],
   ],
 ];

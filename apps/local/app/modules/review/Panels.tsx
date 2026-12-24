@@ -557,7 +557,7 @@ export function Panels({
   };
   // Alt and the wheel, the next change or the one before, into the next card or the one before as a file runs out; above the first,
   // the node's description, as W goes there (round 15)
-  useAltWheel(chgRef, (down) => {
+  const jump = (down: boolean) => {
     const box = chgRef.current;
     if (!box) {
       return;
@@ -589,10 +589,11 @@ export function Panels({
     } else {
       atEnd(down, card());
     }
-  });
+  };
+  useAltWheel(chgRef, jump);
   // W and S walk the list at hand, the nodes or, once in them, the changes, a card at a time; D goes into a node's changes where you
   // left them, A back out to the node in the tree, where you were; Space marks what was picked, Ctrl and Space unmarks it, Shift and
-  // Space folds it; Alt and Q or E changes flows, Alt and W or S opens more of the file around what you read
+  // Space folds it; Alt and Q or E changes flows, Alt and W or S goes a change on or back, with Shift opens more of the file around what you read
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || covered()) {
@@ -619,6 +620,8 @@ export function Panels({
         "sinceWhole",
         "moreUp",
         "moreDown",
+        "jumpUp",
+        "jumpDown",
         "narrower",
         "wider",
         ...(control ? [] : (["act"] as const)),
@@ -834,6 +837,8 @@ export function Panels({
         flipSince(picked());
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(picked(), chgRef.current, k === "moreUp");
+      } else if (k === "jumpUp" || k === "jumpDown") {
+        jump(k === "jumpDown");
       } else if (k === "narrower" || k === "wider") {
         // The line between the tree and the changes, a step at a time, as a drag moves it; folded, the tree opens again
         const wider = k === "wider";

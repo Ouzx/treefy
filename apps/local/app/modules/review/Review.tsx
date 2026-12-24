@@ -226,7 +226,7 @@ export function subtree(rows: OutlineRow[], u: Units) {
 
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
- * finishes a flow or the whole change. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
+ * finishes a flow or the whole change; an uncheck rings only where the settings say so. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
  */
 export function check(
   asked: readonly string[],
@@ -313,6 +313,13 @@ export function check(
   const s = settings.value;
   if (on && s.sound && keys.length) {
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
+  } else if (!on && s.sound && s.unsound && fresh.length) {
+    // The whole change unchecked at once, or a check or a few
+    const every = u.all.length > 1 && u.all.every((k) => before.has(k));
+    chime(
+      every && !u.all.some((k) => after.has(k)) ? "undoAll" : "undo",
+      s.volume
+    );
   }
 }
 

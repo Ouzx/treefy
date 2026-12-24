@@ -13,6 +13,7 @@ import {
   plural,
   quiet,
   review,
+  taskOf,
   unanswered,
   waitsOf,
 } from "@treefy/core";
@@ -99,10 +100,10 @@ function bareLeft(whole: Review, root: string): Left[] {
 
 /**
  * What's left of a change's place in the merge order (ADR-139), a branch's alone: the sentence the person's list shows; with a PR in
- * several repos, which merges first, the workspace's own, which points at the others, always last; and nothing it waits for that
- * waits for it.
+ * several repos, which merges first, the workspace's own, which points at the others, always last; its place among the others, once
+ * its PR is open; and nothing it waits for that waits for it.
  */
-function placeLeft(store: string, whole: Review): Left[] {
+function placeLeft(store: string, whole: Review, open: boolean): Left[] {
   if (whole.target.kind !== "branch") {
     return [];
   }
@@ -126,6 +127,14 @@ function placeLeft(store: string, whole: Review): Left[] {
       line && apart,
       `It changes ${inner.join(" and ")}, and nothing says which of its PRs merges first`,
       `treefy task --repos ${inner.join(",")}, the first to merge first`
+    ),
+    ...one(
+      open &&
+        !said.order?.some(
+          (b) => taskOf(said.links, b) === taskOf(said.links, name)
+        ),
+      "Nobody gave it a place in the merge order",
+      "treefy order lists every open PR's work; arrange it with treefy order <branch> <branch> …, all of them, the first to merge first"
     ),
     ...list(
       "It waits for work that waits for it",
@@ -284,7 +293,7 @@ export async function readyOf(dir: string, word?: string) {
       `The pre-review has no step in ${unjudged.join(", ")}`,
       "one covers the whole change, so have a fresh agent add its calls there"
     ),
-    ...placeLeft(store, whole),
+    ...placeLeft(store, whole, [...prs.values()].some(Boolean)),
     ...list(
       `${plural(wrong.length, "place")} the pre-review calls ✗`,
       "fix each and pre-review again, or say why in the PR body",

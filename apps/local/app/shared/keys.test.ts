@@ -668,12 +668,17 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
   const at = (place: string) =>
     HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
 
-  test("Alt and W or S open the lines above or below the change picked; Shift and W or S are the arrows ↑ and ↓ (round 19)", () => {
-    expect(KEYS.moreUp).toEqual(["Alt+W"]);
-    expect(KEYS.moreDown).toEqual(["Alt+S"]);
+  test("Alt and W or S go to the change before or after, as Alt and the wheel do, and with Shift open the lines above or below; Shift and W or S are the arrows ↑ and ↓ (round 19)", () => {
+    expect(KEYS.jumpUp).toEqual(["Alt+W"]);
+    expect(KEYS.jumpDown).toEqual(["Alt+S"]);
     expect(KEYS.scrollUp).toEqual(["ArrowUp", "Shift+W"]);
     expect(KEYS.scrollDown).toEqual(["ArrowDown", "Shift+S"]);
-    expect(hit(press("∑", "KeyW", { altKey: true }), "moreUp")).toBe(true);
+    expect(hit(press("∑", "KeyW", { altKey: true }), "jumpUp")).toBe(true);
+    expect(hit(press("∑", "KeyW", { altKey: true }), "moreUp")).toBe(false);
+    const both = { altKey: true, shiftKey: true };
+    expect(hit(press("„", "KeyW", both), "moreUp")).toBe(true);
+    expect(hit(press("Í", "KeyS", both), "moreDown")).toBe(true);
+    expect(hit(press("Í", "KeyS", both), "jumpDown")).toBe(false);
     expect(hit(press("W", "KeyW", { shiftKey: true }), "scrollUp")).toBe(true);
     expect(hit(press("S", "KeyS", { shiftKey: true }), "scrollDown")).toBe(
       true
@@ -681,7 +686,9 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
     expect(hit(press("W", "KeyW", { shiftKey: true }), "moreUp")).toBe(false);
     expect(hit(press("S", "KeyS", { shiftKey: true }), "down")).toBe(false);
     for (const place of ["Review", "Wizard", "Diff"]) {
-      expect(at(place)).toEqual(expect.arrayContaining(["moreUp", "moreDown"]));
+      expect(at(place)).toEqual(
+        expect.arrayContaining(["moreUp", "moreDown", "jumpUp", "jumpDown"])
+      );
     }
   });
 

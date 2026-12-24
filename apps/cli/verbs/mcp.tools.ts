@@ -142,7 +142,7 @@ export const TOOLS = [
   {
     name: "task",
     description:
-      "A branch's place in the merge order the person reads in the treefy app, saved, or with nothing given but the repo, given back: one sentence on what the work does, in the words of someone who uses it, and the branches that have to merge before it. treefy works the order out from every branch's line, its PRs' own bases and their size, so say only your own branch's, and say it again when what it waits for changes. What isn't given stays as it was. A task is one branch name in every repo it touches.",
+      "A branch's place in the merge order the person reads in the treefy app, saved, or with nothing given but the repo, given back: one sentence on what the work does, in the words of someone who uses it, and the branches that have to merge before it. Say only your own branch's, and again when what it waits for changes; the tool order arranges the whole list. What isn't given stays as it was. A task is one branch name in every repo it touches.",
     inputSchema: {
       type: "object",
       properties: {
@@ -163,6 +163,23 @@ export const TOOLS = [
           items: { type: "string" },
           description:
             "With a PR in several repos: their folders' names, the one whose PR merges first, first.",
+        },
+      },
+      required: ["repo"],
+    },
+  },
+  {
+    name: "order",
+    description:
+      "The merge order the person reads in the treefy app: every piece of work with a PR open, in every repo here, with its size, its commits, what it merges after and whose lines it changes too. Given branches, every one listed, the first to merge first, arranges it so and gives it back; one that puts work before what it's stacked on is refused. Arrange it once your PR is open, and again when something changes what should go first.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repo,
+        branches: {
+          type: "array",
+          items: { type: "string" },
+          description: "The branches in the order to merge them, all of them.",
         },
       },
       required: ["repo"],
@@ -277,4 +294,5 @@ export type ToolInput = {
   says?: string;
   after?: string[];
   repos?: string[];
+  branches?: string[];
 };

@@ -135,6 +135,7 @@ export {
   type TasksSaid,
   waitsOf,
 } from "./task";
+export { type MergePr, plain, type Work, worksOf } from "./works";
 export { idOf, targetOf } from "./review/target";
 export type {
   Attach,

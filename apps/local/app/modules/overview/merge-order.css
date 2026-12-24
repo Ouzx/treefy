@@ -8,9 +8,11 @@
 }
 .mo-row {
   position: relative;
+  isolation: isolate;
   display: grid;
-  gap: 4px;
-  padding: 12px 16px 12px 0;
+  gap: 8px;
+  overflow: hidden;
+  padding: 14px 16px 14px 0;
   background: var(--surface);
   transition: background-color var(--duration-quick) var(--ease-smooth-out);
   animation: ix-in var(--duration-medium) var(--ease-smooth-out) backwards;
@@ -31,7 +33,7 @@
 }
 .mo-main,
 .mo-prs {
-  padding-left: 48px;
+  padding-left: 68px;
 }
 /* Its sentence's button is the whole row's, but for the PRs over it */
 .mo-main {
@@ -57,13 +59,38 @@
 .mo-main:active .mo-says {
   transform: scale(0.992);
 }
+/* Its place: large behind the row, partly past its left and foot and cut there, as the band's icons are in their cells. On
+   hover it lifts, and shows a shade more */
 .mo-n {
   position: absolute;
-  left: 0;
-  width: 48px;
-  text-align: center;
-  color: var(--fg-3);
-  font-weight: 600;
+  z-index: -1;
+  bottom: -14px;
+  left: -5px;
+  color: var(--fg);
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.07em;
+  opacity: 0.16;
+  pointer-events: none;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.mo-n.two {
+  bottom: -8px;
+  font-size: 54px;
+}
+.mo-row:hover .mo-n {
+  opacity: 0.28;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mo-row:hover .mo-n {
+    transform: translate(3px, -4px);
+  }
+}
+.mo-main:active .mo-says {
+  transform: scale(0.992);
 }
 .mo-says {
   display: -webkit-box;
@@ -79,10 +106,71 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0 2px;
-  margin-left: -6px;
+  gap: 6px;
 }
-.mo-pr,
+/* A PR's chip in its repo's color: the repo on a tint of it, its number on a deeper one */
+.mo-pr {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  height: 24px;
+  padding: 0 8px 0 0;
+  border: 1px solid color-mix(in oklch, var(--hue) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--hue) 12%, var(--surface));
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-quick) var(--ease-spring);
+}
+.mo-repo {
+  padding-left: 10px;
+}
+.mo-num {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  background: color-mix(in oklch, var(--hue) 26%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.mo-num:last-child {
+  margin-right: -8px;
+  padding-right: 10px;
+}
+.mo-num:first-child {
+  padding-left: 10px;
+}
+.mo-pr:hover {
+  border-color: var(--hue);
+  background: color-mix(in oklch, var(--hue) 22%, var(--surface));
+}
+.mo-pr:active {
+  transform: scale(var(--press));
+}
+.mo-pr i {
+  color: var(--fg-3);
+}
+.mo-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.mo-commits {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .ix-prs > span {
   display: inline-flex;
   align-items: center;
@@ -91,32 +179,12 @@
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
-.mo-pr {
-  position: relative;
-  z-index: 1;
-  height: 24px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: none;
-  transition:
-    background-color var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.mo-pr:hover {
-  background: var(--active);
-  color: var(--fg);
-}
-.mo-pr:active {
-  transform: scale(var(--press));
-}
 :is(.mo-pr, .ix-prs) .pchk {
   margin-top: 0;
 }
 .mo-then {
   flex: none;
-  margin-right: 4px;
+  margin: 0 -2px;
   color: var(--fg-3);
 }
 .mo-none {
@@ -126,7 +194,7 @@
 .mo-row > .skel {
   width: 70%;
   height: 16px;
-  margin: 10px 0 10px 48px;
+  margin: 10px 0 10px 68px;
 }
 /* In the inbox, a change's PRs under its title where their repos are worth saying */
 .ix-prs {

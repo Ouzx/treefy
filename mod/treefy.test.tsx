@@ -565,7 +565,7 @@ test("with a Legend line, its markers are the filters, each named by its legend 
   }
 });
 
-test("a click anywhere on a row highlights it: one row a tree, in Claude's clay, its badge solid in its hue; a second click clears it", async ($) => {
+test("a click on a row, beside its words, highlights it: one row a tree, in Claude's clay, its badge solid in its hue; a second click clears it", async ($) => {
   const two = t(fenced(SMALL), fenced(SMALL));
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(two), surface });
@@ -594,7 +594,7 @@ test("a click anywhere on a row highlights it: one row a tree, in Claude's clay,
   }
 });
 
-test("the whole row is the press: a button over its full width, nothing drawn on it, beneath the fold presses; the row tints under the pointer", async ($) => {
+test("the row is the press: a button over its full width, nothing drawn on it, beneath the fold presses and the words, which can be selected; the row tints under the pointer", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });
     const r = (await row(ui, "0.0"))!;
@@ -616,6 +616,13 @@ test("the whole row is the press: a button over its full width, nothing drawn on
     // Drawn first, so the fold press drawn after it sits above it
     expect(presses(r)).toEqual(["t0/n:0.0", "t0/f:0.0"]);
     expect(presses(await row(ui, "0.0.0"))).toEqual(["t0/n:0.0.0"]);
+    // The words are drawn after it and placed, so they're over it and the pointer can select them; no wider than they are
+    const words = (r.children as FoundElement[]).at(-1)!;
+    expect(words).toMatchObject({
+      type: "Box",
+      props: { position: "relative", flexWrap: "wrap" },
+    });
+    expect(words.props).not.toHaveProperty("flexGrow");
     // The name is words, not a press of its own
     expect(await named(ui, "0.0")).toBe("success");
     await ui.press({ key: "t0/f:0.0" });

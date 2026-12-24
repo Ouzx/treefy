@@ -176,25 +176,48 @@
   font-weight: 500;
   color: var(--fg-3);
 }
-/* The keys' dialog's search, held over the rows it filters */
+/* A dialog's search, a line of its own under its title, over its tabs */
 .ksearch {
-  position: relative;
-  padding: 12px 20px 4px;
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  height: 40px;
+  margin: 0 20px 8px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  color: var(--fg-3);
+  transition:
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    background-color var(--duration-quick) var(--ease-smooth-out);
 }
-.ksearch .input {
-  width: 100%;
+.ksearch:focus-within {
+  border-color: var(--accent);
+  background: var(--surface);
 }
-/* The key that goes into it, at its end, as the top bar's search shows its own; gone once you're in */
-.ksearch > .kbds {
-  position: absolute;
-  right: 32px;
-  top: calc(50% + 4px);
-  translate: 0 -50%;
-  pointer-events: none;
+.ksearch input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-base);
 }
-.ksearch:focus-within > .kbds,
-.ksearch > :not(:placeholder-shown) + .kbds {
-  visibility: hidden;
+/* The key that comes back to it, gone while you're in it */
+.ksearch:focus-within > .kbds {
+  display: none;
+}
+/* Its frame is lit in place of a ring of its own */
+.kb .ksearch input:focus-visible {
+  outline: none;
+}
+.modal .mh:has(+ .ksearch) {
+  border-bottom: 0;
+  padding-bottom: 12px;
 }
 .krow {
   display: flex;

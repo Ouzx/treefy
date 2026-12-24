@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { taskOf } from "@treefy/core";
 import type { TasksSaid } from "@treefy/core";
 
-import { edit, got, taskLines } from "./notes";
+import { edit, got, put, taskLines } from "./notes";
 
 // A task is one branch name in every repo of a workspace. Names an agent gave differently are linked by hand, kept in the store's
 // tasks.json: each name that joined another, and that other, the task's own name (ADR-133). A name no branch has any more is ignored
@@ -53,8 +53,28 @@ export function aloneTask(store: string, branch: string) {
   });
 }
 
-/** What the agents here said of their work, and the branches that are one task. */
-export const tasksSaid = (store: string): TasksSaid => ({
-  lines: taskLines(store),
-  links: joined(store),
-});
+const orderFile = (store: string) => join(store, "order.json");
+/** The merge order as an agent last arranged it, the tasks by name; none, before one has (ADR-146). */
+export const arranged = (store: string): string[] =>
+  got(orderFile(store))?.order ?? [];
+/** Keeps an order an agent arranged, whole: the one before it goes. */
+export const arrange = (
+  store: string,
+  order: readonly string[],
+  session?: string
+) =>
+  put(orderFile(store), {
+    order,
+    ...(session && { session }),
+    written: new Date().toISOString(),
+  });
+
+/** What the agents here said of their work, the branches that are one task, and the order they arranged. */
+export const tasksSaid = (store: string): TasksSaid => {
+  const order = arranged(store);
+  return {
+    lines: taskLines(store),
+    links: joined(store),
+    ...(order.length && { order }),
+  };
+};

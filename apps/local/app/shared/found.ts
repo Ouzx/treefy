@@ -1,7 +1,8 @@
 import { cloneElement, toChildArray } from "preact";
 import type { ComponentChildren, VNode } from "preact";
 
-import { keyed, keyName } from "../../shared/keys";
+import { keyed, keyName } from "./keys";
+import { fuzzy } from "./util";
 
 /** What a row's parts hold their words in: a text with keys in it, a switch's or a slider's name, the options to pick. */
 interface Words {
@@ -37,10 +38,20 @@ export const wordsOf = (c: ComponentChildren): string =>
 export const typedIn = (q: string) =>
   q.toLowerCase().split(/\s+/).filter(Boolean);
 
-/** Whether some words hold every word typed, in any order. */
+/** Whether a word is one typed with a letter or two left out: `shrtcut` is shortcut, `zom` zoom; three letters at least, the first right. */
+const like = (typed: string, word: string) =>
+  typed.length > 2 &&
+  word[0] === typed[0] &&
+  word.length - typed.length <= 2 &&
+  !!fuzzy(typed, word);
+
+/** Whether some words hold every word typed, in any order, one with a letter or two left out too. */
 export const holds = (words: string, typed: readonly string[]) => {
   const all = words.toLowerCase();
-  return typed.every((w) => all.includes(w));
+  return typed.every(
+    (w) =>
+      all.includes(w) || all.split(/[^\p{L}\p{N}]+/u).some((x) => like(w, x))
+  );
 };
 
 /**

@@ -23,7 +23,8 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     only the dots: the lines stay in the host's ink; a hue never the marker's of the same number
 │   ├── Options .......... an option's letter, A. to H., a square tinted in the letter's own hue, its dots too, as a step's (mod/view.tsx#badgeSvg)
 │   ├── Fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
-│   ├── Highlight ........ a click anywhere on a row highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
+│   ├── Highlight ........ a click on a row, beside its words, highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
+│   │     its words lie over that press, so they can be selected, to copy or to quote to Claude (ADR-147)
 │   │     a row tints under the pointer; one row a tree, its notes with it, for the session (mod/state.d.ts)
 │   │     its step's or option's badge solid in its hue (mod/view.tsx#badgeSvg)
 │   ├── Markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
@@ -81,7 +82,7 @@ A tree shows every line when it first draws. A picture can't be pressed, so a pr
 
 ## Highlight
 
-A row tints under the pointer, and a click anywhere on it, across its whole width (rails, badge, words, to its end), highlights it: a clay tint over the row and its notes, a clay bar by its rails, its step's badge or option's letter solid in its hue. One row a tree; a click on another moves it, a click on the highlighted row clears it. The press is a button laid over the row's full width beneath the fold presses, so a badge or a dot still folds. Nothing is written on it: the desktop draws a Button's label, so the press has none, and its only child is a run of figure spaces, cut at the row's end. The engine has no other way to name a press without drawing the name, so a screen reader finds it unnamed.
+A row tints under the pointer, and a click on it beside its words (its rails, or the room after them to the row's end) highlights it: a clay tint over the row and its notes, a clay bar by its rails, its step's badge or option's letter solid in its hue. One row a tree; a click on another moves it, a click on the highlighted row clears it. The press is a button laid over the row's full width beneath the fold presses and the words: a badge or a dot still folds, and the pointer selects the words, to copy them or quote them to Claude, which a button over them never let it. Nothing is written on it: the desktop draws a Button's label, so the press has none, and its only child is a run of figure spaces, cut at the row's end. The engine has no other way to name a press without drawing the name, so a screen reader finds it unnamed.
 
 ## Markers
 

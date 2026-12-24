@@ -124,15 +124,37 @@ const holds = (text: string | undefined, word: string) =>
   !!text?.toLowerCase().includes(word);
 
 /**
+ * How well `front#173` names a PR said as `book-gurus-front #173`: its repo by some of its letters in order, its number by how it
+ * starts, whole before in part; none where either is another's.
+ */
+function refIn(word: string, ref: string) {
+  const [, repo, n] = /^(.+)#(\d*)$/.exec(word) ?? [];
+  const [, name, number] = /^(.+) #(\d+)$/.exec(ref) ?? [];
+  if (!repo || !name || !number?.startsWith(n!)) {
+    return undefined;
+  }
+  const by = fuzzy(repo, name);
+  return by && 1000 + by.score + (n === number ? 500 : 0);
+}
+
+/**
  * Whether every word of a query is in an item, in any order and in part: in its label, else in what else it's found by. How well, a
  * label's words before the rest, a file of it last; and its row's hint, which says what found it when neither the label nor the hint
- * shows that: `author sam-lee`, `file src/bells.ts`.
+ * shows that: `author sam-lee`, `file src/bells.ts`. A repo and a number, `front#173`, is that PR's, before anything that only holds
+ * the word.
  */
 export function wordsIn(q: string, { label, hint, also = [] }: Found) {
   let score = 0;
   const why = new Set<string>();
   const words = wordsOf(q);
   for (const w of words) {
+    const refs = also.flatMap(([what, text]) =>
+      what === "PR" ? (refIn(w, text) ?? []) : []
+    );
+    if (refs.length) {
+      score += Math.max(...refs);
+      continue;
+    }
     if (holds(label, w)) {
       score += fuzzy(w, label)!.score;
       continue;
