@@ -742,6 +742,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── Open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → apps/local/app/shared/where.ts#openInEditor
 │   │     the line the pointer was on in Files, a change's first changed line, a node's first code place (apps/local/app/shared/where.ts#placeHere)
 │   │     in the worktree it's in, a branch's own when it's checked out in one, a submodule's at the file's path in it; GitHub at the branch or commit, a worktree's at its branch (apps/local/app/shared/where.ts#openOnGitHub)
+│   │     what is in a repo inside, on that repo's own page, at its path there; on its default branch where it hasn't the change's (apps/local/shared/data.ts#pageOf)
 │   │     the links: vscode://file/<path>:<line> and GitHub's blob/<rev>/<path>#L<line> (apps/local/app/shared/editor.ts#vscodeUrl, apps/local/app/shared/editor.ts#githubUrl)
 │   └── The look → Geist, black and white with one blue, light and a soft dark, all from the tokens on :root → apps/local/app/styles.css, apps/local/app/shared/icons.tsx, apps/local/app/shared/bits.tsx
 │         one stylesheet, its parts beside the code they dress, each module's own and shared's, read in the order the cascade needs (apps/local/app/styles.css)

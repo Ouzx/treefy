@@ -100,13 +100,11 @@ export async function openInEditor() {
 
 /**
  * The same place on GitHub: the line at its commit or branch (a worktree's, the branch checked out there), else the PR, commit or
- * branch picked, else the repo.
+ * branch picked, else the repo. In a workspace, on the page of the repo that holds it, at its path there; where that repo hasn't the
+ * branch, on the one checked out at the top, or a repo inside's default one.
  */
 export async function openOnGitHub() {
   const p = project.value;
-  if (!p?.github) {
-    return toast("This repo's origin isn't on GitHub");
-  }
   const r = route.value;
   // A PR of a repo inside is on that repo's page
   const pr =
@@ -117,22 +115,37 @@ export async function openOnGitHub() {
   const at = await placeHere();
   const entry = r.entry ?? "";
   const kind = entry.slice(0, entry.indexOf(":"));
+  const review = reviews.value.get(entry);
+  // The repos that have the change, by their paths from the top; and the file's, the deepest whose folder holds it
+  const has = review?.repos.map((x) => x.path) ??
+    p?.catalog.variants.find((v) => v.id === entry)?.repos ?? [""];
+  const repo = at
+    ? (Object.keys(p?.inner ?? {})
+        .filter((x) => at.path.startsWith(`${x}/`))
+        .sort((a, b) => b.length - a.length)[0] ?? "")
+    : (has[0] ?? "");
+  const page = repo ? p?.inner?.[repo] : p?.github;
+  if (!p || !page) {
+    return toast("This repo's origin isn't on GitHub");
+  }
+  const elsewhere = repo ? "HEAD" : (p.head.branch ?? p.head.rev);
   const rev =
     at?.at?.side === "base"
-      ? reviews.value.get(entry)?.repos.find((x) => x.path === "")?.base
-      : kind === "branch" || kind === "commit"
-        ? entry.slice(kind.length + 1)
-        : (p.entries.find((x) => x.id === entry)?.branch ??
-          p.head.branch ??
-          p.head.rev);
+      ? review?.repos.find((x) => x.path === repo)?.base
+      : has.includes(repo)
+        ? kind === "branch" || kind === "commit"
+          ? entry.slice(kind.length + 1)
+          : (p.entries.find((x) => x.id === entry)?.branch ?? elsewhere)
+        : elsewhere;
   if (at && rev) {
-    return visit(githubUrl(p.github, rev, at.path, at.line));
+    const path = repo ? at.path.slice(repo.length + 1) : at.path;
+    return visit(githubUrl(page, rev, path, at.line));
   }
   visit(
     kind === "commit"
-      ? `${p.github}/commit/${rev}`
+      ? `${page}/commit/${rev}`
       : kind === "branch"
-        ? `${p.github}/tree/${rev}`
-        : p.github
+        ? `${page}/tree/${rev}`
+        : page
   );
 }

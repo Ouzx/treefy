@@ -57,6 +57,20 @@ export function github(url: string): string | undefined {
   return m ? `https://github.com/${m[1]}/${m[2]}` : undefined;
 }
 
+/** Each inner repo's page on GitHub, by its folder, asked for once a run: a repo's origin hardly ever moves. */
+const pages = new Map<string, string>();
+async function pageOf(io: Io, dir: string) {
+  const page =
+    pages.get(dir) ??
+    github(
+      await io.git(["-C", dir, "remote", "get-url", "origin"]).catch(() => "")
+    );
+  if (page) {
+    pages.set(dir, page);
+  }
+  return page ?? null;
+}
+
 /** How long a branch goes without a commit, before the repo's newest one, until it is no longer anyone's turn. */
 export const IDLE = 14 * 86_400_000;
 
@@ -481,6 +495,9 @@ export async function project(
     ["", ...inner.map(([, p]) => p)],
     pulse
   );
+  const within = await Promise.all(
+    inner.map(async ([dir, p]) => [p.slice(0, -1), await pageOf(io, dir)])
+  );
   const here = idOf({ kind: "worktree", path: root });
   if (status.trim() && !entries.some((e) => e.id === here)) {
     entries.push({
@@ -515,6 +532,7 @@ export async function project(
     name: basename(root),
     root,
     ...(github(origin) && { github: github(origin) }),
+    ...(within.length && { inner: Object.fromEntries(within) }),
     head: { branch, rev, dirty: !!status.trim() },
     catalog: cat,
     entries,

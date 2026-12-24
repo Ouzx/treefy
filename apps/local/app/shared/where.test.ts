@@ -22,9 +22,10 @@ const visited: string[] = [];
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 (globalThis as { open?: unknown }).open = (url: string) => visited.push(url);
 const { here, openInEditor, openOnGitHub } = await import("./where");
-const { project, route, src } = await import("../store");
+const { project, route, src, toasts } = await import("../store");
 
 const GITHUB = "https://github.com/someone/ws";
+const LIB_GITHUB = "https://github.com/someone/lib";
 const LIB = "/ws/worktrees/wt-lib-x";
 const TOP = "/ws/worktrees/wt-ws-y";
 /** A workspace whose submodule lib has a branch out in a worktree of its own, with uncommitted changes there; and a worktree of its own. */
@@ -56,6 +57,7 @@ project.value = {
   name: "ws",
   root: "/ws",
   github: GITHUB,
+  inner: { lib: LIB_GITHUB, "lib/deep": null },
   head: { branch: "main", rev: "a".repeat(40), dirty: false },
   catalog: {
     variants: entries.map(({ id, target, label, repo }) => ({
@@ -98,4 +100,28 @@ test("Open on GitHub, from another worktree's uncommitted changes: the line on t
   expect(await from(`worktree:${TOP}`, "src/a.ts", openOnGitHub)).toBe(
     githubUrl(GITHUB, "wt/y", "src/a.ts", 3)
   );
+});
+
+test("Open on GitHub in a submodule: its own page, the file at its path in it, on the branch where it has it, else its default one; a file outside it on the workspace's", async () => {
+  expect(await from("branch:wt/x", "lib/src/job.ts", openOnGitHub)).toBe(
+    githubUrl(LIB_GITHUB, "wt/x", "src/job.ts", 3)
+  );
+  expect(await from(`worktree:${LIB}`, "lib/src/job.ts", openOnGitHub)).toBe(
+    githubUrl(LIB_GITHUB, "wt/x", "src/job.ts", 3)
+  );
+  expect(await from("", "lib/src/job.ts", openOnGitHub)).toBe(
+    githubUrl(LIB_GITHUB, "HEAD", "src/job.ts", 3)
+  );
+  // The workspace has no branch wt/x
+  expect(await from("branch:wt/x", "README.md", openOnGitHub)).toBe(
+    githubUrl(GITHUB, "main", "README.md", 3)
+  );
+  // The branch itself, with no line to go to
+  route.value = { view: "review", entry: "branch:wt/x" };
+  visited.length = 0;
+  await openOnGitHub();
+  expect(visited).toEqual([`${LIB_GITHUB}/tree/wt/x`]);
+  // A repo inside that one, its origin elsewhere, has no page to go to
+  expect(await from("", "lib/deep/a.ts", openOnGitHub)).toBeUndefined();
+  expect(toasts.value.at(-1)?.text).toBe("This repo's origin isn't on GitHub");
 });

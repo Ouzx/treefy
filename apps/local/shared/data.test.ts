@@ -179,6 +179,38 @@ describe("project", () => {
     });
   });
 
+  test("a workspace names the repos inside it, each with its page on GitHub, or none where its origin is elsewhere; its origin asked for once", async () => {
+    const [lib, kit] = [repo({ "a.ts": "a\n" }), repo({ "b.ts": "b\n" })];
+    const dir = repo({ "README.md": "workspace\n" });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "submodule", "add", "-q", kit, "tools/kit");
+    git(dir, "commit", "-qm", "add them");
+    git(
+      `${dir}/lib`,
+      "remote",
+      "set-url",
+      "origin",
+      "git@github.com:someone/lib.git"
+    );
+    let asked = 0;
+    const counted: Io = {
+      ...io,
+      git: (args) => (
+        (asked +=
+          args.includes("get-url") && args.includes(`${dir}/lib`) ? 1 : 0),
+        io.git(args)
+      ),
+    };
+    const inner = {
+      lib: "https://github.com/someone/lib",
+      "tools/kit": null,
+    };
+    expect((await project(counted, dir)).inner).toEqual(inner);
+    expect((await project(counted, dir)).inner).toEqual(inner);
+    expect(asked).toBe(1);
+    expect((await project(io, repo({ "a.ts": "a\n" }))).inner).toBeUndefined();
+  });
+
   test("a submodule's branch names the worktree of that submodule it's checked out in, the submodule's own folder for its own checkout; a worktree names its branch", async () => {
     const lib = repo({ "src/job.ts": JOB });
     const dir = repo({ ".gitignore": "worktrees/\n" });

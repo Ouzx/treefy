@@ -83,6 +83,8 @@ export interface Project {
   /** Its absolute path, where an editor opens its files; and its page on GitHub, when origin is there. */
   root?: string;
   github?: string;
+  /** The repos inside it, by their paths from its top, each with its own page on GitHub, or null where its origin is elsewhere. */
+  inner?: Record<string, string | null>;
   head: { branch?: string; rev: string; dirty: boolean };
   catalog: Catalog;
   /** The variants first (branches, worktrees with changes), then the newest commits on HEAD. */
