@@ -32,7 +32,7 @@ import type {
   Tour,
 } from "@treefy/core";
 
-import { resolvedAs } from "../app/types";
+import { APPLIED, resolvedAs } from "../app/types";
 import type { PrLink, Reviewed } from "../app/types";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
@@ -403,13 +403,23 @@ function update(store: string, id: string, fn: (note: Note) => Note) {
   return done;
 }
 
-/** Marks a note resolved now, in whichever session holds it, with the agent's reply. */
+/**
+ * Marks a note resolved now, in whichever session holds it, with the agent's reply. One an agent resolved with a reply already is
+ * refused, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one.
+ */
 export function resolveNote(store: string, id: string, reply?: string) {
-  return update(store, id, (note) => ({
-    ...note,
-    resolved: new Date().toISOString(),
-    ...(reply !== undefined && { reply }),
-  }));
+  return update(store, id, (note) => {
+    if (note.resolved && note.reply && note.reply !== APPLIED) {
+      throw new Error(
+        `note ${id} is resolved already, with the reply: ${note.reply}`
+      );
+    }
+    return {
+      ...note,
+      resolved: new Date().toISOString(),
+      ...(reply !== undefined && { reply }),
+    };
+  });
 }
 
 /** The app's Mark resolved, its undo and redo, and a suggestion applied and taken back: the agent's reply stays (app/types.ts#resolvedAs). */

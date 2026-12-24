@@ -71,6 +71,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
 │   │     --mine: the open notes on every change whose line in the merge order this Claude session wrote, or a branch of its task with none of its own, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)
 │   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/shared/notes.ts#resolveNote
+│   │     one an agent resolved with its reply already → refused, saying that reply, so a second agent handed the same note doesn't write over it
 │   │     or a suggestion applied from the app: written into the worktree's file while those lines read as it expects, else 409,
 │   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)
 │   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/modules/files/files.routes.ts#filesRoutes)

@@ -491,6 +491,9 @@ export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
   });
 }
 
+/** The app's own reply to a note whose suggestion you applied there, until an agent answers it. */
+export const APPLIED = "Applied in the worktree from the treefy app.";
+
 /**
  * A note resolved, as the app's Mark resolved does it and a suggestion applied, or open again, as their undo: only whether it's
  * resolved changes, and the app's own `reply`, given where the note has none and taken back while it's still there. A reply the

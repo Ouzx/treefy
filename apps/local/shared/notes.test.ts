@@ -220,6 +220,13 @@ describe("the store", () => {
     expect(Date.now() - Date.parse(done.resolved!)).toBeLessThan(60_000);
     expect(notes(store, "s2")[0]).toEqual(done);
     expect(() => resolveNote(store, "nope")).toThrow("no note nope");
+    // A second agent handed the same note doesn't write over the first one's reply, unless you opened it again
+    expect(() => resolveNote(store, "other", "I did it too.")).toThrow(
+      "note other is resolved already, with the reply: Made it a setting."
+    );
+    expect(notes(store, "s2")[0]).toEqual(done);
+    setResolved(store, "other", false);
+    expect(resolveNote(store, "other", "Done over.").reply).toBe("Done over.");
 
     expect(deleteNote(store, "late")).toBe(true);
     expect(deleteNote(store, "late")).toBe(false);

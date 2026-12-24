@@ -49,6 +49,7 @@ import {
   step,
   toast,
 } from "../../store";
+import { APPLIED } from "../../types";
 import type { Anchor, Note, NoteKind } from "../../types";
 import { showPlace } from "../find/FindBar";
 import { startTour, touring } from "../help/Tour";
@@ -962,7 +963,6 @@ async function resolve(id: string, on: boolean, reply?: string) {
   notes.value = notes.value.map((n) => (n.id === id ? done : n));
   void loadNotes(true);
 }
-const APPLIED = "Applied in the worktree from the treefy app.";
 
 function Item({ n }: { n: Note }) {
   const fail = (e: unknown) =>
