@@ -316,3 +316,28 @@ describe("paint: a line of tokens as HTML, its changed words marked", () => {
     );
   });
 });
+
+describe("color: a block held once for every view of it", () => {
+  /** A block's lines as a view asking for them now is given them: the same ones while it's held. */
+  const held = (code: string) => {
+    let lines: Tok[][] = [];
+    color("notes.unknown", code, (l) => (lines = l))();
+    return lines;
+  };
+
+  test("a long file edited over and over leaves its few newest texts held, not hundreds; the ones asked for last stay", () => {
+    const [seen, left] = ["read all along", "read once"].map((t) => held(t));
+    const long = (n: number) => `${"x".repeat(1_000_000)}${n}`;
+    const first = held(long(0));
+    for (let n = 1; n <= 5; n++) {
+      const now = held(long(n));
+      expect(held(long(n))).toBe(now);
+      expect(held("read all along")).toBe(seen);
+    }
+    expect(held(long(0))).not.toBe(first);
+    expect(held("read once")).not.toBe(left);
+    // One longer than all that is held while it's the last
+    const all = held("y".repeat(5_000_000));
+    expect(held("y".repeat(5_000_000))).toBe(all);
+  });
+});

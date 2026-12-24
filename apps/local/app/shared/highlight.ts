@@ -109,19 +109,31 @@ interface Block {
   shows?: Set<(lines: Tok[][]) => void>;
   done?: true;
 }
-// The newest 500 blocks asked for, by their code, then their language: a block a card's changes and the lines around them all ask
-// for is read, split and colored once; its code keys it as it is, never copied into a longer key
+// The blocks asked for last, by their code, then their language: a block a card's changes and the lines around them all ask for is
+// read, split and colored once; its code keys it as it is, never copied into a longer key. 500 at most, of 4 million characters in
+// all, but always the last: a long file is another block at each edit an agent saves
 const blocks = new Map<string, Map<string, Block>>();
+const MOST = { blocks: 500, size: 4_000_000 };
+let size = 0;
 
 /** A block, plain, made the first time any view asks for it. */
 function blockOf(lang: string, code: string): Block {
   let langs = blocks.get(code);
-  if (!langs) {
-    if (blocks.size >= 500) {
-      blocks.delete(blocks.keys().next().value!);
+  if (langs) {
+    // Asked for again: the newest
+    blocks.delete(code);
+  } else {
+    langs = new Map();
+    size += code.length;
+    for (const old of blocks.keys()) {
+      if (blocks.size < MOST.blocks && size <= MOST.size) {
+        break;
+      }
+      blocks.delete(old);
+      size -= old.length;
     }
-    blocks.set(code, (langs = new Map()));
   }
+  blocks.set(code, langs);
   let b = langs.get(lang);
   if (!b) {
     langs.set(lang, (b = { lines: plain(code), n: 0 }));
