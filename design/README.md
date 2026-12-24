@@ -11,7 +11,7 @@ The design: why treefy is built the way it is, version by version
 ├── Borrow → what treefy can take from the tools people manage code in, each with its source → [[design/borrow]]
 ├── The plan → where you want treefy to go, and what is done: the preview, the landing page, shipping; the desktop app built and dropped → [[design/plan]]
 ├── Future → after the web UI: a desktop app built as Zed is, one core, a page to try treefy, and how it ships → [[design/future]]
-├── The app read twice, and made faster → two reviews of the whole code, what each part costs, on the branch wt/review-perf → [[design/review-perf]]
+├── The app read twice, and made faster → two reviews of the whole code, what each part costs, released as v0.41.0 → [[design/review-perf]]
 ├── The hand-off → where the work stands, for the next session (the CLI 0.9.0 and the plugin 0.10.0 out) → [[design/handoff]]
 └── Demos → pages that run in a browser, with no server
     ├── treefy Web → the web UI on treefy and a made-up shop, before the four panels → design/demos/web.html

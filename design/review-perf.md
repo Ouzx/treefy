@@ -1,7 +1,7 @@
 # The app read twice, and made faster
 
 ```tree
-The app read twice, then made faster and lighter: the branch wt/review-perf, cut from v0.40.0 on 2026-12-24, waiting for the owner
+The app read twice, then made faster and lighter: cut from v0.40.0 on 2026-12-24 as the branch wt/review-perf, released as v0.41.0
 ├── 1. What it costs → main and the branch side by side, on a made-up workspace; how to measure it again → apps/local/bench/run.ts, apps/local/bench/workspace.ts, apps/local/bench/page.ts
 ├── 2. What made the difference → each change a commit that can be read or dropped alone
 │   ├── A change builds again only what it can have changed → apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/keep.ts#keep
@@ -189,7 +189,7 @@ An eleventh reader went over the speed commits themselves and found eleven mista
 
 Running every check, over and over, found three more: a link's project was forgotten when the page was reloaded before the repos were listed, Back stayed where it was after a reload when the clock had been set back, and ten page checks could be sent to Overview when they went on too soon. Two page checks that failed now and then are steady too, one of them since before this branch.
 
-The commits say the rest, one fix each: `git log --oneline main..wt/review-perf`.
+The commits say the rest, one fix each: `git log --oneline v0.40.0..v0.41.0`.
 
 ## What was left, and why
 
@@ -231,7 +231,7 @@ The commits say the rest, one fix each: `git log --oneline main..wt/review-perf`
 
 | # | The question | What I'd do |
 | --- | --- | --- |
-| 1 | When does this ship? The installed copies run the old code until a release, and this branch, public, says what it fixes | Read the first table of the reviews, merge, and release soon |
+| 1 | When does this ship? The installed copies run the old code until a release, and this branch, public, says what it fixes | Answered: merged, and released as v0.41.0 the same day |
 | 2 | A session's start hands every open note to every agent, whosever change it is on (ADR-115) | Hand over the notes on that session's own change, and a count of the rest, as `treefy next` does |
 | 3 | Diff reads and colors every file as it opens: 153 reads for a 150-file change. A trial that reads only near the view took 12, and the page's work went from 2.1 s to 0.9; after a far jump the code is plain for a moment | Yes: PRs that long are rare, and the moment is short |
 | 4 | A window in sight but not in front, as beside a game, keeps its endless motions going: 20 % of a core on Overview and 32 % on PRs here, where no graphics card draws them | Pause them while the window isn't in front |
