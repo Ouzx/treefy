@@ -928,21 +928,24 @@ export function Palette() {
       close();
       return void window.open(i.href, "_blank", "noopener");
     }
-    const next = remember(
-      recents,
-      i.kept ??
-        (i.route
-          ? {
-              group: i.group,
-              label: i.label,
-              hint: i.hint,
-              route: i.route,
-              path: i.path,
-            }
-          : { group: "Commands", label: i.label })
-    );
-    setRecents(next);
-    kept.set(recentKey, next);
+    // A project is no place in this one, nor a command: the box lists them all, and switching to one moves none of its recents out
+    if (i.kind !== "project") {
+      const next = remember(
+        recents,
+        i.kept ??
+          (i.route
+            ? {
+                group: i.group,
+                label: i.label,
+                hint: i.hint,
+                route: i.route,
+                path: i.path,
+              }
+            : { group: "Commands", label: i.label })
+      );
+      setRecents(next);
+      kept.set(recentKey, next);
+    }
     close();
     if (i.route) {
       go(i.route);

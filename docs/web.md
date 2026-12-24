@@ -321,7 +321,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     no PR of these words, but a branch: one row says so and opens the branch
 │   │     Ctrl or ⌘ and K or P open it, with Shift and P at its commands, as VS Code's do; projects: or repos: switch the project; ` twice opens it at prs:, to switch to a PR by its name, a third time at projects:, counted on the key wherever the third lands (apps/local/app/shared/keys.ts#ticks); a word alone, pr or commits, lists that kind first; a change is found by its subject too (apps/local/app/modules/palette/Palette.tsx#Palette, apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
-│   │     your recents kept in this browser, a project's own, the newest first, eight at most (apps/local/app/shared/box.ts#remember)
+│   │     your recents kept in this browser, a project's own, the newest first, eight at most, a project switched to none of them (apps/local/app/shared/box.ts#remember)
 │   │     a menu, the change picker's too, stays a gutter inside the screen on a phone: its width capped, and slid back when its trigger sits far along the bar (apps/local/app/shared/Menu.tsx#Menu, apps/local/app/shared/util.ts#inView)
 │   │     the changes as the picker lists them, a PR by its number and title and found by its branch too (apps/local/app/shared/prs.ts#changesOf)
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/shared/box.ts#historyOf)

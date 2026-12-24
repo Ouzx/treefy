@@ -4964,3 +4964,28 @@ test("the last project disconnected, as when treefy started in no repo: the page
   ).toBeVisible();
   expect(asked.filter((url) => url.includes("undefined"))).toEqual([]);
 });
+
+test("a project picked in the box leaves its recents as they were: the box lists the projects already", async ({
+  page,
+}) => {
+  await serveHarbor(page);
+  await open(page, "#overview", "dark", "tea-timer");
+  const recent = page.locator(".palette .pg").first();
+  const pick = async (typed: string) => {
+    await page.keyboard.press("Slash");
+    await page.locator(".palette input").fill(typed);
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".palette")).toHaveCount(0);
+  };
+  await pick("Brewing a cup");
+  const kept = () =>
+    page.evaluate(() => localStorage.getItem("treefy:recent:tea-timer"));
+  const was = await kept();
+  await pick("projects: harbor-web");
+  await expect(projectOpen(page)).toHaveText("harbor-web");
+  expect(await kept()).toBe(was);
+  await pick("projects: tea-timer");
+  await expect(projectOpen(page)).toHaveText("tea-timer");
+  await page.keyboard.press("Slash");
+  await expect(recent).toHaveText("Recent");
+});
