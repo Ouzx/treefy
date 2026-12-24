@@ -833,10 +833,7 @@ function SystemTab() {
           onClick={() =>
             // The tour offered once stays offered
             (
-              (settings.value = {
-                ...DEFAULTS,
-                toured: settings.value.toured,
-              }),
+              set({ ...DEFAULTS, toured: settings.value.toured }),
               toast("Settings reset")
             )}
         >

@@ -251,8 +251,15 @@ export const settings = signal<Settings>({
   code: codeSize(keptSettings.code ?? DEFAULTS.code),
   minimap: minimapOf(keptSettings.minimap),
 });
-export const set = (s: Partial<Settings>) =>
-  (settings.value = { ...settings.value, ...s });
+/** Changes settings, here and as this browser keeps them; kept, these alone, as another window may have changed others since. */
+export const set = (s: Partial<Settings>) => {
+  kept.set("treefy:settings", {
+    ...settings.value,
+    ...kept.get<Partial<Settings>>("treefy:settings", {}),
+    ...s,
+  });
+  settings.value = { ...settings.value, ...s };
+};
 
 /** The screen's density, kept as the window moves to another screen or the browser zooms. */
 const dpr = signal(typeof window === "undefined" ? 1 : devicePixelRatio);
@@ -281,7 +288,6 @@ export const rowHeight = computed(() =>
 let ours = false;
 effect(() => {
   const s = settings.value;
-  kept.set("treefy:settings", s);
   const root = document.documentElement;
   if (s.theme !== "system") {
     root.setAttribute("data-theme", s.theme);

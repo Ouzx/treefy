@@ -32,10 +32,11 @@ const page = {
 (globalThis as { document?: unknown }).document = page;
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 // This browser's kept settings, from before the minimap was Auto, On or Off: it was turned off
+let keptSettings = JSON.stringify({ minimap: false });
 (globalThis as { localStorage?: unknown }).localStorage = {
-  getItem: (k: string) =>
-    k === "treefy:settings" ? JSON.stringify({ minimap: false }) : null,
-  setItem() {},
+  getItem: (k: string) => (k === "treefy:settings" ? keptSettings : null),
+  setItem: (k: string, v: string) =>
+    void (k === "treefy:settings" && (keptSettings = v)),
 };
 const store = await import("./store");
 
@@ -560,4 +561,21 @@ test("a mark made again with what it remembered, as undoing an unmark does, is a
 test("the app's home is Overview; a link to a page it no longer has goes there", () => {
   expect(store.home()).toEqual({ view: "overview" });
   expect(store.fromHash("#queue?entry=branch%3Awt%2Fx")).toBeUndefined();
+});
+
+test("a setting changed in another window stays as this one changes another; put back as they came, all of them go", () => {
+  const was = store.settings.value;
+  // The other window, opened beside this one: the theme it was given
+  keptSettings = JSON.stringify({ ...was, theme: "dark" });
+  store.set({ wrap: !was.wrap });
+  expect(JSON.parse(keptSettings)).toEqual({
+    ...was,
+    theme: "dark",
+    wrap: !was.wrap,
+  });
+  // This one looks as it did
+  expect(store.settings.value).toEqual({ ...was, wrap: !was.wrap });
+  store.set(store.DEFAULTS);
+  expect(JSON.parse(keptSettings)).toEqual(store.DEFAULTS);
+  store.set(was);
 });
