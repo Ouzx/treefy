@@ -47,6 +47,7 @@ export {
   wikilinks,
   type Wikilink,
 } from "./links";
+export { normal, resolve } from "./review/paths";
 export {
   changeMark,
   hash,

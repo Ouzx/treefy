@@ -5,8 +5,9 @@ import { project, readFile, reviews, route, src, toast } from "../store";
 import type { Side } from "../types";
 import { body } from "./derive";
 import { githubUrl, vscodeUrl } from "./editor";
+import { codeOf } from "./named";
 import { allPrs } from "./prs";
-import { model, places } from "./tree";
+import { model } from "./tree";
 
 /** The line the pointer is on in Files' viewer, else the line it shows first: where `.` opens the editor. */
 export const here = signal<
@@ -52,7 +53,9 @@ export async function placeHere(): Promise<
         ? review?.docs.find((d) => d.path === r.doc)?.tree
         : project.value?.catalog.flows.find((f) => f.path === r.doc)?.tree;
     const n = tree === undefined ? undefined : model(tree).byId.get(r.node);
-    const pl = n ? places(n)[0] : undefined;
+    const pl = n
+      ? codeOf(r.doc, n, r.view === "review" ? review : undefined)[0]
+      : undefined;
     if (!pl) {
       return undefined;
     }

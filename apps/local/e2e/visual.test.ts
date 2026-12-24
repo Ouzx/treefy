@@ -1254,6 +1254,14 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     const card = page.locator(".chg.sel");
     const change = card.locator(".hpart");
     const top = async () => Math.round((await change.boundingBox())!.y);
+    // Once the page has glided to it, later on a busy machine
+    await expect
+      .poll(async () => {
+        const y = await top();
+        await page.waitForTimeout(300);
+        return (await top()) - y;
+      })
+      .toBe(0);
     const was = await top();
     for (const [key, row] of [
       ["Alt+Shift+KeyS", ".cmore.down"],
@@ -4103,6 +4111,47 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
+  test("a code reference in an inner repo's doc opens that repo's file, though another has one of its name; from its tree and from the code it names", async ({
+    page,
+  }) => {
+    await openQuay(page, "#docs?doc=quay-web%2Fdocs%2Findex.md");
+    if (!(await page.locator(".docpanel button.s-coderef").count())) {
+      // Its references show with Details on
+      await page.keyboard.press("Shift+KeyE");
+    }
+    await page.locator(".docpanel button.s-coderef").first().click();
+    await expect(page).toHaveURL(/#files\?.*file=quay-web%2Fsrc%2Fbells\.ts/);
+    await expect(
+      page.locator(".fl .src", { hasText: "function bells" })
+    ).toBeVisible();
+  });
+
+  test("Files lists what is there: a file a doc names that's nowhere is no row, nor a folder of its own", async ({
+    page,
+  }) => {
+    await page.route(/\/api\/project\?/, async (r) => {
+      const res = await r.fetch();
+      const body = await res.text();
+      await r.fulfill({
+        response: res,
+        body: body
+          .replaceAll("src/berths.ts", "src/gone.ts")
+          .replaceAll("The bells → src/bells.ts", "The bells → ./bells.ts"),
+      });
+    });
+    await openQuay(page, "#files");
+    const rows = page.locator(".split2 .xtree .xr");
+    await expect(rows.first()).toBeVisible();
+    const top = await rows.evaluateAll((all) =>
+      all
+        .filter((r) => (r.getAttribute("aria-level") ?? "1") === "1")
+        .map((r) => (r as HTMLElement).dataset.path)
+    );
+    expect(top.sort()).toEqual([".gitmodules", "quay-api", "quay-web"]);
+    await page.locator(".files-filter").fill("gone");
+    await expect(rows).toHaveCount(0);
+  });
+
   test("Review's PR view shows each repo's message, one after the other", async ({
     page,
   }) => {
@@ -4371,8 +4420,12 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.locator(".dockh").first().click();
   await page.keyboard.press("Escape");
   // What the review came to: a file checked and unchecked, a verdict given and taken back
-  await page.keyboard.press("Space");
-  await page.keyboard.press("Control+Space");
+  // By the card's own check: Space goes on to the next card once this one is marked; the session's window may be over it
+  const own = page.locator(".chg[data-hunk] .ch .ck").first();
+  await own.dispatchEvent("click");
+  await expect(own).toHaveAttribute("aria-pressed", "true");
+  await own.dispatchEvent("click");
+  await expect(own).toHaveAttribute("aria-pressed", "false");
   for (let k = 0; k < 2; k++) {
     await page.keyboard.press("r");
     await page.waitForTimeout(200);

@@ -202,7 +202,11 @@ export const looseOf = (cat: Catalog) =>
  * (where a PR whose branch isn't here sits), the docs the roots reach (counted only once a repo has a root doc), the ones they can't,
  * and the flows changed in more than one place.
  */
-export function factsOf(cat: Catalog) {
+export function factsOf(
+  cat: Catalog,
+  /** The file a doc's reference names, by its path from the top (shared/named.ts#fileNamed). */
+  fileOf = (_doc: string, path: string) => path
+) {
   let nodes = 0;
   let refs = 0;
   const byFile = new Map<string, string[]>();
@@ -212,9 +216,10 @@ export function factsOf(cat: Catalog) {
     for (const n of m.byId.values()) {
       for (const pl of places(n)) {
         refs++;
-        const list = byFile.get(pl.path) ?? [];
+        const at = fileOf(f.path, pl.path);
+        const list = byFile.get(at) ?? [];
         if (!list.includes(f.title)) {
-          byFile.set(pl.path, [...list, f.title]);
+          byFile.set(at, [...list, f.title]);
         }
       }
     }
@@ -239,24 +244,6 @@ export function factsOf(cat: Catalog) {
     loose,
     overlaps,
   };
-}
-
-/**
- * A file a doc names, by its path from the workspace's top: a repo's docs name its files from its own top, so from the doc's folder up,
- * the first place that has it; as written where none does.
- */
-export function placeIn(files: ReadonlySet<string>, doc: string, path: string) {
-  for (
-    let at = doc.lastIndexOf("/");
-    at > 0;
-    at = doc.lastIndexOf("/", at - 1)
-  ) {
-    const own = `${doc.slice(0, at)}/${path}`;
-    if (files.has(own)) {
-      return own;
-    }
-  }
-  return path;
 }
 
 /** A flag's words without the doc and node it is shown under; git's "hunk" said as the app says it, a change. The PR body keeps the core's words. */

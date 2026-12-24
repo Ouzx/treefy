@@ -5,9 +5,10 @@ import { useEffect, useMemo } from "preact/hooks";
 
 import { FlowTree } from "../../shared/FlowTree";
 import { prParts } from "../../shared/md";
+import { openRef } from "../../shared/named";
 import { prsHere } from "../../shared/prs";
 import { model } from "../../shared/tree";
-import { go, loadMessage, messages, route } from "../../store";
+import { loadMessage, messages, route } from "../../store";
 import { usePrBodies } from "./PrView";
 
 /**
@@ -70,14 +71,12 @@ export function SaidTrees({
               if (f) {
                 onFile(f.path);
               } else {
-                go({
-                  view: "files",
-                  file: own,
-                  line,
-                  symbol,
-                  entry: id,
-                  side: "head",
-                });
+                void openRef(
+                  repo ? `${repo}/.` : ".",
+                  { path, line, symbol },
+                  { entry: id, side: "head" },
+                  review
+                );
               }
             }}
           />

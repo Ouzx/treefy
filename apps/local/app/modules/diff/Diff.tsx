@@ -729,7 +729,7 @@ function PrMessage({
         </span>
       </summary>
       <div class="dmsg-body article prose mdv" data-at={descriptionOf(pr)}>
-        <PrText text={text} entry={entry} />
+        <PrText text={text} entry={entry} repo={pr.repo} />
       </div>
     </details>
   );

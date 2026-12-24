@@ -10,11 +10,11 @@ import { X } from "../../shared/icons";
 import { shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
+import { openRef } from "../../shared/named";
 import { rootOf } from "../../shared/tree";
 import { toggle } from "../../shared/util";
 import {
   active,
-  go,
   marks,
   notes,
   notesOn,
@@ -23,6 +23,7 @@ import {
   route,
   toast,
   writeNote,
+  reviews,
 } from "../../store";
 import { resolveDoc } from "../docs/Docs";
 
@@ -101,14 +102,12 @@ export function FlowPane({
           writeNote({ doc: v.doc.path, node: v.m.names.get(id) ?? id })
         }
         onRef={(pl) =>
-          go({
-            view: "files",
-            file: pl.path,
-            line: pl.line,
-            symbol: pl.symbol,
-            entry: route.value.entry,
-            side: "head",
-          })
+          void openRef(
+            v.doc.path,
+            pl,
+            { entry: route.value.entry, side: "head" },
+            reviews.value.get(route.value.entry ?? "")
+          )
         }
         onWiki={(l) => {
           const to = resolveDoc(p.catalog, l.doc);

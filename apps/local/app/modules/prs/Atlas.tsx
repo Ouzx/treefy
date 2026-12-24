@@ -22,6 +22,7 @@ import {
 import { reviewOf } from "../../shared/inbox";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
+import { codeOf } from "../../shared/named";
 import { outline } from "../../shared/outline";
 import {
   allPrs,
@@ -34,7 +35,7 @@ import {
 import { reveal } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
-import { model, places } from "../../shared/tree";
+import { model } from "../../shared/tree";
 import { fuzzy, store as kept, plural, zoomOf } from "../../shared/util";
 import {
   fill,
@@ -137,7 +138,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     const out = new Map<string, { path: string; title: string }[]>();
     for (const f of cat.flows) {
       for (const [, n] of model(f.tree).byId) {
-        for (const pl of places(n)) {
+        for (const pl of codeOf(f.path, n)) {
           const list = out.get(pl.path) ?? [];
           if (!list.some((x) => x.path === f.path)) {
             out.set(pl.path, [...list, { path: f.path, title: f.title }]);

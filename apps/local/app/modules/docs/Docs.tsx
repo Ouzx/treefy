@@ -9,10 +9,11 @@ import { DetailsToggle, FlowTree } from "../../shared/FlowTree";
 import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
+import { codeOf, openRef, openRefAt, useRepoFiles } from "../../shared/named";
 import { reveal, still } from "../../shared/scroll";
 import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
-import { links as linksOf, model, places } from "../../shared/tree";
+import { links as linksOf, model } from "../../shared/tree";
 import { ago, plural, toggle } from "../../shared/util";
 import { go, name, project, src, writeNote } from "../../store";
 import type { Commit } from "../../types";
@@ -156,23 +157,25 @@ function Doc({
     }
     return out;
   }, [cat, path]);
+  // The files its references name, known once the repo's are listed
+  const listed = useRepoFiles();
   const code = useMemo(() => {
     const seen = new Map<
       string,
       { path: string; symbol?: string; line?: number }
     >();
     for (const n of m.byId.values()) {
-      for (const pl of places(n)) {
+      for (const pl of codeOf(path, n)) {
         seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ""}`, pl);
       }
     }
     return [...seen.values()];
-  }, [m]);
+  }, [m, path, listed]);
   // The symbols and lines the node in view names: their commits are its history in the code
   const named = useMemo(() => {
     const n = hot === undefined ? undefined : m.byId.get(hot);
     const seen = new Map(
-      (n ? places(n) : []).flatMap((pl) =>
+      (n ? codeOf(path, n) : []).flatMap((pl) =>
         pl.symbol || pl.line
           ? [
               [
@@ -189,7 +192,7 @@ function Doc({
       )
     );
     return [...seen.values()];
-  }, [hot, m]);
+  }, [hot, m, path, listed]);
   // A node asked for within the doc open is picked too, as on opening it
   useEffect(() => {
     if (!node) {
@@ -245,15 +248,7 @@ function Doc({
       }
       return;
     }
-    const ref = t.closest<HTMLElement>("[data-path]");
-    if (ref) {
-      go({
-        view: "files",
-        file: ref.dataset.path!,
-        line: ref.dataset.line ? Number(ref.dataset.line) : undefined,
-        symbol: ref.dataset.symbol,
-      });
-    }
+    openRefAt(path, e);
   };
   if (!doc && !flow) {
     return (
@@ -360,14 +355,7 @@ function Doc({
               onComment={(id) =>
                 writeNote({ doc: path, node: m.names.get(id) ?? id })
               }
-              onRef={(pl) =>
-                go({
-                  view: "files",
-                  file: pl.path,
-                  line: pl.line,
-                  symbol: pl.symbol,
-                })
-              }
+              onRef={(pl) => void openRef(path, pl)}
               onWiki={(l) => {
                 const to = resolveDoc(cat, l.doc);
                 if (to) {

@@ -34,6 +34,7 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
+import { fileNamed, useRepoFiles } from "../../shared/named";
 import { PrRefs } from "../../shared/PrMark";
 import {
   allPrs,
@@ -135,7 +136,8 @@ const again = paced(() => void readPrs().catch(() => {}), 3000);
 export function Overview() {
   const p = project.value!;
   const cat = p.catalog;
-  const facts = useMemo(() => factsOf(cat), [cat]);
+  const listed = useRepoFiles();
+  const facts = useMemo(() => factsOf(cat, fileNamed), [cat, listed]);
   // W and S walk the inbox's rows, then the recent commits and the merge order; D or Enter on one opens it, as its button does; a
   // PR's keys press the focused row's action. Listened for before the paint, as a dialog's keys are: one pressed as the page shows is
   // never lost

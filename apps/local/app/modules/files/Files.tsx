@@ -2,28 +2,19 @@ import { signal } from "@preact/signals";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Empty, Seg } from "../../shared/bits";
-import { placeIn } from "../../shared/derive";
 import { sideIn } from "../../shared/files";
 import type { Naming } from "../../shared/FileSide";
 import { FileTree } from "../../shared/FileTree";
 import { Code, FileIcon, Search } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { walk } from "../../shared/Modal";
+import { codeOf, useRepoFiles } from "../../shared/named";
 import { SideLine } from "../../shared/SideLine";
 import { readSince } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
-import { model, places } from "../../shared/tree";
+import { model } from "../../shared/tree";
 import { fuzzy, plural } from "../../shared/util";
-import {
-  go,
-  loadReview,
-  name,
-  patch,
-  project,
-  reviews,
-  route,
-  src,
-} from "../../store";
+import { go, loadReview, patch, project, reviews, route } from "../../store";
 import { SearchPane } from "./Search";
 import { Viewer } from "./Viewer";
 
@@ -91,21 +82,6 @@ function FilesKeys() {
 /** Whether Files shows who last changed each line: its key flips it, for every file, until the page reloads. */
 export const blameOn = signal(false);
 
-/** The repo's files as the server last listed them, by project: shown at once, and read again each time Files opens. */
-const repoFiles = signal<
-  { name: string; files: string[]; cut: boolean } | undefined
->(undefined);
-function useRepoFiles() {
-  const at = name.value;
-  useEffect(() => {
-    src.value
-      .files?.(at)
-      .then((l) => name.value === at && (repoFiles.value = { name: at, ...l }))
-      .catch(() => {});
-  }, [at]);
-  return repoFiles.value?.name === at ? repoFiles.value : undefined;
-}
-
 export function Files() {
   const p = project.value!;
   const r = route.value;
@@ -117,14 +93,14 @@ export function Files() {
   }, [r.entry]);
   // The whole repo, once the server lists it; a snapshot holds only the files named and changed
   const repoFiles = useRepoFiles();
-  const onDisk = useMemo(() => new Set(repoFiles?.files), [repoFiles]);
+  const onDisk = repoFiles?.files;
   const named = useMemo(() => {
     const map = new Map<string, Naming[]>();
     for (const f of p.catalog.flows) {
       const m = model(f.tree);
       for (const [id, n] of m.byId) {
-        for (const pl of places(n)) {
-          const at = placeIn(onDisk, f.path, pl.path);
+        for (const pl of codeOf(f.path, n)) {
+          const at = pl.path;
           const list = map.get(at) ?? [];
           list.push({
             doc: f.path,
@@ -141,9 +117,16 @@ export function Files() {
     return map;
   }, [p, onDisk]);
   const changed = new Set(review?.files.map((f) => f.path) ?? []);
+  // A file a doc names that isn't there is no file to list
   const known = useMemo(
-    () => [...new Set([...named.keys(), ...changed])].sort(),
-    [named, review]
+    () =>
+      [
+        ...new Set([
+          ...[...named.keys()].filter((x) => !onDisk || onDisk.has(x)),
+          ...changed,
+        ]),
+      ].sort(),
+    [named, review, onDisk]
   );
   const all = useMemo(
     () =>
@@ -168,11 +151,7 @@ export function Files() {
           .map((h) => h.x)
       : hits.map((h) => h.x);
   }, [q, all]);
-  const path =
-    r.file ??
-    known.find((x) => onDisk.has(x) || changed.has(x)) ??
-    known[0] ??
-    all[0];
+  const path = r.file ?? known[0] ?? all[0];
   // A phone shows the files or the file, one at a time; a file opened, from the list or anywhere, shows the file
   const [mobile, setMobile] = useState<"list" | "file">("file");
   useEffect(() => setMobile("file"), [r.file, r.line, r.symbol]);
@@ -238,7 +217,7 @@ export function Files() {
             <div class="sh">
               <div class="muted" style={{ fontSize: "var(--text-md)" }}>
                 {repoFiles
-                  ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.length.toLocaleString()}` : ""}; the ones no tree doc names are shaded${review ? ", and a dot marks what this change touches" : ""}.`
+                  ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.size.toLocaleString()}` : ""}; the ones no tree doc names are shaded${review ? ", and a dot marks what this change touches" : ""}.`
                   : `The files tree docs name${review ? ", and the ones this change touches" : ""}.`}
               </div>
               <div

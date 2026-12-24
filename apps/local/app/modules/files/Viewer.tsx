@@ -29,6 +29,7 @@ import {
 } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
+import { openRef, openRefAt } from "../../shared/named";
 import { SideLine } from "../../shared/SideLine";
 import { useText } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
@@ -289,15 +290,7 @@ export function Viewer({
       }
       return;
     }
-    const ref = t.closest<HTMLElement>("[data-path]");
-    if (ref) {
-      go({
-        view: "files",
-        file: ref.dataset.path!,
-        line: ref.dataset.line ? Number(ref.dataset.line) : undefined,
-        symbol: ref.dataset.symbol,
-      });
-    }
+    openRefAt(path, e);
   };
   // Brought into view as it's asked for; the file written after that moves nothing
   const went = useRef<{ to: string; at: number }>(undefined);
@@ -714,10 +707,21 @@ export function Viewer({
               at={at}
             />
           ) : shown === undefined ? (
-            <Empty icon={<FileIcon />} title="Not in this snapshot">
+            <Empty
+              icon={<FileIcon />}
+              title={
+                src.value.snapshot
+                  ? "Not in this snapshot"
+                  : "No such file here"
+              }
+            >
               {path} isn't on{" "}
               {at ? `the ${at.side} side of this change` : "disk"}
-              {src.value.snapshot ? ", or this page didn’t keep it" : ""}.
+              {src.value.snapshot
+                ? ", or this page didn’t keep it."
+                : at
+                  ? "."
+                  : ": it's gone, or on a branch that isn't checked out here."}
             </Empty>
           ) : bin ? (
             <BinaryFile path={path} size={bin.size} at={at} />
@@ -731,14 +735,7 @@ export function Viewer({
                   <div class="treecard" key={i}>
                     <FlowTree
                       tree={model(p.tree).tree}
-                      onRef={(pl) =>
-                        go({
-                          view: "files",
-                          file: pl.path,
-                          line: pl.line,
-                          symbol: pl.symbol,
-                        })
-                      }
+                      onRef={(pl) => void openRef(path, pl)}
                     />
                   </div>
                 ) : (

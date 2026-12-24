@@ -7,6 +7,7 @@ import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Check, External, PullRequest, X } from "../../shared/icons";
 import { prParts } from "../../shared/md";
+import { openRef, openRefAt } from "../../shared/named";
 import { PrMark } from "../../shared/PrMark";
 import { prsHere, refOf, standingOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
@@ -21,6 +22,7 @@ import {
   name,
   src,
   writeNote,
+  reviews,
 } from "../../store";
 import type { Anchor, Entry, Pr } from "../../types";
 import { placeOf } from "../session/Mention";
@@ -174,7 +176,7 @@ export function PrView({
                 <Md text={msg.text} entry={id} />
               ) : pr ? (
                 src.value.prBody ? (
-                  <PrText text={texts[i]} entry={id} />
+                  <PrText text={texts[i]} entry={id} repo={pr.repo} />
                 ) : (
                   <p class="faint">
                     This page holds no description: treefy app reads it from
@@ -248,48 +250,54 @@ export function usePrBodies(prs: readonly Pr[]) {
 export const PrText = ({
   text,
   entry,
+  repo,
 }: {
   text: string | null | undefined;
   entry: string;
+  /** The repo its PR is in, by its path from the workspace's top. */
+  repo?: string;
 }) =>
   text === undefined ? (
     <p class="faint">Reading its description from GitHub…</p>
   ) : text === null ? (
     <p class="faint">Its description couldn't be read from GitHub.</p>
   ) : (
-    <Md text={text} entry={entry} />
+    <Md text={text} entry={entry} repo={repo} />
   );
 
 /**
  * Markdown as a PR's description reads (ADR-122): through the app's renderer, treefy's own sections left out, its fenced trees drawn
  * as the app draws trees; a code reference, in a tree or the prose, opens its file on the change's side.
  */
-function Md({ text, entry }: { text: string; entry: string }) {
+function Md({
+  text,
+  entry,
+  repo = "",
+}: {
+  text: string;
+  entry: string;
+  repo?: string;
+}) {
   const md = useMemo(() => prParts(text), [text]);
-  const toFile = (file: string, line?: number, symbol?: string) =>
-    go({ view: "files", file, line, symbol, entry, side: "head" });
+  // Its paths are its own repo's, from that repo's top
+  const from = repo ? `${repo}/.` : ".";
+  const there = { entry, side: "head" as const };
   if (!md.length) {
     return <p class="faint">No description.</p>;
   }
   return (
     <div
       class="md-parts"
-      onClick={(e) => {
-        const ref = (e.target as HTMLElement).closest<HTMLElement>(
-          "[data-path]"
-        );
-        if (ref) {
-          const { path, line, symbol } = ref.dataset;
-          toFile(path!, line ? Number(line) : undefined, symbol);
-        }
-      }}
+      onClick={(e) => openRefAt(from, e, there, reviews.value.get(entry))}
     >
       {md.map((p, i) =>
         "tree" in p ? (
           <div class="treecard" key={i}>
             <FlowTree
               tree={model(p.tree).tree}
-              onRef={(pl) => toFile(pl.path, pl.line, pl.symbol)}
+              onRef={(pl) =>
+                void openRef(from, pl, there, reviews.value.get(entry))
+              }
             />
           </div>
         ) : (

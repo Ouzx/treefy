@@ -54,6 +54,7 @@ import {
 import { byRank } from "../../shared/inbox";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
+import { codeOf } from "../../shared/named";
 import { PrMark } from "../../shared/PrMark";
 import {
   allPrs,
@@ -70,7 +71,7 @@ import {
 } from "../../shared/prs";
 import { tasksHere } from "../../shared/tasks";
 import { Keys } from "../../shared/Tip";
-import { model, places } from "../../shared/tree";
+import { model } from "../../shared/tree";
 import { useSearched } from "../../shared/used";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
 import { openInEditor, openOnGitHub } from "../../shared/where";
@@ -394,7 +395,7 @@ export function Palette() {
             route: { view: "docs", doc: f.path, node: id },
           });
         }
-        for (const pl of places(n)) {
+        for (const pl of codeOf(f.path, n)) {
           file(pl.path);
         }
       }
@@ -572,7 +573,7 @@ export function Palette() {
     const out = new Map<string, Item>();
     for (const f of p?.catalog.flows ?? []) {
       for (const n of model(f.tree).byId.values()) {
-        for (const pl of places(n)) {
+        for (const pl of codeOf(f.path, n)) {
           if (pl.symbol) {
             out.set(`${pl.path}#${pl.symbol}`, {
               group: "Symbols tree docs name",

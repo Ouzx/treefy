@@ -10,10 +10,11 @@ import { CheckButton } from "../../shared/FlowTree";
 import { paint, useTokens } from "../../shared/highlight";
 import { External, Flag as FlagIcon, PathIcon } from "../../shared/icons";
 import type { State } from "../../shared/marks";
+import { codeOf, repoFiles } from "../../shared/named";
 import { useText } from "../../shared/text";
-import { ancestors, places, rootOf } from "../../shared/tree";
+import { ancestors, rootOf } from "../../shared/tree";
 import { plural, splitPath } from "../../shared/util";
-import { active, go, prereviews, route } from "../../store";
+import { active, go, prereviews, route, reviews } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
 import { Section } from "./FlowPane";
 
@@ -72,6 +73,8 @@ export function NodeCard({
   /** Its own check: its code's changes, else its own lines; the root's, its flow's. None in the Wizard, whose step has its own. */
   check?: { state: State; share: number; onCheck: () => void };
 }) {
+  const listed = repoFiles();
+  const review = reviews.value.get(active.value ?? "");
   const n = v.m.byId.get(id);
   const s = v.sections.get(id);
   const flags = v.flags.get(id) ?? [];
@@ -87,11 +90,11 @@ export function NodeCard({
       string,
       { path: string; line?: number; symbol?: string }
     >();
-    for (const pl of n ? places(n) : []) {
+    for (const pl of n ? codeOf(v.doc.path, n, review) : []) {
       seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ""}`, pl);
     }
     return [...seen.values()];
-  }, [n]);
+  }, [n, review, listed]);
   if (!n) {
     return null;
   }
