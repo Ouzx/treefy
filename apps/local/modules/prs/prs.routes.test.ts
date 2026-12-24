@@ -373,6 +373,38 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
     });
   });
 
+  test("GitHub answering one of the two lists of a repo's PRs alone is no answer: every PR read before stays, and the sync says so", async () => {
+    const dir = fixture();
+    let failing: string | undefined;
+    const { send, json } = await start(dir, {
+      gh: async (args) => {
+        const state = args[args.indexOf("--state") + 1];
+        if (args[1] !== "list") {
+          return "{}";
+        }
+        if (state === failing) {
+          throw new Error("HTTP 502");
+        }
+        return JSON.stringify(
+          state === "open"
+            ? [{ ...PR, number: 1, headRefName: "wt/old" }]
+            : [{ ...PR, number: 150, state: "MERGED", headRefName: "wt/new" }]
+        );
+      },
+      fetch: async () => true,
+    });
+    const prs = async () =>
+      ((await json("/api/prs")) as PrGraph).prs.flatMap((x) => x.number ?? []);
+    await again(send);
+    expect(await prs()).toEqual([1, 150]);
+    for (failing of ["open", "all"]) {
+      expect(await again(send)).toMatchObject({
+        error: "GitHub didn't answer for its PRs: the ones read before stay",
+      });
+      expect(await prs()).toEqual([1, 150]);
+    }
+  });
+
   test("a repo GitHub stops answering for keeps the PRs read before, and is named; answered again, they're read anew", async () => {
     const { ws } = workspace();
     let answers = true;

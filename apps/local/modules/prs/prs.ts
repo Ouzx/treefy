@@ -223,7 +223,8 @@ export async function prGraph(
       )
     )
   );
-  const raw = outs.find((o) => o !== undefined);
+  // One list of the two says too little: the PRs only the other holds would read as gone, so GitHub answered when both did
+  const missing = outs.filter((o) => o === undefined).length;
   const byNumber = new Map<number, GhPr>();
   for (const out of outs) {
     try {
@@ -507,12 +508,13 @@ export async function prGraph(
     meet(a, b.head, files);
     meet(b, a.head, files);
   }
-  const method = raw === undefined ? undefined : await methodOf(run, root);
+  const method =
+    missing === outs.length ? undefined : await methodOf(run, root);
   const on = [...out].find(([, at]) => at === root)?.[0];
   return {
     base,
     ...(on && { on }),
-    source: raw === undefined ? "local" : "github",
+    source: missing ? "local" : "github",
     prs,
     ...(method && { method }),
   };

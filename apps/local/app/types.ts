@@ -325,7 +325,7 @@ export interface Checks {
   failing: { name: string; url?: string }[];
 }
 
-/** The PRs of a repo, from GitHub when `gh` can reach it, else its branches alone; and the branch they merge into. */
+/** The PRs of a repo, from GitHub when `gh` can reach it, else its branches alone, with the PRs of half an answer; and the branch they merge into. */
 export interface PrGraph {
   /** The repo they're in, by its path from the workspace's top; none for the workspace's own. */
   repo?: string;

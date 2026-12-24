@@ -133,7 +133,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     checked whole, else 400 and nothing written; JSON only, else 415 (apps/local/modules/marks/marks.routes.ts#reviewFlaw); a file of another version, or not JSON → 500, never written over
 │   │   ├── /api/marks/merge  POST merges a browser's review in: every mark of both, the newer of what each remembers, of the verdict and of the look; the file's answers kept → apps/local/app/types.ts#merged
 │   │   ├── /api/prs ........ the PRs gh lists and the branches with none, read again behind the graph kept a minute on → apps/local/modules/prs/prs.ts#prGraph, apps/local/modules/prs/prs.routes.ts#prsRoutes
-│   │   │     every open PR, and the hundred newest of any state, each once
+│   │   │     every open PR, and the hundred newest of any state, each once; gh answering for one of the two alone is GitHub not answering
 │   │   │     a fork's PR is no branch here of its name, unless that branch is at its head, as gh pr checkout leaves it
 │   │   │     a PR stacked on the one whose head is its base; never one into the base, one from a fork, nor round a loop of bases
 │   │   │     inside=1, a graph for each repo inside a workspace, naming it, from the copies a sync keeps, so gh is asked no more often (ADR-136, apps/local/modules/repos/repo.ts#repoAt)
