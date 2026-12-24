@@ -7,9 +7,10 @@ import { finder, search } from "../../shared/box";
 import type { Naming } from "../../shared/FileSide";
 import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
 import { light } from "../../shared/lit";
+import { readSince } from "../../shared/text";
 import { useSearched } from "../../shared/used";
 import { plural, splitPath } from "../../shared/util";
-import { fill, go, name, readFile, reviews, route, src } from "../../store";
+import { fill, go, name, reviews, route, src } from "../../store";
 import type { Def, Hit, Side } from "../../types";
 import { marked } from "../peek/Peek";
 
@@ -117,14 +118,13 @@ export function SearchPane({
       return;
     }
     let live = true;
+    // These hits' files alone, on the side they were found: another search's may read otherwise
     const need = files
       .map(([p]) => p)
-      .filter((p) => named.get(p)?.some((n) => n.symbol) && !texts.has(p));
+      .filter((p) => named.get(p)?.some((n) => n.symbol));
     void Promise.all(
-      need.map(async (p) => [p, (await readFile(p, at)) ?? ""] as const)
-    ).then(
-      (got) => live && got.length && setTexts((t) => new Map([...t, ...got]))
-    );
+      need.map(async (p) => [p, (await readSince(p, at)) ?? ""] as const)
+    ).then((got) => live && setTexts(new Map(got)));
     return () => {
       live = false;
     };

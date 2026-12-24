@@ -5118,6 +5118,41 @@ test.describe("Files beside a review: what the review says of a file, on the sid
     await expect(page.locator(".fl").first()).toBeVisible();
     await expect(marks).toHaveCount(0);
   });
+
+  test("the search by nodes reads each side's own lines: a hit after the change stays under its node, wherever you searched before", async ({
+    page,
+  }) => {
+    // The branch puts eight lines over the symbol the node names
+    const over = (url: string) => (url.includes("side=head") ? 8 : 0);
+    const code = "export function steep() {\n  return pour();\n}\n";
+    await page.route(/\/api\/file\?.*timer\.ts/, (route) =>
+      route.fulfill({
+        contentType: "text/plain",
+        body: `${"// tea\n".repeat(over(route.request().url()))}${code}`,
+      })
+    );
+    await page.route(/\/api\/grep\?/, (route) =>
+      route.fulfill({
+        json: {
+          hits: [
+            {
+              path: "src/timer.ts",
+              line: 2 + over(route.request().url()),
+              text: "  return pour();",
+            },
+          ],
+          cut: false,
+        },
+      })
+    );
+    await open(page, "#files?entry=branch%3Awt%2Fsteep-alarm&find=pour");
+    const group = page.locator(".sx-gh");
+    await page.locator(".sx-sum button", { hasText: "Nodes" }).click();
+    await expect(group).toContainText("steep");
+    await page.locator(".sx-q button", { hasText: "After" }).click();
+    await expect(page.locator(".sx-h .ln")).toHaveText("10");
+    await expect(group).toContainText("steep");
+  });
 });
 
 /**
