@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import type { Review, ReviewNote as Note } from "../src";
-import { revOf, turnOf } from "../src";
+import { heldAt, review, revOf, turnOf } from "../src";
+import { git, io, write } from "./fixture";
+import { base, doc, NODES, SEND } from "./review-helpers";
 
 const note = (id: string, more: Partial<Note> = {}): Note => ({
   id,
@@ -53,6 +55,28 @@ describe("revOf: the revision a change is at", () => {
     expect(revOf(r("worktree", [""]))).not.toBe(
       revOf(r("worktree", [""], "+b"))
     );
+  });
+
+  test("a worktree's tree doc rewritten is a new revision, so an approval of its first words doesn't hold; one it left alone is none", async () => {
+    const dir = base();
+    const at = async (...nodes: string[]) => {
+      write(dir, { "docs/job.md": doc(...nodes) });
+      return revOf(await review(io, dir, { kind: "worktree", path: dir }));
+    };
+    const send = "└── 2. send it, up to 5 at once → src/job.ts#send";
+    const first = await at(NODES[0]!, send);
+    expect(await at(NODES[0]!, send)).toBe(first);
+    expect(heldAt(first, await at(NODES[0]!, send.replace("5", "50")))).toBe(
+      false
+    );
+    // Code alone: the doc that explains it is in the review, and none of the change
+    write(dir, { "src/job.ts": SEND });
+    const code = await review(io, dir, { kind: "worktree", path: dir });
+    git(dir, "checkout", "-q", "docs/job.md");
+    const alone = await review(io, dir, { kind: "worktree", path: dir });
+    expect(alone.docs.map((d) => d.status)).toEqual(["unchanged"]);
+    expect(revOf(alone)).toBe(revOf({ ...alone, docs: [] }));
+    expect(revOf(code)).not.toBe(revOf(alone));
   });
 });
 

@@ -107,10 +107,21 @@ export function reviewFile(text: string | undefined, path: string): ReviewFile {
   return f;
 }
 
-/** The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, new as soon as it changes. */
+/**
+ * The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, its code and its tree docs,
+ * new as soon as it changes.
+ */
 export const revOf = (r: Review) =>
   r.target.kind === "worktree"
-    ? `w:${hash(JSON.stringify(r.files))}`
+    ? `w:${hash(
+        JSON.stringify([
+          ...r.files,
+          // What a doc attaches follows other docs too: only its own words count
+          ...r.docs.flatMap(({ attach: _, ...d }) =>
+            d.status === "unchanged" ? [] : [d]
+          ),
+        ])
+      )}`
     : r.repos.map((x) => x.head).join(",");
 
 /**
