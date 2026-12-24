@@ -11,7 +11,7 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them, a
 │   │     the task keeps the second one's name; what had joined the first goes with it
 │   └── --alone → a task of its own again, the ones that had joined it staying together → apps/local/shared/tasks.ts#aloneTask
 ├── 2. What its agent says of it → treefy task --says, or the MCP tool task: one line a branch → packages/core/src/task.ts#TaskLine, apps/cli/verbs/task.ts#taskText
-│     a file each in the store, so two agents never write over each other's (apps/local/shared/notes.ts#saveTaskLine)
+│     a file each in the store, changed under its lock, so two calls at once never write over each other's (apps/local/shared/notes.ts#changeTaskLine)
 │     a joined branch with none reads its task's, by one rule for the CLI and the app (packages/core/src/task.ts#lineOf, packages/core/src/task.ts#linesOf, apps/local/shared/tasks.ts#tasksSaid, apps/local/app/shared/tasks.ts#tasksHere)
 │   ├── What it does → one sentence, 140 characters at most → packages/core/src/task.ts#saysOf
 │   ├── --after → the branches that merge before it, past its PRs' own bases; none clears them; the task waits for what any of its branches says → packages/core/src/task.ts#waitsOf

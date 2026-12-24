@@ -12,7 +12,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
 │   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
 │   ├── images/<name> ........ an image pasted into a note, under a random name, its type by its bytes → apps/local/shared/notes.ts#saveImage, apps/local/shared/notes.ts#imageAt
-│   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#saveTaskLine
+│   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#changeTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos

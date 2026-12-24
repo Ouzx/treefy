@@ -536,6 +536,13 @@ export const taskLines = (store: string): TaskLine[] => {
 export const saveTaskLine = (store: string, l: TaskLine) =>
   put(tourFile(store, l.entry, "lines"), l);
 
+/** Changes a branch's line, from the one its file holds then, none before the first: what another call wrote in between stays. */
+export const changeTaskLine = (
+  store: string,
+  entry: string,
+  change: (own?: TaskLine) => TaskLine
+) => edit<TaskLine>(tourFile(store, entry, "lines"), change);
+
 // Doubts: where agents were unsure as they worked, one file for the home, the newest 500 kept
 const doubtFile = (store: string) => join(store, "doubts.json");
 export const doubts = (store: string): Doubt[] => got(doubtFile(store)) ?? [];

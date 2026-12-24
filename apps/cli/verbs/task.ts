@@ -2,7 +2,7 @@ import { basename, join } from "node:path";
 
 import { lineOf, plural, saysOf, submodules, waitsOf } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
-import { saveTaskLine, taskLines } from "@treefy/local/shared/notes";
+import { changeTaskLine } from "@treefy/local/shared/notes";
 import {
   aloneTask,
   branchesOf,
@@ -81,15 +81,8 @@ export async function taskText(
     joinTask(store, name, await here(other));
   }
   if (says !== undefined || after || first) {
-    const entry = `branch:${name}`;
-    const own = taskLines(store).find((l) => l.entry === entry);
-    if (says === undefined && !own) {
-      throw new Error(
-        `${name} has no sentence yet: give it one with --says "<what it does>"`
-      );
-    }
-    const before = (after ?? own?.after ?? []).filter((b) => b !== "none");
-    for (const b of after ? before : []) {
+    const before = after?.filter((b) => b !== "none");
+    for (const b of before ?? []) {
       if (branchesOf(store, name).includes(await here(b))) {
         throw new Error(`${name} can't come after itself (${b})`);
       }
@@ -101,13 +94,22 @@ export async function taskText(
       );
     }
     const session = sessionHere();
-    saveTaskLine(store, {
-      entry,
-      says: says === undefined ? own!.says : saysOf(says),
-      after: before,
-      repos: first ?? own?.repos ?? [],
-      ...(session && { session }),
-      written: new Date().toISOString(),
+    const entry = `branch:${name}`;
+    // What isn't given is kept as the line has it now, once all of that is checked: an agent may make two of these calls at once
+    changeTaskLine(store, entry, (own) => {
+      if (says === undefined && !own) {
+        throw new Error(
+          `${name} has no sentence yet: give it one with --says "<what it does>"`
+        );
+      }
+      return {
+        entry,
+        says: says === undefined ? own!.says : saysOf(says),
+        after: before ?? own?.after ?? [],
+        repos: first ?? own?.repos ?? [],
+        ...(session && { session }),
+        written: new Date().toISOString(),
+      };
     });
   }
   const branches = branchesOf(store, name);

@@ -1,9 +1,13 @@
+import { spawn } from "node:child_process";
+import { existsSync, writeFileSync } from "node:fs";
+
 import { lineOf } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { saveNote } from "@treefy/local/shared/notes";
 import { joined, tasksSaid } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
+import { CLI } from "../shared/fixture";
 import { note, run, workspace } from "../shared/workspace";
 
 /** What a task with no line says of it. */
@@ -72,6 +76,34 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     });
     run(["task", "--after", "none"], wt);
     expect(lineOf(tasksSaid(store), "wt/send")?.after).toEqual([]);
+  });
+
+  test("a sentence saved while another call looks for the branch to merge after stays: both changes hold, as of an agent's two calls at once", async () => {
+    const { ws, wt, store } = workspace();
+    fx.branch(ws, "wt/base", { "b.md": "b\n" });
+    run(["task", "--says", "Old words."], wt);
+    // A git that waits, asked for that branch, until the other call is done
+    const bin = fx.scratch();
+    writeFileSync(
+      `${bin}/git`,
+      `#!/bin/sh\ncase "$*" in *refs/heads/wt/base*) touch ${bin}/asked; while [ ! -e ${bin}/go ]; do sleep 0.02; done;; esac\nPATH="${process.env.PATH}" exec git "$@"\n`,
+      { mode: 0o755 }
+    );
+    const call = spawn("bun", [CLI, "task", "--after", "wt/base"], {
+      cwd: wt,
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+    });
+    const ended = new Promise((done) => call.once("exit", done));
+    await expect
+      .poll(() => existsSync(`${bin}/asked`), { timeout: 10_000 })
+      .toBe(true);
+    run(["task", "--says", "Empty batches wait."], wt);
+    writeFileSync(`${bin}/go`, "");
+    expect(await ended).toBe(0);
+    expect(lineOf(tasksSaid(store), "wt/send")).toMatchObject({
+      says: "Empty batches wait.",
+      after: ["wt/base"],
+    });
   });
 
   test("a line that names a branch or a repo that isn't here, or its own branch, is refused and changes nothing", () => {
