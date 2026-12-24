@@ -325,6 +325,37 @@ describe("treefy notes and treefy tour", () => {
     expect(ready()).toEqual([1, t("Left in branch:wt/send:", ...flagged, "")]);
   });
 
+  test("a stacked PR's branch and its base that share their names with tags are read, and named, as the branches", () => {
+    const dir = fx.repo({ "a.ts": "a\n" });
+    fx.branch(dir, "wt/base", { "src/one.ts": "one\n" });
+    fx.git(dir, "checkout", "-qb", "wt/send", "wt/base");
+    fx.commit(dir, {
+      "src/two.ts": "two\n",
+      "docs/tea.md": t("# Tea", "", "```tree", "Tea", "└── pour", "```", ""),
+    });
+    for (const tag of ["wt/base", "wt/send"]) {
+      fx.git(dir, "tag", tag, "main");
+    }
+    const { bin, cli, ready } = faked(dir);
+    writeFileSync(
+      `${bin}/${basename(dir)}.json`,
+      JSON.stringify({
+        baseRefName: "wt/base",
+        body: "",
+        comments: [],
+        state: "OPEN",
+        url: "https://github.com/o/tea/pull/2",
+      })
+    );
+    const [, left] = ready();
+    expect(left).toContain("  - src/two.ts: 1 hunk no node explains\n");
+    expect(left).not.toContain("src/one.ts");
+    // The command it says to run reads the same change
+    const word = /treefy review --body (commit:\S+),/.exec(String(left))![1]!;
+    const files = JSON.parse(String(cli(["review", "--json", word])[1])).files;
+    expect(files.map((f: { path: string }) => f.path)).toEqual(["src/two.ts"]);
+  });
+
   test("treefy ready covers the whole change: every repo its branch is in, each one's flags answered by that repo's own PR, one tour and one pre-review with a step in each", () => {
     const { ws, wt, store } = workspace();
     // app, a second repo of the workspace, on the same branch: a file no node explains

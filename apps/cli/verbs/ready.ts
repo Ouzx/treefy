@@ -61,6 +61,12 @@ const list = (text: string, how: string, items: string[]): Left[] =>
 const one = (on: unknown, text: string, how: string): Left[] =>
   on ? [{ text, how }] : [];
 
+/** A branch by the shortest name git reads as it: its own, or with heads/ before it where a tag has that; "" for one not here. */
+const shortest = async (at: string, ref: string) =>
+  (
+    await io.git(["-C", at, "for-each-ref", "--format=%(refname:short)", ref])
+  ).trim();
+
 /** The repos a change changes: one its part is merged in already, its branch still here, has nothing left to say or to walk through. */
 const changedRepos = ({ repos }: Pick<Review, "repos">) =>
   repos.filter((x) => x.base !== x.head);
@@ -175,28 +181,23 @@ export async function readyOf(dir: string, word?: string) {
       const from =
         pr &&
         !(await integration(io, at)).some((x) => x.endsWith(`/${pr.base}`)) &&
-        ((
-          await io.git([
-            "-C",
-            at,
-            "rev-parse",
-            "-q",
-            "--verify",
-            `refs/remotes/origin/${pr.base}`,
-          ])
-        ).trim()
-          ? `origin/${pr.base}`
-          : pr.base);
+        ((await shortest(at, `refs/remotes/origin/${pr.base}`)) ||
+          (await shortest(at, `refs/heads/${pr.base}`)) ||
+          pr.base);
+      // The branch here, else origin's copy, as the review reads it
+      const rev =
+        from &&
+        name &&
+        ((await shortest(at, `refs/heads/${name}`)) ||
+          (await shortest(at, `refs/remotes/origin/${name}`)));
       const r =
-        name && from
-          ? await review(io, at, { kind: "commit", from, rev: name }, linked)
+        from && rev
+          ? await review(io, at, { kind: "commit", from, rev }, linked)
           : path
             ? await review(io, at, target, linked)
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
-      const word = from
-        ? ` ${idOf({ kind: "commit", from, rev: name as string })}`
-        : "";
+      const word = from && rev ? ` ${idOf({ kind: "commit", from, rev })}` : "";
       const open =
         r === whole
           ? openFlags(whole, bodies)
