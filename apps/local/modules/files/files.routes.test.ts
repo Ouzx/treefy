@@ -379,6 +379,33 @@ describe("changes in a worktree, kept or undone", () => {
     expect(readFileSync(`${dir}/link.ts`, "utf-8")).toBe("now a file\n");
   });
 
+  test("POST /api/hunk answers with that file's hunks, never those of a file its name matches as a pattern", async () => {
+    const page = { "src/[id].ts": "a\n", "src/d.ts": "a\n" };
+    const dir = write(repo(page), {
+      "src/[id].ts": "b\n",
+      "src/d.ts": "c\n",
+    });
+    const { send, json } = await start(dir);
+    const entry = `worktree:${dir}`;
+    const { files } = await json(
+      `/api/review?entry=${encodeURIComponent(entry)}`
+    );
+    const { hunks } = files.find(
+      (f: { path: string }) => f.path === "src/[id].ts"
+    );
+    const post = async (body: object) => {
+      const r = await send(
+        "POST",
+        "/api/hunk",
+        JSON.stringify({ entry, file: "src/[id].ts", hunk: hunks[0], ...body }),
+        { "content-type": "application/json" }
+      );
+      return [r.status, (await r.json()).hunks];
+    };
+    expect(await post({ hunks, reverse: true })).toEqual([200, []]);
+    expect(await post({ hunks: [], reverse: false })).toEqual([200, hunks]);
+  });
+
   test("POST /api/hunk refuses a file changed since the review was read, a hunk it does not hold, another kind of entry, a path out of the repo, and anything but JSON; nothing is written", async () => {
     const dir = edited((d) => branch(d, "wt/x", { "src/other.ts": "more\n" }));
     const { send, json } = await start(dir);

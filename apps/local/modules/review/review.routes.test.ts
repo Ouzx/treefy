@@ -272,4 +272,21 @@ describe("revisions of a branch", () => {
       "src/b.ts",
     ]);
   });
+
+  test("GET /api/interdiff: a file's name is no pattern, so one main changed that it would match is left out", async () => {
+    const dir = repo({ "src/[id].ts": "a\n", "src/d.ts": "a\n" });
+    git(dir, "checkout", "-qb", "wt/x");
+    const first = commit(dir, { "src/[id].ts": "b\n" }, "one");
+    git(dir, "checkout", "-q", "main");
+    commit(dir, { "src/d.ts": "main\n" }, "d on main");
+    git(dir, "checkout", "-q", "wt/x");
+    git(dir, "rebase", "-q", "main");
+    const now = commit(dir, { "src/[id].ts": "c\n" }, "two");
+    git(dir, "checkout", "-q", "main");
+    const { json } = await start(dir);
+    const { files } = await json(
+      `/api/interdiff?entry=branch:wt%2Fx&from=${first}&to=${now}`
+    );
+    expect(files.map((f: { path: string }) => f.path)).toEqual(["src/[id].ts"]);
+  });
 });

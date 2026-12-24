@@ -101,6 +101,8 @@ export async function reviewRoutes(
       const diff = async (a: string, b: string) =>
         patch(
           await run(
+            // Their names as written, never patterns: `[id].ts` would match `d.ts` too
+            "--literal-pathspecs",
             "-c",
             "core.quotePath=false",
             "diff",
