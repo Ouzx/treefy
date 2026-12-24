@@ -1,6 +1,6 @@
 import { Avatar } from "../../shared/bits";
 import { Branch, ChevronRight, Folder, Link } from "../../shared/icons";
-import { name, names, open, src, toast } from "../../store";
+import { go, home, name, names, open, src, toast } from "../../store";
 import type { About } from "../../types";
 import { goLink } from "../settings/LinkedRepos";
 
@@ -11,6 +11,8 @@ async function openRepo({ path, project }: { path: string; project?: string }) {
     const n = project ?? (await s.connect!(path)).name;
     names.value = await s.projects();
     if (n !== name.value) {
+      // As the switcher does: the change open here is no change of that repo's
+      go(home());
       await open(n);
     }
   } catch (e) {

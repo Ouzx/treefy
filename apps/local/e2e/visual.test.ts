@@ -4736,3 +4736,13 @@ test.describe("each step back is in the project it was taken in", () => {
     await expect(projectOpen(page)).toHaveText("tea-timer");
   });
 });
+
+test("a repo opened from Overview's cards opens with none of the change open here: Review then has its own (ADR-119)", async ({
+  page,
+}) => {
+  await serveHarbor(page);
+  await open(page, "#overview?entry=branch%3Amain", "dark", "harbor-api");
+  await page.locator(".ov-row", { hasText: "teapot" }).click();
+  await expect(projectOpen(page)).toHaveText("teapot");
+  await expect(page).toHaveURL(/#overview$/);
+});
