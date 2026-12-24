@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 
 import type { Io } from "@treefy/core";
 
+import { CONFIG } from "./io";
 import { known } from "./known";
 
 /** What merging two commits would give: the tree it would write, and the files that conflict; nothing checked out, no ref moved. */
@@ -34,7 +35,7 @@ const made = (dir: string, keys: readonly string[]) =>
   new Promise<string[]>((done) => {
     const git = execFile(
       "git",
-      ["-C", dir, ...TREE, "--stdin"],
+      [...CONFIG, "-C", dir, ...TREE, "--stdin"],
       { encoding: "utf-8", maxBuffer: Infinity },
       (_, out) => done(out.split("\0"))
     );
