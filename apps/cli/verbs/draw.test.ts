@@ -187,8 +187,13 @@ test.skipIf(process.platform !== "linux")(
       // A path given: a file that is no tree doc, in Files
       const code = draw(["src/a.ts"]);
       expect(code.stdout.trim()).toBe(`${printed}#files?file=src%2Fa.ts`);
-      expect(await opened(2)).toEqual([
+      // The same path from the repo's top, said in a folder below it
+      expect(draw(["src/a.ts"], "", `${dir}/src/deep`).stdout.trim()).toBe(
+        `${printed}#files?file=src%2Fa.ts`
+      );
+      expect(await opened(3)).toEqual([
         `--app=${page}?project=${name}&app=1#docs?doc=docs%2Fup.md`,
+        `--app=${page}?project=${name}&app=1#files?file=src%2Fa.ts`,
         `--app=${page}?project=${name}&app=1#files?file=src%2Fa.ts`,
       ]);
       // A name that is no file here is a tree's title: the tree draws on a page of its own
@@ -216,7 +221,7 @@ test.skipIf(process.platform !== "linux")(
           t("```diff review wt/send", " Root", "+└── a", "```", "")
         ).stdout.trim()
       ).toBe(`${printed}#review?entry=branch%3Awt%2Fsend`);
-      expect((await opened(6)).slice(3, 5)).toEqual([
+      expect((await opened(7)).slice(4, 6)).toEqual([
         `--app=${page}?project=${name}&app=1#review?entry=${encodeURIComponent(`worktree:${dir}`)}`,
         `--app=${page}?project=${name}&app=1#review?entry=branch%3Awt%2Fsend`,
       ]);

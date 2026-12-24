@@ -253,18 +253,19 @@ try {
     if (positionals.length > 1) {
       throw new Error(`too many words: ${positionals.slice(1).join(" ")}`);
     }
-    // A file, else what comes in: a reply's Markdown, or a tree on its own
-    const text = readFileSync(positionals[0] ?? 0, "utf-8");
+    // A file of a repo opens in the app, looked for from here, the repo's top and its home's. Else the trees in a file from elsewhere, or
+    // in what comes in, a reply's Markdown or a tree on its own
+    const [file] = positionals;
+    const given = file === undefined ? undefined : await fileOf(file);
+    const text = given ? "" : readFileSync(file ?? 0, "utf-8");
     const trees = treesIn(text);
-    // A path opens that file in the app: the one given, else the one a lone tree's fence names, or the change it names as review;
-    // a file in no repo here, or a name that points at nothing, draws the trees
-    const name = trees.length === 1 ? titleOf(trees[0]!) : undefined;
+    // A lone tree that came in opens the file its fence names, or the change it names as review; a name that points at nothing draws it
+    const name =
+      file === undefined && trees.length === 1 ? titleOf(trees[0]!) : undefined;
     const at =
-      positionals[0] === undefined
-        ? name === undefined
-          ? undefined
-          : ((await changeOf(name)) ?? (await fileOf(name)))
-        : await fileOf(positionals[0]);
+      name === undefined
+        ? given
+        : ((await changeOf(name)) ?? (await fileOf(name)));
     if (!(at || trees.length)) {
       throw new Error(
         "no tree in it: a tree's lines start with ├── or └──, fenced or not"
