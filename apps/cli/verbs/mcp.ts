@@ -21,6 +21,9 @@ import { reviewText } from "./review";
 import { taskText } from "./task";
 import { tourOf } from "./tour";
 
+/** The versions of the protocol whose handshake is `initialize`, all alike for a server of tools; the last is the one it speaks itself. */
+const VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
+
 /** treefy mcp: an MCP server over stdio, one JSON-RPC message a line, answered in order. */
 export async function mcp() {
   const send = (m: object) =>
@@ -41,6 +44,16 @@ export async function mcp() {
       send({ id: null, error: { code: -32_700, message: "not JSON" } });
       continue;
     }
+    if (typeof m !== "object" || !m || Array.isArray(m)) {
+      send({
+        id: null,
+        error: {
+          code: -32_600,
+          message: "not a request: a JSON object a line, never a batch of them",
+        },
+      });
+      continue;
+    }
     // A notification wants no answer
     if (m.id === undefined) {
       continue;
@@ -50,7 +63,9 @@ export async function mcp() {
       send({
         id,
         result: {
-          protocolVersion: params?.protocolVersion ?? "2025-06-18",
+          protocolVersion:
+            VERSIONS.find((v) => v === params?.protocolVersion) ??
+            VERSIONS.at(-1),
           capabilities: { tools: {} },
           serverInfo: { name: "treefy", version: pkg.version },
         },

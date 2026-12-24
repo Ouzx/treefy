@@ -48,6 +48,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 ├── 4. An MCP client → treefy mcp: a server over stdio, one JSON-RPC message a line, answered in order → apps/cli/verbs/mcp.ts#mcp
 │     VS Code's agents, Claude's and any other, each verb a tool as apps/cli/verbs/mcp.tools.ts describes it
 │   ├── Initialize, ping, tools/list and tools/call; a notification → no answer; any other method → -32601
+│   │     a line that holds no JSON object, a batch too → -32600, and the server goes on; a version it doesn't speak → its own
 │   ├── A call → its verb on its repo, an absolute path of any folder in it → apps/cli/verbs/mcp.ts#tool
 │   └── A verb that fails → its error is the answer, marked isError, for the model to read
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]

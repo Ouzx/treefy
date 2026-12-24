@@ -265,4 +265,45 @@ describe("treefy notes and treefy tour", () => {
         .concat("\nUp.\n")
     );
   });
+
+  test("a line that is no request says so and the server goes on; a client is answered the version it asks for when treefy speaks it, else treefy's own", () => {
+    const request = (id: number, method: string, params?: object) =>
+      JSON.stringify({ jsonrpc: "2.0", id, method, params });
+    const done = spawnSync("bun", [CLI, "mcp"], {
+      input: [
+        "null",
+        "7",
+        `[${request(1, "ping")}]`,
+        request(2, "ping"),
+        ...["2024-11-05", "2025-11-25", "1999-01-01"].map((v, i) =>
+          request(3 + i, "initialize", { protocolVersion: v })
+        ),
+      ].join("\n"),
+      encoding: "utf-8",
+    });
+    expect([done.status, done.stderr]).toEqual([0, ""]);
+    const out = done.stdout
+      .trimEnd()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    const refused = {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32_600,
+        message: "not a request: a JSON object a line, never a batch of them",
+      },
+    };
+    expect(out.slice(0, 4)).toEqual([
+      refused,
+      refused,
+      refused,
+      { jsonrpc: "2.0", id: 2, result: {} },
+    ]);
+    expect(out.slice(4).map((r) => r.result.protocolVersion)).toEqual([
+      "2024-11-05",
+      "2025-11-25",
+      "2025-11-25",
+    ]);
+  });
 });
