@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync } from "node:fs";
+import { cpSync, mkdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -21,7 +21,7 @@ const watched = (dir: string, through: Io = io) => {
     }
     return count >= n;
   };
-  return { ready: w.ready, told, count: () => count };
+  return { ready: w.ready, told, count: () => count, seen: w.seen };
 };
 
 describe("watchRepo", () => {
@@ -64,6 +64,31 @@ describe("watchRepo", () => {
     expect(await w.told(1)).toBe(true);
     write(dir, { "src/job.ts": "c\n" });
     expect(await w.told(2)).toBe(true);
+  });
+
+  test("a folder moved away and put back as a copy is watched again, the folders in it too", async () => {
+    const dir = repo({ "src/pay/job.ts": "a\n" });
+    const w = watched(dir);
+    await w.ready;
+    renameSync(join(dir, "src"), join(dir, "old"));
+    cpSync(join(dir, "old"), join(dir, "src"), { recursive: true });
+    expect(await w.told(1)).toBe(true);
+    await sleep(300 * slow);
+    const before = w.count();
+    write(dir, { "src/pay/job.ts": "b\n" });
+    expect(await w.told(before + 1)).toBe(true);
+  });
+
+  test("a file added to git's index alone tells no page, and counts as a change for whoever asks", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    write(dir, { "src/job.ts": "b\n" });
+    const w = watched(dir);
+    await w.ready;
+    const before = w.seen();
+    git(dir, "add", "-A");
+    await sleep(300 * slow);
+    expect([w.count(), typeof before]).toEqual([0, "number"]);
+    expect(w.seen()).toBeGreaterThan(before!);
   });
 
   test("a new folder git doesn't track yet is watched once a file is in it: that file's later edits are told", async () => {

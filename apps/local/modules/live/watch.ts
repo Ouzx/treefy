@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, statSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, sep } from "node:path";
 
 import { submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
@@ -8,7 +8,7 @@ import type { Io } from "@treefy/core";
 // In the git folder: what changes as git reads, as objects pile up, as a fetch writes what it brought (FETCH_HEAD, each time, if
 // nothing), or as the server keeps its copies, or an image for a note, which no review shows; and the review file, which watchReview tells apart
 const QUIET =
-  /(^|\/)(objects|logs)\/|(^|\/)index$|\.lock$|(^|\/)FETCH_HEAD$|^treefy$|^treefy\/(cache|images)(\/|$)|^treefy\/review\.json/;
+  /(^|\/)(objects|logs)\/|\.lock$|(^|\/)FETCH_HEAD$|^treefy$|^treefy\/(cache|images)(\/|$)|^treefy\/review\.json/;
 
 /**
  * Watches a repo for what a review would show: each folder of its git folder (refs, HEAD, its worktrees' and submodules' own, the
@@ -29,7 +29,7 @@ export function watchRepo(
   most = 1000
 ): {
   ready: Promise<void>;
-  /** How many changes its folders told so far, but for the store's: the same number twice, and nothing changed between; undefined while a folder may be missing. */
+  /** How many changes its folders told so far, an index's too, but for the store's: the same number twice, and nothing changed between; undefined while a folder may be missing. */
   seen: () => number | undefined;
   stop: () => void;
 } {
@@ -93,7 +93,7 @@ export function watchRepo(
       // Each folder to watch, with what a name in it is: a change, none, or a worktree's file, its path there
       const want = new Map<
         string,
-        (file: string) => boolean | "store" | [string, string]
+        (file: string) => boolean | "store" | "index" | [string, string]
       >();
       for (const t of trees) {
         const ls = (...args: string[]) =>
@@ -115,11 +115,11 @@ export function watchRepo(
         }
       }
       const walk = (dir: string, rel: string) => {
-        want.set(
-          dir,
-          (f) =>
-            !QUIET.test(rel + f) &&
-            (/^treefy(\/|$)/.test(rel + f) ? "store" : true)
+        want.set(dir, (f) =>
+          f === "index"
+            ? "index"
+            : !QUIET.test(rel + f) &&
+              (/^treefy(\/|$)/.test(rel + f) ? "store" : true)
         );
         try {
           for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -140,14 +140,22 @@ export function watchRepo(
           try {
             const w = watch(dir, (kind, file) => {
               const name = file ? String(file) : undefined;
-              // Its folder removed or moved, or a file of its name in it: the watch dropped, to be set again
+              // Its folder removed or moved, or a file of its name in it: the watch dropped, to be set again, and the ones under
+              // it, which went along with it
               if (kind === "rename" && name === basename(dir)) {
-                (w.close(), watchers.delete(dir));
+                for (const [at, x] of watchers) {
+                  if (at === dir || at.startsWith(dir + sep)) {
+                    (x.close(), watchers.delete(at));
+                  }
+                }
                 count++;
                 return settle(true, true);
               }
               const what = name ? keep(name) : true;
-              if (what) {
+              // An index is written as git reads too, so no page is told; whoever asks is given what it holds now
+              if (what === "index") {
+                count++;
+              } else if (what) {
                 count += what === "store" ? 0 : 1;
                 settle(
                   what === "store" ? true : what,
@@ -196,8 +204,12 @@ export function watchRepo(
   const pass = async () => {
     queued = false;
     const [all, files, anew] = [sure, written, moved];
+    // Till they're found again, a new folder's files are in no watch
+    const was = whole;
+    whole &&= !anew;
     [sure, written, moved] = [false, new Map(), false];
     if (!all && (await ignored(files))) {
+      whole = was;
       return;
     }
     if (anew || !whole) {
