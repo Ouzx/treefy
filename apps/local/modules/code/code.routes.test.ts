@@ -293,6 +293,29 @@ describe("getting around the code", () => {
     ]).toEqual([402, 81, true, true]);
   });
 
+  test("/api/grep and /api/defs read the same with grep.column or submodule.recurse set in your git config", async () => {
+    const dir = calls();
+    write(dir, { "loose.ts": "export const mailbox = 1\n" });
+    git(dir, "config", "grep.column", "true");
+    git(dir, "config", "submodule.recurse", "true");
+    const { json } = await start(dir);
+    expect((await json("/api/grep?pattern=mailbox")).hits).toEqual([]);
+    expect(
+      (
+        await json(
+          `/api/grep?pattern=mailbox&entry=${encodeURIComponent(`worktree:${dir}`)}&side=head`
+        )
+      ).hits
+    ).toEqual([
+      { path: "loose.ts", line: 1, text: "export const mailbox = 1" },
+    ]);
+    expect(
+      (await json("/api/defs?name=mail&from=src/mail.ts")).defs.map(
+        (d: { path: string }) => d.path
+      )
+    ).toEqual(["src/mail.ts", "lib/mail.ts"]);
+  });
+
   test("/api/grep reads git's lines as they come and ends git once it has the hits it shows, or once a newer search supersedes it", async () => {
     const { grep, gitLines } = await code();
     const big = repo({ "a.ts": "x\n".repeat(200_000) });

@@ -7,13 +7,18 @@ import type { Io } from "@treefy/core";
 /**
  * What git is told over your config and the repo's own. core.fsmonitor off: a repo's own config can name a program for it, which git
  * status would run (your hooks stay yours). log.showSignature off: git log and git reflog would say who signed each commit in lines
- * of their own, among the ones read.
+ * of their own, among the ones read. submodule.recurse off: git grep refuses it beside the files git doesn't track yet. grep.column
+ * off: git grep would put a column number before each line it finds.
  */
 export const CONFIG = [
   "-c",
   "core.fsmonitor=false",
   "-c",
   "log.showSignature=false",
+  "-c",
+  "submodule.recurse=false",
+  "-c",
+  "grep.column=false",
 ];
 
 /**

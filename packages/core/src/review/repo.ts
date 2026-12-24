@@ -291,6 +291,8 @@ export async function docPaths(
     "-C",
     dir,
     "grep",
+    // Each submodule's docs are its own review's to find; and with submodule.recurse in your config, git refuses --untracked
+    "--no-recurse-submodules",
     "--color=never",
     "-l",
     "-I",

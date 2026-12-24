@@ -673,6 +673,21 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("uncommitted changes and the docs, with submodule.recurse set in your git config: the tree docs git doesn't track yet too", async () => {
+    dir = base();
+    git(dir, "config", "submodule.recurse", "true");
+    write(dir, { "src/job.ts": SEND, "docs/new.md": doc(...NODES) });
+    const r = await review(io, dir, { kind: "worktree", path: dir });
+    expect(r.docs.map((d) => [d.path, d.status])).toEqual([
+      ["docs/new.md", "added"],
+      ["docs/job.md", "unchanged"],
+    ]);
+    expect((await docsNaming(io, dir, [])).map((d) => d.path)).toEqual([
+      "docs/job.md",
+      "docs/new.md",
+    ]);
+  });
+
   test("one submodule git can't read stops no review: a repo added with no .gitmodules, a .gitmodules in conflict, a git folder gone", async () => {
     const lib = repo({ "a.ts": "export const a = 1\n" });
     // A repo inside, added as git add -A adds one: no submodule, as nothing names it one
