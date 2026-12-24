@@ -116,6 +116,9 @@ describe("project", () => {
     const p = await project(io, dir);
     expect(p.name).toBe(basename(dir));
     expect(p.head).toEqual({ branch: "main", rev: second, dirty: true });
+    git(dir, "tag", "main", "main~1");
+    expect((await project(io, dir)).head.branch).toBe("main");
+    git(dir, "tag", "-d", "main");
     expect(p.catalog.flows.map((f) => f.path)).toEqual(["docs/job.md"]);
     expect(
       p.entries.map(({ id, label, subject, author }) => ({

@@ -3,7 +3,7 @@ import type { Io } from "@treefy/core";
 import type { Lane, Lanes } from "../../app/types";
 import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
-import { baseOf } from "./prs";
+import { baseOf, refOf } from "./prs";
 
 /**
  * Where the work stands, as `git log --graph` would draw it: the base's newest commits along its first parents, and each branch here
@@ -16,7 +16,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     await run(
       "for-each-ref",
       "--sort=-committerdate",
-      "--format=%(refname:short)%00%(objectname)%00%(objectname:short)%00%(subject)%00%(authorname)%00%(authordate:iso-strict)",
+      "--format=%(refname:lstrip=2)%00%(objectname)%00%(objectname:short)%00%(subject)%00%(authorname)%00%(authordate:iso-strict)",
       "refs/heads"
     )
   )
@@ -28,8 +28,10 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     root,
     refs.map(([h]) => h!)
   );
-  // The base as git finds it: its branch here, else origin's
-  const ref = refs.some(([h]) => h === base) ? base : `origin/${base}`;
+  const ref = refOf(
+    base,
+    refs.map(([h]) => h!)
+  );
   const line = commits(
     await run("log", "--first-parent", `-n${most}`, FORMAT, ref).catch(() => "")
   );

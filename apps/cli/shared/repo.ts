@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { lstatSync, realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 
-import { CONTINUED, targetOf } from "@treefy/core";
+import { headBranch, CONTINUED, targetOf } from "@treefy/core";
 import type { Target } from "@treefy/core";
 import { CONFIG, io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
@@ -31,12 +31,8 @@ export const topOf = (dir: string) =>
   git("-C", dir, "rev-parse", "--show-toplevel").trim();
 
 /** The branch a folder has checked out, if any. */
-export const branchAt = async (dir: string) =>
-  (
-    await io
-      .git(["-C", dir, "symbolic-ref", "-q", "--short", "HEAD"])
-      .catch(() => "")
-  ).trim() || undefined;
+export const branchAt = (dir: string) =>
+  headBranch(io, dir).catch(() => undefined);
 
 /** The Claude session that runs this, when one does: a task's line keeps it, so the notes on it find the agent that wrote the change. */
 export const sessionHere = () => process.env.CLAUDE_CODE_SESSION_ID;

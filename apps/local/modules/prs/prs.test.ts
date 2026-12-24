@@ -12,6 +12,7 @@ import { isoDate } from "../../shared/data";
 import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import { gh, pr } from "./fixture";
+import { lanes } from "./lanes";
 import { basesOf, prGraph } from "./prs";
 import type { Gh } from "./prs";
 
@@ -124,6 +125,43 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["src/ui.ts"],
       1,
       0,
+    ]);
+  });
+
+  test("a branch named like a folder at the top, or like a tag, is itself in the graph and the lanes: its row, its review, what it's built on; the base too", async () => {
+    const dir = repo({ "docs/a.md": "a\n", "main/a.ts": "a\n" });
+    commit(dir, { "main/a.ts": "b\n" }, "main moves on");
+    branch(dir, "docs", { "docs/a.md": "docs\n" });
+    branch(dir, "v2", { "src/v2.ts": "v2\n" });
+    git(dir, "checkout", "-qb", "v2-ui", "v2");
+    commit(dir, { "src/ui.ts": "ui\n" }, "v2 ui");
+    git(dir, "checkout", "-q", "main");
+    for (const tag of ["v2", "v2-ui", "main"]) {
+      git(dir, "tag", tag, "refs/heads/main~1");
+    }
+    const sha = git(dir, "rev-parse", "refs/heads/v2").trim();
+    const g = await prGraph(
+      io,
+      dir,
+      gh([pr(2, "v2", "main", { headRefOid: sha })])
+    );
+    expect([g.base, g.on]).toEqual(["main", "main"]);
+    expect(
+      g.prs.map((p) => [p.id, p.entry, p.base, p.parent, p.files])
+    ).toEqual([
+      ["pr:2", "branch:v2", "main", undefined, ["src/job.ts"]],
+      ["branch:docs", "branch:docs", "main", undefined, ["docs/a.md"]],
+      ["branch:v2-ui", "branch:v2-ui", "v2", "pr:2", ["src/ui.ts"]],
+    ]);
+    expect(g.prs[0]!.commits).toBe(1);
+    const l = await lanes(io, dir);
+    expect([l.base, l.commits.length]).toEqual(["main", 2]);
+    expect(
+      l.lanes.map((x) => [x.name, x.ahead, x.behind, x.on]).sort()
+    ).toEqual([
+      ["docs", 1, 0, undefined],
+      ["v2", 1, 0, undefined],
+      ["v2-ui", 2, 0, "v2"],
     ]);
   });
 

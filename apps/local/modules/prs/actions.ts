@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
-import { submodules } from "@treefy/core";
+import { headBranch, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import type {
@@ -259,6 +259,8 @@ export async function viewed(
 /** A folder the app shows, as git takes it: from the repo's own folder unless it's absolute. */
 const full = (root: string, path: string) =>
   isAbsolute(path) ? path : join(root, path);
+/** A branch here as git finds it, whole: a tag of the same name would be read first. */
+const head = (branch: string) => `refs/heads/${branch}`;
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** A branch name as a request sends one: one git takes for a branch, as written; @{-1} and the like, which git would expand, aren't. */
@@ -305,7 +307,7 @@ export async function restackPlan(
         root,
         "rev-list",
         "--count",
-        `${branch}..${under.head}`,
+        `${head(branch)}..${head(under.head)}`,
       ])
     ) === 0
   ) {
@@ -331,7 +333,7 @@ export async function restackPlan(
       "-C",
       root,
       "for-each-ref",
-      "--format=%(objectname) %(refname:short)",
+      "--format=%(objectname) %(refname:lstrip=2)",
       "refs/heads",
     ])
   )
@@ -355,7 +357,9 @@ export async function restackPlan(
     // Where it met that one: the newest of its commits that one's tip held, as the graph reads reflogs, else where they part; so a
     // commit that one was made from or dropped stays this one's, as git's --fork-point wouldn't keep it
     const parted =
-      (await io.git(["-C", root, "merge-base", on, p.head])).trim() || on;
+      (
+        await io.git(["-C", root, "merge-base", head(on), head(p.head)])
+      ).trim() || head(on);
     const theirs = new Set((await held(io, root, on)).commits);
     const from =
       (
@@ -364,13 +368,13 @@ export async function restackPlan(
           root,
           "rev-list",
           "--first-parent",
-          `${parted}..${p.head}`,
+          `${parted}..${head(p.head)}`,
         ])
       )
         .split("\n")
         .find((c) => theirs.has(c)) ?? parted;
     const moving = new Set(
-      (await io.git(["-C", root, "rev-list", `${from}..${p.head}`]))
+      (await io.git(["-C", root, "rev-list", `${from}..${head(p.head)}`]))
         .split("\n")
         .filter(Boolean)
     );
@@ -446,7 +450,7 @@ export async function restack(
         "--quiet",
         "--update-refs",
         "--onto",
-        s.on,
+        head(s.on),
         s.from,
       ]).then(() => "", said);
       const going = await Promise.all(
@@ -507,7 +511,7 @@ export async function cleanupPlan(
         "-C",
         root,
         "for-each-ref",
-        "--format=%(refname:short) %(objectname)",
+        "--format=%(refname:lstrip=2) %(objectname)",
         "refs/heads",
       ])
     )
@@ -515,9 +519,7 @@ export async function cleanupPlan(
       .filter(Boolean)
       .map((l) => l.split(" ") as [string, string])
   );
-  const mine = (
-    await io.git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"])
-  ).trim();
+  const mine = await headBranch(io, root);
   const locked = new Set(
     (await io.git(["-C", root, "worktree", "list", "--porcelain"]))
       .split("\n\n")
@@ -701,10 +703,7 @@ export async function checkout(
   ).catch((e: unknown) => {
     throw new Refusal(502, said(e));
   });
-  const branch =
-    (
-      await io.git(["-C", at, "symbolic-ref", "-q", "--short", "HEAD"])
-    ).trim() || plan.branch;
+  const branch = (await headBranch(io, at)) ?? plan.branch;
   return { entry: `branch:${branch}`, path: plan.path };
 }
 

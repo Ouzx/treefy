@@ -1,7 +1,15 @@
 import { patch } from "../git";
 import type { FileChange, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
-import { EMPTY, baseOf, integration, submodules, worktrees, z } from "./repo";
+import {
+  EMPTY,
+  baseOf,
+  headBranch,
+  integration,
+  submodules,
+  worktrees,
+  z,
+} from "./repo";
 import type { Target } from "./types";
 
 /** A target as one word: `branch:<name>`, `worktree:<path>`, `commit:<rev>`, or `commit:<from>..<rev>` for a range. */
@@ -279,9 +287,7 @@ export async function targetOf(
 ): Promise<Target> {
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
   if (!word) {
-    const name = (await run("symbolic-ref", "-q", "HEAD"))
-      .trim()
-      .replace(/^refs\/heads\//, "");
+    const name = await headBranch(io, root);
     const head =
       name && (await run("rev-parse", "-q", "--verify", "HEAD")).trim();
     return head && (await baseOf(io, root, head)) !== head

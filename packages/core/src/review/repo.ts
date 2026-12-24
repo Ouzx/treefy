@@ -260,17 +260,18 @@ export function texts(io: Io, dir: string) {
     });
 }
 
+/** The branch checked out in a folder, none when detached: its own name, where git's --short says heads/<name> once a tag has it too. */
+export const headBranch = async (io: Pick<Io, "git">, dir: string) =>
+  (await io.git(["-C", dir, "symbolic-ref", "-q", "HEAD"]))
+    .trim()
+    .replace(/^refs\/heads\//, "") || undefined;
+
 /** The branch a review is on: a branch's, or the one a worktree has checked out; none for a commit's or a detached worktree's. */
 export const branchOf = (io: Io, target: Target) =>
   target.kind === "branch"
     ? Promise.resolve<string | undefined>(target.name)
     : target.kind === "worktree"
-      ? io
-          .git(["-C", target.path, "symbolic-ref", "--short", "-q", "HEAD"])
-          .then(
-            (out) => out.trim() || undefined,
-            () => undefined
-          )
+      ? headBranch(io, target.path).catch(() => undefined)
       : Promise.resolve(undefined);
 
 /** Where a linked repo is read for a review on a branch: its worktree with that branch checked out, when it has one, else its folder. */

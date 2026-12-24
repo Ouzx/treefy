@@ -118,6 +118,7 @@ export { LIVE } from "./review/diff-options";
 export {
   branchOf,
   docPaths,
+  headBranch,
   each,
   integration,
   linkedDir,

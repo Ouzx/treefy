@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { join } from "node:path";
 
-import { answerLines, each, idIn, submodules } from "@treefy/core";
+import { answerLines, headBranch, each, idIn, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { holds } from "../../app/shared/inbox";
@@ -169,9 +169,19 @@ export async function baseOf(io: Io, root: string, heads: string[]) {
   return (
     heads.find((h) => h === "main") ??
     heads.find((h) => h === "master") ??
-    (await io.git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"])).trim()
+    (await headBranch(io, root)) ??
+    ""
   );
 }
+
+/**
+ * A branch as git finds it: its branch here, else origin's, where a clone has no branch of its own for it. Whole, as git reads a bare
+ * name as a tag first, and as neither where a file or folder at the top has it too.
+ */
+export const refOf = (branch: string, heads: readonly string[]) =>
+  heads.includes(branch)
+    ? `refs/heads/${branch}`
+    : `refs/remotes/origin/${branch}`;
 
 /**
  * The PRs and the branches with none, as the PR atlas draws them: GitHub's PRs through `gh`, each one's state, what its title or
@@ -189,7 +199,7 @@ export async function prGraph(
       "-C",
       root,
       "for-each-ref",
-      "--format=%(refname:short)%00%(objectname)%00%(committerdate:iso-strict)",
+      "--format=%(refname:lstrip=2)%00%(objectname)%00%(committerdate:iso-strict)",
       "refs/heads",
     ])
   )
@@ -201,8 +211,7 @@ export async function prGraph(
     refs.map(([h, tip, date]) => [h!, { tip: tip!, date: isoDate(date!) }])
   );
   const base = await baseOf(io, root, heads);
-  // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
-  const ref = heads.includes(base) ? base : `origin/${base}`;
+  const ref = refOf(base, heads);
   // Every open PR, and the newest hundred of any state, each once: an open one older than the hundred stays listed
   const outs = await Promise.all(
     [
@@ -328,8 +337,15 @@ export async function prGraph(
   for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
     // A branch git can't read is left out, not the atlas
     try {
+      const { tip } = tips.get(b)!;
       const own = (
-        await io.git(["-C", root, "rev-list", "--first-parent", `${ref}..${b}`])
+        await io.git([
+          "-C",
+          root,
+          "rev-list",
+          "--first-parent",
+          `${ref}..${tip}`,
+        ])
       )
         .split("\n")
         .filter(Boolean);
@@ -347,19 +363,19 @@ export async function prGraph(
         : ref;
       const since = at ?? ref;
       const [subject, author, first] = await Promise.all([
-        io.git(["-C", root, "log", "-1", "--format=%s", b]),
-        io.git(["-C", root, "log", "-1", "--format=%an", b]),
+        io.git(["-C", root, "log", "-1", "--format=%s", tip]),
+        io.git(["-C", root, "log", "-1", "--format=%an", tip]),
         io.git([
           "-C",
           root,
           "log",
           "--reverse",
           "--format=%cI",
-          `${since}..${b}`,
+          `${since}..${tip}`,
         ]),
       ]);
       const stat = (
-        await io.git(["-C", root, "diff", "--numstat", `${since}...${b}`])
+        await io.git(["-C", root, "diff", "--numstat", `${since}...${tip}`])
       )
         .split("\n")
         .filter(Boolean)
@@ -413,7 +429,9 @@ export async function prGraph(
     prs.filter((p) => p.number && (p.state === "open" || p.state === "draft")),
     8,
     async (p) => {
-      const into = away.has(p.base) ? `origin/${p.base}` : p.base;
+      const into = away.has(p.base)
+        ? `refs/remotes/origin/${p.base}`
+        : `refs/heads/${p.base}`;
       const n = await io
         .git([
           "-C",

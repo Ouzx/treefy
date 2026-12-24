@@ -29,9 +29,9 @@ const TIP = "a".repeat(40);
 const SINCE = new Date(NEWEST * 1000 - 90 * 86_400_000).toISOString();
 const repo = (more: Record<string, string> = {}) => ({
   [`${ROOT}: symbolic-ref --short refs/remotes/origin/HEAD`]: "origin/main\n",
-  [`${ROOT}: for-each-ref --format=%(refname:short) refs/heads`]:
+  [`${ROOT}: for-each-ref --format=%(refname:lstrip=2) refs/heads`]:
     "main\nwt/lid\nwt/spout\n",
-  [`${ROOT}: rev-list --count main`]: "1234\n",
+  [`${ROOT}: rev-list --count refs/heads/main`]: "1234\n",
   [`${ROOT}: worktree list --porcelain`]: [
     `worktree ${ROOT}\nHEAD aaa\nbranch refs/heads/main\n`,
     "worktree /work/wt-lid\nHEAD bbb\nbranch refs/heads/wt/lid\n",
@@ -39,8 +39,8 @@ const repo = (more: Record<string, string> = {}) => ({
     "worktree /work/wt-spout\nHEAD ddd\ndetached\n",
   ].join("\n"),
   [`${ROOT}: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}\n`,
-  [`${ROOT}: log -1 --format=%H %ct main`]: `${TIP} ${NEWEST}\n`,
-  [`${ROOT}: shortlog -sn --since=${SINCE} main`]:
+  [`${ROOT}: log -1 --format=%H %ct refs/heads/main`]: `${TIP} ${NEWEST}\n`,
+  [`${ROOT}: shortlog -sn --since=${SINCE} refs/heads/main`]:
     "    12\tRobin Ash\n     7\tSam Lee\n     3\tKit Moss\n     2\tAl Fern\n     1\tJo Reed\n     1\tMo Tran\n",
   ...more,
 });
@@ -71,7 +71,9 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
       ],
     });
     // Its contributors over the 90 days to the base's newest commit, not to today: a repo left a while reads the same
-    expect(asked).toContain(`${ROOT}: shortlog -sn --since=${SINCE} main`);
+    expect(asked).toContain(
+      `${ROOT}: shortlog -sn --since=${SINCE} refs/heads/main`
+    );
     // Names and counts only: no email is ever asked for
     expect(
       asked.some((a) => a.includes("shortlog") && / -e\b|email/.test(a))
@@ -111,11 +113,11 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     const about = await aboutOf(
       fake({
         ...repo(),
-        [`${ROOT}: for-each-ref --format=%(refname:short) refs/heads`]:
+        [`${ROOT}: for-each-ref --format=%(refname:lstrip=2) refs/heads`]:
           "wt/lid\n",
-        [`${ROOT}: rev-list --count origin/main`]: "40\n",
-        [`${ROOT}: log -1 --format=%H %ct origin/main`]: `${"b".repeat(40)} ${NEWEST}\n`,
-        [`${ROOT}: shortlog -sn --since=${SINCE} origin/main`]:
+        [`${ROOT}: rev-list --count refs/remotes/origin/main`]: "40\n",
+        [`${ROOT}: log -1 --format=%H %ct refs/remotes/origin/main`]: `${"b".repeat(40)} ${NEWEST}\n`,
+        [`${ROOT}: shortlog -sn --since=${SINCE} refs/remotes/origin/main`]:
           "    40\tRobin Ash\n",
       }),
       ROOT,
@@ -142,9 +144,9 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     const about = await aboutOf(
       fake(
         repo({
-          "/work/teapot: symbolic-ref -q --short HEAD": "wt/handle\n",
+          "/work/teapot: symbolic-ref -q HEAD": "refs/heads/wt/handle\n",
           // Detached, git -q says nothing and exits 1
-          "/work/cups: symbolic-ref -q --short HEAD": "",
+          "/work/cups: symbolic-ref -q HEAD": "",
         })
       ),
       ROOT,
@@ -216,7 +218,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
   });
 
   test("its base's commits and who made them, which walk its history, are counted once a tip: asked again with the base where it was, neither runs", async () => {
-    const log = `${ROOT}: log -1 --format=%H %ct main`;
+    const log = `${ROOT}: log -1 --format=%H %ct refs/heads/main`;
     const answers = repo({ [log]: `${"c".repeat(40)} ${NEWEST}\n` });
     const asked: string[] = [];
     const ask = () =>
@@ -232,15 +234,15 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     expect(asked.filter((a) => /rev-list|shortlog/.test(a))).toEqual([]);
     // The base moved: counted again
     answers[log] = `${"d".repeat(40)} ${NEWEST}\n`;
-    answers[`${ROOT}: rev-list --count main`] = "1235\n";
+    answers[`${ROOT}: rev-list --count refs/heads/main`] = "1235\n";
     expect((await ask()).commits).toBe(1235);
   });
 
   test("a repo with no commit yet: nothing counted, no one wrote it, and no parent", async () => {
     const about = await aboutOf(
       fake({
-        [`${ROOT}: for-each-ref --format=%(refname:short) refs/heads`]: "",
-        [`${ROOT}: symbolic-ref -q --short HEAD`]: "main\n",
+        [`${ROOT}: for-each-ref --format=%(refname:lstrip=2) refs/heads`]: "",
+        [`${ROOT}: symbolic-ref -q HEAD`]: "refs/heads/main\n",
         [`${ROOT}: worktree list --porcelain`]: `worktree ${ROOT}\nHEAD 0000\nbranch refs/heads/main\n`,
         [`${ROOT}: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}\n`,
       }),

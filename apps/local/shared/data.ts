@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 
 import {
   catalog,
+  headBranch,
   idOf,
   integration,
   submodules,
@@ -367,9 +368,7 @@ export async function project(
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
   const [branch, rev, status, cat, log, origin, refs, inner] =
     await Promise.all([
-      run("symbolic-ref", "-q", "--short", "HEAD").then(
-        (s) => s.trim() || undefined
-      ),
+      headBranch(io, root),
       run("rev-parse", "-q", "--verify", "HEAD").then((s) => s.trim()),
       // Read without writing the index, which would take git's lock from an agent's add or commit there
       run(

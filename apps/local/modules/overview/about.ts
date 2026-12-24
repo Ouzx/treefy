@@ -1,9 +1,9 @@
-import { submodules, worktrees } from "@treefy/core";
+import { headBranch, submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import type { About } from "../../app/types";
 import { superOf } from "../../shared/data";
-import { baseOf } from "../prs/prs";
+import { baseOf, refOf } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 
 /** How far back the contributors are counted: from the base's newest commit, so a repo left a while still reads the same. */
@@ -87,13 +87,12 @@ export async function aboutOf(
   const run = (...args: string[]) => io.git(["-C", root, ...args]);
   const line = (p: Promise<string>) => p.then((s) => s.trim()).catch(() => "");
   const heads = (
-    await run("for-each-ref", "--format=%(refname:short)", "refs/heads")
+    await run("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
   )
     .split("\n")
     .filter(Boolean);
   const base = await baseOf(io, root, heads);
-  // The base as git finds it: its branch here, else origin's, where a clone has no branch of its own for it
-  const ref = heads.includes(base) ? base : `origin/${base}`;
+  const ref = refOf(base, heads);
   const [tip = "", when = ""] = (
     await line(run("log", "-1", "--format=%H %ct", ref))
   ).split(" ");
@@ -144,9 +143,7 @@ export async function aboutOf(
     line(run("remote", "get-url", "upstream")),
     Promise.all(
       Object.entries(linked).map(async ([name, path]) => {
-        const branch = await line(
-          io.git(["-C", path, "symbolic-ref", "-q", "--short", "HEAD"])
-        );
+        const branch = await headBranch(io, path).catch(() => undefined);
         const project = served(path);
         return {
           name,

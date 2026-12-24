@@ -136,6 +136,30 @@ describe("restack: a stack whose parent moved on, rebased onto its new tip with 
     ]).toEqual([true, true, ["c1", "b1", "a2", "a1"], "", ""]);
   });
 
+  test("a stack whose branches share their names with tags moves the branches, onto the branch", async () => {
+    const dir = stack();
+    for (const tag of ["a", "b", "c"]) {
+      git(dir, "tag", tag, "main");
+    }
+    const plan = await restackPlan(
+      io,
+      dir,
+      await prGraph(io, dir, gh([])),
+      "b"
+    );
+    expect(plan.steps.map((s) => [s.branch, s.on, s.moves])).toEqual([
+      ["c", "a", ["b"]],
+    ]);
+    expect(await restack(io, dir, plan)).toEqual({ done: ["c", "b"] });
+    expect(subjects(dir, "refs/heads/c")).toEqual(["c1", "b1", "a2", "a1"]);
+    // Merged, its branch goes, not the tag
+    const sha = git(dir, "rev-parse", "refs/heads/c").trim();
+    const merged = pr(1, "c", "main", { state: "MERGED", headRefOid: sha });
+    expect(
+      (await cleanupPlan(io, dir, await prGraph(io, dir, gh([merged])))).remove
+    ).toEqual([{ branch: "c", pr: 1 }]);
+  });
+
   test("a stack checked out nowhere rebases in a worktree of its own, removed after; a branch pointing into what moves is named, since it moves too", async () => {
     const dir = stack();
     git(dir, "branch", "b-copy", "b");
