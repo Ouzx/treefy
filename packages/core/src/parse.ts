@@ -145,6 +145,7 @@ export function parse(src: string): Tree {
   const tree: Tree = { legend: {}, roots: [] };
   const open: Record<View, Open[]> = { "+": [], "-": [] }; // per version: its root at column -1, then each open node
   const gaps: Partial<Record<View, Gap>> = {};
+  const legend: Tree["legend"] = {}; // what every legend line but a removed one names
   const start = (n: Node, views: View[]) => {
     tree.roots.push(n);
     for (const v of views) {
@@ -174,12 +175,14 @@ export function parse(src: string): Tree {
           entries.at(-1)![1] += textOf([s]);
         }
       }
-      const named: Record<string, string> = {};
+      // A removed line's names give way to the ones the other lines give
+      const named = diff === "-" ? {} : legend;
       for (const [m, raw] of entries) {
-        const name = raw.replace(/[\s·;,|]+$/, "").trim();
-        named[m] = m in named ? `${named[m]} · ${name}` : name;
+        named[m] = [named[m], raw.replace(/[\s·;,|]+$/, "").trim()]
+          .filter(Boolean)
+          .join(" · ");
       }
-      Object.assign(tree.legend, named);
+      Object.assign(tree.legend, named, legend);
       continue;
     }
     if (kind === "root") {

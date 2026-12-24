@@ -55,6 +55,34 @@ test("Tidy writes the canonical form", () => {
   );
 });
 
+test("two legend lines read as one, a marker both name keeping both names", () => {
+  const two = t(
+    "Legend: ① shipped · ② in review",
+    "Legend: ① paused · ③ late",
+    "Root",
+    "└── ① a",
+    ""
+  );
+  const one = t(
+    "Legend: ① shipped · paused · ② in review · ③ late",
+    "Root",
+    "└── ① a",
+    ""
+  );
+  expect(tidy(parse(two))).toBe(one);
+  expect(tidy(parse(one))).toBe(one);
+  // Named with no words, it has none to add
+  expect(tidy(parse(t("Legend: ① ① a", "Legend: ①", "Root")))).toBe(
+    t("Legend: ① a", "Root", "")
+  );
+  // In a diff tree, a name removed gives way to the one that took its place
+  expect(
+    parse(
+      t("```diff", "-Legend: ① shipped", "+Legend: ① paused", " Root", "```")
+    ).legend
+  ).toEqual({ "①": "paused" });
+});
+
 test("a bare root writes no line of its own", () => {
   expect(tidy(parse(t("   a note", "├── a", "└── b")))).toBe(
     t("│     a note", "├── a", "└── b", "")
