@@ -263,6 +263,13 @@ describe("treefy notes and treefy tour", () => {
     expect(ready()).toEqual(NOTHING);
     opened(rest, "main", [`Older notes\n\n${shown}`]);
     expect(ready()[1]).toContain("- The PR's flows are out of date");
+    // A PR with over a megabyte of conversation is still the change's PR, its body read
+    opened(
+      body,
+      "main",
+      Array.from({ length: 20 }, () => "A bot's words. ".repeat(4000))
+    );
+    expect(ready()).toEqual(NOTHING);
     opened(body);
     // One tour and one pre-review cover the branch in every repo of the workspace: written by another repo's agent with no step in lib,
     // they miss lib's part

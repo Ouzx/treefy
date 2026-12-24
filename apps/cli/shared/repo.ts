@@ -118,7 +118,12 @@ export function prOf(top: string, branch: string) {
       execFileSync(
         "gh",
         ["pr", "view", branch, "--json", "baseRefName,body,comments,state,url"],
-        { cwd: top, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }
+        {
+          cwd: top,
+          encoding: "utf-8",
+          maxBuffer: Infinity,
+          stdio: ["ignore", "pipe", "ignore"],
+        }
       )
     ) as {
       baseRefName: string;
