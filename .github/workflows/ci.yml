@@ -9,8 +9,9 @@ on:
   # The release workflow runs it on the tag, and publishes nothing until it passes
   workflow_call:
 
+# By the workflow that runs it too: a release run by hand on main never cancels main's own run
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
