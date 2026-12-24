@@ -4864,3 +4864,75 @@ test.describe("the session keeps the words you type", () => {
     await page.locator(".dchip button").click();
   });
 });
+
+test.describe("the keys stay where they were", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("the box, a menu or a dialog closed by Esc gives the focus back to the row it was on", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    const rows = page.locator(".ix-main, .entries .entry");
+    await expect(rows.nth(2)).toBeVisible();
+    await page.keyboard.press("KeyS");
+    await page.keyboard.press("KeyS");
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press("Slash");
+    await expect(page.locator(".palette input")).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(rows.nth(1)).toBeFocused();
+    await page.keyboard.press("KeyS");
+    await expect(rows.nth(2)).toBeFocused();
+    // A menu, its item focused: back on what opened it
+    const project = page.locator(".topbar .switch").first();
+    await project.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".menu")).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".menu .mi").first()).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".menu")).toHaveCount(0);
+    await expect(project).toBeFocused();
+  });
+
+  test("Tab goes round inside a dialog, never to the page under it", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    await page.locator(".topbar [aria-label='Switch project']").click();
+    await page.getByRole("button", { name: "GitHub link…" }).click();
+    const link = page.getByRole("textbox", { name: "A GitHub repo's link" });
+    await expect(link).toBeFocused();
+    const cancel = page.getByRole("button", { name: "Cancel" });
+    const connect = page.getByRole("button", { name: "Connect", exact: true });
+    for (const next of [cancel, connect, link]) {
+      await page.keyboard.press("Tab");
+      await expect(next).toBeFocused();
+    }
+    await page.keyboard.press("Shift+Tab");
+    await expect(connect).toBeFocused();
+  });
+
+  test("the box says to a screen reader which row is picked; a menu's button says what it opens, and whether it's open", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    await page.keyboard.press("Slash");
+    const box = page.getByRole("combobox", { name: "Search" });
+    await expect(box).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    const row = await box.getAttribute("aria-activedescendant");
+    await expect(page.locator(`[id="${row}"]`)).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    await page.keyboard.press("Escape");
+    const project = page
+      .getByRole("group", { name: "Switch project" })
+      .getByRole("button", { name: "tea-timer" })
+      .first();
+    await expect(project).toHaveAttribute("aria-expanded", "false");
+    await project.click();
+    await expect(project).toHaveAttribute("aria-expanded", "true");
+  });
+});

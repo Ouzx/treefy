@@ -1,4 +1,5 @@
-import type { ComponentChildren } from "preact";
+import { cloneElement } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { inField, which } from "./keys";
@@ -14,7 +15,8 @@ export function Menu({
   label,
   name,
 }: {
-  trigger: (open: boolean) => ComponentChildren;
+  /** Its button, which says whether the menu is open. */
+  trigger: (open: boolean) => VNode;
   children: (close: () => void) => ComponentChildren;
   align?: "left" | "right";
   label: string;
@@ -84,14 +86,11 @@ export function Menu({
       ref={ref}
       style={{ position: "relative", display: "inline-flex", minWidth: 0 }}
     >
-      <span
-        role="button"
-        aria-label={label}
-        aria-expanded={open}
-        style={{ display: "contents" }}
-        onClick={() => setOpen(!open)}
-      >
-        {trigger(open)}
+      <span role="group" aria-label={label} style={{ display: "contents" }}>
+        {cloneElement(trigger(open), {
+          "aria-expanded": open,
+          onClick: () => setOpen(!open),
+        })}
       </span>
       {open && (
         <div

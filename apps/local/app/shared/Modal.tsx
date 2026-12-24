@@ -65,7 +65,8 @@ export const pushLayer = (l: Layer) => LAYERS.open(l);
 
 /**
  * Puts what floats on the layers while `open`: Esc closes it when it's on top, and so does a press outside `ref`'s element (or
- * elements: a menu and its trigger), when given. Whatever opened later sits above it.
+ * elements: a menu and its trigger), when given. Whatever opened later sits above it. Closed, the keys go back where they were before
+ * it opened, unless something took them or it led to another page.
  */
 export function useLayer(
   open: boolean,
@@ -74,16 +75,41 @@ export function useLayer(
 ) {
   const c = useRef(close);
   c.current = close;
+  // What has the focus as it opens, read as it renders: before anything in it takes it
+  const had = useRef<{ el?: Element | null; page?: string }>(undefined);
+  if (!open) {
+    had.current = undefined;
+  } else if (!had.current) {
+    had.current = {
+      el: globalThis.document?.activeElement,
+      page: globalThis.location?.hash,
+    };
+  }
   // On the layers as it renders, and off as it goes, before anything else can press Esc: never one a frame late
   useLayoutEffect(() => {
     const refs = ref && (Array.isArray(ref) ? ref : [ref]);
-    return open
-      ? LAYERS.open({
-          close: (outside) => c.current(outside),
-          holds:
-            refs && ((t) => refs.some((r) => !!r.current?.contains(t as Node))),
-        })
-      : undefined;
+    if (!open) {
+      return;
+    }
+    const { el, page } = had.current!;
+    const off = LAYERS.open({
+      close: (outside) => c.current(outside),
+      holds:
+        refs && ((t) => refs.some((r) => !!r.current?.contains(t as Node))),
+    });
+    return () => {
+      off();
+      requestAnimationFrame(() => {
+        if (
+          document.activeElement === document.body &&
+          location.hash === page &&
+          el instanceof HTMLElement &&
+          el.isConnected
+        ) {
+          el.focus({ preventScroll: true });
+        }
+      });
+    };
   }, [open]);
 }
 
@@ -121,6 +147,25 @@ export function Modal({
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const m = box.current;
+      // Tab goes round in it: past its last control to its first, and back, never to the page under it
+      if (e.key === "Tab" && m && onTop(m)) {
+        const all = [
+          ...m.querySelectorAll<HTMLElement>(
+            "button, a[href], input, select, textarea, summary"
+          ),
+        ].filter(
+          (x) =>
+            !(x as HTMLButtonElement).disabled &&
+            x.tabIndex >= 0 &&
+            x.getClientRects().length > 0
+        );
+        const at = document.activeElement;
+        if (!m.contains(at) || at === all.at(e.shiftKey ? 0 : -1)) {
+          e.preventDefault();
+          all.at(e.shiftKey ? -1 : 0)?.focus();
+        }
+        return;
+      }
       // The number row picks its tabs, as it picks the app's views under it: 1 the first
       const digit = /^Digit([1-9])$/.exec(e.code);
       if (

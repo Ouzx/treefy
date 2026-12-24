@@ -1027,6 +1027,11 @@ export function Palette() {
             onKeyDown={keys}
             placeholder={ASK[scope]}
             aria-label="Search"
+            role="combobox"
+            aria-expanded={shown.length > 0}
+            aria-controls="box-rows"
+            aria-autocomplete="list"
+            aria-activedescendant={shown[at] && `box-r${at}`}
           />
           <Keys k="close" />
         </div>
@@ -1051,7 +1056,13 @@ export function Palette() {
             <Keys chord="Tab" /> next
           </span>
         </div>
-        <div class="plist" ref={list} role="listbox">
+        <div
+          class="plist"
+          ref={list}
+          id="box-rows"
+          role="listbox"
+          aria-label="What it finds"
+        >
           {shown.length === 0 && <div class="empty">{empty}</div>}
           {shown.map(({ i, hits, hint = i.hint }, n) => {
             const head = i.group === last ? "" : i.group;
@@ -1061,6 +1072,7 @@ export function Palette() {
                 {head && <div class="pg">{head}</div>}
                 <div
                   class={`pi ${n === at ? "on" : ""}`}
+                  id={`box-r${n}`}
                   role="option"
                   aria-selected={n === at}
                   onMouseMove={() => n !== at && setAt(n)}

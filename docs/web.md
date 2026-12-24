@@ -280,6 +280,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it, a tab what its view is for too; a sentence names a key's first way alone, the keys' dialog the others (apps/local/app/shared/Tip.tsx#Tip, apps/local/app/shared/Tip.tsx#tip)
 │   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
 │   │     (apps/local/app/shared/layers.ts#layers, apps/local/app/shared/Modal.tsx#useLayer, apps/local/app/shared/Modal.tsx#pushLayer)
+│   │     closed, it gives the focus back to what had it before it opened, unless it led to another page; Tab goes round inside a dialog, never to the page under it (apps/local/app/shared/Modal.tsx#useLayer, apps/local/app/shared/Modal.tsx#Modal)
 │   │     the press that closes one, or a popover pressed open, does only that: its click never reaches what's under it; its opener still toggles it (apps/local/app/shared/bits.tsx)
 │   │     the chime muted beside the theme (apps/local/app/modules/shell/Shell.tsx#flipMute); the files filtered from Files (apps/local/app/modules/files/Files.tsx#filterFiles)
 │   │     toasts say what happened in passing: bottom left, small, on the app's glass, the newest three, the same words again starting the one showing over; they take no clicks, and ease out before they go (apps/local/app/store.ts#toast)

@@ -92,6 +92,7 @@ export function NoiseMenu({
         <button
           type="button"
           class={`btn small ghost nfilt ${hide.length ? "on" : ""} ${open ? "open" : ""}`}
+          aria-label={`Hide ${what}${off ? `: ${off} hidden` : ""}`}
           {...tip(
             `Hide the noise: reviewed ${what}, tests, generated and deleted files`,
             "filter"
