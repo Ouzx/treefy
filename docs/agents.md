@@ -60,7 +60,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
         │     a repo with no tree docs that no agent used treefy in, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
         ├── A commit or a PR through the shell → the repo whose HEAD it moved, or that the PR is of, checked at the stop too, as no edit was seen → mod/guard.ts#ending
         ├── A stop after a change → held once with what's left of it, once for a branch whatever repos of the workspace changed, never twice with the same words; not while it waits for agents it started → mod/guard.ts#leftAsks
-        │     the stop after a hold goes through (ADR-052)
+        │     the stop after a hold goes through (ADR-052); a repo whose folder is gone by then, as a worktree removed once merged, is left out
         │   ├── The change is a branch's own commits → all treefy ready lists ← see [[docs/pr]]
         │   └── Not committed yet → its open flags alone → mod/guard.ts#flagsOf
         └── A session's start → in a repo with treefy's store, the open notes the person left in the app handed to the agent once, as treefy notes prints them (ADR-115) → mod/guard.ts#notesAtStart

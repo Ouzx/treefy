@@ -341,11 +341,18 @@ export async function leftAsks(
   const by = new Map<string, string[]>();
   for (const root of roots) {
     const [top, branch] = await Promise.all([
-      home({ git }, root).then((h) => h.root),
+      home({ git }, root).then(
+        (h) => h.root,
+        () => undefined
+      ),
       git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"]).catch(
         () => ""
       ),
     ]);
+    // A folder gone since, as a worktree removed once merged, has nothing left to settle, and holds up no other's asking
+    if (top === undefined) {
+      continue;
+    }
     const of = `${top} ${branch.trim()}`;
     by.set(of, [...(by.get(of) ?? []), root]);
   }

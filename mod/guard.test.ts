@@ -31,6 +31,8 @@ type Shop = {
   heads?: Record<string, number>;
   /** /shop and /plain are repos of one workspace, on one branch. */
   one?: true;
+  /** Repos whose folder is gone, as a worktree removed once merged: git fails there. */
+  gone?: string[];
   /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
   notes?: string;
   /** More files to read, by their path. */
@@ -142,7 +144,7 @@ function shop(on: On, s: Shop = {}) {
       const top = ["/shop", "/plain"].find(
         (r) => dir === r || dir.startsWith(`${r}/`)
       );
-      if (!top) {
+      if (!top || s.gone?.includes(top)) {
         return done(128);
       }
       // Where the store is: the repo's git folder, and no superproject around it
@@ -483,6 +485,18 @@ test("a branch with no tree doc in a repo reviewed with treefy: told to draw the
   ]);
   expect((await edit($, "/shop/src/log.test.ts")).context).toBeUndefined();
   expect((await stop($)).block).toBe(LEFT("- No flow explains its code"));
+});
+
+test("a repo whose folder is gone by the stop, a worktree removed once merged, leaves the others checked; alone, it holds nothing", async ($, on) => {
+  const s: Shop = { flags: ["src/log.ts: 1 hunk no node explains"] };
+  shop(on, s);
+  await edit($, "/plain/src/a.ts");
+  await edit($, "/shop/src/log.ts");
+  s.gone = ["/plain"];
+  expect((await stop($)).block).toBe(FLAGS);
+  s.gone = ["/shop"];
+  await edit($, "/shop/src/log.ts");
+  expect((await stop($)).block).toBeUndefined();
 });
 
 test("a stop that waits for agents it started isn't held; the one after they're back is", async ($, on) => {
