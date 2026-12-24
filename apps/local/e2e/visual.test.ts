@@ -5003,3 +5003,19 @@ test("on a drawn tree's page, which holds no dialog, the keys that open one open
   await expect(page.locator(".hero h1")).toBeVisible();
   await expect(page.locator(".scrim, .dock")).toHaveCount(0);
 });
+
+test("on Diff the box says what its key does there: the page's own find, as on Review; the code search has no key", async ({
+  page,
+}) => {
+  await open(page, views.diff);
+  await page.keyboard.press("Control+Shift+KeyP");
+  const row = (words: string) =>
+    page.locator(".palette .pi", { hasText: words });
+  await expect(row("Search the code").locator("kbd")).toHaveCount(0);
+  await expect(row("Find in this review").locator("kbd")).toHaveText([
+    "Ctrl",
+    "F",
+  ]);
+  await row("Find in this review").click();
+  await expect(page.locator(".fd-q")).toBeFocused();
+});

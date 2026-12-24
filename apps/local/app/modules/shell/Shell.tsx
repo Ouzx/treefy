@@ -213,7 +213,7 @@ export function Shell() {
         }
         return;
       }
-      // On Review and the Wizard, the page's own find, opened and closed so; elsewhere Files' code search (modules/find/FindBar.tsx#findKey)
+      // On Review, the Wizard and Diff, the page's own find, opened and closed so; elsewhere Files' code search (modules/find/FindBar.tsx#findKey)
       if (hit(e, "searchCode")) {
         e.preventDefault();
         if (!e.repeat) {

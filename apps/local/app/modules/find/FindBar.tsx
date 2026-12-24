@@ -62,7 +62,7 @@ export const walked = signal<
  * Where the page's find works: Review, the Wizard and Diff, whose code is drawn only near the view, so the browser's find can't reach
  * it. Every match on screen is lit, the one gone to stronger (shared/lit.ts#light).
  */
-const findable = () =>
+export const findable = () =>
   route.value.view === "review" ||
   route.value.view === "wizard" ||
   route.value.view === "diff";

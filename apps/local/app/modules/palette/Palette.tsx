@@ -98,7 +98,7 @@ import type { Route, Tab } from "../../store";
 import type { Commit, Def, Entry, Pr } from "../../types";
 import { blameOn, filterFiles } from "../files/Files";
 import { searchCode } from "../files/Search";
-import { findOpen } from "../find/FindBar";
+import { findable, findOpen } from "../find/FindBar";
 import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs } from "../prs/Prs";
@@ -478,8 +478,8 @@ export function Palette() {
     if (p.github) {
       act("Open on GitHub", <External />, () => void openOnGitHub());
     }
-    // Review and the Wizard find in the page with the code search's key; elsewhere the key searches the code (modules/find/FindBar.tsx#findKey)
-    const findHere = r.view === "review" || r.view === "wizard";
+    // Review, the Wizard and Diff find in the page with the code search's key; elsewhere the key searches the code (modules/find/FindBar.tsx#findKey)
+    const findHere = findable();
     if (findHere) {
       act(
         r.view === "wizard"
