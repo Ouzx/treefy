@@ -678,6 +678,14 @@ export async function open(projectName: string) {
   }
 }
 
+/** Leaves the project open for none, as when none is served any more: the page asks for one to connect. */
+export const openNone = () =>
+  batch(() => {
+    name.value = "";
+    project.value = undefined;
+    failure.value = undefined;
+  });
+
 const pending = new Map<string, Promise<Review>>();
 /** A review, read once per project and entry; concurrent asks share one read. */
 export function loadReview(entry: string): Promise<Review> {

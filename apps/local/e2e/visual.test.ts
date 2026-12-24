@@ -4936,3 +4936,31 @@ test.describe("the keys stay where they were", () => {
     await expect(project).toHaveAttribute("aria-expanded", "true");
   });
 });
+
+test("the last project disconnected, as when treefy started in no repo: the page asks for one to connect, never for one with no name", async ({
+  page,
+}) => {
+  // The server these run on started in tea-timer, which stays: it answers as one started in no repo, with tea-timer alone connected
+  await page.route("**/api/version", (route) =>
+    route.fulfill({ json: { version: "0" } })
+  );
+  await page.route("**/api/projects", (route) =>
+    route.fulfill({ json: ["tea-timer"] })
+  );
+  await page.route("**/api/projects?name=tea-timer", (route) =>
+    route.fulfill({ status: 204 })
+  );
+  const asked: string[] = [];
+  page.on("request", (r) => asked.push(r.url()));
+  await open(page, "#overview", "dark", "tea-timer");
+  await page.locator(".topbar [aria-label='Switch project']").click();
+  await page.getByRole("button", { name: "Disconnect tea-timer" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Connect a repo to review" })
+  ).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(
+    page.getByRole("heading", { name: "Connect a repo to review" })
+  ).toBeVisible();
+  expect(asked.filter((url) => url.includes("undefined"))).toEqual([]);
+});

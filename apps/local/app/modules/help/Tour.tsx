@@ -16,7 +16,7 @@ import {
   name,
   names,
   open,
-  project,
+  openNone,
   replace,
   route,
   sessionOpen,
@@ -126,7 +126,7 @@ export async function endTour(finished = false) {
   if (was.name) {
     await open(was.name);
   } else {
-    batch(() => ((name.value = ""), (project.value = undefined)));
+    openNone();
   }
   replace(was.route);
   if (finished) {

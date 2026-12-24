@@ -4,7 +4,7 @@ import { Avatar } from "../../shared/bits";
 import { Grip, X } from "../../shared/icons";
 import { which } from "../../shared/keys";
 import { zoomOf } from "../../shared/util";
-import { name, names, src, startedWith } from "../../store";
+import { go, home, name, names, openNone, src, startedWith } from "../../store";
 import type { Placed } from "../../types";
 import { moveTo, nestOf } from "./order";
 import type { Node } from "./order";
@@ -201,8 +201,12 @@ export function ProjectList({
               run(async () => {
                 await s.disconnect!(n.name);
                 names.value = names.value.filter((x) => x !== n.name);
-                if (n.name === name.value) {
-                  pick(names.value[0]!);
+                const [next] = names.value;
+                if (n.name === name.value && next) {
+                  pick(next);
+                } else if (n.name === name.value) {
+                  go(home());
+                  openNone();
                 }
               })
             }
