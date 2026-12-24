@@ -16,7 +16,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, task, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, task, order, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
 │   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)
@@ -33,7 +33,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │         kept in the store's linked.json, out of the repo: a name one folder's, a path a folder in a git repo, its top kept (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#unlinkRepo, apps/local/shared/links.ts#nameFlaw)
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
-├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, message, task, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
+├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, message, task, order, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
 │     run by git, a hook, an alias or rebase --exec, on the repo of the folder it runs in, not the one git names (apps/cli/shared/repo.ts#leaveHook)
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
