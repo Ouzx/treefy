@@ -5,8 +5,22 @@ import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { start, JOB, SEND, DOC, fixture } from "../../shared/fixture";
 import { io } from "../../shared/io";
+import { linkRepo, unlinkRepo } from "../../shared/links";
 import type { Gh } from "../prs/prs";
 import { repoAt } from "./repo";
+
+/** A repo as the server serves it, on its own, with no page. */
+const served = (dir: string, name = "x", cache = scratch()) => {
+  const r = repoAt(dir, name, {
+    gh: async () => "[]",
+    fetch: async () => false,
+    cacheOf: async () => cache,
+    tell: () => {},
+    prsAt: () => undefined,
+  });
+  onTestFinished(() => r.close());
+  return r;
+};
 
 describe("live", () => {
   test("the copies are kept on disk too, so a server started later answers at once: a commit's review and a branch's, each with a build behind it", async () => {
@@ -49,13 +63,7 @@ describe("live", () => {
     /** The diffs a server started here makes as it reads ahead: one a repo a review spans. */
     const ahead = async () => {
       spy.mockClear();
-      const r = repoAt(dir, "x", {
-        gh: async () => "[]",
-        fetch: async () => false,
-        cacheOf: async () => cache,
-        tell: () => {},
-        prsAt: () => undefined,
-      });
+      const r = served(dir, "x", cache);
       await r.ahead();
       const { entries } = await r.project.value();
       r.close();
@@ -71,6 +79,48 @@ describe("live", () => {
     // Written to disk behind it
     await sleep(200);
     expect(await ahead()).toEqual({ ...first, diffs: 0 });
+  });
+
+  test("a window closed and opened again shows what changed while none was open", async () => {
+    const dir = fixture();
+    const r = served(dir);
+    await r.watching(true);
+    const list = async () =>
+      (await r.project.again()).entries.map((e) => e.label);
+    expect(await list()).not.toContain("wt/new");
+    void r.watching(false);
+    branch(dir, "wt/new", { "src/job.ts": SEND });
+    await r.watching(true);
+    expect(await list()).toContain("wt/new");
+  });
+
+  test("a repo's links changed in a terminal, which only its store tells: its reviews read the links as they are now", async () => {
+    const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
+    branch(dir, "wt/link", {
+      "docs/job.md": DOC.replace("send it", "send it, as [[far/docs/job]]"),
+    });
+    const far = repo({ "docs/job.md": DOC });
+    const r = served(dir);
+    const store = await r.store();
+    await linkRepo(store, "far", far);
+    await r.watching(true);
+    const flags = async () =>
+      (await r.reviewOf("branch:wt/link").again()).flags.length;
+    const linked = await flags();
+    await unlinkRepo(store, "far");
+    expect(await flags()).toBeGreaterThan(linked);
+  });
+
+  test("a project kept on disk by a run that served it under another name takes this one's", async () => {
+    const dir = fixture();
+    const cache = scratch();
+    for (const name of ["shop-2", "shop"]) {
+      const r = served(dir, name, cache);
+      await r.watching(true);
+      expect((await r.project.again()).name).toBe(name);
+      await sleep(200);
+      r.close();
+    }
   });
 
   test("a branch's review starts where its open PR's base is, as GitHub compares it; a copy kept for another base is never read for it", async () => {

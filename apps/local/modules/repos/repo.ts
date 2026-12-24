@@ -86,9 +86,14 @@ export const repoAt = (
   const disk = (key: string) => async () =>
     join(await cacheOf(await store()), hashOf(top), `${key}.json`);
   // What the answers below stand on (scene.ts), read once for all that ask until the watcher hears of a change; a repo linked, which no
-  // one watches, read again every few seconds. None while no page listens, or a folder isn't watched, or git can't say: then each is built
+  // one watches, read again every few seconds, and as the links change, which the store alone tells. None while no page listens, or a folder isn't watched, or git can't say: then each is built
   let scene:
-    | { at: number; when: number; read: Promise<Scene | undefined> }
+    | {
+        at: number;
+        when: number;
+        links: string;
+        read: Promise<Scene | undefined>;
+      }
     | undefined;
   const now = async () => {
     const at = watched?.seen();
@@ -96,11 +101,17 @@ export const repoAt = (
       return undefined;
     }
     const linked = linkedRepos(await store());
+    const links = JSON.stringify(linked);
     const most = Object.keys(linked).length ? 2000 : 60_000;
-    if (scene?.at !== at || Date.now() - scene.when > most) {
+    if (
+      scene?.at !== at ||
+      scene.links !== links ||
+      Date.now() - scene.when > most
+    ) {
       scene = {
         at,
         when: Date.now(),
+        links,
         read: sceneOf(io, top, linked).catch(() => undefined),
       };
     }
@@ -112,7 +123,8 @@ export const repoAt = (
     disk("project"),
     async () => {
       const s = await now();
-      return s && projectStamp(s);
+      // Its name too, which another run may serve it by
+      return s && `${name} ${projectStamp(s)}`;
     }
   );
   // The PRs, read again behind the graph kept once it is a minute old
@@ -305,6 +317,8 @@ export const repoAt = (
   const watch = () => {
     const on = listened || reading;
     if (on && !watched) {
+      // It counts from none again: what was read by the last watch's count stands no more
+      scene = undefined;
       const repo = watchRepo(io, top, () => tell(name));
       const marks = watchReview(store(), () => tell(name, true));
       const kept = watchStore(

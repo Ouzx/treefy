@@ -152,6 +152,27 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     await vi.waitFor(() => expect(readdirSync(dir)).toEqual(["dev.json"]));
   });
 
+  test("what a build read while things changed stands for no stamp, though they came back as they were", async () => {
+    let state = "a";
+    let go = () => {};
+    const k = keep(
+      async () => (await new Promise<void>((done) => (go = done)), { state }),
+      0,
+      undefined,
+      async () => state
+    );
+    const built = async (now: string) => {
+      const copy = k.again();
+      await new Promise((r) => setTimeout(r, 5));
+      state = now;
+      go();
+      return (await copy).state;
+    };
+    expect(await built("b")).toBe("b");
+    state = "a";
+    expect(await built("a")).toBe("a");
+  });
+
   test("a copy on disk keeps the stamp it was built with: a server started later builds nothing while it's the same, and reads nothing ahead", async () => {
     const file = `${scratch()}/copy.json`;
     let [stamp, builds] = ["a", 0];

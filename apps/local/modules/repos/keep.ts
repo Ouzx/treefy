@@ -63,7 +63,7 @@ export function keep<T>(
       } catch {}
     })());
   const make = async (): Promise<Copy<T>> => {
-    // Read before the build, so a change made while it runs gives the next one another
+    // Read before the build and after it: what a change made meanwhile left it with stands for neither
     const from = await stamp?.();
     if (
       last &&
@@ -79,12 +79,14 @@ export function keep<T>(
     const body = Buffer.from(JSON.stringify(value));
     const tag = hashOf(body);
     const now = Date.now();
-    if (tag !== last?.tag || from !== last.stamp) {
-      const line = JSON.stringify({ built: now, stamp: from } satisfies Built);
+    const still = from !== undefined && from === (await stamp!());
+    const by = still ? from : undefined;
+    if (tag !== last?.tag || by !== last.stamp) {
+      const line = JSON.stringify({ built: now, stamp: by } satisfies Built);
       const all = Buffer.concat([Buffer.from(`${line}\n`), body]);
       void place?.then((path) => path && putText(path, all)).catch(() => {});
     }
-    return (last = { value, body, tag, at: now, built: now, stamp: from });
+    return (last = { value, body, tag, at: now, built: now, stamp: by });
   };
   const run = () =>
     (running ??= make()
