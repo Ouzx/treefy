@@ -38,6 +38,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
 │     a doc's tree or a section's words on stdin, doc edit's --title with them or alone; a doc's path from the folder it runs in, a label after the path's first #, none the root's words (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)
+│     words on stdin are waited for, however long; the open stdin Claude Code gives its shell in a call with a heredoc, silent five seconds → refused, nothing written, saying </dev/null (apps/cli/shared/stdin.ts#stdin)
 │     treefy init: a repo with no tree doc gets its root tree under docs/, linking a first flow, Overview, whose node names the README; the store's folder, stamped with its format's version; what to do next (apps/cli/verbs/init.ts#initOf)
 │     a repo with tree docs is left alone, said with how many and the root; either way, whether the treefy plugin is on, as claude plugin list says, or that there's no claude
 │     treefy clean: what's stale in the store, a line each with why, deleted only with --yes; treefy remove: the store whole, after a y/N on a terminal or --yes, refused with neither (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]

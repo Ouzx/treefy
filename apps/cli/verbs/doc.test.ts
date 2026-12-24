@@ -1,10 +1,13 @@
+import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { describe, expect, test } from "vitest";
 
+import { CLI } from "../shared/fixture";
 import { inRepo } from "../shared/repo";
 import { JOB, SEND, run, workspace } from "../shared/workspace";
 
@@ -41,6 +44,38 @@ const fixture = () => {
   fx.git(dir, "checkout", "-qb", "wt/send");
   fx.commit(dir, { "src/job.ts": SEND }, "send only a full batch");
   return dir;
+};
+
+/** How long treefy lets Claude Code's shell's own stdin stay silent, in ms (shared/stdin.ts, which the CLI alone loads). */
+const SILENT = 5000;
+
+/**
+ * Runs a command as Claude Code's shell does, its stdin a socket: each piece of words written after its wait, in ms, then closed; with
+ * none, left open, as Claude Code leaves its shell's in a call that holds a heredoc. Its exit code and what it prints, errors included.
+ */
+const agent = async (
+  cwd: string,
+  argv: string[],
+  pieces: [number, string][] = []
+) => {
+  const child = spawn(argv[0]!, argv.slice(1), {
+    cwd,
+    env: { ...process.env, CLAUDECODE: "1" },
+  });
+  let out = "";
+  child.stdout.on("data", (d: Buffer) => (out += d.toString()));
+  child.stderr.on("data", (d: Buffer) => (out += d.toString()));
+  const ended = new Promise<number | null>((done) => child.on("close", done));
+  for (const [wait, words] of pieces) {
+    await sleep(wait);
+    child.stdin.write(words);
+  }
+  if (pieces.length) {
+    child.stdin.end();
+  }
+  const code = await Promise.race([ended, sleep(SILENT + 20_000, "waiting")]);
+  child.kill();
+  return [code, out] as const;
 };
 
 const read = (dir: string, path: string) =>
@@ -248,6 +283,57 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
     expect(read(dir, "docs/job.md")).toBe(both.replace("# Sends", "# Batches"));
     expect(run(["doc", "edit", "docs/job.md", "--title"], dir, "")[0]).toBe(2);
   });
+
+  test.skipIf(process.platform !== "linux")(
+    "in a shell of Claude Code's that leaves its own stdin open, a title alone or a section with no words says so and ends, writing nothing; words are waited for, however late their second half, or their first from who started treefy itself",
+    async () => {
+      const [alone, late, slow] = [fixture(), fixture(), fixture()];
+      const sh = (...lines: string[]) => ["sh", "-c", t(...lines)];
+      const treefy = `bun ${CLI}`;
+      const tree = "Upload job (src/job.ts)\n└── send them → src/job.ts#send\n";
+      const half = tree.indexOf("└──");
+      const past = SILENT + 1000;
+      const [open, halves, own] = await Promise.all([
+        agent(
+          alone,
+          sh(
+            `${treefy} doc edit docs/job.md --title Sends; echo "exit $?"`,
+            `${treefy} doc edit docs/job.md --title Sends </dev/null >/dev/null; echo "exit $?"`
+          )
+        ),
+        agent(
+          late,
+          sh(`${treefy} doc edit docs/job.md --title Sends`, "echo done"),
+          [
+            [200, tree.slice(0, half)],
+            [past, tree.slice(half)],
+          ]
+        ),
+        agent(
+          slow,
+          ["bun", CLI, "section", "set", "docs/job.md#send it"],
+          [[past, "Words that took their time.\n"]]
+        ),
+      ]);
+      expect(open).toEqual([
+        0,
+        "treefy: nothing came on stdin, which this shell leaves open, so nothing is written: give the tree or the words there, or </dev/null for a title alone or to take words away\nexit 1\nexit 0\n",
+      ]);
+      expect(read(alone, "docs/job.md")).toBe(
+        JOB_DOC.replace("# Uploads", "# Sends")
+      );
+      expect([halves[0], own[0]]).toEqual([0, 0]);
+      expect(read(late, "docs/job.md")).toBe(
+        JOB_DOC.replace("# Uploads", "# Sends").replace(
+          "send it →",
+          "send them →"
+        )
+      );
+      expect(read(slow, "docs/job.md")).toBe(
+        `${JOB_DOC}\n## send it\n\nWords that took their time.\n`
+      );
+    }
+  );
 
   test("treefy section set <path>#, no label, sets the root's words from stdin, between the tree and the first section; nothing on stdin removes them", () => {
     const dir = fixture();
