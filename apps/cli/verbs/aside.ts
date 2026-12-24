@@ -61,7 +61,7 @@ export function ours(port: number) {
 }
 
 /** Whether something listens on 127.0.0.1 at a port. */
-const taken = (port: number) =>
+export const taken = (port: number) =>
   new Promise<boolean>((done) => {
     const s = connect(port, "127.0.0.1")
       .once("connect", () => (s.destroy(), done(true)))

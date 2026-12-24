@@ -6,6 +6,7 @@ The app: review a change by its flows, from the local server in a window of its 
 ├── 1. treefy app [--port N] [--no-open] [--review] → the outermost repo around here, and the ones connected before, on 127.0.0.1:8733, shown in a window of its own → apps/cli/treefy.ts
 │     a submodule's or a worktree's workspace, where the agents' notes and tours meet the app's (packages/core/src/git.ts#home)
 │     one already serving that port takes this repo and shows it, and this one ends: one server however often it starts (apps/cli/verbs/app.ts#handOver)
+│     two at the same moment too: the one that finds the port taken since hands its repo over (apps/cli/verbs/app.ts#appAt, apps/cli/verbs/aside.ts#taken)
 │     only when a process of yours listens there, on Linux: another account's listener after a killed run gets nothing, and this one serves (apps/cli/verbs/aside.ts#ours)
 │     ended by Ctrl-C, a kill or a closed terminal (SIGINT, SIGTERM, SIGHUP), it takes its key files with it (apps/cli/verbs/app.ts#appAt)
 │     one of another version steps aside, so a launch after an update shows the version installed: asked by POST /api/quit (apps/local/modules/app/app.routes.ts#appRoutes)

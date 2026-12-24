@@ -237,6 +237,9 @@ export async function serve({
   );
   const listed = (): string[] => got(list) ?? [];
   const repos = new Map<string, Repo>();
+  // Once it listens: a port another launch took in the meantime ends this one, which then reads nothing ahead
+  let listens = () => {};
+  const listening = new Promise<void>((done) => (listens = done));
   // The stores pruned in this run
   const pruned = new Set<string>();
   // The trees handed over to draw on a page of their own (treefy draw, a paste), by a hash of their text: the newest 50, for this run
@@ -263,10 +266,9 @@ export async function serve({
     });
     repos.set(name, repo);
     if (warm) {
-      repo.ahead();
       // Its store pruned once a run, after its project answers: what treefy clean lists, last written over 30 days ago
-      void repo.project
-        .value()
+      void listening
+        .then(() => (repo.ahead(), repo.project.value()))
         .then(() => home(io, top))
         .then(async ({ root, store }) => {
           if (!pruned.has(store)) {
@@ -472,6 +474,7 @@ export async function serve({
       server.listen(port, "127.0.0.1", done)
     )
   );
+  listens();
   const at = (server.address() as AddressInfo).port;
   // The key in a file only you can read, under this port, for the mod and a second treefy app, which start no server they ask;
   // beside it, the page that sends a browser on with the key, so treefy app opens the app with only that page's path on its

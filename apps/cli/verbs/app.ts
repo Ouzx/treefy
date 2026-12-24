@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import pkg from "../package.json";
-import { freed, ours, stopApp } from "./aside";
+import { freed, ours, stopApp, taken } from "./aside";
 
 /** A --port value: 8733 when none, else a whole number up to 65535 (0 picks a free one). */
 export const portOf = (value?: string) => {
@@ -43,12 +44,27 @@ export async function appAt(
   if (running) {
     return { url: running, port };
   }
+  // Before a build, which takes seconds
+  const free = !(await taken(port));
   const { ensureBuild, serve } = await import("@treefy/local/server");
   await ensureBuild();
   // Outside a repo, the repos connected before, which the server adds; with none, the app asks for one. The app opens through a
   // page only you can read, as a browser's command line is there for others on this machine to read: in a Chromium-family
   // browser's window of its own, else a tab (apps/local/modules/app/open.ts)
-  const run = await serve({ port, root });
+  let run: Awaited<ReturnType<typeof serve>>;
+  try {
+    run = await serve({ port, root });
+  } catch (error) {
+    // Another launch took the port since, as two agents start treefy app at once: it takes this repo, as soon as its key is written
+    for (let i = 0; free && i < 20; i++) {
+      await sleep(100);
+      const url = await handOver(port, root, show, route);
+      if (url) {
+        return { url, port };
+      }
+    }
+    throw error;
+  }
   // Ended by a signal, it takes its key files with it, else the next launch would hand its repo to whoever listens there then
   for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
     process.once(sig, () => (run.stop(true), process.exit()));

@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import * as fx from "@treefy/core/test/fixture";
@@ -424,6 +424,61 @@ describe.runIf(process.platform === "linux")(
     });
   }
 );
+
+test("treefy app started in three repos at the same moment: one serves, the others hand it theirs and end", async () => {
+  const { spawn } = await import("node:child_process");
+  const { createServer } = await import("node:net");
+  const config = mkdtempSync(join(tmpdir(), "treefy-config-"));
+  const port = await new Promise<number>((done) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const p = (s.address() as { port: number }).port;
+      s.close(() => done(p));
+    });
+  });
+  const repos = ["a", "b", "c"].map((x) => fx.repo({ [`${x}.ts`]: `${x}\n` }));
+  const runs = repos.map((cwd) =>
+    spawn("bun", [`${CLI}`, "app", "--no-open", "--port", String(port)], {
+      cwd,
+      env: { ...process.env, XDG_CONFIG_HOME: config, XDG_DATA_HOME: config },
+    })
+  );
+  try {
+    const ended: (number | null)[] = [];
+    const said = await Promise.all(
+      runs.map(
+        (run) =>
+          new Promise<string>((done) => {
+            let out = "";
+            for (const s of [run.stdout, run.stderr]) {
+              s.on("data", (d: Buffer) => {
+                out += d.toString();
+                if (out.includes("\n")) {
+                  done(out.trim());
+                }
+              });
+            }
+            run.on("exit", (code) => ended.push(code));
+          })
+      )
+    );
+    const key = readFileSync(`${config}/treefy/keys/${port}`, "utf-8");
+    const url = `http://127.0.0.1:${port}/?key=${key}`;
+    expect(said).toEqual([url, url, url]);
+    const served = await fetch(`http://127.0.0.1:${port}/api/projects`, {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    expect(((await served.json()) as string[]).sort()).toEqual(
+      repos.map((r) => basename(r)).sort()
+    );
+    // The two others read nothing ahead for a server they aren't
+    await expect.poll(() => ended, { timeout: 10_000 }).toEqual([0, 0]);
+  } finally {
+    for (const run of runs) {
+      run.kill();
+    }
+    rmSync(config, { recursive: true, force: true });
+  }
+});
 
 test("outside a git repo, treefy app serves the repos connected before; with none, it serves none, and the app asks for one", async () => {
   const away = mkdtempSync(join(tmpdir(), "treefy-away-"));
