@@ -6,7 +6,7 @@ import {
   scratch,
   signed,
 } from "@treefy/core/test/fixture";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { isoDate } from "../../shared/data";
 import { io } from "../../shared/io";
@@ -583,6 +583,28 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
     answer(JSON.stringify([pr(5, "wt/s", "dev")]));
     await new Promise((ok) => setTimeout(ok, 10));
     expect(await basesOf(io, dir, "wt/s", run, 50)).toEqual({ "": "dev" });
+  });
+
+  test("a gh that fails or doesn't answer after it had keeps the bases read then, so a stacked branch's review never takes in its parent's changes", async () => {
+    const dir = repo({ "README.md": "stack\n" });
+    git(dir, "branch", "wt/top");
+    const list = JSON.stringify([pr(2, "wt/top", "wt/base")]);
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now");
+    try {
+      const answers: [Gh, object][] = [
+        [async () => list, { "": "wt/base" }],
+        [() => Promise.reject(new Error("HTTP 502")), { "": "wt/base" }],
+        [() => new Promise(() => {}), { "": "wt/base" }],
+        [async () => "[]", {}],
+      ];
+      for (const [i, [run, bases]] of answers.entries()) {
+        clock.mockReturnValue(now + i * 61_000);
+        expect(await basesOf(io, dir, "wt/top", run, 50)).toEqual(bases);
+      }
+    } finally {
+      clock.mockRestore();
+    }
   });
 });
 describe("links: the connections you draw between PRs", () => {

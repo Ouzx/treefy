@@ -567,7 +567,9 @@ export async function held(io: Io, root: string, branch: string) {
 
 /**
  * Each repo's open PRs not from a fork, read by gh once a minute: the branch each merges into, by its head; the newest when two are.
- * A gh slower than `wait` (a stalled network) holds no review: none then, and its answer, once it comes, for the next ask.
+ * A gh slower than `wait` (a stalled network) holds no review: the ones read before then, and its answer, once it comes, for the
+ * next ask; one that fails leaves the ones read before too, none when there were none, so a moment without GitHub never has a
+ * stacked branch's review take in its parent's changes.
  */
 const opened = new Map<
   string,
@@ -578,6 +580,7 @@ function openIn(dir: string, run: Gh, wait: number) {
   if (!o || Date.now() - o.at > 60_000) {
     const fields = "headRefName,baseRefName,isCrossRepository";
     const list = ["pr", "list", "--state", "open", "--limit", "1000"];
+    const before = o?.bases ?? Promise.resolve(new Map<string, string>());
     const read = run([...list, "--json", fields], dir)
       .then(
         (out) =>
@@ -588,14 +591,14 @@ function openIn(dir: string, run: Gh, wait: number) {
               .map((p) => [p.headRefName, p.baseRefName])
           )
       )
-      .catch(() => new Map<string, string>());
+      .catch(() => before);
     let late: ReturnType<typeof setTimeout> | undefined;
     const kept: { at: number; bases: Promise<Map<string, string>> } = {
       at: Date.now(),
       bases: Promise.race([
         read,
         new Promise<Map<string, string>>((ok) => {
-          late = setTimeout(() => ok(new Map()), wait);
+          late = setTimeout(() => ok(before), wait);
         }),
       ]),
     };

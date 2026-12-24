@@ -70,7 +70,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/review ..... each made again behind the one kept, a commit's too, as it reads the tree docs around it as their working trees hold them
 │   │   │     the newest 100 asked for held, the one asked for longest ago dropped first; asked again, it starts from its copy on disk (apps/local/modules/repos/repo.ts#repoAt)
 │   │   │     a branch's from the base of its open PR in each repo, as GitHub compares it, gh read once a minute a repo; its copy kept by those bases too (apps/local/modules/prs/prs.ts#basesOf)
-│   │   │     a gh slower than three seconds holds no review: none then, its answer kept for the next ask
+│   │   │     a gh slower than three seconds holds no review: the bases read before then, else none, its answer kept for the next ask; one that fails leaves them too (apps/local/modules/prs/prs.ts#openIn)
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review/target.ts#targetOf)
 │   │   │     a branch only origin has read as origin's copy, nothing checked out, its PR's base asked for it too (ADR-121) (packages/core/src/review/target.ts#parts)
 │   │   │     one here in one repo, its open PR in another from origin's copy alone: that copy reviewed beside it (ADR-142)
