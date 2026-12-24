@@ -3,7 +3,16 @@ import type { Io } from "@treefy/core";
 import type { Lane, Lanes } from "../../app/types";
 import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
+import { known } from "../../shared/known";
 import { baseOf, refOf } from "./prs";
+
+/** Where a branch left the base, how far each is ahead since, and its newest commits past it: by the two tips, as it never changes. */
+const placed = known<{
+  fork: string;
+  behind: number;
+  ahead: number;
+  chain: string[];
+}>();
 
 /**
  * Where the work stands, as `git log --graph` would draw it: the base's newest commits along its first parents, and each branch here
@@ -35,6 +44,7 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
   const line = commits(
     await run("log", "--first-parent", `-n${most}`, FORMAT, ref).catch(() => "")
   );
+  const top = line[0]?.rev ?? ref;
   const others = refs.filter(([h]) => h !== base);
   const at = new Map<string, string[]>();
   for (const [h, tip] of others) {
@@ -46,22 +56,28 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     0,
     most
   )) {
-    const fork = (await run("merge-base", ref, rev!).catch(() => "")).trim();
-    if (!fork) {
+    const place = await placed(`${top} ${rev}`, async () => {
+      const fork = (await run("merge-base", top, rev!).catch(() => "")).trim();
+      if (!fork) {
+        return undefined;
+      }
+      const [counts, commits] = await Promise.all([
+        run("rev-list", "--left-right", "--count", `${top}...${rev}`),
+        run("rev-list", "--first-parent", "-n100", `${top}..${rev}`),
+      ]);
+      const [behind = 0, ahead = 0] = counts.trim().split(/\s+/).map(Number);
+      return {
+        fork,
+        behind,
+        ahead,
+        chain: commits.split("\n").filter(Boolean),
+      };
+    });
+    if (!place) {
       continue;
     }
-    const [behind = 0, ahead = 0] = (
-      await run("rev-list", "--left-right", "--count", `${ref}...${rev}`)
-    )
-      .trim()
-      .split(/\s+/)
-      .map(Number);
+    const { fork, behind, ahead, chain } = place;
     // Built on another branch: its tip the nearest commit under this one's, along its first parents
-    const chain = (
-      await run("rev-list", "--first-parent", "-n100", `${ref}..${rev}`)
-    )
-      .split("\n")
-      .filter(Boolean);
     const own = chain.findIndex((c, i) => i > 0 && at.has(c));
     list.push({
       name: name!,

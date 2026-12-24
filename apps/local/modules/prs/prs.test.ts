@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 
+import type { Io } from "@treefy/core";
 import {
   branch,
   commit,
@@ -189,6 +190,26 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["v2", 1, 0, undefined],
       ["v2-ui", 2, 0, "v2"],
     ]);
+  });
+
+  test("where a branch stands against the base is asked of git once for its commit and the base's, and again as either moves", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    branch(dir, "wt/a", { "src/a.ts": "a\n" });
+    const asked: string[] = [];
+    const told: Io = {
+      ...io,
+      git: (args) => (asked.push(args[2]!), io.git(args)),
+    };
+    const read = async () => {
+      asked.length = 0;
+      const [a] = (await lanes(told, dir)).lanes;
+      const placed = asked.filter((x) => /^(merge-base|rev-list)$/.test(x));
+      return [a!.ahead, a!.behind, placed.length > 0];
+    };
+    expect(await read()).toEqual([1, 0, true]);
+    expect(await read()).toEqual([1, 0, false]);
+    commit(dir, { "src/b.ts": "b\n" }, "main moves on");
+    expect(await read()).toEqual([1, 1, true]);
   });
 
   test("a branch with no PR names its files as they are now: a renamed one by its new path, one with an accent unquoted", async () => {

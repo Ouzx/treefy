@@ -157,6 +157,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one under five minutes old answered again, nothing fetched and nothing moved, unless asked again=1, as Read again asks: each tab keeps its own clock, and they share one fetch (apps/local/app/types.ts#SYNC_EVERY)
 │   │   ├── /api/lanes ...... where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
 │   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
+│   │   │     where a branch stands asked of git once for its commit and the base's
 │   │   │     the base as the PRs read it (apps/local/modules/prs/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
 │   │   ├── /api/about ...... what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
 │   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)
