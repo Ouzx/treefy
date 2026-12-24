@@ -197,6 +197,8 @@ export async function askCleanup(
     go: n === 1 ? `Delete ${remove[0]!.branch}` : `Delete ${n} branches`,
     run: async () => {
       const gone: { branch: string; repo?: string }[] = [];
+      // One git refuses stays, and the other repos' go on
+      const stays: string[] = [];
       const said = () =>
         gone.map((x) => `${x.branch}${inRepo(x.repo)}`).join(", ");
       try {
@@ -214,13 +216,18 @@ export async function askCleanup(
           };
           gone.push(...r.removed.map((x) => ({ branch: x.branch, repo })));
           if (r.stopped) {
-            throw new Error(
-              `${gone.length ? `Deleted ${said()}; ` : ""}${r.stopped.branch}${inRepo(repo)} stays: ${r.stopped.error}`
+            stays.push(
+              `${r.stopped.branch}${inRepo(repo)} stays: ${r.stopped.error}`
             );
           }
         }
       } finally {
         done(gone.map((x) => x.branch));
+      }
+      if (stays.length) {
+        throw new Error(
+          `${gone.length ? `Deleted ${said()}; ` : ""}${stays.join("; ")}`
+        );
       }
       return `Deleted ${said()}: nothing pushed`;
     },

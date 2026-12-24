@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
+import { submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import type {
@@ -23,6 +24,7 @@ import type {
   RestackStep,
 } from "../../app/types";
 import { safe, worktrees } from "../../shared/data";
+import { gitDo } from "../../shared/io";
 import { held, METHODS, shown } from "./prs";
 import type { Gh } from "./prs";
 
@@ -396,6 +398,7 @@ export async function restackPlan(
           "--no-optional-locks",
           "status",
           "--porcelain",
+          "--untracked-files=normal",
         ])
       ).trim()
     ) {
@@ -420,28 +423,32 @@ export async function restack(
       `uncommitted changes in ${plan.dirty.join(", ")}: commit or stash them first`
     );
   }
+  // A worktree whose folder is gone still holds its branch, till git forgets it
+  await gitDo(["-C", root, "worktree", "prune"]);
   const done: string[] = [];
   for (const s of plan.steps) {
     const box = s.worktree
       ? undefined
       : mkdtempSync(join(tmpdir(), "treefy-restack-"));
     const at = box ? join(box, "tree") : full(root, s.worktree!);
+    const stop = (files: string[], error?: string) => ({
+      done,
+      stopped: { branch: s.branch, on: s.on, files, ...(error && { error }) },
+    });
     try {
       if (box) {
-        await io.git(["-C", root, "worktree", "add", "--quiet", at, s.branch]);
+        await gitDo(["-C", root, "worktree", "add", "--quiet", at, s.branch]);
       }
-      const failed = await io
-        .git([
-          "-C",
-          at,
-          "rebase",
-          "--quiet",
-          "--update-refs",
-          "--onto",
-          s.on,
-          s.from,
-        ])
-        .then(() => "", said);
+      const failed = await gitDo([
+        "-C",
+        at,
+        "rebase",
+        "--quiet",
+        "--update-refs",
+        "--onto",
+        s.on,
+        s.from,
+      ]).then(() => "", said);
       const going = await Promise.all(
         ["rebase-merge", "rebase-apply"].map(async (d) =>
           existsSync(
@@ -458,16 +465,16 @@ export async function restack(
         )
           .split("\n")
           .filter(Boolean);
-        await io.git(["-C", at, "rebase", "--abort"]);
-        return { done, stopped: { branch: s.branch, on: s.on, files } };
+        await gitDo(["-C", at, "rebase", "--abort"]);
+        // Stopped with nothing in conflict, as by a commit git couldn't sign: git's words say why
+        return stop(files, files.length ? undefined : failed);
       }
       if (failed) {
-        return {
-          done,
-          stopped: { branch: s.branch, on: s.on, files: [], error: failed },
-        };
+        return stop([], failed);
       }
       done.push(s.branch, ...s.moves);
+    } catch (e) {
+      return stop([], said(e));
     } finally {
       if (box) {
         await io
@@ -484,7 +491,8 @@ export async function restack(
 /**
  * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when other PRs merge into it
  * (a release PR from dev, a back-merge from main), an open PR still comes from it, your own checkout is on it, it holds a commit the
- * merged PR didn't, or its worktree has uncommitted changes.
+ * merged PR didn't, or its worktree has uncommitted changes, is locked, or has submodules checked out, as git removes neither. A
+ * branch merged more than once goes by its newest PR.
  */
 export async function cleanupPlan(
   io: Io,
@@ -510,22 +518,28 @@ export async function cleanupPlan(
   const mine = (
     await io.git(["-C", root, "symbolic-ref", "-q", "--short", "HEAD"])
   ).trim();
+  const locked = new Set(
+    (await io.git(["-C", root, "worktree", "list", "--porcelain"]))
+      .split("\n\n")
+      .flatMap((w) =>
+        /^locked\b/m.test(w) ? [/^worktree (.+)$/m.exec(w)?.[1]] : []
+      )
+  );
   const plan: CleanPlan = { remove: [], kept: [] };
-  const seen = new Set<string>();
   const into = new Set(g.prs.map((q) => q.base));
-  for (const p of g.prs) {
+  const newest = new Map(
+    g.prs.flatMap((p) => (p.state === "merged" ? [[p.head, p] as const] : []))
+  );
+  for (const p of newest.values()) {
     const tip = tips.get(p.head);
     if (
-      p.state !== "merged" ||
       !p.number ||
       !tip ||
       p.head === g.base ||
-      seen.has(p.head) ||
       (only && !only.includes(p.head))
     ) {
       continue;
     }
-    seen.add(p.head);
     const keep = (why: string) =>
       plan.kept.push({ branch: p.head, pr: p.number!, why });
     // How many commits the branch here holds past the head GitHub merged; none known when that head isn't here
@@ -558,10 +572,23 @@ export async function cleanupPlan(
     } else if (
       at &&
       (
-        await io.git(["-C", at, "--no-optional-locks", "status", "--porcelain"])
+        await io.git([
+          "-C",
+          at,
+          "--no-optional-locks",
+          "status",
+          "--porcelain",
+          "--untracked-files=normal",
+        ])
       ).trim()
     ) {
       keep(`uncommitted changes in ${shown(root, at)}`);
+    } else if (at && locked.has(at)) {
+      keep(`its worktree ${shown(root, at)} is locked`);
+    } else if (at && (await submodules(io, at)).length) {
+      keep(
+        `submodules are checked out in its worktree ${shown(root, at)}, which git won't remove`
+      );
     } else {
       plan.remove.push({
         branch: p.head,
@@ -573,27 +600,36 @@ export async function cleanupPlan(
   return plan;
 }
 
-/** Runs a clean up's plan: each worktree removed, as git removes a clean one, then its branch deleted; nothing pushed. */
-export async function cleanup(io: Io, root: string, plan: CleanPlan) {
+/**
+ * Runs a clean up's plan: each worktree removed, as git removes a clean one, then its branch deleted; nothing pushed. One git refuses
+ * stays, the first of them given with git's words, and the others go on.
+ */
+export async function cleanup(root: string, plan: CleanPlan) {
   const removed: CleanPlan["remove"] = [];
+  let stopped: { branch: string; error: string } | undefined;
+  // A worktree whose folder is gone still holds its branch, till git forgets it
+  await gitDo(["-C", root, "worktree", "prune"]);
   for (const x of plan.remove) {
     try {
       if (x.worktree) {
-        await io.git([
+        // A new file never added counts as a change, whatever the setting: git would remove it with the folder
+        await gitDo([
           "-C",
           root,
+          "-c",
+          "status.showUntrackedFiles=normal",
           "worktree",
           "remove",
           full(root, x.worktree),
         ]);
       }
-      await io.git(["-C", root, "branch", "-D", x.branch]);
+      await gitDo(["-C", root, "branch", "-D", x.branch]);
+      removed.push(x);
     } catch (e) {
-      return { removed, stopped: { branch: x.branch, error: said(e) } };
+      stopped ??= { branch: x.branch, error: said(e) };
     }
-    removed.push(x);
   }
-  return { removed };
+  return { removed, ...(stopped && { stopped }) };
 }
 
 /**
@@ -778,6 +814,6 @@ async function actNow(
     return restack(io, root, plan as RestackPlan);
   }
   return action === "cleanup"
-    ? cleanup(io, root, plan as CleanPlan)
+    ? cleanup(root, plan as CleanPlan)
     : checkout(io, run, root, plan as CheckoutPlan);
 }

@@ -200,11 +200,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (apps/local/modules/prs/actions.ts#actNow)
 │   │   │     each replays every commit it holds past where it met the one below, the newest of them that one's tip held, so none of its own is dropped
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
-│   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; nothing pushed
+│   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; git refusing one, in git's words, what moved before it said (apps/local/shared/io.ts#gitDo); nothing pushed
 │   │   │     each worktree read without writing its index, for this and for clean up, so an agent's commit there never meets git's lock
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → apps/local/modules/prs/actions.ts#cleanupPlan, apps/local/modules/prs/actions.ts#cleanup
 │   │   │     never a branch other PRs merge into: a release PR's dev, a back-merge's main; its rules above it (apps/local/modules/prs/prs.ts)
-│   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit the merged head didn't, or with uncommitted changes
+│   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit its newest merged PR's head didn't, or with uncommitted changes, its worktree locked or with submodules checked out; one git refuses as it runs stays, and the others go on
 │   │   └── /api/prs/checkout an open PR whose branch isn't here, checked out by gh pr checkout in worktrees/wt-<repo>-pr-<n>, after a dry run → apps/local/modules/prs/actions.ts#checkoutPlan, apps/local/modules/prs/actions.ts#checkout
 │   │         that folder ignored there through the repo's own .git/info/exclude when git doesn't ignore it yet; then its branch is here, reviewed as any other
 │   └── ① Another machine's, another site's or another user's request → refused: 127.0.0.1 only, its own Host, same-origin, the run's key; no path leaves the repo (apps/local/shared/data.ts#safe)

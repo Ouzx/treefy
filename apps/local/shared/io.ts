@@ -75,6 +75,20 @@ export const io: Io = {
   },
 };
 
+/** Runs a git command that writes: io's git takes exit 1 as git's "no", which here is a refusal, so any exit but 0 rejects with git's words. */
+export const gitDo = (args: string[]) =>
+  new Promise<void>((done, failed) =>
+    execFile(
+      "git",
+      ["-c", "core.fsmonitor=false", ...args],
+      { encoding: "utf-8", maxBuffer: Infinity },
+      (err, out, text) =>
+        err
+          ? failed(new Error(text.trim() || out.trim() || err.message))
+          : done()
+    )
+  );
+
 /** A regular file's real path when it is inside `root`, both with their links resolved; else undefined (io's read). */
 export async function inside(root: string, path: string) {
   const [top, real] = await Promise.all(

@@ -1,4 +1,10 @@
-import { existsSync, readFileSync, statSync, utimesSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  utimesSync,
+} from "node:fs";
 import { basename } from "node:path";
 
 import {
@@ -369,6 +375,45 @@ describe("restack: a stack whose parent moved on, rebased onto its new tip with 
     ]).toEqual([tip, "", false]);
   });
 
+  test("git refusing a step, as while an agent's git holds the worktree's lock, stops it with git's words; what moved before it is still said", async () => {
+    const dir = stack();
+    const [wtB, wtC] = [`${scratch()}/wt-b`, `${scratch()}/wt-c`];
+    git(dir, "worktree", "add", "-q", wtB, "b");
+    git(dir, "worktree", "add", "-q", wtC, "c");
+    const plan = await restackPlan(
+      io,
+      dir,
+      await prGraph(io, dir, gh([])),
+      "b"
+    );
+    expect(plan.steps.map((s) => s.branch)).toEqual(["b", "c"]);
+    const tip = git(dir, "rev-parse", "c");
+    write(dir, { ".git/worktrees/wt-c/index.lock": "" });
+    const r = await restack(io, dir, plan);
+    expect(r).toMatchObject({
+      done: ["b"],
+      stopped: { branch: "c", files: [] },
+    });
+    expect(r.stopped!.error).toMatch(/index\.lock/);
+    expect(git(dir, "rev-parse", "c")).toBe(tip);
+  });
+
+  test("a branch whose worktree's folder was deleted by hand is restacked in a worktree made for it", async () => {
+    const dir = stack();
+    const [wtB, wtC] = [`${scratch()}/wt-b`, `${scratch()}/wt-c`];
+    git(dir, "worktree", "add", "-q", wtB, "b");
+    git(dir, "worktree", "add", "-q", wtC, "c");
+    rmSync(wtC, { recursive: true });
+    const plan = await restackPlan(
+      io,
+      dir,
+      await prGraph(io, dir, gh([])),
+      "b"
+    );
+    expect(await restack(io, dir, plan)).toEqual({ done: ["b", "c"] });
+    expect(holds(dir, "c", "a")).toBe(true);
+  });
+
   test("two asks at once run one after the other, so one can't undo the other's rebase: the second finds nothing left to do", async () => {
     const dir = stack();
     const wt = `${scratch()}/wt-c`;
@@ -469,13 +514,117 @@ describe("cleanup: the branches here and their worktrees whose PRs merged, delet
       remove: plan.remove,
       kept: [plan.kept[1]!],
     });
-    expect(await cleanup(io, dir, plan)).toEqual({ removed: plan.remove });
+    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
     expect([
       existsSync(wtDone),
       git(dir, "branch", "--list", "done"),
       git(dir, "branch", "--list", "more").trim(),
       existsSync(wtBusy),
     ]).toEqual([false, "", "more", true]);
+  });
+});
+
+describe("cleanup where git refuses, or knows better", () => {
+  /** A repo with branches whose PRs merged as they are, each with a worktree of its own; and its PRs as gh lists them. */
+  const merged = async (names: string[], dir = repo({ "src/a.ts": "a\n" })) => {
+    for (const b of names) {
+      branch(dir, b, { [`src/${b}.ts`]: `${b}\n` });
+    }
+    const wt = Object.fromEntries(
+      names.map((b) => [b, `${scratch()}/wt-${b}`])
+    );
+    for (const b of names) {
+      git(dir, "worktree", "add", "-q", wt[b]!, b);
+    }
+    const g = await prGraph(
+      io,
+      dir,
+      gh(
+        names.map((b, i) =>
+          pr(i + 1, b, "main", {
+            state: "MERGED",
+            headRefOid: git(dir, "rev-parse", b).trim(),
+          })
+        )
+      )
+    );
+    return { dir, wt, g };
+  };
+  const left = (dir: string) =>
+    git(dir, "for-each-ref", "--format=%(refname:short)", "refs/heads")
+      .trim()
+      .split("\n");
+
+  test("a branch whose worktree's folder was deleted by hand is really deleted", async () => {
+    const { dir, wt, g } = await merged(["one"]);
+    rmSync(wt.one!, { recursive: true });
+    const plan = await cleanupPlan(io, dir, g);
+    expect(plan.remove).toEqual([{ branch: "one", pr: 1 }]);
+    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
+    expect(left(dir)).toEqual(["main"]);
+  });
+
+  test("a worktree git won't remove, locked or with its submodules checked out, is kept in the plan, saying why", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    git(dir, "submodule", "add", "-q", repo({ "lib.ts": "l\n" }), "lib");
+    commit(dir, {}, "add lib");
+    const { wt, g } = await merged(["locked", "subs", "two"], dir);
+    git(dir, "worktree", "lock", wt.locked!);
+    git(wt.subs!, "submodule", "update", "-q", "--init");
+    const plan = await cleanupPlan(io, dir, g);
+    expect(plan.remove.map((x) => x.branch)).toEqual(["two"]);
+    expect(plan.kept).toEqual([
+      { branch: "locked", pr: 1, why: `its worktree ${wt.locked} is locked` },
+      {
+        branch: "subs",
+        pr: 2,
+        why: `submodules are checked out in its worktree ${wt.subs}, which git won't remove`,
+      },
+    ]);
+    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
+    expect(left(dir)).toEqual(["locked", "main", "subs"]);
+  });
+
+  test("one git refuses as it runs doesn't stop the others: it stays, in git's words", async () => {
+    const { dir, wt, g } = await merged(["one", "two"]);
+    const plan = await cleanupPlan(io, dir, g);
+    write(wt.one!, { "src/new.ts": "since the plan\n" });
+    const done = await cleanup(dir, plan);
+    expect(done).toMatchObject({
+      removed: [{ branch: "two" }],
+      stopped: { branch: "one" },
+    });
+    expect(done.stopped!.error).toMatch(/untracked/);
+    expect(left(dir)).toEqual(["main", "one"]);
+  });
+
+  test("a branch merged twice, more work on it in a second PR, goes by the newest", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    branch(dir, "again", { "src/b.ts": "1\n" });
+    const first = git(dir, "rev-parse", "again").trim();
+    git(dir, "checkout", "-q", "again");
+    const second = commit(dir, { "src/b.ts": "2\n" });
+    git(dir, "checkout", "-q", "main");
+    const was = (n: number, headRefOid: string) =>
+      pr(n, "again", "main", { state: "MERGED", headRefOid });
+    const g = await prGraph(io, dir, gh([was(1, first), was(2, second)]));
+    expect(await cleanupPlan(io, dir, g)).toEqual({
+      remove: [{ branch: "again", pr: 2 }],
+      kept: [],
+    });
+  });
+
+  test("a new file never added keeps its worktree, whatever status.showUntrackedFiles says", async () => {
+    const { dir, wt, g } = await merged(["one"]);
+    git(dir, "config", "status.showUntrackedFiles", "no");
+    const plan = await cleanupPlan(io, dir, g);
+    write(wt.one!, { "src/new.ts": "not saved anywhere else\n" });
+    expect((await cleanupPlan(io, dir, g)).kept).toEqual([
+      { branch: "one", pr: 1, why: `uncommitted changes in ${wt.one}` },
+    ]);
+    // Written after the plan: git's own guard holds too
+    expect((await cleanup(dir, plan)).removed).toEqual([]);
+    expect(existsSync(`${wt.one}/src/new.ts`)).toBe(true);
   });
 });
 
