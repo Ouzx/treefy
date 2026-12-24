@@ -25,6 +25,7 @@ import {
   Wand,
 } from "../../shared/icons";
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
+import type { Action } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
 import {
@@ -164,6 +165,15 @@ export function flipMute() {
   toast(settings.value.sound ? "The chime rings again" : "The chime is muted");
 }
 
+/** The keys that open something over the page. */
+const OVER: ReadonlySet<Action> = new Set([
+  "help",
+  "settings",
+  "box",
+  "session",
+  "note",
+]);
+
 export function Shell() {
   const p = project.value;
   const r = route.value;
@@ -172,6 +182,9 @@ export function Shell() {
   useEffect(() => {
     let bt: { n: number; at: number } | undefined;
     const keys = (e: KeyboardEvent) => {
+      // A drawn tree's page is the tree alone: a key for a dialog, the box or the session does nothing, as one opened would show only
+      // on the next page
+      const alone = route.value.view === "draw";
       // F1 the keys, F2 the settings, F3 (or Ctrl or ⌘ and K, or P) the box: each opens and, pressed again, closes, in a field too,
       // as what they open has its search field's focus; so does the code's search, as the browser's own Ctrl or ⌘ keys do. Ctrl or ⌘
       // and Shift and P opens the box at its commands, as VS Code's does
@@ -184,7 +197,7 @@ export function Shell() {
         const on = { help: helpOpen, settings: settingsOpen, box: paletteOpen }[
           open
         ];
-        if (!e.repeat) {
+        if (!e.repeat && !alone) {
           if (!on.value && matches(e, "Mod+Shift+P")) {
             boxQuery.value = ">";
           }
@@ -195,7 +208,7 @@ export function Shell() {
       // F4 shows or hides the review session, as T does, from its text box or any field too
       if (e.key === "F4" && hit(e, "session")) {
         e.preventDefault();
-        if (!e.repeat) {
+        if (!e.repeat && !alone) {
           sessionOpen.value = !sessionOpen.value;
         }
         return;
@@ -213,6 +226,7 @@ export function Shell() {
       if (
         hit(e, "switchPr") &&
         !e.repeat &&
+        !alone &&
         (!inField(e) || (e.target as Element).closest(".palette"))
       ) {
         bt = ticks(bt, e.timeStamp);
@@ -283,6 +297,9 @@ export function Shell() {
         return;
       }
       e.preventDefault();
+      if (alone && OVER.has(a)) {
+        return;
+      }
       if (a === "undo" || a === "redo") {
         // Ctrl or ⌘+Z takes the last mark, resolve, delete or git action back, and with Shift (or Y) takes it again; in a field it
         // stays the field's own. What changed lights up where it is, once the place it was taken in has drawn

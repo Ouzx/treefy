@@ -337,6 +337,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a lone tree named review, or review and a word → that change's review, as treefy review reads it here (apps/cli/verbs/draw.ts#changeOf)
 │   │     kept by the server for its run, so a reload keeps it; a snapshot page keeps a paste in the page (apps/local/app/store.ts#drawing)
 │   │     none, or one the server no longer keeps: a box to paste one in
+│   │     no dialog, box or session over it, so their keys do nothing there (apps/local/app/modules/shell/Shell.tsx#OVER)
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
 │   ├── Overview → what's next: every branch, worktree and PR in an inbox, by whose move it waits on; the merge order, the repo's numbers and health, a small atlas, the repos around it → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx
 │   │     its name, and on its row Review and the change next: its PR's number and branch, else its name; under them its branch and commit (apps/local/app/modules/overview/Overview.tsx#Overview)

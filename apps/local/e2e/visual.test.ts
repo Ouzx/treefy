@@ -4989,3 +4989,17 @@ test("a project picked in the box leaves its recents as they were: the box lists
   await page.keyboard.press("Slash");
   await expect(recent).toHaveText("Recent");
 });
+
+test("on a drawn tree's page, which holds no dialog, the keys that open one open none behind it", async ({
+  page,
+}) => {
+  await open(page, "#overview");
+  await page.evaluate(() => (location.hash = "#draw"));
+  await page.locator(".drawpaste").blur();
+  for (const key of ["F1", "F2", "F3", "KeyP", "KeyT", "Slash"]) {
+    await page.keyboard.press(key);
+  }
+  await page.getByRole("button", { name: "treefy, home" }).click();
+  await expect(page.locator(".hero h1")).toBeVisible();
+  await expect(page.locator(".scrim, .dock")).toHaveCount(0);
+});
