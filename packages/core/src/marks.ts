@@ -89,7 +89,10 @@ export interface Reviewed {
   seen?: Seen;
 }
 
-/** The file review.json in the store: by repo (its path from the home's root, "" for the home's own), then by entry. */
+/**
+ * The file review.json in the store: by repo (its path from the home's root, "" for the home's own), then by entry. Each repo holds what
+ * was marked in it; a workspace and its inner repos read theirs as one (apps/local/shared/joined.ts).
+ */
 export interface ReviewFile {
   version: 1;
   projects: Record<string, { entries: Record<string, Reviewed> }>;
@@ -109,20 +112,28 @@ export function reviewFile(text: string | undefined, path: string): ReviewFile {
 
 /**
  * The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, its code and its tree docs,
- * new as soon as it changes.
+ * new as soon as it changes; its paths from its own repo's top, so a workspace and the repo in it read the same one.
  */
-export const revOf = (r: Review) =>
-  r.target.kind === "worktree"
-    ? `w:${hash(
-        JSON.stringify([
-          ...r.files,
-          // What a doc attaches follows other docs too: only its own words count
-          ...r.docs.flatMap(({ attach: _, ...d }) =>
-            d.status === "unchanged" ? [] : [d]
-          ),
-        ])
-      )}`
-    : r.repos.map((x) => x.head).join(",");
+export const revOf = (r: Review) => {
+  if (r.target.kind !== "worktree") {
+    return r.repos.map((x) => x.head).join(",");
+  }
+  const top = r.repos[0]?.path ? `${r.repos[0].path}/` : "";
+  const own = <T extends { path: string; from?: string }>(x: T): T => ({
+    ...x,
+    path: x.path.slice(top.length),
+    ...(x.from && { from: x.from.slice(top.length) }),
+  });
+  return `w:${hash(
+    JSON.stringify([
+      ...r.files.map(own),
+      // What a doc attaches follows other docs too: only its own words count
+      ...r.docs.flatMap(({ attach: _, ...d }) =>
+        d.status === "unchanged" ? [] : [own(d)]
+      ),
+    ])
+  )}`;
+};
 
 /**
  * Whether what was said of a change at the revision `was` holds at `now`: at the same one, or with a repo less, as a part merged with

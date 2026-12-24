@@ -1,9 +1,9 @@
-import { applied, merged } from "../../app/types";
+import { merged } from "../../app/types";
 import type { ReviewChange, Reviewed } from "../../app/types";
 import { safe } from "../../shared/data";
 import { fail, ISO } from "../../shared/http";
 import type { Ask } from "../../shared/http";
-import { reviewed, saveReviewed } from "../../shared/notes";
+import { changeReviewed, reviewed, saveReviewed } from "../../shared/notes";
 import type { Repo } from "../repos/repo";
 
 /**
@@ -131,7 +131,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
   ]);
 }
 
-/** Your review of each entry, kept for every app: read, changed, a browser's merged in. */
+/** Your review of each entry, kept for every app, a workspace's and its inner repos' as one: read, changed, a browser's merged in. */
 export async function marksRoutes(
   { req, url, q }: Ask,
   repo: Repo
@@ -151,19 +151,24 @@ export async function marksRoutes(
       if (why) {
         return fail(400, why);
       }
-      const all = saveReviewed(await store(), await repo.path(), (now) => {
-        if (!merge) {
-          const c = body as ReviewChange;
-          return { ...now, [c.entry]: applied(now[c.entry], c) };
-        }
-        const next = { ...now };
-        for (const [e, r] of Object.entries(body as Record<string, Reviewed>)) {
-          next[e] = merged(now[e], r);
-        }
-        return next;
-      });
-      const e = (body as ReviewChange).entry;
-      return Response.json(merge ? all : { [e]: all[e] });
+      const [at, path] = [await store(), await repo.path()];
+      if (!merge) {
+        const c = body as ReviewChange;
+        return Response.json({
+          [c.entry]: changeReviewed(at, path, c)[c.entry],
+        });
+      }
+      return Response.json(
+        saveReviewed(at, path, (now) => {
+          const next = { ...now };
+          for (const [e, r] of Object.entries(
+            body as Record<string, Reviewed>
+          )) {
+            next[e] = merged(now[e], r);
+          }
+          return next;
+        })
+      );
     }
   }
   return undefined;

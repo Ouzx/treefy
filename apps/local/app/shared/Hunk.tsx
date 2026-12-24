@@ -613,10 +613,8 @@ export function SinceLines({ then, now }: { then: Marked; now: string[] }) {
     <div class="lines since">
       <div class="sinceh">
         Since your review {ago(then.at)}
-        {then.rev && !then.rev.startsWith("w:")
-          ? ` at ${then.rev.slice(0, 7)}`
-          : ""}
-        : {moved ? plural(moved, "line") : "nothing of its own"} moved
+        {/^[^,:]+$/.test(then.rev) ? ` at ${then.rev.slice(0, 7)}` : ""}:{" "}
+        {moved ? plural(moved, "line") : "nothing of its own"} moved
         {rows.some((r) => r.base && r.kind !== "same") && (
           <span class="faint"> · gray lines came with the base</span>
         )}

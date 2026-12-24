@@ -130,8 +130,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/shared/notes.ts#tourIn)
 │   │   ├── /api/prereview  the pre-review a fresh agent wrote for an entry, its places as a tour's → apps/local/shared/notes.ts#prereview
 │   │   ├── /api/doubts ..... every doubt the agents recorded, which each review finds its own among → apps/local/shared/notes.ts#doubts
-│   │   ├── /api/marks ...... your review of each entry, the same in every app: GET reads it, POST changes an entry's → apps/local/shared/notes.ts#reviewed, apps/local/shared/notes.ts#saveReviewed
+│   │   ├── /api/marks ...... your review of each entry, the same in every app, a workspace's and its inner repos' one review: GET reads it, POST changes an entry's → apps/local/modules/marks/marks.routes.ts#marksRoutes, apps/local/shared/notes.ts#reviewed, apps/local/shared/notes.ts#changeReviewed, apps/local/shared/notes.ts#saveReviewed
 │   │   │     in the store's review.json, versioned, beside the notes; each repo of the home under its path from the home's root ← see [[docs/notes]]
+│   │   │     read with what the repos around it and in it hold of the entry, their paths as it names them; a mark, an answer or a verdict taken back goes from them all (ADR-151, apps/local/shared/joined.ts#reviewAt, apps/local/shared/joined.ts#changedAt)
 │   │   │     read and written whole for each change, through a rename, so another app's server writing it too loses nothing
 │   │   │     a change: marks made, each with what it remembers, or taken back; answers; the verdict, or none; when you looked (apps/local/app/types.ts#ReviewChange, apps/local/app/types.ts#applied)
 │   │   │     checked whole, else 400 and nothing written; JSON only, else 415 (apps/local/modules/marks/marks.routes.ts#reviewFlaw); a file of another version, or not JSON → 500, never written over
@@ -540,7 +541,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     at the head reviewed, a post at a time, a failure said once; the branch's whole files, so none while commits of it are picked; from where they stood when last told, so an undo in another view unmarks too (apps/local/app/modules/review/Verdict.tsx#tellViewed)
 │   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview shows each one's (apps/local/app/modules/review/Verdict.tsx#TurnPill)
 │   │   │     a commit already in the integration branch no one's: done, already in it, unless changes were asked for or it was approved (apps/local/app/shared/inbox.ts#turnFor, apps/local/app/modules/review/Verdict.tsx#turnIn)
-│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/modules/review/Verdict.tsx#useLooked)
+│   │   │     a revision is a branch's head commits, or a hash of what a worktree changed, the same from a workspace and from the repo in it (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/modules/review/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
 │   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's; found by the copies kept, else by reading each anew (apps/local/app/modules/review/Verdict.tsx#nextYours, apps/local/modules/review/review.routes.ts#reviewRoutes)
 │   │   │     and the rest of its file (apps/local/app/modules/review/Verdict.tsx)
@@ -876,6 +877,17 @@ The core holds what each part shares of it (`packages/core/src/marks.ts`). A wri
 | `POST /api/marks/merge` | entries' reviews to merge in, as JSON: `{"<entry>": {"marks", "marked", "answers", "verdict"?, "seen"?}}` | every entry's review after |
 
 A body checked and found wanting is refused with why, 400, and nothing is written: a key it doesn't know, an entry not 1 to 512 characters, a change that names nothing to change (an empty `mark` or `unmark` beside it is taken and changes nothing, as the app's undo of a check sends one), more than 20,000 marks, entries or answers, a mark over 5,000 characters, a date not ISO 8601, a file that isn't a path in the repo, an answer over 20,000 characters. One not sent as JSON is 415; another site's, or one to another Host, 403; a project it doesn't serve, 404.
+
+A workspace's review of a branch holds its inner repos' parts, so the two read as one review (ADR-151, `apps/local/shared/joined.ts`). The file stays as it was: what you mark is kept under the repo you marked it in. Reading an entry in a repo joins what that repo holds of it with what the repos around it and in it hold, each path as the reader names it: a mark of `lib` has `lib/` in front of its path in the workspace, one of the workspace's inside `lib` loses it there, and one outside `lib` is none of `lib`'s. A repo beside it is never read. What is joined:
+
+| Of an entry | Read as |
+| --- | --- |
+| `marks`, `marked` | Every mark of each, once, its own last; what each remembers, the newest, 400 in all. One made in a repo inside remembers no revision here: this repo has no such commit to diff from. One unmarked goes from all of them. |
+| `answers` | Every answer, by the flag's text, the path it starts with and the one its reason names as the reader has them; one written again replaces the others', an empty one removes them. |
+| `seen` | A look at a repo is one at every repo in it, until you look at one of those again: the revisions of the looks that count together, as of the oldest of them. So a workspace is seen when each of its heads was, there or in its own repo. |
+| `verdict` | One said of a repo is said of every repo in it, until a newer one is said there. Changes asked for in any are asked for; else the approvals together, each at the revisions it was given, so a repo approved alone never approves the workspace, unless the branch is in no other. A new one replaces those of the repos inside, and one taken back goes from all of them. |
+
+A worktree served as a repo of its own (`worktrees/wt-lib-x`) keeps its marks and answers to itself: its path isn't the one its repo has in the workspace. Its verdict and its look, on the same branch, do count in the workspace.
 
 Each time the file changes, whoever wrote it, a page listening on `/api/events` is told `{"project": "<name>", "marks": true}` for each repo of that home the server serves, and reads `GET /api/marks` again, and nothing else: the file is no change of git's or the tracked files', so writing it never builds a review again.
 

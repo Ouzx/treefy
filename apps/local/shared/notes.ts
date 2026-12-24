@@ -25,6 +25,7 @@ import {
 import type {
   Doubt,
   Io,
+  ReviewFile,
   ReviewMessage,
   ReviewNote as Note,
   Session,
@@ -33,7 +34,8 @@ import type {
 } from "@treefy/core";
 
 import { APPLIED, resolvedAs } from "../app/types";
-import type { PrLink, Reviewed } from "../app/types";
+import type { PrLink, ReviewChange, Reviewed } from "../app/types";
+import { changedAt, reviewAt } from "./joined";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
 
@@ -489,25 +491,39 @@ const reviewFileOf = (store: string) => {
     path
   );
 };
+/** Your review of each entry as a repo of the home reads it, with what the repos around it and in it hold of it (joined.ts). */
 export const reviewed = (store: string, repo: string) =>
-  reviewFileOf(store).projects[repo]?.entries ?? {};
+  reviewAt(reviewFileOf(store), repo);
 
-/** Changes a repo's entries' review, the file read and written whole for each change under its lock, so another app's changes stay; gives them after. */
-export function saveReviewed(
+/** Changes the review file, read and written whole for each change under its lock, so another app's changes stay; gives the repo's entries after, as `reviewed` does. */
+const rewrite = (
+  store: string,
+  repo: string,
+  change: (f: ReviewFile) => ReviewFile
+) =>
+  locked(join(store, "review.json"), () => {
+    const f = change(reviewFileOf(store));
+    put(join(store, "review.json"), f);
+    return reviewAt(f, repo);
+  });
+
+/** Changes an entry's review in a repo: kept there, what it takes back gone from the repos around it and in it too (joined.ts). */
+export const changeReviewed = (store: string, repo: string, c: ReviewChange) =>
+  rewrite(store, repo, (f) => changedAt(f, repo, c));
+
+/** Changes what a repo itself holds of its entries' reviews. */
+export const saveReviewed = (
   store: string,
   repo: string,
   change: (entries: Record<string, Reviewed>) => Record<string, Reviewed>
-) {
-  return locked(join(store, "review.json"), () => {
-    const f = reviewFileOf(store);
-    const entries = change(f.projects[repo]?.entries ?? {});
-    put(join(store, "review.json"), {
-      ...f,
-      projects: { ...f.projects, [repo]: { entries } },
-    });
-    return entries;
-  });
-}
+) =>
+  rewrite(store, repo, (f) => ({
+    ...f,
+    projects: {
+      ...f.projects,
+      [repo]: { entries: change(f.projects[repo]?.entries ?? {}) },
+    },
+  }));
 
 /** A tour's file, or a pre-review's: its entry encoded, so no entry leads out of the folder. */
 const tourFile = (store: string, entry: string, kind = "tours") =>

@@ -512,12 +512,15 @@ describe("the store", () => {
       })
     );
     saveReviewed(store, "", (e) => ({ ...e, "branch:z": r }));
-    expect(Object.keys(reviewed(store, ""))).toEqual([
+    expect(Object.keys(reviewed(store, "")).sort()).toEqual([
       "branch:x",
       "branch:y",
       "branch:z",
+      "commit:c1",
     ]);
-    expect(reviewed(store, "lib")).toEqual({ "commit:c1": r });
+    // A repo inside reads its own entries, and its part of the home's: none of a.ts, which lies outside it
+    expect(reviewed(store, "lib")["commit:c1"]).toEqual(r);
+    expect(reviewed(store, "lib")["branch:x"]?.marks).toEqual([]);
     // A version it doesn't know, or no JSON: neither read nor written over
     for (const text of ['{"version":2,"projects":{}}', "{"]) {
       writeFileSync(file, text);

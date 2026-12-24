@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Review, ReviewNote as Note } from "../src";
 import { heldAt, review, revOf, turnOf } from "../src";
-import { git, io, write } from "./fixture";
+import { git, io, repo, write } from "./fixture";
 import { base, doc, NODES, SEND } from "./review-helpers";
 
 const note = (id: string, more: Partial<Note> = {}): Note => ({
@@ -55,6 +55,25 @@ describe("revOf: the revision a change is at", () => {
     expect(revOf(r("worktree", [""]))).not.toBe(
       revOf(r("worktree", [""], "+b"))
     );
+  });
+
+  test("a worktree of a repo in a workspace is at one revision, read from the workspace or from the repo", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    git(top, "submodule", "add", "-q", base(), "lib");
+    git(top, "commit", "-qm", "add lib");
+    const lib = `${top}/lib`;
+    write(lib, {
+      "src/job.ts": SEND,
+      "docs/job.md": doc(NODES[0]!, "└── 2. send it, twice → src/work.ts#send"),
+    });
+    git(lib, "mv", "src/job.ts", "src/work.ts");
+    const [whole, own] = await Promise.all(
+      [top, lib].map((d) => review(io, d, { kind: "worktree", path: lib }))
+    );
+    expect(whole!.files.every((f) => f.path.startsWith("lib/"))).toBe(true);
+    expect(whole!.files.some((f) => f.from === "lib/src/job.ts")).toBe(true);
+    expect(whole!.docs.some((d) => d.status !== "unchanged")).toBe(true);
+    expect(revOf(whole!)).toBe(revOf(own!));
   });
 
   test("a worktree's tree doc rewritten is a new revision, so an approval of its first words doesn't hold; one it left alone is none", async () => {

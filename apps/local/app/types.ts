@@ -434,7 +434,7 @@ export interface ReviewChange {
 }
 
 /** A review as kept: each mark once, what the newest 400 marks remember, no empty answer, no verdict or look left undefined. */
-function tidy(r: {
+export function tidy(r: {
   marks: string[];
   marked: Record<string, Marked>;
   answers: Record<string, string>;
@@ -476,10 +476,12 @@ export function applied(r: Reviewed | undefined, c: ReviewChange): Reviewed {
   });
 }
 
+/** The newer of two things said, the first on a tie; either when the other is none. */
+export const newer = <T extends { at: string }>(x?: T, y?: T) =>
+  !x || (y && Date.parse(y.at) > Date.parse(x.at)) ? y : x;
+
 /** Two copies of an entry's review as one: every mark of either; what a mark remembers, the verdict and when you looked, the newer; each answer the first's, else the second's. */
 export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
-  const newer = <T extends { at: string }>(x?: T, y?: T) =>
-    !x || (y && Date.parse(y.at) > Date.parse(x.at)) ? y : x;
   const marked = { ...a?.marked };
   for (const [k, m] of Object.entries(b.marked)) {
     marked[k] = newer(marked[k], m)!;

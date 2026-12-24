@@ -244,14 +244,14 @@ describe("your review, kept for every app", () => {
     expect(await json("/api/marks")).toEqual(want);
   });
 
-  test("a submodule served as a repo of its own keeps its review in its home's file, under its path from the home's root", async () => {
+  test("a workspace and a submodule served as a repo of its own read one review: each mark kept where it was made, in the home's file, and taken back from both", async () => {
     const top = repo({ "README.md": "workspace\n" });
     git(
       top,
       "submodule",
       "add",
       "-q",
-      repo({ "lib.ts": "export const load = () => 1\n" }),
+      repo({ "src/job.ts": "export const load = () => 1\n" }),
       "lib"
     );
     git(top, "commit", "-qm", "add lib");
@@ -259,23 +259,48 @@ describe("your review, kept for every app", () => {
     expect((await (await connect({ path: `${top}/lib` })).json()).name).toBe(
       "lib"
     );
-    await poster(send)({ entry: "branch:x", mark: { [CODE]: DONE } });
-    await send(
-      "POST",
-      "/api/marks?project=lib",
-      JSON.stringify({ entry: "branch:y", mark: { [NODE]: DONE } }),
-      { "content-type": "application/json" }
-    );
-    expect(Object.keys(await json("/api/marks?project=lib"))).toEqual([
-      "branch:y",
-    ]);
-    expect(
+    const inLib = async (body: object) =>
+      (
+        await send("POST", "/api/marks?project=lib", JSON.stringify(body), {
+          "content-type": "application/json",
+        })
+      ).json();
+    const entry = "branch:x";
+    const there = "c:lib/src/job.ts:1x";
+    await poster(send)({
+      entry,
+      mark: { [there]: { ...DONE, file: "lib/src/job.ts" } },
+      seen: { rev: "t1,l1", at: AT },
+    });
+    // The answer is the whole of it, the workspace's mark under the repo's own path
+    expect(await inLib({ entry, mark: { [NODE]: DONE } })).toEqual({
+      [entry]: {
+        marks: [CODE, NODE],
+        marked: { [CODE]: DONE, [NODE]: DONE },
+        answers: {},
+        seen: { rev: "t1,l1", at: AT },
+      },
+    });
+    const marks = async (project = "") =>
+      (await json(`/api/marks${project}`))[entry].marks;
+    // Its own marks last, as the page adds one
+    expect(await marks()).toEqual(["n:lib/docs/job.md#send it:2y", there]);
+    const kept = () =>
       Object.fromEntries(
         Object.entries(
-          fileOf(top).projects as Record<string, { entries: object }>
-        ).map(([k, v]) => [k, Object.keys(v.entries)])
-      )
-    ).toEqual({ "": ["branch:x"], lib: ["branch:y"] });
+          fileOf(top).projects as Record<
+            string,
+            { entries: Record<string, { marks: string[] }> }
+          >
+        ).map(([k, v]) => [k, v.entries[entry]?.marks])
+      );
+    expect(kept()).toEqual({ "": [there], lib: [NODE] });
+    await inLib({ entry, unmark: [CODE, NODE] });
+    expect([await marks(), await marks("?project=lib"), kept()]).toEqual([
+      [],
+      [],
+      { "": [], lib: [] },
+    ]);
     expect(existsSync(`${top}/.git/modules/lib/treefy`)).toBe(false);
   });
 

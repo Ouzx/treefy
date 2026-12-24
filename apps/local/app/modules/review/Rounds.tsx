@@ -31,7 +31,9 @@ function roundsOf(now: string) {
  */
 export function Rounds({ review }: { review: Review }) {
   const now = revNow.value;
-  const rounds = roundsOf(now);
+  // Of a branch in the repo open alone: only its own heads are diffed here (review.routes.ts)
+  const [at, more] = review.repos;
+  const rounds = at?.path === "" && !more ? roundsOf(now) : [];
   const [pair, setPair] = useState<[string, string] | undefined>();
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
