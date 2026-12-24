@@ -14,7 +14,7 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them, a
 │     a file each in the store, changed under its lock, so two calls at once never write over each other's (apps/local/shared/notes.ts#changeTaskLine)
 │     a joined branch with none reads its task's, by one rule for the CLI and the app (packages/core/src/task.ts#lineOf, packages/core/src/task.ts#linesOf, apps/local/shared/tasks.ts#tasksSaid, apps/local/app/shared/tasks.ts#tasksHere)
 │   ├── What it does → one sentence, 140 characters at most → packages/core/src/task.ts#saysOf
-│   ├── --after → the branches that merge before it, past its PRs' own bases; none clears them; the task waits for what any of its branches says → packages/core/src/task.ts#waitsOf
+│   ├── --after → the branches that merge before it, past its PRs' own bases, one only origin has too; none clears them; the task waits for what any of its branches says → apps/cli/verbs/task.ts#taskText, packages/core/src/task.ts#waitsOf
 │   ├── --repos → with a PR in several repos, the one that merges first, first
 │   └── Not said, not placed, or waiting for work that waits for it → treefy ready lists it → apps/cli/verbs/ready.ts#placeLeft
 ├── 3. ① The order to merge in, of the work with a PR open → packages/core/src/task.ts#mergeOrder

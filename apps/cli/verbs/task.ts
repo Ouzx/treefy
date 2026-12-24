@@ -40,7 +40,7 @@ export async function taskText(
   const repos = ["", ...(await submodules(io, root)).map(([, path]) => path)];
   const nameOf = (path: string) => basename(join(root, path));
   /** The repos a branch is in, by their folders' names. */
-  const holding = async (branch: string) => {
+  const holding = async (branch: string, at = "refs/heads") => {
     const has = await Promise.all(
       repos.map((path) =>
         io
@@ -50,18 +50,21 @@ export async function taskText(
             "rev-parse",
             "-q",
             "--verify",
-            `refs/heads/${branch}`,
+            `${at}/${branch}`,
           ])
           .catch(() => "")
       )
     );
     return repos.filter((_, i) => has[i]!.trim()).map(nameOf);
   };
-  const here = async (branch: string) => {
-    if (!(await holding(branch)).length) {
-      throw new Error(`no branch ${branch} in the repos here`);
+  /** The branch, refused when no repo here has it, `refs` the places it may be. */
+  const here = async (branch: string, refs = ["refs/heads"]) => {
+    for (const at of refs) {
+      if ((await holding(branch, at)).length) {
+        return branch;
+      }
     }
-    return branch;
+    throw new Error(`no branch ${branch} in the repos here`);
   };
   const name =
     target.kind === "branch"
@@ -82,8 +85,10 @@ export async function taskText(
   }
   if (says !== undefined || after || first) {
     const before = after?.filter((b) => b !== "none");
+    // One to wait for may be another machine's, which only origin has here: its PR is in the merge order all the same
+    const refs = ["refs/heads", "refs/remotes/origin"];
     for (const b of before ?? []) {
-      if (branchesOf(store, name).includes(await here(b))) {
+      if (branchesOf(store, name).includes(await here(b, refs))) {
         throw new Error(`${name} can't come after itself (${b})`);
       }
     }

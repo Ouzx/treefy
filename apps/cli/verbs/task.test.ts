@@ -76,6 +76,11 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     });
     run(["task", "--after", "none"], wt);
     expect(lineOf(tasksSaid(store), "wt/send")?.after).toEqual([]);
+    // One opened from another machine, which only origin has here, is waited for as any
+    fx.git(wt, "update-ref", "refs/remotes/origin/wt/away", "HEAD");
+    expect(run(["task", "--after", "wt/away"], wt)[1]).toContain(
+      "\nAfter: wt/away\n"
+    );
   });
 
   test("a sentence saved while another call looks for the branch to merge after stays: both changes hold, as of an agent's two calls at once", async () => {
