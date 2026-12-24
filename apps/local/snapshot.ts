@@ -9,7 +9,7 @@ import type { Io, Review, Span } from "@treefy/core";
 import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
 import type { Commit, ReviewMessage, Snapshot, Tour } from "./app/types";
-import { prGraph } from "./modules/prs/prs";
+import { basesOf, gh, prGraph } from "./modules/prs/prs";
 import { file, log, project } from "./shared/data";
 import { io } from "./shared/io";
 import { doubts, home, message, prereview, tour, tourIn } from "./shared/notes";
@@ -54,7 +54,15 @@ async function gather(
     }
   };
   for (const { id, target } of p.entries) {
-    const r = (reviews[id] = await review(io, root, target));
+    // From where its open PR in each repo merges into, as the app reviews it; nothing waits on screen, so gh gets a minute
+    const bases =
+      target.kind === "branch"
+        ? await basesOf(io, root, target.name, gh, 60_000)
+        : {};
+    const r = (reviews[id] = await review(io, root, {
+      ...target,
+      ...(Object.keys(bases).length && { bases }),
+    }));
     const t = tour(store, id);
     if (t) {
       tours[id] = tourIn(t, path);

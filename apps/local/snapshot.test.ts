@@ -1,5 +1,5 @@
-import { readFileSync, symlinkSync } from "node:fs";
-import { basename } from "node:path";
+import { chmodSync, readFileSync, symlinkSync } from "node:fs";
+import { basename, delimiter } from "node:path";
 
 import type { Doubt } from "@treefy/core";
 import {
@@ -16,6 +16,7 @@ import { describe, expect, test } from "vitest";
 import { snapshot as source } from "./app/source";
 import { fileKey } from "./app/types";
 import type { Note, Snapshot, Tour } from "./app/types";
+import { pr } from "./modules/prs/fixture";
 import { io } from "./shared/io";
 import {
   saveDoubt,
@@ -149,6 +150,33 @@ describe("snapshot", () => {
     });
     expect(Object.keys(p.logs)).toEqual(["docs/job.md"]);
     expect(p.logs["docs/job.md"]!.map((c) => c.subject)).toEqual(["base"]);
+  });
+
+  test("reviews a branch stacked on another from its open PR's base, as the app does, never from main", async () => {
+    const dir = repo({ "a.ts": "a\n" });
+    branch(dir, "wt/base", { "b.ts": "b\n" });
+    git(dir, "checkout", "-qb", "wt/top", "wt/base");
+    commit(dir, { "c.ts": "c\n" }, "top");
+    git(dir, "checkout", "-q", "main");
+    // A stand-in gh, as this machine's own would ask GitHub
+    const list = JSON.stringify([pr(2, "wt/top", "wt/base")]);
+    const bin = write(scratch(), {
+      gh: `#!/bin/sh\n[ "$1" = pr ] && echo '${list}'\n`,
+    });
+    chmodSync(`${bin}/gh`, 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path}`;
+    try {
+      const out = data(
+        await snapshot(io, [dir], { commits: 1, dist: build() })
+      );
+      const { reviews } = out.projects[basename(dir)]!;
+      expect(reviews["branch:wt/top"]!.files.map((f) => f.path)).toEqual([
+        "c.ts",
+      ]);
+    } finally {
+      process.env.PATH = path;
+    }
   });
 
   test("holds each entry's tour, keyed by the entry's id as the page writes it, and the app's Source reads it", async () => {

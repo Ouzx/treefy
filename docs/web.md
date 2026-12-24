@@ -227,7 +227,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
 │         a page runs the build's own scripts and loads from this server alone: no script written in the page runs, whatever words of a repo or a PR it shows (apps/local/server.ts#POLICY)
 ├── 2. A snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
-│     every review, the files they read, the tree docs' history and the PRs; home and temp paths written as ~
+│     every review, a stacked branch's from its open PR's base as the app's (apps/local/modules/prs/prs.ts#basesOf), the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 │     no branch only origin has: it holds no review of one (ADR-121) (apps/local/snapshot.ts)
 │     and the version of treefy that made it; the tour's sample, made from the data alone, none (apps/local/snapshot.ts#snapshotData)
 │     this machine's home and temp folders, and any other as Linux and macOS name them: /home/<name>, /Users/<name>, /tmp, /var/folders/… (apps/local/snapshot.ts)
