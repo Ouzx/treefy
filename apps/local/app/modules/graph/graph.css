@@ -48,6 +48,19 @@
     opacity: 0;
   }
 }
+/* How much of a line, a node or a name shows. A graph fades them by this number, all at once under a hover, never by a transition or
+   an animation of opacity itself: that gives each its own layer, a line's as large as the stage, and a hundred of them ran the
+   graphics card out of room, so the page went dark and back */
+@property --shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@keyframes g-show {
+  from {
+    --shown: 0;
+  }
+}
 .g-trunk {
   fill: none;
   stroke: var(--fg-3);
@@ -136,10 +149,11 @@
   fill: none;
   stroke: var(--border-2);
   stroke-width: 1.4;
-  animation: g-fade 0.5s ease backwards;
+  opacity: var(--shown);
+  animation: g-show 0.5s ease backwards;
   animation-delay: calc(0.12s + var(--i, 0) * 8ms);
   transition:
-    opacity 0.2s ease,
+    --shown 0.2s ease,
     stroke 0.2s ease,
     stroke-width 0.2s ease;
 }
@@ -166,7 +180,7 @@
 .g-edge.cross {
   stroke: var(--fg-3);
   stroke-dasharray: 3 5;
-  opacity: 0.6;
+  --shown: 0.6;
 }
 .g-edge.lit {
   stroke: var(--accent);
@@ -175,7 +189,7 @@
   animation: flow 1.1s linear infinite;
 }
 .g-edge.dim {
-  opacity: 0.1;
+  --shown: 0.1;
 }
 /* The lines of the node hovered, or of the one picked */
 .g-edge.hot {
@@ -192,10 +206,10 @@
 }
 .g-edge.base {
   stroke-width: 1.2;
-  opacity: 0.45;
+  --shown: 0.45;
 }
 .g-edge.base.hot {
-  opacity: 1;
+  --shown: 1;
   stroke-width: 2;
 }
 .g-arrowhead {
@@ -204,7 +218,11 @@
 }
 .g-node {
   cursor: pointer;
-  transition: opacity 0.2s ease;
+}
+.g-node,
+.g-node text {
+  opacity: var(--shown);
+  transition: --shown 0.2s ease;
 }
 .g-node .g-hit {
   fill: transparent;
@@ -232,21 +250,18 @@
 .g-ring.core + .g-label {
   stroke: none;
 }
-.g-node text {
-  transition: opacity 0.2s ease;
-}
 .g-node.dim {
-  opacity: 0.22;
+  --shown: 0.22;
 }
 .g-node.sel.dim {
-  opacity: 0.6;
+  --shown: 0.6;
 }
 /* A pick keeps the rest in sight, only quieter; a hover dims them more, while it lasts */
 .graph:not(.hovering) .g-node.dim {
-  opacity: 0.5;
+  --shown: 0.5;
 }
 .graph:not(.hovering) .g-edge.dim {
-  opacity: 0.28;
+  --shown: 0.28;
 }
 /* A PR that changed since you looked: its name bold, measured so even then it fits */
 .g-node .g-name.news {
@@ -318,11 +333,11 @@
 /* Zoomed far out, second lines fade, then names, but for the nodes lit */
 .atlas-stage[data-far="subs"] .g-sub,
 .atlas-stage[data-far="names"] .g-node text {
-  opacity: 0;
+  --shown: 0;
 }
 .atlas-stage[data-far="names"] .graph.hovering .g-node:not(.dim) .g-name,
 .atlas-stage[data-far] .g-node.sel .g-name {
-  opacity: 1;
+  --shown: 1;
 }
 /* A PR's marker: a ring in its line's color, its state in the middle as a shape and fill: open filled, draft dashed, a branch hollow,
    merged filled with a tick, closed a cross */
@@ -353,7 +368,7 @@
    all (no GitHub, no gh), every node is a branch, and none is dimmed */
 svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
   .g-node.local:not(.sel, .hot, .dim) {
-  opacity: 0.62;
+  --shown: 0.62;
 }
 svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
   :is(.g-line, .g-join).local {

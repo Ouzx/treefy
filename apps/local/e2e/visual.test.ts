@@ -3341,6 +3341,52 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     expect(top).toBe(line);
   });
 
+  test("a node hovered in an atlas fades the others without a layer each on the graphics card, as a shape's lines come in too", async ({
+    page,
+  }) => {
+    // What moves on the map's lines and nodes, and whether it's by opacity, which gives each one a layer
+    const moving = () =>
+      page.evaluate(() => {
+        const all = document.getAnimations().flatMap((a) => {
+          const effect = a.effect as KeyframeEffect;
+          return effect.target?.matches(".g-edge, .g-node, .g-node text")
+            ? [effect.getKeyframes().some((k) => "opacity" in k)]
+            : [];
+        });
+        return { all: all.length, byOpacity: all.filter(Boolean).length };
+      });
+    await open(page, "#docs");
+    // Another shape's lines come in, as the first one's did
+    await page.locator(".shapes button").nth(1).click();
+    expect((await moving()).byOpacity).toBe(0);
+    await page.waitForTimeout(1200);
+    // One in sight, tied to a few of the others
+    const [x, y] = await page.evaluate(() => {
+      for (const n of [
+        ...document.querySelectorAll(".atlas-stage .g-node .g-mk"),
+      ].toReversed()) {
+        const { left, top, width, height } = n.getBoundingClientRect();
+        const [x, y] = [left + width / 2, top + height / 2];
+        if (n.contains(document.elementFromPoint(x, y))) {
+          return [x, y] as const;
+        }
+      }
+      return [0, 0] as const;
+    });
+    await page.mouse.move(x, y);
+    const dim = page.locator(".atlas-stage .g-node.dim").first();
+    await dim.waitFor({ state: "attached" });
+    const far = page.locator(
+      `.g-node[data-id="${await dim.getAttribute("data-id")}"]`
+    );
+    const { all, byOpacity } = await moving();
+    expect(all).toBeGreaterThan(0);
+    expect(byOpacity).toBe(0);
+    await expect(far).toHaveCSS("opacity", "0.22");
+    await page.mouse.move(2, 2);
+    await expect(far).toHaveCSS("opacity", "1");
+  });
+
   test("the PR atlas stops panning once the browser cancels the pointer", async ({
     page,
   }) => {
