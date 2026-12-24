@@ -1,4 +1,4 @@
-import { effect } from "@preact/signals";
+import { batch, effect } from "@preact/signals";
 import { render } from "preact";
 
 import { keepSynced } from "./modules/prs/Prs";
@@ -22,13 +22,16 @@ import {
   isFilling,
   listen,
   loadReview,
+  name,
   names,
   open,
   project,
   readFile,
+  replace,
   route,
   settings,
   src,
+  toast,
   toHash,
   startedWith,
   version,
@@ -119,32 +122,67 @@ const putBack = (id: number) => {
 };
 let last = route.value;
 let first = true;
+// Each step is in the project it was taken in, since a change's name alone is another's in another project. The tour's sample, its
+// source swapped in for a while, is no step's: the steps under it stay in the project it covers
+const own = src.value;
+let here = "";
+const projectNow = () => {
+  const now = name.value;
+  if (now && src.value === own) {
+    here = now;
+  }
+  return here;
+};
+/** A step whose project is no longer served has nothing to show: Overview of the one open takes its place, saying so. */
+const gone = (project: string) => {
+  replace(home());
+  toast(`${project} is no longer connected`);
+};
+/** Goes back or forward to a step: its route, and its project with it, opened again when another is open now. */
+async function goTo(to: Route, project: string | undefined) {
+  if (!project || project === here || src.value !== own) {
+    if (toHash(to) !== toHash(route.value)) {
+      route.value = to;
+    }
+  } else if (names.value.includes(project)) {
+    // Together, so nothing sees the one project with the other's change
+    await batch(() => {
+      const opened = open(project);
+      route.value = to;
+      return opened;
+    });
+  } else {
+    gone(project);
+  }
+}
 if (data) {
-  const steps = new Steps(route.value);
+  const steps = new Steps({ route: route.value, project: here });
   let popping = false;
   effect(() => {
     const r = route.value;
+    const step = { route: r, project: projectNow() };
     if (!(popping || first || isFilling()) && pushes(last, r)) {
       save(steps.id());
-      steps.to(r);
+      steps.to(step);
     } else {
-      steps.replace(r);
+      steps.replace(step);
     }
     last = r;
     first = false;
   });
-  const walk = (to: Route | undefined) => {
+  const walk = (to: { route: Route; project: string } | undefined) => {
     if (to) {
       popping = true;
-      route.value = to;
+      const there = goTo(to.route, to.project);
       popping = false;
-      putBack(steps.id());
+      const id = steps.id();
+      void there.then(() => id === steps.id() && putBack(id));
     }
   };
   // Past its first or last step, a page opened on its own (a preview at /try) lets the browser go on to the page before; in a frame
   // (an artifact) the history is its host's, never walked from here
   const framed = self !== top;
-  const take = (to: Route | undefined) => {
+  const take = (to: { route: Route; project: string } | undefined) => {
     walk(to);
     return to !== undefined || framed;
   };
@@ -161,21 +199,21 @@ if (data) {
   });
 } else {
   route.value = fromHash(location.hash) ?? home();
-  // Each step's id, in its history state: what its scroll is kept under
+  // Each step's id and project, in its history state, which a reload keeps, each tab its own: the id is what its scroll is kept under
+  here = history.state?.project ?? "";
   let made = Date.now();
   let at: number = history.state?.id ?? made++;
-  history.replaceState({ id: at }, "");
+  history.replaceState({ id: at, project: here }, "");
   effect(() => {
     const r = route.value;
     const h = toHash(r);
-    if (h !== location.hash) {
-      if (!(first || isFilling()) && pushes(last, r)) {
-        // The page still shows the step it leaves: its scroll kept before the next draws
-        save(at);
-        history.pushState({ id: (at = made++) }, "", h);
-      } else {
-        history.replaceState({ id: at }, "", h);
-      }
+    const step = { id: at, project: projectNow() };
+    if (h !== location.hash && !(first || isFilling()) && pushes(last, r)) {
+      // The page still shows the step it leaves: its scroll kept before the next draws
+      save(at);
+      history.pushState({ ...step, id: (at = made++) }, "", h);
+    } else if (h !== location.hash || history.state?.project !== here) {
+      history.replaceState(step, "", h);
     }
     last = r;
     first = false;
@@ -183,6 +221,7 @@ if (data) {
   const back = () => {
     // A step back fires popstate, and hashchange after it: the step is taken once
     const id: number | undefined = history.state?.id;
+    const project: string | undefined = history.state?.project;
     if (id === at) {
       return;
     }
@@ -194,13 +233,12 @@ if (data) {
     at = id ?? made++;
     if (id === undefined) {
       // A hash typed by hand: a step of its own, with an id now
-      history.replaceState({ id: at }, "");
+      history.replaceState({ id: at, project: here }, "");
     }
-    const r = fromHash(location.hash);
-    if (r && toHash(r) !== toHash(route.value)) {
-      route.value = r;
-    }
-    putBack(at);
+    const step = at;
+    void goTo(fromHash(location.hash) ?? route.value, project).then(
+      () => at === step && putBack(step)
+    );
   };
   // Alt and the arrows, the browser's own buttons and the mouse's side buttons (Chromium's default on their mouseup) all come here
   addEventListener("popstate", back);
@@ -242,10 +280,14 @@ void (async () => {
   if (new URLSearchParams(location.search).has("perf")) {
     void import("./modules/perf/Perf").then((perf) => perf.start());
   }
-  // The project the link asked for, else the one open before this load, while the server still serves them; else the one it started with
+  // The project the link asked for, else the one of the step this tab reloads, else the one opened last in this browser, while the
+  // server still serves them; else the one it started with
   const last = kept.get<string>("treefy:project", "");
   const first =
-    [asked, last].find((n) => names.value.includes(n)) ?? names.value[0];
+    [asked, here, last].find((n) => names.value.includes(n)) ?? names.value[0];
+  if (here && first !== here) {
+    gone(here);
+  }
   // Listening first: a tour started while the first repo reads swaps the source, and its sample has no events to listen to
   listen();
   // The project open synced with its remote, as it opens and every five minutes (ADR-117)

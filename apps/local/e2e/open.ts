@@ -22,19 +22,19 @@ export async function open(
   }
   await page.goto(link);
   await page.evaluate(
-    ([theme, project, colors, more]) => {
+    ([theme, colors, more]) => {
       localStorage.setItem(
         "treefy:settings",
         JSON.stringify({ toured: true, theme, colors, ...more })
       );
       localStorage.setItem("treefy:session-open", "false");
-      if (project) {
-        localStorage.setItem("treefy:project", JSON.stringify(project));
-      }
     },
-    [theme, project, colors, more] as const
+    [theme, colors, more] as const
   );
-  await page.goto(`${link.replace(/\?.*$/, "")}${hash}`);
+  // Its project named in the link, as treefy app names one: a tab reloaded stays in its own
+  await page.goto(
+    `${link.replace(/\?.*$/, "")}${project ? `?project=${encodeURIComponent(project)}` : ""}${hash}`
+  );
   await page.reload();
   await page.locator(".topbar").waitFor();
   await page.waitForTimeout(800);

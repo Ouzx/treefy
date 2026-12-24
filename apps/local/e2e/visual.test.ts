@@ -4668,3 +4668,71 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
     });
   }
 });
+
+/** The project open, by the switcher's name for it. */
+const projectOpen = (page: Page) =>
+  page.locator(".topbar .switch .label").first();
+/** Switches to a project served, as the switcher does. */
+async function switchTo(page: Page, project: string) {
+  await page.locator(".topbar [aria-label='Switch project']").click();
+  await page.locator(`[data-project="${project}"] > .pj-row > .mi`).click();
+  await expect(projectOpen(page)).toHaveText(project);
+}
+
+test.describe("each step back is in the project it was taken in", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("back over a switch opens the project left, at its change, and forward the other; a tab reloaded stays in its own, whatever another opened last", async ({
+    page,
+  }) => {
+    await serveHarbor(page);
+    // The change open, by its switcher's name for it
+    const change = page.locator(".topbar .switch .label").nth(1);
+    await open(page, views.diff);
+    await expect(change).toHaveText("wt/steep-alarm");
+    await expect(page.locator(".chgpane")).toBeVisible();
+    await switchTo(page, "harbor-api");
+    await page.goBack();
+    await expect(projectOpen(page)).toHaveText("tea-timer");
+    await expect(change).toHaveText("wt/steep-alarm");
+    await expect(page.locator(".chgpane")).toBeVisible();
+    await page.goForward();
+    await expect(projectOpen(page)).toHaveText("harbor-api");
+    await expect(page.locator(".hero h1")).toHaveText("harbor-api");
+    await page.goBack();
+    await expect(change).toHaveText("wt/steep-alarm");
+    await expect(page.locator(".chgpane")).toBeVisible();
+    // Another tab opened harbor-api since
+    await page.evaluate(() =>
+      localStorage.setItem("treefy:project", JSON.stringify("harbor-api"))
+    );
+    await page.reload();
+    await expect(projectOpen(page)).toHaveText("tea-timer");
+    await expect(change).toHaveText("wt/steep-alarm");
+    await expect(page.locator(".chgpane")).toBeVisible();
+  });
+
+  test("back to a project no longer served: Overview of the one open, saying so, and the step before it still there", async ({
+    page,
+  }) => {
+    await serveHarbor(page);
+    await open(page, "#files", "dark", "tea-timer");
+    await switchTo(page, "harbor-web");
+    await page.keyboard.press("Digit7");
+    await switchTo(page, "tea-timer");
+    await page.locator(".topbar [aria-label='Switch project']").click();
+    await page.getByRole("button", { name: "Disconnect harbor-web" }).click();
+    await expect(page.locator('[data-project="harbor-web"]')).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.goBack();
+    await expect(page.locator(".toast")).toHaveText(
+      "harbor-web is no longer connected"
+    );
+    await expect(projectOpen(page)).toHaveText("tea-timer");
+    await expect(page.locator(".hero h1")).toHaveText("tea-timer");
+    await page.goBack();
+    await page.goBack();
+    await expect(page).toHaveURL(/#files/);
+    await expect(projectOpen(page)).toHaveText("tea-timer");
+  });
+});
