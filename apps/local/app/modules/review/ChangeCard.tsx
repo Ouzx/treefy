@@ -51,7 +51,7 @@ import {
   writeNote,
 } from "../../store";
 import type { Item } from "./cards";
-import { LeftOut, useGaps } from "./gaps";
+import { LeftOut, useGaps, useNear } from "./gaps";
 import { Lines } from "./Lines";
 import { doubtsOf, short } from "./Review";
 
@@ -287,7 +287,7 @@ function Card({
   );
   // Whole at first; what moved since your review a press away (Shift and Q flips the card picked)
   const [whole, setWhole] = useState(true);
-  const gaps = useGaps(f, ix);
+  const gaps = useGaps(f, ix, useNear(card));
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out as the settings say
   const { dedent, tabWidth } = settings.value;
   const cut = useMemo(

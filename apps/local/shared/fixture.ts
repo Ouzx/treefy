@@ -106,6 +106,7 @@ export const start = async (
     fetch,
     pick,
     show,
+    front,
     launch,
     warm = false,
     quit,
@@ -116,6 +117,7 @@ export const start = async (
     fetch?: (top: string) => Promise<boolean>;
     pick?: () => Promise<string | undefined>;
     show?: (url: string) => void;
+    front?: (on: boolean) => void;
     launch?: (path: string) => void;
     warm?: boolean;
     quit?: () => void;
@@ -137,6 +139,7 @@ export const start = async (
     fetch: fetch ?? (async () => false),
     pick,
     show,
+    front,
     // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own
     launch: launch ?? (() => {}),
     warm,

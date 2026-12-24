@@ -1,0 +1,18 @@
+/* A window beside the one you work in holds its endless motions still, as a game beside it wants the machine (shared/front.ts): each
+   rule here by the name of the one that moves, which a test holds complete. Never a variable on the root, which would have the whole
+   page styled again as the window turns. What says the app is busy, a spinner or a skeleton, goes on: it ends by itself */
+.away .pchk.pending::after,
+.away .ix-sec.yours > .ix-head .ix-dot,
+.away .ix-sec.writing > .ix-head .ix-dot::after,
+.away .turn.yours .tdot,
+.away .g-edge.lit,
+.away .gm-chk .gm-run,
+.away .a-edge.lit,
+.away .a-pulse,
+.away .atlas-empty-card .ei {
+  animation-play-state: paused;
+}
+/* It pops in once, then turns: the turning alone */
+.away .lg-wip {
+  animation-play-state: running, paused;
+}

@@ -5,12 +5,26 @@ import type { Served } from "../repos/repo";
 /** The app's run: its version, its end, and its window shown at a project and a route. */
 export async function appRoutes(
   { req, url }: Ask,
-  { version, started, end, repos, open }: Served
+  { version, started, end, repos, open, front }: Served
 ): Promise<Response | undefined> {
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/version": {
       // And the repo it started with, which the page offers no disconnect for
       return Response.json({ version, started });
+    }
+    case "POST /api/front": {
+      // A page that came in front or left it, by the name it gave itself: several windows, and the last word of each
+      const { page, front: on } = ((await req.json().catch(() => undefined)) ??
+        {}) as Record<string, unknown>;
+      if (
+        typeof page !== "string" ||
+        !/^[\w-]{1,40}$/.test(page) ||
+        typeof on !== "boolean"
+      ) {
+        return fail(400, 'a page says {"page", "front"}');
+      }
+      front(page, on);
+      return new Response(null, { status: 204 });
     }
     case "POST /api/quit": {
       // It answers, then ends

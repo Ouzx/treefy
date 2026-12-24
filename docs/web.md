@@ -41,6 +41,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a second ask for that link while it clones waits for the clone, never connecting half of it nor removing it
 │   │   │     /api/version names the version of treefy it is, @treefy/cli's, built into the binary as from source (apps/local/modules/app/app.routes.ts#appRoutes)
 │   │   │     POST /api/quit, JSON only, ends it, its key file gone: what a second treefy app of another version asks
+│   │   │     POST /api/front: a window says whether it's the one in front; treefy app takes a full share of the processor then, a twentieth once you left it, on Linux with systemd (ADR-150, apps/local/modules/app/share.ts#shareBy, apps/local/modules/app/share.ts#apart, apps/local/modules/live/live.routes.ts#liveRoutes, apps/local/modules/repos/repo.ts#Served)
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/modules/app/app.routes.ts#appRoutes)
@@ -330,6 +331,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/shared/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/shared/outlineOf.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/shared/box.ts)
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/modules/palette/Palette.tsx)
+│   │     a window that isn't in front holds its endless motions still, a spinner aside (ADR-150, apps/local/app/shared/front.ts#watchFront, apps/local/app/shared/away.css)
 │   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and say so in a toast, the answer as the server tells of it, not one you resolved here yourself (apps/local/app/modules/prs/TurnBell.tsx#TurnBell)
 │   │     in every repo of a workspace, naming it, but the branch its own checkout is on (apps/local/app/modules/prs/TurnBell.tsx, apps/local/app/shared/prs.ts#turns)
 │   │     what's news between two reads (apps/local/app/shared/prs.ts#turns, apps/local/app/shared/prs.ts#answered); its own two falling notes (apps/local/app/shared/sound.ts#SOUNDS); never the OS's notifications
@@ -494,6 +496,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     the file read once for the change shown, however often its cards draw, and again once its changes move (one undone here, the agent's edit), so the lines are the file's now; none in a file the change emptied, or moved as it is
 │   │   │   │     a card that fails to draw says so in its place, its file a press away, the others as they were; a page that does, under the bar (apps/local/app/shared/Guard.tsx#Guard, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
 │   │   │   │     the lines between two changes of a card, one row that opens all of them (apps/local/app/modules/review/gaps.tsx#useGaps, apps/local/app/modules/review/gaps.tsx#GapRows)
+│   │   │   │     around the changes, its file read, for its colors, as the card first comes within a screen of the view (ADR-150, apps/local/app/modules/review/gaps.tsx#useNear)
 │   │   │   │     (apps/local/app/shared/lines.ts#gapsOf, apps/local/app/shared/lines.ts#opened, apps/local/app/shared/Hunk.tsx#MoreLines, apps/local/app/shared/Hunk.tsx#CtxRows)
 │   │   │   │     a change of the file another card holds, between two of a card's, named by a row there with its lines, so the lines opened around it never read as one stretch
 │   │   │   │     pressed, it's drawn there as the card's are, old beside new or not, with no check of its own (apps/local/app/shared/lines.ts#between, apps/local/app/modules/review/gaps.tsx#LeftOut)

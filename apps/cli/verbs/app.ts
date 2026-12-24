@@ -3,6 +3,8 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { shareBy } from "@treefy/local/modules/app/share";
+
 import pkg from "../package.json";
 import { freed, ours, stopApp, taken } from "./aside";
 
@@ -53,7 +55,8 @@ export async function appAt(
   // browser's window of its own, else a tab (apps/local/modules/app/open.ts)
   let run: Awaited<ReturnType<typeof serve>>;
   try {
-    run = await serve({ port, root });
+    // A full share of the processor while a window of it is in front, a small one once you left it
+    run = await serve({ port, root, front: shareBy() });
   } catch (error) {
     // Another launch took the port since, as two agents start treefy app at once: it takes this repo, as soon as its key is written
     for (let i = 0; free && i < 20; i++) {

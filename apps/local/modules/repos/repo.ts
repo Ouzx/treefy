@@ -410,5 +410,9 @@ export interface Served {
   launch: (path: string) => void;
   version: string;
   open: (project?: string, route?: string) => void;
+  /** A page says whether it is the window in front. */
+  front: (page: string, on: boolean) => void;
+  /** The first page listens for changes, or none does any more. */
+  heard: (on: boolean) => void;
   end: () => void;
 }

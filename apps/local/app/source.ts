@@ -174,6 +174,8 @@ function hear(
  * `key` goes with every ask, as a header, or in the address where none can be sent (an EventSource, an <img>).
  */
 export function api(key?: string): Source {
+  /** This window's name to the server, among the others open. */
+  const page = crypto.randomUUID();
   const fetch = (url: string, init: RequestInit = {}) =>
     globalThis.fetch(
       url,
@@ -514,6 +516,16 @@ export function api(key?: string): Source {
           fresh && ((x) => fresh(x.body))
         )
       ).body,
+    // Outlives the page it leaves, so its last word is heard
+    front: async (on) =>
+      void (await ok(
+        await fetch("/api/front", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ page, front: on }),
+          keepalive: true,
+        })
+      )),
     sync: (name, again) =>
       json<Synced>(`/api/sync?${of(name)}${again ? "&again=1" : ""}`, {
         method: "POST",

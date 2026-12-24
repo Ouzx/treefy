@@ -82,5 +82,6 @@
 @import "./modules/review/left-out.css";
 @import "./modules/review/zen-head.css";
 @import "./modules/shell/squeeze.css";
+@import "./shared/away.css";
 @import "./shared/keycaps.css";
 @import "./modules/review/pr-view.css";

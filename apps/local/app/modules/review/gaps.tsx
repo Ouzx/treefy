@@ -1,5 +1,5 @@
 import type { FileChange, Hunk } from "@treefy/core";
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import {
@@ -12,6 +12,7 @@ import {
 import { ALL, baseOf, gapsOf, opened, startAsk } from "../../shared/lines";
 import type { Ctx, Gap, Sides } from "../../shared/lines";
 import { where } from "../../shared/marks";
+import { scrollerOf } from "../../shared/scroll";
 import { plural } from "../../shared/util";
 import { readFile, settings, shown, toast } from "../../store";
 import { Lines } from "./Lines";
@@ -28,13 +29,32 @@ interface Read {
 const lines = new WeakMap<FileChange, Read>();
 const NONE: string[][] = [];
 
+/** Whether a card has come within a screen of its pane's view, once and for good. */
+export function useNear(card: RefObject<Element | null>) {
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near) {
+      return;
+    }
+    const sight = new IntersectionObserver(
+      (seen) => seen.some((e) => e.isIntersecting) && setNear(true),
+      { root: scrollerOf(card.current), rootMargin: "100% 0px" }
+    );
+    sight.observe(card.current!);
+    return () => sight.disconnect();
+  }, [near]);
+  return near;
+}
+
 /**
  * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", or Alt
  * and V), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
- * for a file the change modified, none for one that became a link, whose one hunk is all there is; one that can't be read is said only when asked for. Read as the card first draws either way, so
- * its lines take their colors from the file whole on each side, its side before the change rebuilt from it (ADR-123).
+ * for a file the change modified, none for one that became a link, whose one hunk is all there is; one that can't be read is said
+ * only when asked for. Read before you ask either way, so its lines take their colors from the file whole on each side, its side
+ * before the change rebuilt from it (ADR-123): as the card first draws with the whole file, else once it's `near` the view
+ * (ADR-150), so a change of 150 files reads the ones you come to.
  */
-export function useGaps(f: FileChange, ix: readonly number[]) {
+export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
   const whole = settings.value.lines === "whole";
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
   // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
@@ -99,12 +119,13 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
       read(false);
     }
   }, [now, got?.of]);
-  // Read as the card first draws
+  // Read as the card first draws, or as it first comes near
+  const due = could && !got && (whole || near);
   useEffect(() => {
-    if (could && !got) {
+    if (due) {
       read(false);
     }
-  }, [could]);
+  }, [due]);
   const grow = (g: Gap, top: number, bottom: number) => {
     const k = `${g.at}:${g.from}`;
     setAsks((a) => {

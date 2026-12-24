@@ -4,7 +4,7 @@ import type { Served } from "../repos/repo";
 /** The stream that tells a page which repo changed. */
 export async function liveRoutes(
   { req, url }: Ask,
-  { listeners, repos }: Served
+  { listeners, repos, heard }: Served
 ): Promise<Response | undefined> {
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/events": {
@@ -23,6 +23,9 @@ export async function liveRoutes(
             );
           const beat = setInterval(() => c.enqueue(line.encode(":\n\n")), 8000);
           listeners.add(send);
+          if (listeners.size === 1) {
+            heard(true);
+          }
           for (const r of repos.values()) {
             ready.push(r.watching(true));
           }
@@ -34,6 +37,7 @@ export async function liveRoutes(
               return;
             }
             if (!listeners.size) {
+              heard(false);
               for (const r of repos.values()) {
                 r.watching(false);
               }

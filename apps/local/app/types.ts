@@ -713,6 +713,8 @@ export interface Source {
    * SYNC_EVERY old answered again, unless `again` (ADR-117).
    */
   sync?(name: string, again?: boolean): Promise<Synced>;
+  /** Says whether this window is the one in front (shared/front.ts). */
+  front?(on: boolean): Promise<void>;
   /** The server only: where the work stands, each branch against the base; kept, as a project is. */
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */

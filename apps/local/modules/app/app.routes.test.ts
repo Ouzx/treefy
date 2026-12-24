@@ -87,4 +87,58 @@ describe("its version, and stepping aside", () => {
       ask(`http://127.0.0.1:${server.port}/api/version`, "GET")
     ).rejects.toThrow();
   });
+
+  test("POST /api/front, JSON only: a window says whether it's in front, one at most, so a crashed one's word ends as another speaks; a page asked for has a full share before it speaks, and none open is none in front", async () => {
+    const said: boolean[] = [];
+    const { server, send } = await start(fixture(), {
+      front: (on) => void said.push(on),
+    });
+    const say = async (page: unknown, front: unknown) =>
+      (
+        await send("POST", "/api/front", JSON.stringify({ page, front }), {
+          "content-type": "application/json",
+        })
+      ).status;
+    const heard = () => said.splice(0);
+    expect((await send("POST", "/api/front", "{}")).status).toBe(415);
+    expect([await say("not a name", true), await say("one", "yes")]).toEqual([
+      400, 400,
+    ]);
+    expect(heard()).toEqual([]);
+    // Opened behind another program's window
+    expect(await say("one", false)).toBe(204);
+    expect(heard()).toEqual([false]);
+    // From one to the other, the first speaking last; then the second crashes, and a third is opened and left
+    await say("one", true);
+    await say("two", true);
+    await say("one", false);
+    expect(heard()).toEqual([true, true]);
+    await say("three", true);
+    await say("three", false);
+    expect(heard()).toEqual([true, false]);
+    // A page on its way, with no window in front, then with one
+    const page = `http://127.0.0.1:${server.port}/`;
+    await ask(page, "GET");
+    expect(heard()).toEqual([true, false]);
+    await say("four", true);
+    await ask(page, "GET");
+    expect(heard()).toEqual([true, true]);
+    // The last window's stream breaks off, and is back with the window still in front
+    const listen = async () => {
+      const gone = new AbortController();
+      const live = await fetch(`${page}api/events`, {
+        headers: { authorization: `Bearer ${server.key}` },
+        signal: gone.signal,
+      });
+      expect(live.status).toBe(200);
+      return gone;
+    };
+    const first = await listen();
+    expect(heard()).toEqual([true]);
+    first.abort();
+    await expect.poll(heard).toEqual([false]);
+    (await listen()).abort();
+    await expect.poll(() => said.length).toBe(2);
+    expect(heard()).toEqual([true, false]);
+  });
 });

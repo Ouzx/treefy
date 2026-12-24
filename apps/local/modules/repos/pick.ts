@@ -1,10 +1,14 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 
+import { apart } from "../app/share";
+
 /** Runs a program, its exit code and what it printed; undefined when there is no such program. */
 const ran = (cmd: string, args: string[]) =>
   new Promise<{ code: number | null; out: string } | undefined>((done) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "ignore"] });
+    const p = spawn(...apart(cmd, args), {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     let out = "";
     p.stdout.on("data", (c: Buffer) => (out += c));
     p.on("error", () => done(undefined));

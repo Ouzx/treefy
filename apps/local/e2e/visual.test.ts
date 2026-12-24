@@ -5544,3 +5544,73 @@ test("a file of thousands of symbols draws only the outline's rows near its view
   }
   await expect(page.locator(".ol-b:focus")).toBeInViewport();
 });
+
+test("a window that isn't in front holds its endless motions still, and goes on with them once it is; a spinner turns all the while (ADR-150)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "#docs?entry=branch%3Awt%2Fsteep-alarm");
+  await page.evaluate(() => {
+    const busy = document.createElement("i");
+    busy.style.animation = "spin 1s linear infinite";
+    document.body.append(busy);
+  });
+  /** The endless motions that move, by name. */
+  const moving = () =>
+    page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === "running" &&
+            a.effect?.getTiming().iterations === Infinity
+        )
+        .map((a) => (a as CSSAnimation).animationName)
+        .sort()
+    );
+  // As the window manager gives the focus to a game, and back
+  const turn = (front: boolean) =>
+    page.evaluate((on) => {
+      document.hasFocus = () => on;
+      dispatchEvent(new Event(on ? "focus" : "blur"));
+    }, front);
+  await turn(true);
+  await expect.poll(moving).toContain("flow");
+  await turn(false);
+  await expect.poll(moving).toEqual(["spin"]);
+  await turn(true);
+  await expect.poll(moving).toContain("flow");
+});
+
+test("Diff of 150 files reads the ones near the view, and colors those a jump lands on (ADR-150)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const read = new Set<string>();
+  page.on("request", (r) => {
+    const url = new URL(r.url());
+    if (url.pathname === "/api/file") {
+      read.add(url.searchParams.get("path")!);
+    }
+  });
+  await open(
+    page,
+    `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}`,
+    "dark",
+    undefined,
+    undefined,
+    false,
+    { lines: "around" }
+  );
+  const colored = (which: "first" | "last") =>
+    page.locator(".chgpane .chg")[which]().locator(".src span[style]").first();
+  await expect(colored("first")).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(read.size).toBeGreaterThan(0);
+  expect(read.size).toBeLessThan(20);
+  await page
+    .locator(".chgpane")
+    .evaluate((pane) => pane.scrollTo({ top: pane.scrollHeight }));
+  await expect(colored("last")).toBeVisible();
+  expect(read.size).toBeLessThan(40);
+});

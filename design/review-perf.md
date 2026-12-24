@@ -233,9 +233,9 @@ The commits say the rest, one fix each: `git log --oneline v0.40.0..v0.41.0`.
 | --- | --- | --- |
 | 1 | When does this ship? The installed copies run the old code until a release, and this branch, public, says what it fixes | Answered: merged, and released as v0.41.0 the same day |
 | 2 | A session's start hands every open note to every agent, whosever change it is on (ADR-115) | Hand over the notes on that session's own change, and a count of the rest, as `treefy next` does |
-| 3 | Diff reads and colors every file as it opens: 153 reads for a 150-file change. A trial that reads only near the view took 12, and the page's work went from 2.1 s to 0.9; after a far jump the code is plain for a moment | Yes: PRs that long are rare, and the moment is short |
-| 4 | A window in sight but not in front, as beside a game, keeps its endless motions going: 20 % of a core on Overview and 32 % on PRs here, where no graphics card draws them | Pause them while the window isn't in front |
-| 5 | The app's server and its git run at your programs' own priority | Give them a lower one, so a game always goes first; not tried |
+| 3 | Diff reads and colors every file as it opens: 153 reads for a 150-file change. A trial that reads only near the view took 12, and the page's work went from 2.1 s to 0.9; after a far jump the code is plain for a moment | Answered: yes, built (ADR-150) |
+| 4 | A window in sight but not in front, as beside a game, keeps its endless motions going: 20 % of a core on Overview and 32 % on PRs here, where no graphics card draws them | Answered: yes, built (ADR-150) |
+| 5 | The app's server and its git run at your programs' own priority | Answered: built another way, as a priority changes nothing between two programs here: treefy's share of the processor follows its window (ADR-150) |
 | 6 | In a worktree of the workspace with its own submodules checked out, `treefy ready` reads the main checkout and misses a branch that is only there; `treefy review` doesn't | Have `ready` review from that worktree, the notes staying where they are |
 | 7 | When origin's default branch is renamed, git keeps the old one here, and a branch with no PR is compared with it | Run `git remote set-head origin --auto` after a sync's fetch, once a run: it writes that one ref |
 | 8 | The Wizard needs a sentence for a moved file and a changed picture | "Moved as it is, or a picture: no line to read, so it comes late." |

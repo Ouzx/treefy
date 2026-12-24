@@ -179,6 +179,7 @@ export async function serve({
   fetch = fetchRemote,
   pick = pickFolder,
   show,
+  front,
   launch = openFile,
   warm = true,
   version = cli.version,
@@ -193,6 +194,8 @@ export async function serve({
   fetch?: (top: string) => Promise<boolean>;
   pick?: () => Promise<string | undefined>;
   show?: (page: string) => void;
+  /** Told as a window of the app comes in front, and as none is any more (modules/app/share.ts). */
+  front?: (on: boolean) => void;
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
   launch?: (path: string) => void;
   warm?: boolean;
@@ -296,6 +299,8 @@ export async function serve({
     }
   }
 
+  /** The window in front, by the name it gave itself: one at most, so another's word takes its place, a crashed one's too. */
+  let inFront: string | undefined;
   // What every route is handed: the repos and the run's own state, which each route file reads as it needs
   const served: Served = {
     repos,
@@ -312,6 +317,15 @@ export async function serve({
     launch,
     version,
     open,
+    front: (page, on) => {
+      // From one window of the app to another, the one you left may speak last
+      if (on || !inFront || inFront === page) {
+        inFront = on ? page : undefined;
+        front?.(on);
+      }
+    },
+    // With no page left, none is in front, a crashed one either; one whose stream only broke off is again, as it's back
+    heard: (on) => front?.(on && inFront !== undefined),
     end,
   };
 
@@ -389,6 +403,13 @@ export async function serve({
     const named = path
       ? await asset(dist, path).catch(() => undefined)
       : undefined;
+    if (!named) {
+      // A window on its way has a full share from here, until it says whether it's in front
+      front?.(true);
+      if (!inFront) {
+        front?.(false);
+      }
+    }
     const [body, ext] = named
       ? [named, path.slice(path.lastIndexOf(".") + 1)]
       : [await asset(dist, "index.html"), "html"];

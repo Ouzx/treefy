@@ -3,6 +3,8 @@ import { accessSync, constants, existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 
+import { apart } from "./share";
+
 /** The browsers whose --app opens a page in a window of its own, with no tabs or address bar: Chromium and the ones built on it. */
 const CHROMIUMS = [
   "google-chrome-stable",
@@ -73,7 +75,7 @@ function snapBrowser() {
 
 /** Starts a program in the background, its output dropped; one that can't start is let be, as the address printed is enough. */
 const run = (cmd: string, args: string[], verbatim = false) =>
-  spawn(cmd, args, {
+  spawn(...apart(cmd, args), {
     detached: true,
     stdio: "ignore",
     windowsVerbatimArguments: verbatim,

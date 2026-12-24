@@ -7,6 +7,7 @@ import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
 import { appWindow, browserKey } from "./shared/appwin";
+import { watchFront } from "./shared/front";
 import { color, warm } from "./shared/highlight";
 import { lightSelections } from "./shared/lit";
 import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
@@ -294,6 +295,7 @@ void (async () => {
   listen();
   // The project open synced with its remote, as it opens and every five minutes (ADR-117)
   keepSynced();
+  watchFront((front) => void src.value.front?.(front).catch(() => {}));
   if (first) {
     await open(first);
   }

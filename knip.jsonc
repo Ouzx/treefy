@@ -23,6 +23,7 @@
   // script runs.
   "ignoreBinaries": [
     "app",
+    "busctl",
     "check",
     "draw",
     "ffmpeg",
