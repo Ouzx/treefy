@@ -5153,6 +5153,27 @@ test.describe("Files beside a review: what the review says of a file, on the sid
     await expect(page.locator(".sx-h .ln")).toHaveText("10");
     await expect(group).toContainText("steep");
   });
+
+  test("a hit before the change, in a file it moved, opens the file as it was there", async ({
+    page,
+  }) => {
+    await page.route(/\/api\/grep\?/, (route) =>
+      route.fulfill({
+        json: {
+          hits: [{ path: "docs/guide.md", line: 2, text: "Step 2: pour" }],
+          cut: false,
+        },
+      })
+    );
+    await open(
+      page,
+      `#files?entry=commit%3A${process.env.TREEFY_E2E_MOVED}&find=pour`
+    );
+    await page.locator(".sx-q button", { hasText: "Before" }).click();
+    await page.locator(".sx-h").first().click();
+    await expect(page.locator(".vhead")).toContainText("before the change");
+    await expect(page.locator(".fl.target .src")).toContainText("Step 2: pour");
+  });
 });
 
 /**

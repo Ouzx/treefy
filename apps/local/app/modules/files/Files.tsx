@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { Empty, Seg } from "../../shared/bits";
 import { placeIn } from "../../shared/derive";
+import { sideIn } from "../../shared/files";
 import type { Naming } from "../../shared/FileSide";
 import { FileTree } from "../../shared/FileTree";
 import { Code, FileIcon, Search } from "../../shared/icons";
@@ -185,7 +186,7 @@ export function Files() {
       file: f,
       line: undefined,
       symbol: undefined,
-      side: changed.has(f) ? (r.side ?? "head") : undefined,
+      side: changed.has(f) ? sideIn(review?.files, f, r.side) : undefined,
     });
   };
   return (
@@ -270,10 +271,11 @@ export function Files() {
                 const f = (e.target as Element).closest<HTMLElement>(".xr.file")
                   ?.dataset.path;
                 if (f) {
+                  const side = sideIn(review?.files, f, r.side);
                   void readSince(
                     f,
-                    changed.has(f) && r.entry
-                      ? { entry: r.entry, side: r.side ?? "head" }
+                    changed.has(f) && r.entry && side
+                      ? { entry: r.entry, side }
                       : undefined
                   );
                 }

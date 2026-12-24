@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { FileChange } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import {
@@ -11,7 +12,15 @@ import {
   folderNames,
   svgs,
 } from "./charmed";
-import { bytes, kindOf, fileTree, iconFor, imageSides, opens } from "./files";
+import {
+  bytes,
+  kindOf,
+  fileTree,
+  iconFor,
+  imageSides,
+  opens,
+  sideIn,
+} from "./files";
 import type { Dir } from "./files";
 
 /** A folder as an outline: each folder's name with a slash, its files' names, indented by depth. */
@@ -240,4 +249,27 @@ test("an image in Files: before and after side by side when modified or renamed,
   expect(kindOf("a.svg")).toBe("SVG image");
   expect(kindOf("a.avif")).toBe("AVIF image");
   expect(kindOf("a.bmp")).toBe("BMP image");
+});
+
+test("a file of a change opens on a side that has it: the one asked for, a deleted or moved-away one before it, an added one after", () => {
+  const f = (path: string, status: FileChange["status"], from?: string) => ({
+    path,
+    status,
+    hunks: [],
+    ...(from && { from }),
+  });
+  const files = [
+    f("src/pay.ts", "modified"),
+    f("src/old.ts", "deleted"),
+    f("src/new.ts", "added"),
+    f("src/money.ts", "renamed", "src/cash.ts"),
+  ];
+  expect(sideIn(files, "src/pay.ts")).toBe("head");
+  expect(sideIn(files, "src/pay.ts", "base")).toBe("base");
+  expect(sideIn(files, "src/old.ts")).toBe("base");
+  expect(sideIn(files, "src/new.ts", "base")).toBe("head");
+  expect(sideIn(files, "src/cash.ts", "head")).toBe("base");
+  expect(sideIn(files, "src/money.ts", "base")).toBe("head");
+  expect(sideIn(files, "src/other.ts")).toBeUndefined();
+  expect(sideIn(undefined, "src/pay.ts")).toBeUndefined();
 });

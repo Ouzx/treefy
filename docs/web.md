@@ -713,6 +713,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     words as written, /regex/, path: and symbol:, a capital telling case apart (apps/local/app/shared/box.ts#search, apps/local/app/shared/box.ts#finder)
 │   │     in the working tree or either side of the review, its hits by file or by the nodes that name them, each opening at its line
 │   │     a hit opens on the side searched when the review changed its file, else as the working tree holds it; no side or range from before carries over
+│   │     a file only one side of the review has opens on that one: a deleted one as it was before (apps/local/app/shared/files.ts#sideIn)
 │   │     a binary file shows what it is, its kind and size, never its bytes; from the server, Open on your computer opens the copy on disk
 │   │     (apps/local/app/modules/files/BinaryFile.tsx#BinaryFile, apps/local/app/shared/files.ts#kindOf, apps/local/app/shared/files.ts#bytes, apps/local/app/source.ts#api)
 │   │     an image drawn instead, from the server: before and after side by side for a modified one, its one side when added or deleted (apps/local/app/modules/files/BinaryFile.tsx#ImageFile, apps/local/app/shared/files.ts#imageSides)

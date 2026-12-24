@@ -1,3 +1,6 @@
+import type { FileChange } from "@treefy/core";
+
+import type { Side } from "../types";
 import * as pack from "./charmed";
 
 // The icon pack's tables as lookups, each key to its icon
@@ -133,6 +136,27 @@ export const imageSides = (status?: string): ("base" | "head" | undefined)[] =>
       : status
         ? ["base", "head"]
         : [undefined];
+
+/**
+ * The side of a change a file opens on, by its path on either: the one asked for where it is there, else the one that has it: before
+ * the change alone for a deleted file or the path one moved from, after it for an added one or the path one moved to. None for a file
+ * the change leaves alone.
+ */
+export function sideIn(
+  files: readonly FileChange[] | undefined,
+  path: string,
+  side: Side = "head"
+): Side | undefined {
+  const f =
+    files?.find((x) => x.path === path) ?? files?.find((x) => x.from === path);
+  if (!f) {
+    return undefined;
+  }
+  if (f.status === "deleted" || f.path !== path) {
+    return "base";
+  }
+  return f.status === "added" || f.from ? "head" : side;
+}
 
 /** A size in bytes as a person reads it. */
 export const bytes = (n: number) =>

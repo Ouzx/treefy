@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { finder, search } from "../../shared/box";
+import { sideIn } from "../../shared/files";
 import type { Naming } from "../../shared/FileSide";
 import { Book, ChevronRight, PathIcon, Search } from "../../shared/icons";
 import { light } from "../../shared/lit";
@@ -162,7 +163,6 @@ export function SearchPane({
   }, [hits, texts, named]);
 
   const open = (h: Hit) => {
-    const changed = review?.files.some((f) => f.path === h.path);
     go({
       ...r,
       view: "files",
@@ -170,7 +170,7 @@ export function SearchPane({
       line: h.line,
       to: undefined,
       symbol: undefined,
-      side: at && changed ? at.side : undefined,
+      side: at && sideIn(review?.files, h.path, at.side),
     });
   };
   const flip = (key: string) =>
