@@ -32,7 +32,7 @@ export interface Stale {
 
 /** How long the app leaves what's stale before it prunes it: last written this long ago. */
 const OLD = 30 * 86_400_000;
-/** How long an image no note holds is left alone: a note being written may hold it, or one just deleted, for undo to bring back. */
+/** How long an image no note holds is left alone: a note being written may hold it, or one just deleted, for undo to bring back. A temp file too: it may be being written. */
 const DRAFT = 86_400_000;
 
 const KIND: Record<string, string> = {
@@ -56,7 +56,7 @@ const maybe = <T>(read: () => T) => {
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
  * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; a session with no note that isn't
- * the active one; an image no note holds, a day after it was pasted; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
+ * the active one; an image no note holds, a day after it was pasted; a temp file its writer left, a day after; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
  * own task. What's gone is the core's (`gone`, `unheld`).
  */
 export async function stale(
@@ -176,6 +176,15 @@ export async function stale(
         ? [{ path, why: "an image no note holds", at: at(path) }]
         : [];
     }),
+    ...(maybe(() => readdirSync(store, { recursive: true })) ?? []).flatMap(
+      (name) => {
+        const path = String(name);
+        return /\.\d+\.tmp$/.test(path) &&
+          at(path) < Math.min(before, Date.now() - DRAFT)
+          ? [{ path, why: "a temp file whose writer died", at: at(path) }]
+          : [];
+      }
+    ),
     ...of(copies),
   ];
 }
@@ -211,7 +220,7 @@ export function prune(store: string, list: Stale[]): Stale[] {
     ) {
       return false;
     }
-    if (s.path.startsWith("sessions/")) {
+    if (s.path.startsWith("sessions/") && s.path.endsWith(".json")) {
       return locked(path, () => {
         const still =
           empty(path) &&

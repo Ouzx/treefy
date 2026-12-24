@@ -273,6 +273,35 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
     expect(readdirSync(`${store}/images`)).not.toContain(back);
   });
 
+  test("a temp file whose writer was killed goes a day after, wherever it is; one being written stays", async () => {
+    const { dir, store } = fixture();
+    const [left, now] = [
+      [
+        "links.json.41.tmp",
+        "sessions/s1.json.41.tmp",
+        "cache/v1/r1/a.json.41.tmp",
+      ],
+      ["sessions/s1.json.42.tmp"],
+    ];
+    write(store, Object.fromEntries([...left!, ...now!].map((f) => [f, "{"])));
+    for (const f of left!) {
+      utimesSync(
+        `${store}/${f}`,
+        new Date(NOW - 2 * DAY),
+        new Date(NOW - 2 * DAY)
+      );
+    }
+    const temp = (list: { path: string }[]) =>
+      list
+        .map((x) => x.path)
+        .filter((f) => f.endsWith(".tmp"))
+        .sort();
+    const list = await stale(store, dir);
+    expect(temp(list)).toEqual([...left!].sort());
+    expect(temp(prune(store, list))).toEqual([...left!].sort());
+    expect(files(store).filter((f) => f.endsWith(".tmp"))).toEqual(now);
+  });
+
   test("the app's prune: only what's stale and was last written over 30 days ago", async () => {
     const { dir, store } = fixture();
     const before = files(store);

@@ -21,7 +21,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds, temp files a killed writer left → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
 │   │     a card or runs only once every branch of their task is gone; the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, nor a doubt on what it adds, as its review reads that copy (ADR-121)
