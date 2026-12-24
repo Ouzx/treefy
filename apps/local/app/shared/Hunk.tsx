@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 
 import {
   dropNote,
+  fromHere,
   marked,
   name,
   newSessionId,
@@ -454,7 +455,7 @@ export function dragLines(e: PointerEvent, file: string) {
       r.classList.remove("lpick");
     }
     lit.clear();
-    noteRefs.value = pin(noteRefs.value, file, a, b, e.shiftKey);
+    noteRefs.value = pin(noteRefs.value, file, a, b, e.shiftKey, fromHere);
     sessionOpen.value = true;
     // What went in glows a moment, the lines a shift stretched to included
     const [lo, hi] = noteRefs.value.at(-1)?.lines ?? [a, b];

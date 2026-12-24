@@ -237,21 +237,30 @@ export function positions(lines: readonly string[], start: number): number[] {
 
 /**
  * The places the next note points at, once lines a to b of a file are picked: a place of its own, unless it's there already; with
- * `more` (shift), the last place, when it is lines of that file, stretched from its first line to these, as GitHub's shift-click.
+ * `more` (shift), the last place, when it is lines of that file, stretched from its first line to these, as GitHub's shift-click. The
+ * place picked keeps where in the app that was, as `from` says it (store.ts#fromHere).
  */
 export function pin(
   refs: readonly Anchor[],
   file: string,
   a: number,
   b: number,
-  more: boolean
+  more: boolean,
+  from: (at: Anchor) => Anchor["from"] = () => undefined
 ): Anchor[] {
+  const picked = (at: Anchor): Anchor => {
+    const its = from(at);
+    return its ? { ...at, from: its } : at;
+  };
   const last = refs.at(-1);
   if (more && last?.file === file && last.lines && !last.doc && !last.quote) {
-    const from = last.lines[0];
+    const start = last.lines[0];
     return [
       ...refs.slice(0, -1),
-      { ...last, lines: [Math.min(from, a, b), Math.max(from, a, b)] },
+      picked({
+        ...last,
+        lines: [Math.min(start, a, b), Math.max(start, a, b)],
+      }),
     ];
   }
   const lines: [number, number] = [Math.min(a, b), Math.max(a, b)];
@@ -264,7 +273,7 @@ export function pin(
       r.lines[1] === lines[1]
   )
     ? [...refs]
-    : [...refs, { file, lines }];
+    : [...refs, picked({ file, lines })];
 }
 
 /**

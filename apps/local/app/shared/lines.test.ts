@@ -1,6 +1,7 @@
 import type { Hunk } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
+import type { Anchor } from "../types";
 import {
   ALL,
   baseOf,
@@ -167,6 +168,25 @@ describe("pin: the places the next note points at, after lines of a file are pic
     expect(
       pin([{ file: "src/a.ts", lines: [4, 6] }], "src/a.ts", 2, 2, true)
     ).toEqual([{ file: "src/a.ts", lines: [2, 4] }]);
+  });
+
+  test("each keeps where in the app it was picked, as any place added does; stretched, where its lines now are", () => {
+    const from = ({ lines }: Anchor) => ({
+      view: "files" as const,
+      label: `Files › a.ts ${lines!.join("–")}`,
+    });
+    const one = pin([], "src/a.ts", 4, 4, false, from);
+    expect(one).toEqual([
+      {
+        file: "src/a.ts",
+        lines: [4, 4],
+        from: { view: "files", label: "Files › a.ts 4–4" },
+      },
+    ]);
+    expect(pin(one, "src/a.ts", 4, 4, false, from)).toEqual(one);
+    expect(pin(one, "src/a.ts", 9, 9, true, from)[0]!.from!.label).toBe(
+      "Files › a.ts 4–9"
+    );
   });
 
   test("shift with no lines of that file picked last starts a place, as does a place that quotes words", () => {
