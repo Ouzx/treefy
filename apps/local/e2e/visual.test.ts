@@ -1239,6 +1239,34 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     await expect(more.first()).toBeVisible();
   });
 
+  test("Alt and Shift with S or W opens more of the file, and the change read stays where it was, other files' cards under it", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}&file=src%2Fcups%2Fcup1.ts&hunk=0`,
+      "dark",
+      undefined,
+      undefined,
+      false,
+      {}
+    );
+    const card = page.locator(".chg.sel");
+    const change = card.locator(".hpart");
+    const top = async () => Math.round((await change.boundingBox())!.y);
+    const was = await top();
+    for (const [key, row] of [
+      ["Alt+Shift+KeyS", ".cmore.down"],
+      ["Alt+Shift+KeyW", ".cmore.up"],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect(card.locator(row)).toHaveCount(0);
+      await expect(card.locator(".cl.xtra").first()).toBeAttached();
+      await page.waitForTimeout(300);
+      expect(await top()).toBe(was);
+    }
+  });
+
   test("Diff's PR message draws a table as wide as its card", async ({
     page,
   }) => {

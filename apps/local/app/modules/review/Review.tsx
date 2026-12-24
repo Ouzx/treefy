@@ -171,7 +171,7 @@ export function openMore(
     );
   }
   // The view stays where it was: lines opened below open under it, and what was in view stays in view as lines open above
-  holdView(pane);
+  holdView(pane, b, up);
   b.click();
 }
 

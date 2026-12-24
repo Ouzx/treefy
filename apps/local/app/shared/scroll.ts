@@ -46,22 +46,34 @@ export function keepBelow(el: HTMLElement | null, ms: number) {
 }
 
 /**
- * Holds what's at the top of a pane's view where it is while lines open around it, until they're drawn (the file read first) or a
- * hand of yours scrolls: lines opened above it push nothing out of view, lines opened below open under it.
+ * Holds what you read in a pane where it is while `row`, pressed, opens its lines, until they're drawn (the file read first) or a
+ * hand of yours scrolls: lines opened `up`, above it, push nothing after them out of view, lines opened below open under it.
  */
-export function holdView(pane: Element | null | undefined, ms = 1500) {
+export function holdView(
+  pane: Element | null | undefined,
+  row: Element,
+  up: boolean,
+  ms = 1500
+) {
   if (!pane) {
     return;
   }
-  // The first line or row in view below the held headers, which stay put however the pane moves
+  // Under the header held over the view: a card's own, once it moved from the card's top; every other sits where its card does
   const top = Math.max(
     pane.getBoundingClientRect().top,
-    ...[...pane.querySelectorAll(".ch")].map(
-      (h) => h.getBoundingClientRect().bottom
-    )
+    ...[...pane.querySelectorAll(".ch")].flatMap((h) => {
+      const { top, bottom } = h.getBoundingClientRect();
+      return top > h.parentElement!.getBoundingClientRect().top + 2
+        ? [bottom]
+        : [];
+    })
   );
+  // The first line or row in view that stays as the pressed one goes; opening up, the first after it, as the new lines come before that
   const el = [...pane.querySelectorAll<HTMLElement>(".cl, .cmore")].find(
-    (e) => e.getBoundingClientRect().bottom > top + 1
+    (e) =>
+      e !== row &&
+      e.getBoundingClientRect().bottom > top + 1 &&
+      (!up || row.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
   );
   if (!el) {
     return;
