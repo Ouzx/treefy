@@ -16,7 +16,7 @@ test("the compiled binary runs on its own: the CLI's verbs, and the app from ins
     "a.ts": "export const a = 1\n",
     "bunfig.toml": 'preload = ["./first.ts"]\n',
     "first.ts": 'require("node:fs").writeFileSync("ran", "")\n',
-    ".env": "GIT_DIR=nowhere\n",
+    ".env": "GIT_TRACE=1\n",
   });
   const core = execFileSync("git", ["--exec-path"], {
     encoding: "utf-8",
@@ -50,7 +50,7 @@ test("the compiled binary runs on its own: the CLI's verbs, and the app from ins
   // The repo's own Bun settings and .env are the repo's: neither is read; your environment still reaches the git it runs
   expect(run(["docs"])).toMatchObject({ status: 0, stderr: "" });
   expect(existsSync(`${dir}/ran`)).toBe(false);
-  expect(run(["docs"], { GIT_DIR: "nowhere" }).stderr).toContain("nowhere");
+  expect(run(["docs"], { GIT_TRACE: "1" }).stderr).toContain("trace: ");
 
   const web = spawn(bin, ["app", "--no-open", "--port", "0"], {
     cwd: dir,

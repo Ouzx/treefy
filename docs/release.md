@@ -5,7 +5,7 @@ Legend: ① must read
 Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each OS, the installers, the app's icon and their checksums (.github/workflows/release.yml)
 ├── 1. ① A tag v* is pushed → the workflow runs; a manual run (workflow_dispatch) builds all of it, keeps the files as artifacts and publishes nothing
 │     the tag must name the version the repo, @treefy/cli and the plugin hold, or the CLI job stops (.github/workflows/release.yml, ./package.json, apps/cli/package.json, .claude-plugin/plugin.json)
-├── 2. The CLI binary → five cross-compiled on one Linux runner, after the local app is built → apps/cli/build-bin.ts#compile
+├── 2. The CLI binary → five cross-compiled on one Linux runner, after the local app is built, their code compiled ahead, so a start reads it instead of parsing it → apps/cli/build-bin.ts#compile
 │     treefy-cli-linux-x64, -linux-arm64, -macos-x64, -macos-arm64 and -windows-x64.exe, each a Bun runtime with the CLI and the built app inside
 │     it reads no .env and no bunfig.toml of the folder it's started in, so nothing of a repo under review runs in it; your own environment stays
 │     treefy.ts run by bun from a clone does read them: use that in your own repos alone

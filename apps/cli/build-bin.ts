@@ -82,6 +82,9 @@ await import(${to(join(import.meta.dirname, "treefy"))});
       [
         "build",
         "--compile",
+        // Its code compiled ahead, so a start reads it instead of parsing it all: an agent's every edit and stop starts one
+        "--bytecode",
+        "--format=esm",
         "--no-compile-autoload-dotenv",
         "--no-compile-autoload-bunfig",
         "--external",
