@@ -117,7 +117,16 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       let of = was?.get(key);
       if (!of) {
         const base = await baseOf(io, dir, head!, refs);
-        const paths = z(await run("diff", "--name-only", "-z", base, head!));
+        const paths = z(
+          await run(
+            "diff",
+            "--name-only",
+            "--ignore-submodules=none",
+            "-z",
+            base,
+            head!
+          )
+        );
         of = { paths, docs: await titles(io, dir, head!, base, paths) };
       }
       now.set(key, of);

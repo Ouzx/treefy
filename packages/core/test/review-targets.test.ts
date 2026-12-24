@@ -688,6 +688,25 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a submodule moved on a branch is a change there, even one its .gitmodules sets to ignore", async () => {
+    dir = base();
+    git(dir, "submodule", "add", "-q", repo({ "lib.ts": "one\n" }), "lib");
+    git(dir, "config", "-f", ".gitmodules", "submodule.lib.ignore", "all");
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "lib");
+    git(dir, "checkout", "-qb", "wt/lib");
+    commit(`${dir}/lib`, { "lib.ts": "two\n" });
+    git(dir, "add", "-f", "lib");
+    git(dir, "commit", "-qm", "move lib");
+    const r = await wt("wt/lib");
+    expect(r.files.map((f) => [f.path, f.status])).toEqual([
+      ["lib", "modified"],
+    ]);
+    expect((await catalog(io, dir)).variants.map((v) => v.id)).toContain(
+      "branch:wt/lib"
+    );
+  });
+
   test("one submodule git can't read stops no review: a repo added with no .gitmodules, a .gitmodules in conflict, a git folder gone", async () => {
     const lib = repo({ "a.ts": "export const a = 1\n" });
     // A repo inside, added as git add -A adds one: no submodule, as nothing names it one

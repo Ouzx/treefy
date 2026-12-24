@@ -13,7 +13,14 @@ const OPTIONS = [
   "--src-prefix=a/",
   "--dst-prefix=b/",
 ];
-export const DIFF = ["-c", "core.quotePath=false", "diff", ...OPTIONS];
+/** Between two commits, where a submodule moved is a change whatever its `ignore` says, which is about what its folder holds. */
+export const DIFF = [
+  "-c",
+  "core.quotePath=false",
+  "diff",
+  "--ignore-submodules=none",
+  ...OPTIONS,
+];
 /**
  * A worktree against a commit: diff-index, as git diff would refresh the worktree's index, under its lock, while an agent may be
  * committing there. The app's server diffs one file of a worktree with it too, so its hunks are the review's.
