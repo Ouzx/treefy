@@ -110,6 +110,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each commit with what it says, who and when, and the commit before it; at most 20,000 lines
 │   │   ├── /api/history .... the commits that changed some lines, by git log -L, followed as they move; or a symbol's lines → apps/local/modules/code/code.ts#history
 │   │   │     a symbol's lines as the core finds them where the log starts: a side of a review, else HEAD; at most 50, newest first
+│   │   │     a working tree's lines found in HEAD past its uncommitted changes, a changed one as the one it took the place of; new ones have no commit yet (apps/local/modules/code/code.ts#linesBefore)
 │   │   │     each commit read as /api/log reads them (apps/local/shared/data.ts#commits, apps/local/shared/data.ts#FORMAT)
 │   │   ├── /api/commits .... history search: the commits whose added or removed lines held some words, by git log -G → apps/local/modules/code/code.ts#commitsWith
 │   │   │     or whose message did, by --grep in any case; in some paths; the words as written, newest first, at most 50

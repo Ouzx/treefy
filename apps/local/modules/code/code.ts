@@ -1,7 +1,14 @@
 import { join } from "node:path";
 
-import { escapeRegExp, submodules, symbolLines, unquote } from "@treefy/core";
-import type { Io, Review } from "@treefy/core";
+import {
+  escapeRegExp,
+  LIVE,
+  patch,
+  submodules,
+  symbolLines,
+  unquote,
+} from "@treefy/core";
+import type { Hunk, Io, Review } from "@treefy/core";
 
 import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
 import { commits, file, FORMAT } from "../../shared/data";
@@ -323,9 +330,38 @@ export async function blame(
 }
 
 /**
+ * Some lines of a file as it is now, by their numbers before a change, its hunks with no lines around them: a changed line is the ones
+ * it took the place of. Undefined when they are all new.
+ */
+function linesBefore(
+  hunks: Hunk[],
+  [first, last]: [number, number]
+): [number, number] | undefined {
+  const before = (line: number, end: boolean) => {
+    let moved = 0;
+    for (const h of hunks) {
+      // git numbers a side with no lines by the line above it
+      const to = h.new + (h.newLines ? 0 : 1);
+      if (line < to) {
+        break;
+      }
+      if (line < to + h.newLines) {
+        const from = h.old + (h.oldLines ? 0 : 1);
+        return end ? from + h.oldLines - 1 : from;
+      }
+      moved += h.oldLines - h.newLines;
+    }
+    return line + moved;
+  };
+  const lines: [number, number] = [before(first, false), before(last, true)];
+  return lines[0] <= lines[1] ? lines : undefined;
+}
+
+/**
  * The commits that changed some lines of a file, newest first, by `git log -L`, which follows the lines as they move: the lines
  * given, or a symbol's as the core finds it in the file where the log starts, a side of a review or else HEAD; undefined when the
- * file there has no such symbol. At most `cap`; `cut` when there were more.
+ * file there has no such symbol. Lines of a working tree are found in HEAD past its uncommitted changes; new ones have no commit yet.
+ * At most `cap`; `cut` when there were more.
  */
 export async function history(
   io: Io,
@@ -337,17 +373,26 @@ export async function history(
 ): Promise<
   { commits: Commit[]; lines: [number, number]; cut: boolean } | undefined
 > {
-  const { dir, prefix, rev = "HEAD" } = await repoOf(io, root, path, at);
+  const { dir, prefix, rev: side } = await repoOf(io, root, path, at);
+  const rev = side ?? "HEAD";
   const inner = path.slice(prefix.length);
-  const lines =
-    "lines" in what
-      ? what.lines
-      : symbolLines(
-          (await io
-            .git(["-C", dir, "show", `${rev}:${inner}`])
-            .catch(() => "")) ?? "",
-          what.symbol
-        );
+  let lines: [number, number] | undefined;
+  if ("symbol" in what) {
+    lines = symbolLines(
+      (await io.git(["-C", dir, "show", `${rev}:${inner}`]).catch(() => "")) ??
+        "",
+      what.symbol
+    );
+  } else if (side) {
+    lines = what.lines;
+  } else {
+    const diff = ["-C", dir, ...LIVE, "--unified=0", "--inter-hunk-context=0"];
+    const [change] = patch(await io.git([...diff, "HEAD", "--", inner]));
+    lines = linesBefore(change?.hunks ?? [], what.lines);
+    if (!lines) {
+      return { commits: [], lines: what.lines, cut: false };
+    }
+  }
   if (!lines) {
     return undefined;
   }

@@ -669,6 +669,51 @@ describe("getting around the code", () => {
     ).toMatchObject({ commits: [{ subject: "top" }], cut: true });
   });
 
+  test("/api/history: lines of a file with uncommitted changes, as the page numbers them, are the ones HEAD has; new ones have no commit yet", async () => {
+    const dir = lived();
+    // HEAD: a comment, then send on 2 to 4 and mail on 6 to 8. Here five new lines first, and mail's own line changed
+    write(dir, {
+      "src/job.ts": t(
+        "// 1",
+        "// 2",
+        "// 3",
+        "// 4",
+        "// 5",
+        "// jobs",
+        "export function send() {",
+        "  return 10",
+        "}",
+        "",
+        "export function mail() {",
+        "  return 200",
+        "}",
+        ""
+      ),
+    });
+    const { json } = await start(dir);
+    const at = `&entry=${encodeURIComponent(`worktree:${dir}`)}&side=`;
+    for (const [lines, side, commits] of [
+      // send's own line, and the lines of both as one
+      ["8,8", "", ["send changes", "base"]],
+      ["7,13", "", ["mail changes", "send changes", "base"]],
+      // A changed line is the one it took the place of
+      ["12,12", "", ["mail changes", "base"]],
+      ["12,12", `${at}head`, ["mail changes", "base"]],
+      // The new lines alone, then with the first of the old ones
+      ["2,4", "", []],
+      ["2,6", "", ["top"]],
+      // The side before the change is HEAD's own
+      ["7,7", `${at}base`, ["mail changes", "base"]],
+    ] as const) {
+      expect([
+        lines,
+        subjects(
+          await json(`/api/history?path=src/job.ts&lines=${lines}${side}`)
+        ),
+      ]).toEqual([lines, commits]);
+    }
+  });
+
   test("/api/history refuses a bad request: 400 for a path, lines or symbol amiss; 404 for a symbol not there; lines past the end read to it", async () => {
     const { get, json } = await start(lived());
     for (const bad of [
