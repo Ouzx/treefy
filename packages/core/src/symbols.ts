@@ -120,7 +120,20 @@ function find(
   );
 }
 
-/** The last line of the block a definition opens: lines indented deeper, and at its own indent closers, a type's `>` among them, or a lone `{`. */
+/** A line written at the left of the block it's in, whatever the block's indent: C's preprocessor's, or a C++ class's label. */
+const OUTDENT =
+  /^\s*(?:#\s*(?:if|ifdef|ifndef|elif|else|endif|define|undef|include|pragma|region|endregion)\b|(?:public|protected|private)(?:\s+slots)?\s*:\s*(?:\/\/.*)?$)/;
+
+/** Whether more braces open than close from one line to before another. */
+const unclosed = (lines: string[], from: number, to: number) => {
+  const text = lines.slice(from, to).join("\n");
+  return text.split("{").length > text.split("}").length;
+};
+
+/**
+ * The last line of the block a definition opens: lines indented deeper, and at its own indent closers, a type's `>` among them, or a
+ * lone `{`. A line written at the left of its block (`OUTDENT`) is passed over while the block's braces are open.
+ */
 function end(lines: string[], at: number): number {
   let last = at;
   for (let j = at + 1; j < lines.length; j++) {
@@ -133,7 +146,7 @@ function end(lines: string[], at: number): number {
       (indent(l) === indent(lines[at]!) && /^\s*([)\]}>]|\{\s*$)/.test(l))
     ) {
       last = j;
-    } else {
+    } else if (!(OUTDENT.test(l) && unclosed(lines, at, j))) {
       break;
     }
   }
@@ -241,6 +254,9 @@ export function symbols(text: string): Definition[] {
   const walk = (from: number, to: number, up: string[]) => {
     for (let i = from; i < to; i++) {
       const l = lines[i]!;
+      if (OUTDENT.test(l)) {
+        continue;
+      }
       const k = ANY.keyword.exec(l);
       const t = k ? undefined : ANY.typed.exec(l);
       const m =

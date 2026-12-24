@@ -197,6 +197,49 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     expect(symbolLines(ts, "TONE")).toEqual([9, 14]);
   });
 
+  test("C and C++: a class's labels and the preprocessor's lines, written at the left of a block, don't end it", () => {
+    const cpp = t(
+      "class Job : public Base",
+      "{",
+      "public:",
+      "  void run() {",
+      "    go();",
+      "#ifdef SLOW",
+      "    wait();",
+      "#endif",
+      "  }",
+      "private:",
+      "  int left(int n) {",
+      "    return n;",
+      "  }",
+      "};"
+    );
+    expect(symbolLines(cpp, "Job")).toEqual([1, 14]);
+    expect(symbolLines(cpp, "Job.run")).toEqual([4, 9]);
+    expect(symbolLines(cpp, "Job.left")).toEqual([11, 13]);
+    expect(symbols(cpp).map((d) => d.path)).toEqual([
+      "Job",
+      "Job.run",
+      "Job.left",
+    ]);
+    // Past the block's own }, they are the next lines' business
+    const c = t(
+      "int run(void)",
+      "{",
+      "#if FAST",
+      "  a();",
+      "#endif",
+      "  b();",
+      "}",
+      "",
+      "#define TWICE(x) \\",
+      "  ((x) + (x))",
+      "int next(void) { return 1; }"
+    );
+    expect(symbolLines(c, "run")).toEqual([1, 7]);
+    expect(symbolLines(c, "next")).toEqual([11, 11]);
+  });
+
   test("a definition after its type beats a call that starts a line; generics, pointers and references before the name", () => {
     const java = t(
       "class Mailer {",
