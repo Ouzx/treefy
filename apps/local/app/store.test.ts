@@ -640,6 +640,28 @@ test("the review open whose read failed is asked for again as the server tells a
   expect(asked).toContain("branch:ill");
 });
 
+test("a review that failed, then reads as the one shown before it, shows again: its branch gone and back at the same commit", async () => {
+  const { review } = store.src.value;
+  const same = await review("shop", "back");
+  let gone = false;
+  const answer = (e: string) =>
+    gone ? Promise.reject(new Error("gone")) : review("shop", e);
+  store.src.value = {
+    ...store.src.value,
+    // The page holds it already, so nothing newer than it is told
+    review: async (_: string, e: string) => (await answer(e), same),
+  };
+  store.go({ view: "review", entry: "back" });
+  gone = true;
+  await store.loadReview("back").catch(() => {});
+  expect(store.errors.value.has("back")).toBe(true);
+  gone = false;
+  told(store.name.value);
+  await sleep(20);
+  expect(store.reviews.value.get("back")).toBe(same);
+  store.src.value = { ...store.src.value, review };
+});
+
 test("a mark made again with what it remembered, as undoing an unmark does, is as it was: when, at what revision, its lines", () => {
   store.route.value = { view: "review", entry: "branch:open" };
   store.revNow.value = "r1";

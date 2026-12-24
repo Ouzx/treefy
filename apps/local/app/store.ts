@@ -588,16 +588,7 @@ export function changed(p: string) {
     e &&
     [reviews.value, errors.value, loading.value].some((of) => of.has(e))
   ) {
-    void src.value
-      .review(
-        p,
-        e,
-        (r) =>
-          name.value === p &&
-          (reviews.value = new Map(reviews.value).set(e, r)),
-        true
-      )
-      .catch(() => {});
+    reread(e);
   }
   void loadNotes(true);
   // And each tour and pre-review read here, and the doubts: one the agent wrote since, as asked, shows
