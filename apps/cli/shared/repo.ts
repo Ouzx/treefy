@@ -4,14 +4,17 @@ import { dirname, join, resolve, sep } from "node:path";
 
 import { CONTINUED, targetOf } from "@treefy/core";
 import type { Target } from "@treefy/core";
-import { io } from "@treefy/local/shared/io";
+import { CONFIG, io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { home, named } from "@treefy/local/shared/notes";
 
 // What the verbs share: the repo around a folder, and the change a word names in it
 
 export const git = (...args: string[]) =>
-  execFileSync("git", args, { encoding: "utf-8", maxBuffer: Infinity });
+  execFileSync("git", [...CONFIG, ...args], {
+    encoding: "utf-8",
+    maxBuffer: Infinity,
+  });
 
 /** The repo's top folder around a folder. */
 export const topOf = (dir: string) =>

@@ -5,6 +5,18 @@ import { join, sep } from "node:path";
 import type { Io } from "@treefy/core";
 
 /**
+ * What git is told over your config and the repo's own. core.fsmonitor off: a repo's own config can name a program for it, which git
+ * status would run (your hooks stay yours). log.showSignature off: git log and git reflog would say who signed each commit in lines
+ * of their own, among the ones read.
+ */
+export const CONFIG = [
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "log.showSignature=false",
+];
+
+/**
  * Runs git, handing each line of its output to `line` as it comes, until `line` has enough (false), `signal` aborts or git ends;
  * git is ended then, its output never read whole. Its exit 1 is its "no"; a failure rejects with its words, an abort with the abort.
  */
@@ -14,7 +26,7 @@ export const gitLines = (
   signal?: AbortSignal
 ) =>
   new Promise<void>((done, failed) => {
-    const git = spawn("git", ["-c", "core.fsmonitor=false", ...args], {
+    const git = spawn("git", [...CONFIG, ...args], {
       signal,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -44,16 +56,13 @@ export const gitLines = (
     });
   });
 
-/**
- * Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure.
- * Git runs with core.fsmonitor off: a repo's own config can name a program for it, which git status would run (your hooks stay yours).
- */
+/** Git and the files on disk, as the review reaches them from a shell. Git's exit 1 is its "no" (no match, no merge base), not a failure. */
 export const io: Io = {
   git: (args) =>
     new Promise((done, failed) =>
       execFile(
         "git",
-        ["-c", "core.fsmonitor=false", ...args],
+        [...CONFIG, ...args],
         { encoding: "utf-8", maxBuffer: Infinity },
         (err, out, text) =>
           err && err.code !== 1
@@ -112,7 +121,7 @@ export const gitDo = (args: string[]) =>
   new Promise<void>((done, failed) =>
     execFile(
       "git",
-      ["-c", "core.fsmonitor=false", ...args],
+      [...CONFIG, ...args],
       { encoding: "utf-8", maxBuffer: Infinity },
       (err, out, text) =>
         err
@@ -137,7 +146,7 @@ export const gitBytes = (args: string[], input = "") =>
   new Promise<Buffer>((done, failed) => {
     const git = execFile(
       "git",
-      ["-c", "core.fsmonitor=false", ...args],
+      [...CONFIG, ...args],
       { encoding: "buffer", maxBuffer: Infinity },
       (err, out, text) =>
         err

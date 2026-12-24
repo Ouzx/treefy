@@ -1,4 +1,11 @@
-import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
+import {
+  branch,
+  commit,
+  git,
+  repo,
+  scratch,
+  signed,
+} from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { isoDate } from "../../shared/data";
@@ -9,6 +16,17 @@ import { basesOf, prGraph } from "./prs";
 import type { Gh } from "./prs";
 
 describe("prGraph: the PRs and the branches with none, as the PR atlas draws them", () => {
+  test("a branch of signed commits is drawn as any other, whether or not your git config has git log say who signed each", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    git(dir, "checkout", "-qb", "retry");
+    commit(dir, { "src/job.ts": "again\n" }, "Try again");
+    signed(dir);
+    const g = await prGraph(io, dir, gh([]));
+    expect(g.prs.map((p) => [p.id, p.title, p.author])).toEqual([
+      ["branch:retry", "Try again", "t"],
+    ]);
+  });
+
   test("GitHub's PRs: their states, drafts, a stack where one's base is another's head, and the PRs each names", async () => {
     const dir = repo({ "src/job.ts": "job\n" });
     const g = await prGraph(

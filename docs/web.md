@@ -23,7 +23,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── No build made from the code as it is → the UI's packages installed by pnpm, then built by Vite into apps/local/dist → apps/local/server.ts#ensureBuild, apps/local/build.ts#build
 │   │     none yet, or one from before a pull changed the app: each build stamped with a hash of what it's made from (apps/local/build.ts#source, apps/local/build.ts#fresh)
 │   ├── ① The server → the build, and an API over git through the core; each repo its own store, reviews and PRs → apps/local/server.ts#serve
-│   │     git run with core.fsmonitor off, so a repo's own config runs no program on git status (apps/local/shared/io.ts#io)
+│   │     git run with core.fsmonitor off, so a repo's own config runs no program on git status, and log.showSignature off, so a signed commit reads as any other (apps/local/shared/io.ts#CONFIG)
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     every POST and PUT JSON only, one check, else 415: another site's page can't send that without asking first (apps/local/server.ts#serve)
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same; again=1 a build that starts then, as after a change; have=<tag> a copy the page holds, not sent again (apps/local/modules/repos/keep.ts#keep)

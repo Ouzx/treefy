@@ -89,6 +89,22 @@ export const branch = (dir: string, name: string, files: Files) => {
   git(dir, "checkout", "-q", "main");
 };
 
+/** Signs HEAD, over again with a signature nobody can check, in a repo whose config has git log say what each signature is. */
+export const signed = (dir: string) => {
+  const text = git(dir, "cat-file", "commit", "HEAD").replace(
+    "\n\n",
+    "\ngpgsig -----BEGIN SSH SIGNATURE-----\n -----END SSH SIGNATURE-----\n\n"
+  );
+  const rev = execFileSync(
+    "git",
+    ["-C", dir, "hash-object", "-t", "commit", "-w", "--stdin"],
+    { encoding: "utf-8", input: text }
+  ).trim();
+  git(dir, "reset", "-q", "--hard", rev);
+  git(dir, "config", "log.showSignature", "true");
+  return rev;
+};
+
 /** Joins lines, so a file reads top to bottom in a test. */
 export const t = (...lines: string[]) => lines.join("\n");
 

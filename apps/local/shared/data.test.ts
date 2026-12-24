@@ -17,6 +17,7 @@ import {
   git,
   repo,
   scratch,
+  signed,
   t,
   write,
 } from "@treefy/core/test/fixture";
@@ -223,6 +224,19 @@ describe("project", () => {
     await project(io, dir);
     await review(io, dir, await targetOf(io, dir, `worktree:${dir}`));
     expect(existsSync(ran)).toBe(false);
+  });
+
+  test("signed commits read as any other, whether or not your git config has git log say who signed each", async () => {
+    const dir = repo({ "a.ts": "a\n" });
+    commit(dir, { "a.ts": "b\n" }, "two");
+    const at = signed(dir);
+    const { entries } = await project(io, dir);
+    expect(entries.map((e) => e.subject)).toEqual(["two", "base"]);
+    expect(entries[0]!.id).toBe(`commit:${at}`);
+    expect((await log(io, dir, "a.ts")).map((c) => c.subject)).toEqual([
+      "two",
+      "base",
+    ]);
   });
 
   test("a branch no longer anyone's turn says why: all of it in main already, gone on origin, or no commit in the two weeks before the repo's newest", async () => {

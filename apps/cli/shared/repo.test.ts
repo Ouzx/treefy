@@ -9,6 +9,7 @@ import {
   changeAt,
   entryWord,
   folder,
+  git,
   inRepo,
   linkedAt,
   targetIn,
@@ -61,4 +62,10 @@ test("a path to write is in the repo by where it lands: a new file in a new fold
 
 test("a project with no repo linked has none", async () => {
   expect(await linkedAt(fx.repo({ "a.ts": "a\n" }))).toEqual({});
+});
+
+test("git answers with a signed commit's date alone, whether or not your git config has git log say who signed each", () => {
+  const dir = fx.repo({ "a.ts": "a\n" });
+  const at = fx.signed(dir);
+  expect(git("-C", dir, "log", "-1", "--format=%ct", at)).toMatch(/^\d+\n$/);
 });
