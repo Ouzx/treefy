@@ -21,7 +21,7 @@ const watched = (dir: string, through: Io = io) => {
     }
     return count >= n;
   };
-  return { ready: w.ready, told };
+  return { ready: w.ready, told, count: () => count };
 };
 
 describe("watchRepo", () => {
@@ -43,7 +43,7 @@ describe("watchRepo", () => {
       ...io,
       git: async (args) => {
         const out = await io.git(args);
-        // The second time it lists the files, for the first change: another, the moment before it sets its watches again
+        // The second time it lists the files, for a new folder: another change, the moment before it sets its watches again
         if (args.includes("-co") && ++lists === 2) {
           write(dir, { "src/job.ts": "c\n" });
         }
@@ -51,7 +51,7 @@ describe("watchRepo", () => {
       },
     });
     await w.ready;
-    write(dir, { "src/job.ts": "b\n" });
+    write(dir, { "lib/new.ts": "b\n" });
     expect(await w.told(2)).toBe(true);
   });
 
@@ -162,6 +162,96 @@ describe("watchRepo", () => {
     write(dir, { ".git/FETCH_HEAD": "x\n" });
     expect(await w.told(1, 400 * slow)).toBe(false);
     git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    expect(await w.told(1)).toBe(true);
+  });
+
+  test("a file saved, a commit or a note asks git for no folder again; a new folder, a worktree or a changed .gitignore does", async () => {
+    const dir = repo({ ".gitignore": "*.js\n", "src/job.ts": "a\n" });
+    let lists = 0;
+    const w = watched(dir, {
+      ...io,
+      git: (args) => (args.includes("-co") && lists++, io.git(args)),
+    });
+    await w.ready;
+    let told = 0;
+    const after = async (change: () => unknown) => {
+      lists = 0;
+      change();
+      expect(await w.told(++told)).toBe(true);
+      // What came while it was told is told too, before the next one
+      await sleep(200);
+      told = w.count();
+      return lists > 0;
+    };
+    expect(await after(() => write(dir, { "src/job.ts": "b\n" }))).toBe(false);
+    expect(await after(() => write(dir, { "src/new.ts": "n\n" }))).toBe(false);
+    expect(await after(() => rmSync(join(dir, "src/new.ts")))).toBe(false);
+    expect(
+      await after(() => git(dir, "update-ref", "refs/heads/x", "HEAD"))
+    ).toBe(false);
+    expect(await after(() => write(dir, { "lib/a.ts": "a\n" }))).toBe(true);
+    expect(await after(() => write(dir, { ".gitignore": "\n" }))).toBe(true);
+    const wt = `${dir}-wt`;
+    onTestFinished(() => rmSync(wt, { recursive: true, force: true }));
+    expect(await after(() => git(dir, "worktree", "add", "-q", wt, "x"))).toBe(
+      true
+    );
+    expect(await after(() => write(wt, { "src/job.ts": "w\n" }))).toBe(false);
+  });
+
+  test("a folder that gets a file of its own name, ignored, is still watched: go build's cmd/server/server", async () => {
+    const dir = repo({
+      ".gitignore": "cmd/server/server\n",
+      "cmd/server/main.go": "a\n",
+    });
+    const w = watched(dir);
+    await w.ready;
+    write(dir, { "cmd/server/server": "binary" });
+    await sleep(400);
+    const before = w.count();
+    write(dir, { "cmd/server/main.go": "b\n" });
+    expect(await w.told(before + 1)).toBe(true);
+  });
+
+  test("a file written all the time, as a log git ignores is, holds no other change back", async () => {
+    const dir = repo({ ".gitignore": "*.log\n", "src/job.ts": "a\n" });
+    const w = watched(dir);
+    await w.ready;
+    let n = 0;
+    const log = setInterval(() => write(dir, { "dev.log": `${n++}` }), 20);
+    onTestFinished(() => clearInterval(log));
+    await sleep(100);
+    write(dir, { "src/job.ts": "b\n" });
+    expect(await w.told(1)).toBe(true);
+  });
+
+  test("while a slow pass runs, all that changes waits for one more, not one each", async () => {
+    const dir = repo({ "src/job.ts": "a\n" });
+    const w = watched(dir, {
+      ...io,
+      git: async (args) => (
+        args.includes("check-ignore") && (await sleep(500)),
+        io.git(args)
+      ),
+    });
+    await w.ready;
+    for (let i = 0; i < 6; i++) {
+      write(dir, { "src/job.ts": `${i}\n` });
+      await sleep(100);
+    }
+    const during = w.count();
+    await sleep(1800);
+    expect(w.count() - during).toBeLessThanOrEqual(2);
+    expect(w.count()).toBeGreaterThan(0);
+  });
+
+  test("a submodule whose folder has a space in its name is watched too", async () => {
+    const ws = repo({ "README.md": "ws\n" });
+    git(ws, "submodule", "add", "-q", repo({ "l.ts": "l\n" }), "my lib");
+    commit(ws, {}, "add my lib");
+    const w = watched(ws);
+    await w.ready;
+    write(join(ws, "my lib"), { "l.ts": "b\n" });
     expect(await w.told(1)).toBe(true);
   });
 });

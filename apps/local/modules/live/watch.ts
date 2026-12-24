@@ -1,7 +1,8 @@
-import { mkdirSync, readdirSync, watch } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
+import { submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 // In the git folder: what changes as git reads, as objects pile up, as a fetch writes what it brought (FETCH_HEAD, each time, if
@@ -14,25 +15,34 @@ const QUIET =
  * review sessions in .git/treefy), and of a submodule's that keeps its own in its checkout, but for their objects, logs, index and
  * locks; and each folder its files sit in, tracked or new and not ignored, the folders above them and a new one still empty, in it,
  * its submodules and the worktrees of each. Folders, not files: git replaces a ref's file
- * each time it moves it, and a file's watch would stay on the one replaced. Once things settle, `wait` ms after the last change, it finds the folders again, as worktrees, submodules and
- * folders come and go, watches the new ones and drops the gone, keeping the rest, so no change is lost while it does; then calls
- * `changed`. `ready` is kept once the first folders are watched; `stop` stops it.
+ * each time it moves it, and a file's watch would stay on the one replaced. Once things settle, `wait` ms after the last change and
+ * `most` ms after the first at the latest, it calls `changed`, once for all that changed while the time before was told. Only when a
+ * folder, a worktree or a submodule came or went, or what git ignores changed, does it find the folders again first, watch the new
+ * ones and drop the gone, keeping the rest, so no change is lost while it does. `ready` is kept once the first folders are watched;
+ * `stop` stops it.
  */
 export function watchRepo(
   io: Io,
   top: string,
   changed: () => void,
-  wait = 300
+  wait = 300,
+  most = 1000
 ): { ready: Promise<void>; stop: () => void } {
   const watchers = new Map<string, FSWatcher>();
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let first = 0;
+  let queued = false;
   let stopped = false;
   // What changed since things last settled: a name in a git folder, or none, is a change; a worktree's files, by worktree, are
   // one unless git ignores each (an editor's swap file, a build's output), which asks git nothing more
   let sure = false;
   let written = new Map<string, Set<string>>();
-  const lines = (out: string) => out.split("\n").filter(Boolean);
+  // Whether the folders to watch may be others than the ones watched
+  let moved = false;
   const arm = async () => {
+    moved = false;
+    // What git couldn't say, or a folder that couldn't be watched (the system's limit), is asked again the next time
+    const missed = () => ((moved = true), "");
     try {
       const git = (
         await io.git([
@@ -43,26 +53,15 @@ export function watchRepo(
           "--git-common-dir",
         ])
       ).trim();
-      const subs = lines(
-        await io
-          .git(["-C", top, "submodule", "status", "--recursive"])
-          .catch(() => "")
-      ).map((l) => join(top, l.trim().split(/\s+/)[1]!));
-      // The top's worktrees and each submodule's, an agent's among them, but a git folder git lists for an absorbed submodule's
-      // own checkout; and each submodule's git folder outside the top's, as one that keeps it in its checkout does
+      const subs = (await submodules(io, top)).map(([dir]) => dir);
+      // The top's worktrees and each submodule's, an agent's among them; and each submodule's git folder outside the top's, as one
+      // that keeps it in its checkout does
       const trees = new Set([top, ...subs]);
       const gits = [git];
       for (const r of [top, ...subs]) {
-        for (const l of lines(
-          await io
-            .git(["-C", r, "worktree", "list", "--porcelain"])
-            .catch(() => "")
-        )) {
-          if (
-            l.startsWith("worktree ") &&
-            !`${l.slice(9)}/`.startsWith(`${git}/`)
-          ) {
-            trees.add(l.slice(9));
+        for (const w of await worktrees(io, r).catch(() => (missed(), []))) {
+          if (existsSync(w.path)) {
+            trees.add(w.path);
           }
         }
       }
@@ -76,7 +75,7 @@ export function watchRepo(
               "--path-format=absolute",
               "--git-common-dir",
             ])
-            .catch(() => "")
+            .catch(missed)
         ).trim();
         if (g && !`${g}/`.startsWith(`${git}/`)) {
           gits.push(g);
@@ -91,7 +90,7 @@ export function watchRepo(
         const ls = (...args: string[]) =>
           io
             .git(["-C", t, "ls-files", "-z", ...args, "--exclude-standard"])
-            .catch(() => "");
+            .catch(missed);
         for (const f of (await ls("-co")).split("\0")) {
           // Its folder and those above it, where a new folder shows up
           for (let d = f && dirname(f); d && !want.has(join(t, d));) {
@@ -126,17 +125,21 @@ export function watchRepo(
         if (!watchers.has(dir)) {
           try {
             const w = watch(dir, (kind, file) => {
-              // Its folder removed or moved: the watch dropped, to be set again if it comes back
-              if (kind === "rename" && file === basename(dir)) {
+              const name = file ? String(file) : undefined;
+              // Its folder removed or moved, or a file of its name in it: the watch dropped, to be set again
+              if (kind === "rename" && name === basename(dir)) {
                 (w.close(), watchers.delete(dir));
+                return settle(true, true);
               }
-              const what = file ? keep(String(file)) : true;
+              const what = name ? keep(name) : true;
               if (what) {
-                settle(what);
+                settle(what, !name || folders(kind, dir, name));
               }
             });
             watchers.set(dir, w);
-          } catch {}
+          } catch {
+            missed();
+          }
         }
       }
       for (const [dir, w] of watchers) {
@@ -144,8 +147,17 @@ export function watchRepo(
           (w.close(), watchers.delete(dir));
         }
       }
-    } catch {}
+    } catch {
+      missed();
+    }
   };
+  /** Whether what was written in a folder may change the folders to watch: a folder made, what git ignores, a submodule, a worktree moved. */
+  const folders = (kind: string, dir: string, name: string) =>
+    /^(\.gitignore|\.gitmodules|exclude|gitdir)$/.test(name) ||
+    (kind === "rename" &&
+      !!statSync(join(dir, name), {
+        throwIfNoEntry: false,
+      })?.isDirectory());
   const inTree = (t: string, d: string) => (f: string) =>
     [t, join(d, f)] as [string, string];
   /** Whether git ignores every file written, each in its worktree; when git can't say, they are a change. */
@@ -161,28 +173,44 @@ export function watchRepo(
     }
     return true;
   };
-  // One at a time, in order, so the last to finish read git last
+  // One at a time, in order, and one waiting at most, which takes all that changed until it starts
   let arming = arm();
-  const settle = (what: true | [string, string]) => {
+  const pass = async () => {
+    queued = false;
+    const [all, files] = [sure, written];
+    [sure, written] = [false, new Map()];
+    if (!all && (await ignored(files))) {
+      return;
+    }
+    if (moved) {
+      await arm();
+    }
+    if (!stopped) {
+      changed();
+    }
+  };
+  const settle = (what: true | [string, string], anew: boolean) => {
+    moved ||= anew;
     if (what === true) {
       sure = true;
     } else {
       written.set(what[0], (written.get(what[0]) ?? new Set()).add(what[1]));
     }
+    if (timer === undefined) {
+      first = Date.now();
+    }
     clearTimeout(timer);
-    timer = setTimeout(() => {
-      const [all, files] = [sure, written];
-      [sure, written] = [false, new Map()];
-      arming = arming.then(async () => {
-        if (!all && (await ignored(files))) {
-          return;
+    // A file written all the time, as a log is, holds no other change back
+    timer = setTimeout(
+      () => {
+        timer = undefined;
+        if (!queued) {
+          queued = true;
+          arming = arming.then(pass);
         }
-        await arm();
-        if (!stopped) {
-          changed();
-        }
-      });
-    }, wait);
+      },
+      Math.max(0, Math.min(wait, first + most - Date.now()))
+    );
   };
   return {
     ready: arming,

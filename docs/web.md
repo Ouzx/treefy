@@ -74,7 +74,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one here in one repo, its open PR in another from origin's copy alone: that copy reviewed beside it (ADR-142)
 │   │   ├── /api/events ..... a stream naming each repo as git or a tracked file changes in it, watched while a page listens → apps/local/modules/live/watch.ts
 │   │   │     opened once its repos are watched, so a change from then on is told (apps/local/modules/live/live.routes.ts#liveRoutes)
-│   │   │     each folder of git's, each holding tracked or new unignored files and the folders above them watched, not each file, as git replaces a ref's; found again once changes settle, the ones that stay kept, then the change told (apps/local/modules/live/watch.ts#watchRepo)
+│   │   │     each folder of git's, each holding tracked or new unignored files and the folders above them watched, not each file, as git replaces a ref's; a change told once things settle, a second after the first at the latest, so a log written all the time holds nothing back, and once for all that came while the one before was told; its folders found again only when one, a worktree or a submodule came or went, or what git ignores changed (apps/local/modules/live/watch.ts#watchRepo)
 │   │   │     in the repo, its submodules and the worktrees of each, an agent's among them; a submodule's git folder kept in its checkout too; a new folder still empty
 │   │   │     a file git ignores, written in a folder it tracks, is no change: an editor's swap file, a build's output, as git check-ignore says; nothing read again for it
 │   │   │     a fetch that brings nothing is no change: FETCH_HEAD, which every fetch writes (apps/local/modules/live/watch.ts)
