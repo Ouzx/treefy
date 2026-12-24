@@ -608,12 +608,30 @@ export function changed(p: string) {
   pass();
 }
 
+/** Where the next note of each project not open points, what it asks and the sent note it replaces: there again as it opens again. */
+const unsent = new Map<
+  string,
+  { refs: Anchor[]; kind?: NoteKind; edits?: Note }
+>();
 /**
- * Opens a project: forgets the last one's reviews, tours and steps (an undo writes to the project open), reads the new one, and keeps
- * its name for the next load.
+ * Opens a project: forgets the last one's reviews, tours, notes and steps (an undo writes to the project open), reads the new one, and
+ * keeps its name for the next load.
  */
 export async function open(projectName: string) {
   batch(() => {
+    unsent.set(name.value, {
+      refs: noteRefs.value,
+      kind: nextKind.value,
+      edits: editing.value,
+    });
+    const next = unsent.get(projectName);
+    noteRefs.value = next?.refs ?? [];
+    nextKind.value = next?.kind;
+    editing.value = next?.edits;
+    notesOf = "";
+    notes.value = [];
+    sessionId.value = undefined;
+    sessionList.value = [];
     name.value = projectName;
     steps.value = [];
     undone.value = [];
@@ -626,6 +644,8 @@ export async function open(projectName: string) {
     doubts.value = [];
     failure.value = undefined;
   });
+  // Read by the name's change already, unless it's the same as before
+  void loadNotes();
   // A snapshot's (the tour's sample) isn't kept: a reload opens your repo again
   if (!src.value.snapshot) {
     kept.set("treefy:project", projectName);
@@ -903,6 +923,10 @@ export const sessionOpen = signal(kept.get("treefy:session-open", false));
 effect(() => kept.set("treefy:session-open", sessionOpen.value));
 /** The places the next note points at, as chips in its composer: what c, a note button, a menu or a selection added. */
 export const noteRefs = signal<Anchor[]>([]);
+/** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, a BTW, or nothing said. */
+export const nextKind = signal<NoteKind | undefined>(undefined);
+/** The sent note the composer edits back as a draft, its words and places as they were; sent again, it keeps its id. */
+export const editing = signal<Note | undefined>(undefined);
 const placeKey = (a: Anchor) =>
   JSON.stringify([
     a.doc,
@@ -1019,14 +1043,18 @@ export const initTreefy = () =>
 
 /** Saves a note in the session shown, which becomes the agent's too if it wasn't yet. */
 export async function putNote(note: Note) {
+  // In the project it's written in, another opened meanwhile
+  const at = name.value;
   if (!sessionList.value.some((x) => x.id === note.session)) {
-    await src.value.activate(name.value, note.session);
+    await src.value.activate(at, note.session);
   }
-  const saved = await src.value.saveNote(name.value, note);
-  notes.value = [...notes.value.filter((n) => n.id !== saved.id), saved].sort(
-    (a, b) => a.created.localeCompare(b.created)
-  );
-  void loadNotes(true);
+  const saved = await src.value.saveNote(at, note);
+  if (name.value === at) {
+    notes.value = [...notes.value.filter((n) => n.id !== saved.id), saved].sort(
+      (a, b) => a.created.localeCompare(b.created)
+    );
+    void loadNotes(true);
+  }
   return saved;
 }
 /** Deletes a note: what it was as the store held it then, a reply your agent wrote since the page read it in it, for undo to bring back. */
@@ -1048,15 +1076,15 @@ export async function renameSession(id: string, to: string) {
   await loadNotes(true);
 }
 
-/** The sent note the composer edits back as a draft, its words and places as they were; sent again, it keeps its id. */
-export const editing = signal<Note | undefined>(undefined);
-
 /** Shows another session, or a new one: the app and `treefy notes` both point at it. */
 export async function openSession(id = newSessionId()) {
-  await src.value.activate(name.value, id);
-  sessionId.value = id;
-  notes.value = [];
-  await loadNotes(true);
+  const at = name.value;
+  await src.value.activate(at, id);
+  if (name.value === at) {
+    sessionId.value = id;
+    notes.value = [];
+    await loadNotes(true);
+  }
 }
 
 /** The open notes that point at a node, or at lines of a file that overlap these. */

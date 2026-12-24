@@ -25,6 +25,7 @@ import {
   go,
   loadReview,
   name,
+  nextKind,
   notes,
   project,
   reviewed,
@@ -38,7 +39,6 @@ import {
 import { MAYBE } from "../../types";
 import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
-import { nextKind } from "../session/Session";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));

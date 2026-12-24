@@ -534,6 +534,75 @@ test("a note deleted is given back as the store held it, so its undo brings back
   store.src.value = was;
 });
 
+test("the session's notes and what's unsent are each project's own: none of them in another opened, and there again as the first opens again", async () => {
+  const was = store.src.value;
+  const mine = { id: "n1", session: "s1", at: {}, text: "Why?" } as Note;
+  store.src.value = {
+    ...was,
+    project: async () => ({ entries: [] }) as unknown as Project,
+    // The second's sessions can't be read
+    sessions: async (at: string) => {
+      if (at === "second") {
+        throw new Error("no sessions");
+      }
+      return { active: "s1", sessions: [{ id: "s1" }] };
+    },
+    notes: async () => [mine],
+  } as unknown as Source;
+  const { editing, nextKind, noteRefs, notes, open, sessionId, sessionList } =
+    store;
+  await open("first");
+  await sleep(0);
+  expect(notes.value).toEqual([mine]);
+  noteRefs.value = [{ file: "src/a.ts", lines: [3, 3] }];
+  nextKind.value = "question";
+  editing.value = mine;
+  await open("second");
+  await sleep(0);
+  expect([
+    notes.value,
+    noteRefs.value,
+    nextKind.value,
+    editing.value,
+    sessionId.value,
+    sessionList.value,
+  ]).toEqual([[], [], undefined, undefined, undefined, []]);
+  await open("first");
+  await sleep(0);
+  expect([notes.value, noteRefs.value, nextKind.value, editing.value]).toEqual([
+    [mine],
+    [{ file: "src/a.ts", lines: [3, 3] }],
+    "question",
+    mine,
+  ]);
+  Object.assign(editing, { value: undefined });
+  store.src.value = was;
+});
+
+test("a note still being saved, or a session still being opened, as you open another project stays in its own", async () => {
+  const was = store.src.value;
+  const saves: string[] = [];
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  store.src.value = {
+    ...was,
+    project: async () => ({ entries: [] }) as unknown as Project,
+    sessions: async () => ({ active: null, sessions: [] }),
+    activate: () => held,
+    saveNote: async (at: string, n: Note) => (saves.push(at), n),
+  } as unknown as Source;
+  await store.open("first");
+  const note = { id: "n2", session: "s2", at: {}, created: "" } as Note;
+  const sent = [store.putNote(note), store.openSession("s3")];
+  await store.open("second");
+  go();
+  await Promise.all(sent);
+  expect(saves).toEqual(["first"]);
+  expect(store.notes.value).toEqual([]);
+  expect(store.sessionId.value).not.toBe("s3");
+  store.src.value = was;
+});
+
 test("the review open whose read failed is asked for again as the server tells a change, at once", async () => {
   store.name.value = "repo";
   store.route.value = { view: "review", entry: "branch:ill" };

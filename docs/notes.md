@@ -38,18 +38,19 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 ├── 2. Review sessions: the person to their agent
 │   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/modules/notes/notes.routes.ts#notesRoutes, apps/local/app/modules/session/Session.tsx#SessionDock
 │   │     on one place or several (a node, a change, lines of a file, a doc, a PR, what a PR says, the words picked there), or on nothing: a question written straight in
-│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/modules/session/Session.tsx#nextKind, apps/local/app/types.ts#NoteKind)
+│   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/store.ts#nextKind, apps/local/app/types.ts#NoteKind)
 │   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/modules/session/Session.tsx#Dock)
 │   │   ├── Its images → pasted, or dropped anywhere on the window, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Session.tsx#Images
 │   │   │     several, or one alone with no words; PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, anything else refused in words; a spreadsheet's cells paste as words
 │   │   │     large in a dialog at a press, Esc back; edited with its note, and there again when its delete is undone
 │   │   │     what's unsent, its words and images, is there after a fold or a reload, apart for each project (apps/local/app/modules/session/Session.tsx#unsent)
+│   │   │     where it points, what it asks and the sent note it edits too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
 │   │   ├── On what a PR says → its description, in Diff and in Review's PR view, or the change's review message: words picked there, a node of a tree in it, or by F with none picked the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrView.tsx#textInView
 │   │   │     which text, the PR and its repo in a workspace; a review message by its branch, as one covers its PRs in every repo
 │   │   │     in the note's words "Diff › #7 description" (apps/local/app/shared/from.ts#placeWords)
 │   │   │     the way back opens the card or the view and lights the words; a description a review message took the place of, in Diff (apps/local/app/modules/find/FindBar.tsx#showText)
-│   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/modules/session/Session.tsx#nextKind
+│   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/store.ts#nextKind
 │   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/shared/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
 │   │   │     the view each of the app's tabs, Diff's too, or a tour (apps/local/app/shared/from.ts#VIEWS)

@@ -31,6 +31,7 @@ import {
   loadNotes,
   name,
   newSessionId,
+  nextKind,
   noteId,
   noteRefs,
   notes,
@@ -140,8 +141,6 @@ function goPlace(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   }
 }
 
-/** What the next note asks of the agent, picked in the composer, or by asking for changes: a must-fix, a question, an FYI, a BTW, or nothing said. */
-export const nextKind = signal<NoteKind | undefined>(undefined);
 const KIND_WORDS: Record<NoteKind, string> = {
   "must-fix": "Must-fix",
   question: "Question",
