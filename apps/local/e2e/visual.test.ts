@@ -3706,6 +3706,55 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
+  test("a sentence too long for two lines goes on over the free ones of a row made taller by another, and makes no row taller itself", async ({
+    page,
+  }) => {
+    const says = page.locator(".mo-says").first();
+    const rows = page.locator(".mo-row");
+    let words = "";
+    // The first row's agent says these words, as the page reads them
+    await page.route(/\/api\/tasks\?/, async (route) => {
+      const line = {
+        after: [],
+        entry: "branch:wt/empty-berth",
+        repos: [],
+        says: words,
+        written: "2026-11-30T10:00:00Z",
+      };
+      await route.fulfill({ json: { lines: [line], links: [] } });
+    });
+    await quayPrs(page, {});
+    const said = async (now: string) => {
+      words = now;
+      await openQuay(page, "#overview");
+      await expect(says).toHaveText(now);
+      return says.evaluate((x) => ({
+        cut: x.scrollHeight > x.clientHeight,
+        row: Math.round(x.closest(".mo-row")!.getBoundingClientRect().height),
+        shown: Math.round(
+          x.clientHeight /
+            Number(getComputedStyle(x).lineHeight.replace("px", ""))
+        ),
+      }));
+    };
+    const long =
+      "A berth with no ship says so in place of nothing, so whoever stands on the quay at night knows it's free and no ship is due before morning.";
+    const two = await said(long.slice(0, 70));
+    expect(two).toMatchObject({ cut: false, shown: 2 });
+    expect(await said(long)).toEqual({ ...two, cut: true });
+    // Whole in its tooltip while it's cut
+    await rows.first().hover();
+    await expect(page.locator(".mo-main").first()).toHaveAttribute(
+      "title",
+      long
+    );
+    await rows.nth(1).evaluate((x) => (x.style.minHeight = "170px"));
+    await expect
+      .poll(() => says.evaluate((x) => x.scrollHeight > x.clientHeight))
+      .toBe(false);
+    expect(Math.round((await rows.first().boundingBox())!.height)).toBe(170);
+  });
+
   test("an agent's new line moves its row while you look, sliding there, and says why in its tooltip; one that merged leaves", async ({
     page,
   }) => {
@@ -3842,6 +3891,40 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(page.locator(".pcard")).toContainText(
       "quay-api #14 An empty berth says so"
     );
+    expect(await overflow(page)).toEqual([]);
+  });
+
+  test("a PR's card keeps long paths and names inside the PRs' side, each whole over the lines it needs", async ({
+    page,
+  }) => {
+    const deep = `src/${"harbor/".repeat(9)}berths-with-no-ship-tonight.ts`;
+    await quayPrs(page, {
+      "pr:quay-api:14": {
+        conflicts: [
+          { with: `wt/${"a-very-long-branch-".repeat(4)}name`, files: [deep] },
+          { with: "main", files: ["src/berths.ts", deep] },
+        ],
+      },
+    });
+    await openQuay(page, "#prs");
+    await page.locator(".pitem", { hasText: "#14" }).click();
+    const card = page.locator(".pcard");
+    await expect(card.locator(".pclash")).toHaveCount(2);
+    const past = await card.evaluate((x) => {
+      const edge = x.getBoundingClientRect().right - 16;
+      return [...x.querySelectorAll("*")]
+        .filter((y) => y.getBoundingClientRect().right > edge + 1)
+        .map((y) => `${y.className}: ${y.textContent}`);
+    });
+    expect(past).toEqual([]);
+    await expect(
+      card.locator(".chip", { hasText: deep }).first()
+    ).toBeVisible();
+    // A short one is as it was, a line high
+    const short = card.locator(".pclash .chip", {
+      hasText: /^src\/berths.ts$/,
+    });
+    expect((await short.boundingBox())!.height).toBe(20);
     expect(await overflow(page)).toEqual([]);
   });
 
@@ -4513,17 +4596,35 @@ test.describe("the tree motions, everywhere (round 19)", () => {
   test("Shift and W or S scroll what ↑ and ↓ do, wherever the keys are: Review's changes from its tree, Diff, a dialog", async ({
     page,
   }) => {
+    // How far a key scrolls, once the browser says the scroll ended: a busy machine draws it late
     const step = async (key: string, pane: string) => {
-      const y = () => page.locator(pane).evaluate((p) => p.scrollTop);
-      const was = await y();
+      const from = page.locator(pane);
+      const was = await from.evaluate((p) => p.scrollTop);
+      const ended = from.evaluate(
+        (p) =>
+          new Promise<number>((done) => {
+            const end = () => done(p.scrollTop);
+            p.addEventListener("scrollend", end, { once: true });
+            setTimeout(end, 10_000);
+          })
+      );
       await page.keyboard.press(key);
-      await page.waitForTimeout(500);
-      return (await y()) - was;
+      return (await ended) - was;
     };
     await open(page, views.review);
     // The keys on the tree
     await page.keyboard.press("KeyA");
     for (const pane of [".chgpane", ".diffpanes > .chgpane"]) {
+      // Landed at its first change, its files read
+      await page.waitForLoadState("networkidle");
+      const y = () => page.locator(pane).evaluate((p) => p.scrollTop);
+      await expect
+        .poll(async () => {
+          const was = await y();
+          await page.waitForTimeout(400);
+          return (await y()) - was;
+        })
+        .toBe(0);
       expect(await step("Shift+KeyS", pane)).toBe(64);
       expect(await step("ArrowDown", pane)).toBe(64);
       expect(await step("Shift+KeyW", pane)).toBe(-64);

@@ -13,8 +13,8 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  /* Its sentence at the top, its PRs and size at the foot, in one place in every row */
-  align-content: space-between;
+  /* Its sentence at the top, with the room its row has; its PRs and size at the foot, in one place in every row */
+  grid-template-rows: 1fr auto;
   gap: 8px;
   overflow: hidden;
   padding: 14px 16px 14px 0;
@@ -42,6 +42,7 @@
 }
 /* Its sentence's button is the whole row's, but for the PRs over it */
 .mo-main {
+  display: grid;
   border: 0;
   background: none;
   color: inherit;
@@ -97,6 +98,12 @@
 .mo-main:active .mo-says {
   transform: scale(0.992);
 }
+/* Two lines of its sentence, unseen, are what it asks of its row; in a row made taller by another, it goes on over the free ones */
+.mo-main::before {
+  content: attr(data-says);
+  visibility: hidden;
+}
+.mo-main::before,
 .mo-says {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -104,8 +111,27 @@
   overflow: hidden;
   overflow-wrap: anywhere;
   font-weight: 500;
+}
+.mo-main::before,
+.mo-room {
+  grid-area: 1 / 1;
+}
+.mo-room {
+  container-type: size;
+}
+.mo-says {
   transform-origin: left;
   transition: transform var(--duration-quick) var(--ease-smooth-out);
+}
+@container (height >= 3lh) {
+  .mo-says {
+    -webkit-line-clamp: 3;
+  }
+}
+@container (height >= 4lh) {
+  .mo-says {
+    -webkit-line-clamp: 4;
+  }
 }
 .mo-prs {
   display: flex;

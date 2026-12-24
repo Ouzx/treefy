@@ -99,9 +99,19 @@
 .pcard {
   padding: 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   border-bottom: 1px solid var(--border);
   font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+/* A long path or name goes on in the next line, in its chip, never past the side's edge */
+.pcard .chip {
+  height: auto;
+  min-height: 20px;
+  border-radius: 10px;
+  text-align: left;
+  white-space: normal;
 }
 .pct {
   display: flex;

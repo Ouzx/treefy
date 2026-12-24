@@ -158,10 +158,11 @@ export function MergeOrder() {
               <button
                 type="button"
                 class="mo-main"
+                data-says={w.says}
                 onClick={() => go(routeTo(w.prs[0]!))}
-                // What it waits for, by its place; and its sentence whole, where two lines cut it
+                // What it waits for, by its place; and its sentence whole, where its row cuts it
                 onPointerEnter={(ev) => {
-                  const says = ev.currentTarget.lastElementChild!;
+                  const says = ev.currentTarget.querySelector(".mo-says")!;
                   ev.currentTarget.title = [
                     ...(says.scrollHeight > says.clientHeight ? [w.says] : []),
                     ...waits(w),
@@ -172,7 +173,9 @@ export function MergeOrder() {
                 <span class={`mo-n num ${at.from + i >= 9 ? "two" : ""}`}>
                   {at.from + i + 1}
                 </span>
-                <span class="mo-says">{w.says}</span>
+                <span class="mo-room">
+                  <span class="mo-says">{w.says}</span>
+                </span>
               </button>
               <span class="mo-prs">
                 {w.prs.map((p, j) => (

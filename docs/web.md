@@ -359,10 +359,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── The merge order → the right column's first card: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge, its commits and lines (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]
 │   │   │     its place large behind the row's left edge, cut by it, as the band's icons are by their cells (apps/local/app/modules/overview/merge-order.css)
 │   │   │     each PR a chip in its repo's color, the repo, then its number on a deeper tint, its checks' dot, a draft said so (apps/local/app/modules/overview/MergeOrder.tsx#PrChip); a press on it opens its review, one on the row its first PR's; one with none opens on the PRs page (apps/local/app/shared/prs.ts#routeTo)
-│   │   │     every row as tall as the page's tallest, its PRs and size at its foot (apps/local/app/modules/overview/merge-order.css)
+│   │   │     every row as tall as the page's tallest, its PRs and size at its foot; a sentence asks for two lines, and goes on over the free ones of a row made taller, to four (apps/local/app/modules/overview/merge-order.css)
 │   │   │     Arrange, in its head, asks your agent for the order in the review session; beside it how many have no place yet (apps/local/app/modules/overview/MergeOrder.tsx)
 │   │   │     a PR's commits counted here, its head's that its base lacks; none said where they aren't here (apps/local/modules/prs/prs.ts#prGraph)
-│   │   │     what a row waits for in its tooltip alone, with its sentence whole where two lines cut it
+│   │   │     what a row waits for in its tooltip alone, with its sentence whole where its row cuts it
 │   │   │     read with the PRs, and again as the server tells a change, so an agent's new line moves its row by itself (apps/local/app/modules/prs/Prs.tsx#readPrs)
 │   │   │     a row slides to its new place by a transform, one that merged fades where it stood; at once with reduced motion (apps/local/app/modules/overview/MergeOrder.tsx#useReorder)
 │   │   │     5 at first, then 10 a page, as every list; W and S walk it after the recent commits
@@ -680,7 +680,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Read again, or R, syncs the repo with its remote, and those inside it with theirs, then reads the PRs, and what their agents say of them; beside it, quietly, when it last synced, which repo wasn't, or Not synced, git's words in its tip, never a toast (apps/local/app/modules/prs/Prs.tsx#sync, apps/local/app/modules/prs/Prs.tsx#SyncedLine)
 │   │     the project open synced as it opens, every five minutes, and as the window comes back five minutes or more after the last; the switcher and the PR lists then read again (apps/local/app/modules/prs/sync.ts#syncDue, apps/local/app/modules/prs/Prs.tsx#keepSynced)
 │   │     five minutes counted from the sync's own time; the switcher read again only when the sync moved any of the remote's branches here (apps/local/app/modules/prs/sync.ts#rereads)
-│   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide)
+│   │     a PR picked: its stack, what it names, your links, its flows, and to review it, note it or link it (apps/local/app/modules/prs/Prs.tsx#PrSide); a long path or branch goes on in the next line, never past the side's edge (apps/local/app/modules/prs/atlas-side.css)
 │   │     in a workspace, every repo's PRs in the list, under each repo's name, the repos with one open first; a link may join two repos' (ADR-142, apps/local/app/modules/prs/Prs.tsx#openFirst)
 │   │     the map one repo's, named in its corner, where a menu switches it: the picked PR's, or the one whose name in the list was pressed (apps/local/app/modules/prs/Atlas.tsx#Atlas)
 │   │     the tab, its key and the box open on the PR of the change open, a worktree's its branch's (apps/local/app/shared/prs.ts#viewOn, apps/local/app/modules/shell/Shell.tsx#goView)
