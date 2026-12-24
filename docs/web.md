@@ -236,6 +236,8 @@ The app: review a change by its flows, from the local server in a window of its 
 ├── 3. The app reads through one Source → the server's API, or the snapshot the page holds → apps/local/app/source.ts, apps/local/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs; one the page holds isn't sent again, and nothing is drawn for it (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen), once for all it was told while the page was hidden, as it shows again
+│     one window has the server's stream and tells the others, as a browser opens six connections to a server at most, for all its windows (apps/local/app/source.ts#hear)
+│     it closed or frozen by the browser, the next in turn opens its own, and all read again what no one heard in between
 │     but for Overview, which sorts every change, what's read of one not on screen is let go, so an agent writing all day has the server build again only what you see; shown again, it comes from the server's copy at once (apps/local/app/store.ts#shed, apps/local/app/store.ts#showReview)
 │     and, whatever the view, every other branch's and worktree's review read here, a pass at most every three seconds, so none stays as it was
 │     a review whose read failed is asked for again the same way, as the change may have fixed it

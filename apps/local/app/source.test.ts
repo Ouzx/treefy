@@ -1,7 +1,15 @@
 import { basename } from "node:path";
 
 import { repo, scratch, write } from "@treefy/core/test/fixture";
-import { afterAll, expect, onTestFinished, test, vi } from "vitest";
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  onTestFinished,
+  test,
+  vi,
+} from "vitest";
 
 import { serve } from "../server";
 import { resolveNote, reviewed, saveReviewed } from "../shared/notes";
@@ -243,6 +251,107 @@ test("a search asked again drops the one before: its signal aborts the request, 
   } finally {
     globalThis.fetch = real;
   }
+});
+
+describe("listen: what the server tells of changes, one stream for every window, as a browser opens six connections to it at most", () => {
+  /** The streams opened, each as the page's EventSource. */
+  let streams: {
+    closed: boolean;
+    onopen(): void;
+    onmessage(m: object): void;
+  }[];
+  /** A window of the app on a run: what it was told, and its document, for the browser to freeze it. */
+  const open = (key: string) => {
+    const page = new EventTarget();
+    (globalThis as { document?: unknown }).document = page;
+    const told: unknown[][] = [];
+    api(key).listen!((project, marks) => told.push([project, marks]));
+    return {
+      told,
+      freeze: () => page.dispatchEvent(new Event("freeze")),
+      resume: () => page.dispatchEvent(new Event("resume")),
+    };
+  };
+  const live = () => streams.filter((s) => !s.closed);
+  const say = (told: object) =>
+    live()[0]!.onmessage({ data: JSON.stringify(told) });
+  const until = (n: number) => expect.poll(() => streams.length).toBe(n);
+  /** Long enough for a stream or a message that shouldn't be to show. */
+  const settled = () => new Promise((done) => setTimeout(done, 50));
+  beforeEach(() => {
+    streams = [];
+    (globalThis as { EventSource?: unknown }).EventSource = class {
+      closed = false;
+      constructor() {
+        streams.push(this as never);
+      }
+      close() {
+        this.closed = true;
+      }
+    };
+  });
+
+  afterAll(() => {
+    delete (globalThis as { document?: unknown }).document;
+    delete (globalThis as { EventSource?: unknown }).EventSource;
+  });
+
+  test("three windows share one, each told of each change once; a run of its own, one more", async () => {
+    const windows = [open("k1"), open("k1"), open("k1")];
+    await until(1);
+    live()[0]!.onopen();
+    say({ project: "tea", marks: true });
+    say({ project: "jam" });
+    for (const w of windows) {
+      await expect
+        .poll(() => w.told)
+        .toEqual([
+          ["tea", true],
+          ["jam", undefined],
+        ]);
+    }
+    // A window left open from before the app was started again holds nothing back
+    open("k2");
+    await until(2);
+    expect(live()).toHaveLength(2);
+  });
+
+  test("the window that has it frozen, the next opens its own, and all read again; one frozen as it waits takes no turn", async () => {
+    const [first, waiting, last] = [open("k3"), open("k3"), open("k3")];
+    await until(1);
+    live()[0]!.onopen();
+    await settled();
+    waiting.freeze();
+    first.freeze();
+    await until(2);
+    expect(live()).toHaveLength(1);
+    expect(last.told).toEqual([]);
+    live()[0]!.onopen();
+    expect(last.told).toEqual([[undefined, undefined]]);
+    say({ project: "tea" });
+    expect(last.told.at(-1)).toEqual(["tea", undefined]);
+    // Back from it, a window reads again what it missed, and waits its turn again
+    first.told.length = 0;
+    first.resume();
+    expect(first.told).toEqual([[undefined, undefined]]);
+    await settled();
+    expect(live()).toHaveLength(1);
+    last.freeze();
+    await until(3);
+    expect(live()).toHaveLength(1);
+  });
+
+  test("a stream the browser opens again after it dropped has every window read again", async () => {
+    const [a, b] = [open("k4"), open("k4")];
+    await until(1);
+    live()[0]!.onopen();
+    await settled();
+    expect([a.told, b.told]).toEqual([[], []]);
+    live()[0]!.onopen();
+    for (const w of [a, b]) {
+      await expect.poll(() => w.told).toEqual([[undefined, undefined]]);
+    }
+  });
 });
 
 test("api: an image's address names its project, path and side, and the run's key when the page holds it, as an <img> sends no header", () => {

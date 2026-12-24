@@ -44,7 +44,7 @@ let head = "h1";
 const asked: string[] = [];
 /** The entries whose review can't be read now. */
 const broken = new Set<string>();
-let told = (_: string, _marks?: boolean) => {};
+let told = (_?: string, _marks?: boolean) => {};
 const written = new Map<string, Tour>();
 // The review file, as the server keeps it: each read and write waits for `hold`
 let file: Record<string, Reviewed> = {};
@@ -52,7 +52,7 @@ const saved: ReviewChange[] = [];
 let hold = Promise.resolve();
 store.src.value = {
   snapshot: false,
-  listen: (on: (p: string, marks?: boolean) => void) => void (told = on),
+  listen: (on: (p?: string, marks?: boolean) => void) => void (told = on),
   project: async () => store.project.value!,
   review: async (_: string, entry: string) => {
     asked.push(entry);
@@ -155,6 +155,23 @@ test("a hidden page asks for nothing as changes are told, and once for them all 
   shown();
   await sleep(0);
   expect(asked).toHaveLength(1);
+  // A mark another window made, then a change: both are read
+  page.hidden = true;
+  const was = file;
+  file = {
+    "branch:open": applied(undefined, {
+      entry: "branch:open",
+      mark: { m9: { rev: "h1", at: new Date().toISOString() } },
+    }),
+  };
+  told("repo", true);
+  told("repo");
+  page.hidden = false;
+  shown();
+  await sleep(10);
+  expect(asked).toHaveLength(2);
+  expect([...store.marks.value]).toEqual(["m9"]);
+  file = was;
 });
 
 test("a review still being read as a change is told is asked for again, as it may have been read before it", async () => {
@@ -233,6 +250,18 @@ test("your review shows at once, and goes to the Source in order; a read a chang
   told("repo", true);
   await sleep(10);
   expect([[...store.marks.value], asked]).toEqual([["m2", "m3"], []]);
+  // Told that anything may have changed, unheard, as another window's stream is taken over: both are read
+  file = {
+    ...file,
+    "branch:open": applied(file["branch:open"], {
+      entry: "branch:open",
+      mark: { m4: { rev: "h1", at: new Date().toISOString() } },
+    }),
+  };
+  told();
+  await sleep(10);
+  expect([...store.marks.value]).toEqual(["m2", "m3", "m4"]);
+  expect(asked).toContain("branch:open");
 });
 
 test("Initialize treefy now leaves your agent a note in the session shown: set treefy up as the skill says, else ask you to install it", async () => {

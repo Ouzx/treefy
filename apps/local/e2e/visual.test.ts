@@ -2732,6 +2732,32 @@ for (const width of [390, 1440]) {
   });
 }
 
+test.describe("many windows of the app at once", () => {
+  test("the seventh opens, and the first still reads and saves: a browser opens six connections to a server at most, for them all", async ({
+    context,
+    page,
+  }) => {
+    test.slow();
+
+    await open(page, views.review);
+    for (let i = 2; i <= 7; i++) {
+      const next = await context.newPage();
+      await next.goto(process.env.TREEFY_E2E_URL!);
+      await next.locator(".topbar").waitFor();
+    }
+    const asked = await page.evaluate(async () => {
+      const r = await fetch("/api/version", {
+        headers: {
+          authorization: `Bearer ${sessionStorage.getItem("treefy:key")}`,
+        },
+        signal: AbortSignal.timeout(20_000),
+      });
+      return r.status;
+    });
+    expect(asked).toBe(200);
+  });
+});
+
 test.describe("the project switcher", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 

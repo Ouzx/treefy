@@ -585,8 +585,8 @@ export interface Source {
     fresh?: (r: Review) => void,
     again?: boolean
   ): Promise<Review>;
-  /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it, with `marks` when its review file did. */
-  listen?(on: (project: string, marks?: boolean) => void): void;
+  /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it, with `marks` when its review file did; with none when any may have, unheard. */
+  listen?(on: (project?: string, marks?: boolean) => void): void;
   /** A file's text on one side of a review, or as the working tree holds it when `at` is left out; undefined when there is none. */
   file(
     name: string,

@@ -1,3 +1,4 @@
+import { hash } from "@treefy/core";
 import type { TasksSaid, FileChange, Hunk } from "@treefy/core";
 
 import {
@@ -110,6 +111,62 @@ export function runKey(link: URL, session: () => Storage) {
   } catch {
     return given;
   }
+}
+
+/**
+ * Listens to a stream of what changed, one for every window of the app: a browser opens six connections to a server at most, for all
+ * its windows together, and a stream holds one for as long as it's open, so with one each the sixth window left none for a save or a
+ * read. The window that holds the lock `name` has the stream, and passes on what it hears. As it closes, the next in turn opens its
+ * own, and every window reads all again (`on` with no project), for what no one heard in between. The browser may freeze a window out
+ * of sight, though not one that holds a lock: one that waits leaves the turn as it's frozen, where it would take it and hear nothing,
+ * and is back in it, all read again, once it runs.
+ */
+function hear(
+  url: string,
+  name: string,
+  on: (project?: string, marks?: boolean) => void
+) {
+  const others = new BroadcastChannel(name);
+  type Told = { project?: string; marks?: boolean };
+  const take = ({ project, marks }: Told) => on(project, marks);
+  others.onmessage = (m) => take(m.data as Told);
+  const tell = (told: Told) => (others.postMessage(told), take(told));
+  let leave = () => {};
+  /** Has the stream until it leaves; `behind` when another window had it before, so what's told until it opens is missed. */
+  const hold = (behind: boolean) =>
+    new Promise<void>((done) => {
+      const stream = new EventSource(url);
+      leave = () => (stream.close(), done());
+      stream.onopen = () => {
+        if (behind) {
+          tell({});
+        }
+        // The browser opens it again by itself when it drops
+        behind = true;
+      };
+      stream.onmessage = (m) => {
+        try {
+          tell(JSON.parse(m.data as string) as Told);
+        } catch {}
+      };
+    });
+  const join = async () => {
+    const waiting = new AbortController();
+    leave = () => waiting.abort();
+    const had = await navigator.locks.request(
+      name,
+      { ifAvailable: true },
+      async (lock) => (lock && (await hold(false)), !!lock)
+    );
+    if (!had) {
+      await navigator.locks
+        .request(name, { signal: waiting.signal }, () => hold(true))
+        .catch(() => {});
+    }
+  };
+  void join();
+  document.addEventListener("freeze", () => leave());
+  document.addEventListener("resume", () => (on(), void join()));
 }
 
 /**
@@ -286,19 +343,13 @@ export function api(key?: string): Source {
       kept<Project>(`/api/project?${of(name)}`, fresh, again),
     review: (name, entry, fresh, again) =>
       kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh, again),
-    listen(on) {
-      // The browser opens it again by itself when it drops
-      new EventSource(`/api/events${key ? `?key=${enc(key)}` : ""}`).onmessage =
-        (m) => {
-          try {
-            const told = JSON.parse(m.data as string) as {
-              project: string;
-              marks?: boolean;
-            };
-            on(told.project, told.marks === true);
-          } catch {}
-        };
-    },
+    // A run's own: a window left open from before the app started again has a key this run refuses, and hears nothing
+    listen: (on) =>
+      hear(
+        `/api/events${key ? `?key=${enc(key)}` : ""}`,
+        `treefy:events:${hash(key ?? "")}`,
+        on
+      ),
     async file(name, path, at) {
       const r = await fetch(
         `/api/file?${of(name)}&maybe=1&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ""}`

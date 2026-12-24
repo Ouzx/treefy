@@ -520,26 +520,36 @@ const pass = paced(() => {
   }
 }, PASS);
 export function listen() {
+  /** Your review read again for a change to its file, and the rest for any other, no review built again for the first. */
+  const hear = (told: { marks: boolean; rest: boolean }) => {
+    if (told.marks) {
+      loadMarks();
+    }
+    if (told.rest) {
+      changed(name.value);
+    }
+  };
   // Told while the page is hidden, behind another tab or minimized: heard once it shows again, one time for all it missed
-  let missed: { marks: boolean } | undefined;
-  const hear = (marksOnly: boolean) =>
-    // Only the review file: your review read again, no review built again for it
-    marksOnly ? loadMarks() : changed(name.value);
+  let missed = { marks: false, rest: false };
   src.value.listen?.((p, marksOnly = false) => {
-    if (p !== name.value) {
+    if (p !== undefined && p !== name.value) {
       return;
     }
+    // With no project named, anything may have changed, unheard
+    const marks = marksOnly || p === undefined;
     if (document.hidden) {
-      missed = { marks: marksOnly && missed?.marks !== false };
+      missed = {
+        marks: missed.marks || marks,
+        rest: missed.rest || !marksOnly,
+      };
     } else {
-      hear(marksOnly);
+      hear({ marks, rest: !marksOnly });
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && missed) {
-      const { marks: marksOnly } = missed;
-      missed = undefined;
-      hear(marksOnly);
+    if (!document.hidden) {
+      hear(missed);
+      missed = { marks: false, rest: false };
     }
   });
 }
