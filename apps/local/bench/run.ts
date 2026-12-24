@@ -385,8 +385,8 @@ const VIEWS: [string, string, string][] = [
   ["wizard", `#wizard?${BRANCH}&step=0`, ".chg .cl"],
   ["files", "#files?file=crane%2Fsrc%2Fpart3%2Fmod3.ts", "[data-vi]"],
   ["files, 20,000 lines", "#files?file=crane%2Fsrc%2Fledger.ts", "[data-vi]"],
-  ["docs", "#docs", ".tree, .flow, .doc"],
-  ["prs", "#prs", ".atlas, .prow, svg"],
+  ["docs", "#docs", ".atlas-stage [role=img] g g"],
+  ["prs", "#prs", ".atlas-stage [role=img] g g"],
 ];
 
 /**
@@ -501,7 +501,7 @@ async function look(app: string, w: Workspace, runs: number) {
     await page.keyboard.press("Control+KeyP");
     await page.locator(".palette input").waitFor();
     const typed = performance.now();
-    await page.keyboard.type("part3/mod");
+    await page.locator(".palette input").pressSequentially("part3/mod");
     await page
       .locator(".palette [role=option]", { hasText: "part3/mod" })
       .first()
@@ -512,7 +512,14 @@ async function look(app: string, w: Workspace, runs: number) {
     );
     await page.keyboard.press("Escape");
     if (i === 0) {
-      const before = await held();
+      // On Overview, once the code queued to be colored is: held till then, whatever view shows
+      const rested = async () => {
+        await timed(page, VIEWS[0]![1], VIEWS[0]![2]);
+        await sleep(20_000);
+        await held();
+        return held();
+      };
+      const before = await rested();
       note("page: heap after each view, MB", before.heap);
       for (let n = 0; n < 12; n++) {
         for (const [, hash, ready] of VIEWS) {
@@ -520,7 +527,7 @@ async function look(app: string, w: Workspace, runs: number) {
           await sleep(60);
         }
       }
-      const after = await held();
+      const after = await rested();
       note("page: heap after twelve rounds of the views, MB", after.heap);
       note("page: nodes after twelve rounds", after.nodes);
       note("page: listeners after twelve rounds", after.listeners);
