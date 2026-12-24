@@ -1,6 +1,7 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 
 import { review } from "../src";
+import type { Io } from "../src";
 import { io, branch, repo, t } from "./fixture";
 import { JOB, doc, base, SEND } from "./review-helpers";
 
@@ -78,6 +79,33 @@ describe("links: each hunk to the nodes that explain it", () => {
       },
     ]);
     expect(r.flags).toEqual([]);
+  });
+
+  test("git ended as the hunks are linked fails the review alone, whatever else waited on it: no failure is left for the process", async () => {
+    dir = base();
+    branch(dir, "wt/both", {
+      "src/job.ts": SEND.replace("slots[0]", "slots[1]"),
+    });
+    const left: unknown[] = [];
+    const hear = (e: unknown) => left.push(e);
+    process.on("unhandledRejection", hear);
+    onTestFinished(() => void process.off("unhandledRejection", hear));
+    const ended: Io = {
+      ...io,
+      texts: (at, names) =>
+        names.some((n) => n.endsWith("src/job.ts"))
+          ? Promise.reject(new Error("git was ended"))
+          : Promise.all(
+              names.map((n) =>
+                io.git(["-C", at, "show", n]).catch(() => undefined)
+              )
+            ),
+    };
+    await expect(
+      review(ended, dir, { kind: "branch", name: "wt/both" })
+    ).rejects.toThrow("git was ended");
+    await new Promise((done) => setTimeout(done, 50));
+    expect(left).toEqual([]);
   });
 
   test("a section names code for its node; a line reference names its file", async () => {

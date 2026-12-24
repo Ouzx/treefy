@@ -97,7 +97,8 @@ export async function linksOf({
     ][]) {
       for (const { r } of path ? (byFile.get(`${side}${path}`) ?? []) : []) {
         if (r.symbol) {
-          void range(side, path!, r.symbol);
+          // Waited for below, which says why one failed
+          range(side, path!, r.symbol).catch(() => {});
         }
       }
     }
