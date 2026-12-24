@@ -541,7 +541,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │   │     shift stretches the range from the commit picked last in that branch, each branch its own
 │   │   ├── Map → each flow as its tree against the changed files, a count of changes a cell, with how to read it → apps/local/app/modules/review/MapView.tsx#MapView
-│   │   │     W and S walk its rows, A and D along one, Enter goes to the changes a number counts; the PR view's files the same (apps/local/app/modules/review/Review.tsx#walkRows)
+│   │   │     W and S walk its rows, A and D along one, Enter goes to the changes a number counts, or, on a node's name, to the node; the PR view's files the same (apps/local/app/modules/review/Review.tsx#walkRows)
 │   │   ├── Flags → an answer for each, and the PR body that carries them and passes treefy check → apps/local/app/modules/review/FlagsView.tsx#FlagsView, packages/core/src/body.ts#unanswered
 │   │   │     each view opens with what it is and how to use it, folded away once read (apps/local/app/modules/review/MapView.tsx#ViewHelp)
 │   │   │     S goes to the next flag with no answer, its box focused, W to the one before, and Enter in one goes on to the next (apps/local/app/modules/review/Review.tsx#nextFlag)

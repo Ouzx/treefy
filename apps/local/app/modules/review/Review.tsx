@@ -410,7 +410,8 @@ function walkRows(k: "up" | "down" | "out" | "in") {
       ].flatMap((r) => {
         const all = buttons(r);
         return (
-          all.find((b) => b === at) ??
+          // From the row the keys are in, a node's name in it too
+          (r.contains(at) ? at : undefined) ??
           all.find((b) => b.closest("td")?.cellIndex === col) ??
           all[0] ??
           []

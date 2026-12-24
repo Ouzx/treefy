@@ -7,6 +7,7 @@ import { set, settings } from "../store";
 import { CallPop } from "./AgentCall";
 import { Pill, Spans } from "./bits";
 import { Check, Flag, Message } from "./icons";
+import { enterOpens } from "./keys";
 import type { State } from "./marks";
 import { tip } from "./Tip";
 import { groups, parts, titled, unmarked } from "./tree";
@@ -310,6 +311,11 @@ export function TreeLine({
       class={`grp one ${d.state === "done" ? "done" : ""} ${onPress ? "press" : ""}`}
       style={{ "--d": g.depth }}
       onClick={onPress}
+      {...(onPress && {
+        role: "button",
+        tabIndex: 0,
+        onKeyDown: (e: KeyboardEvent) => enterOpens(e, onPress),
+      })}
     >
       <div class={`gl ${tone(g.diff)}`}>
         <span class="gm">{sign(g.diff)}</span>

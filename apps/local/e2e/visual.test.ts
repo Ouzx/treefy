@@ -5176,6 +5176,42 @@ test.describe("Files beside a review: what the review says of a file, on the sid
   });
 });
 
+test("a node's name on the map is a button to the keys and a screen reader: Enter opens it in its flow", async ({
+  page,
+}) => {
+  await open(
+    page,
+    "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&mode=map"
+  );
+  const name = page
+    .locator(".mtable2")
+    .getByRole("button", { name: /pick the tea|steep/ })
+    .and(page.locator(".grp"))
+    .first();
+  // Tab goes from the flow's title to its first node's name
+  const tab = async () => {
+    await page.locator(".mtable2 .mdoc button").first().focus();
+    await page.keyboard.press("Tab");
+    await expect(name).toBeFocused();
+  };
+  await tab();
+  // S goes on from its row, as from a number's
+  await page.keyboard.press("KeyS");
+  const row = (at: string) =>
+    page.evaluate(
+      (at) =>
+        [...document.querySelectorAll(".mtable2 tbody tr")].findIndex((r) =>
+          r.querySelector(at)
+        ),
+      at
+    );
+  expect(await row(":focus")).toBeGreaterThan(await row(".grp"));
+  await tab();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".flowpane .grp.sel")).toHaveCount(1);
+  await expect(page.locator(".map")).toHaveCount(0);
+});
+
 test("with less motion asked for, a doc's section picked is there at once, not scrolled to", async ({
   page,
 }) => {
