@@ -201,8 +201,9 @@ if (data) {
   route.value = fromHash(location.hash) ?? home();
   // Each step's id and project, in its history state, which a reload keeps, each tab its own: the id is what its scroll is kept under
   here = history.state?.project ?? "";
-  let made = Date.now();
-  let at: number = history.state?.id ?? made++;
+  let at: number = history.state?.id ?? Date.now();
+  // Past the one reloaded, whatever the clock says now: two steps of one id, and Back stays where it is
+  let made = Math.max(Date.now(), at + 1);
   history.replaceState({ id: at, project: here }, "");
   effect(() => {
     const r = route.value;
