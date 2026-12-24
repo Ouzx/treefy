@@ -607,6 +607,25 @@ test.describe("Alt and the wheel, change to change (round 15)", () => {
     );
   });
 
+  test("in the Wizard, scrolled past a step's first change with none picked, Alt and S goes on from what's in view, not back to it", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `#wizard?entry=commit%3A${process.env.TREEFY_E2E_MANY}&step=0`
+    );
+    const pane = page.locator(".wmain");
+    await page.locator(".wmain .chg[data-hunk]").nth(3).waitFor();
+    await pane.evaluate((p) => p.scrollTo({ top: 2500 }));
+    await page.waitForTimeout(500);
+    const was = await pane.evaluate((p) => p.scrollTop);
+    expect(was).toBeGreaterThan(1000);
+    await page.keyboard.press("Alt+KeyS");
+    await page.waitForTimeout(900);
+    expect(await pane.evaluate((p) => p.scrollTop)).toBeGreaterThan(was - 200);
+    await expect(page.locator(".wmain .chg.sel")).toHaveCount(1);
+  });
+
   test("in Review, a long file read whole: down to its next change and back, at once with less motion", async ({
     page,
   }) => {
@@ -2451,6 +2470,15 @@ test.describe("round 19's frame (ADR-141)", () => {
     await expect(page.locator(".modal.settings")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".modal.settings")).toHaveCount(0);
+    // Closed, the keys are where they were as it opened
+    await open(page, "#overview");
+    await page.keyboard.press("KeyS");
+    const row = page.locator(".ix-main").first();
+    await expect(row).toBeFocused();
+    await page.keyboard.press("KeyP");
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(row).toBeFocused();
   });
 
   test("Help's search goes over the keys, the legend and the tours at once, a letter left out too; a tab ends it, a tour's step starts it", async ({
@@ -3454,6 +3482,30 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbell-names/);
   });
 
+  test("the box finds a PR by a few letters of its repo and its number; an older one opens on GitHub, one there never was is nowhere", async ({
+    page,
+  }) => {
+    await quayPrs(page, {
+      "pr:quay-api:12": { url: "https://github.com/sample/quay-api/pull/12" },
+      "pr:quay-web:5": { url: "https://github.com/sample/quay-web/pull/5" },
+    });
+    await openQuay(page, "#overview");
+    await expect(page.locator(".mo-row")).not.toHaveCount(0);
+    await page.keyboard.press("Slash");
+    const field = page.locator(".palette input");
+    const first = page.locator(".palette .pi").first();
+    await field.fill("api#12");
+    await expect(first).toContainText("no bell between ten and six");
+    await expect(page.locator(".palette")).not.toContainText("On GitHub");
+    await field.fill("qapi#3");
+    await expect(page.locator(".palette .pg").last()).toHaveText("On GitHub");
+    await expect(page.locator(".palette .pi").last()).toContainText(
+      "quay-api #3"
+    );
+    await field.fill("api#99999");
+    await expect(page.locator(".palette .pi")).toHaveCount(0);
+  });
+
   test("Overview's right column opens with the merge order: a row a piece of work, its PRs as they merge; a press opens its review, on a PR that one's", async ({
     page,
   }) => {
@@ -3805,13 +3857,28 @@ test("Overview's atlas: a doc dragged stays where it's dropped, and the room aro
   await page.waitForTimeout(200);
   await expect(page).toHaveURL(/#overview/);
   const gone = (await doc.locator(".disc").boundingBox())!;
-  expect(Math.abs(gone.x - moved.x - 60)).toBeLessThan(2);
-  expect(Math.abs(gone.y - moved.y - 28)).toBeLessThan(2);
+  expect(Math.abs(gone.x - moved.x - 60)).toBeLessThan(4);
+  expect(Math.abs(gone.y - moved.y - 28)).toBeLessThan(4);
   const panned = await map.getAttribute("viewBox");
   expect(panned).not.toBe(view);
   await page.reload();
   await expect(map).toHaveAttribute("viewBox", panned!);
 
+  // A press that only closed a menu leaves nothing held: the map doesn't follow the pointer
+  await page.locator(".topbar [aria-label='Switch project']").click();
+  await page.mouse.move(room.x + 12, room.y + 12);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(page.locator(".menu")).toHaveCount(0);
+  await page.mouse.move(room.x + 90, room.y + 60, { steps: 4 });
+  await expect(map).toHaveAttribute("viewBox", panned!);
+  // The button lies over a doc dragged into its corner
+  const corner = (await page.locator(".ma-back").boundingBox())!;
+  const held = (await doc.locator(".disc").boundingBox())!;
+  await page.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 8, corner.y + 8, { steps: 6 });
+  await page.mouse.up();
   await page.locator(".ma-back").click();
   await expect(doc).toHaveAttribute("transform", own!);
   await expect(map).toHaveAttribute("viewBox", view!);

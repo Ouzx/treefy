@@ -408,9 +408,9 @@ function Walk({
     pressed();
     acted.current = undefined;
     const cards = stops.flatMap((c) => (c.its.length ? [c.its] : []));
-    // From the steps or the step's own words, down is into its first change
+    // From the step's top, down is into its first change; scrolled past it, on from what's in view
     const to =
-      down && !card
+      down && !card && main.current.scrollTop < 1
         ? cards[0]?.[0]
         : wheelStop(main.current, cards, pick, down);
     if (!to) {

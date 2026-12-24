@@ -1,6 +1,6 @@
 import * as fx from "@treefy/core/test/fixture";
 import type { Gh } from "@treefy/local/modules/prs/prs";
-import { arranged, tasksSaid } from "@treefy/local/shared/tasks";
+import { arrange, arranged, tasksSaid } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
 import { run, workspace } from "../shared/workspace";
@@ -81,7 +81,7 @@ describe("treefy order: the merge order, as the agents arrange it (ADR-146)", ()
       lib: [...ALL.lib, pr(9, "wt/new", { additions: 1 })],
     };
     expect(await orderText(ws, [], gh(more))).toMatch(
-      /4\. wt\/new[^]*not placed yet\n1 not placed yet, last\. Arrange it whole/
+      /4\. wt\/new[^]*not placed yet\n[^]*\n1 not placed yet, last\. Arrange it whole/
     );
   });
 
@@ -99,6 +99,66 @@ describe("treefy order: the merge order, as the agents arrange it (ADR-146)", ()
       })
     ).rejects.toThrow("check gh auth status");
     expect(arranged(store)).toEqual([]);
+  });
+
+  test("a repo GitHub doesn't answer for keeps its work's places, printed or arranged, and is named", async () => {
+    const { ws, store } = busy();
+    arrange(store, ["wt/send", "wt/pack", "wt/stamp"]);
+    const some =
+      (gone: "lib" | "top"): Gh =>
+      async (args, cwd) => {
+        if ((cwd.endsWith("/lib") ? "lib" : "top") === gone) {
+          throw new Error("HTTP 502");
+        }
+        return gh(ALL)(args, cwd);
+      };
+    // One piece left to see, but not the only one there is
+    arrange(store, ["wt/pack", "wt/stamp"]);
+    expect(await orderText(ws, [], some("top"))).toContain(
+      "GitHub didn't answer for "
+    );
+    expect(arranged(store)).toEqual(["wt/pack", "wt/stamp"]);
+    arrange(store, ["wt/send", "wt/pack", "wt/stamp"]);
+    await orderText(ws, ["wt/pack", "wt/stamp"], some("lib"));
+    expect(arranged(store)).toEqual(["wt/pack", "wt/stamp", "wt/send"]);
+  });
+
+  test("two that wait for each other hold nobody, as if they didn't", async () => {
+    const { ws, store } = busy();
+    run(["task", "wt/pack", "--says", "Packs.", "--after", "wt/send"], ws);
+    run(["task", "wt/send", "--says", "Sends.", "--after", "wt/pack"], ws);
+    await orderText(ws, ["wt/send", "wt/pack", "wt/stamp"], gh(ALL));
+    expect(arranged(store)).toEqual(["wt/send", "wt/pack", "wt/stamp"]);
+    await orderText(ws, ["wt/pack", "wt/send", "wt/stamp"], gh(ALL));
+    expect(arranged(store)).toEqual(["wt/pack", "wt/send", "wt/stamp"]);
+  });
+
+  test("whose lines it changes too, by its head on GitHub, its branch here or not; one never fetched says it wasn't checked, and the base is no one's work", async () => {
+    const { ws } = busy();
+    const at = (b: string) => fx.git(ws, "rev-parse", b).trim();
+    const [pack, stamp] = [at("wt/pack"), at("wt/stamp")];
+    // Origin's alone now; and main moved on over the same lines, with a fork's PR from its own main
+    fx.git(ws, "branch", "-D", "wt/stamp");
+    fx.commit(ws, { "a.md": "main's\n" });
+    const said = await orderText(
+      ws,
+      [],
+      gh({
+        top: [
+          pr(1, "wt/pack", { headRefOid: pack }),
+          pr(2, "wt/stamp", { headRefOid: stamp }),
+          pr(4, "main", {
+            headRefOid: "a".repeat(40),
+            isCrossRepository: true,
+          }),
+        ],
+      })
+    );
+    const of = (id: string) =>
+      said.split(/^(?=\d+\. )/m).find((x) => x.includes(`. ${id}: `))!;
+    expect(of("wt/pack")).toContain("changes the same lines as wt/stamp\n");
+    expect(of("wt/stamp")).toContain("changes the same lines as wt/pack\n");
+    expect(of("pr:4")).toMatch(/conflicts not checked for .*#4/);
   });
 
   test("the only work open has its place at once; none open says so", async () => {

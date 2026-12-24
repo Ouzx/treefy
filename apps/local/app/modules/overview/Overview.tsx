@@ -1,7 +1,7 @@
 import type { Review } from "@treefy/core";
 import { revOf } from "@treefy/core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
 import { Badge } from "../../shared/bits";
 import { docView, factsOf } from "../../shared/derive";
@@ -137,8 +137,9 @@ export function Overview() {
   const cat = p.catalog;
   const facts = useMemo(() => factsOf(cat), [cat]);
   // W and S walk the inbox's rows, then the recent commits and the merge order; D or Enter on one opens it, as its button does; a
-  // PR's keys press the focused row's action
-  useEffect(() => {
+  // PR's keys press the focused row's action. Listened for before the paint, as a dialog's keys are: one pressed as the page shows is
+  // never lost
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["up", "down", "in", "merge", "cleanup", "checkout"]);
       if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {

@@ -205,14 +205,18 @@ function lostItem(text: string): Item | undefined {
   if (!repo) {
     return undefined;
   }
-  const [at] = graphs.value
-    .flatMap((g) => {
-      const by = fuzzy(repo, repoName(g.repo));
-      const url = g.prs.find((p) => p.url)?.url;
-      return by && url ? [{ g, url, score: by.score }] : [];
-    })
+  const named = graphs.value.flatMap((g) => {
+    const by = fuzzy(repo, repoName(g.repo));
+    const url = g.prs.find((p) => p.url)?.url;
+    return by && url ? [{ g, url, score: by.score }] : [];
+  });
+  // Listed already, in any repo of those letters; or newer than any there is
+  const has = (x: (typeof named)[number]) =>
+    x.g.prs.some((p) => p.number === Number(n));
+  const [at] = named
+    .filter((x) => x.g.prs.some((p) => (p.number ?? 0) > Number(n)))
     .sort((a, b) => b.score - a.score);
-  return !at || at.g.prs.some((p) => p.number === Number(n))
+  return !at || named.some(has)
     ? undefined
     : {
         group: "On GitHub",

@@ -26,6 +26,7 @@ export function SearchField({
   const field = useRef<HTMLInputElement>(null);
   // Before the paint, as the dialog's own keys are listened for: a key pressed as it shows is never lost
   useLayoutEffect(() => {
+    const was = document.activeElement;
     if (!matchMedia("(pointer: coarse)").matches) {
       field.current?.focus({ preventScroll: true });
     }
@@ -54,6 +55,16 @@ export function SearchField({
     return () => {
       document.removeEventListener("keydown", box, true);
       removeEventListener("keydown", letter);
+      // The dialog closed, the keys go back where they were, unless something took them
+      requestAnimationFrame(() => {
+        if (
+          document.activeElement === document.body &&
+          was instanceof HTMLElement &&
+          was.isConnected
+        ) {
+          was.focus({ preventScroll: true });
+        }
+      });
     };
   }, []);
   const keys = (e: KeyboardEvent) => {

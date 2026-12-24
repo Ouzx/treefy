@@ -64,7 +64,9 @@ export function MiniAtlas({
   /** Where a drag has taken what it holds, a doc or, as "", the map; none while it's still a press. */
   const move = (e: PointerEvent, what: string): Pt | undefined => {
     const d = drag.current;
-    if (!d) {
+    // A press whose end was another's (it closed a menu) left it armed: with no button down, nothing is dragged
+    if (!d || !(e.buttons & 1)) {
+      drag.current = undefined;
       return undefined;
     }
     const [dx, dy] = [e.clientX - d.from.x, e.clientY - d.from.y];
@@ -138,7 +140,8 @@ export function MiniAtlas({
         type="button"
         class={`ma-room ${held === "" ? "held" : ""}`}
         aria-label="Open the atlas"
-        onPointerDown={(e) => grab(e, sky)}
+        // A finger on it scrolls the page
+        onPointerDown={(e) => e.pointerType !== "touch" && grab(e, sky)}
         onPointerMove={(e) => {
           const to = move(e, "");
           // Never so far that no doc is left in sight

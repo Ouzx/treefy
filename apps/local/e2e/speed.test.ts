@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 
 import { open } from "./open";
 import { test } from "./test";
@@ -155,44 +156,61 @@ test("folding and unfolding it takes under 150 ms each", async ({ page }) => {
   }
 });
 
-test("a Diff of 150 long cards folds zen away and back with no slow frame: only the cards near the view draw their minimaps (round 15)", async ({
+/**
+ * The longest task the page's own thread ran while `act` did its work, by the processor time it took, in milliseconds: a game or a
+ * build beside the checks makes a frame late, and takes nothing from this.
+ */
+async function longestTask(
+  browser: Browser,
+  page: Page,
+  act: () => Promise<unknown>
+) {
+  await browser.startTracing(page, {
+    categories: ["__metadata", "disabled-by-default-devtools.timeline"],
+  });
+  await act();
+  const { traceEvents } = JSON.parse(String(await browser.stopTracing())) as {
+    traceEvents: {
+      name: string;
+      pid: number;
+      tid: number;
+      tdur?: number;
+      args?: { name?: string };
+    }[];
+  };
+  const mains = new Set(
+    traceEvents.flatMap((e) =>
+      e.name === "thread_name" && e.args?.name === "CrRendererMain"
+        ? [`${e.pid}:${e.tid}`]
+        : []
+    )
+  );
+  const tasks = traceEvents.flatMap((e) =>
+    e.name === "RunTask" && mains.has(`${e.pid}:${e.tid}`) && e.tdur
+      ? [e.tdur / 1000]
+      : []
+  );
+  expect(tasks.length).toBeGreaterThan(0);
+  return Math.max(...tasks);
+}
+
+test("a Diff of 150 long cards folds zen away and back with no long task: only the cards near the view draw their minimaps (round 15)", async ({
+  browser,
   page,
 }) => {
   await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_MANY}`);
   await page.locator(".chgpane .chg .minimap.on").first().waitFor();
   await page.locator(".chgpane").evaluate((el) => el.scrollBy(0, 40_000));
   await page.waitForTimeout(500);
-  // The longest frame while the bars fold away, then while they come back, Alt and Z pressed in its first: in v0.34.0 every card
-  // drew its strip again in the frame zen resized the pane, a frame of some 400 ms here, at each turn of the scroll with auto zen. Of five
-  // turns the best counts: a game or a build beside it makes some frames longer, and none shorter
+  // While the bars fold away, then while they come back: in v0.34.0 every card drew its strip again as zen resized the pane, a task
+  // of some 400 ms here, at each turn of the scroll with auto zen
+  // Of three turns the best counts: with every core taken, a task's own work takes longer too, and never less
   const best = new Map<boolean, number>();
-  for (const folded of Array.from({ length: 10 }, (_, k) => k % 2 === 0)) {
-    const longest = await page.evaluate(
-      () =>
-        new Promise<number>((done) => {
-          let last = performance.now();
-          let most = 0;
-          const end = last + 600;
-          const step = (now: number) => {
-            most = Math.max(most, now - last);
-            last = now;
-            if (now < end) {
-              requestAnimationFrame(step);
-            } else {
-              done(most);
-            }
-          };
-          requestAnimationFrame(step);
-          document.dispatchEvent(
-            new KeyboardEvent("keydown", {
-              key: "z",
-              code: "KeyZ",
-              altKey: true,
-              bubbles: true,
-            })
-          );
-        })
-    );
+  for (const folded of [true, false, true, false, true, false]) {
+    const longest = await longestTask(browser, page, async () => {
+      await page.keyboard.press("Alt+KeyZ");
+      await page.waitForTimeout(700);
+    });
     expect(
       await page.evaluate(() =>
         document.documentElement.classList.contains("zen")

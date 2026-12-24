@@ -21,7 +21,8 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them, a
 │   ├── Arranged by the agents → treefy order <branch> <branch> …, the first to merge first; or the MCP tool order → apps/cli/verbs/order.ts#orderText, apps/local/shared/tasks.ts#arrange
 │   │     with none, it prints the order: each one's PRs, lines, commits, what it merges after and whose lines it changes too, which an agent weighs
 │   │     one list for the workspace, in the store's order.json: the last one said stands; one left out that had a place keeps it after them (apps/local/shared/tasks.ts#arranged, packages/core/src/task.ts#TasksSaid)
-│   │     refused, nothing changed → work before what it's stacked on or waits for, a branch with no PR open
+│   │     refused, nothing changed → work before what it's stacked on or waits for, a branch with no PR open; two that wait for each other hold nobody
+│   │     a repo GitHub doesn't answer for → named, its work's places kept
 │   │     asked for → by the card's Arrange, a note to your agent, and by treefy ready once a branch has its PR (apps/cli/verbs/ready.ts#placeLeft)
 │   ├── After what it's stacked on, as the atlas has it, and what its agents said it waits for; one that isn't here holds nothing, nor does a release from the branch work lands on; that holds whatever was arranged → packages/core/src/works.ts#landsOn
 │   ├── Of those free to go, as arranged; the ones not placed yet last, the fewest lines first, drafts after them

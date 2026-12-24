@@ -309,8 +309,10 @@
   transform: scale(1.2);
   stroke: var(--accent);
 }
+/* Over any doc dragged into its corner */
 .ma-back {
   position: absolute;
+  z-index: 1;
   right: 8px;
   bottom: 8px;
   animation: g-fade var(--duration-fast) var(--ease-smooth-out);

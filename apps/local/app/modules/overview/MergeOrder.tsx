@@ -181,7 +181,8 @@ export function MergeOrder() {
                   {w.commits !== undefined && (
                     <span
                       class="mo-commits"
-                      title={plural(w.commits, "commit")}
+                      role="img"
+                      aria-label={plural(w.commits, "commit")}
                     >
                       <Commit size={13} />
                       {w.commits}

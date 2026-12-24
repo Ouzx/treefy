@@ -641,7 +641,7 @@ const PAIRED = 10;
  * can't merge them at all (no history in common).
  */
 const clashes = known<string[]>();
-const clash = async (io: Io, root: string, a: string, b: string) =>
+export const clash = async (io: Io, root: string, a: string, b: string) =>
   (await clashes([a, b].sort().join(" "), async () => {
     // The tree a merge would write, then the files that conflict; nothing checked out, no ref moved
     const out = await io
