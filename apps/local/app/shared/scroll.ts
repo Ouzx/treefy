@@ -142,7 +142,9 @@ export function scrollerOf(el: Element | null | undefined) {
   return box ?? undefined;
 }
 
-const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Whether the person asked for less motion: a scroll is a jump then. */
+export const still = () =>
+  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Each pane's reveal under way: a newer one there, or your own scrolling, ends its corrections. */
 const revealing = new WeakMap<Element, object>();

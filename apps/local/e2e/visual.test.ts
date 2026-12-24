@@ -5176,6 +5176,34 @@ test.describe("Files beside a review: what the review says of a file, on the sid
   });
 });
 
+test("with less motion asked for, a doc's section picked is there at once, not scrolled to", async ({
+  page,
+}) => {
+  const parts = Array.from({ length: 12 }, (_, i) => `part ${i}`);
+  await page.route(/\/api\/file\?.*brew\.md/, (route) =>
+    route.fulfill({
+      contentType: "text/plain",
+      body: `# A cup\n\n\`\`\`tree\nA cup\n${parts.map((p, i) => `${i === 11 ? "└──" : "├──"} ${p}\n`).join("")}\`\`\`\n${parts.map((p) => `\n## ${p}\n\n${"Pour slowly over the leaves. ".repeat(80)}\n`).join("")}`,
+    })
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page, views.docs);
+  await page.locator(".rail .li", { hasText: "part 9" }).waitFor();
+  const tops = await page.evaluate(async () => {
+    const pane = document.querySelector(".docpanel")!;
+    const pick = [...document.querySelectorAll<HTMLElement>(".rail .li")];
+    pick.find((x) => x.textContent === "part 9")!.click();
+    const seen = new Set<number>();
+    for (let i = 0; i < 30; i++) {
+      await new Promise((done) => requestAnimationFrame(done));
+      seen.add(pane.scrollTop);
+    }
+    return [...seen];
+  });
+  expect(tops).toHaveLength(1);
+  expect(tops[0]).toBeGreaterThan(500);
+});
+
 /**
  * The page's changes told by the test in the server's place, and one file's text answered with what `says` holds, each read of it
  * counted.

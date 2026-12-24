@@ -9,7 +9,7 @@ import { DetailsToggle, FlowTree } from "../../shared/FlowTree";
 import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
-import { reveal } from "../../shared/scroll";
+import { reveal, still } from "../../shared/scroll";
 import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
 import { links as linksOf, model, places } from "../../shared/tree";
@@ -199,7 +199,10 @@ function Doc({
     requestAnimationFrame(() =>
       article.current
         ?.querySelector(`[data-sec="${CSS.escape(node)}"]`)
-        ?.scrollIntoView({ block: "start", behavior: "smooth" })
+        ?.scrollIntoView({
+          block: "start",
+          behavior: still() ? "auto" : "smooth",
+        })
     );
   }, [node]);
   // W and S walk its tree's nodes, each lit: its section brought to the top, else its line to the middle (the tree scrolls sideways,
@@ -265,7 +268,10 @@ function Doc({
     setHot(id);
     article.current
       ?.querySelector(`[data-sec="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({ block: "start", behavior: "smooth" });
+      ?.scrollIntoView({
+        block: "start",
+        behavior: still() ? "auto" : "smooth",
+      });
   };
   const latest = log[0];
   return (
