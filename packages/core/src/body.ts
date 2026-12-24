@@ -68,7 +68,7 @@ const doubted = (list: Doubted[]) =>
     : [];
 
 /** GitHub's cap on a PR body, and on a comment, in characters. */
-const LIMIT = 65_536;
+export const LIMIT = 65_536;
 
 /** How each comment a PR's flows continue in starts, then its number of all of them: `## Flow, continued (1/2)`. */
 export const CONTINUED = "## Flow, continued";

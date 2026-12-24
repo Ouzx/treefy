@@ -19,6 +19,7 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │     what's left unstaged doesn't count, and a doc the commit leaves alone does once the commit breaks its reference; a merge's commit goes through (apps/cli/verbs/commit.ts, apps/cli/treefy.ts)
 ├── 4. The changed files as a tree, each linked to its first hunk → apps/cli/verbs/files.ts#files
 │     written under the body's `## Changed files` heading (apps/cli/verbs/files.ts#into)
+│     a tree that would take the body past GitHub's limit → its links left out, else each folder with its files counted (packages/core/src/body.ts#LIMIT)
 └── 5. Ready to merge → `treefy ready`: what's left of the whole change, at once, each with its command; nothing left → exit 0 → apps/cli/verbs/ready.ts#readyOf
     ├── A repo of it whose code no flow explains at all, past twenty lines → the flow drawn: an answer doesn't stand in for it → apps/cli/verbs/ready.ts#bareLeft
     ├── In each repo the branch is in: flags its own open PR's body doesn't answer, read by gh; a PR stacked on another branch read since it; with no open PR, every flag; in the workspace's own repo, the ones no PR of the change answers

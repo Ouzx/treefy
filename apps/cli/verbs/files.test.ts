@@ -124,3 +124,53 @@ test("a base that starts with - is a revision, never one of git's options", () =
   ).toContain("treefy:");
   expect(existsSync(`${dir}/out.txt`)).toBe(false);
 });
+
+test("a PR body holds GitHub's 65,536 characters at most: the tree goes in with no links when they'd pass it, then as folders with their counts; one that just fits is as ever", () => {
+  const names = (folder: string, n: number) =>
+    Object.fromEntries(
+      Array.from({ length: n }, (_, i) => [`${folder}/part-${i}.ts`, "a\n"])
+    );
+  const url = "https://github.com/o/r/pull/1/files";
+  const dir = repo(
+    { "top.ts": "a\n" },
+    { "top.ts": "b\n", ...names("src/a", 200), ...names("src/b", 100) }
+  );
+  const tree = treefy(["files", "main", url], dir).trimEnd();
+  const head = "## Changed files";
+  /** What a body of `n` characters, its closing line last, holds once the tree is in. */
+  const into = (n: number) => {
+    const end = `\n\n${head}\n\nCloses #12\n`;
+    const text = "w".repeat(n - end.length) + end;
+    const body = `${scratch({ "body.md": text })}/body.md`;
+    expect(treefy(["files", "main", url, body], dir)).toBe("");
+    return [
+      readFileSync(body, "utf-8"),
+      text.replace(head, () => `${head}\n\n${tree}`),
+    ] as const;
+  };
+  // Exactly at the limit, the tree and the blank line before it counted: every link, byte for byte
+  const [fits, whole] = into(65_536 - tree.length - 2);
+  expect(fits).toBe(whole);
+  expect(fits).toHaveLength(65_536);
+  const [plain] = into(65_536 - tree.length - 1);
+  expect(plain.length).toBeLessThan(65_536);
+  expect(plain).not.toContain("<a href");
+  expect(plain).toContain("\n│   ├── part-7.ts .... +1 −0\n");
+  expect(plain.endsWith("</pre>\n\nCloses #12\n")).toBe(true);
+  const [folders] = into(65_000);
+  expect(folders).toContain(
+    t(
+      head,
+      "",
+      "<pre>",
+      "Changed files ... +301 −1",
+      "├── src/a ............ 200 files, +200 −0",
+      "├── src/b ............ 100 files, +100 −0",
+      "└── the top folder ... 1 file, +1 −1",
+      "</pre>",
+      "",
+      "Closes #12",
+      ""
+    )
+  );
+});

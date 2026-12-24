@@ -107,11 +107,10 @@ try {
   } else if (command === "diff" && args.length === 2) {
     process.stdout.write(compare(trees(args[0]!), trees(args[1]!)));
   } else if (command === "files" && (args.length === 2 || args.length === 3)) {
-    const tree = files(args[0]!, args[1]!);
     if (args[2]) {
-      into(args[2], tree);
+      into(args[2], (room) => files(args[0]!, args[1]!, room));
     } else {
-      process.stdout.write(tree);
+      process.stdout.write(files(args[0]!, args[1]!));
     }
   } else if (command === "docs") {
     const top = topOf(".");

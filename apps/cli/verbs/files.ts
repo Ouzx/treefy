@@ -2,15 +2,16 @@ import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-import { parse, tidy } from "@treefy/core";
+import { LIMIT, parse, plural, tidy } from "@treefy/core";
 
 import { git } from "../shared/repo";
 
 /**
  * The files changed since the branch left <base>, as a tree in a <pre> block: the lines each adds and removes,
- * its name linking to its first hunk on the diff page at <url> (GitHub anchors a file at diff-<sha256 of its path>).
+ * its name linking to its first hunk on the diff page at <url> (GitHub anchors a file at diff-<sha256 of its path>). In `room`
+ * characters: with no links where they'd take more, and where the names alone would, each folder with its files counted.
  */
-export function files(base: string, url: string) {
+export function files(base: string, url: string, room = Infinity) {
   const changes = (...opts: string[]) =>
     git(
       "-c",
@@ -46,13 +47,20 @@ export function files(base: string, url: string) {
       list.push({ add, del, path: named || parts[i]! });
     }
   }
-  const sum = (key: "add" | "del") =>
-    list.reduce((n, f) => n + (Number(f[key]) || 0), 0);
+  const counts = (of: typeof list) => {
+    const sum = (key: "add" | "del") =>
+      of.reduce((n, f) => n + (Number(f[key]) || 0), 0);
+    return `+${sum("add")} −${sum("del")}`;
+  };
   // Each directory, then its files; Tidy draws the rails and lines up the dots
-  const rows: { text: string; path?: string }[] = [
-    { text: `Changed files ... +${sum("add")} −${sum("del")}` },
-  ];
+  type Row = { text: string; path?: string };
+  const top = { text: `Changed files ... ${counts(list)}` };
+  const rows: Row[] = [top];
+  const folders: Row[] = [top];
   for (const [dir, group] of Map.groupBy(list, (f) => dirname(f.path))) {
+    folders.push({
+      text: `├── ${dir === "." ? "the top folder" : dir} ... ${plural(group.length, "file")}, ${counts(group)}`,
+    });
     if (dir !== ".") {
       rows.push({ text: `├── ${dir}` });
     }
@@ -69,30 +77,42 @@ export function files(base: string, url: string) {
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
       .replaceAll('"', "&quot;");
-  const lines = tidy(parse(rows.map((r) => r.text).join("\n")))
-    .trimEnd()
-    .split("\n")
-    .map((line, i) => {
-      const path = rows[i]!.path;
-      if (!path) {
-        return html(line);
-      }
-      const name = html(basename(path));
-      const anchor = `diff-${createHash("sha256").update(path).digest("hex")}${first.get(path) ?? ""}`;
-      return html(line).replace(
-        `── ${name}`,
-        () => `── <a href="${html(url)}#${anchor}">${name}</a>`
-      );
-    });
-  return `<pre>\n${lines.join("\n")}\n</pre>\n`;
+  const draw = (of: Row[], linked: boolean) => {
+    const lines = tidy(parse(of.map((r) => r.text).join("\n")))
+      .trimEnd()
+      .split("\n")
+      .map((line, i) => {
+        const path = linked && of[i]!.path;
+        if (!path) {
+          return html(line);
+        }
+        const name = html(basename(path));
+        const anchor = `diff-${createHash("sha256").update(path).digest("hex")}${first.get(path) ?? ""}`;
+        return html(line).replace(
+          `── ${name}`,
+          () => `── <a href="${html(url)}#${anchor}">${name}</a>`
+        );
+      });
+    return `<pre>\n${lines.join("\n")}\n</pre>\n`;
+  };
+  for (const linked of [true, false]) {
+    const tree = draw(rows, linked);
+    if (tree.trimEnd().length <= room) {
+      return tree;
+    }
+  }
+  return draw(folders, false);
 }
 
-/** Puts the tree under a PR body's `## Changed files` heading, so the lines that close the body stay last. */
-export function into(body: string, tree: string) {
+/**
+ * Puts the tree under a PR body's `## Changed files` heading, so the lines that close the body stay last: the tree `treeIn` gives for the
+ * characters GitHub's limit leaves it.
+ */
+export function into(body: string, treeIn: (room: number) => string) {
   const text = readFileSync(body, "utf-8");
   const out = text.replace(
     /^## Changed files$/m,
-    (heading) => `${heading}\n\n${tree.trimEnd()}`
+    (heading) => `${heading}\n\n${treeIn(LIMIT - text.length - 2).trimEnd()}`
   );
   if (out === text) {
     throw new Error(`${body} has no "## Changed files" heading`);
