@@ -130,6 +130,14 @@ function marked(pr: boolean) {
         pr ? subset(t.text) : escape(t.text),
       image: (t: Tokens.Image) =>
         pr ? picture(t.href, t.text) : escape(t.text || ""),
+      // marked passes text after an inline <kbd>, <code>, <pre> or <script> through as HTML: it's escaped as any other text, here as
+      // it's written out, so whatever reads the Markdown (parse, or lexer and parser) escapes it; marked's own renderer does the rest
+      text(t: Tokens.Text | Tokens.Escape) {
+        if ("escaped" in t) {
+          t.escaped = false;
+        }
+        return false;
+      },
       link(
         this: { parser: { parseInline(tokens: Tokens.Generic[]): string } },
         t: Tokens.Link
@@ -147,12 +155,6 @@ function marked(pr: boolean) {
         const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ""}${m[3] ? ` data-symbol="${escape(m[3])}"` : ""}`;
         return `<code class="s-coderef" ${attrs}>${escape(t.text)}</code>`;
       },
-    },
-    // marked passes text after an inline <kbd>, <code>, <pre> or <script> through as HTML: it's escaped as any other text
-    walkTokens: (t) => {
-      if (t.type === "text") {
-        t.escaped = false;
-      }
     },
   });
 

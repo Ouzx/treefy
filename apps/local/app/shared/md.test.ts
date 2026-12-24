@@ -17,12 +17,19 @@ test("a code reference keeps its place, its words as text", () => {
 });
 
 test("text after an inline <kbd>, <code>, <pre> or <script> shows its HTML as text too, entities as ever", () => {
+  const src = (tag: string) =>
+    `Press <${tag}> then <img/src=x/onerror=alert(1)>\n\nLater <svg/onload=alert(1)> &amp; &copy;`;
+  const html = (open: string) => [
+    {
+      html: `<p>Press ${open} then &lt;img/src=x/onerror=alert(1)&gt;</p>\n<p>Later &lt;svg/onload=alert(1)&gt; &amp; &copy;</p>\n`,
+    },
+  ];
   for (const tag of ["kbd", "code", "pre", "script"]) {
-    const html = render(
-      `Press <${tag}> then <img/src=x/onerror=alert(1)>\n\nLater <svg/onload=alert(1)> &amp; &copy;`
-    );
-    expect(html).toBe(
-      `<p>Press &lt;${tag}&gt; then &lt;img/src=x/onerror=alert(1)&gt;</p>\n<p>Later &lt;svg/onload=alert(1)&gt; &amp; &copy;</p>\n`
+    expect([{ html: render(src(tag)) }]).toEqual(html(`&lt;${tag}&gt;`));
+    expect(parts(src(tag))).toEqual(html(`&lt;${tag}&gt;`));
+    // A PR's description draws <code> and <pre>, as GitHub does, their text as text
+    expect(prParts(src(tag))).toEqual(
+      html(/code|pre/.test(tag) ? `<${tag}>` : `&lt;${tag}&gt;`)
     );
   }
 });
