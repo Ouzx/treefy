@@ -285,7 +285,7 @@ export async function blame(
   const b: Blame = { lines: [], commits: {}, cut: false };
   let now: { rev: string; from: number } | undefined;
   for (const l of out.split("\n")) {
-    const head = /^([0-9a-f]{40}) (\d+) \d+/.exec(l);
+    const head = /^([0-9a-f]{40,64}) (\d+) \d+/.exec(l);
     if (head) {
       now = { rev: head[1]!, from: Number(head[2]) };
       b.commits[now.rev] ??= {

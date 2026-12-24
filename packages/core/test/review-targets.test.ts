@@ -797,6 +797,22 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a repo whose ids are SHA-256: no commit yet, the first one, and a branch from it", async () => {
+    dir = scratch();
+    git(dir, "init", "-qb", "main", "--object-format=sha256");
+    write(dir, { "src/job.ts": JOB });
+    const files = async (target: Target) =>
+      (await review(io, dir, target)).files.map((f) => [f.path, f.status]);
+    const all = [["src/job.ts", "added"]];
+    expect(await files({ kind: "worktree", path: dir })).toEqual(all);
+    commit(dir, {});
+    expect(await files({ kind: "commit", rev: "HEAD" })).toEqual(all);
+    branch(dir, "wt/send", { "src/job.ts": SEND });
+    expect(await files({ kind: "branch", name: "wt/send" })).toEqual([
+      ["src/job.ts", "modified"],
+    ]);
+  });
+
   test("a branch with no history in common with main is all new, as nothing is left to fetch", async () => {
     dir = base();
     git(dir, "checkout", "-q", "--orphan", "pages");

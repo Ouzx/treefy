@@ -3,7 +3,7 @@ import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import type { Diff } from "../parse";
 import { walk } from "./refs";
-import { EMPTY, docPaths, filesAt, texts } from "./repo";
+import { docPaths, filesAt, isEmpty, texts } from "./repo";
 import type { Part } from "./target";
 import type { DocChange } from "./types";
 
@@ -21,7 +21,7 @@ export async function load(io: Io, p: Part) {
   const left = p.tip ?? p.head;
   const [after, before, found] = await Promise.all([
     filesAt(io, p.dir, p.head),
-    p.base === EMPTY ? new Set<string>() : filesAt(io, p.dir, p.base),
+    isEmpty(p.base) ? new Set<string>() : filesAt(io, p.dir, p.base),
     docPaths(io, p.dir, left),
   ]);
   const files: Record<Diff, Set<string>> = { "+": after, "-": before };

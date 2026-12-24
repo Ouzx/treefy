@@ -2,10 +2,11 @@ import { patch } from "../git";
 import type { FileChange, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
 import {
-  EMPTY,
   baseOf,
+  emptyTree,
   headBranch,
   integration,
+  isEmpty,
   rootless,
   submodules,
   worktrees,
@@ -141,7 +142,8 @@ export async function parts(
     const dir = target.path;
     // A repo with no commit yet has no HEAD: its files are all added, against the empty tree
     const base =
-      (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() || EMPTY;
+      (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() ||
+      (await emptyTree(io, dir));
     const changes = patch(await run(dir, ...LIVE, base));
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
@@ -210,7 +212,7 @@ export async function parts(
     if (!met) {
       await rootless(io, root);
     }
-    const base = met || from || EMPTY;
+    const base = met || from || (await emptyTree(io, root));
     return [
       {
         dir: root,
@@ -252,16 +254,15 @@ export async function parts(
       (want && (await prBase(io, dir, want))) || (await integration(io, dir));
     const base = await baseOf(io, dir, head, refs);
     // Main's tip (or the PR's base's), the first of its refs that moved past the base: never a local main behind it
-    const past =
-      base === EMPTY
-        ? ""
-        : await run(
-            dir,
-            "for-each-ref",
-            `--no-merged=${base}`,
-            "--format=%(refname) %(objectname)",
-            ...refs
-          );
+    const past = isEmpty(base)
+      ? ""
+      : await run(
+          dir,
+          "for-each-ref",
+          `--no-merged=${base}`,
+          "--format=%(refname) %(objectname)",
+          ...refs
+        );
     const tips = new Map(
       past.split("\n").map((l) => l.split(" ") as [string, string])
     );

@@ -2,8 +2,15 @@ import type { Io } from "../git";
 import { nameOf } from "./paths";
 import type { Target } from "./types";
 
-/** Git's empty tree: the base of a first commit. */
-export const EMPTY = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
+/** Git's empty tree, by its id in SHA-1 and in SHA-256: the base of a first commit. */
+const EMPTY = [
+  "4b825dc642cb6eb9a060e54bf8d69288fbee4904",
+  "6ef19b41225c5369f1c104d45d8d85efa9b057b53b14b4b9b939dd74decc5321",
+];
+export const isEmpty = (base: string) => EMPTY.includes(base);
+/** The empty tree as a repo names it, in its own kind of id. */
+export const emptyTree = async (io: Pick<Io, "git">, dir: string) =>
+  (await io.git(["-C", dir, "hash-object", "-t", "tree", "/dev/null"])).trim();
 
 export const z = (out: string) => out.split("\0").filter(Boolean);
 
@@ -171,7 +178,7 @@ export async function baseOf(
   if (!base) {
     await rootless(io, dir, from.length > 0);
   }
-  return base || EMPTY;
+  return base || emptyTree(io, dir);
 }
 
 /** A repo's worktrees: each one's folder, head and branch. */

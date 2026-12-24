@@ -12,7 +12,14 @@ import type { Needless, NeedlessKind } from "./needless";
 import { resolve } from "./paths";
 import { name, walk } from "./refs";
 import type { Ref } from "./refs";
-import { EMPTY, baseOf, integration, uncommitted, worktrees, z } from "./repo";
+import {
+  baseOf,
+  integration,
+  isEmpty,
+  uncommitted,
+  worktrees,
+  z,
+} from "./repo";
 import type { Flag, Link } from "./types";
 import type { Far, Shelved, Workspace } from "./workspace";
 
@@ -424,7 +431,7 @@ export async function overlaps(
     return [];
   }
   // Ours: the change's head; in a worktree's review, the HEAD its uncommitted changes sit on
-  const ourHead = p.head || (p.base === EMPTY ? "" : p.base);
+  const ourHead = p.head || (isEmpty(p.base) ? "" : p.base);
   /** The newest commit both heads hold. */
   const shared = async (head: string) =>
     ourHead && head

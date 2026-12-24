@@ -481,6 +481,14 @@ describe("getting around the code", () => {
     }
   });
 
+  test("/api/blame: a repo whose ids are SHA-256", async () => {
+    const dir = scratch();
+    git(dir, "init", "-qb", "main", "--object-format=sha256");
+    const rev = commit(dir, { "a.ts": "one\ntwo\n" });
+    const b = await (await start(dir)).json("/api/blame?path=a.ts");
+    expect(who(b, { [rev]: "base" })).toEqual(["base:1:one", "base:2:two"]);
+  });
+
   test("/api/blame: the commits .git-blame-ignore-revs names are skipped; a review's side, and a submodule's file, are blamed where they are", async () => {
     const { dir, base, second } = blamed();
     write(dir, { ".git-blame-ignore-revs": `${second}\n` });
