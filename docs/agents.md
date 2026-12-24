@@ -60,6 +60,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
         │     a doc's verbs: treefy doc edit, section set and doc add, or MCP's doc and section; the store's: treefy notes, tour, prereview and doubt
         │     an Edit, MultiEdit, Write or NotebookEdit; any other file passes, and the person's own edits never reach the hook
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it, or in a repo reviewed with treefy whose branch has no tree doc, to draw the flow → mod/guard.ts#handOver, mod/guard.ts#reviewed
+        │     a repo treefy isn't used in asked once, and again after ten minutes, a Markdown file edited there or a command of git's or treefy's (mod/guard.ts#forget)
         │     a repo with no tree docs that no agent used treefy in, or Markdown, or a test: nothing; whether a repo has tree docs, asked once a session
         ├── A commit or a PR through the shell → the repo whose HEAD it moved, or that the PR is of, checked at the stop too, as no edit was seen → mod/guard.ts#ending
         ├── A stop after a change → held once with what's left of it, once for a branch whatever repos of the workspace changed, never twice with the same words; not while it waits for agents it started → mod/guard.ts#leftAsks

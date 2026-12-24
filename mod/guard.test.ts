@@ -361,6 +361,27 @@ test("whether a repo has tree docs at all is asked once: the first edits of two 
   ]);
 });
 
+test("a repo treefy isn't used in is asked once, not at each new file, until a command or a Markdown file may have brought tree docs", async ($, on) => {
+  const s: Shop = { plain: true };
+  shop(on, s);
+  const asked = async (act: () => unknown) => {
+    s.ran = [];
+    await act();
+    return s.ran.length;
+  };
+  await bash($, "git switch other");
+  expect(await asked(() => edit($, "/plain/a.ts"))).toBe(2);
+  expect(await asked(() => edit($, "/plain/b.ts"))).toBe(0);
+  await bash($, "ls");
+  expect(await asked(() => edit($, "/plain/c.ts"))).toBe(0);
+  await bash($, "git merge docs");
+  expect(await asked(() => edit($, "/plain/d.ts"))).toBe(2);
+  expect(await asked(() => edit($, "/plain/docs/new.md"))).toBe(2);
+  await bash($, "treefy init");
+  s.plain = false;
+  expect((await edit($, "/plain/e.ts")).context).toHaveLength(1);
+});
+
 for (const [what, s] of [
   ["a repo with no tree docs", { plain: true }],
   ["no treefy installed", { none: true }],

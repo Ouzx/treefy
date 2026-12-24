@@ -149,6 +149,14 @@ async function refused($: EngineInterface, edited: string, written?: string) {
 /** The repos, by their top folder, that have tree docs, as `treefy docs` lists them: a repo keeps them, so each is asked once. */
 const docful = new Set<string>();
 
+/** The repos, by their top folder, that treefy has nothing to say in, no tree doc and nothing kept, each with when it was asked. */
+const bare = new Map<string, number>();
+/** How long one stays so without being asked: another agent, or you, may set treefy up in it meanwhile. */
+const BARE = 10 * 60_000;
+/** A command that may bring tree docs into a repo has each asked again. */
+export const forget = (command: string) =>
+  /\b(treefy|git)\b/.test(command) && bare.clear();
+
 /** Whether a store holds a tour, a pre-review or a line of the merge order: a file in one of their folders. */
 const HOLDS =
   'for d in tours prereviews lines; do for f in "$1/$d"/*.json; do [ -e "$f" ] && exit 0; done; done; exit 1';
@@ -190,6 +198,12 @@ export async function handOver(
   }
   const [root = "", prefix = ""] = top.stdout.split("\n");
   const path = `${prefix}${file.slice(dir.length + 1)}`;
+  // Asked once a repo, not twice a file: most repos the plugin runs in may never have used treefy. A Markdown file may be its first doc
+  if (/\.md$/i.test(path)) {
+    bare.delete(root);
+  } else if (Date.now() - (bare.get(root) ?? 0) < BARE) {
+    return {};
+  }
   const named = await treefy($, root, "docs", path);
   if (named?.trim()) {
     const must = named.includes(", must read\n")
@@ -211,6 +225,7 @@ export async function handOver(
   if (!docful.has(root)) {
     const docs = await treefy($, root, "docs");
     if (docs === undefined || (!docs.trim() && !(await reviewed($, root)))) {
+      bare.set(root, Date.now());
       return {};
     }
     if (!docs.trim()) {

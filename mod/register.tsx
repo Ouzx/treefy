@@ -2,7 +2,14 @@ import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register, RenderElement } from "claude-code";
 
 import { blocks, isTree } from "../packages/core/src";
-import { ending, handOver, leftAsks, notesAtStart, refusal } from "./guard";
+import {
+  ending,
+  forget,
+  handOver,
+  leftAsks,
+  notesAtStart,
+  refusal,
+} from "./guard";
 import { ROOM, START, view } from "./view";
 
 const VIEWS = { plugin: "treefy", key: "views" } as const;
@@ -180,6 +187,7 @@ export const register: Register = (on) => {
       .then((cwd) => ending($, e.command, cwd))
       .catch(() => undefined);
     const ran = await next(e);
+    forget(e.command);
     for (const root of (await ended?.().catch(() => [])) ?? []) {
       changed.add(root);
     }
