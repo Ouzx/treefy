@@ -5019,3 +5019,58 @@ test("on Diff the box says what its key does there: the page's own find, as on R
   await row("Find in this review").click();
   await expect(page.locator(".fd-q")).toBeFocused();
 });
+
+test.describe("the session, when it can't and when it's folded", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("a new session the server refuses says so, the one open kept", async ({
+    page,
+  }) => {
+    const thrown: string[] = [];
+    page.on("pageerror", (e) => thrown.push(e.message));
+    await open(page, "#overview");
+    await page.keyboard.press("KeyT");
+    await page.route("**/api/sessions/active?*", (route) =>
+      route.fulfill({ json: { error: "the disk is full" }, status: 500 })
+    );
+    await page.getByRole("button", { name: "Start a new session" }).click();
+    await expect(page.locator(".toast")).toHaveText(
+      "The session wasn't opened: the disk is full"
+    );
+    await page.keyboard.press("Alt+KeyT");
+    await expect(page.locator(".toast")).toHaveText(
+      "The session wasn't opened: the disk is full"
+    );
+    expect(thrown).toEqual([]);
+  });
+
+  test("an image dropped on the window with the session folded goes in the next note, never opened in the app's place", async ({
+    page,
+  }) => {
+    await open(page, "#overview");
+    const drop = (type: string) =>
+      page.evaluate((type) => {
+        const png = Uint8Array.from(
+          atob(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+          ),
+          (c) => c.charCodeAt(0)
+        );
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(
+          new File([png], "cup.png", { type: "image/png" })
+        );
+        const e = new DragEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer,
+        });
+        document.querySelector("main")!.dispatchEvent(e);
+        return e.defaultPrevented;
+      }, type);
+    expect(await drop("dragover")).toBe(true);
+    expect(await drop("drop")).toBe(true);
+    await expect(page.locator(".dfield .nimg img")).toHaveCount(1);
+    await page.getByRole("button", { name: "Take image 1 out" }).click();
+  });
+});

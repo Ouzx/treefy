@@ -109,6 +109,22 @@ const editNote = (n: Note) => {
   });
 };
 
+/** Files dragged over the window; and the ones let go there, till the composer takes them. */
+const over = signal(false);
+const dropped = signal<readonly File[]>([]);
+
+/** Opens another session, or a new one, then `done`; refused, it says why, and the one open stays. */
+async function turnTo(done: () => void, id?: string) {
+  try {
+    await openSession(id);
+    done();
+  } catch (e) {
+    toast(
+      `The session wasn't opened: ${e instanceof Error ? e.message : String(e)}`
+    );
+  }
+}
+
 /** The image shown large, by its name in the store. */
 const large = signal<string | undefined>(undefined);
 
@@ -255,6 +271,37 @@ function asPrompt(id: string, open: Note[]) {
  * `treefy notes` reads, so your agent picks up where you are without being told which.
  */
 export function SessionDock() {
+  // An image let go anywhere on the window goes in the note, the session opened for it when folded; never opened by the browser in the
+  // app's place
+  useEffect(() => {
+    const drag = (e: DragEvent) => {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        over.value = true;
+      }
+    };
+    // Left for another window: on its way from one element to the next, it names the next
+    const leave = (e: DragEvent) => !e.relatedTarget && (over.value = false);
+    const drop = (e: DragEvent) => {
+      over.value = false;
+      const files = [...(e.dataTransfer?.files ?? [])];
+      if (files.length) {
+        e.preventDefault();
+        if (project.value) {
+          dropped.value = files;
+          sessionOpen.value = true;
+        }
+      }
+    };
+    addEventListener("dragover", drag);
+    addEventListener("dragleave", leave);
+    addEventListener("drop", drop);
+    return () => {
+      removeEventListener("dragover", drag);
+      removeEventListener("dragleave", leave);
+      removeEventListener("drop", drop);
+    };
+  }, []);
   const waiting = notes.value.filter((n) => !n.resolved).length;
   // A layer while open: Esc folds it when it's on top
   useLayer(
@@ -386,34 +433,14 @@ function Dock() {
       setComing((n) => n - 1);
     }
   };
-  // An image let go anywhere on the window goes in the note, never opened by the browser in the app's place
-  const [over, setOver] = useState(false);
+  // Files let go on the window, folded or not (SessionDock)
+  const files = dropped.value;
   useEffect(() => {
-    const drag = (e: DragEvent) => {
-      if (e.dataTransfer?.types.includes("Files")) {
-        e.preventDefault();
-        setOver(true);
-      }
-    };
-    // Left for another window: on its way from one element to the next, it names the next
-    const leave = (e: DragEvent) => !e.relatedTarget && setOver(false);
-    const drop = (e: DragEvent) => {
-      setOver(false);
-      const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) {
-        e.preventDefault();
-        void attach(files);
-      }
-    };
-    addEventListener("dragover", drag);
-    addEventListener("dragleave", leave);
-    addEventListener("drop", drop);
-    return () => {
-      removeEventListener("dragover", drag);
-      removeEventListener("dragleave", leave);
-      removeEventListener("drop", drop);
-    };
-  }, []);
+    if (files.length) {
+      dropped.value = [];
+      void attach(files);
+    }
+  }, [files]);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(0);
   const [menu, setMenu] = useState(false);
@@ -641,7 +668,7 @@ function Dock() {
       if (k === "copyNotes") {
         void copyAll();
       } else {
-        void openSession().then(() => (setMenu(false), setCopied(0)));
+        void turnTo(() => (setMenu(false), setCopied(0)));
       }
     };
     document.addEventListener("keydown", keys);
@@ -650,7 +677,7 @@ function Dock() {
   return (
     <section
       ref={dock}
-      class={`dock ${over ? "over" : ""}`}
+      class={`dock ${over.value ? "over" : ""}`}
       role="dialog"
       aria-label="Review session"
       style={
@@ -719,7 +746,7 @@ function Dock() {
         <button
           type="button"
           class="iconbtn"
-          onClick={() => void openSession().then(() => setMenu(false))}
+          onClick={() => void turnTo(() => setMenu(false))}
           {...tip("Start a new session", "newSession")}
           aria-label="Start a new session"
         >
@@ -743,7 +770,7 @@ function Dock() {
               key={x.id}
               role="menuitem"
               class={x.id === id ? "on" : ""}
-              onClick={() => void openSession(x.id).then(() => setMenu(false))}
+              onClick={() => void turnTo(() => setMenu(false), x.id)}
             >
               <span class="dmt">{x.name || x.title || "No notes yet"}</span>
               <span class="faint">
@@ -773,7 +800,7 @@ function Dock() {
           <button
             type="button"
             class="btn small"
-            onClick={() => void openSession().then(() => setCopied(0))}
+            onClick={() => void turnTo(() => setCopied(0))}
             {...tip("Start a new session", "newSession")}
           >
             New session
