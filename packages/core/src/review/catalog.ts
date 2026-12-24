@@ -11,6 +11,7 @@ import {
   integration,
   selfOf,
   submodules,
+  texts,
   uncommitted,
   worktrees,
   z,
@@ -57,20 +58,16 @@ async function titles(
   base: string,
   paths: string[]
 ) {
-  const read = (r: string, path: string) =>
-    r
-      ? io.git(["-C", dir, "show", `${r}:${path}`]).catch(() => undefined)
-      : io.read(dir, path);
-  const out = new Map<string, TreeDoc>();
-  for (const path of paths.filter((x) => /\.md$/i.test(x))) {
-    const doc =
-      treeDoc((await read(rev, path)) ?? "") ??
-      treeDoc((await read(base, path)) ?? "");
-    if (doc) {
-      out.set(path, doc);
-    }
-  }
-  return out;
+  const text = texts(io, dir);
+  const docAt = async (r: string, path: string) =>
+    treeDoc((await (r ? text(`${r}:${path}`) : io.read(dir, path))) ?? "");
+  const md = paths.filter((x) => /\.md$/i.test(x));
+  const docs = await Promise.all(
+    md.map(async (path) => (await docAt(rev, path)) ?? docAt(base, path))
+  );
+  return new Map(
+    md.flatMap((path, i) => (docs[i] ? [[path, docs[i]] as const] : []))
+  );
 }
 
 /** Runs `fn` on each item, at most `n` at once, the results in the items' order. */

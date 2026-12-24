@@ -3,21 +3,18 @@ import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import type { Diff } from "../parse";
 import { walk } from "./refs";
-import { EMPTY, docPaths, filesAt } from "./repo";
+import { EMPTY, docPaths, filesAt, texts } from "./repo";
 import type { Part } from "./target";
 import type { DocChange } from "./types";
 
 /** One repo's part, loaded: its files at either version, the files each version holds, its tree docs read, and its code changes. */
 export async function load(io: Io, p: Part) {
-  const run = (...args: string[]) => io.git(["-C", p.dir, ...args]);
+  const text = texts(io, p.dir);
   const cache = new Map<string, Promise<string | undefined>>();
   const at = (rev: string, path: string) => {
     const key = `${rev}:${path}`;
     if (!cache.has(key)) {
-      cache.set(
-        key,
-        rev ? run("show", key).catch(() => undefined) : io.read(p.dir, path)
-      );
+      cache.set(key, rev ? text(key) : io.read(p.dir, path));
     }
     return cache.get(key)!;
   };
@@ -46,18 +43,21 @@ export async function load(io: Io, p: Part) {
       ...docDiff(a, b),
       attach: [],
     });
-  for (const f of p.changes) {
-    if (!/\.md$/i.test(f.path) && !/\.md$/i.test(f.from ?? "")) {
-      continue;
-    }
-    const a =
-      f.status === "added"
-        ? undefined
-        : treeDoc((await at(p.base, f.from ?? f.path)) ?? "");
-    const b =
-      f.status === "deleted"
-        ? undefined
-        : treeDoc((await at(p.head, f.path)) ?? "");
+  const docAt = async (rev: string, path: string) =>
+    treeDoc((await at(rev, path)) ?? "");
+  const touched = p.changes.filter(
+    (f) => /\.md$/i.test(f.path) || /\.md$/i.test(f.from ?? "")
+  );
+  const versions = await Promise.all(
+    touched.map((f) =>
+      Promise.all([
+        f.status === "added" ? undefined : docAt(p.base, f.from ?? f.path),
+        f.status === "deleted" ? undefined : docAt(p.head, f.path),
+      ])
+    )
+  );
+  for (const [i, f] of touched.entries()) {
+    const [a, b] = versions[i]!;
     if (a || b) {
       make(f.path, f.from, f.status, a, b);
     }
@@ -65,13 +65,11 @@ export async function load(io: Io, p: Part) {
   const changed = new Set(docs.map((d) => d.path));
   // A doc the change renamed is read at its new path alone: never again at its old one, which main's tip may still hold
   const moved = new Set(docs.flatMap((d) => d.from ?? []));
-  for (const path of found) {
-    const d =
-      changed.has(path) || moved.has(path)
-        ? undefined
-        : treeDoc((await at(left, path)) ?? "");
-    if (d) {
-      make(path, undefined, "unchanged", d, d);
+  const rest = found.filter((path) => !changed.has(path) && !moved.has(path));
+  const same = await Promise.all(rest.map((path) => docAt(left, path)));
+  for (const [i, path] of rest.entries()) {
+    if (same[i]) {
+      make(path, undefined, "unchanged", same[i], same[i]);
     }
   }
   return {

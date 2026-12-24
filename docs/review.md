@@ -20,6 +20,7 @@ Legend: ① must read
 │         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts
 ├── 4. The tree docs → packages/core/src/review/load.ts#load
+│     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
 │   ├── Unchanged → kept when a node explains a hunk

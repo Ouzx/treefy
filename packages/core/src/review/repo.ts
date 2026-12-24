@@ -128,6 +128,51 @@ export async function filesAt(io: Io, dir: string, rev: string) {
   return new Set(z(all).filter((f) => !deleted.has(f)));
 }
 
+/**
+ * Files as commits hold them, each asked by its name, `<commit>:<path>`: the ones asked for in one go are read by one git (`Io.texts`),
+ * so whoever needs many asks for them all, then waits. Undefined for one that isn't there.
+ */
+export function texts(io: Io, dir: string) {
+  let asked: {
+    name: string;
+    done: (text: string | undefined) => void;
+    failed: (e: unknown) => void;
+  }[] = [];
+  const read = async (names: string[]) => {
+    if (io.texts) {
+      return io.texts(dir, names);
+    }
+    const out: (string | undefined)[] = [];
+    for (const name of names) {
+      out.push(await io.git(["-C", dir, "show", name]).catch(() => undefined));
+    }
+    return out;
+  };
+  return (name: string) =>
+    new Promise<string | undefined>((done, failed) => {
+      if (!asked.length) {
+        // Once whoever asks now has asked for all it needs
+        void Promise.resolve().then(() => {
+          const all = asked;
+          asked = [];
+          read(all.map((x) => x.name)).then(
+            (out) => {
+              for (const [i, x] of all.entries()) {
+                x.done(out[i]);
+              }
+            },
+            (e: unknown) => {
+              for (const x of all) {
+                x.failed(e);
+              }
+            }
+          );
+        });
+      }
+      asked.push({ name, done, failed });
+    });
+}
+
 /** The branch a review is on: a branch's, or the one a worktree has checked out; none for a commit's or a detached worktree's. */
 export const branchOf = (io: Io, target: Target) =>
   target.kind === "branch"

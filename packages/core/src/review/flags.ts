@@ -284,37 +284,40 @@ export async function stale(
     r.path
       ? resolve(files["-"], doc, r.path).some((f) => touched.has(f))
       : touches(r, p.prefix, ws, changed);
-  const flags: Flag[] = [];
-  for (const { doc, all, byId, refs } of docs) {
-    if (doc.status === "deleted") {
-      continue;
-    }
-    for (const [id] of all) {
-      for (const r of refs.get(id)!) {
-        if (
-          !r.sides.includes("+") ||
-          (doc.status === "unchanged" && !mine(r, doc.path))
-        ) {
-          continue;
-        }
-        const reason = await why(r, doc.path);
-        // In a doc the change left alone (read from main's tip, it may name what main added since), only what the change broke
-        if (
-          reason &&
-          !(doc.status === "unchanged" && (await why(r, doc.path, "-")))
-        ) {
-          flags.push({
-            kind: "stale",
-            doc: out(doc.path),
-            node: id,
-            ref: r.text,
-            text: `${out(doc.path)} › ${name(byId.get(id)!)}: ${r.text}: ${reason}`,
-          });
-        }
-      }
-    }
-  }
-  return flags;
+  // Each reference checked, all at once, so the files they name are read by one git; the flags in the docs' order
+  const checks = docs.flatMap(({ doc, all, byId, refs }) =>
+    doc.status === "deleted"
+      ? []
+      : all.flatMap(([id]) =>
+          refs
+            .get(id)!
+            .filter(
+              (r) =>
+                r.sides.includes("+") &&
+                (doc.status !== "unchanged" || mine(r, doc.path))
+            )
+            .map((r) => ({ doc, id, node: byId.get(id)!, r }))
+        )
+  );
+  const found = await Promise.all(
+    checks.map(async ({ doc, id, node, r }): Promise<Flag[]> => {
+      const reason = await why(r, doc.path);
+      // In a doc the change left alone (read from main's tip, it may name what main added since), only what the change broke
+      return reason &&
+        !(doc.status === "unchanged" && (await why(r, doc.path, "-")))
+        ? [
+            {
+              kind: "stale",
+              doc: out(doc.path),
+              node: id,
+              ref: r.text,
+              text: `${out(doc.path)} › ${name(node)}: ${r.text}: ${reason}`,
+            },
+          ]
+        : [];
+    })
+  );
+  return found.flat();
 }
 
 /**

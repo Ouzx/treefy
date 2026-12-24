@@ -37,6 +37,11 @@ export interface Io {
   read(root: string, path: string): Promise<string | undefined>;
   /** Its size in bytes, as `read` would find it, or undefined. Without it, an untracked file is read whole to be measured. */
   size?(root: string, path: string): Promise<number | undefined>;
+  /**
+   * The text of each file named `<commit>:<path>` in the repo at `dir`, in the names' order, undefined for one that isn't there: read by
+   * one git, however many. Without it, each is a `git show` of its own (review/repo.ts#texts).
+   */
+  texts?(dir: string, names: string[]): Promise<(string | undefined)[]>;
 }
 
 export type Status = "added" | "deleted" | "modified" | "renamed";

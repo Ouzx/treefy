@@ -83,11 +83,27 @@ export async function linksOf({
       }
     }
   }
+  const pathsOf = (
+    f: (typeof code)[number]
+  ): Record<Diff, string | undefined> => ({
+    "+": f.status === "deleted" ? undefined : f.path,
+    "-": f.status === "added" ? undefined : (f.from ?? f.path),
+  });
+  // The symbols the hunks below are held against, asked for together, so their files are read by one git
+  for (const f of code.filter((x) => x.hunks.length)) {
+    for (const [side, path] of Object.entries(pathsOf(f)) as [
+      Diff,
+      string | undefined,
+    ][]) {
+      for (const { r } of path ? (byFile.get(`${side}${path}`) ?? []) : []) {
+        if (r.symbol) {
+          void range(side, path!, r.symbol);
+        }
+      }
+    }
+  }
   for (const f of code) {
-    const paths: Record<Diff, string | undefined> = {
-      "+": f.status === "deleted" ? undefined : f.path,
-      "-": f.status === "added" ? undefined : (f.from ?? f.path),
-    };
+    const paths = pathsOf(f);
     const units = f.hunks.length
       ? f.hunks.map((h, i) => [i, touched(h)] as const)
       : ([[-1, undefined]] as const);

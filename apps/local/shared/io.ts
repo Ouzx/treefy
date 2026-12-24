@@ -73,6 +73,38 @@ export const io: Io = {
     const real = await inside(root, path);
     return real ? (await stat(real).catch(() => undefined))?.size : undefined;
   },
+  // One git reads them all: a name a line, each answered by a line that says its kind and its size in bytes, then the bytes
+  texts: async (dir, names) => {
+    // A name with a line break would be two: git show takes it as it is
+    const asked = names.filter((n) => !n.includes("\n"));
+    const out = asked.length
+      ? await gitBytes(
+          ["-C", dir, "cat-file", "--batch"],
+          `${asked.join("\n")}\n`
+        )
+      : Buffer.alloc(0);
+    const found = new Map<string, string>();
+    let at = 0;
+    for (const name of asked) {
+      const end = out.indexOf(10, at);
+      const [, kind, size] =
+        /^[0-9a-f]+ (\w+) (\d+)$/.exec(out.toString("utf-8", at, end)) ?? [];
+      at = end + 1;
+      if (kind) {
+        if (kind === "blob") {
+          found.set(name, out.toString("utf-8", at, at + Number(size)));
+        }
+        at += Number(size) + 1;
+      }
+    }
+    return Promise.all(
+      names.map((n) =>
+        n.includes("\n")
+          ? io.git(["-C", dir, "show", n]).catch(() => undefined)
+          : found.get(n)
+      )
+    );
+  },
 };
 
 /** Runs a git command that writes: io's git takes exit 1 as git's "no", which here is a refusal, so any exit but 0 rejects with git's words. */
@@ -100,10 +132,10 @@ export async function inside(root: string, path: string) {
   return (await stat(real).catch(() => undefined))?.isFile() ? real : undefined;
 }
 
-/** Git's output as bytes, for a blob that isn't text (an image); its failure rejects with its words. */
-export const gitBytes = (args: string[]) =>
-  new Promise<Buffer>((done, failed) =>
-    execFile(
+/** Git's output as bytes, for a blob that isn't text (an image), given `input` when it reads some; its failure rejects with its words. */
+export const gitBytes = (args: string[], input = "") =>
+  new Promise<Buffer>((done, failed) => {
+    const git = execFile(
       "git",
       ["-c", "core.fsmonitor=false", ...args],
       { encoding: "buffer", maxBuffer: Infinity },
@@ -111,5 +143,8 @@ export const gitBytes = (args: string[]) =>
         err
           ? failed(new Error(text.toString().trim() || err.message))
           : done(out)
-    )
-  );
+    );
+    // Git gone before it read it all says why itself
+    git.stdin?.on("error", () => {});
+    git.stdin?.end(input);
+  });
