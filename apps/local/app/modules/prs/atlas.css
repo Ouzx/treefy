@@ -122,7 +122,9 @@
   stroke-width: 1.5;
   transform-box: fill-box;
   transform-origin: center;
-  animation: pulse 2.6s ease-out infinite;
+  scale: var(--size);
+  opacity: var(--shown);
+  animation: a-pulse 2.6s ease-out infinite;
 }
 @keyframes pulse {
   from {
@@ -132,6 +134,16 @@
   to {
     transform: scale(2.1);
     opacity: 0;
+  }
+}
+/* The same by the graph's own numbers, as all that moves in a map (graph.css) */
+@keyframes a-pulse {
+  from {
+    --shown: 0.7;
+  }
+  to {
+    --size: 2.1;
+    --shown: 0;
   }
 }
 /* The atlases' shapes: metro lines, lanes of cards, islands and rings, for docs and PRs alike */

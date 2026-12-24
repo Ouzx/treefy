@@ -30,28 +30,36 @@
   --line-6: #0ca30c;
 }
 .g-pop {
+  opacity: var(--shown);
+  scale: var(--size);
   animation: g-pop 0.42s var(--ease-out) backwards;
   animation-delay: calc(var(--i, 0) * 14ms);
-  transition: transform 0.18s var(--ease-out);
+  transition: --size 0.18s var(--ease-out);
 }
 @keyframes g-pop {
   from {
-    opacity: 0;
-    transform: scale(0.35);
+    --shown: 0;
+    --size: 0.35;
   }
 }
 .g-ground {
-  animation: g-fade 0.4s ease backwards;
+  opacity: var(--shown);
+  animation: g-show 0.4s ease backwards;
 }
 @keyframes g-fade {
   from {
     opacity: 0;
   }
 }
-/* How much of a line, a node or a name shows. A graph fades them by this number, all at once under a hover, never by a transition or
-   an animation of opacity itself: that gives each its own layer, a line's as large as the stage, and a hundred of them ran the
-   graphics card out of room, so the page went dark and back */
+/* How much of what a map draws shows, and its size. A map moves by these numbers alone, never by an animation or a transition of
+   opacity, transform or scale themselves: one of those takes a layer of the graphics card, and so does each thing drawn after it, a
+   line's as large as the stage. A hundred of them ran the card out of room, so the page went dark and back */
 @property --shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 1;
+}
+@property --size {
   syntax: "<number>";
   inherits: false;
   initial-value: 1;
@@ -110,15 +118,16 @@
 .g-line.hued,
 .g-join.hued {
   stroke: var(--c);
-  transition: opacity 0.2s ease;
+  opacity: var(--shown);
+  transition: --shown 0.2s ease;
 }
 .g-line.hued.merged,
 .g-join.hued.merged {
-  opacity: 0.6;
+  --shown: 0.6;
 }
 .g-line.hued.closed,
 .g-join.hued.closed {
-  opacity: 0.4;
+  --shown: 0.4;
 }
 .g-lane {
   fill: color-mix(in srgb, var(--fg) 3%, transparent);
@@ -269,30 +278,31 @@
 }
 /* A marker grows under the pointer and while held, and gives under a press */
 .g-mk {
-  transition: transform 0.18s var(--ease-out);
+  scale: var(--size);
+  transition: --size 0.18s var(--ease-out);
 }
 .g-node:hover .g-mk,
 .g-node.hot .g-mk {
-  transform: scale(1.22);
+  --size: 1.22;
 }
 .g-node.star:hover .g-mk,
 .g-node.star.hot .g-mk {
-  transform: scale(1.06);
+  --size: 1.06;
 }
 .g-node:active .g-mk {
-  transform: scale(0.88);
+  --size: 0.88;
 }
 .g-node.held .g-mk {
-  transform: scale(1.3);
+  --size: 1.3;
 }
 .g-node.held {
   cursor: grabbing;
 }
 .g-node.card:hover .g-pop {
-  transform: scale(1.02);
+  --size: 1.02;
 }
 .g-node.card:active .g-pop {
-  transform: scale(0.98);
+  --size: 0.98;
 }
 .g-pin {
   fill: none;
@@ -301,12 +311,14 @@
   stroke-dasharray: 2 3;
   transform-box: fill-box;
   transform-origin: center;
+  scale: var(--size);
+  opacity: var(--shown);
   animation: gm-pin 0.35s var(--pr-pop) backwards;
 }
 @keyframes gm-pin {
   from {
-    scale: 1.5;
-    opacity: 0;
+    --size: 1.5;
+    --shown: 0;
   }
 }
 /* The PR picked: a halo that rings in around its marker */
@@ -316,6 +328,8 @@
   stroke-width: 2;
   transform-box: fill-box;
   transform-origin: center;
+  scale: var(--size);
+  opacity: var(--shown);
   animation: gm-pin 0.3s var(--pr-pop) backwards;
 }
 .g-node.chg .disc {
@@ -397,12 +411,14 @@ svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
 .gm-restack {
   transform-box: fill-box;
   transform-origin: center;
+  scale: var(--size);
+  opacity: var(--shown);
   animation: gm-in 0.42s var(--pr-pop) backwards;
 }
 @keyframes gm-in {
   from {
-    scale: 0.3;
-    opacity: 0;
+    --size: 0.3;
+    --shown: 0;
   }
 }
 .gm-clash {
@@ -435,7 +451,13 @@ svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
 .gm-chk .gm-run {
   fill: #fff;
   stroke: none;
-  animation: pulse2 1.2s ease-in-out infinite;
+  opacity: var(--shown);
+  animation: gm-run 1.2s ease-in-out infinite;
+}
+@keyframes gm-run {
+  50% {
+    --shown: 0.55;
+  }
 }
 .gm-restack > circle {
   fill: var(--amber-fill);
@@ -456,10 +478,10 @@ svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
 }
 .g-node.hub:hover .g-mk,
 .g-node.hub.hot .g-mk {
-  transform: scale(1.06);
+  --size: 1.06;
 }
 .g-node.hub:active .g-mk {
-  transform: scale(0.95);
+  --size: 0.95;
 }
 .g-node.hub.sel .g-hub {
   stroke: var(--accent);

@@ -3341,24 +3341,34 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     expect(top).toBe(line);
   });
 
-  test("a node hovered in an atlas fades the others without a layer each on the graphics card, as a shape's lines come in too", async ({
+  test("nothing in an atlas moves on a layer of the graphics card, as its shape comes in nor as a node is hovered: one there puts all drawn after it on layers too", async ({
     page,
   }) => {
-    // What moves on the map's lines and nodes, and whether it's by opacity, which gives each one a layer
+    // What moves in the map, and what of it by a property the browser gives a layer for
     const moving = () =>
       page.evaluate(() => {
         const all = document.getAnimations().flatMap((a) => {
           const effect = a.effect as KeyframeEffect;
-          return effect.target?.matches(".g-edge, .g-node, .g-node text")
-            ? [effect.getKeyframes().some((k) => "opacity" in k)]
-            : [];
+          return effect.target?.closest(".atlas-stage .graph") ? [effect] : [];
         });
-        return { all: all.length, byOpacity: all.filter(Boolean).length };
+        const layered = all.filter((effect) =>
+          effect
+            .getKeyframes()
+            .some((k) =>
+              ["opacity", "transform", "scale", "translate", "rotate"].some(
+                (x) => x in k
+              )
+            )
+        );
+        return {
+          all: all.length,
+          layered: layered.map((x) => x.target!.getAttribute("class")),
+        };
       });
     await open(page, "#docs");
     // Another shape's lines come in, as the first one's did
     await page.locator(".shapes button").nth(1).click();
-    expect((await moving()).byOpacity).toBe(0);
+    expect((await moving()).layered).toEqual([]);
     await page.waitForTimeout(1200);
     // One in sight, tied to a few of the others
     const [x, y] = await page.evaluate(() => {
@@ -3379,9 +3389,9 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     const far = page.locator(
       `.g-node[data-id="${await dim.getAttribute("data-id")}"]`
     );
-    const { all, byOpacity } = await moving();
+    const { all, layered } = await moving();
     expect(all).toBeGreaterThan(0);
-    expect(byOpacity).toBe(0);
+    expect(layered).toEqual([]);
     await expect(far).toHaveCSS("opacity", "0.22");
     await page.mouse.move(2, 2);
     await expect(far).toHaveCSS("opacity", "1");
