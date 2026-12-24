@@ -3,7 +3,7 @@ import { docDiff, label, treeDoc } from "../doc";
 import type { Io } from "../git";
 import { parse } from "../parse";
 import { mustRead, nodes } from "../view";
-import { normal, resolve } from "./paths";
+import { nameOf, normal, resolve } from "./paths";
 import { name, walk } from "./refs";
 import {
   baseOf,
@@ -261,9 +261,19 @@ export async function docsNaming(
     ...(await submodules(io, root)),
   ];
   const wanted = new Set(paths);
+  // A reference ends in its file's name, as written: a doc whose words hold none of these names none of the files
+  const ends = [...new Set(paths.map(nameOf))];
   const files = new Map<string, Promise<Set<string>>>();
   const out: Naming[] = [];
   for (const { dir, prefix, path, doc } of await working(io, repos)) {
+    if (!paths.length) {
+      out.push({ path: `${prefix}${path}`, title: doc.title, nodes: [] });
+      continue;
+    }
+    const words = [doc.tree, ...doc.sections.map((s) => s.body)];
+    if (!ends.some((name) => words.some((w) => w.includes(name)))) {
+      continue;
+    }
     const { all, refs } = walk({
       path,
       status: "unchanged",
@@ -292,30 +302,28 @@ export async function docsNaming(
       return hit.length === 1 && wanted.has(`${prefix}${hit[0]}`);
     };
     const must = mustRead(parse(doc.tree));
-    const nodes_ = wanted.size
-      ? all.flatMap(([id, n]) => {
-          const named = [
-            ...new Set(
-              refs
-                .get(id)!
-                .filter((r) => r.path !== undefined && names(r.path))
-                .map((r) => r.text)
-            ),
-          ];
-          return named.length
-            ? [
-                {
-                  id,
-                  label: name(n),
-                  refs: named,
-                  ...(must.has(id) && { must: true as const }),
-                },
-              ]
-            : [];
-        })
-      : [];
-    if (!paths.length || nodes_.length) {
-      out.push({ path: `${prefix}${path}`, title: doc.title, nodes: nodes_ });
+    const naming = all.flatMap(([id, n]) => {
+      const named = [
+        ...new Set(
+          refs
+            .get(id)!
+            .filter((r) => r.path !== undefined && names(r.path))
+            .map((r) => r.text)
+        ),
+      ];
+      return named.length
+        ? [
+            {
+              id,
+              label: name(n),
+              refs: named,
+              ...(must.has(id) && { must: true as const }),
+            },
+          ]
+        : [];
+    });
+    if (naming.length) {
+      out.push({ path: `${prefix}${path}`, title: doc.title, nodes: naming });
     }
   }
   return out;

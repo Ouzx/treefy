@@ -935,6 +935,17 @@ test("a review asks git for each thing once, however many of its parts need it",
   expect(asked.filter((a, i) => asked.indexOf(a) !== i)).toEqual([]);
 });
 
+test("the files are listed to resolve a reference only where a doc's words hold the name asked for", async () => {
+  dir = base();
+  const { asked, told } = heard();
+  // Every file of the checkout listed, not its docs alone
+  const lists = () => asked.filter((a) => a.endsWith("--exclude-standard"));
+  expect(await docsNaming(told, dir, ["src/other.ts"])).toEqual([]);
+  expect(lists()).toEqual([]);
+  expect(await docsNaming(told, dir, ["src/job.ts"])).toHaveLength(1);
+  expect(lists()).toHaveLength(1);
+});
+
 test("the tree docs that name given files, across the repo and its submodules, as the review reads their references", async () => {
   const lib = repo({
     "lib.ts": "export function load() {\n  return 1\n}\n",
