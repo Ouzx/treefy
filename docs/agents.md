@@ -10,8 +10,9 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
-│   ├── The full trees → when the person asks for them: the merge order when a pull request is open, a change log for each repo the session changed, the session story
-│   │     read from git and GitHub as they stand, not from memory; no pull request open → one line says so
+│   ├── The full trees → when the person asks for them: the merge order when a pull request is open, the merged PRs and how far each is proven in production, a change log for each repo it changed, the session story
+│   │     read from git and GitHub as they stand, not from memory; no pull request open, or nothing merged → one line says so
+│   │     the merged PRs grouped by proof: a real case seen, no trouble yet, never tried, waiting for something; the agent settles what reading alone can, changes nothing in production, and gives the steps for the rest
 │   ├── Notes and tours → treefy next as work starts, treefy notes and notes --resolve as the person reviews, treefy tour --write, treefy message --write and treefy task --says once the PR is open ← see [[docs/notes]]
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there

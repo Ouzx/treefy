@@ -339,7 +339,7 @@ The skill runs the `treefy` command you installed, and tells Claude how to insta
 | --- | --- |
 | Claude Code's prompt | `/plugin install treefy --marketplace Ouzx/treefy`, then `y` to add the marketplace and pick a scope |
 | A shell | `claude plugin install treefy --marketplace Ouzx/treefy` |
-| Claude's desktop app | **+** by the prompt box, **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin** |
+| Claude's desktop app | **+** by the prompt box, **Plugins**, **Add marketplace** with `Ouzx/treefy`, then **Add plugin**; for its new versions, turn on **Sync automatically** for it under [your plugins](https://claude.ai/customize/plugins), **Add**, **Manage marketplaces** |
 | One session, to try it | `claude --plugin-dir /path/to/treefy` |
 
 ## Questions
