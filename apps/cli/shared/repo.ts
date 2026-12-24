@@ -72,12 +72,35 @@ const asRun = async (t: Target, word?: string) =>
 export const targetIn = async (top: string, word?: string, from = ".") =>
   asRun(await targetOf(io, top, word && entryWord(word, from)), word);
 
-/** The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. */
+/**
+ * The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. A
+ * branch or a worktree is any the home has; a commit is the one the checkout around the folder has, so HEAD in a worktree is its own.
+ */
 export async function changeAt(dir: string, word?: string) {
   const { root, store } = await home(io, dir);
-  const target = word
-    ? await asRun(await named(io, root, entryWord(word, dir)), word)
-    : await targetOf(io, topOf(dir));
+  const top = topOf(dir);
+  if (!word) {
+    return { root, store, target: await targetOf(io, top) };
+  }
+  const entry = entryWord(word, dir);
+  const found = await targetOf(io, root, entry).catch(() => undefined);
+  if (found && found.kind !== "commit") {
+    return { root, store, target: await asRun(found, word) };
+  }
+  const target = await named(io, top, entry);
+  // The home's review reads its own commits: a submodule's it doesn't have, and its own of that name would be another change
+  for (const rev of target.kind === "commit"
+    ? [target.rev, target.from ?? target.rev]
+    : []) {
+    const has = await io
+      .git(["-C", root, "rev-parse", "-q", "--verify", `${rev}^{commit}`])
+      .catch(() => "");
+    if (!has.trim()) {
+      throw new Error(
+        `${word} here is a commit ${root} doesn't have: name its branch`
+      );
+    }
+  }
   return { root, store, target };
 }
 

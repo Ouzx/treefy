@@ -5,7 +5,7 @@ import { idOf, treeDoc } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { home } from "@treefy/local/shared/notes";
 
-import { targetIn, topOf } from "../shared/repo";
+import { changeAt, topOf } from "../shared/repo";
 
 /**
  * The file a word names, as a path from here, from this repo's top or from its home's: that home (a submodule's or a worktree's
@@ -56,18 +56,11 @@ export async function fileOf(word: string) {
  */
 export async function changeOf(name: string) {
   const word = /^review(?:\s+(\S+))?$/.exec(name);
-  const root =
-    word &&
-    (await home(io, ".").then(
-      (h) => h.root,
-      () => undefined
-    ));
-  const target =
-    root && (await targetIn(topOf("."), word[1]).catch(() => undefined));
-  return target
+  const at = word && (await changeAt(".", word[1]).catch(() => undefined));
+  return at
     ? {
-        root,
-        route: `review?entry=${encodeURIComponent(idOf(target))}`,
+        root: at.root,
+        route: `review?entry=${encodeURIComponent(idOf(at.target))}`,
       }
     : undefined;
 }

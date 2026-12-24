@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
-import { prereview, tour } from "@treefy/local/shared/notes";
+import { message, prereview, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { ISO, run, workspace, TOUR, PRE } from "../shared/workspace";
@@ -125,6 +125,31 @@ describe("treefy notes and treefy tour", () => {
         ""
       )
     );
+  });
+
+  test("a commit is the one the checkout they run in has, a worktree's own HEAD; one the workspace doesn't have, a submodule's, is refused", () => {
+    const dir = fx.repo({ "src/job.ts": "a\n" });
+    const tree = `${fx.scratch()}/wt-x`;
+    fx.git(dir, "worktree", "add", "-q", "-b", "wt/x", tree);
+    const main = fx.git(dir, "rev-parse", "HEAD").trim();
+    const head = fx.commit(tree, { "src/job.ts": "b\n" }, "b");
+    const store = `${dir}/.git/treefy`;
+    const walk = t("# B", "", "## The job", "code: src/job.ts", "", "b.", "");
+    expect(run(["tour", "HEAD", "--write", "-"], tree, walk)).toEqual([0, ""]);
+    expect(tour(store, `commit:${head}`)?.title).toBe("B");
+    expect(
+      run(["message", "commit:HEAD~1..HEAD", "--write", "-"], tree, "One.\n")
+    ).toEqual([0, ""]);
+    expect(message(store, `commit:${main}..${head}`)?.text).toBe("One.");
+    expect(run(["ready", "HEAD"], tree)[1]).toContain(
+      `Left in commit:${head}:`
+    );
+    // The submodule's HEAD is none of the workspace's, whose own HEAD it was taken for
+    const { ws, wt } = workspace();
+    expect(run(["message", "HEAD", "--write", "-"], wt, "One.\n")).toEqual([
+      1,
+      `treefy: HEAD here is a commit ${ws} doesn't have: name its branch\n`,
+    ]);
   });
 
   test("treefy tour --write - and treefy prereview --write - read it on stdin, with no file to write first", () => {

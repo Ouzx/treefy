@@ -223,6 +223,10 @@ test.skipIf(process.platform !== "linux")(
       // A word that names no change is a title too, and so is Review with a capital: a name as people write one
       expect(review("review nosuch")).toMatch(/#draw\?id=[\w-]{16}$/);
       expect(review("Review wt/send")).toMatch(/#draw\?id=[\w-]{16}$/);
+      // A commit by its whole hash, as the app reads it from the workspace's top, whatever checkout HEAD was said in
+      expect(review("review HEAD")).toBe(
+        `${printed}#review?entry=commit%3A${fx.git(dir, "rev-parse", "HEAD").trim()}`
+      );
     } finally {
       server.kill();
       rmSync(config, { recursive: true, force: true });
