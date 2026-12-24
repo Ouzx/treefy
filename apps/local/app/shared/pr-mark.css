@@ -3,7 +3,6 @@
 .prmk {
   position: relative;
   flex: none;
-  justify-self: start;
   display: inline-flex;
   vertical-align: -0.15em;
   color: var(--green);
@@ -34,6 +33,10 @@
   border-radius: 50%;
   background: currentColor;
   animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+/* As wide as its icon in a menu's row, so its dot stays on it */
+.mi > .prmk {
+  justify-self: start;
 }
 /* On a filled button, in its words' color: its shape and dot still say it */
 .btn.primary .prmk {

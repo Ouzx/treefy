@@ -19,7 +19,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   ├── A row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
 │   ├── Rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
 │   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
-│   ├── Steps ............ a step's number, a square tinted in its own hue; the dots under it in that hue, the nearest step's (mod/view.tsx#STEP_HUES)
+│   ├── Steps ............ a step's number, a square tinted in its own hue; the dots under it in that hue, the nearest step's (packages/core/src/hues.ts#STEP_HUES), the palette the app's trees share (ADR-152)
 │   │     only the dots: the lines stay in the host's ink; a hue never the marker's of the same number
 │   ├── Options .......... an option's letter, A. to H., a square tinted in the letter's own hue, its dots too, as a step's (mod/view.tsx#badgeSvg)
 │   ├── Fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither

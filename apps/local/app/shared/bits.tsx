@@ -1,3 +1,4 @@
+import { hueOf } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -326,13 +327,9 @@ export function Spans({
             </span>
           );
         }
-        // An option's letter names its hue (styles.css, .s-option)
+        // A step's number and an option's letter each in its hue (tree-rows.css)
         return (
-          <span
-            key={i}
-            class={`s-${s.kind}`}
-            data-o={s.kind === "option" ? s.text[0] : undefined}
-          >
+          <span key={i} class={`s-${s.kind}`} style={{ "--o": hueOf(s) }}>
             {s.text}
           </span>
         );

@@ -1,3 +1,4 @@
+import { STEP_HUES } from "@treefy/core";
 import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
@@ -151,6 +152,13 @@ function ReviewPart() {
       <h4>A node's dot</h4>
       {row(dot("root"), DOTS.root)}
       {row(dot(""), DOTS.none)}
+      {row(
+        <span class="modern" style={{ "--o": STEP_HUES[1] }}>
+          <span class="s-step">2</span>
+          {dot("")}
+        </span>,
+        "A step's number, or an option's letter, and the dots of what's under it, in its own color"
+      )}
       {row(dot("code"), DOTS.code)}
       {row(dot("chg"), DOTS.chg)}
       {row(dot("add"), DOTS.add)}

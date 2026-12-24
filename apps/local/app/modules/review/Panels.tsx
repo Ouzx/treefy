@@ -11,6 +11,7 @@ import {
 import { Badge, Empty, Seg } from "../../shared/bits";
 import { docView, flagWords, hk, KINDS } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
+import { checkedAll } from "../../shared/first";
 import { CheckButton, DetailsToggle } from "../../shared/FlowTree";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
@@ -760,7 +761,7 @@ export function Panels({
               list.flatMap((x) => u.change.get(x.key) ?? []);
             const every = keysOf(listed);
             const keys =
-              !on && stateOf(every, marks.value) === "done"
+              !on && checkedAll(every, u.must, marks.value)
                 ? every
                 : keysOf(items);
             if (keys.length) {

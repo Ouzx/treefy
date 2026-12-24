@@ -8,8 +8,8 @@ import { FlowTree } from "../../shared/FlowTree";
 import { Check, External, PullRequest, X } from "../../shared/icons";
 import { prParts } from "../../shared/md";
 import { openRef, openRefAt } from "../../shared/named";
-import { PrMark } from "../../shared/PrMark";
-import { prsHere, refOf, standingOf } from "../../shared/prs";
+import { PrRefs } from "../../shared/PrMark";
+import { prsHere, standingOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
@@ -109,11 +109,12 @@ export function PrView({
         {(prs.length ? prs : [undefined]).map((pr, i) => (
           <section class="card prd" key={`${pr?.repo}#${pr?.number}`}>
             <div class="prd-head">
-              {pr ? <PrMark prs={[pr]} size={16} /> : <PullRequest size={16} />}
               {pr ? (
                 <>
                   <span class="prd-title">
-                    <span class="faint">{refOf(pr, prs.length > 1)}</span>{" "}
+                    <span class="faint">
+                      <PrRefs prs={[pr]} named={prs.length > 1} size={16} />
+                    </span>{" "}
                     {pr.title}
                   </span>
                   <span class="prd-facts">
@@ -126,7 +127,7 @@ export function PrView({
                 </>
               ) : (
                 <span class="prd-title">
-                  {entry?.label ?? "This change"}{" "}
+                  <PullRequest size={16} /> {entry?.label ?? "This change"}{" "}
                   <span class="faint">has no PR yet</span>
                 </span>
               )}

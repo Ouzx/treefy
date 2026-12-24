@@ -9,6 +9,8 @@
   max-width: 900px;
   margin: 0 auto;
   display: grid;
+  /* A long line of a tree ends in its card, never widens it */
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
 .prd-head {
@@ -24,6 +26,9 @@
   font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
+}
+.prd-title > svg {
+  vertical-align: -0.15em;
 }
 .prd-facts {
   display: inline-flex;

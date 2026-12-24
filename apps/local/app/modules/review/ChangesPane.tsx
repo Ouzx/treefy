@@ -4,6 +4,7 @@ import { useMemo } from "preact/hooks";
 import { Empty, Seg } from "../../shared/bits";
 import { hk } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
+import { checkedAll } from "../../shared/first";
 import { Check, FileIcon, PanelRight } from "../../shared/icons";
 import { filesDone, filesOf, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
@@ -158,7 +159,8 @@ export function ChangesPane({
           )}
           {listed.length > 1 && (
             <AllButton
-              done={stateOf(all, m) === "done"}
+              done={checkedAll(all, u.must, m)}
+              held={all.filter((k) => u.must.has(k) && !m.has(k)).length}
               what="every change listed here"
               // With a node picked, the keys take the node's changes, whatever else is listed
               keyed={node === undefined || scope === "node"}

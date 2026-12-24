@@ -10,6 +10,7 @@ import {
 
 import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, hk, repoShown, stats } from "../../shared/derive";
+import { checkedAll } from "../../shared/first";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -29,7 +30,7 @@ import {
   inField,
   which,
 } from "../../shared/keys";
-import { filesDone, filesOf, span, stateOf, units } from "../../shared/marks";
+import { filesDone, filesOf, span, units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { tally } from "../../shared/noise";
 import {
@@ -433,7 +434,7 @@ function Cards({
           // Once all is checked, what the filter hides is unchecked too, as the button does
           const every = keysOf(all, u);
           const keys =
-            !on && stateOf(every, marks.value) === "done"
+            !on && checkedAll(every, u.must, marks.value)
               ? every
               : keysOf(items, u);
           if (keys.length) {
@@ -544,7 +545,11 @@ function Cards({
             {/* Check all while anything of the change is left; Uncheck all once all is, whatever the filter hides */}
             {all.length > 1 && (
               <AllButton
-                done={stateOf(keysOf(all, u), m) === "done"}
+                done={checkedAll(keysOf(all, u), u.must, m)}
+                held={
+                  keysOf(all, u).filter((k) => u.must.has(k) && !m.has(k))
+                    .length
+                }
                 what="every change listed"
                 keyed
                 onClick={() =>

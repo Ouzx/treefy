@@ -36,10 +36,7 @@ const lines = (g: Partial<Geo>) =>
     .map((c) => c.props.class)
     .filter((c) => /^g[ve]/.test(c));
 
-test("a middle branch leaves its parent's line at the turn: the line passes once, the branch draws only its curve and its stretch out", () => {
-  expect(lines({ last: false, diff: "+" })).toEqual(["gv", "ge add mid"]);
-});
-
-test("the last branch draws the line down to its turn itself, as the parent's line ends there", () => {
-  expect(lines({ last: true, diff: "+" })).toEqual(["ge add"]);
+test("a branch draws only its curve and its stretch out: its parent's line passes it, or at the last ends at its turn, the same line, so it keeps one weight", () => {
+  expect(lines({ last: false, diff: "+" })).toEqual(["gv", "ge add"]);
+  expect(lines({ last: true, diff: "+" })).toEqual(["gv ends", "ge add"]);
 });

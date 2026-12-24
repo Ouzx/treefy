@@ -176,21 +176,22 @@
   top: var(--my);
   bottom: 0;
 }
+/* A last branch (└) ends its parent's line at the turn: the same line cut there, never one the branch draws itself, which a zoom
+   between two whole ones rounds to another weight */
+.gv.ends {
+  bottom: auto;
+  height: max(0px, var(--my) - 8px);
+}
+/* The branch, last or not, is its curve and its stretch out alone, so a change's color stays on it */
 .ge {
   position: absolute;
-  top: 0;
-  height: var(--my);
+  top: max(0px, var(--my) - 8px);
+  height: min(8px, var(--my));
   left: calc(var(--gut) + var(--k) * var(--tw) + var(--tl));
   width: calc(var(--tw) - 4px);
   border: solid var(--guide);
   border-width: 0 0 1px 1px;
   border-bottom-left-radius: 8px;
-}
-/* A middle branch (├) leaves the parent's line at the turn: the line passes once, at one weight, and the branch draws only its curve
-   and its stretch out, so a change's color stays on the branch. The last (└) draws the line down to its turn itself */
-.ge.mid {
-  top: max(0px, var(--my) - 8px);
-  height: min(8px, var(--my));
 }
 .ge.add {
   border-color: color-mix(in srgb, var(--green) 65%, var(--guide));
@@ -208,7 +209,8 @@
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
-  border: 1.5px solid var(--fg-3);
+  /* In its step's or option's color, where it's at or under one */
+  border: 1.5px solid var(--o, var(--fg-3));
   background: var(--bg);
   padding: 0;
   display: grid;
@@ -280,7 +282,8 @@
   background: var(--green-fill);
 }
 .tm.shut {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--fg-3) 28%, transparent);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--o, var(--fg-3)) 28%, transparent);
 }
 .tm.can {
   pointer-events: auto;

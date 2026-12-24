@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 
 import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, flagAfter, repoShown, stats } from "../../shared/derive";
-import { bulk } from "../../shared/first";
+import { bulk, checkedAll } from "../../shared/first";
 import { Alert, CheckAll, Columns } from "../../shared/icons";
 import { caps, hit, KEYS, inField, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
@@ -334,12 +334,14 @@ export function checkAll(
   u: Units,
   titles: ReadonlyMap<string, string>
 ) {
-  const left = all.filter((k) => !marks.value.has(k));
+  const off = checkedAll(all, u.must, marks.value);
+  // The must-read ones left are for their own checks, wherever they are
+  const left = all.filter((k) => !marks.value.has(k) && !u.must.has(k));
   const seen = new Set(shown);
   if (left.length && !left.some((k) => seen.has(k))) {
     toast(`${plural(left.length, "change")} left, hidden by the filter`);
   } else {
-    check(left.length ? shown : all, !!left.length, u, titles, "code");
+    check(off ? all : shown, !off, u, titles, "code");
   }
 }
 
@@ -347,10 +349,13 @@ export function checkAll(
 export const AllButton = ({
   done,
   what,
+  held = 0,
   keyed,
   onClick,
 }: {
   done: boolean;
+  /** Must-read changes not marked yet: Check all leaves them, and says how many. */
+  held?: number;
   /** What it checks, in words: "every change listed". */
   what: string;
   /** Enter twice checks the same, and Backspace twice unchecks it: its tooltip says so. */
@@ -363,7 +368,7 @@ export const AllButton = ({
     aria-label={done ? "Uncheck all" : "Check all"}
     {...tip(
       done
-        ? `Uncheck all: mark ${what} not reviewed, to start again`
+        ? `Uncheck all: mark ${what} not reviewed, to start again${held ? `. ${plural(held, "must-read change")} left, each for its own check` : ""}`
         : `Check all: mark ${what} reviewed; a must-read one is left for its own check`,
       ...(keyed ? [done ? ("unmarkNode" as const) : ("markNode" as const)] : [])
     )}

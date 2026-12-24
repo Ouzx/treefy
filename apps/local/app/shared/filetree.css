@@ -40,18 +40,13 @@
 .xr.file {
   padding-left: calc(30px + var(--d) * var(--ind));
 }
-.xr::before {
-  content: "";
+/* A line down each level, each a border of its own: one pattern for them all came out at uneven weights at a zoom between two whole ones */
+.xr > .xg {
   position: absolute;
-  left: 15px;
+  left: calc(15px + var(--k) * var(--ind));
   top: 0;
   bottom: 0;
-  width: calc(var(--d) * var(--ind));
-  background: repeating-linear-gradient(
-    to right,
-    var(--border-2) 0 1px,
-    transparent 1px var(--ind)
-  );
+  border-left: 1px solid var(--border-2);
   opacity: 0.7;
   pointer-events: none;
 }

@@ -1275,6 +1275,37 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     }
   });
 
+  test("Review's PR view: a tree with a long line stays in its card, each card as wide as the column", async ({
+    page,
+  }) => {
+    const long = `└── ${"the leaves steep for as long as their tea asks, ".repeat(8)}`;
+    await page.route(/\/api\/pr\?/, (r) =>
+      r.fulfill({
+        json: {
+          body: `A tree:\n\n\`\`\`tree Steeping\nTea\n${long}\n\`\`\`\n`,
+        },
+      })
+    );
+    await fakePrs(page, {
+      "wt/steep-alarm": {
+        number: 12,
+        state: "open",
+        title: "A reminder a minute before",
+      },
+    });
+    await page.setViewportSize({ width: 1700, height: 900 });
+    await open(page, views.pr);
+    await expect(page.locator(".prview .treecard")).not.toHaveCount(0);
+    const wide = await page.evaluate(() => {
+      const w = (el: Element) => Math.round(el.getBoundingClientRect().width);
+      return {
+        column: w(document.querySelector(".prview-in")!),
+        cards: [...document.querySelectorAll(".prview-in > .card")].map(w),
+      };
+    });
+    expect(new Set(wide.cards)).toEqual(new Set([wide.column]));
+  });
+
   test("Diff's PR message draws a table as wide as its card", async ({
     page,
   }) => {
@@ -4005,6 +4036,26 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(await overflow(page)).toEqual([]);
   });
 
+  test("a PR's mark sits in the middle of its circle in the inbox", async ({
+    page,
+  }) => {
+    await quayPrs(page, {});
+    await openQuay(page, "#overview");
+    const icon = page.locator(".ix-ico:has(.prmk)").first();
+    await expect(icon).toBeVisible();
+    const [x, y] = await icon.evaluate((c) => {
+      const [a, b] = [c, c.querySelector("svg")!].map((el) =>
+        el.getBoundingClientRect()
+      );
+      return [
+        a!.left + a!.right - b!.left - b!.right,
+        a!.top + a!.bottom - b!.top - b!.bottom,
+      ].map((d) => Math.abs(d / 2));
+    });
+    expect(x).toBeLessThan(0.6);
+    expect(y).toBeLessThan(0.6);
+  });
+
   test("the merge order's title stands over its card, on the line of What's next beside it", async ({
     page,
   }) => {
@@ -4612,8 +4663,16 @@ test.describe("the minimap's sizes (round 19)", () => {
             left: of(".minimap .mmview").left,
             toggle: of(".sincetoggle").right,
             code: of(".minimap ~ .cscroll").right,
+            // The chips of the nodes that name the card's code, over its lines: never under the switch
+            under: [...document.querySelectorAll(".chg .cx .chip")].filter(
+              (c) => {
+                const [a, b] = [c.getBoundingClientRect(), of(".sincetoggle")];
+                return a.right > b.left && a.bottom > b.top && a.top < b.bottom;
+              }
+            ).length,
           };
         });
+        expect(at.under).toBe(0);
         expect(at.strip).toBe(wide);
         expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
         expect(at.code).toBeLessThanOrEqual(at.left);
@@ -5056,8 +5115,9 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
         await all.click();
       }
       await expect(all).toHaveAttribute("aria-label", "Check all");
-      // The must-read left for its own check: checked one by one till all is
+      // It turns at once, all it may do done; the must-read left for its own check: checked one by one till all is
       await all.click();
+      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
       for (const c of await page.locator(".chg.todo > .ch .ck").all()) {
         await c.click();
       }

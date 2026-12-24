@@ -26,19 +26,6 @@
 .ck:active {
   transform: scale(0.86);
 }
-.modern .s-step {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  margin-right: 8px;
-  border-radius: var(--radius-s);
-  background: var(--hover);
-  color: var(--fg-2);
-  font: 600 var(--text-sm)/20px var(--font-sans);
-  vertical-align: 1px;
-}
 .modern .s-label {
   font-weight: 500;
 }
@@ -121,12 +108,14 @@
   background: var(--active);
   color: var(--fg);
 }
-/* An option's letter, A to H: a step's badge tinted in the letter's hue, none of them the diff's green, red or amber */
-.modern .s-option {
+/* A step's number or an option's letter: a badge tinted in its own hue, the plugin's (core's hues.ts), none of them the diff's green,
+   red or amber; solid on the node picked, and a step green once it's reviewed */
+.modern :is(.s-step, .s-option) {
   display: inline-grid;
   place-items: center;
-  width: 20px;
+  min-width: 20px;
   height: 20px;
+  padding: 0 4px;
   margin-right: 8px;
   border-radius: var(--radius-s);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--o) 45%, transparent);
@@ -135,31 +124,7 @@
   font: 700 var(--text-sm)/20px var(--font-sans);
   vertical-align: 1px;
 }
-.s-option {
-  --o: #4f86e0;
-}
-.s-option[data-o="B"] {
-  --o: #9b6bd6;
-}
-.s-option[data-o="C"] {
-  --o: #22998c;
-}
-.s-option[data-o="D"] {
-  --o: #d0608f;
-}
-.s-option[data-o="E"] {
-  --o: #2b9fc9;
-}
-.s-option[data-o="F"] {
-  --o: #b55fc0;
-}
-.s-option[data-o="G"] {
-  --o: #6b7bd6;
-}
-.s-option[data-o="H"] {
-  --o: #7b8798;
-}
-.grp.sel > .gl .s-option {
+.grp.sel > .gl :is(.s-step, .s-option) {
   background: var(--o);
   color: #fff;
 }
@@ -168,11 +133,8 @@
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
-.grp.sel > .gl .s-step {
-  background: var(--accent-fill);
-  color: #fff;
-}
 .grp.done > .gl .s-step {
+  box-shadow: none;
   background: var(--green-soft);
   color: var(--green);
 }

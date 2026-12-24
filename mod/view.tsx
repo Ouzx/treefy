@@ -5,7 +5,14 @@ import type {
   TextProps,
 } from "claude-code";
 
-import { changed, count, markers, parse, titleOf } from "../packages/core/src";
+import {
+  changed,
+  count,
+  hueOf,
+  markers,
+  parse,
+  titleOf,
+} from "../packages/core/src";
 import type { Diff, Node, Span } from "../packages/core/src";
 import type { View } from "./state";
 
@@ -128,38 +135,6 @@ export const HUES = [
   "#c9774f",
   "#7b8798",
 ];
-/** An option's hue, by its letter, A to H: none of the diff's green, red or amber, nor Claude's clay. */
-export const OPTION_HUES = [
-  "#4f86e0",
-  "#9b6bd6",
-  "#22998c",
-  "#d0608f",
-  "#2b9fc9",
-  "#b55fc0",
-  "#6b7bd6",
-  "#7b8798",
-];
-/**
- * A step's hue, by its number: its badge and the dots of the lines under it. The option palette in another order, so no step
- * shares the hue of the marker with its number.
- */
-export const STEP_HUES = [
-  "#2b9fc9",
-  "#b55fc0",
-  "#6b7bd6",
-  "#22998c",
-  "#d0608f",
-  "#4f86e0",
-  "#9b6bd6",
-  "#7b8798",
-];
-/** A badge's hue: a step's by its number, an option's by its letter. */
-const hueOf = (s?: Span) =>
-  s?.kind === "step"
-    ? STEP_HUES[(Number(s.text.replace(".", "")) + 7) % STEP_HUES.length]
-    : s?.kind === "option"
-      ? OPTION_HUES[s.text.charCodeAt(0) - 65]
-      : undefined;
 /**
  * A pull request, branch or repo by its notation (pr#42, branch#wt/upload, repo#owner/name; a pull request with its source branch,
  * pr#42@wt/upload): its icon and name, in one hue.

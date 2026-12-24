@@ -235,6 +235,14 @@ function Walk({
     return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(stepId(s));
   };
   const done = steps.filter((_, k) => doneAt(k)).length;
+  // All it may do at once done: a step with only must-read changes left waits for their own checks
+  const allDone =
+    done > 0 &&
+    steps.every(
+      (s, k) =>
+        doneAt(k) ||
+        (s.keys.length > 0 && s.keys.every((x) => m.has(x) || u.must.has(x)))
+    );
   const to = (k: number) =>
     patch({ step: Math.max(0, Math.min(steps.length - 1, k)) });
   // A step with nothing to mark is done once read, and not done again when you say so
@@ -716,9 +724,9 @@ function Walk({
             </span>
             {steps.length > 1 && (
               <AllButton
-                done={done === steps.length}
+                done={allDone}
                 what="every step"
-                onClick={() => checkSteps(done < steps.length)}
+                onClick={() => checkSteps(!allDone)}
               />
             )}
           </div>

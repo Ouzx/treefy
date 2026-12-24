@@ -1,4 +1,4 @@
-import { parse } from "@treefy/core";
+import { OPTION_HUES, parse, STEP_HUES } from "@treefy/core";
 import type { VNode } from "preact";
 import { expect, test } from "vitest";
 
@@ -29,15 +29,19 @@ const drawn = (line: string) =>
     }>
   ).props.children;
 
-test("an option's letter draws as its own span, the letter in data-o, so its chip takes the letter's hue", () => {
+test("an option's letter and a step's number each draw as their own span, in their hue, the plugin's", () => {
   expect(drawn("B. Back off → slower")[0]!.props).toMatchObject({
     class: "s-option",
-    "data-o": "B",
+    style: { "--o": OPTION_HUES[1] },
     children: "B.",
   });
-  const [step] = drawn("2. send it");
-  expect(step!.props).toMatchObject({ class: "s-step", children: "2." });
-  expect(step!.props["data-o"]).toBeUndefined();
+  const [step, words] = drawn("2. send it");
+  expect(step!.props).toMatchObject({
+    class: "s-step",
+    style: { "--o": STEP_HUES[1] },
+    children: "2.",
+  });
+  expect(words!.props.style).toEqual({ "--o": undefined });
 });
 
 test("a PR a tree names draws the mark of how its merging stands, where it's one of the PRs read; else its words alone", () => {

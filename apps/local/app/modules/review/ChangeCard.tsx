@@ -520,21 +520,6 @@ function Card({
                 every={settings.value.minimap === "on"}
               />
             )}
-            {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
-            {prior.some(Boolean) && (
-              <div class="sincefloat">
-                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-                  <Seg
-                    value={whole ? "whole" : "since"}
-                    onChange={(v) => setWhole(v === "whole")}
-                    options={[
-                      { value: "since", label: "Since your review" },
-                      { value: "whole", label: "Whole" },
-                    ]}
-                  />
-                </span>
-              </div>
-            )}
             {(h?.context || links.length > 0 || loose) && (
               <div class="cx">
                 {h?.context && <span class="ctx mono">{h.context}</span>}
@@ -573,6 +558,21 @@ function Card({
                       <Alert size={11} /> no node explains it
                     </span>
                   ))}
+              </div>
+            )}
+            {/* Since your review or the whole, floating at the card's top right under its header as you read down it; after its chips, so it never covers one */}
+            {prior.some(Boolean) && (
+              <div class="sincefloat">
+                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
+                  <Seg
+                    value={whole ? "whole" : "since"}
+                    onChange={(v) => setWhole(v === "whole")}
+                    options={[
+                      { value: "since", label: "Since your review" },
+                      { value: "whole", label: "Whole" },
+                    ]}
+                  />
+                </span>
               </div>
             )}
             {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}

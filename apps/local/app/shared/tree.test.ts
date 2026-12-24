@@ -1,9 +1,10 @@
-import { parse } from "@treefy/core";
+import { OPTION_HUES, parse, STEP_HUES } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import {
   filtered,
+  groups,
   model,
   nodeLinks,
   parts,
@@ -166,4 +167,34 @@ describe("titled: a root's title, to its first colon, apart from what it says af
     expect(titled(root("see http://example.com for it"))).toBeUndefined();
     expect(titled(root("Brewing:"))).toBeUndefined();
   });
+});
+
+test("a node's hue is the nearest step's or option's at or above it, the plugin's; none outside one", () => {
+  const tree = parse(
+    [
+      "Upload",
+      "├── 1. pick",
+      "│   ├── fast pool",
+      "│   └── B. slow tier",
+      "│       └── at night",
+      "├── 2. send",
+      "└── the rest",
+    ].join("\n")
+  );
+  expect(groups(tree).map((g) => g.hue)).toEqual([
+    undefined,
+    STEP_HUES[0],
+    STEP_HUES[0],
+    OPTION_HUES[1],
+    OPTION_HUES[1],
+    STEP_HUES[1],
+    undefined,
+  ]);
+  // Folded, what shows keeps its own
+  expect(groups(tree, new Set(["0.0"])).map((g) => g.hue)).toEqual([
+    undefined,
+    STEP_HUES[0],
+    STEP_HUES[1],
+    undefined,
+  ]);
 });

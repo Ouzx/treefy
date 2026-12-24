@@ -162,6 +162,7 @@ export type {
   Variant,
 } from "./review/types";
 export { review } from "./review";
+export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
 export { textOf, type Place, type Span } from "./spans";
 export { symbolLines, symbols, type Definition } from "./symbols";
 export { tidy } from "./tidy";

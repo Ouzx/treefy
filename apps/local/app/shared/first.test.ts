@@ -7,6 +7,7 @@ import {
   byReading,
   callPlace,
   callPins,
+  checkedAll,
   codeCalls,
   leftOut,
   nodeCalls,
@@ -373,4 +374,18 @@ describe("leftOut", () => {
       step(["n:x"], []),
     ]);
   });
+});
+
+test("Check all offers Uncheck all once only must-read changes are left for their own check; never while it may still mark one, nor with nothing marked", () => {
+  const must = new Set(["pay", "lock"]);
+  const off = (...marked: string[]) =>
+    checkedAll(["a", "b", "pay", "lock"], must, new Set(marked));
+  expect(off()).toBe(false);
+  expect(off("a")).toBe(false);
+  expect(off("a", "b")).toBe(true);
+  expect(off("a", "b", "pay", "lock")).toBe(true);
+  expect(off("a", "pay", "lock")).toBe(false);
+  // A list of must-read changes alone: nothing it may mark
+  expect(checkedAll(["pay"], must, new Set())).toBe(false);
+  expect(checkedAll([], must, new Set(["a"]))).toBe(false);
 });

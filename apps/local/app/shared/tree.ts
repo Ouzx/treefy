@@ -1,4 +1,4 @@
-import { label, markers, nodes, parse, textOf } from "@treefy/core";
+import { label, markers, nodes, parse, textOf, hueOf } from "@treefy/core";
 import type { Diff, Node, Span, Tree } from "@treefy/core";
 
 /** A node with its id (root index, then child indexes joined by dots), its depth and its children. */
@@ -137,6 +137,8 @@ export interface Group {
   lead: Span[];
   rails: string;
   notes: { spans: Span[]; diff?: Diff; rails: string }[];
+  /** The hue of the nearest step or option at or above it: its dot's. */
+  hue?: string;
   /** Whether it has children, and whether they show. */
   kids: boolean;
   open: boolean;
@@ -161,6 +163,8 @@ export function groups(
   const roots = tree.roots.map((n, i) => item(n, `${i}`, 0));
   const shown = keep && ((it: Item) => keep(it.id));
   const out: Group[] = [];
+  // Each node's hue, its own or the one above it: a node comes after its parent
+  const hues = new Map<string, string | undefined>();
   let gap: Line | undefined;
   for (const l of layout(roots, (it) => !closed.has(it.id), shown)) {
     const last = out.at(-1);
@@ -171,8 +175,14 @@ export function groups(
         last.notes.push({ spans: l.note, diff: l.diff, rails: l.rails });
       }
     } else {
+      const { id } = l.it;
+      const hue =
+        hueOf(l.it.node.spans[0]) ??
+        hues.get(id.slice(0, Math.max(0, id.lastIndexOf("."))));
+      hues.set(id, hue);
       out.push({
-        id: l.it.id,
+        id,
+        ...(hue && { hue }),
         name: named(l.it.node),
         depth: l.it.depth,
         ...railsOf(l.rails),

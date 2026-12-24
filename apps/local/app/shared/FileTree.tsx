@@ -47,6 +47,12 @@ const foldersOf = (path: string) =>
     .slice(0, -1)
     .map((_, i, parts) => parts.slice(0, i + 1).join("/"));
 
+/** The lines of the levels above a row, one each. */
+const levels = (depth: number) =>
+  Array.from({ length: depth }, (_, k) => (
+    <i key={k} class="xg" style={{ "--k": k }} />
+  ));
+
 /**
  * Files as VS Code's explorer lists them: folders that fold, a chain of lone folders as one, folders first, a guide down each level,
  * each file and folder with its icon from Charmed Icons, picked as VS Code picks it, and the arrow keys walking it as they do there.
@@ -218,6 +224,7 @@ export function FileTree({
             title={r.path}
             onClick={() => !all && flip(r.path)}
           >
+            {levels(r.depth)}
             <ChevronRight size={14} class={`xchev ${r.open ? "open" : ""}`} />
             <PathIcon path={r.path} folder open={r.open} />
             <span class="xn">{r.name}</span>
@@ -236,6 +243,7 @@ export function FileTree({
             title={r.path}
             onClick={() => onPick(r.path)}
           >
+            {levels(r.depth)}
             <PathIcon path={r.path} />
             <span class="xn">{r.name}</span>
             {side && <span class="xs">{side(r.path)}</span>}

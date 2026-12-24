@@ -30,6 +30,18 @@ export function bulk(
   };
 }
 
+/**
+ * Whether a list's Check all has nothing left it may do, so it offers Uncheck all: some of it marked, and all of it but the must-read
+ * changes, which only their own check marks (bulk).
+ */
+export const checkedAll = (
+  keys: readonly string[],
+  must: ReadonlySet<string>,
+  marked: ReadonlySet<string>
+) =>
+  keys.some((k) => marked.has(k)) &&
+  keys.every((k) => marked.has(k) || must.has(k));
+
 /** A pre-review's calls on a node: its steps at that node of that doc. */
 export const nodeCalls = (
   pre: Tour | null | undefined,

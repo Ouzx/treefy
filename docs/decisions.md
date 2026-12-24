@@ -201,7 +201,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-148 · What was built stands until what it was read from moves, and a page out of sight asks for nothing → apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/keep.ts#keep, apps/local/modules/live/watch.ts#watchRepo, apps/local/app/store.ts#listen
     ├── ADR-149 · With Squeeze more, a scroll up brings the header back whole; Overview's atlas zooms on the wheel → apps/local/app/modules/shell/zen.ts#riseStep, apps/local/app/modules/shell/zen.ts#watchZen, apps/local/app/modules/prs/MiniAtlas.tsx#MiniAtlas
     ├── ADR-150 · Beside a game, treefy holds still: no endless motion, a small share of the processor, and files read as you come to them → apps/local/app/shared/front.ts#watchFront, apps/local/modules/app/share.ts#shareBy, apps/local/app/modules/review/gaps.tsx#useNear
-    └── ADR-151 · A workspace and the repos in it share one review: kept where you marked, read as one → apps/local/shared/joined.ts#reviewAt, apps/local/shared/joined.ts#changedAt, apps/local/shared/notes.ts#changeReviewed
+    ├── ADR-151 · A workspace and the repos in it share one review: kept where you marked, read as one → apps/local/shared/joined.ts#reviewAt, apps/local/shared/joined.ts#changedAt, apps/local/shared/notes.ts#changeReviewed
+    └── ADR-152 · The app's trees take the plugin's colors: a hue a step or option, on its badge and the dots under it, one palette in the core → packages/core/src/hues.ts#STEP_HUES, packages/core/src/hues.ts#hueOf, apps/local/app/shared/tree.ts#groups
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1241,3 +1242,11 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, taken back from all:** a mark unchecked goes from each repo that holds it, else it would come back from the other. A verdict given to a workspace is one verdict: taken back in an inner repo, it's taken back whole. Given anew, it replaces the ones inside, so none it stood over comes back later.
 - **Decision, an approval only of what was approved:** a verdict or a look counts at the heads it was given at, so an inner repo's never stands for the workspace. Each part approved, the whole is; changes asked for in one are asked of the whole.
 - **Consequences:** the workspace's read of that store went from 51 KB to 2.1 MB, on this machine alone: answered in some 50 ms, and a check cost no frame more than before. Shift and C diffs your rounds in the repo they were in alone. A repo's worktree served as a repo of its own still keeps its own marks; its verdict counts in the workspace, which takes it back, and not in the repo. A worktree's revision is now the same hash from both sides, so an approval or a look at an inner repo's uncommitted changes, given in the workspace before, holds no more: once, its marks as they were.
+
+## ADR-152 · The app's trees take the plugin's colors: a hue a step or option, on its badge and the dots under it, one palette in the core
+
+- **Context:** the plugin has drawn each step's number, and the dots of what's under it, in a hue of its own since v0.37.0, and the owner asked for the same trees in the app, whose steps were gray and whose options alone had colors, from a second copy of the list.
+- **Decision:** one palette, in the core (packages/core/src/hues.ts), which the plugin and the app both read, so a step looks the same in Claude's reply and in the app. A node takes the hue of the nearest step or option at or above it.
+- **Decision, a dot that says something keeps its color:** in a review a dot tells added, removed, changed, reviewed or code that changed. Those stay as they were, and only a dot that says nothing takes its step's hue.
+- **Decision, no setting:** it's how a tree is drawn, as in the plugin. The text rails, picked in the settings, stay as the doc holds them.
+- **Consequences:** a picked step's badge is solid in its own hue, where it was the accent's, as an option's already was.

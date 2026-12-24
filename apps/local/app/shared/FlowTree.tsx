@@ -151,7 +151,7 @@ function Block({
       class={cls}
       data-node={g.id}
       data-name={g.name}
-      style={{ "--d": g.depth, "--i": grow }}
+      style={{ "--d": g.depth, "--i": grow, "--o": g.hue }}
       role="treeitem"
       aria-selected={p.sel === g.id}
       onClick={pressable ? () => p.onPress!(g.id) : undefined}
@@ -309,7 +309,7 @@ export function TreeLine({
   return (
     <div
       class={`grp one ${d.state === "done" ? "done" : ""} ${onPress ? "press" : ""}`}
-      style={{ "--d": g.depth }}
+      style={{ "--d": g.depth, "--o": g.hue }}
       onClick={onPress}
       {...(onPress && {
         role: "button",
@@ -403,14 +403,12 @@ export function Guides({
       {g.guides.map(
         (on, k) => on && <i key={k} class="gv" style={{ "--k": k }} />
       )}
-      {g.depth > 0 && !g.last && (
-        <i class="gv" style={{ "--k": g.depth - 1 }} />
+      {/* The parent's line, on past it or, at the last, down to its turn */}
+      {g.depth > 0 && (
+        <i class={g.last ? "gv ends" : "gv"} style={{ "--k": g.depth - 1 }} />
       )}
       {g.depth > 0 && (
-        <i
-          class={`ge ${tone(g.diff)}${g.last ? "" : " mid"}`}
-          style={{ "--k": g.depth - 1 }}
-        />
+        <i class={`ge ${tone(g.diff)}`} style={{ "--k": g.depth - 1 }} />
       )}
       {g.kids && g.open && <i class="gd" style={{ "--k": g.depth }} />}
       {can ? (

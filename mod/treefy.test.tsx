@@ -2,17 +2,9 @@ import type { On } from "claude-code";
 import { expect, test } from "claude-code/testing";
 import type { FoundElement, Mounted } from "claude-code/testing";
 
+import { OPTION_HUES, STEP_HUES } from "../packages/core/src";
 import { DRAW } from "./register";
-import {
-  ACCENT,
-  CHANGE,
-  H,
-  HUES,
-  OPTION_HUES,
-  REF_HUE,
-  SEL,
-  STEP_HUES,
-} from "./view";
+import { ACCENT, CHANGE, H, HUES, REF_HUE, SEL } from "./view";
 
 const SURFACES = ["desktop", "mobile"] as const;
 type Surface = (typeof SURFACES)[number];
