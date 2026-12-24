@@ -24,7 +24,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
 │   │     a card or runs only once every branch of their task is gone; the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
-│   │     a branch only origin's copy holds is not gone, as its review reads that copy (ADR-121)
+│   │     a branch only origin's copy holds is not gone, nor a doubt on what it adds, as its review reads that copy (ADR-121)
+│   │     git failing in one of the repos stops it, nothing deleted: what it couldn't read isn't gone
 │   │     an image once no note holds it, open or resolved, and a day after it was pasted: a draft may hold it, or undo bring its note back (apps/local/shared/notes.ts#imagesHeld)
 │   │     never marks, notes, the active session, linked repos, linked tasks or PR links ← see [[design/v3-managed]]
 │   │   ├── treefy clean → a line each with why; --yes deletes them → apps/cli/verbs/clean.ts#cleanOf, apps/local/shared/clean.ts#prune

@@ -3,7 +3,7 @@ import { rmSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 
 import { gone, unheld } from "../src";
-import type { Doubt } from "../src";
+import type { Doubt, Io } from "../src";
 import { branch, commit, git, io, repo, scratch, write } from "./fixture";
 
 const JOB =
@@ -90,6 +90,34 @@ describe("gone: an entry whose change git no longer has, in the repo and its sub
       ])
     ).toEqual(new Set(["branch:wt/none"]));
   });
+
+  test("git failing in a submodule rejects, never calling its branches gone", async () => {
+    const lib = repo({ "src/job.ts": JOB });
+    const ws = repo({ "a.md": "a\n" });
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    branch(`${ws}/lib`, "wt/send", { "src/job.ts": `${JOB}// sent\n` });
+    const head = git(`${ws}/lib`, "rev-parse", "wt/send").trim();
+    for (const [verb, id] of [
+      ["for-each-ref", "branch:wt/send"],
+      ["worktree", `worktree:${ws}/lib`],
+      ["rev-parse", `commit:${head}`],
+    ] as const) {
+      expect(await gone(io, ws, [id])).toEqual(new Set());
+      await expect(gone(failing(`${ws}/lib`, verb), ws, [id])).rejects.toThrow(
+        "no more processes"
+      );
+    }
+  });
+});
+
+/** Git as it is, but for one of its commands in one folder, which fails. */
+const failing = (dir: string, verb: string): Io => ({
+  ...io,
+  git: (args) =>
+    args[1] === dir && args.includes(verb)
+      ? Promise.reject(new Error("no more processes"))
+      : io.git(args),
 });
 
 describe("unheld: a doubt no change here holds", () => {
@@ -112,6 +140,49 @@ describe("unheld: a doubt no change here holds", () => {
       doubt("deleted", "  return batch.length > 5"),
     ];
     expect(await unheld(io, dir, doubts)).toEqual(new Set(["base", "deleted"]));
+  });
+
+  test("held by what only origin's copy of a branch adds, as its review reads that copy (ADR-121), in a submodule too", async () => {
+    const lib = repo({ "src/job.ts": JOB });
+    const ws = repo({ "a.md": "a\n" });
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    const dir = `${ws}/lib`;
+    branch(dir, "wt/theirs", {
+      "src/job.ts": JOB.replace("batch.length", "batch.length > 0"),
+    });
+    // The lines read as a later commit of it leaves them
+    git(dir, "checkout", "-q", "wt/theirs");
+    commit(dir, { "src/job.ts": JOB.replace("batch.length", "batch.at(0)") });
+    git(dir, "checkout", "-q", "main");
+    git(dir, "update-ref", "refs/remotes/origin/wt/theirs", "wt/theirs");
+    git(dir, "branch", "-qD", "wt/theirs");
+    const doubts = [
+      doubt("theirs", "  return batch.at(0)"),
+      doubt("before", "  return batch.length > 0"),
+      doubt("base", "  return batch.length"),
+    ];
+    expect(await unheld(io, ws, doubts)).toEqual(new Set(["before", "base"]));
+  });
+
+  test("git failing rejects, never calling a doubt unheld", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    branch(dir, "wt/send", {
+      "src/job.ts": JOB.replace("batch.length", "batch.length > 0"),
+    });
+    const wt = `${scratch()}/wt-draft`;
+    git(dir, "worktree", "add", "-q", "-b", "wt/draft", wt);
+    write(wt, { "src/job.ts": JOB.replace("batch.length", "batch.at(0)") });
+    for (const [at, verb, line] of [
+      [dir, "-M", "  return batch.length > 0"],
+      [wt, "status", "  return batch.at(0)"],
+      [wt, "diff-index", "  return batch.at(0)"],
+    ] as const) {
+      expect(await unheld(io, dir, [doubt("a", line)])).toEqual(new Set());
+      await expect(
+        unheld(failing(at, verb), dir, [doubt("a", line)])
+      ).rejects.toThrow("no more processes");
+    }
   });
 
   test("no doubts asks git nothing", async () => {
