@@ -23,6 +23,8 @@ interface Tree {
 /** One repo of a workspace as a scene has it: its refs, each with its commit, its worktrees, and a mark for each tree doc its checkout holds. */
 interface Part {
   prefix: string;
+  /** What your git config and the repo's say of how git reads it; its branches' own settings are in its refs. */
+  config: string;
   refs: Record<string, string>;
   trees: Tree[];
   docs: Record<string, string>;
@@ -61,7 +63,15 @@ export async function sceneOf(
 ): Promise<Scene> {
   const repos: [string, string][] = [[top, ""], ...(await submodules(io, top))];
   const parts = await each(repos, 6, async ([dir, prefix]): Promise<Part> => {
-    const [refs, trees, docs] = await Promise.all([
+    const [config, refs, trees, docs] = await Promise.all([
+      io.git([
+        "-C",
+        dir,
+        "config",
+        "-z",
+        "--get-regexp",
+        String.raw`^(core|diff|grep|merge|status|i18n|remote\.origin)\.`,
+      ]),
       io.git([
         "-C",
         dir,
@@ -83,6 +93,7 @@ export async function sceneOf(
     ]);
     return {
       prefix,
+      config,
       refs: Object.fromEntries(
         refs
           .split("\n")
@@ -122,6 +133,7 @@ const stamp = (x: unknown) => hashOf(JSON.stringify(x));
 
 const placesIn = (p: Part) => [
   p.prefix,
+  p.config,
   p.refs,
   p.trees.map(({ dirty: _, ...w }) => w),
 ];
@@ -134,6 +146,16 @@ export const placesStamp = ({ parts, linked }: Scene) =>
     parts.map(placesIn),
     Object.entries(linked).map(([name, at]) => [name, Object.keys(at)]),
   ]);
+
+/** The repos that have a branch, here or as origin's copy, by their paths from the top. */
+export const holding = ({ parts }: Scene, branch: string) =>
+  parts
+    .filter(
+      (p) =>
+        p.refs[`refs/heads/${branch}`] ||
+        p.refs[`refs/remotes/origin/${branch}`]
+    )
+    .map((p) => p.prefix.slice(0, -1));
 
 /** The stamp of the project: of all there is. */
 export const projectStamp = (s: Scene) => stamp(s);
@@ -182,7 +204,7 @@ export function reviewStamp(
   };
   // The names the repo goes by are its top's worktrees' folders
   const around = [
-    parts.map((p) => p.prefix),
+    parts.map((p) => [p.prefix, p.config]),
     parts[0]?.trees.map((w) => w.path),
     linked,
   ];
@@ -197,7 +219,7 @@ export function reviewStamp(
     ]);
   }
   if (kind === "commit") {
-    // A commit by its whole hash, or a range of two: any other word may name another one tomorrow
+    // A commit by its whole hash, or a range of two: any other word may name another one tomorrow. In whichever repo has it
     return /^[0-9a-f]{40,64}(\.\.[0-9a-f]{40,64})?$/.test(name)
       ? stamp([around, parts.map((p) => (p.prefix ? p.docs : inside(p, [])))])
       : undefined;

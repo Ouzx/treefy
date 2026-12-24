@@ -239,7 +239,7 @@ export async function serve({
   const repos = new Map<string, Repo>();
   // Once it listens: a port another launch took in the meantime ends this one, which then reads nothing ahead
   let listens = () => {};
-  const listening = new Promise<void>((done) => (listens = done));
+  let reading = new Promise<void>((done) => (listens = done));
   // The stores pruned in this run
   const pruned = new Set<string>();
   // The trees handed over to draw on a page of their own (treefy draw, a paste), by a hash of their text: the newest 50, for this run
@@ -266,11 +266,15 @@ export async function serve({
     });
     repos.set(name, repo);
     if (warm) {
-      // Its store pruned once a run, after its project answers: what treefy clean lists, last written over 30 days ago
-      void listening
-        .then(() => (repo.ahead(), repo.project.value()))
-        .then(() => home(io, top))
-        .then(async ({ root, store }) => {
+      // One repo after another, unless it's gone by its turn; its store pruned once a run, after it: what treefy clean lists, last
+      // written over 30 days ago
+      reading = reading
+        .then(async () => {
+          if (repos.get(name) !== repo) {
+            return;
+          }
+          await repo.ahead();
+          const { root, store } = await home(io, top);
           if (!pruned.has(store)) {
             pruned.add(store);
             await pruneOld(store, root);
@@ -524,8 +528,10 @@ export async function serve({
     server.close();
     void vite?.close();
     for (const r of repos.values()) {
-      r.watching(false);
+      r.close();
     }
+    // None is read ahead from now on
+    repos.clear();
   }
   /** Stops it and ends, as POST /api/quit asks. */
   function end() {

@@ -616,6 +616,11 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
       lib: "release",
     });
     expect(asked.map((a) => a.cwd).sort()).toEqual([dir, `${dir}/lib`]);
+    // The repos that have it known: git is asked nothing more
+    const deaf: Io = { ...io, git: () => Promise.reject(new Error("asked")) };
+    expect(await basesOf(deaf, dir, "wt/x", run, 3000, ["lib"])).toEqual({
+      lib: "release",
+    });
     expect(asked[0]!.args.slice(0, 4)).toEqual([
       "pr",
       "list",

@@ -630,39 +630,47 @@ function openIn(dir: string, run: Gh, wait: number) {
   return o.bases;
 }
 
+/** The repos of the workspace at `top` that have a branch, here or as origin's copy, which it's reviewed as (ADR-121), by their paths. */
+async function having(io: Io, top: string, name: string) {
+  const subs = (await submodules(io, top).catch(() => [])).map(([, prefix]) =>
+    prefix.slice(0, -1)
+  );
+  const refs = await Promise.all(
+    ["", ...subs].map(async (path) => [
+      path,
+      await io
+        .git([
+          "-C",
+          join(top, path),
+          "for-each-ref",
+          "--count=1",
+          "--format=%(refname)",
+          `refs/heads/${name}`,
+          `refs/remotes/origin/${name}`,
+        ])
+        .catch(() => ""),
+    ])
+  );
+  return refs.filter(([, ref]) => ref!.trim()).map(([path]) => path!);
+}
+
 /**
- * The branch the open PR from `name` merges into, in each repo of the workspace at `top` that has that branch: by '' for the top,
- * else the submodule's path, as a review names its repos. A repo with no such PR, or no gh, has none.
+ * The branch the open PR from `name` merges into, in each repo of the workspace at `top` that has that branch, `repos` when they're
+ * known: by '' for the top, else the submodule's path, as a review names its repos. A repo with no such PR, or no gh, has none.
  */
 export async function basesOf(
   io: Io,
   top: string,
   name: string,
   run: Gh = gh,
-  wait = 3000
+  wait = 3000,
+  repos?: readonly string[]
 ) {
-  const subs = (await submodules(io, top).catch(() => [])).map(([, prefix]) =>
-    prefix.slice(0, -1)
-  );
   const found = await Promise.all(
-    ["", ...subs].map(async (path) => {
-      const dir = path ? join(top, path) : top;
-      // The branch here, or origin's copy, which a branch only origin has is reviewed as (ADR-121)
-      const has = (
-        await io
-          .git([
-            "-C",
-            dir,
-            "for-each-ref",
-            "--count=1",
-            "--format=%(refname)",
-            `refs/heads/${name}`,
-            `refs/remotes/origin/${name}`,
-          ])
-          .catch(() => "")
-      ).trim();
-      return [path, has && (await openIn(dir, run, wait)).get(name)] as const;
-    })
+    (repos ?? (await having(io, top, name))).map(
+      async (path) =>
+        [path, (await openIn(join(top, path), run, wait)).get(name)] as const
+    )
   );
   return Object.fromEntries(
     found.filter((f): f is readonly [string, string] => !!f[1])

@@ -15,7 +15,13 @@ import { describe, expect, test } from "vitest";
 import { project } from "../../shared/data";
 import { io } from "../../shared/io";
 import { lanes } from "../prs/lanes";
-import { lanesStamp, projectStamp, reviewStamp, sceneOf } from "./scene";
+import {
+  holding,
+  lanesStamp,
+  projectStamp,
+  reviewStamp,
+  sceneOf,
+} from "./scene";
 
 const doc = (title: string, ...nodes: string[]) =>
   t(`# ${title}`, "", "```text", title, ...nodes, "```", "");
@@ -64,10 +70,12 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     const w = workspace();
     const linked = { beside: w.beside };
     const head = git(w.top, "rev-parse", "HEAD").trim();
+    const inside = git(w.lib, "rev-parse", "HEAD").trim();
     const ids = [
       "branch:wt/a",
       "branch:wt/b",
       `commit:${head}`,
+      `commit:${inside}`,
       `worktree:${w.a}`,
       `worktree:${w.top}`,
       `worktree:${w.l}`,
@@ -179,6 +187,11 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     await after(() =>
       write(w.a, { ".gitattributes": "*.ts linguist-generated\n" })
     );
+    // How the repo has git make a diff
+    expect(
+      (await after(() => git(w.top, "config", "diff.algorithm", "histogram")))
+        .stamped
+    ).toContain("branch:wt/a");
     await after(() => git(w.top, "branch", "wt/c", "wt/a"));
     await after(() => git(w.top, "worktree", "remove", w.b));
     await after(() =>
@@ -198,6 +211,10 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
       reviewStamp(scene, `worktree:${w.top}`),
     ]).toEqual([undefined, undefined, undefined]);
     expect(reviewStamp(scene, `worktree:${w.a}`)).toBeTruthy();
+    expect([holding(scene, "wt/a"), holding(scene, "wt/b")]).toEqual([
+      ["", "lib"],
+      [""],
+    ]);
     // The branch its PR merges into is part of it
     expect(reviewStamp(scene, "branch:wt/a", { "": "wt/b" })).not.toBe(
       reviewStamp(scene, "branch:wt/a")

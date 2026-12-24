@@ -184,7 +184,7 @@ export async function reposRoutes(
         return fail(400, `${started} is the repo treefy app started with`);
       }
       // Its watches stop too, else connecting it again would tell each change twice
-      gone.watching(false);
+      gone.close();
       repos.delete(q("name"));
       put(
         list,

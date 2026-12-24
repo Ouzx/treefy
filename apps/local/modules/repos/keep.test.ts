@@ -99,6 +99,9 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(await (await k.answer(ask(old))).json()).toEqual({ state: 2 });
     expect(x.builds).toBe(3);
+    // Asked after it again, as a change is told: a build of its own
+    x.state = 3;
+    expect(await (await k.answer(ask(old))).json()).toEqual({ state: 3 });
   });
 
   test("asked again after a tag, it answers with a build that starts then, 204 when it came out the same", async () => {
@@ -110,7 +113,7 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     expect([now.status, await now.json()]).toEqual([200, { state: 2 }]);
   });
 
-  test("while its stamp is the same nothing is built, for ten minutes at most; a stamp it can't have builds", async () => {
+  test("while its stamp is the same nothing is built, for a day at most; a stamp it can't have builds", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => void vi.useRealTimers());
     let [stamp, builds]: [string | undefined, number] = ["a", 0];
@@ -125,7 +128,7 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     expect(await k.again()).toEqual({ n: 1 });
     stamp = "b";
     expect(await k.again()).toEqual({ n: 2 });
-    vi.advanceTimersByTime(10 * 60_000);
+    vi.advanceTimersByTime(24 * 3_600_000);
     expect(await k.again()).toEqual({ n: 3 });
     stamp = undefined;
     expect(await k.again()).toEqual({ n: 4 });
@@ -149,6 +152,33 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     await vi.waitFor(() => expect(readdirSync(dir)).toEqual(["dev.json"]));
   });
 
+  test("a copy on disk keeps the stamp it was built with: a server started later builds nothing while it's the same, and reads nothing ahead", async () => {
+    const file = `${scratch()}/copy.json`;
+    let [stamp, builds] = ["a", 0];
+    const started = () =>
+      keep(
+        async () => ({ n: ++builds }),
+        0,
+        async () => file,
+        async () => stamp
+      );
+    await started().again();
+    await vi.waitFor(() => expect(existsSync(file)).toBe(true));
+    const next = started();
+    await next.ahead();
+    expect(await next.again()).toEqual({ n: 1 });
+    stamp = "b";
+    const last = started();
+    await last.ahead();
+    expect([await last.value(), await last.again()]).toEqual([
+      { n: 1 },
+      { n: 2 },
+    ]);
+    rmSync(file);
+    await started().ahead();
+    expect(builds).toBe(3);
+  });
+
   test("a copy that came out the same isn't written to disk again", async () => {
     const file = `${scratch()}/copy.json`;
     let state = 1;
@@ -166,7 +196,7 @@ describe("keep: a copy kept, answered at once, and a build behind it", () => {
     state = 2;
     await k.again();
     await vi.waitFor(() =>
-      expect(readFileSync(file, "utf-8")).toBe('{"state":2}')
+      expect(readFileSync(file, "utf-8").split("\n")[1]).toBe('{"state":2}')
     );
   });
 });

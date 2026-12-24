@@ -1,10 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import { branch, commit, git, repo } from "@treefy/core/test/fixture";
-import { describe, expect, test } from "vitest";
+import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 
 import { start, JOB, SEND, DOC, fixture } from "../../shared/fixture";
+import { io } from "../../shared/io";
 import type { Gh } from "../prs/prs";
+import { repoAt } from "./repo";
 
 describe("live", () => {
   test("the copies are kept on disk too, so a server started later answers at once: a commit's review and a branch's, each with a build behind it", async () => {
@@ -36,6 +38,39 @@ describe("live", () => {
         ).status
       ).toBe(204);
     }
+  });
+
+  test("read ahead: each review that is someone's turn, none of a branch that's done; and none again by a server started later", async () => {
+    const dir = fixture();
+    git(dir, "branch", "wt/done", "main~");
+    const cache = scratch();
+    const spy = vi.spyOn(io, "git");
+    onTestFinished(() => spy.mockRestore());
+    /** The diffs a server started here makes as it reads ahead: one a repo a review spans. */
+    const ahead = async () => {
+      spy.mockClear();
+      const r = repoAt(dir, "x", {
+        gh: async () => "[]",
+        fetch: async () => false,
+        cacheOf: async () => cache,
+        tell: () => {},
+        prsAt: () => undefined,
+      });
+      await r.ahead();
+      const { entries } = await r.project.value();
+      r.close();
+      return {
+        done: entries.filter((e) => e.stale || e.integrated).length,
+        turns: entries.filter((e) => !e.stale && !e.integrated).length,
+        diffs: spy.mock.calls.filter(([args]) => args.includes("--full-index"))
+          .length,
+      };
+    };
+    const first = await ahead();
+    expect(first).toEqual({ done: 2, turns: 2, diffs: 2 });
+    // Written to disk behind it
+    await sleep(200);
+    expect(await ahead()).toEqual({ ...first, diffs: 0 });
   });
 
   test("a branch's review starts where its open PR's base is, as GitHub compares it; a copy kept for another base is never read for it", async () => {

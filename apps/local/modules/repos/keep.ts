@@ -1,19 +1,23 @@
+import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 
 import { hashOf } from "../../shared/http";
 import { putText } from "../../shared/notes";
 
-/** How long a stamp that stays the same stands for the copy built with it: what no stamp holds, as git's config, is read again then. */
-const STANDS = 10 * 60_000;
+/** How long a stamp that stays the same stands for the copy built with it, in case a build reads what no stamp holds. */
+const STANDS = 24 * 3_600_000;
 
-/** A copy kept: what was built, its JSON as it goes out and to disk, its tag, when, and the stamp of what it was built from. */
-interface Copy<T> {
+/** When a copy was built, and the stamp of what it was built from. */
+interface Built {
+  built: number;
+  stamp?: string;
+}
+/** A copy kept: what was built, its JSON as it goes out and to disk, its tag, and when it was last found to stand. */
+interface Copy<T> extends Built {
   value: T;
   body: Buffer;
   tag: string;
   at: number;
-  built: number;
-  stamp?: string;
 }
 
 /**
@@ -21,7 +25,7 @@ interface Copy<T> {
  * tag in x-treefy-kept, and a build starts behind it, unless the copy is younger than `fresh` ms; an ask after a tag waits for the
  * build running, else makes one, and gets 204 when it came out the same; one that says `again` gets a build that starts after it.
  * Every answer's tag is in x-treefy-tag. A build that fails drops the copy, so the next ask says so too. With a `file`, each copy
- * that came out another is written there too, and a server started later begins from it, as old as can be. With a `stamp`, a short
+ * that came out another is written there too, with its stamp, and a server started later begins from it, as old as can be. With a `stamp`, a short
  * word for all a build reads, a build whose stamp is the copy's is none: the copy stands, for STANDS at most.
  */
 export function keep<T>(
@@ -45,13 +49,16 @@ export function keep<T>(
         return;
       }
       try {
-        const body = await readFile(await file());
+        // Its first line says when it was built, and from what
+        const all = await readFile(await file());
+        const end = all.indexOf(10);
+        const body = all.subarray(end + 1);
         last ??= {
           value: JSON.parse(body.toString("utf-8")) as T,
           body,
           tag: hashOf(body),
           at: 0,
-          built: 0,
+          ...(JSON.parse(all.toString("utf-8", 0, end)) as Built),
         };
       } catch {}
     })());
@@ -71,10 +78,12 @@ export function keep<T>(
     const value = await build(last?.value);
     const body = Buffer.from(JSON.stringify(value));
     const tag = hashOf(body);
-    if (tag !== last?.tag) {
-      void place?.then((path) => path && putText(path, body)).catch(() => {});
-    }
     const now = Date.now();
+    if (tag !== last?.tag || from !== last.stamp) {
+      const line = JSON.stringify({ built: now, stamp: from } satisfies Built);
+      const all = Buffer.concat([Buffer.from(`${line}\n`), body]);
+      void place?.then((path) => path && putText(path, all)).catch(() => {});
+    }
     return (last = { value, body, tag, at: now, built: now, stamp: from });
   };
   const run = () =>
@@ -120,6 +129,12 @@ export function keep<T>(
           },
         });
   return {
+    /** Builds one ahead of any ask, where there is none here or on disk. */
+    ahead: async () => {
+      if (!last && !(file && existsSync(await file()))) {
+        await run();
+      }
+    },
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
     /** What the builds running now come to, else the copy kept, else a new one. */
@@ -137,7 +152,9 @@ export function keep<T>(
       const [after, again, have] = [q("after"), q("again") === "1", q("have")];
       await load();
       if (after || again) {
+        // For the first ask after it alone: a later one may come after a change
         const next = after === behind?.tag ? behind.next : undefined;
+        behind = undefined;
         return sent(
           await (again ? anew() : (next ?? queued ?? running ?? run())),
           after

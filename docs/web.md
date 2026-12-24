@@ -28,12 +28,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each route but /api/projects names its repo, project=<name>; a name it doesn't serve → 400 or 404
 │   │     every POST and PUT JSON only, one check, else 415: another site's page can't send that without asking first (apps/local/server.ts#serve)
 │   │     a project, a review and the PRs answered at once from what it built last, a build behind it; after=<tag> waits for that build, 204 when the same; again=1 a build that starts then, as after a change; have=<tag> a copy the page holds, not sent again (apps/local/modules/repos/keep.ts#keep)
-│   │     while a page listens and all it needs is watched, nothing is built whose stamp stayed: what it was read from, the refs, the worktrees and what each changed, the tree docs, read once for all that ask (apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/scene.ts#reviewStamp)
-│   │     so a file an agent saves has its own worktree's review and the project built again, no other; ten minutes at most, as git's config is in no stamp
+│   │     while a page listens and all it needs is watched, nothing is built whose stamp stayed: what it was read from, git's config, the refs, the worktrees and what each changed, the tree docs, read once for all that ask (apps/local/modules/repos/scene.ts, apps/local/modules/repos/scene.ts#sceneOf, apps/local/modules/repos/scene.ts#reviewStamp)
+│   │     so a file an agent saves has its own worktree's review and the project built again, no other; a day at most, in case a build reads what no stamp holds
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
-│   │     the copies kept on disk too, under the code's version, so a server started later answers at once ← see [[docs/notes]]
-│   │     each repo's project, then each review it lists and its PRs, read ahead when it starts or is connected
+│   │     the copies kept on disk too, under the code's version, each with its stamp, so a server started later answers at once, and builds only what moved since ← see [[docs/notes]]
+│   │     one repo after another as it starts or is connected, watched meanwhile: its project, its PRs and lanes, then each review it lists that is someone's turn, where no copy on disk holds it; a done branch's and a commit's as they're opened (apps/local/modules/repos/repo.ts#repoAt)
 │   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (apps/local/shared/emoji.ts#emojify, apps/local/shared/emojis.json, apps/local/modules/prs/lanes.ts, apps/local/modules/code/code.ts)
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → apps/local/modules/repos/repos.routes.ts#reposRoutes
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400

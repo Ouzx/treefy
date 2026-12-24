@@ -17,6 +17,7 @@ import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
 import {
+  holding,
   lanesStamp,
   placesStamp,
   projectStamp,
@@ -72,10 +73,15 @@ export const repoAt = (
 ) => {
   // The notes and tours, in the store of the outermost repo around it, where the CLI keeps them too
   let homed: ReturnType<typeof home> | undefined;
-  const store = () => (homed ??= home(io, top)).then((h) => h.store);
+  const homeOf = () =>
+    (homed ??= home(io, top).catch((e: unknown) => {
+      // Asked again: its folder may be back
+      homed = undefined;
+      throw e;
+    }));
+  const store = () => homeOf().then((h) => h.store);
   // Its path from that repo's root, "" for its own: what the review file names it by, for every app
-  const path = () =>
-    (homed ??= home(io, top)).then((h) => relative(h.root, top));
+  const path = () => homeOf().then((h) => relative(h.root, top));
   // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
   const disk = (key: string) => async () =>
     join(await cacheOf(await store()), hashOf(top), `${key}.json`);
@@ -242,10 +248,13 @@ export const repoAt = (
     reviews.delete(id);
     if (!r) {
       // A branch's part in each repo starts where its open PR there merges into, as GitHub compares it; its copy is kept by them too
-      const bases = async () =>
-        id.startsWith("branch:")
-          ? basesOf(io, top, id.slice("branch:".length), gh)
-          : {};
+      const bases = async () => {
+        if (!id.startsWith("branch:")) {
+          return {};
+        }
+        const [branch, s] = [id.slice("branch:".length), await now()];
+        return basesOf(io, top, branch, gh, undefined, s && holding(s, branch));
+      };
       reviews.set(
         id,
         (r = keep(
@@ -281,25 +290,10 @@ export const repoAt = (
     }
     return r;
   };
-  // Read ahead: the project, then each review it lists, one at a time, in its order; and the PRs
-  const ahead = () => {
-    void project
-      .value()
-      .then(async (p) => {
-        for (const e of p.entries) {
-          await reviewOf(e.id)
-            .value()
-            .catch(() => {});
-        }
-      })
-      .catch(() => {});
-    void prs.value().catch(() => {});
-    void lanes.value().catch(() => {});
-  };
-  // Watched while a page listens: a change on disk or in git is told to every page, which asks again for what it shows; a change
-  // to the review file, its own or another app's, is told apart, as the review alone is read again for it. A repo whose home is
-  // another, a submodule served on its own, has the home's store outside its git folder, so the store is watched for it too.
-  // Gives what is kept once all watch
+  // Watched while a page listens, and while it reads ahead: a change on disk or in git is told to every page, which asks again for
+  // what it shows; a change to the review file, its own or another app's, is told apart, as the review alone is read again for it.
+  // A repo whose home is another, a submodule served on its own, has the home's store outside its git folder, so the store is
+  // watched for it too. Gives what is kept once all watch
   let watched:
     | {
         ready: Promise<unknown>;
@@ -307,7 +301,9 @@ export const repoAt = (
         stop: () => void;
       }
     | undefined;
-  const watching = (on: boolean) => {
+  let [listened, reading] = [false, false];
+  const watch = () => {
+    const on = listened || reading;
     if (on && !watched) {
       const repo = watchRepo(io, top, () => tell(name));
       const marks = watchReview(store(), () => tell(name, true));
@@ -325,6 +321,35 @@ export const repoAt = (
     }
     return watched?.ready;
   };
+  const watching = (on: boolean) => ((listened = on), watch());
+  // Read ahead, where no copy on disk holds it: the project, its PRs and lanes, then each review it lists that is still someone's turn,
+  // one at a time, in its order; one of a branch that's done or a commit that's in is built as it's opened. Watched meanwhile, so each
+  // has the stamp of what it was built from, and the page that opens next has none of them built again
+  const ahead = async () => {
+    reading = true;
+    try {
+      await watch();
+      const p = await project.value();
+      await Promise.all(
+        [prs, lanes].map((k) => k.ahead().catch(() => undefined))
+      );
+      for (const e of p.entries) {
+        if (reading && !e.stale && !e.integrated) {
+          await reviewOf(e.id)
+            .ahead()
+            .catch(() => {});
+        }
+      }
+    } finally {
+      reading = false;
+      void watch();
+    }
+  };
+  /** Ends its watches, and what it reads ahead. */
+  const close = () => {
+    reading = false;
+    void watching(false);
+  };
   return {
     top,
     store,
@@ -341,6 +366,7 @@ export const repoAt = (
     forget: () => reviews.clear(),
     ahead,
     watching,
+    close,
     /** Something here was written by an ask: what is asked next is read anew, before the watcher hears of it. */
     wrote: () => void (scene = undefined),
     /** The stamp of where the workspace's branches and worktrees stand, for an answer read from those. */
