@@ -12,7 +12,7 @@ import type { Needless, NeedlessKind } from "./needless";
 import { resolve } from "./paths";
 import { name, walk } from "./refs";
 import type { Ref } from "./refs";
-import { EMPTY, baseOf, uncommitted, worktrees, z } from "./repo";
+import { EMPTY, baseOf, integration, uncommitted, worktrees, z } from "./repo";
 import type { Flag, Link } from "./types";
 import type { Far, Shelved, Workspace } from "./workspace";
 
@@ -383,11 +383,12 @@ export const orphans = ({ docs, out }: Loaded): Flag[] =>
 async function changesOf(
   io: Io,
   w: { path: string; head: string; branch?: string },
-  committed = true
+  /** The integration branch's refs, the same in every worktree of a repo; none given, only what isn't committed counts. */
+  refs?: string[]
 ) {
   try {
     const out = new Set(await uncommitted(io, w.path));
-    if (committed && w.branch && w.head) {
+    if (refs && w.branch && w.head) {
       for (const f of z(
         await io.git([
           "-C",
@@ -395,7 +396,7 @@ async function changesOf(
           "diff",
           "--name-only",
           "-z",
-          await baseOf(io, w.path, w.head),
+          await baseOf(io, w.path, w.head, refs),
           w.head,
         ])
       )) {
@@ -435,13 +436,18 @@ export async function overlaps(
         ).trim()
       : "";
   const flags: Flag[] = [];
+  const refs = await integration(io, p.dir);
   for (const w of await worktrees(io, p.dir)) {
     const both = await shared(w.head);
     if (w.path === mine || (both && both === p.head)) {
       continue;
     }
     // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs
-    const theirs = await changesOf(io, w, !(both && both === w.head));
+    const theirs = await changesOf(
+      io,
+      w,
+      both && both === w.head ? undefined : refs
+    );
     for (const path of ours.filter((x) => theirs.has(x))) {
       const text = `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ""}`;
       flags.push({

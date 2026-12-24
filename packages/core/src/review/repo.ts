@@ -21,22 +21,31 @@ export async function submodules(
 
 /** The integration branch's refs: origin's default branch and its local copy; main or master when origin names none, or one that is gone. */
 export async function integration(io: Io, dir: string): Promise<string[]> {
-  const run = (...args: string[]) => io.git(["-C", dir, ...args]);
-  const remote = (await run("symbolic-ref", "-q", "refs/remotes/origin/HEAD"))
-    .trim()
-    .replace(/^refs\/remotes\/origin\//, "");
-  const found = async (names: string[]) =>
-    (
-      await Promise.all(
-        names
-          .flatMap((n) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`])
-          .map(async (r) =>
-            (await run("rev-parse", "-q", "--verify", r)).trim() ? [r] : []
-          )
+  const pair = (n: string) => [`refs/heads/${n}`, `refs/remotes/origin/${n}`];
+  /** The refs here among these, each with the one it stands for, in one ask. */
+  const here = async (names: string[]) =>
+    new Map(
+      (
+        await io.git([
+          "-C",
+          dir,
+          "for-each-ref",
+          "--format=%(refname) %(symref)",
+          ...names,
+        ])
       )
-    ).flat();
-  const refs = remote ? await found([remote]) : [];
-  return refs.length ? refs : found(["main", "master"]);
+        .split("\n")
+        .map((l) => l.split(" ") as [string, string])
+    );
+  const usual = [...pair("main"), ...pair("master")];
+  const HEAD = "refs/remotes/origin/HEAD";
+  let found = await here([HEAD, ...usual]);
+  // Git lists no ref that stands for one that is gone
+  const remote = found.get(HEAD)?.replace(/^refs\/remotes\/origin\//, "");
+  if (remote && !usual.includes(`refs/heads/${remote}`)) {
+    found = await here(pair(remote));
+  }
+  return (remote ? pair(remote) : usual).filter((r) => found.has(r));
 }
 
 /** Where a branch left the integration branch: the newest commit it shares with it, or the empty tree. */

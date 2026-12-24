@@ -20,6 +20,7 @@ import {
   targetOf,
 } from "../src";
 import type { Io } from "../src";
+import { integration } from "../src/review/repo";
 import {
   branch,
   commit,
@@ -51,6 +52,44 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect((await wt("wt/send")).repos[0]!.base).toBe(
       git(dir, "rev-parse", "main").trim()
     );
+  });
+
+  test("the integration branch: origin's default and its local copy, else main or master, those that are here; asked of git once when it's main", async () => {
+    dir = repo({ "a.ts": "a\n" });
+    const asked: string[][] = [];
+    const refs = () =>
+      integration(
+        { ...io, git: (args) => (asked.push(args), io.git(args)) },
+        dir
+      );
+    const origin = (name: string) =>
+      git(dir, "update-ref", `refs/remotes/origin/${name}`, "main");
+    const def = (name: string) =>
+      git(
+        dir,
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        `refs/remotes/origin/${name}`
+      );
+    expect(await refs()).toEqual(["refs/heads/main"]);
+    git(dir, "branch", "master");
+    // A branch in a folder of the name is another branch
+    git(dir, "branch", "trunk/old");
+    origin("main");
+    expect(await refs()).toEqual([
+      "refs/heads/main",
+      "refs/remotes/origin/main",
+      "refs/heads/master",
+    ]);
+    def("main");
+    expect(await refs()).toEqual([
+      "refs/heads/main",
+      "refs/remotes/origin/main",
+    ]);
+    expect(asked).toHaveLength(3);
+    origin("trunk");
+    def("trunk");
+    expect(await refs()).toEqual(["refs/remotes/origin/trunk"]);
   });
 
   test("with no word, the branch checked out, even where a tag has its name", async () => {

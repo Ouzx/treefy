@@ -238,13 +238,20 @@ export async function parts(
       (want && (await prBase(io, dir, want))) || (await integration(io, dir));
     const base = await baseOf(io, dir, head, refs);
     // Main's tip (or the PR's base's), the first of its refs that moved past the base: never a local main behind it
-    let tip: string | undefined;
-    for (const r of base === EMPTY ? [] : refs) {
-      if (Number(await run(dir, "rev-list", "--count", `${base}..${r}`)) > 0) {
-        tip = (await run(dir, "rev-parse", r)).trim();
-        break;
-      }
-    }
+    const past =
+      base === EMPTY
+        ? ""
+        : await run(
+            dir,
+            "for-each-ref",
+            `--no-merged=${base}`,
+            "--format=%(refname) %(objectname)",
+            ...refs
+          );
+    const tips = new Map(
+      past.split("\n").map((l) => l.split(" ") as [string, string])
+    );
+    const tip = refs.flatMap((r) => tips.get(r) ?? [])[0];
     out.push({
       dir,
       prefix,
