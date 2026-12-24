@@ -4740,6 +4740,21 @@ test.describe("each step back is in the project it was taken in", () => {
     await expect(page.locator(".chgpane")).toBeVisible();
   });
 
+  test("a link's project is the one open after a reload, though it came before the repos were listed", async ({
+    page,
+  }) => {
+    await serveHarbor(page);
+    await open(page, "#overview", "dark", "tea-timer");
+    let lists = 0;
+    await page.route(/\/api\/projects$/, (route) =>
+      ++lists === 1 ? undefined : route.continue()
+    );
+    await page.goto(`${server().origin}/?project=harbor-api#overview`);
+    await expect.poll(() => lists).toBe(1);
+    await page.reload();
+    await expect(projectOpen(page)).toHaveText("harbor-api");
+  });
+
   test("back to a project no longer served: Overview of the one open, saying so, and the step before it still there", async ({
     page,
   }) => {
@@ -5002,6 +5017,9 @@ test("a project picked in the box leaves its recents as they were: the box lists
   const pick = async (typed: string) => {
     await page.keyboard.press("Slash");
     await page.locator(".palette input").fill(typed);
+    await expect(page.locator(".palette .pi").first()).toContainText(
+      typed.replace("projects: ", "")
+    );
     await page.keyboard.press("Enter");
     await expect(page.locator(".palette")).toHaveCount(0);
   };

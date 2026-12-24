@@ -200,7 +200,8 @@ if (data) {
 } else {
   route.value = fromHash(location.hash) ?? home();
   // Each step's id and project, in its history state, which a reload keeps, each tab its own: the id is what its scroll is kept under
-  here = history.state?.project ?? "";
+  // The one a link names at once, as a reload may come before it's open
+  here = asked || (history.state?.project ?? "");
   let at: number = history.state?.id ?? Date.now();
   // Past the one reloaded, whatever the clock says now: two steps of one id, and Back stays where it is
   let made = Math.max(Date.now(), at + 1);
@@ -286,7 +287,7 @@ void (async () => {
   const last = kept.get<string>("treefy:project", "");
   const first =
     [asked, here, last].find((n) => names.value.includes(n)) ?? names.value[0];
-  if (here && first !== here) {
+  if (here && here !== asked && first !== here) {
     gone(here);
   }
   // Listening first: a tour started while the first repo reads swaps the source, and its sample has no events to listen to
