@@ -165,7 +165,7 @@ export function setSection(md: string, name: string, words: string) {
     if (!(text || md.slice(from, start(0)).trim())) {
       return md;
     }
-    return `${md.slice(0, from).replace(/(?:\r\n?|\n)*$/, eol)}${text ? `${eol}${lined(text, eol)}${eol}` : ""}${heads.length ? eol : ""}${md.slice(start(0))}`;
+    return `${md.slice(0, from).replace(/[\r\n]*$/, eol)}${text ? `${eol}${lined(text, eol)}${eol}` : ""}${heads.length ? eol : ""}${md.slice(start(0))}`;
   }
   const i = heads.findIndex((h) => key(h.heading) === want);
   if (i === -1) {
@@ -176,13 +176,13 @@ export function setSection(md: string, name: string, words: string) {
     const section = `## ${want}${/ #+$/.test(want) ? " #" : ""}${eol}${eol}${lined(text, eol)}${eol}`;
     const k = heads.findIndex((h) => labels.indexOf(key(h.heading)) > mine);
     return k === -1
-      ? `${md.replace(/(?:\r\n?|\n)*$/, "")}${eol}${eol}${section}`
+      ? `${md.replace(/[\r\n]*$/, "")}${eol}${eol}${section}`
       : md.slice(0, start(k)) + section + eol + md.slice(start(k));
   }
   const last = i === heads.length - 1;
   if (!text) {
     return last
-      ? md.slice(0, start(i)).replace(/(?:\r\n?|\n)+$/, eol)
+      ? md.slice(0, start(i)).replace(/[\r\n]+$/, eol)
       : md.slice(0, start(i)) + md.slice(start(i + 1));
   }
   const heading = md.split(LINE)[heads[i]!.line]!;

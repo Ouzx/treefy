@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { newDoc, setSection, setTitle, setTree, treeDoc } from "../src";
+import { slow } from "./fixture";
 import { t } from "./shape";
 
 /** A tree given messy, and as Tidy draws it. */
@@ -325,6 +326,17 @@ describe("section set: a node's section", () => {
         ""
       ).replaceAll("\n", "\r\n")
     );
+  });
+
+  test("a CRLF doc with many blank lines in a row is written as fast as any", () => {
+    const crlf = (md: string) => md.replaceAll("\n", "\r\n");
+    const gap = "\n".repeat(28);
+    const md = crlf(doc("## pick the batch", "", `One.${gap}Two.`, ""));
+    const started = performance.now();
+    expect(setSection(md, "retry", "Thrice.")).toBe(
+      `${md}${crlf("\n## retry\n\nThrice.\n")}`
+    );
+    expect(performance.now() - started).toBeLessThan(1000 * slow);
   });
 
   test("no label sets the root's words, the ones between the tree and the first section, the rest byte for byte", () => {
