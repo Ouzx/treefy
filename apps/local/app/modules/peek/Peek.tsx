@@ -586,11 +586,10 @@ function FilePane({
   lit: number;
   onLit: (line: number) => void;
 }) {
+  // What was read before shows at once, and what the file holds now takes its place: the places' lines were found in that
   const [text, setText] = useState(() => fileNow(path, ask.at));
   useEffect(() => {
-    if (text === null) {
-      void readFile(path, ask.at).then(setText, () => setText(undefined));
-    }
+    void readFile(path, ask.at, true).then(setText, () => setText(undefined));
   }, [path]);
   const code = typeof text === "string" ? text.replace(/\n$/, "") : "";
   // The file as Files colors it, so either colors it for both

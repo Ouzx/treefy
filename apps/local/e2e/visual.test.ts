@@ -1,4 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -4745,4 +4745,37 @@ test("a repo opened from Overview's cards opens with none of the change open her
   await page.locator(".ov-row", { hasText: "teapot" }).click();
   await expect(projectOpen(page)).toHaveText("teapot");
   await expect(page).toHaveURL(/#overview$/);
+});
+
+test("a peek reads its file as it is now, not as it was first read: lines come over a definition since, and the line lit is still its own", async ({
+  page,
+}) => {
+  // The sample's own checkout, put back after: the tests before it are done with it
+  const teas = join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer/src/teas.ts");
+  const was = readFileSync(teas, "utf-8");
+  const lit = async () => {
+    await page
+      .locator(".vbody .fl .src", { hasText: "teaOf(name)" })
+      .evaluate((src) => {
+        const walk = document.createTreeWalker(src, NodeFilter.SHOW_TEXT);
+        for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+          const at = (t as Text).data.indexOf("teaOf");
+          if (at !== -1) {
+            getSelection()!.setBaseAndExtent(t, at, t, at + 5);
+          }
+        }
+      });
+    await page.keyboard.press("F12");
+    return page.locator(".pk-l.hit").first();
+  };
+  await open(page, "#files?file=src%2Fbrew.ts");
+  await expect(await lit()).toHaveText(/^15export function teaOf/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pk")).toHaveCount(0);
+  try {
+    writeFileSync(teas, `${"// a tea to come\n".repeat(20)}${was}`);
+    await expect(await lit()).toHaveText(/^35export function teaOf/);
+  } finally {
+    writeFileSync(teas, was);
+  }
 });
