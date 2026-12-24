@@ -9,6 +9,7 @@ import { Code, FileIcon, Search } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { walk } from "../../shared/Modal";
 import { SideLine } from "../../shared/SideLine";
+import { readSince } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
 import { model, places } from "../../shared/tree";
 import { fuzzy, plural } from "../../shared/util";
@@ -18,7 +19,6 @@ import {
   name,
   patch,
   project,
-  readFile,
   reviews,
   route,
   src,
@@ -270,7 +270,7 @@ export function Files() {
                 const f = (e.target as Element).closest<HTMLElement>(".xr.file")
                   ?.dataset.path;
                 if (f) {
-                  void readFile(
+                  void readSince(
                     f,
                     changed.has(f) && r.entry
                       ? { entry: r.entry, side: r.side ?? "head" }

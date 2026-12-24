@@ -5175,4 +5175,45 @@ test.describe("what a view reads itself follows the files as the server tells a 
     expect((await tell(".named-code")).reads).toBe(1);
     await expect(first).toHaveText("3");
   });
+
+  test("Files: the file open is the one on disk now, blame too, where you scrolled it, and an unchanged one is left as drawn", async ({
+    page,
+  }) => {
+    const rows = (n: number) =>
+      Array.from({ length: n }, (_, i) => `export const cup${i} = ${i};\n`);
+    const { file, tell } = await told(page, "src/cups.ts", rows(400).join(""));
+    let blames = 0;
+    await page.route(/\/api\/blame\?/, (route) => {
+      blames++;
+      const lines = file.says.trimEnd().split("\n");
+      return route.fulfill({
+        json: {
+          commits: {
+            c1: { short: "c1", author: "Robin Ash", date: "", subject: "cups" },
+          },
+          lines: lines.map((text, i) => ({ rev: "c1", from: i + 1, text })),
+        },
+      });
+    });
+    await open(page, "#files?file=src%2Fcups.ts&line=5");
+    const line = (n: number) => page.locator(`.fl[data-line="${n}"] .src`);
+    await expect(line(5)).toHaveText("export const cup4 = 4;");
+    await page.keyboard.press("KeyB");
+    await expect(page.locator(".fl.blamed").first()).toBeVisible();
+    // Read down from the line asked for
+    const top = () => page.locator(".vbody").evaluate((el) => el.scrollTop);
+    await page.locator(".vbody").evaluate((el) => (el.scrollTop = 3000));
+    await page.waitForTimeout(1000);
+    const [was, asked] = [await top(), blames];
+    expect(was).toBe(3000);
+    expect(await tell(".flist")).toEqual({ reads: 1, drawn: 0 });
+    expect([await top(), blames]).toEqual([was, asked]);
+    // Written far below: the lines in view stay, and what the view says of the file is the file's now
+    file.says = [...rows(399), "export const last = true;\n"].join("");
+    expect((await tell(".vbody")).reads).toBe(1);
+    expect([await top(), blames]).toEqual([was, asked + 1]);
+    await expect(page.locator(".fl.blamed").first()).toBeVisible();
+    await page.locator(".vbody").evaluate((el) => (el.scrollTop = 1e6));
+    await expect(line(400)).toHaveText("export const last = true;");
+  });
 });

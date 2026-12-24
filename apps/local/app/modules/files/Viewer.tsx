@@ -30,6 +30,7 @@ import {
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
 import { SideLine } from "../../shared/SideLine";
+import { useText } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { ago, store as kept, plural } from "../../shared/util";
@@ -37,11 +38,10 @@ import { VList } from "../../shared/VList";
 import type { VApi } from "../../shared/VList";
 import { here, openInEditor, openOnGitHub } from "../../shared/where";
 import {
-  fileNow,
+  changes,
   go,
   name,
   project,
-  readFile,
   reviews,
   route,
   src,
@@ -76,9 +76,7 @@ export function Viewer({
   const at =
     r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined;
   // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
-  const [text, setText] = useState<string | undefined | null>(() =>
-    fileNow(path, at)
-  );
+  const text = useText(path, at);
   const [hover, setHover] = useState<number | undefined>();
   // What shows beside the file, its outline or its history, kept in this browser
   const [panel, setPanel] = useState<{
@@ -122,14 +120,6 @@ export function Viewer({
     document.addEventListener("selectionchange", pick);
     return () => document.removeEventListener("selectionchange", pick);
   }, []);
-  useEffect(() => {
-    let live = true;
-    setText(fileNow(path, at));
-    void readFile(path, at).then((t) => live && setText(t));
-    return () => {
-      live = false;
-    };
-  }, [path, at?.entry, at?.side]);
   // Blame: who last changed each line, `b` flips it for every file. A step goes to the blame before a change: the file as the
   // commit before it left it, which the blame itself holds, its line there aimed at
   const [blamed, setBlamed] = useState<Blame | string>();
@@ -144,6 +134,10 @@ export function Viewer({
     if (!src.value.blame) {
       return setBlamed("Blame needs the local server: treefy app.");
     }
+    // The lines first, so a blame is of the text shown; the file written since, blamed again
+    if (text === null) {
+      return;
+    }
     let live = true;
     setBlamed(undefined);
     src.value
@@ -156,7 +150,15 @@ export function Viewer({
     return () => {
       live = false;
     };
-  }, [blameOn.value, path, at?.entry, at?.side, step?.rev, step?.path]);
+  }, [
+    blameOn.value,
+    path,
+    at?.entry,
+    at?.side,
+    step?.rev,
+    step?.path,
+    step ? undefined : text,
+  ]);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || document.querySelector(".scrim, :popover-open")) {
@@ -293,10 +295,17 @@ export function Viewer({
       });
     }
   };
+  // Brought into view as it's asked for; the file written after that moves nothing
+  const went = useRef<{ to: string; at: number }>(undefined);
   useLayoutEffect(() => {
     if (!aim || !shown) {
       return;
     }
+    const place = JSON.stringify([step?.rev, symbol, line, to]);
+    if (went.current?.to === place && went.current.at !== changes.peek()) {
+      return;
+    }
+    went.current = { to: place, at: changes.peek() };
     list.current?.show(aim[0] - 1, aim[1] > aim[0] ? "top" : "center");
   }, [aim, shown]);
   // Where `.` opens the editor: the line the pointer was on last, else the one aimed at

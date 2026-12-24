@@ -697,6 +697,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a hovered line's nodes in that row, else floating over the code's top right, so the code never moves under the pointer; Help's legend says to hover a blue bar
 │   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's named, changed or open; W A S D walk them, and only them, not the view's list too (apps/local/app/shared/FileTree.tsx, apps/local/app/shared/files.ts#fileTree, apps/local/app/shared/keys.ts#KEYS)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn only near the view, as a change's are (apps/local/app/store.ts#readFile, apps/local/app/shared/VList.tsx#VList)
+│   │     the one open read again as the server tells a change, and its blame once its text changed; the view stays where you scrolled it (apps/local/app/shared/text.ts#useText)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope, by a press, Enter or Space
