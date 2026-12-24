@@ -295,8 +295,8 @@ export async function parts(
 
 /**
  * The target a word names, as `treefy review` and the review command take it: `branch:`, `worktree:` or `commit:` and its name;
- * else a branch here or in a submodule, a worktree by its folder (or the end of it), or a commit. With no word: the current branch
- * when it has commits of its own, else the uncommitted changes here.
+ * else a branch or a worktree, by its folder (or the end of it), here or in a submodule, or a commit. With no word: the current
+ * branch when it has commits of its own, else the uncommitted changes here.
  */
 export async function targetOf(
   io: Io,
@@ -363,7 +363,8 @@ export async function targetOf(
         }
       : { kind, rev: rest };
   }
-  for (const dir of [root, ...(await submodules(io, root)).map(([d]) => d)]) {
+  const dirs = [root, ...(await submodules(io, root)).map(([d]) => d)];
+  for (const dir of dirs) {
     if (
       (
         await io.git([
@@ -379,9 +380,9 @@ export async function targetOf(
       return { kind: "branch", name: word };
     }
   }
-  const tree = (await worktrees(io, root)).find(
-    (w) => w.path === word || w.path.endsWith(`/${word}`)
-  );
+  const tree = (await Promise.all(dirs.map((d) => worktrees(io, d))))
+    .flat()
+    .find((w) => w.path === word || w.path.endsWith(`/${word}`));
   if (tree) {
     return { kind: "worktree", path: tree.path };
   }

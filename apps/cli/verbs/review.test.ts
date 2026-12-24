@@ -8,6 +8,7 @@ import { io } from "@treefy/local/shared/io";
 import { describe, expect, test, vi } from "vitest";
 
 import { CLI, treefy } from "../shared/fixture";
+import { workspace } from "../shared/workspace";
 
 describe("treefy review", () => {
   const job =
@@ -345,5 +346,19 @@ describe("treefy review", () => {
     expect(treefy(["review", "./wt-x"], dir).split("\n")[0]).toMatch(
       `Review of the uncommitted changes in ${dir}/wt-x,`
     );
+  });
+
+  test("from a workspace's top, a submodule's worktree by its path, a folder in it, or its name: the review and the check read its branch, as run there", () => {
+    const { ws } = workspace();
+    for (const word of [
+      "./worktrees/wt-lib-send",
+      "./worktrees/wt-lib-send/src",
+      "wt-lib-send",
+    ]) {
+      expect(treefy(["review", word], ws)).toMatch(
+        /^Review of the branch wt\/send,/
+      );
+      expect(treefy(["check", "/dev/null", word], ws)).toBe("");
+    }
   });
 });

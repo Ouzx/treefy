@@ -58,9 +58,9 @@ export function inRepo(root: string, path: string) {
 export const folder = (word?: string, from = ".") =>
   word && /^[./]/.test(word) ? resolve(from, word).replaceAll("\\", "/") : word;
 
-/** A word for notes and tours: a path to a worktree (it starts with . or /), any submodule's included, else a name. */
+/** A word for a review, its notes and its tour: a path to a worktree (it starts with . or /), any submodule's included, else a name. */
 export const entryWord = (word: string, from = ".") =>
-  /^[./]/.test(word) ? `worktree:${resolve(from, word)}` : word;
+  /^[./]/.test(word) ? `worktree:${folder(word, from)}` : word;
 
 /** A worktree a word names by its path or folder, read as treefy run in it reads it: its branch once it has commits of its own. worktree:<path> keeps its uncommitted changes. */
 const asRun = async (t: Target, word?: string) =>
@@ -70,7 +70,7 @@ const asRun = async (t: Target, word?: string) =>
 
 /** What a word names in the repo at `top`, a path from the folder `from`: a worktree as treefy run in it reads it. */
 export const targetIn = async (top: string, word?: string, from = ".") =>
-  asRun(await targetOf(io, top, folder(word, from)), word);
+  asRun(await targetOf(io, top, word && entryWord(word, from)), word);
 
 /** The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. */
 export async function changeAt(dir: string, word?: string) {
