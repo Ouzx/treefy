@@ -492,6 +492,10 @@ export async function restack(
   return { done };
 }
 
+/** Why a branch holding `n` commits past the head GitHub merged stays. */
+const unmerged = (n: number) =>
+  `it has ${n === 1 ? "1 commit" : `${n} commits`} the merged PR doesn't`;
+
 /**
  * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when other PRs merge into it
  * (a release PR from dev, a back-merge from main), an open PR still comes from it, your own checkout is on it, it holds a commit the
@@ -568,9 +572,7 @@ export async function cleanupPlan(
         `its merged head ${p.sha.slice(0, 6)} isn't here: fetch, then clean up`
       );
     } else if (past > 0) {
-      keep(
-        `it has ${past === 1 ? "1 commit" : `${past} commits`} the merged PR doesn't`
-      );
+      keep(unmerged(past));
     } else if (
       at &&
       (
@@ -604,15 +606,37 @@ export async function cleanupPlan(
 
 /**
  * Runs a clean up's plan: each worktree removed, as git removes a clean one, then its branch deleted; nothing pushed. One git refuses
- * stays, the first of them given with git's words, and the others go on.
+ * stays, the first of them given with git's words, and the others go on; so does one an agent committed to since the plan, looked at
+ * again before its worktree goes and before the branch does, as git deletes a branch whatever it holds.
  */
-export async function cleanup(root: string, plan: CleanPlan) {
+export async function cleanup(
+  io: Io,
+  root: string,
+  plan: CleanPlan,
+  g: PrGraph
+) {
   const removed: CleanPlan["remove"] = [];
   let stopped: { branch: string; error: string } | undefined;
   // A worktree whose folder is gone still holds its branch, till git forgets it
   await gitDo(["-C", root, "worktree", "prune"]);
   for (const x of plan.remove) {
+    const head = g.prs.find((p) => p.number === x.pr)!.sha;
+    const look = async () => {
+      const since = Number(
+        await io.git([
+          "-C",
+          root,
+          "rev-list",
+          "--count",
+          `${head}..refs/heads/${x.branch}`,
+        ])
+      );
+      if (since) {
+        throw new Error(unmerged(since));
+      }
+    };
     try {
+      await look();
       if (x.worktree) {
         // A new file never added counts as a change, whatever the setting: git would remove it with the folder
         await gitDo([
@@ -624,6 +648,7 @@ export async function cleanup(root: string, plan: CleanPlan) {
           "remove",
           full(root, x.worktree),
         ]);
+        await look();
       }
       await gitDo(["-C", root, "branch", "-D", x.branch]);
       removed.push(x);
@@ -813,6 +838,6 @@ async function actNow(
     return restack(io, root, plan as RestackPlan);
   }
   return action === "cleanup"
-    ? cleanup(root, plan as CleanPlan)
+    ? cleanup(io, root, plan as CleanPlan, g)
     : checkout(io, run, root, plan as CheckoutPlan);
 }

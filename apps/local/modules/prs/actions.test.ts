@@ -538,7 +538,7 @@ describe("cleanup: the branches here and their worktrees whose PRs merged, delet
       remove: plan.remove,
       kept: [plan.kept[1]!],
     });
-    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
+    expect(await cleanup(io, dir, plan, g)).toEqual({ removed: plan.remove });
     expect([
       existsSync(wtDone),
       git(dir, "branch", "--list", "done"),
@@ -584,7 +584,7 @@ describe("cleanup where git refuses, or knows better", () => {
     rmSync(wt.one!, { recursive: true });
     const plan = await cleanupPlan(io, dir, g);
     expect(plan.remove).toEqual([{ branch: "one", pr: 1 }]);
-    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
+    expect(await cleanup(io, dir, plan, g)).toEqual({ removed: plan.remove });
     expect(left(dir)).toEqual(["main"]);
   });
 
@@ -605,7 +605,7 @@ describe("cleanup where git refuses, or knows better", () => {
         why: `submodules are checked out in its worktree ${wt.subs}, which git won't remove`,
       },
     ]);
-    expect(await cleanup(dir, plan)).toEqual({ removed: plan.remove });
+    expect(await cleanup(io, dir, plan, g)).toEqual({ removed: plan.remove });
     expect(left(dir)).toEqual(["locked", "main", "subs"]);
   });
 
@@ -613,13 +613,31 @@ describe("cleanup where git refuses, or knows better", () => {
     const { dir, wt, g } = await merged(["one", "two"]);
     const plan = await cleanupPlan(io, dir, g);
     write(wt.one!, { "src/new.ts": "since the plan\n" });
-    const done = await cleanup(dir, plan);
+    const done = await cleanup(io, dir, plan, g);
     expect(done).toMatchObject({
       removed: [{ branch: "two" }],
       stopped: { branch: "one" },
     });
     expect(done.stopped!.error).toMatch(/untracked/);
     expect(left(dir)).toEqual(["main", "one"]);
+  });
+
+  test("a branch an agent committed to since the plan stays, its worktree with it, and the others go", async () => {
+    const { dir, wt, g } = await merged(["one", "two"]);
+    const plan = await cleanupPlan(io, dir, g);
+    const late = commit(wt.one!, { "src/one.ts": "since the plan\n" });
+    expect(await cleanup(io, dir, plan, g)).toEqual({
+      removed: [plan.remove[1]],
+      stopped: {
+        branch: "one",
+        error: "it has 1 commit the merged PR doesn't",
+      },
+    });
+    expect([
+      git(dir, "rev-parse", "one").trim(),
+      existsSync(`${wt.one}/src/one.ts`),
+      left(dir),
+    ]).toEqual([late, true, ["main", "one"]]);
   });
 
   test("a branch merged twice, more work on it in a second PR, goes by the newest", async () => {
@@ -647,7 +665,7 @@ describe("cleanup where git refuses, or knows better", () => {
       { branch: "one", pr: 1, why: `uncommitted changes in ${wt.one}` },
     ]);
     // Written after the plan: git's own guard holds too
-    expect((await cleanup(dir, plan)).removed).toEqual([]);
+    expect((await cleanup(io, dir, plan, g)).removed).toEqual([]);
     expect(existsSync(`${wt.one}/src/new.ts`)).toBe(true);
   });
 });
