@@ -21,6 +21,8 @@ export async function open(
     await page.clock.setFixedTime(new Date("2026-12-01T12:00:00Z"));
   }
   await page.goto(link);
+  // Once the app has written the project in this step's history: Chromium loses a step that comes in the same moment
+  await page.waitForFunction(() => history.state?.project);
   await page.evaluate(
     ([theme, colors, more]) => {
       localStorage.setItem(
