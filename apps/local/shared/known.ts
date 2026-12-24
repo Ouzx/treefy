@@ -4,7 +4,7 @@
  */
 export function known<T>(most = 5000) {
   const kept = new Map<string, T>();
-  return async (key: string, ask: () => Promise<T | undefined>) => {
+  const say = async (key: string, ask: () => Promise<T | undefined>) => {
     let said = kept.get(key);
     if (said === undefined) {
       said = await ask();
@@ -17,4 +17,8 @@ export function known<T>(most = 5000) {
     }
     return said;
   };
+  return Object.assign(say, {
+    /** Whether it is known already. */
+    has: (key: string) => kept.has(key),
+  });
 }

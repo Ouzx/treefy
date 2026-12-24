@@ -8,7 +8,7 @@ import { holds } from "../../app/shared/inbox";
 import type { Checks, Method, Pr, PrGraph } from "../../app/types";
 import { isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
-import { known } from "../../shared/known";
+import { mergeAhead, merging } from "../../shared/merges";
 
 /**
  * Runs the GitHub CLI in a folder, its arguments as a list, never through a shell: what it prints. It rejects with what gh said when it
@@ -462,11 +462,6 @@ export async function prGraph(
   const onBase = (
     await io.git(["-C", root, "rev-parse", "--verify", "-q", `${ref}^{commit}`])
   ).trim();
-  if (onBase) {
-    for (const p of mine) {
-      meet(p, base, await clash(io, root, onBase, p.tip!));
-    }
-  }
   const newest = new Set(
     [...mine]
       .sort(
@@ -477,12 +472,22 @@ export async function prGraph(
       .slice(0, PAIRED)
   );
   const paired = mine.filter((p) => newest.has(p));
-  for (const [i, a] of paired.entries()) {
-    for (const b of paired.slice(i + 1)) {
-      const files = await clash(io, root, a.tip!, b.tip!);
-      meet(a, b.head, files);
-      meet(b, a.head, files);
+  const pairs = paired.flatMap((a, i) =>
+    paired.slice(i + 1).map((b) => [a, b] as const)
+  );
+  await clashAhead(root, [
+    ...(onBase ? mine.map((p) => [onBase, p.tip!] as const) : []),
+    ...pairs.map(([a, b]) => [a.tip!, b.tip!] as const),
+  ]);
+  if (onBase) {
+    for (const p of mine) {
+      meet(p, base, await clash(io, root, onBase, p.tip!));
     }
+  }
+  for (const [a, b] of pairs) {
+    const files = await clash(io, root, a.tip!, b.tip!);
+    meet(a, b.head, files);
+    meet(b, a.head, files);
   }
   const method = raw === undefined ? undefined : await methodOf(run, root);
   const on = [...out].find(([, at]) => at === root)?.[0];
@@ -636,29 +641,20 @@ export const shown = (root: string, path: string) =>
 /** How many of the newest live branches here are checked against each other: 10 make 45 pairs. */
 const PAIRED = 10;
 
-/**
- * What git's merge-tree finds conflicting between two commits, kept by their ids, since the answer never changes; none when git
- * can't merge them at all (no history in common).
- */
-const clashes = known<string[]>();
-export const clash = async (io: Io, root: string, a: string, b: string) =>
-  (await clashes([a, b].sort().join(" "), async () => {
-    // The tree a merge would write, then the files that conflict; nothing checked out, no ref moved
-    const out = await io
-      .git([
-        "-C",
-        root,
-        "merge-tree",
-        "--write-tree",
-        "--name-only",
-        "--no-messages",
-        "-z",
-        a,
-        b,
-      ])
-      .catch(() => undefined);
-    return out?.split("\0").slice(1).filter(Boolean);
-  })) ?? [];
+/** The files that conflict when two commits are merged, whichever into which; none when git can't merge them at all. */
+export const clash = async (io: Io, root: string, a: string, b: string) => {
+  const [x, y] = [a, b].sort() as [string, string];
+  return (await merging(io, root, x, y))?.files ?? [];
+};
+/** Asks git ahead, in one go, for what `clash` will be asked of these pairs. */
+export const clashAhead = (
+  root: string,
+  pairs: readonly (readonly [string, string])[]
+) =>
+  mergeAhead(
+    root,
+    pairs.map((p) => [...p].sort() as [string, string])
+  );
 
 /** A repo's graph as the workspace it's inside names it: each id with the repo's path, so #7 of two repos are two. */
 export function graphIn(repo: string, g: PrGraph): PrGraph {

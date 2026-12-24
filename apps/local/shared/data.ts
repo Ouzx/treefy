@@ -15,7 +15,7 @@ import { binaryMark, binaryOf, IMAGE_CAP, imageType } from "../app/types";
 import type { Commit, Entry, Project, Side } from "../app/types";
 import { emojify } from "./emoji";
 import { gitBytes, inside } from "./io";
-import { known } from "./known";
+import { mergeAhead, merging } from "./merges";
 
 const SEP = "\u001F";
 export const FORMAT = `--format=${["%H", "%h", "%s", "%an", "%aI"].join(SEP)}`;
@@ -136,9 +136,6 @@ async function pulseOf(io: Io, dir: string) {
   return { refs, tips, branches, origin, newest };
 }
 
-/** Whether a commit's merge into a tip leaves the tip's tree as it is, by the two: asked once. */
-const mergedAt = known<boolean>();
-
 /** Whether merging a commit into the integration branch would change nothing: merged, squashed or rebased in, by each of its tips. */
 async function mergedIn(
   io: Io,
@@ -147,15 +144,10 @@ async function mergedIn(
   tips: Map<string, string>
 ) {
   const merged = await Promise.all(
-    [...tips].map(([tip, tree]) =>
-      mergedAt(`${tip} ${commit}`, () =>
-        io.git(["-C", dir, "merge-tree", "--write-tree", tip, commit]).then(
-          // A clean merge prints its tree alone; a conflict prints a tree, then what conflicts
-          (out) => out.trim() === tree,
-          () => undefined
-        )
-      )
-    )
+    [...tips].map(async ([tip, tree]) => {
+      const m = await merging(io, dir, tip, commit);
+      return m?.tree === tree && !m.files.length;
+    })
   );
   return merged.includes(true);
 }
@@ -319,6 +311,10 @@ async function remoteOf(
   }));
 }
 
+/** Whether a branch's newest commit is more than IDLE older than its repo's. */
+const idle = ({ newest }: { newest: number }, { when }: { when: number }) =>
+  when > 0 && (newest - when) * 1000 > IDLE;
+
 /**
  * Why a branch is no longer anyone's turn, if it isn't: it tracked an origin branch that is gone; its newest commit is more than
  * IDLE older than the repo's, so a repo no one touched while you were away still waits on you, and a snapshot reads the same
@@ -335,7 +331,7 @@ async function staleOf(
   if (b?.track === "[gone]") {
     return "gone";
   }
-  if (b?.when && (newest - b.when) * 1000 > IDLE) {
+  if (b && idle({ newest }, b)) {
     return "idle";
   }
   return b && (await mergedIn(io, dir, b.tip, tips)) ? "merged" : undefined;
@@ -412,7 +408,20 @@ export async function project(
   );
   const pulse = (where: string) => {
     if (!pulses.has(where)) {
-      pulses.set(where, pulseOf(io, where));
+      pulses.set(
+        where,
+        pulseOf(io, where).then(async (p) => {
+          // The merges that tell whether each is merged, for the ones no more is known of
+          const tips = [...p.tips.keys()];
+          await mergeAhead(
+            where,
+            [...p.branches.values()]
+              .filter((b) => b.track !== "[gone]" && !idle(p, b))
+              .flatMap((b) => tips.map((tip) => [tip, b.tip] as const))
+          );
+          return p;
+        })
+      );
     }
     return pulses.get(where)!;
   };

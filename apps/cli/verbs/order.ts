@@ -10,7 +10,13 @@ import {
 } from "@treefy/core";
 import type { Work } from "@treefy/core";
 import type { Pr } from "@treefy/local/app/types";
-import { clash, gh, graphIn, prGraph } from "@treefy/local/modules/prs/prs";
+import {
+  clash,
+  clashAhead,
+  gh,
+  graphIn,
+  prGraph,
+} from "@treefy/local/modules/prs/prs";
 import type { Gh } from "@treefy/local/modules/prs/prs";
 import { io } from "@treefy/local/shared/io";
 import { home } from "@treefy/local/shared/notes";
@@ -37,12 +43,18 @@ async function clashes(works: readonly Work<Pr>[], root: string) {
       .flatMap((b) => (a.repo === b.repo && a.id !== b.id ? [[a, b]] : []))
   );
   const out = new Map(works.map((w) => [w.id, new Set<string>()]));
-  await each(pairs, 8, async ([a, b]) => {
+  for (const [repo, its] of Map.groupBy(pairs, ([a]) => a!.repo)) {
+    await clashAhead(
+      join(root, repo),
+      its.map(([a, b]) => [a!.at, b!.at])
+    );
+  }
+  for (const [a, b] of pairs) {
     if ((await clash(io, join(root, a!.repo), a!.at, b!.at)).length) {
       out.get(a!.id)!.add(b!.id);
       out.get(b!.id)!.add(a!.id);
     }
-  });
+  }
   return out;
 }
 

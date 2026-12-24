@@ -587,7 +587,7 @@ describe("project", () => {
         p,
         lists: of("%(upstream:track)"),
         logs: of("-n1"),
-        branches: of("merge-base") + of("--name-only") + of("texts"),
+        branches: of("merge-base") + of("diff") + of("texts"),
       };
     };
     const first = await read();
