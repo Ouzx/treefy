@@ -67,6 +67,9 @@ const OFF =
 const NONE =
   "Claude Code wasn't found (no claude command), so whether its treefy plugin is on wasn't checked: the plugin's guard has agents write tree docs and the store through treefy's verbs.\n";
 
+const UNREAD =
+  "What claude plugin list said couldn't be read, so whether the treefy plugin is on in Claude Code wasn't checked: its guard has agents write tree docs and the store through treefy's verbs.\n";
+
 const NEXT = t(
   "Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root, a node with [[docs/<flow>]], through treefy doc edit docs/index.md.",
   ""
@@ -135,6 +138,14 @@ describe("treefy init", () => {
       )
     );
     expect(init(dir, env("[]"))[1]).toMatch(new RegExp(`\\n${OFF}$`));
+  });
+
+  test("a claude that answers with more than its list still leaves the docs written and what's next said", () => {
+    const dir = fx.repo({ "README.md": "# Shop\n" });
+    expect(init(dir, env("A new version is out\n[]"))).toEqual([
+      0,
+      `Wrote docs/index.md, the root tree, and docs/overview.md, its first flow; made the store, ${dir}/.git/treefy.\n${NEXT}${UNREAD}`,
+    ]);
   });
 
   test("in a linked worktree the root tree is named after the repo, its main checkout's folder, not after the worktree's", () => {

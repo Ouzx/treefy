@@ -76,6 +76,32 @@ test("a change no flow explains wants its flow, whatever its flags are answered 
   ).not.toContain(NONE);
 });
 
+test("with git set to show signatures in its log, a signed commit still says when the change was last made: an older tour is old", () => {
+  const { wt, store } = workspace();
+  run(["tour", "--write", "-"], wt, TOUR);
+  const walk = tour(store, "branch:wt/send")!;
+  saveTour(store, { ...walk, written: "2000-01-01T00:00:00.000Z" });
+  // The branch's commit again, signed by no key git knows here: it says so before the date
+  const [head, ...words] = fx
+    .git(wt, "cat-file", "commit", "HEAD")
+    .split("\n\n");
+  const file = `${fx.scratch()}/commit`;
+  writeFileSync(
+    file,
+    [
+      `${head}\ngpgsig -----BEGIN SSH SIGNATURE-----\n \n bm9uZQ==\n -----END SSH SIGNATURE-----`,
+      ...words,
+    ].join("\n\n")
+  );
+  const signed = fx.git(wt, "hash-object", "-t", "commit", "-w", file).trim();
+  fx.git(wt, "update-ref", "refs/heads/wt/send", signed);
+  fx.git(wt, "config", "log.showSignature", "true");
+  expect(fx.git(wt, "log", "-1", "--format=%ct")).toContain("No signature");
+  expect(run(["ready"], wt)[1]).toContain(
+    "- The tour is older than the change's last commit"
+  );
+});
+
 test("a repo the branch is merged in already asks for nothing: no tour step there, no word on whose PR goes first", () => {
   const { ws, wt } = workspace();
   fx.git(

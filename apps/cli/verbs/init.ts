@@ -19,11 +19,16 @@ function plugin() {
   if (ran.error) {
     return `Claude Code wasn't found (no claude command), so whether its treefy plugin is on wasn't checked: the plugin's ${GUARD}.`;
   }
-  const on =
-    ran.status === 0 &&
-    (JSON.parse(ran.stdout) as { id: string; enabled?: boolean }[]).some(
-      (p) => p.id.startsWith("treefy@") && p.enabled
-    );
+  let on = false;
+  try {
+    on =
+      ran.status === 0 &&
+      (JSON.parse(ran.stdout) as { id: string; enabled?: boolean }[]).some(
+        (p) => p.id.startsWith("treefy@") && p.enabled
+      );
+  } catch {
+    return `What claude plugin list said couldn't be read, so whether the treefy plugin is on in Claude Code wasn't checked: its ${GUARD}.`;
+  }
   return on
     ? `The treefy plugin is on in Claude Code: its ${GUARD}.`
     : `The treefy plugin isn't on in Claude Code, and its ${GUARD}: add it with claude plugin install treefy --marketplace Ouzx/treefy, or turn it on with claude plugin enable treefy@treefy.`;

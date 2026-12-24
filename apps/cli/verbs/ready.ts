@@ -234,7 +234,16 @@ export async function readyOf(dir: string, word?: string) {
       .map(
         (x) =>
           Number(
-            git("-C", join(root, x.path), "log", "-1", "--format=%ct", x.head)
+            // The date alone: log.showSignature would put what gpg says before it
+            git(
+              "-C",
+              join(root, x.path),
+              "log",
+              "-1",
+              "--no-show-signature",
+              "--format=%ct",
+              x.head
+            )
           ) * 1000
       )
   );
