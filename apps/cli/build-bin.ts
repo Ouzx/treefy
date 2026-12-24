@@ -75,12 +75,15 @@ await import(${to(join(import.meta.dirname, "treefy"))});
         ? "treefy-cli"
         : `treefy-cli-${name}${name.startsWith("windows") ? ".exe" : ""}`
     );
-    // Vite is only the dev server's and the build's, which a binary never runs
+    // Vite is only the dev server's and the build's, which a binary never runs. And a binary Bun makes reads the .env and bunfig.toml
+    // of the folder it's started in unless told not to: those are the reviewed repo's, and none of its code or settings may run here
     execFileSync(
       "bun",
       [
         "build",
         "--compile",
+        "--no-compile-autoload-dotenv",
+        "--no-compile-autoload-bunfig",
         "--external",
         "vite",
         ...(target ? [`--target=${target}`] : []),

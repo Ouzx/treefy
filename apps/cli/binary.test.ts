@@ -1,5 +1,5 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { repo, scratch } from "@treefy/core/test/fixture";
 import { expect, test } from "vitest";
@@ -12,7 +12,12 @@ test("the compiled binary runs on its own: the CLI's verbs, and the app from ins
   const bin = `${out}/treefy-cli`;
   // Nothing of the repo to read, nor Vite or pnpm to run: the binary starts in another folder, with no Bun on its path. Git's own
   // folder, not the one a git hook puts first on the path, where git's scripts find no sed
-  const dir = repo({ "a.ts": "export const a = 1\n" });
+  const dir = repo({
+    "a.ts": "export const a = 1\n",
+    "bunfig.toml": 'preload = ["./first.ts"]\n',
+    "first.ts": 'require("node:fs").writeFileSync("ran", "")\n',
+    ".env": "GIT_DIR=nowhere\n",
+  });
   const core = execFileSync("git", ["--exec-path"], {
     encoding: "utf-8",
   }).trim();
@@ -32,13 +37,20 @@ test("the compiled binary runs on its own: the CLI's verbs, and the app from ins
     XDG_CONFIG_HOME: scratch(),
     HOME: scratch(),
   };
-  const run = (args: string[]) =>
-    spawnSync(bin, args, { cwd: dir, env, encoding: "utf-8" });
+  const run = (args: string[], more = {}) =>
+    spawnSync(bin, args, {
+      cwd: dir,
+      env: { ...env, ...more },
+      encoding: "utf-8",
+    });
   const { version } = JSON.parse(
     readFileSync(`${import.meta.dirname}/package.json`, "utf-8")
   );
   expect(run(["--version"]).stdout).toBe(`${version}\n`);
-  expect(run(["docs"]).status).toBe(0);
+  // The repo's own Bun settings and .env are the repo's: neither is read; your environment still reaches the git it runs
+  expect(run(["docs"])).toMatchObject({ status: 0, stderr: "" });
+  expect(existsSync(`${dir}/ran`)).toBe(false);
+  expect(run(["docs"], { GIT_DIR: "nowhere" }).stderr).toContain("nowhere");
 
   const web = spawn(bin, ["app", "--no-open", "--port", "0"], {
     cwd: dir,

@@ -7,6 +7,8 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │     the tag must name the version the repo, @treefy/cli and the plugin hold, or the CLI job stops (.github/workflows/release.yml, ./package.json, apps/cli/package.json, .claude-plugin/plugin.json)
 ├── 2. The CLI binary → five cross-compiled on one Linux runner, after the local app is built → apps/cli/build-bin.ts#compile
 │     treefy-cli-linux-x64, -linux-arm64, -macos-x64, -macos-arm64 and -windows-x64.exe, each a Bun runtime with the CLI and the built app inside
+│     it reads no .env and no bunfig.toml of the folder it's started in, so nothing of a repo under review runs in it; your own environment stays
+│     treefy.ts run by bun from a clone does read them: use that in your own repos alone
 │   ├── The app's files imported into a generated entry as files to embed, handed to the server before the CLI loads → apps/local/modules/app/assets.ts#embedded
 │   └── The Linux binary run once, as `--version` → apps/cli/treefy.ts
 ├── 3. ① The checksums → only for a tag: the five binaries, install.sh, install.ps1 and the icon gathered, SHA256SUMS over them
