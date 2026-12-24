@@ -294,6 +294,21 @@ describe("readFirst: what the person reads before the rest", () => {
     ]);
   });
 
+  test("a must-read file with no lines changed, moved as it is, is read first too, till it's checked", () => {
+    const moved: FileChange = {
+      path: "src/pay/card.ts",
+      from: "src/card.ts",
+      status: "renamed",
+      hunks: [],
+    };
+    const mark = changeMark(moved, -1);
+    const must = new Set([mark]);
+    expect(readFirst(undefined, [], [moved], must, new Set())).toEqual([
+      { kind: "must", file: "src/pay/card.ts", hunk: -1, mark },
+    ]);
+    expect(readFirst(undefined, [], [moved], must, must)).toEqual([]);
+  });
+
   test("nothing to read first: no pre-review, no doubt, every must-read checked", () => {
     expect(
       readFirst(

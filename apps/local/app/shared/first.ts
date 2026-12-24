@@ -200,12 +200,15 @@ export function readFirst(
       )
       .map((d): First => ({ kind: "doubt", d })),
     ...files.flatMap((f) =>
-      f.hunks.flatMap((_, hunk): First[] => {
-        const mark = changeMark(f, hunk);
-        return must.has(mark) && !marked.has(mark)
-          ? [{ kind: "must", file: f.path, hunk, mark }]
-          : [];
-      })
+      // A file with no hunk, moved as it is or a binary, is one change
+      (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap(
+        (hunk): First[] => {
+          const mark = changeMark(f, hunk);
+          return must.has(mark) && !marked.has(mark)
+            ? [{ kind: "must", file: f.path, hunk, mark }]
+            : [];
+        }
+      )
     ),
   ];
 }
