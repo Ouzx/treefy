@@ -114,11 +114,31 @@ export function setTree(md: string, tree: string) {
   return md.slice(0, at[open + 1]) + body + md.slice(at[close]);
 }
 
+/** Words for one section, refused when they'd change where the others start: a fence they never close, or a `## ` heading outside one. */
+function oneSection(text: string) {
+  for (const b of blocks(text)) {
+    // A fence never closed stays prose, its opening line in it
+    for (const l of b.code === undefined ? b.source.split("\n") : []) {
+      if (opener(l)) {
+        throw new Error(
+          "a code fence in the words is never closed, so it would take in the sections after it"
+        );
+      }
+      const h = HEADING.exec(l);
+      if (h) {
+        throw new Error(
+          `the words hold the heading "## ${h[1]}", which starts a section of its own: write it as ### here, or set that section by its node's label`
+        );
+      }
+    }
+  }
+}
+
 /**
  * A tree doc whose node, named by its label, has these words as its section, `## <label>`: a section it has keeps its heading line,
  * a new one goes before the first section of a node that comes after it in the tree, else at the end. No words remove the section,
- * one whose heading names no node too; words for a label no node has are refused. No label: the root's words, between the tree
- * and the first section.
+ * one whose heading names no node too; words for a label no node has are refused, and so are words that are more than one section
+ * (`oneSection`). No label: the root's words, between the tree and the first section.
  */
 export function setSection(md: string, name: string, words: string) {
   const doc = docOf(md);
@@ -130,6 +150,7 @@ export function setSection(md: string, name: string, words: string) {
   if (want && text && mine === -1) {
     throw new Error(`no node "${want}" in its tree`);
   }
+  oneSection(text);
   const at = starts(md);
   const eol = LINE.exec(md)?.[0] ?? "\n";
   const heads = headings(md);

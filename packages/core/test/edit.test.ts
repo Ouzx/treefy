@@ -376,6 +376,27 @@ describe("section set: a node's section", () => {
     );
   });
 
+  test("it refuses words that would take in or split the doc's sections: a fence never closed, a ## heading outside one", () => {
+    const md = doc("## retry", "", "```sh", "again", "```", "");
+    for (const label of ["send it", ""]) {
+      expect(() => setSection(md, label, "How:\n\n```sh\nsend")).toThrow(
+        "a code fence in the words is never closed, so it would take in the sections after it"
+      );
+      expect(() =>
+        setSection(md, label, "Once.\n\n## Rules\n\nTwice.")
+      ).toThrow(
+        'the words hold the heading "## Rules", which starts a section of its own: write it as ### here, or set that section by its node\'s label'
+      );
+    }
+    // What a closed fence holds is no heading, nor is a deeper one a section
+    const kept = "### Rules\n\n~~~md\n## Rules\n```\n~~~";
+    expect(treeDoc(setSection(md, "send it", kept))?.sections).toEqual([
+      { heading: "", body: "The root's words." },
+      { heading: "send it", body: kept },
+      { heading: "retry", body: "```sh\nagain\n```" },
+    ]);
+  });
+
   test("it refuses words for a label no node has, and a file that isn't a tree doc", () => {
     expect(() => setSection(doc(), "nope", "Words.")).toThrow(
       'no node "nope" in its tree'
