@@ -63,55 +63,74 @@ export const IDLE = 14 * 86_400_000;
 const nameOf = (ref: string) =>
   ref.replace(/^refs\/(heads|remotes\/origin)\//, "");
 
+/** A branch as one list of the refs gives it: its newest commit, when it was made (Unix seconds) and its tree. */
+interface Branch {
+  when: number;
+  tip: string;
+  tree: string;
+  commit: Commit;
+}
+
 /**
  * A repo's integration branch, as its refs and its tips (its local copy and origin's, once each when they agree) with their trees;
- * each branch's upstream, its track and its newest commit (Unix seconds), and each of origin's branches' newest commit and tip, all
- * in one pass; and when its newest commit here or on origin was made. Another remote, as a template a product was derived from, isn't its
- * work: its commits make nothing idle.
+ * each branch with its upstream and its track, and each of origin's branches, all in one pass; and when its newest commit here or on
+ * origin was made. Another remote, as a template a product was derived from, isn't its work: its commits make nothing idle.
  */
 async function pulseOf(io: Io, dir: string) {
-  const run = (...args: string[]) =>
-    io.git(["-C", dir, ...args]).catch(() => "");
   const [refs, list] = await Promise.all([
     integration(io, dir).catch(() => [] as string[]),
-    run(
-      "for-each-ref",
-      "--format=%(refname)%00%(upstream:track)%00%(committerdate:unix)%00%(upstream)%00%(objectname)",
-      "refs/heads",
-      "refs/remotes/origin"
-    ),
+    io
+      .git([
+        "-C",
+        dir,
+        "for-each-ref",
+        `--format=${["%(refname)", "%(upstream:track)", "%(committerdate:unix)", "%(upstream)", "%(tree)", "%(objectname)", "%(objectname:short)", "%(subject)", "%(authorname)", "%(authordate:iso-strict)"].join("%00")}`,
+        "refs/heads",
+        "refs/remotes/origin",
+      ])
+      .catch(() => ""),
   ]);
   const tips = new Map<string, string>();
-  for (const ref of refs) {
-    const [tip = "", tree = ""] = (
-      await run("rev-parse", ref, `${ref}^{tree}`)
-    ).split("\n");
-    if (tip && tree) {
-      tips.set(tip, tree);
-    }
-  }
   const branches = new Map<
     string,
-    { track: string; when: number; upstream: string; tip: string }
+    Branch & { track: string; upstream: string }
   >();
-  const origin = new Map<string, { when: number; tip: string }>();
+  const origin = new Map<string, Branch>();
   let newest = 0;
   for (const line of list.split("\n").filter(Boolean)) {
-    const [ref = "", track = "", when = "", upstream = "", tip = ""] =
+    const [ref = "", track = "", date = "", upstream = "", tree = "", ...of] =
       line.split("\0");
-    newest = Math.max(newest, Number(when) || 0);
+    const [tip = "", short = "", subject = "", author = "", at = ""] = of;
+    const when = Number(date) || 0;
+    newest = Math.max(newest, when);
+    const branch = {
+      when,
+      tip,
+      tree,
+      commit: {
+        rev: tip,
+        short,
+        subject: emojify(subject),
+        author,
+        date: isoDate(at),
+      },
+    };
     if (ref.startsWith("refs/heads/")) {
       branches.set(ref.slice("refs/heads/".length), {
+        ...branch,
         track,
-        when: Number(when) || 0,
         upstream,
-        tip,
       });
     } else if (ref !== "refs/remotes/origin/HEAD") {
-      origin.set(ref.slice("refs/remotes/origin/".length), {
-        when: Number(when) || 0,
-        tip,
-      });
+      origin.set(ref.slice("refs/remotes/origin/".length), branch);
+    }
+  }
+  for (const ref of refs) {
+    const at = (ref.startsWith("refs/heads/") ? branches : origin).get(
+      nameOf(ref)
+    );
+    if (at) {
+      tips.set(at.tip, at.tree);
     }
   }
   return { refs, tips, branches, origin, newest };
@@ -235,9 +254,7 @@ async function originOnly(
     );
     let entry: Entry | undefined;
     if (own && !(await mergedIn(io, dir, at, tips))) {
-      const tip = commits(
-        await io.git(["-C", dir, "log", "-n1", FORMAT, ref]).catch(() => "")
-      )[0];
+      const tip = origin.get(name)?.commit;
       const target = { kind: "branch", name } as const;
       entry = {
         id: idOf(target),
@@ -276,7 +293,9 @@ async function remoteOf(
   prefixes: string[],
   pulse: (dir: string) => ReturnType<typeof pulseOf>
 ): Promise<Entry[]> {
-  const pulses = await Promise.all(prefixes.map((p) => pulse(join(root, p))));
+  const pulses = await Promise.all(
+    prefixes.map((p) => pulse(join(root, p.slice(0, -1))))
+  );
   const lists = await Promise.all(
     prefixes.map(async (p, i) =>
       (await originOnly(io, join(root, p), pulses[i]!)).map((entry) => ({
@@ -423,18 +442,7 @@ export async function project(
     const where = join(root, v.repos[0] ?? "");
     const tip =
       v.target.kind === "branch"
-        ? commits(
-            await io
-              .git([
-                "-C",
-                where,
-                "log",
-                "-n1",
-                FORMAT,
-                `refs/heads/${v.target.name}`,
-              ])
-              .catch(() => "")
-          )[0]
+        ? (await pulse(where)).branches.get(v.target.name)?.commit
         : undefined;
     // A branch's worktree, in the repo it's read in; a worktree's branch
     const out = await checkedOut(where);

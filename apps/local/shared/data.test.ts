@@ -560,6 +560,55 @@ describe("project", () => {
     expect(await stale()).toBe("idle");
   });
 
+  test("a workspace's branches are listed once a repo, and a project read again asks git of a branch only once it moved", async () => {
+    const lib = repo({ "l.ts": "l\n" });
+    const dir = repo({ "a.ts": "a\n", "docs/job.md": DOC });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    commit(dir, {}, "add lib");
+    for (const b of ["wt/a", "wt/b"]) {
+      branch(dir, b, { "docs/job.md": DOC.replace("send it", b) });
+    }
+    branch(`${dir}/lib`, "wt/a", { "l.ts": "a\n" });
+    let calls: string[][] = [];
+    const spy: Io = {
+      ...io,
+      git: (args) => (calls.push(args), io.git(args)),
+      texts: (at, names) => (
+        calls.push(["texts", ...names]),
+        io.texts!(at, names)
+      ),
+    };
+    const read = async () => {
+      calls = [];
+      const p = await project(spy, dir);
+      const of = (word: string) =>
+        calls.filter((a) => a.some((x) => x.includes(word))).length;
+      return {
+        p,
+        lists: of("%(upstream:track)"),
+        logs: of("-n1"),
+        branches: of("merge-base") + of("--name-only") + of("texts"),
+      };
+    };
+    const first = await read();
+    expect(first).toMatchObject({ lists: 2, logs: 0 });
+    expect(first.p.entries.find((e) => e.label === "wt/a")).toMatchObject({
+      subject: "wt/a",
+      author: "t",
+    });
+    const again = await read();
+    expect([again.p, again.branches]).toEqual([first.p, 0]);
+    branch(dir, "wt/c", { "docs/job.md": DOC.replace("send it", "c") });
+    const moved = await read();
+    // Its merge base, its files, its doc
+    expect(moved.branches).toBe(3);
+    expect(moved.p.catalog.flows[0]!.variants).toEqual([
+      "branch:wt/a",
+      "branch:wt/b",
+      "branch:wt/c",
+    ]);
+  });
+
   test("a commit already in the integration branch says so: main's are, a branch's own aren't", async () => {
     const dir = repo({ "src/job.ts": JOB });
     const first = rev(dir);

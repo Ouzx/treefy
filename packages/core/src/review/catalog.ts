@@ -88,6 +88,17 @@ export async function each<T, R>(
   return out;
 }
 
+/** What a branch changed since its base: its files, and the tree docs among them. */
+interface Changed {
+  paths: string[];
+  docs: Map<string, TreeDoc>;
+}
+/**
+ * What each repo's branches changed as last read, by a branch's commit and the ones its integration branch's refs are at, which it
+ * follows from alone: a list read again, as after each change an agent makes, asks git only of the branches that moved.
+ */
+const read = new Map<string, Map<string, Changed>>();
+
 /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */
 export async function catalog(io: Io, root: string): Promise<Catalog> {
   const repos: [string, string][] = [
@@ -101,29 +112,35 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
   const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = [];
   for (const [dir, prefix] of repos) {
     const run = (...args: string[]) => io.git(["-C", dir, ...args]);
-    const heads = (
+    const all = (
       await run(
         "for-each-ref",
         "--format=%(objectname) %(refname)",
-        "refs/heads"
+        "refs/heads",
+        "refs/remotes/origin"
       )
     )
       .split("\n")
-      .filter(Boolean);
+      .filter(Boolean)
+      .map((l) => [l.slice(l.indexOf(" ") + 1), l.slice(0, l.indexOf(" "))]);
+    const heads = all.filter(([ref]) => ref!.startsWith("refs/heads/"));
     const refs = await integration(io, dir);
-    const found = await each(heads, 8, async (line) => {
-      const [head, ref] = [
-        line.slice(0, line.indexOf(" ")),
-        line.slice(line.indexOf(" ") + 1),
-      ];
-      const base = await baseOf(io, dir, head, refs);
-      const paths = z(await run("diff", "--name-only", "-z", base, head));
-      return {
-        name: ref.slice("refs/heads/".length),
-        paths,
-        docs: await titles(io, dir, head, base, paths),
-      };
+    const at = new Map(all as [string, string][]);
+    const tips = refs.map((r) => at.get(r)).join(" ");
+    const was = read.get(dir);
+    const now = new Map<string, Changed>();
+    const found = await each(heads, 8, async ([ref, head]) => {
+      const key = `${head} ${tips}`;
+      let of = was?.get(key);
+      if (!of) {
+        const base = await baseOf(io, dir, head!, refs);
+        const paths = z(await run("diff", "--name-only", "-z", base, head!));
+        of = { paths, docs: await titles(io, dir, head!, base, paths) };
+      }
+      now.set(key, of);
+      return { name: ref!.slice("refs/heads/".length), ...of };
     });
+    read.set(dir, now);
     for (const { name, paths, docs } of found) {
       if (!paths.length) {
         continue;
