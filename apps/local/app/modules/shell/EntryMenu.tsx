@@ -1,9 +1,10 @@
 import { useEffect, useState } from "preact/hooks";
 
 import { EntryIcon } from "../../shared/bits";
-import { ChevronRight, PullRequest, UpDown } from "../../shared/icons";
+import { ChevronRight, UpDown } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
+import { PrMark } from "../../shared/PrMark";
 import {
   pickerGroups,
   placeMark,
@@ -39,7 +40,7 @@ export function EntryMenu({
       trigger={() => (
         <button type="button" class="switch" title={now?.sub}>
           {current && by.has(current.id) ? (
-            <PullRequest size={14} />
+            <PrMark prs={by.get(current.id)!} />
           ) : (
             <EntryIcon entry={current} />
           )}
@@ -146,7 +147,7 @@ function Picks({
                     class={`mi ${e.id === current?.id ? "on" : ""}`}
                     onClick={() => onPick(e)}
                   >
-                    {pr ? <PullRequest size={14} /> : <EntryIcon entry={e} />}
+                    {pr ? <PrMark prs={prs} /> : <EntryIcon entry={e} />}
                     <span style={{ minWidth: 0 }}>
                       <span
                         class={pr ? "" : "mono"}

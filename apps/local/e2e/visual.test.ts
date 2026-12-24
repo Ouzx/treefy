@@ -3685,7 +3685,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     });
     await openQuay(page, "#overview");
     const card = page.locator(".grid-2 > .stack").nth(1).locator("> *").first();
-    await expect(card.locator("h3")).toHaveText("Merge order");
+    await expect(card.locator("h2")).toHaveText("Merge order");
     const rows = card.locator(".mo-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toHaveText(
@@ -3741,16 +3741,16 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#overview");
     const rows = page.locator(".mo-row");
     const card = page.locator(".mo");
-    await expect(card.locator(".ov-head")).toContainText("by size so far");
+    await expect(card.locator(".mo-head")).toContainText("by size so far");
     await expect(rows.nth(1)).toContainText("The quay's bells");
     try {
       arrange(store, ["wt/quiet-bells"]);
       await expect(rows.nth(0)).toContainText("The quay's bells", {
         timeout: 15_000,
       });
-      await expect(card.locator(".ov-head")).toContainText("1 not placed yet");
+      await expect(card.locator(".mo-head")).toContainText("1 not placed yet");
       arrange(store, ["wt/quiet-bells", "wt/empty-berth"]);
-      await expect(card.locator(".ov-head .faint")).toHaveCount(0, {
+      await expect(card.locator(".mo-head .faint")).toHaveCount(0, {
         timeout: 15_000,
       });
     } finally {
@@ -3950,6 +3950,67 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(await overflow(page)).toEqual([]);
   });
 
+  test("every mention of a PR says how its merging stands: in the merge order, the inbox, the change's own bar and the PRs' list", async ({
+    page,
+  }) => {
+    await quayPrs(page, {
+      "pr:quay-api:12": { merge: "ready" },
+      "pr:quay-web:5": { merge: "conflicts" },
+      "pr:quay-api:14": { merge: "blocked", review: "required" },
+    });
+    await openQuay(page, "#overview");
+    const mark = (within: string, text: string) =>
+      page.locator(within, { hasText: text }).first().locator(".prmk");
+    const said = async (
+      at: ReturnType<typeof mark>,
+      tone: string,
+      words: string
+    ) => {
+      await expect(at.first()).toHaveClass(`prmk ${tone}`);
+      await expect(at.first()).toHaveAttribute("aria-label", words);
+    };
+    const READY = "quay-api #12: open, ready to merge";
+    const BAD = "quay-web #5: open, conflicts with next";
+    const HELD = "quay-api #14: open, can't merge yet: it waits for a review";
+    await said(mark(".mo-pr", "#12"), "ok", READY);
+    await said(mark(".mo-pr", "#5"), "bad", BAD);
+    await said(mark(".mo-pr", "#14"), "wait", HELD);
+    await said(mark(".ix-prs > span", "#5"), "bad", BAD);
+    // One icon for a change of several: the one that holds the others, each in its words
+    await said(
+      page
+        .locator(".ix-row", { hasText: "no bell between" })
+        .locator(".ix-ico .prmk"),
+      "bad",
+      `${READY}\n${BAD}`
+    );
+    await openQuay(page, "#diff?entry=branch%3Awt%2Fquiet-bells");
+    await expect(page.locator(".dtitle .prr")).toHaveText([
+      "quay-api #12",
+      " quay-web #5",
+    ]);
+    await said(mark(".dtitle .prr", "#12"), "ok", READY);
+    await said(mark(".dtitle .prr", "#5"), "bad", BAD);
+    await openQuay(page, "#prs");
+    await said(mark(".pitem", "#14"), "wait", HELD);
+    await said(mark(".pitem", "#9"), "merged", "quay-api #9: merged");
+    expect(await overflow(page)).toEqual([]);
+  });
+
+  test("the merge order's title stands over its card, on the line of What's next beside it", async ({
+    page,
+  }) => {
+    await quayPrs(page, {});
+    await openQuay(page, "#overview");
+    const top = (name: string) =>
+      page
+        .getByRole("heading", { name, exact: true })
+        .evaluate((h) => Math.round(h.getBoundingClientRect().top));
+    await expect(page.locator(".mo-card .mo-row")).toHaveCount(2);
+    await expect(page.locator(".mo-card h2, .mo-card .mo-head")).toHaveCount(0);
+    expect(await top("Merge order")).toBe(await top("What's next"));
+  });
+
   test("a PR's card keeps long paths and names inside the PRs' side, each whole over the lines it needs", async ({
     page,
   }) => {
@@ -3982,6 +4043,54 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     });
     expect((await short.boundingBox())!.height).toBe(20);
     expect(await overflow(page)).toEqual([]);
+  });
+
+  test("Refresh, at the top right of every page: a press or its key fetches every repo and reads the PRs again; it turns meanwhile, and says a repo that couldn't be fetched", async ({
+    page,
+  }) => {
+    await quayPrs(page, {});
+    let asked = 0;
+    let answer: (error?: string) => void = () => {};
+    await page.route(/\/api\/sync\?/, async (r) => {
+      const again =
+        new URL(r.request().url()).searchParams.get("again") === "1";
+      const at = new Date().toISOString();
+      if (!again) {
+        return r.fulfill({ json: { at, remote: true, moved: false } });
+      }
+      asked++;
+      const error = await new Promise<string | undefined>((done) => {
+        answer = done;
+      });
+      return r.fulfill({
+        json: {
+          at,
+          remote: true,
+          moved: false,
+          ...(error && { error, failed: ["quay-web"] }),
+        },
+      });
+    });
+    await openQuay(page, "#files");
+    const button = page.getByRole("button", { name: /^Refresh/ });
+    await expect(button).toHaveAttribute("aria-busy", "false");
+    await button.click();
+    await expect(button).toHaveClass(/ busy/);
+    await expect.poll(() => asked).toBe(1);
+    answer();
+    await expect(button).not.toHaveClass(/ busy/);
+    await expect(button).toHaveAttribute(
+      "data-tip",
+      /^Fetch every repo, and read the PRs again\. Last: /
+    );
+    await page.keyboard.press("Alt+r");
+    await expect.poll(() => asked).toBe(2);
+    answer("quay-web: could not read from remote");
+    await expect(button).toHaveClass(/ failed/);
+    await expect(button).toHaveAttribute(
+      "data-tip",
+      "Not all fetched: quay-web: could not read from remote"
+    );
   });
 
   test("Files with none picked opens a file its docs name, in the repo that has it", async ({

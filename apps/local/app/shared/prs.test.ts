@@ -31,7 +31,11 @@ const {
   stackIn,
   stackOf,
   turns,
+  inside,
+  prCalled,
+  standingOf,
 } = await import("./prs");
+const store = await import("../store");
 
 const pr = (id: string, more: Partial<Pr> = {}): Pr => ({
   id,
@@ -671,4 +675,114 @@ test("the bell tells you in the app alone: the browser is never asked for the OS
       );
     }
   }
+});
+
+describe("standingOf: how merging a PR stands, as each mention of it shows", () => {
+  const sent = (more: Partial<Pr> = {}): Pr => ({
+    id: "pr:7",
+    number: 7,
+    title: "An empty batch is no longer sent",
+    state: "open",
+    base: "main",
+    head: "wt/send",
+    created: "2026-12-20T10:00:00Z",
+    additions: 1,
+    deletions: 0,
+    files: [],
+    mentions: [],
+    ...more,
+  });
+  const checks = (state: "pass" | "fail" | "pending") => ({
+    state,
+    pass: 1,
+    fail: 0,
+    pending: 0,
+    failing: [],
+  });
+
+  test("an open one by what GitHub says of merging it, and what holds it", () => {
+    const of = (more: Partial<Pr>) => {
+      const { tone, words } = standingOf(sent(more));
+      return `${tone}: ${words}`;
+    };
+    expect(of({})).toBe("ok: open");
+    expect(of({ merge: "ready" })).toBe("ok: open, ready to merge");
+    expect(of({ merge: "behind" })).toBe("wait: open, behind main");
+    expect(of({ merge: "conflicts" })).toBe("bad: open, conflicts with main");
+    const held = "wait: open, can't merge yet:";
+    expect(of({ merge: "blocked" })).toBe(`${held} GitHub holds it`);
+    expect(of({ merge: "blocked", checks: checks("fail") })).toBe(
+      `${held} a check fails`
+    );
+    expect(of({ merge: "blocked", checks: checks("pending") })).toBe(
+      `${held} its checks are running`
+    );
+    expect(of({ merge: "blocked", review: "required" })).toBe(
+      `${held} it waits for a review`
+    );
+    expect(of({ merge: "blocked", review: "changes" })).toBe(
+      `${held} changes are requested`
+    );
+  });
+
+  test("a conflict git finds here with its base counts before GitHub's word; one with another branch doesn't", () => {
+    const files = ["src/job.ts"];
+    expect(
+      standingOf(sent({ merge: "ready", conflicts: [{ with: "main", files }] }))
+        .tone
+    ).toBe("bad");
+    expect(
+      standingOf(sent({ merge: "ready", conflicts: [{ with: "wt/x", files }] }))
+        .tone
+    ).toBe("ok");
+  });
+
+  test("a draft, one merged or closed, and a branch with no PR yet", () => {
+    expect(standingOf(sent({ state: "draft", merge: "blocked" }))).toEqual({
+      tone: "draft",
+      words: "a draft, not ready to merge",
+    });
+    expect(standingOf(sent({ state: "draft", merge: "conflicts" })).tone).toBe(
+      "bad"
+    );
+    // Merged is merged, whatever GitHub last said of merging it
+    const now = new Date().toISOString();
+    expect(
+      standingOf(sent({ state: "merged", merge: "conflicts", closed: now }))
+    ).toEqual({ tone: "merged", words: "merged just now" });
+    expect(standingOf(sent({ state: "closed", closed: now })).words).toBe(
+      "closed just now, not merged"
+    );
+    expect(standingOf(sent({ state: "local", number: undefined })).words).toBe(
+      "no PR yet"
+    );
+  });
+
+  test("a tree's pr# is the PR of that number, on the branch it names; none where two repos have it", () => {
+    const was = store.name.value;
+    store.name.value = "ws";
+    const g = (repo: string, prs: Pr[]) => ({
+      base: "main",
+      prs,
+      repo,
+      source: "github" as const,
+    });
+    inside.value = {
+      at: "ws",
+      graphs: [
+        g("app", [sent({ id: "pr:app:7", repo: "app" })]),
+        g("web", [
+          sent({ id: "pr:web:7", repo: "web", head: "wt/bell" }),
+          sent({ id: "pr:web:9", number: 9, repo: "web" }),
+        ]),
+      ],
+    } as typeof inside.value;
+    expect(prCalled("pr#9")?.id).toBe("pr:web:9");
+    expect(prCalled("pr#7")).toBeUndefined();
+    expect(prCalled("pr#7@wt/bell")?.id).toBe("pr:web:7");
+    expect(prCalled("pr#9@wt/gone")).toBeUndefined();
+    expect(prCalled("branch#wt/bell")).toBeUndefined();
+    inside.value = undefined;
+    store.name.value = was;
+  });
 });

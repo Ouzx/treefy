@@ -1,5 +1,10 @@
 /* ── The merge order, the right column's first card (ADR-142): a row a piece of work, its PRs small beneath its sentence ── */
-.mo {
+/* Its title over the card, on the line of What's next beside it; Arrange at its end, no taller than the words */
+.mo-head .btn {
+  margin-block: -6px;
+  margin-left: auto;
+}
+.mo-card {
   overflow: hidden;
 }
 /* Every row as tall as the page's tallest, so the numbers keep one step down the card */
@@ -7,7 +12,6 @@
   position: relative;
   display: grid;
   grid-auto-rows: 1fr;
-  border-top: 1px solid var(--border);
 }
 .mo-row {
   position: relative;
@@ -159,8 +163,8 @@
     border-color var(--duration-quick) var(--ease-smooth-out),
     transform var(--duration-quick) var(--ease-spring);
 }
-.mo-repo {
-  padding-left: 10px;
+.mo-pr > .prmk {
+  margin-left: 8px;
 }
 .mo-num {
   align-self: stretch;
@@ -174,9 +178,6 @@
 .mo-num:last-child {
   margin-right: -8px;
   padding-right: 10px;
-}
-.mo-num:first-child {
-  padding-left: 10px;
 }
 .mo-pr:hover {
   border-color: var(--hue);
@@ -219,7 +220,7 @@
   color: var(--fg-3);
 }
 .mo-none {
-  padding: 0 20px 20px;
+  padding: 20px;
   font-size: var(--text-md);
 }
 .mo-row > .skel {

@@ -34,6 +34,7 @@ import type { Row, Section, Sorted } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
+import { PrRefs } from "../../shared/PrMark";
 import {
   allPrs,
   filesOf,
@@ -41,7 +42,6 @@ import {
   graphs,
   headsOf,
   prsHere,
-  refsOf,
   remotes,
 } from "../../shared/prs";
 import { SideLine } from "../../shared/SideLine";
@@ -333,9 +333,13 @@ export function Overview() {
               >
                 <span class="hero-lead">
                   Review{" "}
-                  {leadPrs
-                    ? `${refsOf(leadPrs)} ${leadPrs[0]!.head}`
-                    : lead.label}
+                  {leadPrs ? (
+                    <>
+                      <PrRefs prs={leadPrs} /> {leadPrs[0]!.head}
+                    </>
+                  ) : (
+                    lead.label
+                  )}
                 </span>{" "}
                 <Arrow size={15} />
               </button>

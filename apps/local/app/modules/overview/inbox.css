@@ -218,16 +218,16 @@
   transform: scale(1.06);
 }
 /* A PR's state on its glyph, as GitHub colours it, kept on hover, the legend's too: open green, a draft grey, merged purple, closed red */
-:is(.ix-row .ix-ico, .ix-state)[data-pr="open"] {
+.ix-state[data-pr="open"] {
   color: var(--green);
 }
-:is(.ix-row .ix-ico, .ix-state)[data-pr="draft"] {
+.ix-state[data-pr="draft"] {
   color: var(--fg-3);
 }
-:is(.ix-row .ix-ico, .ix-state)[data-pr="merged"] {
+.ix-state[data-pr="merged"] {
   color: var(--purple);
 }
-:is(.ix-row .ix-ico, .ix-state)[data-pr="closed"] {
+.ix-state[data-pr="closed"] {
   color: var(--red);
 }
 .ix-body {

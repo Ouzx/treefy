@@ -3,8 +3,9 @@ import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { EntryIcon, Ring } from "../../shared/bits";
-import { Alert, ChevronRight, PullRequest } from "../../shared/icons";
-import { openIn, prsHere, refsOf } from "../../shared/prs";
+import { Alert, ChevronRight } from "../../shared/icons";
+import { PrRefs } from "../../shared/PrMark";
+import { openIn, prsHere } from "../../shared/prs";
 import { project } from "../../store";
 import type { Entry } from "../../types";
 import { what } from "./Review";
@@ -52,16 +53,15 @@ export function ZenHead({
   return (
     <div class="zhead">
       <div class="zline" aria-hidden="true">
-        {prs ? (
-          <PullRequest size={14} />
-        ) : (
-          <EntryIcon entry={entry} size={14} />
-        )}
+        {!(prs && !title) && <EntryIcon entry={entry} size={14} />}
         <span class="zl-t">
           {title ??
             (prs ? (
               <>
-                <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
+                <span class="faint">
+                  <PrRefs prs={prs} />
+                </span>{" "}
+                {prs[0]!.title}
               </>
             ) : (
               (entry?.label ?? what(review))

@@ -26,6 +26,37 @@
   padding-inline: max(16px, env(safe-area-inset-left, 0px))
     max(16px, env(safe-area-inset-right, 0px));
 }
+/* Refresh turns while a sync runs, to the end of its turn, and carries a dot while a repo couldn't be fetched */
+.syncb {
+  position: relative;
+}
+.syncb svg {
+  transition: transform var(--duration-medium) var(--ease-smooth-out);
+}
+.syncb:hover:not(.busy) svg {
+  transform: rotate(45deg);
+}
+.syncb.busy svg {
+  animation: spin 0.9s linear infinite;
+}
+.syncb.failed::after {
+  content: "";
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+@media (prefers-reduced-motion: reduce) {
+  .syncb svg {
+    transition: none;
+  }
+  .syncb:hover:not(.busy) svg {
+    transform: none;
+  }
+}
 .brand {
   display: inline-flex;
   align-items: center;

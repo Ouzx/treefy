@@ -4,7 +4,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
+import { PrMark } from "./PrMark";
+import { prCalled } from "./prs";
 import { hue } from "./util";
+
+/** Draws a component again every so often, so a time it tells ("2 minutes ago") keeps up. */
+export function useEvery(ms: number) {
+  const [, again] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => again((n) => n + 1), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+}
 
 export const Badge = ({
   tone,
@@ -303,6 +314,15 @@ export function Spans({
           return (
             <span key={i} class="s-code">
               {s.text}
+            </span>
+          );
+        }
+        // A PR named in a tree, with how its merging stands where it's one of the PRs read
+        const pr = s.kind === "ref" ? prCalled(s.text) : undefined;
+        if (pr) {
+          return (
+            <span key={i} class="s-ref">
+              <PrMark prs={[pr]} size={13} /> {s.text}
             </span>
           );
         }

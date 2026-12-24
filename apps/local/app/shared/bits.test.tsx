@@ -2,9 +2,22 @@ import { parse } from "@treefy/core";
 import type { VNode } from "preact";
 import { expect, test } from "vitest";
 
-import { Spans } from "./bits";
 import { nudge, stopsOf, walk } from "./Modal";
 import { pressKey } from "./Tip";
+
+// The store, which a PR named in a tree is read from, sets the page's theme on the document: a stand-in for the browser's
+(globalThis as { document?: unknown }).document = {
+  documentElement: {
+    setAttribute() {},
+    removeAttribute() {},
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  },
+};
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
+const { Spans } = await import("./bits");
+const prs = await import("./prs");
+const store = await import("../store");
 
 /** The spans a line draws as, first one first. */
 const drawn = (line: string) =>
@@ -25,6 +38,33 @@ test("an option's letter draws as its own span, the letter in data-o, so its chi
   const [step] = drawn("2. send it");
   expect(step!.props).toMatchObject({ class: "s-step", children: "2." });
   expect(step!.props["data-o"]).toBeUndefined();
+});
+
+test("a PR a tree names draws the mark of how its merging stands, where it's one of the PRs read; else its words alone", () => {
+  const p = {
+    id: "pr:7",
+    number: 7,
+    head: "wt/send",
+    base: "main",
+    state: "open",
+    merge: "ready",
+  };
+  store.name.value = "ws";
+  prs.graph.value = {
+    at: "ws",
+    g: { base: "main", prs: [p], source: "github" },
+  } as unknown as typeof prs.graph.value;
+  const ref = (line: string) =>
+    drawn(line).find((x) => x.props.class === "s-ref")!.props.children;
+  const [mark, , words] = ref("it waits for pr#7@wt/send") as [
+    VNode<{ prs: unknown[] }>,
+    string,
+    string,
+  ];
+  expect([mark.props.prs, words]).toEqual([[p], "pr#7@wt/send"]);
+  expect(ref("it waits for pr#8")).toBe("pr#8");
+  prs.graph.value = undefined;
+  store.name.value = "";
 });
 
 test("pressKey presses the first control shown whose tip names the action, never a disabled or hidden one, and says whether it did", () => {

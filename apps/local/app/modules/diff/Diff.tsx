@@ -19,7 +19,6 @@ import {
   External,
   FileIcon,
   PanelRight,
-  PullRequest,
 } from "../../shared/icons";
 import {
   controlOf,
@@ -40,7 +39,8 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { entryIn, prsHere, refOf, refsOf } from "../../shared/prs";
+import { PrMark, PrRefs } from "../../shared/PrMark";
+import { entryIn, prsHere, refOf } from "../../shared/prs";
 import {
   flash,
   landFirst,
@@ -517,9 +517,9 @@ function Cards({
                 : undefined
             }
           >
-            {pr ? <PullRequest size={14} /> : <EntryIcon entry={entry} />}
+            {!pr && <EntryIcon entry={entry} />}
             <span class="mono">
-              {pr ? refsOf(prs) : (entry?.label ?? what(review))}
+              {pr ? <PrRefs prs={prs} /> : (entry?.label ?? what(review))}
             </span>
           </span>
           <span class="dfacts">
@@ -720,7 +720,7 @@ function PrMessage({
         {...tip("Show or hide its PR's message", "description")}
       >
         <ChevronRight size={14} class="dmsg-chev" />
-        <PullRequest size={14} />
+        <PrMark prs={[pr]} />
         <span class="dmsg-title">
           <span class="faint">{refOf(pr, named)}</span> {pr.title}
         </span>

@@ -122,6 +122,13 @@ export function PrIcon({
   );
 }
 
+/** Read it all again: two arrows round a circle. */
+export const Refresh = (p: P) =>
+  svg(
+    <path d="M20 11a8 8 0 0 0-14.3-3.9L4 9m0-5v5h5M4 13a8 8 0 0 0 14.3 3.9L20 15m0 5v-5h-5" />,
+    p
+  );
+
 export const Commit = (p: P) =>
   svg(
     <>

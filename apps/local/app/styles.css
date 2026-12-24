@@ -11,6 +11,7 @@
 @import "./shared/inputs.css";
 @import "./modules/review/review.css";
 @import "./shared/spans.css";
+@import "./shared/pr-mark.css";
 @import "./shared/code.css";
 @import "./modules/review/map-flags.css";
 @import "./modules/files/binary.css";

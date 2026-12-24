@@ -122,6 +122,24 @@ function Everywhere() {
           </>
         )
       )}
+      <h4>A PR, wherever it's named</h4>
+      {(
+        [
+          ["ok", "open", "Open, with nothing in the way of merging it"],
+          ["wait", "open", "Behind its base, or held by a check or a review"],
+          ["bad", "open", "Conflicts with its base"],
+          ["draft", "draft", "A draft"],
+          ["merged", "merged", "Merged"],
+          ["closed", "closed", "Closed, not merged"],
+        ] as const
+      ).map(([tone, state, words]) =>
+        row(
+          <span class={`prmk ${tone}`}>
+            <PrIcon state={state} size={14} />
+          </span>,
+          words
+        )
+      )}
     </>
   );
 }
@@ -388,16 +406,6 @@ function OverviewPart() {
         "A dashed ring that turns: changes not committed yet"
       )}
       <h4>A change's row</h4>
-      {row(
-        <span class="dkdots">
-          {(["open", "draft", "merged", "closed"] as const).map((s) => (
-            <span key={s} class="ix-state" data-pr={s}>
-              <PrIcon state={s} size={14} />
-            </span>
-          ))}
-        </span>,
-        "Its PR: open, a draft, merged or closed"
-      )}
       {row(<Badge tone="blue">flows</Badge>, "The flows it changes")}
       {row(
         <Badge>

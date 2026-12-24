@@ -27,6 +27,8 @@ export const KEYS = {
   theme: ["L"],
   center: ["Shift+L"],
   mute: ["M"],
+  // Every repo fetched and the PRs read again, from any page; R alone is a change's Approve, and the PRs page's own Read again
+  refresh: ["Alt+R"],
   back: ["Alt+ArrowLeft"],
   forward: ["Alt+ArrowRight"],
   undo: ["Mod+Z"],
@@ -381,6 +383,7 @@ export const HELP: [
       ["Settings", ["settings"]],
       ["Theme: system, light or dark", ["theme"]],
       ["Mute the chime, or let it ring", ["mute"]],
+      ["Refresh: fetch every repo, and read the PRs again", ["refresh"]],
       ["Center the content, or let it fill the pane", ["center"]],
       ["Every node in full, or each on one line", ["details"]],
       [

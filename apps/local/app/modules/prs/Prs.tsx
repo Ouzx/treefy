@@ -3,7 +3,7 @@ import { idWords } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { Badge } from "../../shared/bits";
+import { Badge, useEvery } from "../../shared/bits";
 import { docView } from "../../shared/derive";
 import {
   Branch,
@@ -18,6 +18,7 @@ import {
 } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { units } from "../../shared/marks";
+import { PrMark } from "../../shared/PrMark";
 import {
   allPrs,
   graph,
@@ -400,7 +401,7 @@ export function PrSide({
       {pr && g && (
         <div class="pcard" data-at={JSON.stringify({ pr: pr.id })}>
           <div class="pct">
-            <span class={`pdot ${pr.state}`} />
+            <PrMark prs={[pr]} size={16} />
             <b>
               {pr.number ? `${refOf(pr, many)} ` : ""}
               {pr.title}
@@ -767,7 +768,7 @@ export function PrSide({
                   onClick={() => pick(p.id)}
                   title={isNews(p) ? "New since you looked" : undefined}
                 >
-                  <span class={`pdot ${p.state}`} />
+                  <PrMark prs={[p]} />
                   <span class="pbody">
                     {/* A branch with no PR yet by its name, said so; a PR by its number and title, its branch beneath */}
                     <span class="nm">
@@ -930,11 +931,7 @@ export function keepSynced() {
 /** When the project open last synced with its remote, quietly, beside Read again: syncing, a minute ago, or that it couldn't, and why. */
 function SyncedLine() {
   // Said again as time passes, so its "ago" keeps up
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 30_000);
-    return () => clearInterval(t);
-  }, []);
+  useEvery(30_000);
   const s = synced.value[name.value];
   if (syncing.value.has(name.value)) {
     return <span class="psynced faint">Syncing…</span>;

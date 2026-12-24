@@ -1,12 +1,13 @@
 import { Fragment } from "preact";
 import type { ComponentChildren } from "preact";
-import { useEffect, useLayoutEffect } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
-import { Avatar, Empty, Loading, useSlide } from "../../shared/bits";
+import { Avatar, Empty, Loading, useEvery, useSlide } from "../../shared/bits";
 import { Guard } from "../../shared/Guard";
 import {
   Alert,
   Branch,
+  Check,
   Code,
   Columns,
   Diff,
@@ -18,6 +19,7 @@ import {
   Orbit,
   Pulse,
   Question,
+  Refresh,
   Search,
   Sun,
   UpDown,
@@ -39,6 +41,7 @@ import {
 } from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
 import { Keyed, Keys, Tip, tip } from "../../shared/Tip";
+import { ago } from "../../shared/util";
 import { openInEditor } from "../../shared/where";
 import {
   boxQuery,
@@ -59,6 +62,7 @@ import {
   set,
   settings,
   settingsOpen,
+  src,
   toast,
   toasts,
   undo,
@@ -78,6 +82,7 @@ import { Palette } from "../palette/Palette";
 import { PeekKeys } from "../peek/Peek";
 import { Confirm } from "../prs/actions";
 import { Atlas } from "../prs/Atlas";
+import { sync, synced, syncing } from "../prs/Prs";
 import { TurnBell } from "../prs/TurnBell";
 import { ReviewView } from "../review/Review";
 import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
@@ -280,6 +285,7 @@ export function Shell() {
               "theme",
               "center",
               "mute",
+              "refresh",
               "editor",
               "details",
               "wholeFile",
@@ -346,6 +352,8 @@ export function Shell() {
         set({ centered: !settings.value.centered });
       } else if (a === "mute") {
         flipMute();
+      } else if (a === "refresh") {
+        void sync(name.value, "asked");
       } else if (a === "editor") {
         void openInEditor();
       } else if (a === "zen") {
@@ -541,6 +549,7 @@ export function Shell() {
             <span class="lbl">Search flows, nodes, files…</span>
             <Keys chord="Mod+K" />
           </button>
+          {src.value.sync && <SyncButton />}
           <TurnBell />
           <MuteButton />
           <ThemeButton />
@@ -673,6 +682,49 @@ function ThemeButton() {
 }
 
 /** The chime, muted or ringing, beside the theme. */
+/**
+ * Refresh, from any page: every repo fetched and the PRs read again (modules/prs/Prs.tsx#sync), no file of yours touched. It turns
+ * while one runs, by itself every five minutes too, ticks as it's over, and says when the last was, or which repo couldn't be
+ * fetched, a dot on it till the next.
+ */
+function SyncButton() {
+  const at = name.value;
+  const busy = syncing.value.has(at);
+  const last = synced.value[at];
+  const [over, setOver] = useState(false);
+  useEvery(30_000);
+  // One just over, by the button, its key or the clock: a tick for a moment
+  useEffect(() => {
+    if (!busy) {
+      return;
+    }
+    return () => {
+      setOver(true);
+      setTimeout(() => setOver(false), 1400);
+    };
+  }, [busy]);
+  const failed = !busy && last?.error;
+  return (
+    <button
+      type="button"
+      class={`iconbtn roomy syncb ${busy ? "busy" : ""} ${failed ? "failed" : ""}`}
+      onClick={() => void sync(at, "asked")}
+      aria-busy={busy}
+      aria-label="Refresh: fetch every repo, and read the PRs again"
+      {...tip(
+        busy
+          ? "Fetching every repo, and reading the PRs…"
+          : failed
+            ? `Not all fetched: ${last.error}`
+            : `Fetch every repo, and read the PRs again${last ? `. Last: ${ago(last.at)}` : ""}`,
+        "refresh"
+      )}
+    >
+      {over && !busy && !failed ? <Check /> : <Refresh />}
+    </button>
+  );
+}
+
 function MuteButton() {
   const on = settings.value.sound;
   return (

@@ -118,8 +118,8 @@
   gap: 8px;
   align-items: baseline;
 }
-.pct .pdot {
-  transform: translateY(1px);
+.pct .prmk {
+  transform: translateY(2px);
 }
 .pmeta {
   display: flex;
@@ -168,8 +168,8 @@
   background: var(--hover);
   color: var(--fg);
 }
-.pitem .pdot {
-  margin-top: 4px;
+.pitem .prmk {
+  margin-top: 2px;
 }
 /* A repo's name over its PRs, held at the top as they scroll: a press puts it on the map */
 .pgroup {
@@ -219,7 +219,7 @@
   color: var(--fg-3);
 }
 /* A branch with no PR yet, quieter than the PRs beside it */
-.pitem:has(.pdot.local) .nm {
+.pitem:has(.prmk.local) .nm {
   color: var(--fg-2);
 }
 .pitem .nm {

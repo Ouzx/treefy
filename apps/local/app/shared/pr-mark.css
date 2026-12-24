@@ -1,0 +1,56 @@
+/* How merging a PR stands, beside each mention of it (shared/PrMark.tsx): GitHub's own drawing of its state, in the color of its
+   standing, and a dot on it while something is in its way, so it never reads by its color alone */
+.prmk {
+  position: relative;
+  flex: none;
+  justify-self: start;
+  display: inline-flex;
+  vertical-align: -0.15em;
+  color: var(--green);
+  transition: color var(--duration-fast) var(--ease-smooth-out);
+}
+.prmk.wait {
+  color: var(--amber);
+}
+.prmk:is(.bad, .closed) {
+  color: var(--red);
+}
+.prmk.merged {
+  color: var(--purple);
+}
+.prmk.draft {
+  color: var(--fg-3);
+}
+.prmk.local {
+  color: var(--accent);
+}
+.prmk:is(.wait, .bad)::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+/* On a filled button, in its words' color: its shape and dot still say it */
+.btn.primary .prmk {
+  color: inherit;
+}
+/* A PR by its number, its mark before it; the next one a little apart */
+.prr {
+  white-space: nowrap;
+}
+.prr > .prmk {
+  margin-right: 5px;
+}
+.prr + .prr {
+  margin-left: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .prmk::after {
+    animation: none;
+  }
+}

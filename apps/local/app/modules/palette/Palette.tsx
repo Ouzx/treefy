@@ -49,10 +49,12 @@ import {
   Tree,
   Volume,
   Wand,
+  Refresh,
 } from "../../shared/icons";
 import { byRank } from "../../shared/inbox";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
+import { PrMark } from "../../shared/PrMark";
 import {
   allPrs,
   changesOf,
@@ -101,7 +103,7 @@ import { searchCode } from "../files/Search";
 import { findable, findOpen } from "../find/FindBar";
 import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
-import { readPrs } from "../prs/Prs";
+import { readPrs, sync } from "../prs/Prs";
 import { openPr } from "../review/Review";
 import { flipMute, prsRead, viewTo } from "../shell/Shell";
 import { zen } from "../shell/zen";
@@ -195,7 +197,7 @@ const awayItem = (p: Pr): Item => ({
     .filter(Boolean)
     .join(" · "),
   also: foundBy([p]),
-  icon: <PullRequest />,
+  icon: <PrMark prs={[p]} size={16} />,
   route: { view: "prs", pr: p.id },
 });
 
@@ -349,7 +351,7 @@ export function Palette() {
         hint: t.sub,
         also: foundBy(prs, e),
         kind: pr ? "pr" : e.target.kind === "commit" ? "commit" : "branch",
-        icon: pr ? <PullRequest /> : <EntryIcon entry={e} />,
+        icon: pr ? <PrMark prs={prs} size={16} /> : <EntryIcon entry={e} />,
         route: { view: "review", entry: e.id },
       });
     }
@@ -427,6 +429,14 @@ export function Palette() {
       cycleColors
     );
     act("Mute the chime, or let it ring", <Volume />, flipMute, "mute");
+    if (src.value.sync) {
+      act(
+        "Refresh: fetch every repo, and read the PRs again",
+        <Refresh />,
+        () => void sync(name.value, "asked"),
+        "refresh"
+      );
+    }
     act(
       "Zen mode: fold the top bar and the tabs away, or bring them back",
       <Fit />,

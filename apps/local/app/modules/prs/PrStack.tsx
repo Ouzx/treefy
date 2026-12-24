@@ -4,6 +4,7 @@ import { useEffect, useMemo } from "preact/hooks";
 import { ChevronRight } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
+import { PrMark } from "../../shared/PrMark";
 import { graphs, routeTo, stackIn } from "../../shared/prs";
 import { Keys } from "../../shared/Tip";
 import { go } from "../../store";
@@ -62,7 +63,7 @@ export function PrStack({ entry }: { entry?: string }) {
             title={`${p.number ? `#${p.number} ` : ""}${p.title}: ${WORD[p.state]}${i === at ? "" : reviewOf(p) ? "; press to review it" : "; press to see it in the PR atlas"}`}
             onClick={() => go(routeTo(p))}
           >
-            <span class={`pdot ${p.state}`} />
+            <PrMark prs={[p]} size={13} />
             <span class="pstk-n">{p.number ? `#${p.number}` : p.head}</span>
             {p.number ? <span class="pstk-t">{p.title}</span> : null}
             {p.restack && <span class="ptag behind">restack</span>}

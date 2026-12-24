@@ -1,16 +1,10 @@
 import { Badge, EntryIcon } from "../../shared/bits";
 import { KIND_ORDER, KINDS, stats } from "../../shared/derive";
-import {
-  Arrow,
-  Branch,
-  Check,
-  Code,
-  MergeIcon,
-  PrIcon,
-} from "../../shared/icons";
+import { Arrow, Branch, Check, Code, MergeIcon } from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { works } from "../../shared/merge";
+import { PrMark } from "../../shared/PrMark";
 import {
   graphOf,
   isWorkspace,
@@ -18,6 +12,7 @@ import {
   refOf,
   reposOf,
   routeTo,
+  conflicted,
 } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { ago, plural } from "../../shared/util";
@@ -31,7 +26,7 @@ import {
   reviews,
   src,
 } from "../../store";
-import type { Entry, Pr } from "../../types";
+import type { Entry } from "../../types";
 import { askCheckout, askCleanup, askMerge, Broom } from "../prs/actions";
 import { PrRef } from "../prs/PrRef";
 import { CheckDot, readPrs } from "../prs/Prs";
@@ -59,14 +54,6 @@ function after() {
       () => {}
     );
 }
-
-const WORD: Record<Pr["state"], string> = {
-  open: "open",
-  draft: "draft",
-  local: "no PR yet",
-  merged: "merged",
-  closed: "closed",
-};
 
 /**
  * A change in the inbox: its name, its PRs where they're in a repo inside the workspace, why it sits where it does, its flows, its
@@ -126,17 +113,9 @@ export function InboxRow({
             : "Open it in the PR atlas"
         }
       >
-        <span
-          class="ix-ico"
-          data-pr={pr?.number ? pr.state : undefined}
-          title={
-            pr
-              ? `${pr.number ? `#${pr.number}: ` : ""}${WORD[pr.state]}`
-              : undefined
-          }
-        >
+        <span class="ix-ico">
           {pr?.number ? (
-            <PrIcon state={pr.state} />
+            <PrMark prs={prs} />
           ) : e ? (
             <EntryIcon entry={e} />
           ) : (
@@ -243,11 +222,7 @@ export function InboxRow({
               />
             )
           )}
-          {prs.some(
-            (p) =>
-              p.merge === "conflicts" ||
-              p.conflicts?.some((c) => c.with === graphOf(p)?.base)
-          ) ? (
+          {prs.some(conflicted) ? (
             <span class="ptag conflicts">conflicts</span>
           ) : prs.some((p) => p.merge === "behind") ? (
             <span class="ptag behind">behind</span>

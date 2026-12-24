@@ -6,14 +6,15 @@ import { useEffect, useMemo, useRef } from "preact/hooks";
 import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
 import { docView, flagAfter, repoShown, stats } from "../../shared/derive";
 import { bulk } from "../../shared/first";
-import { Alert, CheckAll, Columns, PullRequest } from "../../shared/icons";
+import { Alert, CheckAll, Columns } from "../../shared/icons";
 import { caps, hit, KEYS, inField, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { covered, walk } from "../../shared/Modal";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { entryIn, prsHere, refsOf } from "../../shared/prs";
+import { PrRefs } from "../../shared/PrMark";
+import { entryIn, prsHere } from "../../shared/prs";
 import { flash, holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
 import { pressKey, tip } from "../../shared/Tip";
@@ -621,9 +622,11 @@ export function ChangeTitle({
     <div class="l1">
       {prs ? (
         <>
-          <PullRequest size={16} />
           <span class="rpr">
-            <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
+            <span class="faint">
+              <PrRefs prs={prs} size={16} />
+            </span>{" "}
+            {prs[0]!.title}
           </span>
           <span class="mono faint rbranch">{entry?.label}</span>
         </>

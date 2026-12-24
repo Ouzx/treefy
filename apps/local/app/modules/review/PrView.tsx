@@ -7,7 +7,8 @@ import type { DocView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Check, External, PullRequest, X } from "../../shared/icons";
 import { prParts } from "../../shared/md";
-import { prsHere, refOf } from "../../shared/prs";
+import { PrMark } from "../../shared/PrMark";
+import { prsHere, refOf, standingOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { plural } from "../../shared/util";
@@ -22,7 +23,6 @@ import {
   writeNote,
 } from "../../store";
 import type { Anchor, Entry, Pr } from "../../types";
-import { WORD } from "../prs/Prs";
 import { placeOf } from "../session/Mention";
 import { PrBody } from "./FlagsView";
 import { openPr } from "./Review";
@@ -107,7 +107,7 @@ export function PrView({
         {(prs.length ? prs : [undefined]).map((pr, i) => (
           <section class="card prd" key={`${pr?.repo}#${pr?.number}`}>
             <div class="prd-head">
-              <PullRequest size={16} />
+              {pr ? <PrMark prs={[pr]} size={16} /> : <PullRequest size={16} />}
               {pr ? (
                 <>
                   <span class="prd-title">
@@ -115,7 +115,7 @@ export function PrView({
                     {pr.title}
                   </span>
                   <span class="prd-facts">
-                    <span class={`pdot ${pr.state}`} /> {WORD[pr.state]}
+                    {standingOf(pr).words}
                     {pr.author && ` · ${pr.author}`} ·{" "}
                     <span class="mono">
                       {pr.head} → {pr.base}

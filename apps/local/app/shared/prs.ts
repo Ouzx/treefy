@@ -6,7 +6,7 @@ import { name, project, reviewed } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Note, Pr, PrGraph, Project } from "../types";
 import { benched, folder, holds, perRepo, reviewOf } from "./inbox";
-import { few } from "./util";
+import { ago, few } from "./util";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -238,6 +238,65 @@ export const refOf = (p: Pr, named = false) =>
 /** A change's PRs so, one after the other: `app #7, web #3`. */
 export const refsOf = (prs: readonly Pr[], sep = ", ") =>
   prs.map((p) => refOf(p, prs.length > 1)).join(sep);
+
+/** How merging a PR stands: `ok` with nothing in its way, `wait` for what holds it, `bad` in conflict, or its end; and in words. */
+export interface Standing {
+  tone: "ok" | "wait" | "bad" | "draft" | "local" | "merged" | "closed";
+  words: string;
+}
+
+/** Whether it can't merge as it is: GitHub says so, or its branch here conflicts with its base. */
+export const conflicted = (p: Pr) =>
+  p.merge === "conflicts" || !!p.conflicts?.some((c) => c.with === p.base);
+
+/** What holds an open PR that GitHub blocks: a check, a review, or something it doesn't name. */
+const held = (p: Pr) =>
+  p.checks?.state === "fail"
+    ? "a check fails"
+    : p.review === "changes"
+      ? "changes are requested"
+      : p.review === "required"
+        ? "it waits for a review"
+        : p.checks?.state === "pending"
+          ? "its checks are running"
+          : "GitHub holds it";
+
+/** How merging a PR stands, as each mention of it shows (shared/PrMark.tsx): GitHub's word, and a conflict git finds here before it. */
+export function standingOf(p: Pr): Standing {
+  const on = p.closed ? ` ${ago(p.closed)}` : "";
+  if (p.state === "merged") {
+    return { tone: "merged", words: `merged${on}` };
+  }
+  if (p.state === "closed") {
+    return { tone: "closed", words: `closed${on}, not merged` };
+  }
+  if (p.state === "local") {
+    return { tone: "local", words: "no PR yet" };
+  }
+  const state = p.state === "draft" ? "a draft" : "open";
+  if (conflicted(p)) {
+    return { tone: "bad", words: `${state}, conflicts with ${p.base}` };
+  }
+  if (p.state === "draft") {
+    return { tone: "draft", words: "a draft, not ready to merge" };
+  }
+  return p.merge === "behind"
+    ? { tone: "wait", words: `open, behind ${p.base}` }
+    : p.merge === "blocked"
+      ? { tone: "wait", words: `open, can't merge yet: ${held(p)}` }
+      : { tone: "ok", words: p.merge ? "open, ready to merge" : "open" };
+}
+
+/** The PR a tree's `pr#42@wt/upload` names, or `pr#42`: the one of that number, on that branch; none where two repos have it. */
+export function prCalled(ref: string): Pr | undefined {
+  const [, n, head] = /^pr#(\d+)(?:@(.+))?$/.exec(ref) ?? [];
+  const all = n
+    ? allPrs.value.filter(
+        (p) => p.number === Number(n) && (!head || p.head === head)
+      )
+    : [];
+  return all.length === 1 ? all[0] : undefined;
+}
 
 /** What the PR of each repo a change is in answers its flags with, by the repo's path in the change: read as `openFlags` does. */
 export const bodiesOf = (entry: string): Bodies =>

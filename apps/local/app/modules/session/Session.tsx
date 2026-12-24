@@ -18,6 +18,8 @@ import {
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
 import { covered, Modal, useLayer } from "../../shared/Modal";
+import { PrMark } from "../../shared/PrMark";
+import { allPrs } from "../../shared/prs";
 import { Keyed, tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { used } from "../../shared/used";
@@ -158,6 +160,12 @@ export function anchorWords(a?: Anchor) {
   }
   return parts.join(" · ");
 }
+
+/** The mark of the PR a place points at, where it's one of the PRs read: how its merging stands now. */
+const PlaceMark = ({ a }: { a?: Anchor }) => {
+  const p = a?.pr ? allPrs.value.find((x) => x.id === a.pr) : undefined;
+  return p ? <PrMark prs={[p]} size={12} /> : null;
+};
 
 /**
  * Goes back where a note's place was added, else where the note was written: the same view, change and pick, or the tour's step
@@ -846,6 +854,7 @@ function Dock() {
                 key={i}
                 title={`${a.quote ?? anchorWords(a)}${a.from ? `\nAdded in ${a.from.label}` : ""}`}
               >
+                <PlaceMark a={a} />
                 <span class="mono">{anchorWords(a)}</span>
                 {a.quote && placeText(a) && (
                   <span class="dq">{anchorWords({ quote: a.quote })}</span>
@@ -1116,6 +1125,7 @@ function Item({ n }: { n: Note }) {
                 }
                 onClick={() => goPlace(n, a)}
               >
+                <PlaceMark a={a} />
                 {back?.label ?? anchorWords(a)}
               </button>
             );

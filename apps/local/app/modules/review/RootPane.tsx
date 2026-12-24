@@ -3,13 +3,14 @@ import type { Review } from "@treefy/core";
 import { useMemo } from "preact/hooks";
 
 import { CheckButton } from "../../shared/FlowTree";
-import { Check, PullRequest } from "../../shared/icons";
+import { Check } from "../../shared/icons";
 import { enterOpens } from "../../shared/keys";
 import { count, shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { openIn, prsHere, refsOf } from "../../shared/prs";
+import { PrRefs } from "../../shared/PrMark";
+import { openIn, prsHere } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { marks, patch, project, route } from "../../store";
 import { check, LOOSE } from "./Review";
@@ -79,9 +80,11 @@ export function RootPane({
             "description"
           )}
         >
-          <PullRequest size={14} />
           <span class="prrow-t">
-            <span class="faint">{refsOf(prs)}</span> {prs[0]!.title}
+            <span class="faint">
+              <PrRefs prs={prs} />
+            </span>{" "}
+            {prs[0]!.title}
           </span>
         </button>
       )}
