@@ -10,11 +10,13 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │   ├── Changing code → treefy docs before, the docs changed with the code, treefy review after ← see [[docs/change]]
 │   ├── A pull request → its body from treefy review --body, every flag answered, checked, then its files linked; its work done → the docs updated, treefy ready until nothing is left ← see [[docs/pr]]
 │   ├── A session story → after any task beyond a quick answer, unasked: one tree of the work since it was asked, as long as the work; after long work alone, the whole session
+│   ├── The full trees → when the person asks for them: the merge order when a pull request is open, a change log for each repo the session changed, the session story
+│   │     read from git and GitHub as they stand, not from memory; no pull request open → one line says so
 │   ├── Notes and tours → treefy next as work starts, treefy notes and notes --resolve as the person reviews, treefy tour --write, treefy message --write and treefy task --says once the PR is open ← see [[docs/notes]]
 │   ├── Doubts and a pre-review → treefy doubt where it guessed, as it works; a fresh agent's treefy prereview --write before the review ← see [[docs/notes]]
 │   └── Linked repos → a doc that points into another repo: treefy link <name> <path>, so the link opens and the review checks it there
 │         one treefy review names as not linked: the agent finds that repo's folder on this machine and links it, never a guessed path
-├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, card, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
+├── 2. The verbs → notes, resolve, tour, review, docs, doubt, prereview, message, task, link, doc, section and next, each described once for every surface → apps/cli/verbs/mcp.tools.ts
 │     the notes and tours they read and write ← see [[docs/notes]]; the review they print ← see [[docs/review]]
 │   ├── doc and section → a tree doc written through treefy, checked: a format error writes nothing, a flag is listed with its fix (ADR-106) → apps/cli/verbs/doc.ts#docOf
 │   │     a doc's whole tree, fenced or plain, drawn as Tidy draws it: a new doc, or the tree block of one, its title, words and sections byte for byte (packages/core/src/edit.ts#newDoc, packages/core/src/edit.ts#setTree)

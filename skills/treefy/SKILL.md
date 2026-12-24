@@ -1,6 +1,6 @@
 ---
 name: treefy
-description: Plain-text trees (├── └── │) that explain flows, hierarchies and decisions; tree docs, the Markdown files that hold a repo's flows, read before the code they cover changes and written through treefy's verbs; and pull requests that carry the flows a change touches, every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), draw a tree in a reply or a doc, finish a task that took more than a quick answer (its session story), change code, set treefy up in a repo, open a pull request, and when its work is done.
+description: Plain-text trees (├── └── │) that explain flows, hierarchies and decisions; tree docs, the Markdown files that hold a repo's flows, read before the code they cover changes and written through treefy's verbs; and pull requests that carry the flows a change touches, every flag answered. Use whenever you explain something complex (a flow, a hierarchy, how parts fit, a decision), draw a tree in a reply or a doc, finish a task that took more than a quick answer (its session story), are asked for the full trees, change code, set treefy up in a repo, open a pull request, and when its work is done.
 ---
 
 # treefy
@@ -36,6 +36,16 @@ Every step below runs the `treefy` command. If it isn't installed, install it, w
 ## Session stories
 
 When you finish a task that took more than a quick answer (you changed files, tracked down a problem, worked through several steps), end your report with one tree, unasked, named ```` ```tree Session story ````: what was asked; what you did, in order, each step with its outcome; the decisions made and why, and what failed and how it was fixed; what is left, the decisions still the person's as options (`A.`, `B.`) or legend markers. Keep it as long as the work, and tell it from what happened, not from the plan: check what was committed before you say it's done. After long work the person left you to do alone, tell the whole session.
+
+## The full trees
+
+When the person asks for the full trees ("give me the full trees"), answer with this set, in this order, each tree in a fence of its own, and few words around them:
+
+1. ```` ```tree Merge order ````, when a pull request is open in any of the repos: a numbered node for each piece of work, in the order to merge, with what it does in one sentence; its pull requests under it (`pr#42@wt/upload`), and what it waits for (`← after 1`). With none open, one line says so in place of the tree.
+2. ```` ```tree Change log of <repo> ````, one for each repo the session changed: what is different now for whoever uses it, grouped by the parts they know, never by commit or file; what was removed; and where it stands: released and in which version, pushed, or only on this machine.
+3. ```` ```tree Session story ````, of the whole session, as above.
+
+Read them from the repos as they stand, not from memory: `git log`, `git status`, `gh pr list` and `gh release list` in each repo the session touched.
 
 ## Tree docs
 
