@@ -97,7 +97,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     at most 10 MB, its size read first, by stat or git cat-file -s, and never read past it, else 413 (apps/local/app/types.ts#IMAGE_CAP, apps/local/shared/io.ts#gitBytes)
 │   │   ├── /api/launch ..... POST opens a document or media file of the repo, or of a worktree's review, in the OS's default app; never a program → apps/local/modules/files/files.routes.ts#filesRoutes, apps/local/modules/app/open.ts#openFile, apps/local/app/shared/files.ts#opens
 │   │   │     JSON only; a regular file whose real path, links resolved, is inside that folder, else 404: no .., no link out; xdg-open, open or Explorer, no shell
-│   │   ├── /api/log ........ the commits that changed a path → apps/local/shared/data.ts#log
+│   │   ├── /api/log ........ the commits that changed a path, a submodule's file in its own repo → apps/local/shared/data.ts#log
 │   │   │     a date as git prints it in strict ISO, UTC as Z on every git, 2.43's +00:00 too, so a snapshot reads the same anywhere (apps/local/shared/data.ts#isoDate)
 │   │   ├── /api/files ...... every file the repo tracks, its submodules' too, at most 50,000, and whether there were more → apps/local/modules/code/code.ts#files
 │   │   ├── /api/grep ....... the lines that hold a pattern, by git grep: a string or a regular expression, words, case, some paths → apps/local/modules/code/code.ts#grep

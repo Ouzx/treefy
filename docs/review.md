@@ -14,6 +14,7 @@ Legend: ① must read
 │   ├── A commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review/target.ts#idOf, packages/core/src/review/target.ts#parts)
 │   │     from where <from> and <to> meet, their merge base (else <from>), so a stacked PR reads as its own commits
+│   │     one the top repo doesn't have, in the submodule that has it (packages/core/src/review/target.ts#parts)
 │   └── No word → the current branch when it has commits of its own, else the uncommitted changes here
 ├── 2. The base → packages/core/src/review/repo.ts#baseOf
 │   ├── The newest commit the branch shares with origin's default branch or its local copy (main or master when origin names none)

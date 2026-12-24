@@ -691,7 +691,7 @@ export async function commitsOf(
   );
 }
 
-/** The commits that changed a path in the top repo, newest first, following renames. */
+/** The commits that changed a path, in the submodule that holds it, else in the top repo, newest first, following renames. */
 export async function log(
   io: Io,
   root: string,
@@ -701,9 +701,13 @@ export async function log(
   if (!safe(path)) {
     return [];
   }
+  const [dir, prefix] = (await submodules(io, root).catch(() => []))
+    .filter(([, p]) => path.startsWith(p))
+    .sort((a, b) => b[1].length - a[1].length)[0] ?? [root, ""];
+  const inner = path.slice(prefix.length);
   return commits(
     await io
-      .git(["-C", root, "log", `-n${n}`, FORMAT, "--follow", "--", path])
+      .git(["-C", dir, "log", `-n${n}`, FORMAT, "--follow", "--", inner])
       .catch(() => "")
   );
 }

@@ -195,31 +195,42 @@ export async function parts(
     ];
   }
   if (target.kind === "commit") {
-    const head = (
-      await run(root, "rev-parse", "--verify", `${target.rev}^{commit}`)
-    ).trim();
+    // In the top repo, else in the submodule that has it, whose files' history names its own commits
+    const rev = `${target.rev}^{commit}`;
+    const at = async (d: string) =>
+      (await run(d, "rev-parse", "-q", "--verify", rev)).trim();
+    let [dir, prefix, head] = [root, "", await at(root)];
+    for (const [d, pre] of head ? [] : await submodules(io, root)) {
+      head = await at(d);
+      if (head) {
+        [dir, prefix] = [d, pre];
+        break;
+      }
+    }
+    // In none: git says so
+    head ||= (await run(root, "rev-parse", "--verify", rev)).trim();
     // A range from where its ends meet, as a stacked PR's own commits are, whatever its base got since
     const from =
       target.from &&
       (
-        await run(root, "rev-parse", "--verify", `${target.from}^{commit}`)
+        await run(dir, "rev-parse", "--verify", `${target.from}^{commit}`)
       ).trim();
     const met = (
       await (from
-        ? run(root, "merge-base", from, head)
-        : run(root, "rev-parse", "-q", "--verify", `${head}^`))
+        ? run(dir, "merge-base", from, head)
+        : run(dir, "rev-parse", "-q", "--verify", `${head}^`))
     ).trim();
     if (!met) {
-      await rootless(io, root);
+      await rootless(io, dir);
     }
-    const base = met || from || (await emptyTree(io, root));
+    const base = met || from || (await emptyTree(io, dir));
     return [
       {
-        dir: root,
-        prefix: "",
+        dir,
+        prefix,
         base,
         head,
-        changes: patch(await run(root, ...DIFF, base, head)),
+        changes: patch(await run(dir, ...DIFF, base, head)),
       },
     ];
   }

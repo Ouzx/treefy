@@ -24,8 +24,8 @@ import {
 import { describe, expect, test } from "vitest";
 
 import { binaryMark, IMAGE_CAP } from "../../app/types";
-import type { Note } from "../../app/types";
-import { start, JOB, SEND, NOTE, fixture } from "../../shared/fixture";
+import type { Commit, Note } from "../../app/types";
+import { start, JOB, SEND, NOTE, fixture, other } from "../../shared/fixture";
 
 describe("API", () => {
   test("/api/file: the working tree, or one side of a review, as text", async () => {
@@ -217,6 +217,20 @@ describe("API", () => {
         (c: { subject: string }) => c.subject
       )
     ).toEqual(["readme"]);
+  });
+
+  test("/api/log: a submodule's file, by its path from the top, and each of its commits opens as a review", async () => {
+    const dir = fixture();
+    git(dir, "submodule", "add", "-q", other(), "lib");
+    const rev = commit(`${dir}/lib`, { "src/mail.ts": "sent\n" }, "sent");
+    const { json } = await start(dir);
+    const log = (await json("/api/log?path=lib/src/mail.ts")) as Commit[];
+    expect(log.map((c) => c.subject)).toEqual(["sent", "base"]);
+    expect(log[0]!.rev).toBe(rev);
+    const { files } = await json(`/api/review?entry=commit:${rev}`);
+    expect(files.map((f: { path: string }) => f.path)).toEqual([
+      "lib/src/mail.ts",
+    ]);
   });
 });
 

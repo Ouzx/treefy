@@ -890,6 +890,30 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
     expect(r.flags).toEqual([]);
   });
+
+  test("a submodule's commit, and a range of its commits, review in the submodule, by their paths from the top", async () => {
+    dir = base();
+    git(dir, "submodule", "add", "-q", repo({ "lib.ts": "one\n" }), "lib");
+    git(dir, "commit", "-qm", "add lib");
+    const from = git(`${dir}/lib`, "rev-parse", "HEAD").trim();
+    commit(`${dir}/lib`, { "lib.ts": "two\n" });
+    const rev = commit(`${dir}/lib`, { "more.ts": "more\n" });
+    const read = async (target: Target) => {
+      const r = await review(io, dir, target);
+      return [r.repos.map((x) => x.path), r.files.map((f) => f.path)];
+    };
+    expect(await read({ kind: "commit", rev })).toEqual([
+      ["lib"],
+      ["lib/more.ts"],
+    ]);
+    expect(await read({ kind: "commit", rev, from })).toEqual([
+      ["lib"],
+      ["lib/lib.ts", "lib/more.ts"],
+    ]);
+    await expect(read({ kind: "commit", rev: "a".repeat(40) })).rejects.toThrow(
+      "single revision"
+    );
+  });
 });
 
 test("the tree docs that name given files, across the repo and its submodules, as the review reads their references", async () => {
