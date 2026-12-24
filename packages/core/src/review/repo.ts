@@ -225,19 +225,29 @@ export async function selfOf(io: Io, root: string) {
   return [...new Set([nameOf(root), nameOf(main)])];
 }
 
+/**
+ * What a git command says that looks into the submodules checked out, as status does. Where git stops at one whose git folder is
+ * gone, it's run again looking into none: what they hold uncommitted is left out, not the whole answer.
+ */
+export const lookingIn = (run: (...more: string[]) => Promise<string>) =>
+  run().catch(() => run("--ignore-submodules=dirty"));
+
 /** The paths a worktree changed and hasn't committed, untracked files included; read without writing its index. */
 export async function uncommitted(io: Io, dir: string) {
   return z(
-    await io.git([
-      "-C",
-      dir,
-      "--no-optional-locks",
-      "status",
-      "--porcelain=v1",
-      "-z",
-      "--no-renames",
-      "--untracked-files=all",
-    ])
+    await lookingIn((...more) =>
+      io.git([
+        "-C",
+        dir,
+        "--no-optional-locks",
+        "status",
+        "--porcelain=v1",
+        "-z",
+        "--no-renames",
+        "--untracked-files=all",
+        ...more,
+      ])
+    )
   ).map((e) => e.slice(3));
 }
 

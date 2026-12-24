@@ -7,6 +7,7 @@ import {
   headBranch,
   integration,
   isEmpty,
+  lookingIn,
   rootless,
   submodules,
   worktrees,
@@ -144,7 +145,9 @@ export async function parts(
     const base =
       (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() ||
       (await emptyTree(io, dir));
-    const changes = patch(await run(dir, ...LIVE, base));
+    const changes = patch(
+      await lookingIn((...more) => run(dir, ...LIVE, ...more, base))
+    );
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     );

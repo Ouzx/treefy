@@ -6,6 +6,7 @@ import {
   headBranch,
   idOf,
   integration,
+  lookingIn,
   submodules,
   worktrees as listed,
 } from "@treefy/core";
@@ -370,11 +371,14 @@ export async function project(
       headBranch(io, root),
       run("rev-parse", "-q", "--verify", "HEAD").then((s) => s.trim()),
       // Read without writing the index, which would take git's lock from an agent's add or commit there
-      run(
-        "--no-optional-locks",
-        "status",
-        "--porcelain",
-        "--untracked-files=normal"
+      lookingIn((...more) =>
+        run(
+          "--no-optional-locks",
+          "status",
+          "--porcelain",
+          "--untracked-files=normal",
+          ...more
+        )
       ),
       catalog(io, root),
       // Neither has a HEAD in a repo with no commit yet

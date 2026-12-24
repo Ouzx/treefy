@@ -242,6 +242,19 @@ describe("project", () => {
     ]);
   });
 
+  test("a submodule whose git folder is gone, where git status itself stops: the project opens, and what isn't committed is reviewed", async () => {
+    const dir = repo({ "src/job.ts": JOB });
+    git(dir, "submodule", "add", "-q", repo({ "lib.ts": "lib\n" }), "lib");
+    git(dir, "commit", "-qm", "lib");
+    rmSync(`${dir}/.git/modules/lib`, { recursive: true });
+    write(dir, { "src/job.ts": SEND });
+    const p = await project(io, dir);
+    const entry = p.entries.find((e) => e.target.kind === "worktree")!;
+    expect([p.head.dirty, entry.id]).toEqual([true, `worktree:${dir}`]);
+    const r = await review(io, dir, entry.target);
+    expect(r.files.map((f) => f.path)).toEqual(["src/job.ts"]);
+  });
+
   test("a branch no longer anyone's turn says why: all of it in main already, gone on origin, or no commit in the two weeks before the repo's newest", async () => {
     const dir = repo({ "src/job.ts": JOB, "docs/job.md": DOC });
     const origin = scratch();
