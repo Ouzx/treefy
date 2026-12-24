@@ -164,8 +164,18 @@ export const holding = ({ parts }: Scene, branch: string) =>
 /** Whether an uncommitted file has a say past its own worktree's review: a tree doc, or the attributes git reads each diff by. */
 const isDoc = (path: string) => /\.md$|(^|\/)\.gitattributes$/i.test(path);
 
-/** The stamp of the project: of all there is. */
-export const projectStamp = (s: Scene) => stamp(s);
+/** The stamp of the project: of all there is, but for the words of an uncommitted file that is no doc, as the project says only that it's there. */
+export const projectStamp = ({ parts, linked }: Scene) =>
+  stamp([
+    parts.map((p) => ({
+      ...p,
+      trees: p.trees.map(({ dirty, ...w }) => [
+        w,
+        Object.entries(dirty).map(([f, m]) => (isDoc(f) ? [f, m] : f)),
+      ]),
+    })),
+    linked,
+  ]);
 
 /**
  * The stamp of an entry's review (core's review.ts#review), or undefined for one that can't be told: what it compares, in each repo

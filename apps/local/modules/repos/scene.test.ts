@@ -123,10 +123,11 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
       (await after(() => write(w.a, { "src/a.ts": "export const a = 3;\n" })))
         .stamped
     ).toEqual([A, "project"]);
+    // Saved again, the project has nothing new to say of it
     expect(
       (await after(() => write(w.a, { "src/a.ts": "export const a = 4;\n" })))
         .stamped
-    ).toEqual([A, "project"]);
+    ).toEqual([A]);
     expect((await after(() => {})).stamped).toEqual([]);
     // A tree doc changed there too: what may overlap it
     await after(() =>
