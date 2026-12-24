@@ -810,6 +810,7 @@ The app: review a change by its flows, from the local server in a window of its 
       each chunk going on from the grammar's state where the last ended; each grammar read the first time a file needs it (apps/local/app/shared/shiki.ts#highlight)
       and its package: the app built by Vite, Preact through Oxc's JSX, its tests on Node (apps/local/package.json, apps/local/vite.config.ts, apps/local/vitest.config.ts, apps/local/tsconfig.json, apps/local/.gitignore)
       and its heavy checks, by hand, never in CI: how it looks and how fast it draws, Playwright on a made-up sample, this machine's screenshots kept out of git (apps/local/e2e/playwright.config.ts, apps/local/e2e/setup.ts, apps/local/e2e/open.ts, apps/local/e2e/visual.test.ts, apps/local/e2e/speed.test.ts)
+      what it costs, by hand too: pnpm bench <folder> makes a workspace of five repos and 100 PRs there, then counts and times the start, the requests, a page beside an agent at work, the CLI and the views, for this code or another checkout's; --compare sets two runs side by side (apps/local/bench/run.ts, apps/local/bench/workspace.ts, apps/local/bench/page.ts)
 ```
 
 ## treefy app [--port N] [--no-open] [--review]

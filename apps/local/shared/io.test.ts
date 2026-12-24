@@ -12,6 +12,7 @@ describe("texts: files as commits hold them, read by one git", () => {
       "no newline.txt": "é, 🫖 and\r\nmore",
       "empty.ts": "",
       "odd\nname.ts": "two lines in its name\n",
+      "return.ts\r": "a return at its end\n",
       "looks/like.ts": "0123456789012345678901234567890123456789 blob 3\nx\n",
     };
     const dir = repo(files);

@@ -11,5 +11,5 @@
       "@treefy/core/*": ["../../packages/core/*"]
     }
   },
-  "include": ["app", "modules", "shared", "*.ts"]
+  "include": ["app", "bench", "modules", "shared", "*.ts"]
 }

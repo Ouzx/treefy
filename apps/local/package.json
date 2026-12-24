@@ -11,6 +11,7 @@
     "dev": "bun --hot server.ts --dev",
     "build": "node build.ts",
     "typecheck": "tsc --noEmit",
+    "bench": "bun bench/run.ts",
     "test": "vitest run --coverage",
     "test:visual": "playwright test -c e2e/playwright.config.ts visual",
     "test:speed": "playwright test -c e2e/playwright.config.ts speed --workers=1"
