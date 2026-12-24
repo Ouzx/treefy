@@ -1,7 +1,7 @@
 /** A changed stretch of a line, as [from, to) character offsets. */
 export type Range = [number, number];
 
-const WORD = /\s+|\w+|[^\w\s]/g;
+const WORD = /\s+|\w+|[^\w\s]/gu;
 
 /**
  * The words two versions of a line differ by, as ranges on each side: the tokens (words, spaces, single marks) outside their longest

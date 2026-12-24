@@ -14,6 +14,10 @@ describe("diffWords: the words two versions of a line differ by", () => {
     expect(diffWords("foo(bar)", "foo(bar, baz)")).toEqual([[], [[7, 12]]]);
   });
 
+  test("an emoji swapped is marked whole, never the half two of them share", () => {
+    expect(diffWords("a 🟢 b", "a 🔴 b")).toEqual([[[2, 4]], [[2, 4]]]);
+  });
+
   test("lines too unlike to compare word by word get no marks", () => {
     expect(diffWords("return x", "throw y")).toBeUndefined();
   });
