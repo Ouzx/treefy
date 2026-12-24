@@ -150,6 +150,21 @@ const TYPES: Record<string, string> = {
 };
 
 /**
+ * What the page may load and run: the build's own files, from this server alone, and no script written in the page, so words of a
+ * repo's or a PR's that got into it as HTML would still run nothing. Styles on the elements are how the app draws, and the icons in
+ * its stylesheets are data. No page of anyone's may frame it.
+ */
+const POLICY = [
+  "default-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+/**
  * Serves the UI and its API on 127.0.0.1 only, for the repo at `root` and the ones connected to it, which a list kept for the user
  * outside any repo holds for the next time. Each repo's project, reviews and PRs are read ahead, unless `warm` is false. `dev`
  * serves the UI's source through Vite, with hot reload; else the build in `dist`, with its index.html for any path that
@@ -374,7 +389,7 @@ export async function serve({
     return new Response(body, {
       headers: {
         "content-type": TYPES[ext] ?? "application/octet-stream",
-        "content-security-policy": "frame-ancestors 'none'",
+        "content-security-policy": POLICY,
       },
     });
   }

@@ -153,9 +153,26 @@ describe("guards and the app", () => {
     };
     expect((await get("/", framed)).status).toBe(403);
     expect((await get("/api/projects", framed)).status).toBe(403);
-    expect((await get("/")).headers.get("content-security-policy")).toBe(
+    expect((await get("/")).headers.get("content-security-policy")).toContain(
       "frame-ancestors 'none'"
     );
+  });
+
+  test("the page runs the build's own scripts alone, none written in it, and asks no other server for anything", async () => {
+    const { get } = await start(fixture());
+    const policy = (
+      (await get("/")).headers.get("content-security-policy") ?? ""
+    ).split("; ");
+    // Scripts, and all else no directive of its own names, by default-src
+    expect(policy).toEqual(
+      expect.arrayContaining([
+        "default-src 'self'",
+        "img-src 'self' data:",
+        "object-src 'none'",
+        "base-uri 'none'",
+      ])
+    );
+    expect(policy.filter((d) => d.startsWith("script-src"))).toEqual([]);
   });
 
   test("refuses another site's note, sent or deleted, and a rebinding Host's: nothing is written", async () => {
