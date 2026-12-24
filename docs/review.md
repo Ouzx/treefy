@@ -90,7 +90,7 @@ A branch's base is where it left the integration branch, unless the target names
 
 ## The changes, file by file
 
-The hunks are the ones GitHub shows on a PR's files, and the GitHub extension for VS Code with them: git's own defaults (the Myers algorithm with its indent heuristic, three lines of context, renames found), whatever the user's or the repo's git config sets, and two hunks one unchanged line apart joined into one, as GitHub joins them (packages/core/src/review/diff-options.ts#OPTIONS). A submodule moved to another commit is among them, as GitHub shows it, even one whose `ignore` says all (packages/core/src/review/diff-options.ts#DIFF). A branch whose base is its PR's base reads the same files, statuses, renames and lines as its PR.
+The hunks are the ones GitHub shows on a PR's files, and the GitHub extension for VS Code with them: git's own defaults (the Myers algorithm with its indent heuristic, three lines of context, renames found), whatever the user's or the repo's git config sets, and two hunks one unchanged line apart joined into one, as GitHub joins them (packages/core/src/review/diff-options.ts#OPTIONS). A submodule moved to another commit is among them, as GitHub shows it, even one whose `ignore` says all (packages/core/src/review/diff-options.ts#DIFF). A file that became a link, or a link a file, is one change with one hunk, all of both, where git writes it as gone and then new (packages/core/src/git.ts#retyped). A branch whose base is its PR's base reads the same files, statuses, renames and lines as its PR.
 
 ## By symbol
 

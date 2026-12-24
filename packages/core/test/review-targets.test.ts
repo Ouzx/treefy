@@ -751,6 +751,52 @@ describe("targets: a branch, a worktree, a commit", () => {
     }
   });
 
+  test("a file that became a link is one change, its lines and the link's in one hunk; one that became binary has none", async () => {
+    dir = base();
+    git(dir, "checkout", "-qb", "wt/link");
+    unlinkSync(`${dir}/src/job.ts`);
+    symlinkSync("../docs/job.md", `${dir}/src/job.ts`);
+    commit(dir, {});
+    const r = await wt("wt/link");
+    expect(r.files).toEqual([
+      {
+        path: "src/job.ts",
+        status: "modified",
+        retyped: true,
+        hunks: [
+          {
+            old: 1,
+            oldLines: JOB.split("\n").length - 1,
+            new: 1,
+            newLines: 1,
+            context: "",
+            lines: [
+              ...JOB.trimEnd()
+                .split("\n")
+                .map((l) => `-${l}`),
+              "+../docs/job.md",
+              "\\ No newline at end of file",
+            ],
+          },
+        ],
+      },
+    ]);
+    git(dir, "checkout", "-qb", "wt/back");
+    unlinkSync(`${dir}/src/job.ts`);
+    commit(dir, { "src/job.ts": "\0\n" });
+    const back = await review(io, dir, { kind: "commit", rev: "HEAD" });
+    expect(back.files).toEqual([
+      {
+        path: "src/job.ts",
+        status: "modified",
+        retyped: true,
+        binary: true,
+        blob: git(dir, "rev-parse", "HEAD:src/job.ts").trim(),
+        hunks: [],
+      },
+    ]);
+  });
+
   test("a branch with no history in common with main is all new, as nothing is left to fetch", async () => {
     dir = base();
     git(dir, "checkout", "-q", "--orphan", "pages");

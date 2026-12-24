@@ -268,9 +268,11 @@ function Card({
       ? `${f.status}, not read: ${f.unread}`
       : f.binary
         ? "binary"
-        : f.status === "modified"
-          ? ""
-          : f.status;
+        : f.retyped
+          ? "type changed"
+          : f.status === "modified"
+            ? ""
+            : f.status;
   const at =
     parts.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   const n = notesOn(notes.value, at).length;
@@ -322,6 +324,7 @@ function Card({
     review.target.kind === "worktree" &&
     f.status === "modified" &&
     !f.binary &&
+    !f.retyped &&
     !!src.value.hunk &&
     !!route.value.entry;
   const undo = (x: Hunk) =>

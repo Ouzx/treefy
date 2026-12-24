@@ -31,7 +31,7 @@ const NONE: string[][] = [];
 /**
  * The file around a card's changes, read from its side after the change: with the whole file (the setting "Unchanged lines", or Alt
  * and V), at once, every gap open and its row gone; around the changes, when first asked for, a press opening a whole gap. Only
- * for a file the change modified; one that can't be read is said only when asked for. Read as the card first draws either way, so
+ * for a file the change modified, none for one that became a link, whose one hunk is all there is; one that can't be read is said only when asked for. Read as the card first draws either way, so
  * its lines take their colors from the file whole on each side, its side before the change rebuilt from it (ADR-123).
  */
 export function useGaps(f: FileChange, ix: readonly number[]) {
@@ -50,7 +50,9 @@ export function useGaps(f: FileChange, ix: readonly number[]) {
   const text = got?.of === now ? got.text : undefined;
   const gaps = useMemo(() => gapsOf(f.hunks, ix), [f, ix.join(",")]);
   const could =
-    !f.binary && (f.status === "modified" || f.status === "renamed");
+    !f.binary &&
+    !f.retyped &&
+    (f.status === "modified" || f.status === "renamed");
   const opens = could && text !== null && ix.every((i) => i >= 0);
   // Each side whole, for the card's lines to take their colors from, from where it opens: none for a file that can't be read, or
   // doesn't hold the hunks as they say, whose lines are colored a hunk at a time, as an added or deleted file's are

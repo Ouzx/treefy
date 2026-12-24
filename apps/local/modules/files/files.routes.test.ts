@@ -3,13 +3,16 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  readlinkSync,
   realpathSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 
+import type { Review } from "@treefy/core";
 import {
   branch,
   commit,
@@ -335,6 +338,45 @@ describe("changes in a worktree, kept or undone", () => {
       200,
       crlf.replace("line 3\r\n", "line three\r\n"),
     ]);
+  });
+
+  test("POST /api/hunk refuses a file that became a link, or the other way, where a hunk is no change of lines; nothing is written", async () => {
+    const dir = repo({ "a.ts": "a\n", "b.ts": "b\n" });
+    symlinkSync("a.ts", `${dir}/link.ts`);
+    commit(dir, {});
+    rmSync(`${dir}/b.ts`);
+    symlinkSync("a.ts", `${dir}/b.ts`);
+    rmSync(`${dir}/link.ts`);
+    write(dir, { "link.ts": "now a file\n" });
+    const { json, send } = await start(dir);
+    const entry = `worktree:${dir}`;
+    const { files } = (await json(
+      `/api/review?entry=${encodeURIComponent(entry)}`
+    )) as Review;
+    expect(files.map((f) => [f.path, f.status])).toEqual([
+      ["b.ts", "modified"],
+      ["link.ts", "modified"],
+    ]);
+    for (const f of files) {
+      const res = await send(
+        "POST",
+        "/api/hunk",
+        JSON.stringify({
+          entry,
+          file: f.path,
+          hunks: f.hunks,
+          hunk: f.hunks[0],
+          reverse: true,
+        }),
+        { "content-type": "application/json" }
+      );
+      expect([res.status, await res.json()]).toEqual([
+        400,
+        { error: `${f.path} is no text file the worktree modified` },
+      ]);
+    }
+    expect(readlinkSync(`${dir}/b.ts`)).toBe("a.ts");
+    expect(readFileSync(`${dir}/link.ts`, "utf-8")).toBe("now a file\n");
   });
 
   test("POST /api/hunk refuses a file changed since the review was read, a hunk it does not hold, another kind of entry, a path out of the repo, and anything but JSON; nothing is written", async () => {

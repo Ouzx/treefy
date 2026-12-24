@@ -66,13 +66,14 @@ export interface Hunk {
  * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
  * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
  * an untracked file past the ones read keeps its size instead, where the `Io` gives one. `unread` says why an untracked file's
- * lines weren't read.
+ * lines weren't read. `retyped`, a file that became a link or the other way: its one hunk is all of both, no change of lines to undo.
  */
 export interface FileChange {
   path: string;
   from?: string;
   status: Status;
   binary?: true;
+  retyped?: true;
   blob?: string;
   size?: number;
   hunks: Hunk[];
@@ -113,6 +114,28 @@ const both = (s: string) => {
   }
   return s.slice((s.length + 1) / 2 + 2);
 };
+
+/**
+ * A file that changed its kind, as to a link, which git writes as the file gone, then new: one change of the whole file, so its path
+ * names one file, and a node that explains what went doesn't pass for one of what came.
+ */
+function retyped(gone: FileChange, came: FileChange): FileChange {
+  const [a, b] = [gone.hunks[0], came.hunks[0]];
+  const hunk = {
+    old: a?.old ?? 0,
+    oldLines: a?.oldLines ?? 0,
+    new: b?.new ?? 0,
+    newLines: b?.newLines ?? 0,
+    context: "",
+    lines: [...(a?.lines ?? []), ...(b?.lines ?? [])],
+  };
+  return {
+    ...came,
+    status: "modified",
+    retyped: true,
+    hunks: came.binary || !hunk.lines.length ? [] : [hunk],
+  };
+}
 
 /** `git diff` output, file by file. A hunk's lines are counted from its header, so a line that reads like a header is content. */
 export function patch(text: string): FileChange[] {
@@ -179,5 +202,10 @@ export function patch(text: string): FileChange[] {
       file.hunks.push(hunk);
     }
   }
-  return out;
+  return out.flatMap((f, i) => {
+    const [was, next] = [out[i - 1], out[i + 1]];
+    const pair = (a?: FileChange, b?: FileChange) =>
+      a?.status === "deleted" && b?.status === "added" && a.path === b.path;
+    return pair(f, next) ? [] : pair(was, f) ? [retyped(was!, f)] : [f];
+  });
 }

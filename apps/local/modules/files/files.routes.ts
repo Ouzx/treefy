@@ -168,7 +168,7 @@ export async function filesRoutes(
         patch(await io.git(["-C", dir, ...LIVE, "HEAD", "--", file]))[0];
       // A file the worktree modified; or, to apply a hunk back, one it no longer changes at all
       const f = await now();
-      if (f ? f.status !== "modified" || f.binary : ask.reverse) {
+      if (f ? f.status !== "modified" || f.binary || f.retyped : ask.reverse) {
         return fail(400, `${ask.file} is no text file the worktree modified`);
       }
       const hunks = f?.hunks ?? [];
