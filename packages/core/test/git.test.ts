@@ -176,6 +176,27 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     expect(symbolLines(ts, "go")).toBeUndefined();
   });
 
+  test("a type broken over lines closes on a > at the definition's indent: its body is still its own", () => {
+    const ts = t(
+      "async function read(",
+      "  path: string",
+      "): Promise<",
+      "  | { text: string }",
+      "  | undefined",
+      "> {",
+      "  return at(path)",
+      "}",
+      "const TONE: Record<",
+      '  Pr["state"],',
+      "  string",
+      "> = {",
+      '  open: "green",',
+      "}"
+    );
+    expect(symbolLines(ts, "read")).toEqual([1, 8]);
+    expect(symbolLines(ts, "TONE")).toEqual([9, 14]);
+  });
+
   test("a definition after its type beats a call that starts a line; generics, pointers and references before the name", () => {
     const java = t(
       "class Mailer {",

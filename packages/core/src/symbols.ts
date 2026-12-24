@@ -120,7 +120,7 @@ function find(
   );
 }
 
-/** The last line of the block a definition opens: lines indented deeper, and at its own indent closers or a lone `{`. */
+/** The last line of the block a definition opens: lines indented deeper, and at its own indent closers, a type's `>` among them, or a lone `{`. */
 function end(lines: string[], at: number): number {
   let last = at;
   for (let j = at + 1; j < lines.length; j++) {
@@ -130,7 +130,7 @@ function end(lines: string[], at: number): number {
     }
     if (
       indent(l) > indent(lines[at]!) ||
-      (indent(l) === indent(lines[at]!) && /^\s*([)\]}]|\{\s*$)/.test(l))
+      (indent(l) === indent(lines[at]!) && /^\s*([)\]}>]|\{\s*$)/.test(l))
     ) {
       last = j;
     } else {
