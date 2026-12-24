@@ -374,6 +374,8 @@ export interface Step {
   redo?: () => unknown;
   /** Where it was taken: undone or redone, the app goes back there, so you see what changed. */
   at: Route;
+  /** The change it was on, which the route may not name, as on Overview. */
+  on?: string;
 }
 /** The steps taken, newest last, twenty at most; Ctrl or ⌘+Z takes the newest back. */
 export const steps = signal<Step[]>([]);
@@ -383,7 +385,7 @@ const undone = signal<Step[]>([]);
 export function step(text: string, undo: () => unknown, redo?: () => unknown) {
   steps.value = [
     ...steps.value.slice(-19),
-    { id: ++next, text, undo, redo, at: route.value },
+    { id: ++next, text, undo, redo, at: route.value, on: active.value },
   ];
   undone.value = [];
 }
@@ -404,6 +406,10 @@ const PLACE = [
 async function retrace(s: Step, half: () => unknown, words: string) {
   if (PLACE.some((k) => route.value[k] !== s.at[k])) {
     go(s.at);
+  }
+  // Where the route names none, the change open is the first listed, and another may be by now
+  if (active.value !== s.on) {
+    patch({ entry: s.on });
   }
   try {
     await half();

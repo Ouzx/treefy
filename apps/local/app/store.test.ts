@@ -475,6 +475,30 @@ test("undo and redo run back where the step was taken, so its change is the one 
   expect(await undo()).toBe(false);
 });
 
+test("a step taken where the route names no change, as Settings' Clear over Overview, is undone on the change it was on, another first in the list since", async () => {
+  const { active, project, redo, replace, step, undo } = store;
+  const was = project.value;
+  const list = (...ids: string[]) =>
+    (project.value = { entries: ids.map(entry) } as unknown as Project);
+  replace({ view: "overview" });
+  list("branch:b", "branch:c");
+  const at: (string | undefined)[] = [];
+  step(
+    "Cleared 1 mark",
+    () => at.push(active.value),
+    () => at.push(active.value)
+  );
+  // Nothing moved: it's undone where you are, no change named for it
+  await undo();
+  expect(store.route.value).toEqual({ view: "overview" });
+  await redo();
+  // An agent's new branch comes first
+  list("branch:a", "branch:b", "branch:c");
+  await undo();
+  expect(at).toEqual(["branch:b", "branch:b", "branch:b"]);
+  project.value = was;
+});
+
 test("redo takes again what undo took back, there, and a new step ends what's left to redo", async () => {
   const { go, redo, replace, route, step, toasts, undo } = store;
   replace({ view: "review", entry: "branch:x", file: "a.ts", hunk: 0 });
