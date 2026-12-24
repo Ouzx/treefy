@@ -88,15 +88,17 @@ export async function review(
   const list = await parts(io, root, target);
   const loaded = await Promise.all(list.map((p) => load(io, p)));
   const others = await around(io, root, list);
+  // The tree docs a version holds: one the change deleted or added isn't in the other, nor is one it leaves, or finds, no tree doc
   const side = (v: Diff): Shelved[] => [
     ...loaded.flatMap((c) =>
       c.docs
-        .filter(({ doc }) => doc.status !== (v === "+" ? "deleted" : "added"))
         .map(({ doc, all }) => ({
           path: c.out(v === "-" ? (doc.from ?? doc.path) : doc.path),
           prefix: c.p.prefix,
           all: version(all, v === "+" ? "-" : "+"),
         }))
+        // A tree has a node under its root
+        .filter((d) => d.all.some(([id]) => id.includes(".")))
     ),
     ...others,
   ];

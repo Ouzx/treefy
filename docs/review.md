@@ -114,7 +114,7 @@ Another worktree's changes are its branch's commits since its base and what it h
 
 ## A stale reference
 
-A doc the change left alone is checked only where it names a file or a tree doc the change touched, a doc in any repo the review reads, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had. A doc of a repo the review leaves out, as its working tree holds it, is checked the same way for its links (packages/core/src/review/flags.ts#strays).
+A doc the change left alone is checked only where it names a file or a tree doc the change touched, a doc in any repo the review reads, and only for what held before the change: read from main's tip, it may name what main added since the branch left it, which the branch never had. A doc of a repo the review leaves out, as its working tree holds it, is checked the same way for its links (packages/core/src/review/flags.ts#strays). A doc the change leaves no tree doc, as words written before its tree do, is gone for the links to it, as a deleted one is (packages/core/src/review.ts#review).
 
 A link that names no tree doc here, whose first folder is the name of a repo linked to the project (`treefy link`, kept in the store's `linked.json`, out of the repo), is checked in that repo: its tree docs as its working tree holds them, read once a link asks, the doc by its path from that repo's top or by the end of it, then its node. A name no repo is linked by, or a linked folder that is gone, holds no doc, so the link is stale. The CLI and the app's server read the links and hand them to the review; the core reads no file for them.
 

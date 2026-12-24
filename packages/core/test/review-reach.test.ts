@@ -72,6 +72,37 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
+  test("a doc the change leaves no tree doc, words written before its tree, leaves the links to it stale, as deleting it does", async () => {
+    const index = t(
+      "# Docs",
+      "",
+      "```tree",
+      "Docs",
+      "└── uploads → [[docs/job]]",
+      "```",
+      ""
+    );
+    // One with no root line too: its diff tree still holds a bare root, which is no tree
+    for (const job of [
+      doc(...NODES),
+      doc(...NODES).replace("Upload job (src/job.ts)\n", ""),
+    ]) {
+      dir = repo({
+        "src/job.ts": JOB,
+        "docs/index.md": index,
+        "docs/job.md": job,
+      });
+      branch(dir, "wt/words", {
+        "docs/job.md": job.replace("# Uploads\n", "# Uploads\n\nFirst.\n"),
+      });
+      const r = await wt("wt/words");
+      expect(flags(r, "stale")).toEqual([
+        "docs/index.md › uploads: [[docs/job]]: no tree doc docs/job",
+      ]);
+      expect(flags(r, "unreachable")).toEqual([]);
+    }
+  });
+
   test("a link whose first folder names a repo linked to the project is checked in that repo's working tree: its doc, from its top or by the end of its path, and its node", async () => {
     const billing = repo({
       "docs/pay.md": t(

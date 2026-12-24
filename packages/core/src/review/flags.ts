@@ -479,7 +479,7 @@ export function cutOff(ws: Workspace, path: string, touched: boolean): Flag[] {
 /** Tree docs their root doc can't reach after the change: the ones it touched, and the ones it cut off. */
 export const unreachable = ({ docs, out }: Loaded, ws: Workspace): Flag[] =>
   docs.flatMap(({ doc }) =>
-    doc.status === "deleted"
-      ? []
-      : cutOff(ws, out(doc.path), doc.status !== "unchanged")
+    ws["+"].shelf.has(out(doc.path))
+      ? cutOff(ws, out(doc.path), doc.status !== "unchanged")
+      : []
   );
