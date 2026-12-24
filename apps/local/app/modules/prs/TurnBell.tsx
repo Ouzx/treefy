@@ -9,6 +9,7 @@ import {
   name,
   notes,
   project,
+  resolvedHere,
   settings,
   src,
   toast,
@@ -66,21 +67,24 @@ effect(() => {
   );
 });
 
-/** The session's notes read again: the ones your agent answered since are news. */
-async function readAnswers() {
-  const at = name.value;
-  const was = notes.value;
-  await loadNotes(true);
-  if (name.value !== at) {
+// The session's notes against the ones before, whoever read them again (the server's word of a change, the open session, this bell):
+// one your agent answered since is news, never one you resolved here yourself
+let noted = notes.peek();
+effect(() => {
+  const was = noted;
+  noted = notes.value;
+  if (!turnsOn.peek()) {
     return;
   }
   tell(
-    answered(was, notes.value).map((n) => ({
-      title: "Your agent answered a note",
-      body: (n.reply || n.text).split("\n")[0]!.slice(0, 140),
-    }))
+    answered(was, noted)
+      .filter((n) => !resolvedHere.has(n.id))
+      .map((n) => ({
+        title: "Your agent answered a note",
+        body: (n.reply || n.text).split("\n")[0]!.slice(0, 140),
+      }))
   );
-}
+});
 
 const Bell = () => (
   <svg
@@ -111,7 +115,7 @@ export function TurnBell() {
     }
     const tick = () => {
       readPrs().catch(() => {});
-      void readAnswers();
+      void loadNotes(true);
     };
     tick();
     const t = setInterval(tick, 20_000);

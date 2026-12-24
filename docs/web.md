@@ -326,7 +326,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     contents:, message: and path: search the history, as Sublime Merge does, each commit opening its review (apps/local/app/shared/box.ts#historyOf)
 │   │     a file's outline: a Markdown file's headings, else its definitions as the core finds them (apps/local/app/shared/outlineOf.ts#outlineOf, packages/core/src/symbols.ts#symbols, apps/local/app/shared/box.ts)
 │   │     its commands reach into the views it opens, imports and all (apps/local/app/modules/palette/Palette.tsx)
-│   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and say so in a toast (apps/local/app/modules/prs/TurnBell.tsx#TurnBell)
+│   │     a bell: while the tab is open, the PRs and the notes read every 20 seconds; an agent's new commits, a check that starts failing or an answer to a note chime and say so in a toast, the answer as the server tells of it, not one you resolved here yourself (apps/local/app/modules/prs/TurnBell.tsx#TurnBell)
 │   │     in every repo of a workspace, naming it, but the branch its own checkout is on (apps/local/app/modules/prs/TurnBell.tsx, apps/local/app/shared/prs.ts#turns)
 │   │     what's news between two reads (apps/local/app/shared/prs.ts#turns, apps/local/app/shared/prs.ts#answered); its own two falling notes (apps/local/app/shared/sound.ts#SOUNDS); never the OS's notifications
 │   ├── Draw → a text's trees on a page of their own: treefy's mark, then each tree in full, no header → apps/local/app/modules/draw/Draw.tsx

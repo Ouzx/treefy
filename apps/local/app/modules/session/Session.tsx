@@ -41,6 +41,7 @@ import {
   readFile,
   renameSession,
   reread,
+  resolvedHere,
   reviews,
   route,
   sessionId,
@@ -958,6 +959,8 @@ function Dock() {
  * (types.ts#resolvedAs).
  */
 async function resolve(id: string, on: boolean, reply?: string) {
+  // Yours, so the bell doesn't tell you of it as your agent's
+  resolvedHere[on ? "add" : "delete"](id);
   const done = await src.value.resolve(name.value, id, on, reply);
   notes.value = notes.value.map((n) => (n.id === id ? done : n));
   void loadNotes(true);

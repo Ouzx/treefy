@@ -917,6 +917,8 @@ export const marksIn = (entry: string): ReadonlySet<string> =>
  * and where the next note points. The session the app shows is the one `treefy notes` reads, so an agent picks up where you are.
  */
 export const notes = signal<Note[]>([]);
+/** The notes you resolved on this page yourself, by id: no answer of your agent's to tell you of (modules/prs/TurnBell.tsx). */
+export const resolvedHere = new Set<string>();
 export const sessionId = signal<string | undefined>(undefined);
 export const sessionList = signal<Session[]>([]);
 export const sessionOpen = signal(kept.get("treefy:session-open", false));
