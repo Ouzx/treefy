@@ -2,14 +2,19 @@
 .mo {
   overflow: hidden;
 }
+/* Every row as tall as the page's tallest, so the numbers keep one step down the card */
 .mo-list {
   position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
   border-top: 1px solid var(--border);
 }
 .mo-row {
   position: relative;
   isolation: isolate;
   display: grid;
+  /* Its sentence at the top, its PRs and size at the foot, in one place in every row */
+  align-content: space-between;
   gap: 8px;
   overflow: hidden;
   padding: 14px 16px 14px 0;

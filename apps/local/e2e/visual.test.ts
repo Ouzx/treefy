@@ -2348,6 +2348,65 @@ test.describe("slim headers in zen (ADR-135)", () => {
     }
   });
 
+  for (const autoZen of [false, true]) {
+    test(`Squeeze more, auto zen ${autoZen ? "on" : "off"}: a scroll up brings the header back whole, room made for it, down to the page's top; a scroll down slims it, and a new view starts slim`, async ({
+      page,
+    }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (e) => errors.push(String(e)));
+      await open(page, long("#review"), "dark", undefined, undefined, false, {
+        squeeze: true,
+        autoZen,
+        lines: "whole",
+      });
+      const at = async () => ({
+        state: await state(page),
+        zen: await page.evaluate(() =>
+          document.documentElement.classList.contains("zen")
+        ),
+      });
+      const wheel = async (dy: number) => {
+        for (let i = 0; i < 6; i++) {
+          await page.mouse.wheel(0, dy / 6);
+          await page.waitForTimeout(30);
+        }
+        await page.waitForTimeout(900);
+      };
+      await page.mouse.move(1200, 700);
+      expect(await at()).toEqual({ state: "slim", zen: false });
+      await wheel(900);
+      expect(await at()).toEqual({ state: "slim", zen: autoZen });
+      await wheel(-120);
+      expect(await at()).toEqual({ state: undefined, zen: false });
+      // Whole, in its own room: the panes start under it
+      const room = () =>
+        page.evaluate(() => {
+          const full = document
+            .querySelector(".zfull")!
+            .getBoundingClientRect();
+          const panes = document
+            .querySelector(".zhead")!
+            .nextElementSibling!.getBoundingClientRect();
+          return { tall: full.height > 40, under: panes.top - full.bottom };
+        });
+      const whole = await room();
+      expect(whole.tall).toBe(true);
+      expect(Math.abs(whole.under)).toBeLessThan(1);
+      await wheel(-2000);
+      expect(await at()).toEqual({ state: undefined, zen: false });
+      expect(Math.abs((await room()).under)).toBeLessThan(1);
+      await wheel(600);
+      expect(await at()).toEqual({ state: "slim", zen: autoZen });
+      // Whole again, then another view: slim
+      await wheel(-120);
+      expect((await at()).state).toBeUndefined();
+      await page.keyboard.press("Digit4");
+      await expect(page).toHaveURL(/#diff/);
+      await expect.poll(() => state(page)).toBe("slim");
+      expect(errors).toEqual([]);
+    });
+  }
+
   test("Squeeze more: slim out of zen as in it, and slimmer; the pointer resting on the line opens the header, one passing over it doesn't", async ({
     page,
   }) => {
@@ -3576,6 +3635,11 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(rows.nth(0)).toHaveText(
       /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5\d*\+\d+−\d+$/
     );
+    // Every row as tall as the tallest
+    const tall = await rows.evaluateAll((all) =>
+      all.map((x) => Math.round(x.getBoundingClientRect().height))
+    );
+    expect(new Set(tall).size).toBe(1);
     // Its place large, cut by the row's left and foot, as the band's icons are by their cells'
     const cut = await rows.nth(0).evaluate((row) => {
       const [r, n] = [row, row.querySelector(".mo-n")!].map((el) =>
@@ -3918,6 +3982,35 @@ test("Overview's atlas: a doc dragged stays where it's dropped, and the room aro
   await page.reload();
   await expect(map).toHaveAttribute("viewBox", panned!);
 
+  // The wheel zooms at the pointer, what's under it staying there, the page still; whole again, a wheel down is the page's
+  const wide = async () =>
+    Number((await map.getAttribute("viewBox"))!.split(" ")[2]);
+  const whole = await wide();
+  // The card slid in with the page: where it rests is what counts
+  await page.waitForTimeout(600);
+  const spot = (await doc.locator(".disc").boundingBox())!;
+  const mid = [spot.x + spot.width / 2, spot.y + spot.height / 2] as const;
+  const scrolled = () =>
+    page.evaluate(() => document.scrollingElement!.scrollTop);
+  const stood = await scrolled();
+  await page.mouse.move(...mid);
+  await page.waitForTimeout(350);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(wide).toBeLessThan(whole * 0.7);
+  const near = (await doc.locator(".disc").boundingBox())!;
+  expect(near.width).toBeGreaterThan(spot.width * 1.4);
+  expect(Math.abs(near.x + near.width / 2 - mid[0])).toBeLessThan(3);
+  expect(Math.abs(near.y + near.height / 2 - mid[1])).toBeLessThan(3);
+  expect(await scrolled()).toBe(stood);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(wide).toBe(whole);
+  expect(await scrolled()).toBe(stood);
+  await page.evaluate(() => scrollBy(0, -200));
+  const up = await scrolled();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(scrolled).toBeGreaterThan(up);
+  await page.evaluate((to) => scrollTo(0, to), stood);
+  const rested = await map.getAttribute("viewBox");
   // A press that only closed a menu leaves nothing held: the map doesn't follow the pointer
   await page.locator(".topbar [aria-label='Switch project']").click();
   await page.mouse.move(room.x + 12, room.y + 12);
@@ -3925,7 +4018,7 @@ test("Overview's atlas: a doc dragged stays where it's dropped, and the room aro
   await page.mouse.up();
   await expect(page.locator(".menu")).toHaveCount(0);
   await page.mouse.move(room.x + 90, room.y + 60, { steps: 4 });
-  await expect(map).toHaveAttribute("viewBox", panned!);
+  await expect(map).toHaveAttribute("viewBox", rested!);
   // The button lies over a doc dragged into its corner
   const corner = (await page.locator(".ma-back").boundingBox())!;
   const held = (await doc.locator(".disc").boundingBox())!;

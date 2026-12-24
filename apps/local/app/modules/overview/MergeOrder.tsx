@@ -31,7 +31,7 @@ function useReorder(
   const last = useRef({
     order,
     page,
-    rows: new Map<string, { el: HTMLElement; top: number }>(),
+    rows: new Map<string, { el: HTMLElement; top: number; tall: number }>(),
   });
   useLayoutEffect(() => {
     const rows = new Map(
@@ -39,7 +39,10 @@ function useReorder(
         ...(list.current?.querySelectorAll<HTMLElement>(
           "[data-work]:not(.gone)"
         ) ?? []),
-      ].map((el) => [el.dataset.work!, { el, top: el.offsetTop }])
+      ].map((el) => [
+        el.dataset.work!,
+        { el, top: el.offsetTop, tall: el.offsetHeight },
+      ])
     );
     const was = last.current;
     last.current = { order, page, rows };
@@ -53,10 +56,11 @@ function useReorder(
         el.animate([{ transform: `translateY(${from - top}px)` }, {}], motion);
       }
     }
-    for (const [id, { el, top }] of was.rows) {
+    for (const [id, { el, top, tall }] of was.rows) {
       if (!rows.has(id) && list.current) {
         el.classList.add("gone");
         el.style.top = `${top}px`;
+        el.style.height = `${tall}px`;
         el.setAttribute("aria-hidden", "true");
         list.current.append(el);
         el.animate([{ opacity: 1 }, { opacity: 0 }], motion).onfinish = () =>

@@ -566,7 +566,7 @@ function SystemTab() {
       </Row>
       <Row
         label="Squeeze more"
-        hint="The headers and bars held over what you read slim all the time, as zen slims them, and a little more; the pointer or the keys on a header bring it back whole."
+        hint="The headers and bars held over what you read slim, as zen slims them, and a little more; a small scroll up, or the pointer or the keys on a header, brings it back whole."
       >
         {on("squeeze", "Squeeze more")}
       </Row>

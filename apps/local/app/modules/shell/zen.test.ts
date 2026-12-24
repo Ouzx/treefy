@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { DOWN, msOf, UP, zenStep } from "./zen";
+import { DOWN, msOf, riseStep, UP, zenStep } from "./zen";
 
 /** The bars' state after scrolling a main area from the first of these tops through the rest, by input or by the app, typing or not. */
 const through = (
@@ -79,5 +79,28 @@ describe("zen's slide: its length from the motion token, in any browser", () => 
   test("milliseconds or seconds, as the token is written", () => {
     expect(msOf("250ms")).toBe(250);
     expect(msOf(" 0.25s")).toBe(250);
+  });
+});
+
+describe("Squeeze more: a header squeezed to a line, whole again as you scroll up (ADR-149)", () => {
+  const mine = { user: true, typing: false };
+
+  test("a small run up brings it back, a longer one down slims it, less than either changes nothing", () => {
+    expect(riseStep(false, { top: 500, run: -UP }, mine)).toBe(true);
+    expect(riseStep(false, { top: 500, run: 1 - UP }, mine)).toBe(false);
+    expect(riseStep(true, { top: 500, run: DOWN }, mine)).toBe(false);
+    expect(riseStep(true, { top: 500, run: DOWN - 1 }, mine)).toBe(true);
+  });
+
+  test("up to the page's top, however short the way; a scroll of the app's, or as you type, turns nothing", () => {
+    expect(riseStep(false, { top: 0, run: -3 }, mine)).toBe(true);
+    expect(riseStep(false, { top: 0, run: 0 }, mine)).toBe(false);
+    for (const not of [
+      { user: false, typing: false },
+      { user: true, typing: true },
+    ]) {
+      expect(riseStep(false, { top: 0, run: -900 }, not)).toBe(false);
+      expect(riseStep(true, { top: 900, run: 900 }, not)).toBe(true);
+    }
   });
 });

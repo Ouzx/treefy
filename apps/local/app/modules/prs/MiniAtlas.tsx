@@ -1,6 +1,6 @@
 import { leads } from "@treefy/core";
 import type { Catalog, Review } from "@treefy/core";
-import { useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Undo } from "../../shared/icons";
 import { tip } from "../../shared/Tip";
@@ -10,12 +10,20 @@ import { Glyph } from "../graph/Graph";
 import { layout, lighting, lineOf } from "./stars";
 
 type Pt = { x: number; y: number };
+/** Where the map stands: how far it was dragged, in its own units, and how much larger than whole it's drawn. */
+type Sky = Pt & { k: number };
+const WHOLE: Sky = { x: 0, y: 0, k: 1 };
+/** The most a wheel draws it larger. */
+const CLOSEST = 6;
+/** How long after a scroll of the page the wheel is still the page's, as the atlas passes under the pointer, in milliseconds. */
+const PASSING = 300;
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
  * The atlas, small, for the overview: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a change.
  * A doc dragged stays where it's dropped, and the room around the docs dragged moves the whole map, both kept in this browser by
- * project until a button in the corner puts all back. Pressed, a doc opens in the atlas, and the room opens the whole of it; let go
+ * project until a button in the corner puts all back. The wheel zooms it at the pointer; whole again, a wheel down scrolls the page, and
+ * so does one that was scrolling it as the atlas came under the pointer. Pressed, a doc opens in the atlas, and the room opens the whole of it; let go
  * after a drag, neither opens anything.
  */
 export function MiniAtlas({
@@ -39,7 +47,10 @@ export function MiniAtlas({
   const key = `treefy:stars:${name.value}`;
   const [put, setPut] = useState(() => kept.get<Record<string, Pt>>(key, {}));
   const skyKey = `treefy:sky:${name.value}`;
-  const [sky, setSky] = useState(() => kept.get<Pt>(skyKey, { x: 0, y: 0 }));
+  const [sky, setSky] = useState<Sky>(() => ({
+    ...WHOLE,
+    ...kept.get<Partial<Sky>>(skyKey, WHOLE),
+  }));
   const [held, setHeld] = useState<string>();
   const svg = useRef<SVGSVGElement>(null);
   // A press, and whether it moved enough to be a drag: the click after one opens nothing
@@ -50,6 +61,67 @@ export function MiniAtlas({
 
   const within = (v: number, a: number, b: number) =>
     Math.min(b, Math.max(a, v));
+  /** The map where it's asked to be, never so far that the middle of the card leaves it. */
+  const settled = ({ x, y, k }: Sky): Sky => ({
+    x: within(x, (size.w / 2) * (1 / k - 2), size.w / (2 * k)),
+    y: within(y, (size.h / 2) * (1 / k - 2), size.h / (2 * k)),
+    k,
+  });
+  /** What of it shows, as the svg's viewBox has it. */
+  const view = {
+    x: box.x0 - sky.x,
+    y: box.y0 - sky.y,
+    w: size.w / sky.k,
+    h: size.h / sky.k,
+  };
+
+  /** How near the card's edge a doc is dropped at most, the same on screen at any zoom. */
+  const pad = 40 / sky.k;
+
+  const room = useRef<HTMLDivElement>(null);
+  const wheel = useRef<(e: WheelEvent) => void>(undefined);
+  wheel.current = (e) => {
+    const k = within(sky.k * Math.exp(-e.deltaY * 0.0016), 1, CLOSEST);
+    if (k === sky.k) {
+      return;
+    }
+    e.preventDefault();
+    // What's under the pointer stays under it
+    const at = new DOMPoint(e.clientX, e.clientY).matrixTransform(
+      svg.current!.getScreenCTM()!.inverse()
+    );
+    const to = settled({
+      x: box.x0 - at.x + ((at.x - view.x) * sky.k) / k,
+      y: box.y0 - at.y + ((at.y - view.y) * sky.k) / k,
+      k,
+    });
+    setSky(to);
+    kept.set(skyKey, to);
+  };
+  useEffect(() => {
+    const el = room.current!;
+    // A scroll of the page that carries the atlas under the pointer goes on scrolling the page
+    let page = Number.NEGATIVE_INFINITY;
+    const passing = (e: WheelEvent) => {
+      if (!el.contains(e.target as Node)) {
+        page = e.timeStamp;
+      }
+    };
+    const turn = (e: WheelEvent) => {
+      if (e.timeStamp - page < PASSING) {
+        page = e.timeStamp;
+      } else {
+        wheel.current!(e);
+      }
+    };
+    document.addEventListener("wheel", passing, { passive: true });
+    // Not passive, so the page holds still as it zooms
+    el.addEventListener("wheel", turn, { passive: false });
+    return () => {
+      document.removeEventListener("wheel", passing);
+      el.removeEventListener("wheel", turn);
+    };
+  }, []);
 
   const grab = (e: PointerEvent, at: Pt) => {
     if (e.button === 0) {
@@ -77,7 +149,7 @@ export function MiniAtlas({
     d.moved = true;
     setHeld(what);
     const r = svg.current!.getBoundingClientRect();
-    const scale = Math.min(r.width / size.w, r.height / size.h);
+    const scale = Math.min(r.width / size.w, r.height / size.h) * sky.k;
     return { x: d.at.x + dx / scale, y: d.at.y + dy / scale };
   };
   /** A drag let go of: kept, if it moved. */
@@ -100,16 +172,20 @@ export function MiniAtlas({
     const from = put;
     const off = sky;
     kept.set(key, {});
-    kept.set(skyKey, { x: 0, y: 0 });
+    kept.set(skyKey, WHOLE);
     if (still()) {
-      setSky({ x: 0, y: 0 });
+      setSky(WHOLE);
       return setPut({});
     }
     const t0 = performance.now();
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / 350);
       const k = 1 - (1 - t) ** 3;
-      setSky({ x: off.x * (1 - k), y: off.y * (1 - k) });
+      setSky({
+        x: off.x * (1 - k),
+        y: off.y * (1 - k),
+        k: off.k + (1 - off.k) * k,
+      });
       setPut(
         t === 1
           ? {}
@@ -134,7 +210,7 @@ export function MiniAtlas({
     requestAnimationFrame(step);
   };
   return (
-    <div class="mini-atlas">
+    <div class="mini-atlas" ref={room}>
       {/* The room around the docs, under them */}
       <button
         type="button"
@@ -144,18 +220,17 @@ export function MiniAtlas({
         onPointerDown={(e) => e.pointerType !== "touch" && grab(e, sky)}
         onPointerMove={(e) => {
           const to = move(e, "");
-          // Never so far that no doc is left in sight
           if (to) {
-            setSky({
-              x: within(to.x, -size.w / 2, size.w / 2),
-              y: within(to.y, -size.h / 2, size.h / 2),
-            });
+            setSky(settled({ ...to, k: sky.k }));
           }
         }}
         onLostPointerCapture={() => drop(() => kept.set(skyKey, sky))}
         onClick={() => press(() => go({ view: "docs", entry }))}
       />
-      {(Object.keys(put).some((p) => stars.has(p)) || !!sky.x || !!sky.y) &&
+      {(Object.keys(put).some((p) => stars.has(p)) ||
+        !!sky.x ||
+        !!sky.y ||
+        sky.k > 1) &&
         held === undefined && (
           <button
             type="button"
@@ -170,7 +245,7 @@ export function MiniAtlas({
       <svg
         ref={svg}
         role="img"
-        viewBox={`${box.x0 - sky.x} ${box.y0 - sky.y} ${size.w} ${size.h}`}
+        viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         aria-label="The tree docs as an atlas"
       >
         {edges.map((e) => (
@@ -195,8 +270,8 @@ export function MiniAtlas({
                   setPut({
                     ...put,
                     [s.path]: {
-                      x: within(to.x, box.x0 - sky.x + 40, box.x1 - sky.x - 40),
-                      y: within(to.y, box.y0 - sky.y + 40, box.y1 - sky.y - 40),
+                      x: within(to.x, view.x + pad, view.x + view.w - pad),
+                      y: within(to.y, view.y + pad, view.y + view.h - pad),
                     },
                   });
                 }

@@ -87,7 +87,7 @@ import { SettingsButton, SettingsDialog } from "../settings/Settings";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
-import { slide, watchZen, zen } from "./zen";
+import { settle, slide, watchZen, zen } from "./zen";
 
 /**
  * The views, in the order of their number keys: the ones a review goes through at the left, the ones for looking around at the right
@@ -447,8 +447,12 @@ export function Shell() {
   useEffect(() => watchZen(() => settings.value.autoZen), []);
   const { autoZen: auto, squeeze } = settings.value;
   // The view's header a line in zen, and with Squeeze more all the time (ADR-141): before the paint, so a page never opens with it whole
-  useLayoutEffect(() => zen.subscribe((on) => slide(on, squeeze)), [squeeze]);
+  useLayoutEffect(() => {
+    settle(squeeze);
+    return zen.subscribe((on) => slide(on, squeeze));
+  }, [squeeze]);
   useEffect(() => void (zen.value = false), [r.view, auto]);
+  useLayoutEffect(() => settle(squeeze), [r.view]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;
