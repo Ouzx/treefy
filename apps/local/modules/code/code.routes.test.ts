@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { symlinkSync } from "node:fs";
 
 import {
   branch,
@@ -469,6 +470,21 @@ describe("getting around the code", () => {
       lines: [{ text: "one" }, { text: "TWO" }],
       cut: true,
     });
+  });
+
+  test("/api/blame: a .git-blame-ignore-revs that links out of the repo is none", async () => {
+    const { dir, base, second } = blamed();
+    const revs = { [base]: "base", [second]: "second" };
+    const away = scratch();
+    write(away, { revs: `${second}\n` });
+    symlinkSync(`${away}/revs`, `${dir}/.git-blame-ignore-revs`);
+    const blame = async () =>
+      who(await (await start(dir)).json("/api/blame?path=src/job.ts"), revs);
+    expect(await blame()).toEqual([
+      "base:1:one",
+      "second:2:TWO",
+      "base:3:  three",
+    ]);
   });
 
   test("/api/blame refuses a bad request: 400 for a path missing or unsafe, a rev that is no commit id, a side missing; 404 for a file not there", async () => {

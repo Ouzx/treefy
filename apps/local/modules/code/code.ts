@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 import { escapeRegExp, symbolLines } from "@treefy/core";
@@ -7,7 +6,7 @@ import type { Io, Review } from "@treefy/core";
 import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
 import { commits, file, FORMAT } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
-import { gitLines } from "../../shared/io";
+import { gitLines, inside } from "../../shared/io";
 
 /** A side of a review, as the routes that read code take it; none is the working tree. */
 type At = { review: Review; side: Side } | undefined;
@@ -272,7 +271,8 @@ export async function blame(
     at && "rev" in at
       ? { ...(await repoOf(io, root, path)), rev: at.rev }
       : await repoOf(io, root, path, at);
-  const skip = join(dir, ".git-blame-ignore-revs");
+  // A file in the repo alone: git would follow a link the repo holds out of it, one to a device (/dev/zero) without end
+  const skip = await inside(dir, ".git-blame-ignore-revs");
   const out = await io.git([
     "-C",
     dir,
@@ -281,7 +281,7 @@ export async function blame(
     "-w",
     "-M",
     "-C",
-    ...(existsSync(skip) ? ["--ignore-revs-file", skip] : []),
+    ...(skip ? ["--ignore-revs-file", skip] : []),
     ...(rev ? [rev] : []),
     "--",
     path.slice(prefix.length),
