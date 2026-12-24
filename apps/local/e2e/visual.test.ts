@@ -5136,11 +5136,17 @@ async function told(page: Page, path: string, says: string) {
       const was = file.reads;
       const drawn = await page.evaluate(async (el) => {
         let n = 0;
-        const seen = new MutationObserver((ms) => (n += ms.length));
+        const seen = new MutationObserver((ms) => {
+          // Words written over with the same words are no change
+          n += ms.filter(
+            (m) => m.type === "childList" || m.oldValue !== m.target.nodeValue
+          ).length;
+        });
         seen.observe(document.querySelector(el)!, {
           childList: true,
           subtree: true,
           characterData: true,
+          characterDataOldValue: true,
         });
         dispatchEvent(new Event("told"));
         await new Promise((done) => setTimeout(done, 700));
@@ -5216,4 +5222,45 @@ test.describe("what a view reads itself follows the files as the server tells a 
     await page.locator(".vbody").evaluate((el) => (el.scrollTop = 1e6));
     await expect(line(400)).toHaveText("export const last = true;");
   });
+
+  for (const [name, view, tree] of [
+    ["Docs' panel", "#docs?doc=", ".docpanel .ftree"],
+    [
+      "Review's flow the change leaves alone",
+      `#review?entry=commit%3A${"$LONG"}&doc=`,
+      ".flowpane .ftree",
+    ],
+  ] as const) {
+    test(`${name}: the doc read is the one named, a slow answer for the one before dropped, and follows the disk`, async ({
+      page,
+    }) => {
+      const at = view.replace("$LONG", process.env.TREEFY_E2E_LONG!);
+      const doc = (more: string) =>
+        `# A cup\n\n\`\`\`tree\nA cup\n└── pour${more}\n\`\`\`\n`;
+      const { file, tell } = await told(page, "docs/brew.md", doc(""));
+      let late = () => {};
+      const held = new Promise<void>((done) => (late = done));
+      let answered = 0;
+      await page.route(/\/api\/file\?.*notify\.md/, async (route) => {
+        await held;
+        // One the page's reload let go of has no one to answer
+        await route
+          .fulfill({ contentType: "text/plain", body: doc(" for the bell") })
+          .catch(() => {});
+        answered++;
+      });
+      await open(page, `${at}docs%2Fnotify.md`);
+      await page.evaluate((h) => (location.hash = h), `${at}docs%2Fbrew.md`);
+      const nodes = page.locator(tree);
+      await expect(nodes).toContainText("pour");
+      late();
+      await expect.poll(() => answered).toBeGreaterThan(0);
+      await page.waitForTimeout(300);
+      await expect(nodes).not.toContainText("for the bell");
+      expect(await tell(tree)).toEqual({ reads: 1, drawn: 0 });
+      file.says = doc(" slowly");
+      expect((await tell(tree)).reads).toBe(1);
+      await expect(nodes).toContainText("pour slowly");
+    });
+  }
 });

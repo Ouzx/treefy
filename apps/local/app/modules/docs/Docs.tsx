@@ -10,6 +10,7 @@ import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
 import { reveal } from "../../shared/scroll";
+import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
 import { links as linksOf, model, places } from "../../shared/tree";
 import { ago, plural } from "../../shared/util";
@@ -34,12 +35,17 @@ export function DocPanel({
   onBack: () => void;
 }) {
   const cat = project.value!.catalog;
-  const [text, setText] = useState<string | undefined | null>(null);
+  const text = useText(path);
   const [log, setLog] = useState<Commit[]>([]);
   useEffect(() => {
-    setText(null);
-    src.value.file(name.value, path).then(setText, () => setText(undefined));
-    src.value.log(name.value, path).then(setLog, () => setLog([]));
+    let live = true;
+    src.value.log(name.value, path).then(
+      (l) => live && setLog(l),
+      () => live && setLog([])
+    );
+    return () => {
+      live = false;
+    };
   }, [path]);
   return (
     <div class="docpanel">

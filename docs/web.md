@@ -687,7 +687,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Restack on a branch whose parent moved on; Clean up for the merged branches still here, or one merged PR's branch and worktree (apps/local/app/modules/prs/actions.tsx#askRestack, apps/local/app/modules/prs/actions.tsx#askCleanup)
 │   │     Review in a worktree on an open PR whose branch isn't here, which opens its review; once it merges, its card offers to remove it (apps/local/app/modules/prs/actions.tsx#askCheckout)
 │   │     and the rest of the PR side's file, its imports among them (apps/local/app/modules/prs/Prs.tsx)
-│   │     a doc picked is read in the docs atlas's side: its tree, sections, links in, code and history (apps/local/app/modules/docs/Docs.tsx)
+│   │     a doc picked is read in the docs atlas's side, again as the server tells a change: its tree, sections, links in, code and history (apps/local/app/modules/docs/Docs.tsx)
 │   │     a node asked for, in the doc open too, is picked and scrolled to; the docs atlas and the PRs' each keep their own pointer and picks
 │   │     docs listed as the root tree draws them, then each other repo's root tree, which the review's root tree shares (apps/local/app/shared/outline.tsx#Outline)
 │   │     a doc two of them attach under the first reached, beside the docs its parent attaches, so the last one drawn ends its rails (apps/local/app/shared/outline.tsx#outline)

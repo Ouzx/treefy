@@ -47,6 +47,7 @@ import {
   unreveal,
 } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
+import { useText } from "../../shared/text";
 import { pressKey, tip } from "../../shared/Tip";
 import { ancestors, rootOf } from "../../shared/tree";
 import { flowDrag, store as kept } from "../../shared/util";
@@ -56,14 +57,12 @@ import {
   go,
   here,
   marks,
-  name,
   notes,
   patch,
   project,
   route,
   sessionOpen,
   settings,
-  src,
   toast,
   writeNote,
 } from "../../store";
@@ -106,13 +105,7 @@ function useOther(
     !path || path === LOOSE || views.some((v) => v.doc.path === path)
       ? undefined
       : p.catalog.flows.find((f) => f.path === path);
-  const [text, setText] = useState<string | undefined>();
-  useEffect(() => {
-    setText(undefined);
-    if (flow) {
-      src.value.file(name.value, flow.path).then(setText, () => {});
-    }
-  }, [flow?.path]);
+  const text = useText(flow?.path);
   return useMemo(() => {
     if (!flow) {
       return undefined;
