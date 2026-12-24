@@ -91,8 +91,16 @@ describe("treefy next: what to do now in the change where it runs, a line each w
 
   test("a change with no note or doubt: what treefy ready lists", () => {
     const { ws } = workspace();
-    const [status, out] = run(["next", `worktree:${ws}/lib`], `${ws}/lib`);
-    expect(status).toBe(0);
-    expect(out).toMatch(/^Next in worktree:.*:\n- No tour/);
+    const lib = `${ws}/lib`;
+    const next = () => run(["next", `worktree:${lib}`], lib);
+    expect(next()).toEqual([
+      0,
+      expect.stringMatching(/^Nothing to do now in worktree:/),
+    ]);
+    fx.write(lib, { "src/more.test.ts": "send([])\n" });
+    expect(next()).toEqual([
+      0,
+      expect.stringMatching(/^Next in worktree:.*:\n- No tour/),
+    ]);
   });
 });

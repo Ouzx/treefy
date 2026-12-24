@@ -122,6 +122,79 @@ test("a repo the branch is merged in already asks for nothing: no tour step ther
   expect(left).not.toContain("which of its PRs");
 });
 
+describe("a change with nothing to review", () => {
+  test("a clean checkout, and a branch that stands where its base does, ask for nothing and pass", () => {
+    const dir = fx.repo({ "a.ts": "a\n" });
+    expect(run(["ready"], dir)).toEqual([
+      0,
+      `Nothing to review in worktree:${dir}: nothing changed there.\n`,
+    ]);
+    fx.git(dir, "branch", "wt/new");
+    for (const name of ["main", "wt/new"]) {
+      expect(run(["ready", `branch:${name}`], dir)).toEqual([
+        0,
+        `Nothing to review in branch:${name}: nothing changed there.\n`,
+      ]);
+    }
+    expect(run(["next"], dir)[1]).toMatch(/^Nothing to do now in worktree:/);
+  });
+
+  test("submodules moved and nothing else: said so, and it passes; a file beside them is a change", () => {
+    const ws = fx.repo({ "README.md": "workspace\n" });
+    for (const name of ["lib", "app"]) {
+      const inner = fx.repo({ "a.ts": "a\n" });
+      fx.git(ws, "submodule", "add", "-q", inner, name);
+    }
+    fx.git(ws, "commit", "-qm", "add both");
+    fx.git(ws, "checkout", "-qb", "wt/bump");
+    const bump = (...names: string[]) => {
+      for (const name of names) {
+        fx.git(`${ws}/${name}`, "commit", "-qm", "next", "--allow-empty");
+      }
+      fx.git(ws, "commit", "-qam", "bump");
+      return run(["ready"], ws);
+    };
+    expect(bump("lib")).toEqual([
+      0,
+      "Nothing to review in branch:wt/bump: only 1 submodule moved.\nNeeds no node: 1 submodule, by rule\n",
+    ]);
+    expect(bump("app")[1]).toContain("only 2 submodules moved.");
+    fx.write(ws, { "run.ts": "run()\n" });
+    fx.git(ws, "add", "run.ts");
+    expect(bump("lib")).toEqual([
+      1,
+      expect.stringMatching(/- No tour: [^]*- No pre-review: [^]*- No line/),
+    ]);
+  });
+
+  test("a tree doc changed alone is a change; and a note left open on one with nothing in it still is", () => {
+    const dir = fx.repo({
+      "docs/index.md": t("# Tea", "", "```tree", "Tea", "└── pour", "```", ""),
+    });
+    fx.write(dir, {
+      "docs/index.md": t(
+        "# Tea",
+        "",
+        "```tree",
+        "Tea",
+        "└── pour it",
+        "```",
+        ""
+      ),
+    });
+    expect(run(["ready"], dir)[1]).toContain("- No tour: ");
+    fx.git(dir, "checkout", "-q", ".");
+    saveNote(
+      `${dir}/.git/treefy`,
+      note("n1", "s1", 0, { entry: `worktree:${dir}` })
+    );
+    const [code, said] = run(["ready"], dir);
+    expect(code).toBe(1);
+    expect(said).toContain("- 1 open note on it: ");
+    expect(said).not.toContain("tour");
+  });
+});
+
 describe("treefy notes and treefy tour", () => {
   /** gh, faked: a repo's PR for wt/send is what <bin>/<its folder>.json holds, none without it; and the CLI and treefy ready, run with it from `cwd`. */
   const faked = (cwd: string) => {
@@ -173,8 +246,8 @@ describe("treefy notes and treefy tour", () => {
     const PATH = "../worktrees/wt-lib-send";
     expect(ready([PATH], `${ws}/lib`)).toEqual(ready());
     expect(ready([`worktree:${wt}`])).toEqual([
-      1,
-      t(`Left in worktree:${wt}:`, ...NONE, ""),
+      0,
+      t(`Nothing to review in worktree:${wt}: nothing changed there.`, ""),
     ]);
 
     const file = `${fx.scratch()}/tour.md`;

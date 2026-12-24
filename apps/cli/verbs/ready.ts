@@ -79,6 +79,16 @@ const shortest = async (io: Io, at: string, ref: string) =>
 const changedRepos = ({ repos }: Pick<Review, "repos">) =>
   repos.filter((x) => x.base !== x.head);
 
+/** Why a change has nothing to review, no flow to walk through and no work to place: none of it changed, or its submodules' pointers alone, which need no node. */
+function nothingIn({ docs, files, needless = [] }: Review): string | undefined {
+  const moved = needless.filter((n) => n.why === "submodules").length;
+  return docs.some((d) => d.status !== "unchanged") || files.length > moved
+    ? undefined
+    : moved
+      ? `only ${plural(moved, "submodule")} moved`
+      : "nothing changed there";
+}
+
 /** Lines of code no flow explains that ask for none yet: a fix this small may stand on its answers alone. */
 const FEW = 20;
 
@@ -164,7 +174,8 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
  * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers) and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
- * in the merge order; the notes open on it. Its entry, nothing left once it's ready, the whole change's review, and the code that needs no node (`spared`).
+ * in the merge order; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
+ * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, and the code that needs no node (`spared`).
  */
 export async function readyOf(dir: string, word?: string) {
   const { root, store, target } = await changeAt(dir, word);
@@ -284,48 +295,58 @@ export async function readyOf(dir: string, word?: string) {
   const notesOn = sessions(store)
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
+  const nothing = nothingIn(whole);
   const left = leftLines([
     ...bareLeft(whole, root),
     ...parts.flat(),
-    ...one(!walk, "No tour", "write one with treefy tour --write <tour.md>"),
-    ...one(
-      walk && old(walk),
-      "The tour is older than the change's last commit",
-      "check it still holds, then write it again with treefy tour --write <tour.md>"
-    ),
-    ...one(
-      unwalked.length,
-      `The tour has no step in ${unwalked.join(", ")}`,
-      "one tour covers the whole change, so print it with treefy tour, add steps there, and write it again"
-    ),
-    ...one(
-      !pre,
-      "No pre-review",
-      "have a fresh agent write one with treefy prereview --write <prereview.md>"
-    ),
-    ...one(
-      pre && old(pre),
-      "The pre-review is older than the change's last commit",
-      "have a fresh agent pre-review it again"
-    ),
-    ...one(
-      unjudged.length,
-      `The pre-review has no step in ${unjudged.join(", ")}`,
-      "one covers the whole change, so have a fresh agent add its calls there"
-    ),
-    ...placeLeft(store, whole, [...prs.values()].some(Boolean)),
-    ...list(
-      `${plural(wrong.length, "place")} the pre-review calls ✗`,
-      "fix each and pre-review again, or say why in the PR body",
-      wrong.map(
-        (s) => `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
-      )
-    ),
+    ...(nothing
+      ? []
+      : [
+          ...one(
+            !walk,
+            "No tour",
+            "write one with treefy tour --write <tour.md>"
+          ),
+          ...one(
+            walk && old(walk),
+            "The tour is older than the change's last commit",
+            "check it still holds, then write it again with treefy tour --write <tour.md>"
+          ),
+          ...one(
+            unwalked.length,
+            `The tour has no step in ${unwalked.join(", ")}`,
+            "one tour covers the whole change, so print it with treefy tour, add steps there, and write it again"
+          ),
+          ...one(
+            !pre,
+            "No pre-review",
+            "have a fresh agent write one with treefy prereview --write <prereview.md>"
+          ),
+          ...one(
+            pre && old(pre),
+            "The pre-review is older than the change's last commit",
+            "have a fresh agent pre-review it again"
+          ),
+          ...one(
+            unjudged.length,
+            `The pre-review has no step in ${unjudged.join(", ")}`,
+            "one covers the whole change, so have a fresh agent add its calls there"
+          ),
+          ...placeLeft(store, whole, [...prs.values()].some(Boolean)),
+          ...list(
+            `${plural(wrong.length, "place")} the pre-review calls ✗`,
+            "fix each and pre-review again, or say why in the PR body",
+            wrong.map(
+              (s) =>
+                `${s.title}${placeText(s.at) ? ` (${placeText(s.at)})` : ""}`
+            )
+          ),
+        ]),
     ...list(
       `${plural(notesOn.length, "open note")} on it`,
       'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
       notesOn.map((n) => `${n.id}: ${firstLine(n)}`)
     ),
   ]);
-  return { entry, left, whole, spare: spared(whole, bodies) };
+  return { entry, left, nothing, whole, spare: spared(whole, bodies) };
 }

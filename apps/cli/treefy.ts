@@ -163,13 +163,15 @@ try {
         : nextText(entry, next)
     );
   } else if (command === "ready" && args.length <= 1) {
-    const { entry, left, spare } = await readyOf(".", args[0]);
+    const { entry, left, nothing, spare } = await readyOf(".", args[0]);
     process.stdout.write(
       `${[
         ...(left.length
           ? [`Left in ${entry}:`, ...left]
           : [
-              `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
+              nothing
+                ? `Nothing to review in ${entry}: ${nothing}.`
+                : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
             ]),
         ...spare,
       ].join("\n")}\n`
