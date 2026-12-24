@@ -187,6 +187,11 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
       "treefy: docs/new.md: no tree given: a tree's lines start with ├── or └──, fenced or not\n",
     ]);
     expect(existsSync(`${dir}/docs/new.md`)).toBe(false);
+    // treefy reads .md files alone: a path as a link writes one would make a doc nothing finds
+    expect(
+      run(["doc", "add", "docs/new", "New"], dir, "Jobs\n└── a\n")
+    ).toEqual([1, "treefy: docs/new: a tree doc's file ends in .md\n"]);
+    expect(existsSync(`${dir}/docs/new`)).toBe(false);
   });
 
   test("treefy doc edit sets a doc's tree from stdin, from any folder, its title and sections kept; the uncommitted write is read on a branch with commits of its own, a reference that names nothing and a section that names no node flagged with their fixes", () => {

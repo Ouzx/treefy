@@ -80,6 +80,9 @@ export const docOf = (
       if (md !== undefined) {
         throw new Error("already there: treefy doc edit rewrites its tree");
       }
+      if (!path.endsWith(".md")) {
+        throw new Error("a tree doc's file ends in .md");
+      }
       return newDoc(title ?? "", tree);
     }
     const doc =
