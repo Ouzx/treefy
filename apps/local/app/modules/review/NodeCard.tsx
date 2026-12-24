@@ -1,5 +1,5 @@
 import { symbolLines } from "@treefy/core";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useMemo } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { Spans } from "../../shared/bits";
@@ -10,10 +10,11 @@ import { CheckButton } from "../../shared/FlowTree";
 import { paint, useTokens } from "../../shared/highlight";
 import { External, Flag as FlagIcon, PathIcon } from "../../shared/icons";
 import type { State } from "../../shared/marks";
+import { useText } from "../../shared/text";
 import { ancestors, places, rootOf } from "../../shared/tree";
 import { plural, splitPath } from "../../shared/util";
-import { active, go, name, prereviews, route, src } from "../../store";
-import { linked, NotHere } from "../settings/LinkedRepos";
+import { active, go, prereviews, route } from "../../store";
+import { links, NotHere } from "../settings/LinkedRepos";
 import { Section } from "./FlowPane";
 
 /** A node's flags, each once: the notes that head its section, in the section's frame. Its agent's calls are its mark's (CallPop). */
@@ -186,42 +187,21 @@ export function NodeCard({
   );
 }
 
-const texts = new Map<string, Promise<string | undefined>>();
-/** A file as the change leaves it, else as the working tree holds it; read once. */
-function readHead(path: string) {
-  const entry = route.value.entry ?? "";
-  const key = `${name.value}|${entry}|${path}`;
-  let t = texts.get(key);
-  if (!t) {
-    t = (
-      entry
-        ? src.value.file(name.value, path, { entry, side: "head" })
-        : Promise.resolve(undefined)
-    )
-      .then((x) => x ?? src.value.file(name.value, path))
-      .catch(() => undefined)
-      // One not there is asked again, as a repo it's in gets linked
-      .then((x) => (x === undefined && texts.delete(key), x));
-    texts.set(key, t);
-  }
-  return t;
-}
-
-/** The lines a code reference names: its symbol's, a few around its line, or the file's start; colored as its whole file is. */
+/**
+ * The lines a code reference names, in the file as the change leaves it, else as the working tree holds it: its symbol's, a few
+ * around its line, or the file's start; colored as its whole file is.
+ */
 export function NamedCode({
   place,
 }: {
   place: { path: string; line?: number; symbol?: string };
 }) {
-  const [text, setText] = useState<string | undefined | null>(null);
-  useEffect(() => {
-    let live = true;
-    setText(null);
-    void readHead(place.path).then((t) => live && setText(t));
-    return () => {
-      live = false;
-    };
-  }, [place.path, linked.value]);
+  const entry = route.value.entry;
+  const text = useText(
+    place.path,
+    entry === undefined ? undefined : { entry, side: "head" },
+    { orTree: true, links: links.value }
+  );
   const lines = text?.split("\n") ?? [];
   const range =
     text == null

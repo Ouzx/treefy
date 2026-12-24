@@ -28,6 +28,8 @@ import type { Where } from "./linked";
 export const linked = signal<(Linked & { project: string }) | undefined>(
   undefined
 );
+/** Which repos are linked and to what folders, as one text: the same while they are, however often it's read. */
+export const links = computed(() => JSON.stringify(linked.value?.repos));
 /**
  * Settings asked to open at Linked repos: at a repo to link, by its name, as a link into it asks, or "" at the list, as the badges
  * and the Overview's notice ask.

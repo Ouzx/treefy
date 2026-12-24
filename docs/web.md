@@ -461,6 +461,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     its code one sideways scroll, every block in it as wide as its widest line, so each row's color runs the whole way and the blocks move together; one thin scrollbar at its foot (apps/local/app/modules/review/cards.css)
 │   │   │   │     each side colored as its whole file, the lines around its changes too, a line by its number, so a method reads as its class's (apps/local/app/modules/review/Lines.tsx#Lines, apps/local/app/shared/Hunk.tsx#CtxRows)
 │   │   │   │     the file after the change read as the card draws, the one before rebuilt from it and the hunks; a node's code too (apps/local/app/shared/lines.ts#baseOf, apps/local/app/modules/review/NodeCard.tsx#NamedCode)
+│   │   │   │     the code a node names read again as the server tells a change, once however many places show it, and drawn again only when it says something else (apps/local/app/shared/text.ts#useText, apps/local/app/shared/text.ts#readSince)
 │   │   │   │     else as the hunk's own lines: an added or deleted file's, a binary's, one not read or changed since the review read it
 │   │   │   │     the words a changed line differs by marked; an added or deleted file's lines numbered once (apps/local/app/shared/words.ts#wordMarks)
 │   │   │   │     its lines drawn only near the view, on the scroll itself and past it either way by more than a fast frame scrolls, the rest empty room of their height

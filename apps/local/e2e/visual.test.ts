@@ -5102,3 +5102,77 @@ test.describe("the session, when it can't and when it's folded", () => {
     await page.getByRole("button", { name: "Take image 1 out" }).click();
   });
 });
+
+/**
+ * The page's changes told by the test in the server's place, and one file's text answered with what `says` holds, each read of it
+ * counted.
+ */
+async function told(page: Page, path: string, says: string) {
+  const file = { says, reads: 0 };
+  await page.addInitScript(() => {
+    class Told {
+      onmessage?: (e: { data: string }) => void;
+      constructor() {
+        addEventListener("told", () => {
+          const project = JSON.parse(localStorage.getItem("treefy:project")!);
+          this.onmessage?.({ data: JSON.stringify({ project }) });
+        });
+      }
+    }
+    Object.assign(window, { EventSource: Told });
+  });
+  await page.route(
+    (url) =>
+      url.pathname === "/api/file" && url.searchParams.get("path") === path,
+    (route) => {
+      file.reads++;
+      return route.fulfill({ contentType: "text/plain", body: file.says });
+    }
+  );
+  return {
+    file,
+    /** A change told, and what it reads and draws given its time: the reads it made of the file, and the changes in what `el` holds. */
+    async tell(el: string) {
+      const was = file.reads;
+      const drawn = await page.evaluate(async (el) => {
+        let n = 0;
+        const seen = new MutationObserver((ms) => (n += ms.length));
+        seen.observe(document.querySelector(el)!, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+        });
+        dispatchEvent(new Event("told"));
+        await new Promise((done) => setTimeout(done, 700));
+        seen.disconnect();
+        return n;
+      }, el);
+      return { reads: file.reads - was, drawn };
+    },
+  };
+}
+
+test.describe("what a view reads itself follows the files as the server tells a change", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("Review: the code a node names is the branch's now, read once a change, and drawn again only when it says something else", async ({
+    page,
+  }) => {
+    const teas = (line: string) =>
+      `${line}export function teaOf(name: string) {\n  return name;\n}\n`;
+    const { file, tell } = await told(page, "src/teas.ts", teas(""));
+    await open(
+      page,
+      "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0.0"
+    );
+    const first = page.locator(".named-code .ln").first();
+    await expect(first).toHaveText("1");
+    // Its colors in, which draw it once more
+    await page.locator(".named-code .src [style]").first().waitFor();
+    await page.waitForTimeout(500);
+    expect(await tell(".named-code")).toEqual({ reads: 1, drawn: 0 });
+    file.says = teas("// Every tea we have\n\n");
+    expect((await tell(".named-code")).reads).toBe(1);
+    await expect(first).toHaveText("3");
+  });
+});
