@@ -137,6 +137,26 @@ describe("treefy init", () => {
     expect(init(dir, env("[]"))[1]).toMatch(new RegExp(`\\n${OFF}$`));
   });
 
+  test("in a linked worktree the root tree is named after the repo, its main checkout's folder, not after the worktree's", () => {
+    const dir = fx.repo({ "README.md": "# Shop\n" });
+    const tree = `${fx.scratch()}/wt-shop-docs`;
+    fx.git(dir, "worktree", "add", "-q", "-b", "wt/docs", tree);
+    expect(init(tree, env(listed(true)))[0]).toBe(0);
+    const name = basename(dir);
+    expect(read(tree, "docs/index.md")).toBe(
+      t(
+        `# ${name}`,
+        "",
+        "```tree",
+        name,
+        "└── Overview → [[docs/overview]]",
+        "```",
+        ""
+      )
+    );
+    expect(read(tree, "docs/overview.md")).toContain(`\n${name}\n└── `);
+  });
+
   test("in a repo that has a tree doc, it writes nothing and says how many and the root; with no claude, that it wasn't found", () => {
     const doc = t("# Jobs", "", "```tree", "Jobs", "└── send it", "```", "");
     const dir = fx.repo({ "docs/index.md": doc, "docs/job.md": doc });

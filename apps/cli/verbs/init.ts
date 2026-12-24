@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import { docsNaming, newDoc, plural, rootDoc } from "@treefy/core";
+import { docsNaming, newDoc, plural, rootDoc, worktrees } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { home, opened } from "@treefy/local/shared/notes";
 
@@ -41,7 +41,8 @@ export async function initOf(dir: string) {
     const root = rootDoc(docs);
     return `Nothing written: the repo has ${plural(docs.length, "tree doc")}, ${root ? `the root ${root}` : "and no root tree (docs/index.md or index.md)"}.\n${plugin()}\n`;
   }
-  const name = basename(top);
+  // The repo's name, its main checkout's folder: a worktree's own is named after the work in it
+  const name = basename((await worktrees(io, top))[0]?.path ?? top);
   const readme = readdirSync(top).find((f) => /^readme(?:\.|$)/i.test(f));
   const files = {
     "docs/index.md": newDoc(name, `${name}\n└── Overview → [[docs/overview]]`),
