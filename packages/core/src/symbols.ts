@@ -174,7 +174,8 @@ function member(
     if (named.test(lines[i]!)) {
       return i;
     }
-    const at = impl.test(lines[i]!)
+    // Each run of spaces as one: `impl` tries them every way they split, so a long run would hold up everything after it
+    const at = impl.test(lines[i]!.replaceAll(/\s+/g, " "))
       ? find(lines, name, i + 1, end(lines, i) + 1)
       : undefined;
     if (at !== undefined) {

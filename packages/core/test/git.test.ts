@@ -462,6 +462,26 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     expect(symbolLines(cpp, "Job.stop")).toBeUndefined();
   });
 
+  test("a line of Rust's impl with a long run of spaces costs what any line does, and its type is found through spaces all the same", () => {
+    const from = performance.now();
+    expect(
+      symbolLines(t("struct Job;", `impl${" ".repeat(3000)}x`), "Job.run")
+    ).toBeUndefined();
+    expect(performance.now() - from).toBeLessThan(1000);
+    expect(
+      symbolLines(
+        t(
+          "struct Job;",
+          "impl  Task\tfor   Job  {",
+          "    fn run(&self) {",
+          "    }",
+          "}"
+        ),
+        "Job.run"
+      )
+    ).toEqual([3, 4]);
+  });
+
   test("JavaScript's void before a call is no type: a bare void line defines its name only with typed parameters or a block", () => {
     expect(
       symbolLines(
