@@ -165,6 +165,23 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
     ]);
   });
 
+  test("a branch with no PR names its files as they are now: a renamed one by its new path, one with an accent unquoted", async () => {
+    const lines = "1\n2\n3\n4\n5\n";
+    const dir = repo({ "src/a/job.ts": lines, "src/é.ts": "1\n" });
+    branch(dir, "wt/move", {
+      "src/a/job.ts": null,
+      "src/b/job.ts": lines.replace("3", "three"),
+      "src/é.ts": "2\n",
+    });
+    const g = await prGraph(io, dir, gh([]));
+    expect(g.prs[0]).toMatchObject({
+      id: "branch:wt/move",
+      files: ["src/b/job.ts", "src/é.ts"],
+      additions: 2,
+      deletions: 2,
+    });
+  });
+
   test("a branch that moved past its merged or closed PR shows its new work as a branch with no PR yet, beside that PR", async () => {
     const dir = repo({ "src/job.ts": "job\n" });
     branch(dir, "dev", { "src/job.ts": "first\n" });

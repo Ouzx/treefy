@@ -375,12 +375,13 @@ export async function prGraph(
           `${since}..${tip}`,
         ]),
       ]);
-      const stat = (
-        await io.git(["-C", root, "diff", "--numstat", `${since}...${tip}`])
-      )
-        .split("\n")
-        .filter(Boolean)
-        .map((l) => l.split("\t"));
+      // Each file's lines added and removed, and its path as it is, never quoted; a renamed one's old path before its new one
+      const numbers = ["diff", "--numstat", "-z", `${since}...${tip}`];
+      const stat = [
+        ...(await io.git(["-C", root, ...numbers])).matchAll(
+          /([^\t\0]+)\t([^\t\0]+)\t(?:\0[^\0]+\0)?([^\0]+)\0/g
+        ),
+      ].map(([, added, removed, file]) => ({ added, removed, file }));
       prs.push({
         id: `branch:${b}`,
         title: emojify(subject.trim()),
@@ -389,9 +390,9 @@ export async function prGraph(
         head: b,
         author: author.trim(),
         created: isoDate(first.split("\n")[0]!.trim()),
-        additions: stat.reduce((n, [a]) => n + (Number(a) || 0), 0),
-        deletions: stat.reduce((n, [, d]) => n + (Number(d) || 0), 0),
-        files: stat.map((s) => s[2]!),
+        additions: stat.reduce((n, s) => n + (Number(s.added) || 0), 0),
+        deletions: stat.reduce((n, s) => n + (Number(s.removed) || 0), 0),
+        files: stat.map((s) => s.file!),
         mentions: [],
         entry: `branch:${b}`,
         tip: tips.get(b)!.tip,
