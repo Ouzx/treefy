@@ -487,6 +487,18 @@ describe("getting around the code", () => {
     ]);
   });
 
+  test("/api/blame gives a file's text as it is, whatever program your git config has convert it for a diff", async () => {
+    const { dir, base, second } = blamed();
+    write(dir, { ".gitattributes": "*.ts diff=loud\n" });
+    git(dir, "config", "diff.loud.textconv", "tr a-z A-Z <");
+    expect(
+      who(await (await start(dir)).json("/api/blame?path=src/job.ts"), {
+        [base]: "base",
+        [second]: "second",
+      })
+    ).toEqual(["base:1:one", "second:2:TWO", "base:3:  three"]);
+  });
+
   test("/api/blame refuses a bad request: 400 for a path missing or unsafe, a rev that is no commit id, a side missing; 404 for a file not there", async () => {
     const { get } = await start(blamed().dir);
     for (const bad of [

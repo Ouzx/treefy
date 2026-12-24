@@ -258,7 +258,8 @@ async function repoOf(
 /**
  * Who last changed each line of a file, by `git blame -w -M -C`: whitespace, moves and copies aside, and the commits the repo's
  * `.git-blame-ignore-revs` names skipped. In the working tree, on a side of a review, or at a commit: the blame before a change
- * is the file at the commit before it, as its `previous` names it. Each line's commit, its line there and its text; at most `cap`.
+ * is the file at the commit before it, as its `previous` names it. The file as it is, never as a program your git config names for
+ * its kind would convert it. Each line's commit, its line there and its text; at most `cap`.
  */
 export async function blame(
   io: Io,
@@ -278,6 +279,7 @@ export async function blame(
     dir,
     "blame",
     "--porcelain",
+    "--no-textconv",
     "-w",
     "-M",
     "-C",
