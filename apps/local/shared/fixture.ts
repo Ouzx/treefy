@@ -53,11 +53,12 @@ export const MAIL = t(
   ""
 );
 
-/** A fake build: an index.html and a script, in a folder that also holds a file outside it. */
+/** A fake build: an index.html, a script and one named by its hash, in a folder that also holds a file outside it. */
 export const build = () =>
   write(scratch(), {
     "dist/index.html": "<!doctype html><p>treefy</p>",
     "dist/app.js": "console.log(1)\n",
+    "dist/app-CbSZ4HVD.js": "console.log(2)\n",
     "secret.txt": "TOP SECRET\n",
   });
 

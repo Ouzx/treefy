@@ -227,6 +227,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         its own Host: 127.0.0.1 or localhost by any port, as a forwarded port (VS Code Remote, ssh -L) reaches it on another
 │         no page in a frame: each sends frame-ancestors 'none', and another site's frame is refused as its other requests are (apps/local/server.ts#serve)
 │         a page runs the build's own scripts and loads from this server alone: no script written in the page runs, whatever words of a repo or a PR it shows (apps/local/server.ts#POLICY)
+│         a file the build names by its hash kept by the browser, so a later start reads no code again; the page and the rest asked for each time (apps/local/server.ts#serve)
 ├── 2. A snapshot page → the built app and a repo's data in one HTML file, with no server → apps/local/snapshot.ts
 │     every review, a stacked branch's from its open PR's base as the app's (apps/local/modules/prs/prs.ts#basesOf), the files they read, the tree docs' history and the PRs; home and temp paths written as ~
 │     no branch only origin has: it holds no review of one (ADR-121) (apps/local/snapshot.ts)

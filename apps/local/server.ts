@@ -396,6 +396,11 @@ export async function serve({
       headers: {
         "content-type": TYPES[ext] ?? "application/octet-stream",
         "content-security-policy": POLICY,
+        // The build names a file by a hash of what it holds: once read, the browser keeps it, and its code compiled
+        "cache-control":
+          named && /-[\w-]{8}\.\w+$/.test(path)
+            ? "max-age=31536000, immutable"
+            : "no-cache",
       },
     });
   }

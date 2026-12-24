@@ -396,6 +396,16 @@ describe("guards and the app", () => {
     expect(await page("/api")).toEqual(index);
   });
 
+  test("a file the build names by its hash is kept by the browser; the page, and what else has the same name in the next build, is asked for each time", async () => {
+    const { get } = await start(fixture());
+    const kept = async (path: string) =>
+      (await get(path)).headers.get("cache-control");
+    expect(await kept("/app-CbSZ4HVD.js")).toContain("immutable");
+    for (const path of ["/", "/app.js", "/app-aaaaaaaa.js"]) {
+      expect(await kept(path)).toBe("no-cache");
+    }
+  });
+
   test("no static path leaves the build", async () => {
     const { get } = await start(fixture());
     for (const path of [
