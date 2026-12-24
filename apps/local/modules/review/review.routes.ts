@@ -80,10 +80,21 @@ export async function reviewRoutes(
           return fail(400, `no commit ${rev}`);
         }
       }
-      const paths = r.files.flatMap((f) => [
-        f.path,
-        ...(f.from ? [f.from] : []),
-      ]);
+      const [ba, bb] = await Promise.all(
+        [from, to].map(async (rev) =>
+          (await run("merge-base", rev, r.repos[0]!.base)).trim()
+        )
+      );
+      // The files it changes now, and those it changed at the head before, one put back as its base has it since among them
+      const before = ba
+        ? await run("diff", "--name-only", "--no-renames", "-z", ba, from)
+        : "";
+      const paths = [
+        ...new Set([
+          ...r.files.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])]),
+          ...before.split("\0").filter(Boolean),
+        ]),
+      ];
       if (!paths.length) {
         return Response.json({ files: [], base: [] });
       }
@@ -105,11 +116,6 @@ export async function reviewRoutes(
             ...paths
           )
         );
-      const [ba, bb] = await Promise.all(
-        [from, to].map(async (rev) =>
-          (await run("merge-base", rev, r.repos[0]!.base)).trim()
-        )
-      );
       const moved =
         ba && bb && ba !== bb
           ? (await diff(ba, bb)).flatMap((f) =>

@@ -163,7 +163,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the five who made the most commits on the base in the 90 days to its newest, by name, no emails; kept as a project is
 │   │   │     the base's commits and who made them, which walk its history, counted once a tip of it: read again with the base where it was, neither runs (apps/local/modules/overview/about.ts#tallied)
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
-│   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
+│   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, one put back as its base has it too, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/hunk ....... POST undoes a worktree's hunk, or applies it back, while its file reads as the review read it, else 409 → apps/local/modules/files/worktree.ts#applyHunk
 │   │   │     git apply on just that hunk; a modified text file of a worktree only, a CRLF one's \r kept (apps/local/modules/files/worktree.ts#isHunk, apps/local/modules/files/worktree.ts#sameHunk)
 │   │   │     that file's diff alone, before and after, read as the review reads it, never a whole review (packages/core/src/review/diff-options.ts#LIVE)

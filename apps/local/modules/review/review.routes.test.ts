@@ -255,4 +255,21 @@ describe("revisions of a branch", () => {
       ).status
     ).toBe(400);
   });
+
+  test("GET /api/interdiff: a file the branch put back as its base has it is in what changed too", async () => {
+    const dir = repo({ "src/a.ts": "a\n", "src/b.ts": "b\n" });
+    git(dir, "checkout", "-qb", "wt/x");
+    const first = commit(dir, { "src/a.ts": "A\n", "src/b.ts": "B\n" }, "one");
+    commit(dir, { "src/a.ts": "AA\n" }, "two");
+    const now = commit(dir, { "src/b.ts": "b\n" }, "b as it was");
+    git(dir, "checkout", "-q", "main");
+    const { json } = await start(dir);
+    const { files } = await json(
+      `/api/interdiff?entry=branch:wt%2Fx&from=${first}&to=${now}`
+    );
+    expect(files.map((f: { path: string }) => f.path)).toEqual([
+      "src/a.ts",
+      "src/b.ts",
+    ]);
+  });
 });
