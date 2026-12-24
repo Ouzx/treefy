@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { escapeRegExp, submodules, symbolLines } from "@treefy/core";
+import { escapeRegExp, submodules, symbolLines, unquote } from "@treefy/core";
 import type { Io, Review } from "@treefy/core";
 
 import type { Blame, Commit, Def, Grep, Hit, Side } from "../../app/types";
@@ -269,6 +269,8 @@ export async function blame(
   const out = await io.git([
     "-C",
     dir,
+    "-c",
+    "core.quotePath=false",
     "blame",
     "--porcelain",
     "--no-textconv",
@@ -312,7 +314,7 @@ export async function blame(
       } else if (key === "previous") {
         c.previous = {
           rev: value.slice(0, value.indexOf(" ")),
-          path: `${prefix}${value.slice(value.indexOf(" ") + 1)}`,
+          path: `${prefix}${unquote(value.slice(value.indexOf(" ") + 1))}`,
         };
       }
     }

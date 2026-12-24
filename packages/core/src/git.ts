@@ -90,7 +90,7 @@ const ESCAPES: Record<string, string> = {
 };
 
 /** A path as git writes it: in quotes, with C escapes, when it holds a quote, a backslash or a control character. */
-const unquote = (s: string) =>
+export const unquote = (s: string) =>
   s.startsWith('"')
     ? s
         .slice(1, -1)

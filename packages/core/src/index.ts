@@ -29,6 +29,7 @@ export { newDoc, setSection, setTitle, setTree } from "./edit";
 export {
   home,
   patch,
+  unquote,
   type FileChange,
   type Hunk,
   type Io,

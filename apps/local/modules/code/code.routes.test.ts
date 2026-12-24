@@ -467,6 +467,20 @@ describe("getting around the code", () => {
     ]);
   });
 
+  test("/api/blame: the commit before a line's names its file as it is, one with an accent or a quote too, so the blame before a change opens", async () => {
+    for (const path of ["src/é.ts", 'src/"é".ts']) {
+      const dir = repo({ [path]: "one\ntwo\n" });
+      const base = git(dir, "rev-parse", "HEAD").trim();
+      const second = commit(dir, { [path]: "one\nTWO\n" });
+      const { json } = await start(dir);
+      const blame = (rev = "") =>
+        json(`/api/blame?path=${encodeURIComponent(path)}${rev}`);
+      const { previous } = (await blame()).commits[second];
+      expect(previous).toEqual({ rev: base, path });
+      expect((await blame(`&rev=${previous.rev}`)).lines).toHaveLength(2);
+    }
+  });
+
   test("/api/blame: the commits .git-blame-ignore-revs names are skipped; a review's side, and a submodule's file, are blamed where they are", async () => {
     const { dir, base, second } = blamed();
     write(dir, { ".git-blame-ignore-revs": `${second}\n` });
