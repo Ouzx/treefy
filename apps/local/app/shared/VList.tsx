@@ -6,8 +6,8 @@ import { rowHeight } from "../store";
 import { scrollerOf } from "./scroll";
 import { rowsIn, stretchFor, topsOf } from "./stretch";
 
-type At = "top" | "third" | "center";
-/** A list's way to bring a row into view: at the view's top, a third down, or in its middle. */
+type At = "top" | "third" | "center" | "near";
+/** A list's way to bring a row into view: at the view's top, a third down, in its middle, or, near, no further than shows it whole. */
 export interface VApi {
   show: (i: number, at?: At) => void;
 }
@@ -90,13 +90,13 @@ const chOf = (el: Element) => {
 const zoomIn = (pane: HTMLElement, r: DOMRect) =>
   r.height / pane.offsetHeight || 1;
 
-/** How far down the view a row brought into view stands: at its top, a third down, or its middle. */
-const offOf = (at: At, pane: HTMLElement, h: number) =>
-  at === "top"
+/** How far down the view a row `to` px below its top is brought to: its top, a third down, its middle, or the end it comes from. */
+const offOf = (at: At, pane: HTMLElement, h: number, to: number) =>
+  at === "top" || (at === "near" && to < 0)
     ? 0
     : at === "third"
       ? pane.clientHeight / 3
-      : (pane.clientHeight - h) / 2;
+      : (pane.clientHeight - h) / (at === "near" ? 1 : 2);
 
 /** A row as drawn, its place in the list said (data-vi); its element kept while it stays, so Preact passes over it. */
 const Row = ({ i, row }: { i: number; row: (i: number) => VNode }) =>
@@ -286,11 +286,12 @@ export function VList({
   /** Scrolls the pane so a drawn row stands where asked. */
   const align = (r: HTMLElement, at: At) => {
     const pane = st.pane;
-    if (pane) {
+    if (at === "near") {
+      r.scrollIntoView({ block: "nearest" });
+    } else if (pane) {
       const p = pane.getBoundingClientRect();
-      pane.scrollTop +=
-        (r.getBoundingClientRect().top - p.top) / zoomIn(pane, p) -
-        offOf(at, pane, r.offsetHeight);
+      const to = (r.getBoundingClientRect().top - p.top) / zoomIn(pane, p);
+      pane.scrollTop += to - offOf(at, pane, r.offsetHeight, to);
     }
   };
   useLayoutEffect(() => {
@@ -311,7 +312,8 @@ export function VList({
         const listTop = own
           ? -pane.scrollTop
           : (el.getBoundingClientRect().top - p.top) / zoomIn(pane, p);
-        pane.scrollTop += listTop + st.tops[i]! - offOf(at, pane, st.base);
+        const to = listTop + st.tops[i]!;
+        pane.scrollTop += to - offOf(at, pane, st.base, to);
         st.check();
       },
     };

@@ -468,7 +468,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │   │     its lines drawn only near the view, on the scroll itself and past it either way by more than a fast frame scrolls, the rest empty room of their height
 │   │   │   │     so a card of thousands of lines opens, folds and scrolls at once, never a blank row; a short block drawn whole while near (apps/local/app/shared/VList.tsx#VList, apps/local/app/shared/VList.tsx#FEW, apps/local/app/shared/stretch.ts#stretchFor)
 │   │   │   │     a list the view left far behind undrawn, so a long change read to its end scrolls and checks as fast as at its top; a list in a pane not shown, as a narrow window's, drawn once it shows
-│   │   │   │     each list kept by its element, so the page's find brings a row into view as the list's owner would (apps/local/app/shared/VList.tsx#vlists)
+│   │   │   │     each list kept by its element, so the page's find brings a row into view as the list's owner would: at the top, a third down, in the middle, or no further than shows it (apps/local/app/shared/VList.tsx#vlists, apps/local/app/shared/VList.tsx#At, apps/local/app/shared/VList.tsx#offOf)
 │   │   │   │     the indentation every line it shows shares left out, its changes' and the lines opened around them, as the settings say; line numbers stay
 │   │   │   │     (apps/local/app/modules/review/ChangeCard.tsx#ChangeCard, apps/local/app/shared/lines.ts#indentOf, apps/local/app/shared/lines.ts#columns, apps/local/app/store.ts#Settings)
 │   │   │   │     line numbers pressed or dragged over put those lines in the review session, in Files too; shift stretches the last ones
@@ -702,7 +702,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope, by a press, Enter or Space
-│   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit (apps/local/app/shared/FileSide.tsx#Outline)
+│   │     beside it, its outline, as the box's @ lists it: each symbol with the nodes that name it, a dot where the change touches it, the one in view lit; a long file's rows drawn only near its view, each still saying its place (apps/local/app/shared/FileSide.tsx#Outline, apps/local/app/shared/FileSide.tsx#placesOf)
 │   │     its sidebar's edge and the outline and history's lines to drag, a double click putting each back, their widths kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     the outline or the history pressed, W and S walk it, D opens, Shift and ← or → move its line, A goes back to the files (apps/local/app/modules/files/Files.tsx)
 │   │     B: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/modules/files/Files.tsx#blameOn)

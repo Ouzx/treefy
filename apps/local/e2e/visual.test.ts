@@ -5401,3 +5401,33 @@ test.describe("what a view reads itself follows the files as the server tells a 
     });
   }
 });
+
+test("a file of thousands of symbols draws only the outline's rows near its view: the symbol the view is in lit and in sight wherever you jump, and S walks on past what was drawn", async ({
+  page,
+}) => {
+  await open(
+    page,
+    `#files?entry=commit%3A${process.env.TREEFY_E2E_SHELVES}&file=src%2Fshelves.ts&side=head&line=12000`
+  );
+  const lit = page.locator(".ol-r.on");
+  await expect(lit).toBeInViewport();
+  const [few, name] = [
+    await page.locator(".ol-r").count(),
+    await lit.textContent(),
+  ];
+  expect(few).toBeLessThan(200);
+  // Each says its place among those beside it, as the rest aren't there to be counted
+  await expect(page.locator('.ol-r[aria-level="1"]').first()).toHaveAttribute(
+    "aria-setsize",
+    "400"
+  );
+  // Back to the top, and the first symbol there
+  await page.locator(".vbody").evaluate((el) => (el.scrollTop = 0));
+  await expect(lit).not.toHaveText(name);
+  await expect(lit).toBeInViewport();
+  await page.locator(".ol-b").first().click();
+  for (let i = 0; i < few + 20; i++) {
+    await page.keyboard.press("KeyS");
+  }
+  await expect(page.locator(".ol-b:focus")).toBeInViewport();
+});

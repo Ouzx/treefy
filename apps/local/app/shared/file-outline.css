@@ -39,6 +39,10 @@
 .ol {
   padding: 0 8px 24px;
 }
+/* The panel's own type: its rows are no code */
+.vlist.ol-list {
+  font: inherit;
+}
 .ol-none {
   padding: 4px 16px;
   font-size: var(--text-md);

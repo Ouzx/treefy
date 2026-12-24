@@ -1,11 +1,20 @@
 import type { Definition } from "@treefy/core";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { go, name, src } from "../store";
 import type { Commit, Side } from "../types";
 import { Avatar } from "./bits";
 import { Kind } from "./Crumbs";
 import { ago, plural } from "./util";
+import { VList } from "./VList";
+import type { VApi } from "./VList";
 
 export interface Naming {
   doc: string;
@@ -114,9 +123,33 @@ export function CodeHistory({
   );
 }
 
+/** Each symbol's place among those beside it in the outline, and how many they are: what a screen reader says of a tree's row. */
+function placesOf(outline: readonly Definition[]) {
+  const places: { at: number; of: number }[] = [];
+  // The symbols beside the one being passed, a level each
+  const open: { at: number; of: number }[][] = [];
+  const close = (depth: number) => {
+    for (const beside of open.splice(depth)) {
+      for (const p of beside) {
+        p.of = beside.length;
+      }
+    }
+  };
+  for (const { depth } of outline) {
+    close(depth + 1);
+    const beside = (open[depth] ??= []);
+    const place = { at: beside.length + 1, of: 0 };
+    beside.push(place);
+    places.push(place);
+  }
+  close(0);
+  return places;
+}
+
 /**
  * A file's outline, as VS Code's Outline view lists it: its symbols by their nesting, each with the nodes that name it and a dot
- * where the change touches it; the symbol the view is in lit, and kept in sight as the file scrolls.
+ * where the change touches it; the symbol the view is in lit, and kept in sight as the file scrolls. A long file's draws only the
+ * rows near its view.
  */
 export function Outline({
   outline,
@@ -133,13 +166,64 @@ export function Outline({
   onSymbol: (s: Definition) => void;
   onNode: (n: Naming) => void;
 }) {
-  const box = useRef<HTMLDivElement>(null);
-  useLayoutEffect(
-    () =>
-      box.current
-        ?.querySelector(".ol-r.on")
-        ?.scrollIntoView({ block: "nearest" }),
-    [inView]
+  const list = useRef<VApi>(undefined);
+  const lit = inView ? outline.indexOf(inView) : -1;
+  useLayoutEffect(() => list.current?.show(lit, "near"), [inView]);
+  const places = useMemo(() => placesOf(outline), [outline]);
+  // As the last draw has them: a row drawn before calls them as it is
+  const on = useRef({ onSymbol, onNode });
+  on.current = { onSymbol, onNode };
+  const row = useCallback(
+    (i: number) => {
+      const s = outline[i]!;
+      const by = names.filter((n) => n.symbol === s.path);
+      let hit = false;
+      for (let l = s.line; l <= s.end && !hit; l++) {
+        hit = touched.has(l);
+      }
+      return (
+        <div
+          class={`ol-r ${i === lit ? "on" : ""}`}
+          style={{ "--d": s.depth }}
+          role="treeitem"
+          aria-level={s.depth + 1}
+          aria-posinset={places[i]!.at}
+          aria-setsize={places[i]!.of}
+          aria-current={i === lit || undefined}
+        >
+          <button
+            type="button"
+            class="ol-b"
+            title={`${s.path}, lines ${s.line}–${s.end}`}
+            onClick={() => on.current.onSymbol(s)}
+          >
+            <Kind kind={s.kind} />
+            <span class="ol-n">{s.name}</span>
+            {hit && <span class="ol-dot" title="The change touches it" />}
+            <span class="ol-l num">{s.line}</span>
+          </button>
+          {by.length > 0 && (
+            <div class="ol-nodes">
+              {by.slice(0, 3).map((n) => (
+                <button
+                  type="button"
+                  key={`${n.doc}#${n.id}`}
+                  class="chip link"
+                  title={`${n.title} › ${n.node}`}
+                  onClick={() => on.current.onNode(n)}
+                >
+                  {n.node}
+                </button>
+              ))}
+              {by.length > 3 && (
+                <span class="faint">{plural(by.length - 3, "more node")}</span>
+              )}
+            </div>
+          )}
+        </div>
+      );
+    },
+    [outline, names, touched, lit, places]
   );
   if (!outline.length) {
     return (
@@ -150,56 +234,8 @@ export function Outline({
     );
   }
   return (
-    <div class="ol" ref={box} role="tree" aria-label="The file's symbols">
-      {outline.map((s) => {
-        const by = names.filter((n) => n.symbol === s.path);
-        let hit = false;
-        for (let i = s.line; i <= s.end && !hit; i++) {
-          hit = touched.has(i);
-        }
-        return (
-          <div
-            key={`${s.path}:${s.line}`}
-            class={`ol-r ${s === inView ? "on" : ""}`}
-            style={{ "--d": s.depth }}
-            role="treeitem"
-            aria-level={s.depth + 1}
-            aria-current={s === inView || undefined}
-          >
-            <button
-              type="button"
-              class="ol-b"
-              title={`${s.path}, lines ${s.line}–${s.end}`}
-              onClick={() => onSymbol(s)}
-            >
-              <Kind kind={s.kind} />
-              <span class="ol-n">{s.name}</span>
-              {hit && <span class="ol-dot" title="The change touches it" />}
-              <span class="ol-l num">{s.line}</span>
-            </button>
-            {by.length > 0 && (
-              <div class="ol-nodes">
-                {by.slice(0, 3).map((n) => (
-                  <button
-                    type="button"
-                    key={`${n.doc}#${n.id}`}
-                    class="chip link"
-                    title={`${n.title} › ${n.node}`}
-                    onClick={() => onNode(n)}
-                  >
-                    {n.node}
-                  </button>
-                ))}
-                {by.length > 3 && (
-                  <span class="faint">
-                    {plural(by.length - 3, "more node")}
-                  </span>
-                )}
-              </div>
-            )}
-          </div>
-        );
-      })}
+    <div class="ol" role="tree" aria-label="The file's symbols">
+      <VList count={outline.length} row={row} cls="ol-list" api={list} />
     </div>
   );
 }
