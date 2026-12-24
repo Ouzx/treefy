@@ -28,7 +28,14 @@ import {
 } from "@treefy/local/shared/notes";
 
 import pkg from "./package.json";
-import { elsewhereOf, linkedAt, prsOf, targetIn, topOf } from "./shared/repo";
+import {
+  elsewhereOf,
+  leaveHook,
+  linkedAt,
+  prsOf,
+  targetIn,
+  topOf,
+} from "./shared/repo";
 import { appAt, askApp, portOf } from "./verbs/app";
 import { cleanOf, removeOf, terminal } from "./verbs/clean";
 import { commitFlags } from "./verbs/commit";
@@ -51,6 +58,11 @@ import { taskText } from "./verbs/task";
 import { tourOf } from "./verbs/tour";
 
 const [command, ...args] = process.argv.slice(2);
+
+// check --commit alone reads the index git's hook names, what the commit holds, and leaves it then (verbs/commit.ts#commitFlags)
+if (!(command === "check" && args[0] === "--commit")) {
+  leaveHook();
+}
 
 /** The unanswered flags treefy check lists, at most. */
 

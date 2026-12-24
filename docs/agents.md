@@ -34,6 +34,7 @@ Agents' tools: the skill that tells an agent what to run, and the verbs it runs 
 │         treefy review names each repo the change's links lead into that isn't linked, the docs they're in and the command; one dismissed in the app not (apps/cli/verbs/review.ts#reviewText, apps/local/shared/links.ts#dismissedRepos)
 │         every review the CLI makes reads them (apps/cli/shared/repo.ts#linkedAt, apps/local/shared/links.ts#linkedRepos) ← see [[docs/review]]
 ├── 3. A shell → treefy init, notes, notes --resolve, tour, review, docs, doubt, prereview, message, task, link, ready, next, doc add, doc edit, section set, clean and remove, in the folder it runs in → apps/cli/treefy.ts
+│     run by git, a hook, an alias or rebase --exec, on the repo of the folder it runs in, not the one git names (apps/cli/shared/repo.ts#leaveHook)
 │     the commands the skill runs (skills/treefy/SKILL.md); a stacked PR's body is written and its files listed against the PR's base, as ready reads it
 │     a doubt's file is read from the repo's top, an option-like word in its reason or a reply starting with a dash stays text, a --port that isn't a number is refused
 │     a doc's tree or a section's words on stdin, doc edit's --title with them or alone; a doc's path from the folder it runs in, a label after the path's first #, none the root's words (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf)

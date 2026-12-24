@@ -5,7 +5,7 @@ import { join } from "node:path";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { io } from "@treefy/local/shared/io";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { CLI, treefy } from "../shared/fixture";
 
@@ -300,6 +300,32 @@ describe("treefy review", () => {
     const dir = fx.scratch();
     symlinkSync("/dev/zero", `${dir}/zero.ts`);
     expect(await io.read(dir, "zero.ts")).toBeUndefined();
+  });
+
+  test("run by git, from a hook, an alias or rebase --exec, a submodule reads as itself, not as the repo git names", () => {
+    const dir = fx.repo({ "a.ts": "a\n" });
+    fx.git(
+      dir,
+      "submodule",
+      "add",
+      "-q",
+      fx.repo({ "src/job.ts": job }),
+      "lib"
+    );
+    fx.git(dir, "commit", "-qm", "lib");
+    fx.branch(dir, "wt/send", { "a.ts": "b\n" });
+    fx.git(`${dir}/lib`, "checkout", "-qb", "wt/send");
+    fx.commit(`${dir}/lib`, { "src/job.ts": SEND });
+    const alone = treefy(["review", "wt/send"], dir);
+    expect(alone).toContain("- lib/src/job.ts: 1 hunk no node explains");
+    // As git sets them where it runs in a worktree: whole paths
+    vi.stubEnv("GIT_DIR", `${dir}/.git`);
+    vi.stubEnv("GIT_INDEX_FILE", `${dir}/.git/index`);
+    try {
+      expect(treefy(["review", "wt/send"], dir)).toBe(alone);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test("a name that is no branch, worktree or commit is an error", () => {

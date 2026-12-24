@@ -16,6 +16,16 @@ export const git = (...args: string[]) =>
     maxBuffer: Infinity,
   });
 
+/**
+ * Drops the repo git names to what it runs, a hook, an alias or rebase --exec. In a worktree it names it by its whole path, and git
+ * would then read every other repo treefy asks of, a submodule or another worktree, as that one; the folder treefy runs in says it.
+ */
+export function leaveHook() {
+  for (const k of ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]) {
+    delete process.env[k];
+  }
+}
+
 /** The repo's top folder around a folder. */
 export const topOf = (dir: string) =>
   git("-C", dir, "rev-parse", "--show-toplevel").trim();

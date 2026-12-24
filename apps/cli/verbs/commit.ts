@@ -5,7 +5,7 @@ import { review } from "@treefy/core";
 import type { Flag } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
-import { git, linkedAt, topOf } from "../shared/repo";
+import { git, leaveHook, linkedAt, topOf } from "../shared/repo";
 
 /** A flag's place, as its words name it before their first ": ": the file no node explains, else the doc and its node. */
 export const placeOf = (f: Flag) =>
@@ -109,11 +109,8 @@ export async function commitFlags(dir: string, messageFile: string) {
     "staged",
     git("-C", root, "write-tree").trim()
   ).trim();
-  // The review reads every repo as it is: git's hook environment names this checkout's git folder and index, which another
-  // worktree's git status would read as its own
-  for (const k of ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"]) {
-    delete process.env[k];
-  }
+  // The review reads every repo as it is, once what's staged is read from the index git named
+  leaveHook();
   const r = await review(
     io,
     root,
