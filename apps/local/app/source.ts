@@ -146,27 +146,57 @@ export function api(key?: string): Source {
   const moved = new Set<string>();
   const side = (at?: { entry: string; side: Side }) =>
     at ? `&entry=${enc(at.entry)}&side=${at.side}` : "";
+  // What this page was last given of each address, by its tag, for as long as the page holds it: the server sends it no more
+  const held = new Map<string, { tag: string; value: WeakRef<object> }>();
   /**
    * What the server keeps: its copy at once; when it was a kept one, the one built behind it goes to `fresh`, unless it's the same.
-   * With `again`, a copy built fresh goes to `fresh` too, being newer than the page's.
+   * With `again`, as after a change: the one built after this ask alone, given and to `fresh`. What the page holds already is the same
+   * object again, and to `fresh` nothing.
    */
-  const kept = async <T>(
+  const kept = async <T extends object>(
     url: string,
     fresh?: (v: T) => void,
     again = false
   ): Promise<T> => {
-    const r = await ok(await fetch(url));
-    const tag = r.headers.get("x-treefy-kept");
-    if (tag && fresh) {
-      void fetch(`${url}&after=${enc(tag)}`)
-        .then(async (n) => n.status === 200 && fresh((await n.json()) as T))
-        .catch(() => {});
+    const had = held.get(url);
+    const mine = had?.value.deref() as T | undefined;
+    /** What an answer gives: a copy this page hasn't, else none. */
+    const given = async (r: Response) => {
+      if (r.status === 204) {
+        return undefined;
+      }
+      const value = (await r.json()) as T;
+      const tag = r.headers.get("x-treefy-tag");
+      if (tag) {
+        held.set(url, { tag, value: new WeakRef(value) });
+      }
+      return value;
+    };
+    const have = mine ? enc(had!.tag) : "";
+    const r = await ok(
+      await fetch(
+        `${url}${again ? "&again=1" : ""}${have && `&${again ? "after" : "have"}=${have}`}`
+      )
+    );
+    const value = await given(r);
+    if (again) {
+      if (value) {
+        fresh?.(value);
+      }
+    } else if (fresh) {
+      const tag = r.headers.get("x-treefy-kept");
+      const behind = async () => {
+        const n = await fetch(`${url}&after=${enc(tag!)}`);
+        const next = n.ok ? await given(n) : undefined;
+        if (next) {
+          fresh(next);
+        }
+      };
+      if (tag) {
+        void behind().catch(() => {});
+      }
     }
-    const value = (await r.json()) as T;
-    if (again && !tag) {
-      fresh?.(value);
-    }
-    return value;
+    return value ?? mine!;
   };
   return {
     snapshot: false,
@@ -255,11 +285,7 @@ export function api(key?: string): Source {
     project: (name, fresh, again) =>
       kept<Project>(`/api/project?${of(name)}`, fresh, again),
     review: (name, entry, fresh, again) =>
-      kept<Review>(
-        `/api/review?${of(name)}&entry=${enc(entry)}${again ? "&again=1" : ""}`,
-        fresh,
-        again
-      ),
+      kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh, again),
     listen(on) {
       // The browser opens it again by itself when it drops
       new EventSource(`/api/events${key ? `?key=${enc(key)}` : ""}`).onmessage =
@@ -427,12 +453,9 @@ export function api(key?: string): Source {
         body: JSON.stringify(change),
       }),
     prs: (name, again, fresh) =>
-      kept<PrGraph>(`/api/prs?${of(name)}${again ? "&again=1" : ""}`, fresh),
+      kept<PrGraph>(`/api/prs?${of(name)}`, fresh, again),
     prsInside: (name, again, fresh) =>
-      kept<PrGraph[]>(
-        `/api/prs?${of(name)}&inside=1${again ? "&again=1" : ""}`,
-        fresh
-      ),
+      kept<PrGraph[]>(`/api/prs?${of(name)}&inside=1`, fresh, again),
     prBody: async (name, { number, repo }, fresh) =>
       (
         await kept<{ body: string }>(

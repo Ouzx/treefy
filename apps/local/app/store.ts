@@ -520,15 +520,27 @@ const pass = paced(() => {
   }
 }, PASS);
 export function listen() {
-  src.value.listen?.((p, marksOnly) => {
+  // Told while the page is hidden, behind another tab or minimized: heard once it shows again, one time for all it missed
+  let missed: { marks: boolean } | undefined;
+  const hear = (marksOnly: boolean) =>
+    // Only the review file: your review read again, no review built again for it
+    marksOnly ? loadMarks() : changed(name.value);
+  src.value.listen?.((p, marksOnly = false) => {
     if (p !== name.value) {
       return;
     }
-    // Only the review file: your review read again, no review built again for it
-    if (marksOnly) {
-      return loadMarks();
+    if (document.hidden) {
+      missed = { marks: marksOnly && missed?.marks !== false };
+    } else {
+      hear(marksOnly);
     }
-    changed(p);
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && missed) {
+      const { marks: marksOnly } = missed;
+      missed = undefined;
+      hear(marksOnly);
+    }
   });
 }
 
@@ -548,8 +560,12 @@ export function changed(p: string) {
     .project(p, (x) => name.value === p && (project.value = x), true)
     .catch(() => {});
   // A review whose read failed too: the change may have fixed it
+  // And one still being read, which may have been before the change
   const e = active.value;
-  if (e && (reviews.value.has(e) || errors.value.has(e))) {
+  if (
+    e &&
+    [reviews.value, errors.value, loading.value].some((of) => of.has(e))
+  ) {
     void src.value
       .review(
         p,
@@ -667,12 +683,15 @@ export function loadReview(entry: string): Promise<Review> {
   return p;
 }
 
-/** Reads a review again after the app changed its files: the copy kept first, then the one built behind it. */
+/** Reads a review again after its files changed: the one built from now on. */
 export function reread(entry: string) {
   const at = name.value;
   const put = (r: Review) =>
-    name.value === at && (reviews.value = new Map(reviews.value).set(entry, r));
-  void src.value.review(at, entry, put).then(put, () => {});
+    name.value === at &&
+    // The one shown again, as nothing in it changed: nothing drawn for it
+    reviews.value.get(entry) !== r &&
+    (reviews.value = new Map(reviews.value).set(entry, r));
+  void src.value.review(at, entry, put, true).then(put, () => {});
 }
 
 /**

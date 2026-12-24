@@ -1,7 +1,7 @@
 import { basename } from "node:path";
 
 import { repo, scratch, write } from "@treefy/core/test/fixture";
-import { afterAll, expect, test } from "vitest";
+import { afterAll, expect, onTestFinished, test, vi } from "vitest";
 
 import { serve } from "../server";
 import { resolveNote, reviewed, saveReviewed } from "../shared/notes";
@@ -155,6 +155,61 @@ test("a snapshot page keeps your review in this browser, each part under the key
       seen: { rev: "c1", at: LATER },
     },
   });
+});
+
+test("a copy this page holds isn't sent again: the same object read again, and as a change is told only what came out another is given", async () => {
+  const dir = repo({ "a.ts": "a\n" });
+  process.env.XDG_CONFIG_HOME = scratch();
+  const server = await serve({
+    root: dir,
+    port: 0,
+    dist: `${write(scratch(), { "dist/index.html": "<p>treefy</p>" })}/dist`,
+    warm: false,
+  });
+  servers.push(server);
+  const real = globalThis.fetch;
+  const got: { url: string; status: number; body: number }[] = [];
+  globalThis.fetch = async (
+    url: string | URL | Request,
+    init?: RequestInit
+  ) => {
+    const r = await real(`http://127.0.0.1:${server.port}${String(url)}`, init);
+    const body = await r.clone().arrayBuffer();
+    got.push({
+      url: String(url),
+      status: r.status,
+      body: body.byteLength,
+    });
+    return r;
+  };
+  onTestFinished(() => void (globalThis.fetch = real));
+  const name = basename(dir);
+  const [one, two] = [api(server.key), api(server.key)];
+  const news: string[] = [];
+  const heads = (p: { head: { dirty: boolean } }) =>
+    void news.push(`dirty: ${p.head.dirty}`);
+  const first = await one.project(name);
+  await two.project(name);
+  got.length = 0;
+  // Read again: the copy it holds, not one like it, and nothing sent
+  expect(await one.project(name, heads)).toBe(first);
+  await vi.waitFor(() => expect(got).toHaveLength(2));
+  expect(got.map((x) => [x.status, x.body])).toEqual([
+    [204, 0],
+    [204, 0],
+  ]);
+  // Told of a change that changed nothing of it
+  got.length = 0;
+  await one.project(name, heads, true);
+  expect(got.map((x) => x.status)).toEqual([204]);
+  expect(news).toEqual([]);
+  // One that did: each page is given it once, the one that asks late too
+  write(dir, { "a.ts": "b\n" });
+  got.length = 0;
+  await one.project(name, heads, true);
+  await two.project(name, heads, true);
+  expect(news).toEqual(["dirty: true", "dirty: true"]);
+  expect(got.map((x) => x.status)).toEqual([200, 200]);
 });
 
 test("a search asked again drops the one before: its signal aborts the request, and so the server's git", async () => {

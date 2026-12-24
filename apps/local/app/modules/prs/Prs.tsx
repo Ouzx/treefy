@@ -829,10 +829,19 @@ export function PrSide({
  */
 export async function readPrs(again = false) {
   const at = name.value;
+  // The ones shown again, as nothing in them changed, are left as they are: nothing drawn for them
   const put = (g: PrGraph) =>
-    void (name.value === at && (graph.value = { at, g }));
+    void (
+      name.value === at &&
+      graph.value?.g !== g &&
+      (graph.value = { at, g })
+    );
   const putInside = (gs: PrGraph[]) =>
-    void (name.value === at && (inside.value = { at, graphs: gs }));
+    void (
+      name.value === at &&
+      inside.value?.graphs !== gs &&
+      (inside.value = { at, graphs: gs })
+    );
   const own = src.value.prs(at, again, put);
   // Set together, so no list is worked out from half of them; what couldn't be read stays as it was, and with none here before,
   // there are none to wait for

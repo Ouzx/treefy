@@ -18,7 +18,10 @@ import type {
 
 // The store sets the page's theme and sizes on the document: a stand-in for the browser's
 
-(globalThis as { document?: unknown }).document = {
+let shown = () => {};
+const page = {
+  hidden: false,
+  addEventListener: (_: string, on: () => void) => void (shown = on),
   documentElement: {
     setAttribute() {},
     removeAttribute() {},
@@ -26,6 +29,7 @@ import type {
     classList: { toggle() {} },
   },
 };
+(globalThis as { document?: unknown }).document = page;
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 // This browser's kept settings, from before the minimap was Auto, On or Off: it was turned off
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -132,6 +136,45 @@ test("on any other view, only what's on screen is read again, the one open and o
     "branch:open",
     "commit:c1",
   ]);
+}, 10_000);
+
+test("a hidden page asks for nothing as changes are told, and once for them all when it shows again", async () => {
+  store.route.value = { view: "review", entry: "branch:open" };
+  await store.loadReview("branch:open");
+  asked.length = 0;
+  page.hidden = true;
+  told("repo");
+  told("repo", true);
+  told("repo");
+  await sleep(0);
+  expect(asked).toEqual([]);
+  page.hidden = false;
+  shown();
+  await sleep(0);
+  expect(asked).toEqual(["branch:open"]);
+  shown();
+  await sleep(0);
+  expect(asked).toHaveLength(1);
+});
+
+test("a review still being read as a change is told is asked for again, as it may have been read before it", async () => {
+  await sleep(3000);
+  store.reviews.value = new Map();
+  let free = () => {};
+  const { review } = store.src.value;
+  store.src.value.review = async (...args) => {
+    const r = await review(...args);
+    await new Promise<void>((done) => (free = done));
+    return r;
+  };
+  asked.length = 0;
+  const first = store.loadReview("branch:open");
+  await sleep(0);
+  store.src.value.review = review;
+  told("repo");
+  free();
+  await first;
+  expect(asked).toEqual(["branch:open", "branch:open"]);
 }, 10_000);
 
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
