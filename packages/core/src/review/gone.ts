@@ -11,14 +11,63 @@ import {
   submodules,
   uncommitted,
   worktrees,
+  z,
 } from "./repo";
 import { parts } from "./target";
 
-/** The repo at `root` and its submodules' folders, as a review reads them. */
-const dirsOf = async (io: Io, root: string) => [
-  root,
-  ...(await submodules(io, root)).map(([d]) => d),
-];
+/**
+ * The repo at `root` and its submodules' folders, as a review reads them, then the git folder of each submodule not checked out just
+ * now (`away`), as on a commit from before it was added: its branches are still there. And an `io` whose git runs in those too.
+ */
+async function dirsOf(io: Io, root: string) {
+  const dirs = [root, ...(await submodules(io, root)).map(([d]) => d)];
+  const away = new Set<string>();
+  // Such a folder names a checkout that may be gone, where git would go first, unless told the folder is both
+  const git: Io["git"] = (args) =>
+    io.git(
+      away.has(args[1]!)
+        ? ["-C", args[1]!, "--git-dir=.", "--work-tree=.", ...args.slice(2)]
+        : args
+    );
+  const gits = await Promise.all(
+    dirs.map(async (d) =>
+      (
+        await io.git([
+          "-C",
+          d,
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+        ])
+      ).trim()
+    )
+  );
+  // Each submodule by its name, which names its git folder: the ones set up here, then the ones this commit has. A folder added is
+  // looked in as well, as a submodule may hold more
+  for (const [i, own] of gits.entries()) {
+    for (const from of [["--local"], ["--file", ".gitmodules"]]) {
+      const keys = await git([
+        "-C",
+        dirs[i]!,
+        "config",
+        "-z",
+        "--name-only",
+        ...from,
+        "--get-regexp",
+        String.raw`^submodule\..*\.url$`,
+      ]);
+      for (const key of z(keys)) {
+        const at = `${own}/modules/${key.slice("submodule.".length, -".url".length)}`;
+        if (!gits.includes(at) && (await io.read(at, "HEAD")) !== undefined) {
+          away.add(at);
+          gits.push(at);
+          dirs.push(at);
+        }
+      }
+    }
+  }
+  return { dirs, away, io: { ...io, git } };
+}
 
 /**
  * Of these entries (as `idOf` writes them), the ones whose change git no longer has, in the repo at `root` or any of its submodules:
@@ -27,11 +76,11 @@ const dirsOf = async (io: Io, root: string) => [
  * rejects: what it couldn't say is there is not gone, and what's gone is deleted.
  */
 export async function gone(
-  io: Io,
+  given: Io,
   root: string,
   ids: Iterable<string>
 ): Promise<Set<string>> {
-  const dirs = await dirsOf(io, root);
+  const { dirs, io } = await dirsOf(given, root);
   const all = async (list: (d: string) => Promise<string[]>) =>
     new Set((await Promise.all(dirs.map(list))).flat());
   const branches = await all(async (d) =>
@@ -126,25 +175,39 @@ async function onOrigin(
 /**
  * Of these doubts, the ids of the ones no change here holds: no branch's own commits, origin's copy of a branch included, nor
  * worktree's uncommitted changes add their lines, as a review would show them (`doubtsIn`). A doubt names no entry: this is its
- * change gone. Git failing rejects, as in `gone`.
+ * change gone. Git failing rejects, as in `gone`; and one on a file of a submodule not checked out just now stays, as no change
+ * there is read.
  */
 export async function unheld(
-  io: Io,
+  given: Io,
   root: string,
   doubts: Doubt[]
 ): Promise<Set<string>> {
   if (!doubts.length) {
     return new Set();
   }
-  const { variants } = await catalog(io, root);
-  const files = (await each(variants, 8, (v) => parts(io, root, v.target)))
+  const { variants } = await catalog(given, root);
+  const files = (await each(variants, 8, (v) => parts(given, root, v.target)))
     .flat()
     .flatMap((p) =>
       p.changes.map((f) => ({ ...f, path: `${p.prefix}${f.path}` }))
     );
   const held = new Set(doubtsIn(files, doubts).map((d) => d.doubt.id));
   const left = doubts.filter((d) => !held.has(d.id));
-  for (const dir of left.length ? await dirsOf(io, root) : []) {
+  if (!left.length) {
+    return new Set();
+  }
+  const { dirs, away, io } = await dirsOf(given, root);
+  for (const dir of dirs) {
+    if (away.has(dir)) {
+      for (const d of left) {
+        const log = ["log", "-1", "--format=%H", "--all"];
+        if (await io.git(["-C", dir, ...log, "--", `:(literal)${d.file}`])) {
+          held.add(d.id);
+        }
+      }
+      continue;
+    }
     const theirs = await onOrigin(
       io,
       dir,

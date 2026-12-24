@@ -25,6 +25,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     a card or runs only once every branch of their task is gone; the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, nor a doubt on what it adds, as its review reads that copy (ADR-121)
+│   │     nor is what a submodule not checked out just now holds, as on a commit from before it was added: its git folder is asked (packages/core/src/review/gone.ts#dirsOf)
 │   │     git failing in one of the repos stops it, nothing deleted: what it couldn't read isn't gone
 │   │     an image once no note holds it, open or resolved, and a day after it was pasted: a draft may hold it, or undo bring its note back (apps/local/shared/notes.ts#imagesHeld)
 │   │     never marks, notes, the active session, linked repos, linked tasks or PR links ← see [[design/v3-managed]]

@@ -91,6 +91,34 @@ describe("gone: an entry whose change git no longer has, in the repo and its sub
     ).toEqual(new Set(["branch:wt/none"]));
   });
 
+  test("one a submodule has is kept while the submodule isn't checked out: on a commit from before it was added, or deinitialized", async () => {
+    const inner = repo({ "in.ts": "i\n" });
+    const lib = repo({ "src/job.ts": JOB });
+    git(lib, "submodule", "add", "-q", inner, "inner");
+    commit(lib, {}, "add inner");
+    const ws = repo({ "README.md": "ws\n" });
+    git(ws, "submodule", "add", "-q", lib, "deps/lib");
+    git(ws, "submodule", "update", "-q", "--init", "--recursive");
+    const added = commit(ws, {}, "add lib");
+    const wt = `${scratch()}/wt-send`;
+    git(`${ws}/deps/lib`, "worktree", "add", "-q", "-b", "wt/send", wt);
+    const sent = commit(wt, { "src/job.ts": JOB.replace("length", "size") });
+    git(`${ws}/deps/lib/inner`, "branch", "wt/inner");
+    const ids = [
+      "branch:wt/send",
+      `worktree:${wt}`,
+      `commit:${sent}`,
+      "branch:wt/inner",
+      "branch:wt/none",
+    ];
+    git(ws, "checkout", "-q", "HEAD~1");
+    rmSync(`${ws}/deps`, { recursive: true, force: true });
+    expect(await gone(io, ws, ids)).toEqual(new Set(["branch:wt/none"]));
+    git(ws, "checkout", "-q", added);
+    git(ws, "submodule", "deinit", "-q", "-f", "deps/lib");
+    expect(await gone(io, ws, ids)).toEqual(new Set(["branch:wt/none"]));
+  });
+
   test("git failing in a submodule rejects, never calling its branches gone", async () => {
     const lib = repo({ "src/job.ts": JOB });
     const ws = repo({ "a.md": "a\n" });
@@ -183,6 +211,18 @@ describe("unheld: a doubt no change here holds", () => {
         unheld(failing(at, verb), dir, [doubt("a", line)])
       ).rejects.toThrow("no more processes");
     }
+  });
+
+  test("one on a file of a submodule not checked out just now stays, as no change there is read", async () => {
+    const lib = repo({ "src/job.ts": JOB });
+    const ws = repo({ "README.md": "ws\n" });
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    commit(ws, {}, "add lib");
+    git(ws, "submodule", "deinit", "-q", "-f", "lib");
+    const lost = { ...doubt("lost", "  nowhere"), file: "src/none.ts" };
+    expect(
+      await unheld(io, ws, [doubt("there", "  return batch.at(0)"), lost])
+    ).toEqual(new Set(["lost"]));
   });
 
   test("no doubts asks git nothing", async () => {
