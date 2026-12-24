@@ -4023,8 +4023,10 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.locator(".dockc textarea").fill("Ring the harbor master");
   await give(page, "paste", 200);
   await page.locator(".dockc textarea").press("Enter");
-  await expect(page.locator(".dnote")).toHaveCount(1);
-  await page.locator(".dnote").getByRole("button", { name: "Delete" }).click();
+  // Its own: another test's note to the agent may be in the session too
+  const note = page.locator(".dnote", { hasText: "Ring the harbor master" });
+  await expect(note).toHaveCount(1);
+  await note.getByRole("button", { name: "Delete" }).click();
   await page.locator(".dockh").first().click();
   await page.keyboard.press("Escape");
   // What the review came to: a file checked and unchecked, a verdict given and taken back
