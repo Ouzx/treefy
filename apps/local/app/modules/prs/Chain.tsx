@@ -6,7 +6,7 @@ import { ChevronRight } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { Menu } from "../../shared/Menu";
 import { PrMark, PrRefs } from "../../shared/PrMark";
-import { graphs, prsHere, routeTo, stackIn } from "../../shared/prs";
+import { chainOf, graphs, prsHere, routeTo } from "../../shared/prs";
 import { go } from "../../store";
 import type { Entry, Pr } from "../../types";
 import { what } from "../review/Review";
@@ -88,14 +88,10 @@ export function Chain({
     }
   }, [none]);
   const id = entry?.id;
-  const chain = useMemo(() => {
-    const me =
-      id === undefined
-        ? undefined
-        : (stackIn(all, id) ??
-          all.flatMap((g) => g.prs).filter((p) => reviewOf(p) === id));
-    return me ?? [];
-  }, [all, id]);
+  const chain = useMemo(
+    () => (id === undefined ? [] : chainOf(all, id)),
+    [all, id]
+  );
   const at = chain.findIndex((p) => reviewOf(p) === id);
   const [under, over] = [chain.slice(0, Math.max(0, at)), chain.slice(at + 1)];
   const few = (list: readonly Pr[]) => list.length <= 2;
