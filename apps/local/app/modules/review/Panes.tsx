@@ -873,20 +873,21 @@ function stayedAt(
     return at;
   }
   const { doc, node } = placeOf(same);
-  const its = itemsOf(same, review).filter((x) => x.f.path === at.file);
-  const hunk =
+  const { file } = at;
+  const its = changesFor("file", review, undefined, undefined, file).filter(
+    (x) => u.change.get(x.key) === was.mark
+  );
+  const to =
     at.hunk === undefined
       ? undefined
-      : (its.find((x) => u.change.get(x.key) === was.mark) ?? its[0])?.i;
-  return doc === at.doc && node === at.node && hunk === at.hunk
+      : (its.find((x) => x.i === at.hunk) ??
+        its[0] ??
+        covers(same, true)
+          .flatMap((o) => itemsOf(o, review))
+          .find((x) => x.f.path === file));
+  return doc === at.doc && node === at.node && to?.i === at.hunk
     ? at
-    : {
-        ...at,
-        doc,
-        node,
-        hunk,
-        file: hunk === undefined ? undefined : at.file,
-      };
+    : { ...at, doc, node, hunk: to?.i, file: to && file };
 }
 
 /** What the change did to a node, in a word, where its marked words don't say it: new, removed, or moved. */
