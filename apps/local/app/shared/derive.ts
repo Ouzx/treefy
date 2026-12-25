@@ -1,4 +1,4 @@
-import { mustRead, reach } from "@treefy/core";
+import { mustRead } from "@treefy/core";
 import type {
   Catalog,
   DocChange,
@@ -9,7 +9,7 @@ import type {
   SectionChange,
 } from "@treefy/core";
 
-import { model, places, touched } from "./tree";
+import { model, touched } from "./tree";
 import type { TreeModel } from "./tree";
 
 export type FlagKind = Flag["kind"];
@@ -165,55 +165,6 @@ export function stats(r: Review, open: readonly Flag[] = r.flags) {
 /** The docs their root can't reach, as the core marks them (`Flow.loose`): each repo's root doc decides for its docs, and with no root doc none is loose, as the review flags none. */
 export const looseOf = (cat: Catalog) =>
   new Set(cat.flows.flatMap((f) => (f.loose ? [f.path] : [])));
-
-/**
- * The tree docs in numbers, as Overview shows them: their nodes, the code places they name and in how many files, each file's flows
- * (where a PR whose branch isn't here sits), the docs the roots reach (counted only once a repo has a root doc), the ones they can't,
- * and the flows changed in more than one place.
- */
-export function factsOf(
-  cat: Catalog,
-  /** The file a doc's reference names, by its path from the top (shared/named.ts#fileNamed). */
-  fileOf = (_doc: string, path: string) => path
-) {
-  let nodes = 0;
-  let refs = 0;
-  const byFile = new Map<string, string[]>();
-  for (const f of cat.flows) {
-    const m = model(f.tree);
-    nodes += m.order.length;
-    for (const n of m.byId.values()) {
-      for (const pl of places(n)) {
-        refs++;
-        const at = fileOf(f.path, pl.path);
-        const list = byFile.get(at) ?? [];
-        if (!list.includes(f.title)) {
-          byFile.set(at, [...list, f.title]);
-        }
-      }
-    }
-  }
-  const edges = new Map(
-    cat.flows.map((f) => [f.path, f.attach.map((a) => a.doc)])
-  );
-  const rooted = (cat.roots?.length ?? 0) > 0;
-  const reached = new Set(
-    rooted ? [cat.root, ...cat.roots!].flatMap((r) => [...reach(r, edges)]) : []
-  );
-  const cut = looseOf(cat);
-  const loose = cat.flows.filter((f) => cut.has(f.path));
-  const overlaps = cat.flows.filter((f) => f.variants.length > 1);
-  return {
-    nodes,
-    refs,
-    files: byFile.size,
-    byFile,
-    rooted,
-    reached: reached.size,
-    loose,
-    overlaps,
-  };
-}
 
 /** A hunk's key. */
 export const hk = (file: string, hunk: number) => `${file}\u0000${hunk}`;

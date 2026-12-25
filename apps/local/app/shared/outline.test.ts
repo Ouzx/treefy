@@ -1,7 +1,6 @@
+import { factsOf } from "@treefy/core";
 import type { Catalog, Flow } from "@treefy/core";
 import { expect, test } from "vitest";
-
-import { factsOf } from "./derive";
 
 // The store sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
