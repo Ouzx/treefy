@@ -1,21 +1,10 @@
-import { changeMark, hash, mustReads, span, textOf } from "@treefy/core";
+import { changeMark, hash, mustReads, nodeMark, span } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
 import type { DocView } from "./derive";
 
 export { changeMark, hash, span };
-
-/** A node's own mark, for a node whose words changed: the doc, its name, and what its line, notes and section say. */
-export function nodeMark(v: DocView, id: string) {
-  const n = v.m.byId.get(id)!;
-  const text = [
-    `${n.diff ?? " "}${textOf(n.spans)}`,
-    ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
-    ...(v.sections.get(id)?.lines ?? []),
-  ].join("\n");
-  return `n:${v.doc.path}#${v.m.names.get(id) ?? id}:${hash(text)}`;
-}
 
 /** The mark of a doc's words that no node holds, once some of them changed: they're read with its first node. */
 const looseMark = (v: DocView) =>
@@ -72,7 +61,9 @@ export function units(r: Review, views: DocView[]): Units {
       ];
       // Its words are read too, whatever other node its code was read and checked under
       const words = [
-        v.changed.includes(id) ? nodeMark(v, id) : undefined,
+        v.changed.includes(id)
+          ? nodeMark(v.doc, id, v.m.byId.get(id)!)
+          : undefined,
         id === first ? looseMark(v) : undefined,
       ].filter((k) => k !== undefined);
       for (const k of words) {

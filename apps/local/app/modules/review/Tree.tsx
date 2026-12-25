@@ -215,7 +215,7 @@ function Line({
   const top = r.depth === 0;
   return (
     <div
-      class={`onerow grp ${o.touched ? "" : "quiet"} ${sel ? "sel" : ""} ${state === "done" ? "done" : ""} ${top ? "top" : ""} ${o.own.length ? "" : "bare"} ${o.kind && `k-${o.kind}`}`}
+      class={`onerow grp press ${o.touched ? "" : "quiet"} ${sel ? "sel" : ""} ${state === "done" ? "done" : ""} ${top ? "top" : ""} ${o.own.length ? "" : "bare"} ${o.kind && `k-${o.kind}`}`}
       style={{ "--d": at.depth }}
       data-key={r.key}
       data-node={place?.id}

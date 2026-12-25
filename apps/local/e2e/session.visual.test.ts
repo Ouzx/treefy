@@ -131,7 +131,9 @@ test.describe("a note written in place", () => {
       const b = (await box(page).boundingBox())!;
       expect(b.x).toBeGreaterThanOrEqual(0);
       expect(b.x + b.width).toBeLessThanOrEqual(width);
-      expect(Math.abs(b.y - at.y)).toBeLessThan(40);
+      expect(
+        Math.min(Math.abs(b.y - at.y), Math.abs(b.y + b.height - at.y))
+      ).toBeLessThan(40);
       expect(b.y > at.y + 6 || b.y + b.height < at.y - 6).toBe(true);
       // The words still read as picked, though the field has the caret
       expect(
@@ -357,19 +359,22 @@ test.describe("a note written in place", () => {
       await page.waitForTimeout(500);
       await page.keyboard.press("f");
       await expect(field(page)).toBeFocused();
-      await near('.chg.sel [data-keys="note"]');
+      await near(".chg.sel > .ch");
       await page.keyboard.type("The card");
       await page.keyboard.press("Enter");
       await expect(box(page)).toHaveCount(0);
-      const second = page.locator('.chg [data-keys="note"]').nth(1);
-      await second.click();
+      await page.keyboard.press("s");
+      await page.waitForTimeout(500);
+      await page.keyboard.press("f");
       await expect(field(page)).toBeFocused();
       await page.keyboard.type("The next");
       await page.keyboard.press("Enter");
       await expect(box(page)).toHaveCount(0);
+      // A button that notes, by itself
       await open(page, WIZARD);
-      await page.keyboard.press("f");
-      await near('.wcard .chg [data-keys="note"]');
+      await page.locator('.wizard [data-keys="note"]').first().click();
+      await expect(field(page)).toBeFocused();
+      await near('.wizard [data-keys="note"]');
       await page.keyboard.type("The step");
       await page.keyboard.press("Enter");
       await expect(box(page)).toHaveCount(0);

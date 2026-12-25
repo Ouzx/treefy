@@ -102,6 +102,18 @@ describe("a node's name and words, with no code, doc or marker in them", () => {
     });
   });
 
+  test("a note's too, after its arrow or by itself", () => {
+    expect(
+      says(
+        "Paid → by card\n          its receipt kept → src/receipt.ts\n          src/log.ts\n          asked → told ← see [[docs/post]]"
+      )
+    ).toEqual({
+      name: "Paid",
+      text: ["by card", "its receipt kept", "asked → told (see [[docs/post]])"],
+      refs: ["src/receipt.ts", "src/log.ts"],
+    });
+  });
+
   test("code inside a sentence stays a word of it", () => {
     expect(says("Paid → read by `src/pay.ts#pay` at night").text).toEqual([
       "read by `src/pay.ts#pay` at night",

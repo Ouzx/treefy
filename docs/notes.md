@@ -111,7 +111,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── Markdown, its words kept as written, an empty one refused; never sent to GitHub → apps/local/shared/notes.ts#saveMessage
 │   ├── treefy message → printed back, to edit and write again; treefy mcp's message tool the same → apps/cli/verbs/mcp.ts
 │   └── The app reads it → GET /api/message, or the ones a snapshot page holds → apps/local/snapshot.ts
-│         Review's PR view shows it in place of the PR's description, said so; Diff shows the PR's (ADR-130) ← see [[docs/web]]
+│         Review's header shows it in place of the PR's description; Diff shows the PR's (ADR-130) ← see [[docs/web]]
 └── 6. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn

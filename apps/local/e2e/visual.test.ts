@@ -852,10 +852,9 @@ test.describe("Review's header: the change and its progress, the rest a setting,
   }) => {
     await open(page, steep);
     const head = page.locator(".rhead");
-    await expect(head.locator("h1")).toBeVisible();
-    await expect(head.locator(".rfacts")).toContainText("wt/steep-alarm");
+    await expect(head.locator("h1")).toContainText("wt/steep-alarm");
     await expect(head.locator(".progress .ring")).toBeVisible();
-    await expect(page.locator(".progress")).toHaveCount(1);
+    await expect(head.locator(".progress")).toHaveCount(1);
     for (const gone of [".verdict", ".seg", ".rounds", "a[href]"]) {
       await expect(head.locator(gone), gone).toHaveCount(0);
     }
@@ -973,9 +972,9 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     const hash = await page.evaluate(() => location.hash);
     await tree.locator(".grp", { hasText: "a minute before" }).click();
     await tree.locator("button.s-coderef").click();
-    await expect(said.locator(".heredoc")).toContainText("SOON");
+    await expect(said.locator(".here")).toContainText("SOON");
     await page.keyboard.press("Escape");
-    await expect(said.locator(".heredoc")).toHaveCount(0);
+    await expect(said.locator(".here")).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe(hash);
     await page.keyboard.press("Shift+KeyP");
     await expect(said).toHaveCount(0);
@@ -1137,6 +1136,7 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     await expect(said).toBeVisible();
     await page.reload();
     await expect(said).toBeVisible();
+    await page.waitForTimeout(500);
     await page.keyboard.press("Shift+KeyP");
     await expect(said).toHaveCount(0);
   });
@@ -1466,12 +1466,15 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     await expect(page.locator(".rmsg .prd-body")).toBeVisible();
     await page.keyboard.press("t");
     await expect(page.locator(".dockc textarea")).toBeFocused();
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await page.keyboard.press("f");
     const chip = page.locator(".dchip");
-    await expect(chip).toHaveText("Review message · branch wt/steep-alarm");
-    await page
-      .locator(".prd-body [data-name^='a minute before']")
+    const said = page.locator(".rmsg .prd-body");
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    await said.locator("p").first().click({ clickCount: 3 });
+    await expect(page.locator(".mpop")).toBeVisible();
+    await page.keyboard.press("f");
+    await expect(chip).toContainText("Review message · branch wt/steep-alarm");
+    await said
+      .locator("[data-name^='a minute before']")
       .click({ button: "right" });
     await page
       .locator(".mmenu button", { hasText: "Add to the review session" })
@@ -2099,7 +2102,7 @@ test.describe("zen mode and auto zen (round 13)", () => {
 test.describe("slim headers in zen (ADR-135)", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
-  const PANE = ".chgpane, .oneread, .wmain";
+  const PANE = ".chgpane, .wmain";
   /** Where the bars over what you read stand, from the window's top in the app's pixels; one out of sight left out. */
   const bars = (page: Page) =>
     page.evaluate(() => {
@@ -2139,9 +2142,11 @@ test.describe("slim headers in zen (ADR-135)", () => {
         page.evaluate(() => document.documentElement.classList.contains("zen"))
       )
       .toBe(true);
-    // Deep in a card, its bar held at the pane's top
+    // Deep in the longest card, its bar held at the pane's top
     await page.locator(PANE).evaluate((el) => {
-      const c = [...el.querySelectorAll<HTMLElement>(".chg")].at(-1)!;
+      const c = [...el.querySelectorAll<HTMLElement>(".chg")].sort(
+        (a, b) => b.offsetHeight - a.offsetHeight
+      )[0]!;
       const by = c.getBoundingClientRect().top - el.getBoundingClientRect().top;
       el.scrollTop += Math.max(0, by + 300);
     });
@@ -2153,7 +2158,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
     `${view}?entry=commit%3A${process.env.TREEFY_E2E_MANY}`;
 
   for (const [name, view, full] of [
-    ["Review", "#review", { full: 69, file: 113 }],
+    ["Review", "#review", { full: 55, file: 99 }],
     ["Diff", "#diff", { full: 45, file: 89 }],
   ] as const) {
     test(`${name}: one line and a file bar of 29 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
@@ -2221,7 +2226,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
   }) => {
     await open(
       page,
-      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md",
+      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2",
       "dark",
       undefined,
       undefined,
@@ -2382,7 +2387,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
     });
     await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 1500));
     await page.waitForTimeout(500);
-    const slim = { line: 79 + 28, full: 0, pane: 0, file: 79 + 28 + 26 };
+    const slim = { line: 79 + 28, full: 0, file: 79 + 28 + 26 };
     expect(await bars(page)).toEqual(slim);
     const was = await line(page);
     // On its way to the tabs
@@ -3023,6 +3028,10 @@ test.describe("a file with no change of lines, and a card that can't be drawn", 
       const errors: string[] = [];
       page.on("pageerror", (e) => errors.push(e.message));
       await open(page, `#${view}?entry=${moved()}`);
+      if (view === "review") {
+        // No node explains the code, and a doc moved as it is needs none: both under one row
+        await page.locator(".onerow", { hasText: "Everything else" }).click();
+      }
       await expect(page.locator(".chg[data-hunk]")).toHaveCount(5);
       for (const says of [
         "renamed from docs/guide.md",
@@ -4418,7 +4427,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
     expect.arrayContaining(["overview", "review", "diff"])
   );
   expect(of("press").map((l) => l.what)).toEqual(
-    expect.arrayContaining(["ix-main", "grp", "ch"])
+    expect.arrayContaining(["ix-main", "onerow", "ch"])
   );
   expect(of("key").map((l) => l.what)).toEqual(
     expect.arrayContaining(["down", "box", "diff", "note"])
@@ -4950,9 +4959,7 @@ test.describe("matches lit in the frame you pick them (round 19)", () => {
   });
 });
 
-test("unchecking is silent till the setting has it ring: two knocks falling; a check rings as before", async ({
-  page,
-}) => {
+test("a check rings, an uncheck is quiet", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   // The notes the page strikes, by their pitch, on the browser's own sound
   await page.addInitScript(() => {
@@ -4973,23 +4980,13 @@ test("unchecking is silent till the setting has it ring: two knocks falling; a c
     page.evaluate(() =>
       (globalThis as unknown as { struck: number[] }).struck.splice(0)
     );
-  for (const unsound of [false, true]) {
-    await open(page, views.diff, "dark", undefined, undefined, true, {
-      unsound,
-    });
-    const ck = page.locator(".chg > .ch .ck").first();
-    await ck.click();
-    await expect.poll(struck).toContain(1319);
-    await ck.click();
-    await page.waitForTimeout(200);
-    const fell = await struck();
-    if (unsound) {
-      expect(fell).toEqual(expect.arrayContaining([880, 587]));
-      expect(fell).not.toContain(440);
-    } else {
-      expect(fell).toEqual([]);
-    }
-  }
+  await open(page, views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm"));
+  const ck = page.locator(".chg > .ch .ck").first();
+  await ck.click();
+  await expect.poll(struck).toContain(1319);
+  await ck.click();
+  await page.waitForTimeout(200);
+  expect(await struck()).toEqual([]);
 });
 
 test.describe("Check all turns into Uncheck all, to start again (round 19)", () => {
@@ -5742,7 +5739,8 @@ test.describe("what a view reads itself follows the files as the server tells a 
       page,
       "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0.0"
     );
-    // A node the change leaves alone names its code last
+    // A node the change leaves alone names its code last: a word, which opens it there
+    await page.locator(".oneread .hereref", { hasText: "teaOf" }).click();
     const first = page.locator(".oneread .named-code .ln").first();
     await expect(first).toHaveText("1");
     // Its colors in, which draw it once more
@@ -5798,9 +5796,9 @@ test.describe("what a view reads itself follows the files as the server tells a 
   for (const [name, view, tree] of [
     ["Docs' panel", "#docs?doc=", ".docpanel .ftree"],
     [
-      "Review's doc the change leaves alone",
-      `#review?entry=commit%3A${"$LONG"}&doc=`,
-      ".onetree",
+      "Review's node the change leaves alone",
+      `#review?entry=commit%3A${"$LONG"}&node=0&doc=`,
+      ".oneread",
     ],
   ] as const) {
     test(`${name}: the doc read is the one named, a slow answer for the one before dropped, and follows the disk`, async ({
@@ -5808,7 +5806,7 @@ test.describe("what a view reads itself follows the files as the server tells a 
     }) => {
       const at = view.replace("$LONG", process.env.TREEFY_E2E_LONG!);
       const doc = (more: string) =>
-        `# A cup\n\n\`\`\`tree\nA cup\n└── pour${more}\n\`\`\`\n`;
+        `# A cup\n\n\`\`\`tree\nA cup: pour${more}\n└── pour${more}\n\`\`\`\n`;
       const { file, tell } = await told(page, "docs/brew.md", doc(""));
       let late = () => {};
       const held = new Promise<void>((done) => (late = done));

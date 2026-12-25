@@ -106,17 +106,14 @@ const titled = (name: string): [string, string] => {
 
 const nodeOf = ({ v, id }: Part): Node => v.m.byId.get(id)!;
 
-/** What a node's line says: its name, what follows it, one line a note under it, and the code it only points at. */
-function said(n: Node) {
-  const refs: Ref[] = [];
-  const cut = cutOf(n.spans);
-  const head = cleaned(n.spans.slice(0, cut), refs);
-  const whole = tidied(plain(head));
-  const [name, sentence] = titled(whole);
-  // What follows, an arrow at a time: one that only points at code is its place
+/**
+ * What a line says after `first`, an arrow at a time: a step that only points at code is its place, put in `refs`; its cross-link in
+ * brackets after it all.
+ */
+function wordsOf(list: readonly Span[], refs: Ref[], first = "") {
   const steps: Span[][] = [[]];
   let see: Span[] = [];
-  for (const s of n.spans.slice(cut)) {
+  for (const s of list) {
     if (s.kind === "arrow" || s.kind === "leader") {
       steps.push([]);
     } else if (s.kind === "xref") {
@@ -132,19 +129,25 @@ function said(n: Node) {
     }
     return tidied(markdown(cleaned(step, refs))) || [];
   });
-  const says = [literal(sentence), ...words].filter(Boolean).join(" → ");
+  const says = [first, ...words].filter(Boolean).join(" → ");
   const cross = tidied(markdown(cleaned(see, refs)));
-  const line = cross
+  return cross
     ? says
       ? `${says} (${cross})`
       : cross[0]!.toUpperCase() + cross.slice(1)
     : says;
+}
+
+/** What a node's line says: its name, what follows it, one line a note under it, and the code it only points at. */
+function said(n: Node) {
+  const refs: Ref[] = [];
+  const cut = cutOf(n.spans);
+  const head = cleaned(n.spans.slice(0, cut), refs);
+  const whole = tidied(plain(head));
+  const [name, sentence] = titled(whole);
+  const line = wordsOf(n.spans.slice(cut), refs, literal(sentence));
   const notes = n.notes.flatMap(({ spans, diff }) => {
-    if (onlyRefs(spans)) {
-      refs.push(...refsIn(spans));
-      return [];
-    }
-    const text = tidied(markdown(cleaned(spans, refs)));
+    const text = wordsOf(spans, refs);
     return text ? [{ text, diff }] : [];
   });
   return { name, line, notes, refs };
