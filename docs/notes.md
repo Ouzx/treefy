@@ -79,7 +79,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)
 │   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   │     a file that isn't UTF-8 refused, to apply by hand; one already applied, 409, so a second press never adds its lines again
-│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
+│   │     written whole or not at all, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   ├── One note by itself → read, answered and left open, changed, deleted, or left for another agent
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)

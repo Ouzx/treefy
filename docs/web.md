@@ -161,7 +161,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, one put back as its base has it too, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
-│   │   │     written in place, its mode and any link to it kept; a link out of its worktree, or a path in git's own folder, named straight or through a link, refused (apps/local/modules/files/files.routes.ts#filesRoutes)
+│   │   │     written whole or not at all, its mode and any link to it kept; a link out of its worktree, or a path in git's own folder, named straight or through a link, refused (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   │   │     a CRLF file's lines read without their \r and written with them, its last line's as the line it replaces, so its endings never mix
 │   │   │     a file that isn't UTF-8 refused, to apply by hand, so its other lines are never written back changed; one that already reads as it makes it, 409, so a second press writes nothing
 │   │   │     each with its checks rolled up, its reviews' decision and what GitHub says of merging it; a failing check's run linked when it's a web page (apps/local/modules/prs/prs.ts#checksOf)

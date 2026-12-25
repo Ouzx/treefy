@@ -1,10 +1,4 @@
-import {
-  existsSync,
-  readFileSync,
-  realpathSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
 import { branchOf, linkedDir, targetOf } from "@treefy/core";
@@ -18,7 +12,7 @@ import { fail, imageSent, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
 import { autoLink, linkedRepos, nameFlaw } from "../../shared/links";
-import { noteById } from "../../shared/notes";
+import { noteById, putText } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
 import { worktreeFile } from "./worktree";
 
@@ -187,7 +181,7 @@ export async function filesRoutes(
         return fail(400, message(e));
       }
       // The file the path names, through a link that stays in its worktree; never in git's own folder, a worktree's .git file
-      // included, named straight or through a link: written in place, so its mode, and a link to it, stay
+      // included, named straight or through a link: written whole where the link leads, so its mode, and a link to it, stay
       const named = join(place.dir, place.path);
       const file = existsSync(named) ? realpathSync(named) : named;
       const tree = `${realpathSync(place.dir)}/`;
@@ -247,7 +241,7 @@ export async function filesRoutes(
           (i < all.length - 1 ? crlf : last) ? `${l}\r` : l
         )
       );
-      writeFileSync(file, lines.join("\n"));
+      putText(file, lines.join("\n"));
       return Response.json({ file: n.at.file });
     }
   }
