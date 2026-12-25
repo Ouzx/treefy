@@ -241,7 +241,8 @@
   padding: 0 48px 0 28px;
 }
 /* Two levels of it, by room (one.ts#pageOf): a flow starts something new, under a line; a node in it stands apart; one of a sentence
-   reads on from the node it's under */
+   reads on from the node it's under. Never by what's drawn beside a block: one whose own room changes as that comes lets go of what's
+   read in it, as the browser holds nothing in a box whose padding changed */
 .blk:not(.code) {
   padding-top: var(--room);
 }
@@ -267,7 +268,7 @@
 .blk.short {
   --room: 12px;
 }
-.blk.flow.over + .blk.node {
+.blk.led {
   --room: 14px;
 }
 .blk.code {
@@ -282,6 +283,11 @@
   background: var(--accent);
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+/* As high as its block, either would be what the browser holds in place as something over the line read is drawn, not that line */
+.blk::before,
+.blk::after {
+  overflow-anchor: none;
 }
 .blk:not(.code)::before {
   top: var(--room);

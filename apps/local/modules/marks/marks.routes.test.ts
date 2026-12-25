@@ -10,7 +10,13 @@ describe("your review, kept for every app", () => {
   const LATER = "2026-11-25T11:00:00.000Z";
   const CODE = "c:src/job.ts:1x";
   const NODE = "n:docs/job.md#send it:2y";
-  const DONE = { rev: "h1", at: AT, file: "src/job.ts", lines: ["-a", "+b"] };
+  const DONE = {
+    rev: "h1",
+    at: AT,
+    file: "src/job.ts",
+    lines: ["-a", "+b"],
+    whole: 1,
+  };
   /** Posts a change to a review, or with `merge` entries to merge in, as the app does: JSON, unless headers say otherwise. */
   const poster =
     (send: Awaited<ReturnType<typeof start>>["send"]) =>
@@ -151,6 +157,7 @@ describe("your review, kept for every app", () => {
       { ...ok, mark: { [CODE]: { ...DONE, rev: 7 } } },
       { ...ok, mark: { [CODE]: { ...DONE, file: "../x.ts" } } },
       { ...ok, mark: { [CODE]: { ...DONE, lines: [1] } } },
+      { ...ok, mark: { [CODE]: { ...DONE, whole: 0 } } },
       { ...ok, mark: { [CODE]: { ...DONE, color: "red" } } },
       { ...ok, mark: { "": DONE } },
       { entry: "branch:wt/send", unmark: CODE },

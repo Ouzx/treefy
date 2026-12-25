@@ -17,8 +17,8 @@ import { outline } from "../../shared/outline";
 import type { TourStep } from "../../types";
 import { REST, walkOf } from "../wizard/walk";
 import type { Fold } from "../wizard/walk";
-import { algosOf } from "./algo";
-import type { Algo } from "./algo";
+import { algosOf } from "./algorithms";
+import type { Algo } from "./algorithms";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { nameOf } from "./prose";
@@ -235,8 +235,10 @@ function keyOf({ v, id }: Part) {
 
 export interface OneTree {
   root: One;
-  /** The nodes with something of their own to review, or a call on them, in the tree's order: what W and S walk. */
+  /** The nodes with something of their own to review, or a call on them, in the tree's order. */
   walk: readonly One[];
+  /** Those as the page beside the tree reads them, an algorithm's cases right after its function: what W and S walk there. */
+  order: readonly One[];
   /** The node that stands for a doc's node, or for the whole doc; in Everything else, a group by its title. */
   at: (doc: string, node?: string) => One | undefined;
   /** The node a change is read under: the first that explains it, else its group of Everything else. */
@@ -542,14 +544,16 @@ export function oneTree(
   }
 
   const walk: One[] = [];
-  const homeOf = new Map<string, One>();
+  const order = new Set<One>();
+  const reads = (o: One) =>
+    o.own.length > 0 || (o.said.length > 0 && o !== root);
   const go = (o: One) => {
-    if (o.own.length || (o.said.length && o !== root)) {
+    if (reads(o)) {
       walk.push(o);
-      for (const x of itemsOf(o, review)) {
-        if (!homeOf.has(x.key)) {
-          homeOf.set(x.key, o);
-        }
+    }
+    for (const x of [o, ...casesOf(o).map((c) => c.o)]) {
+      if (reads(x)) {
+        order.add(x);
       }
     }
     for (const k of o.kids) {
@@ -559,6 +563,14 @@ export function oneTree(
     }
   };
   go(root);
+  const homeOf = new Map<string, One>();
+  for (const o of order) {
+    for (const x of itemsOf(o, review)) {
+      if (!homeOf.has(x.key)) {
+        homeOf.set(x.key, o);
+      }
+    }
+  }
 
   /** Makes a doc's nodes down to its root, from the root tree on. */
   const reach = (doc: string): One | undefined => {
@@ -589,6 +601,7 @@ export function oneTree(
   return {
     root,
     walk,
+    order: [...order],
     at: (doc, id) =>
       doc
         ? doc === LOOSE
@@ -603,18 +616,34 @@ export function oneTree(
   };
 }
 
-/** The node next to one in a walk of its tree, after it or before, from one the walk leaves out too: a heading, one the change leaves alone. */
+/** The way down the tree to a node: which child, a level each. */
+const wayDown = (o: One): number[] =>
+  o.up ? [...wayDown(o.up), o.up.kids.indexOf(o)] : [];
+/** The same as the page reads it: an algorithm's case comes before all else under its function. */
+export function wayRead(o: One): number[] {
+  for (let f = o.up; f; f = f.up) {
+    const i = casesOf(f).findIndex((c) => c.o === o);
+    if (i !== -1) {
+      return [...wayDown(f), -1, i];
+    }
+  }
+  return wayDown(o);
+}
+
+/**
+ * The node next to one in a walk of its tree, after it or before, from one the walk leaves out too: a heading, one the change leaves alone,
+ * by the `way` to each in that walk.
+ */
 export function beside(
   walk: readonly One[],
   from: One,
-  down: boolean
+  down: boolean,
+  way = wayDown
 ): One | undefined {
   const i = walk.indexOf(from);
   if (i !== -1) {
     return walk[i + (down ? 1 : -1)];
   }
-  const way = (o: One): number[] =>
-    o.up ? [...way(o.up), o.up.kids.indexOf(o)] : [];
   const at = way(from);
   const after = (o: One) => {
     const to = way(o);
@@ -711,16 +740,22 @@ function restOf(
   };
 }
 
-/** The changes a node's own lines explain, before the change and after it, each once, in the order of the files. */
-export function itemsOf(o: One, review: Review): Item[] {
-  if (o.group) {
-    return o.group.items;
-  }
-  const seen = new Set<string>();
-  return partsOf(o).flatMap(({ v, id }) =>
-    changesAt(review, v, id).filter((x) => !seen.has(x.key) && seen.add(x.key))
-  );
-}
+/** Changes each once, a file's together: a card each. */
+const byFile = (items: readonly Item[]): Item[] =>
+  [
+    ...Map.groupBy(
+      new Map(items.map((x) => [x.key, x])).values(),
+      (x) => x.f.path
+    ).values(),
+  ].flat();
+/** The changes a node's own lines explain, before the change and after it, each once, a file's together. */
+export const itemsOf = (o: One, review: Review): Item[] =>
+  o.group
+    ? o.group.items
+    : byFile(partsOf(o).flatMap(({ v, id }) => changesAt(review, v, id)));
+/** An algorithm's changes, its function's and its cases', whatever node before it they're read under too. */
+export const codeOf = (o: One, review: Review): Item[] =>
+  byFile([o, ...casesOf(o).map((c) => c.o)].flatMap((x) => itemsOf(x, review)));
 
 /** The algorithm a node names the function of, or none. */
 export const algoOf = (o: One): Algo | undefined => {
@@ -915,6 +950,8 @@ export interface Piece {
   /** Its changes the filter lets through, each under the first node on the page that explains it, and how many it hides. */
   items: Item[];
   off: number;
+  /** What its cards show: its own changes, and in an algorithm's function those read under a node before it too, as it's read whole. */
+  code: Item[];
   /** The nodes its other changes are read under. */
   under: One[];
   /** How many nodes with something to review its row has folded away. */
@@ -975,6 +1012,7 @@ export function pageOf(
       over: back ? [now, ...before] : before,
       items: [],
       off: 0,
+      code: [],
       under: [],
       away: 0,
       cases: [],
@@ -1047,29 +1085,28 @@ export function pageOf(
     if (!heads(o)) {
       headings();
     }
-    const all =
-      o.own.length || asked.has(o.key)
+    const all = byFile([
+      ...(o.own.length || asked.has(o.key)
         ? itemsOf(o, review).filter((x) => !old(x) || !o.own.length)
-        : [];
-    for (const x of cases.flatMap((c) => itemsOf(c.o, review))) {
-      if (!old(x) && !all.some((y) => y.key === x.key)) {
-        all.push(x);
-      }
-    }
+        : []),
+      ...cases.flatMap((c) => itemsOf(c.o, review)).filter((x) => !old(x)),
+    ]);
     const mine = all.filter((x) => !home.has(x.key));
-    const under = new Set(all.flatMap((x) => home.get(x.key) ?? []));
+    const under = cases.length ? [] : all.flatMap((x) => home.get(x.key) ?? []);
     for (const x of mine) {
       home.set(x.key, o);
     }
     const items = mine.filter(shown);
+    const code = cases.length ? all.filter(shown) : items;
     put(
       {
         o,
         depth,
         bare,
         items,
-        off: mine.length - items.length,
-        under: [...under],
+        off: (cases.length ? all : mine).length - code.length,
+        code,
+        under: [...new Set(under)],
         away,
         cases,
       },

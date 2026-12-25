@@ -15,7 +15,7 @@ import type { Marked } from "../../types";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { fileSince, movedIn, movedOn } = await import("./since");
+const { fileSince, movedIn, movedOn, remember } = await import("./since");
 
 /** A file of forty lines and what a change makes of it: `[line, the lines there now]`, each a hunk with two lines around it. */
 const LINES = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
@@ -58,12 +58,13 @@ const of = (files: FileChange[]) =>
     []
   );
 /** Your check of everything in a file as it was then: its marks, and what they remember. */
-function checked(files: FileChange[], rev = "r1") {
+function checked(files: FileChange[], rev = "r1", whole = false) {
   const u = of(files);
+  const what = remember(u, new Set(whole ? u.all : []));
   const marked = Object.fromEntries(
     u.all.map((k): [string, Marked] => [
       k,
-      { rev, at: "2026-12-01T10:00:00Z", ...u.lines.get(k) },
+      { rev, at: "2026-12-01T10:00:00Z", ...what(k) },
     ])
   );
   return { had: new Set(u.all), marked };
@@ -116,25 +117,84 @@ describe("movedIn and movedOn: what you checked and has moved since", () => {
     expect(movedOn(u, had, marked, moved, "r2")).toBe(false);
   });
 
-  test("a hunk more in a file you checked at an earlier revision, or anything more after what you said of the change", () => {
-    const more = of([
-      changed([
-        [5, ["five"]],
-        [20, ["twenty"]],
-        [33, ["new"]],
-      ]).f,
-    ]);
-    const none = new Map<string, Marked>();
-    // What you checked in it gone altogether, too
+  const none = new Map<string, Marked>();
+  const more = of([
+    changed([
+      [5, ["five"]],
+      [20, ["twenty"]],
+      [33, ["new"]],
+    ]).f,
+  ]);
+
+  test("a file you had read whole holds more, or what you checked in it is gone", () => {
+    const whole = checked([was.f], "r1", true);
+    expect(movedOn(more, whole.had, whole.marked, none, "r2")).toBe(true);
     const other = of([changed([[33, ["new"]]]).f]);
     expect(movedOn(other, had, marked, none, "r2")).toBe(true);
-    expect(movedOn(more, had, marked, none, "r2")).toBe(true);
-    // At the same revision it was there, and you left it for later
+    // Unchecked by hand, one is yours to read again: nothing moved
+    const [one] = had;
+    const { [one!]: _, ...rest } = whole.marked;
+    expect(
+      movedOn(of([was.f]), new Set([...had].slice(1)), rest, none, "r2")
+    ).toBe(false);
+  });
+
+  test("a file you had half read, whatever lands meanwhile, is nothing that moved: not at that revision, nor at a later one", () => {
     expect(movedOn(more, had, marked, none, "r1")).toBe(false);
+    expect(movedOn(more, had, marked, none, "r2")).toBe(false);
+    // What was gone as you last checked the file, you know of
+    const [gone, ...kept] = Object.entries(marked);
+    const after = {
+      [gone![0].replace(/:[^:]+$/, ":gone")]: gone![1],
+      ...Object.fromEntries(
+        kept.map(([k, m]) => [
+          k,
+          { ...m, rev: "r2", at: "2026-12-02T10:00:00Z" },
+        ])
+      ),
+    };
+    const two = new Set(kept.map(([k]) => k));
+    expect(movedOn(more, two, after, none, "r3")).toBe(false);
+  });
+
+  test("once you've said something of the change, whatever comes after counts: a new file alone, more in one half read; till then neither", () => {
     const file = of([was.f, changed([[9, ["nine"]]], "src/b.ts").f]);
-    const said = { kind: "changes" as const, rev: "r1", at: "" };
-    expect(movedOn(file, had, marked, none, "r2", said)).toBe(true);
-    expect(movedOn(file, had, marked, none, "r1", said)).toBe(false);
+    for (const kind of ["approved", "changes"] as const) {
+      const said = { kind, rev: "r1", at: "" };
+      for (const u of [file, more]) {
+        expect(movedOn(u, had, marked, none, "r2")).toBe(false);
+        expect(movedOn(u, had, marked, none, "r2", said)).toBe(true);
+        // At the revision you said it of, nothing came
+        expect(movedOn(u, had, marked, none, "r1", said)).toBe(false);
+      }
+      // Nothing left to read, or nothing read to tell it from: nothing to turn
+      expect(movedOn(of([was.f]), had, marked, none, "r2", said)).toBe(false);
+      expect(movedOn(file, new Set(), {}, none, "r2", said)).toBe(false);
+    }
+  });
+
+  test("a hunk you've checked again since it moved says nothing of another like it", () => {
+    const like = changed([
+      [5, ["five"]],
+      [20, ["twenty", "and one"]],
+      [33, ["thirty"]],
+    ]).f;
+    like.hunks[2] = {
+      ...like.hunks[2]!,
+      lines: was.f.hunks[1]!.lines.slice(1),
+    };
+    const u = of([like]);
+    const [, second] = u.all;
+    const again = {
+      ...marked,
+      [second!]: {
+        rev: "r2",
+        at: "2026-12-02T10:00:00Z",
+        ...u.lines.get(second!),
+      },
+    };
+    expect(movedIn(u, had, again).size).toBe(1);
+    expect(movedIn(u, new Set([...had, second!]), again).size).toBe(0);
   });
 });
 

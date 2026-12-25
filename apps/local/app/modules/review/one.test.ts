@@ -17,6 +17,7 @@ import type { TourStep } from "../../types";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const {
+  beside,
   covers,
   itemsOf,
   joined,
@@ -29,6 +30,7 @@ const {
   sameIn,
   shows,
   stretches,
+  wayRead,
 } = await import("./one");
 const { linesOf, prose, refsOf } = await import("./prose");
 const { movedIn, remember } = await import("./since");
@@ -831,6 +833,118 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
   });
 });
 
+describe("an algorithm among the nodes around it (ADR-164)", () => {
+  const lines = (words: string) =>
+    doc(
+      "Till",
+      [
+        "Till: counted at noon",
+        `├── the drawer → ${words} → src/till.ts#count`,
+        "└── counted → once → src/till.ts#count",
+        `    ├── a coin → ${words}`,
+        `    ├── asked → ${words} → src/people.ts#ask`,
+        "    ├── a stamp → no money",
+        `    └── a note → ${words}`,
+      ].join("\n")
+    );
+  const [before, after] = [lines("weighed"), lines("measured")];
+  const r: Review = {
+    ...review,
+    files: [
+      file("src/people.ts"),
+      {
+        ...file("src/till.ts"),
+        hunks: [1, 50].map((at) => ({
+          ...file("src/till.ts", ["-a", `+b${at}`]).hunks[0]!,
+          new: at,
+        })),
+      },
+    ],
+    docs: [
+      {
+        path: "docs/till.md",
+        title: "Till",
+        status: "modified",
+        attach: [],
+        ...docDiff(treeDoc(before), treeDoc(after)),
+      },
+    ],
+    links: [],
+    needless: [],
+  };
+  const { names: named, byId } = docView(r, r.docs[0]!).m;
+  const id = (name: string) =>
+    [...named].find(([i, n]) => n === name && byId.get(i)!.diff !== "-")![0];
+  r.links = [
+    ["the drawer", "src/till.ts", 0] as const,
+    ["counted", "src/till.ts", 0] as const,
+    ["counted", "src/till.ts", 1] as const,
+    ["asked", "src/people.ts", 0] as const,
+  ].map(([name, path, hunk]) => ({
+    file: path,
+    hunk,
+    doc: "docs/till.md",
+    node: id(name),
+    ref: `${path}#${name === "asked" ? "ask" : "count"}`,
+    by: "symbol" as const,
+    lines: { side: "+" as const, first: 1, last: 60 },
+  }));
+  const views = r.docs.map((d) => docView(r, d));
+  const tree = oneTree(
+    { ...catalog, root: undefined, roots: [], flows: [] },
+    r,
+    views,
+    units(r, views),
+    new Map(),
+    "till"
+  );
+  const page = pageOf(
+    rowsOf(tree.root, new Map(), false),
+    r,
+    new Set(),
+    () => true
+  );
+  const at = (name: string) => tree.at("docs/till.md", id(name))!;
+
+  test("its code is there whole, a change read under a node before it too, though it's picked and counted there", () => {
+    expect(
+      page.map((p) => [
+        p.o.name,
+        p.items.map((x) => x.i),
+        p.code.map((x) => x.i),
+        p.under.length,
+      ])
+    ).toEqual([
+      ["the drawer", [0], [0], 0],
+      ["counted", [1], [0, 1], 0],
+      ["asked", [0], [0], 0],
+    ]);
+  });
+
+  test("S goes through the change as the page reads it, its cases before what else is under its function; so the page never goes back up", () => {
+    const names = (list: readonly One[]) => list.map((o) => o.name);
+    expect(names(tree.order)).toEqual([
+      "the drawer",
+      "counted",
+      "a coin",
+      "a note",
+      "asked",
+    ]);
+    // The tree's own way is the tree's
+    expect(names(tree.walk)).toEqual([
+      "the drawer",
+      "counted",
+      "a coin",
+      "asked",
+      "a note",
+    ]);
+    // From a case the change leaves alone, too
+    const from = (down: boolean) =>
+      beside(tree.order, at("a stamp"), down, wayRead)?.name;
+    expect([from(false), from(true)]).toEqual(["a coin", "a note"]);
+  });
+});
+
 describe("since your last check: what's new to you, as the tree and the page have it", () => {
   /** The review of the shop's orders once its doc says `now`, and what your check of all of it remembers. */
   const at = (now: string, files = review.files) => {
@@ -861,7 +975,11 @@ describe("since your last check: what's new to you, as the tree and the page hav
   const marked = Object.fromEntries(
     before.u.all.map((k) => [
       k,
-      { rev: "r1", at: "2026-12-01T10:00:00Z", ...remember(before.u)(k) },
+      {
+        rev: "r1",
+        at: "2026-12-01T10:00:00Z",
+        ...remember(before.u, new Set())(k),
+      },
     ])
   );
   const old = new Set(before.u.all);

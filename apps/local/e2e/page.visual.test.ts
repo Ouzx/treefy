@@ -275,6 +275,40 @@ test.describe("a pick brings the page to it", () => {
     expect((await stands(page)).top).toBe(at.top);
   });
 
+  test("Alt and S stops at every change, those not drawn yet too, and Alt and W at the same ones back", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await read(page);
+    const walk = async (key: string) => {
+      const out: string[] = [];
+      for (;;) {
+        await page.keyboard.press(key);
+        await rest(page, 90);
+        const at = new URLSearchParams(page.url().split("?").at(-1));
+        const now = `${at.get("file")} ${at.get("hunk")}`;
+        if (out.at(-1) === now || out.length > 60) {
+          return out;
+        }
+        out.push(now);
+      }
+    };
+    await row(page, "1. placed").click();
+    await rest(page);
+    const down = await walk("Alt+KeyS");
+    // Every change there is, as Diff lists them
+    const files = new Set(down.map((x) => x.split(" ")[0]));
+    expect([...files].filter((f) => f!.startsWith("src/round/"))).toHaveLength(
+      12
+    );
+    expect(files).toContain("test/again.test.ts");
+    const up = await walk("Alt+KeyW");
+    expect(up.toReversed()).toEqual([
+      "src/orders/order.ts 0",
+      ...down.slice(0, -1),
+    ]);
+  });
+
   test("from its first node to its verdict by S alone, no pane is empty, and past the last node comes the verdict", async ({
     page,
   }) => {
@@ -618,6 +652,50 @@ test.describe("what you read stays where it is", () => {
     }
   });
 
+  test("its end is its end before it's drawn too; and in the middle of a card, what grows over the line read moves it no more than what grows over the card", async ({
+    page,
+  }) => {
+    await read(page);
+    // As the End key and the scrollbar go: what isn't drawn yet has its room
+    await page.locator(".chgpane").evaluate((pane) => {
+      pane.scrollTop = pane.scrollHeight;
+    });
+    await rest(page);
+    await expect(page.locator(".oneend")).toBeInViewport();
+    expect((await stands(page)).row).toBe("Tests");
+    await row(page, "Church Hill").click();
+    await rest(page);
+    await wheel(page, 3, 120);
+    await rest(page);
+    for (const over of [".chg .cl", ".chg", ".blk"]) {
+      const by = await page.evaluate(async (over) => {
+        const pane = document
+          .querySelector(".chgpane")!
+          .getBoundingClientRect();
+        const line = document
+          .elementFromPoint(pane.left + 400, pane.top + 300)!
+          .closest(".cl")!;
+        const was = line.getBoundingClientRect().top;
+        const more = document.createElement("div");
+        more.style.height = "50px";
+        const first =
+          over === ".chg .cl"
+            ? line.parentElement!.firstElementChild!
+            : line.closest(over)!;
+        first.before(more);
+        for (let i = 0; i < 3; i++) {
+          await new Promise(requestAnimationFrame);
+        }
+        const now = line.getBoundingClientRect().top;
+        more.remove();
+        return [first.getBoundingClientRect().top < pane.top, now - was];
+      }, over);
+      expect(by[0], over).toBe(true);
+      expect(Math.abs(by[1] as number), over).toBeLessThanOrEqual(1);
+      await rest(page, 200);
+    }
+  });
+
   test("your agent commits, more over it and under it: the line stays, and so does the pick", async ({
     page,
   }) => {
@@ -636,6 +714,7 @@ test.describe("what you read stays where it is", () => {
           undo = commits({
             "src/orders/again.ts": more,
             "src/round/mill-lane.ts": more,
+            "src/round/old-bridge.ts": more,
             "src/round/weir-walk.ts": more,
           });
           await expect(
@@ -773,6 +852,62 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
     }
   });
 
+  test("a commit that lands on a doc half read brings no switch; on one read whole, what it adds does", async ({
+    page,
+  }) => {
+    const more = {
+      "docs/round.md": (t: string) =>
+        t.replace("└── Last House", "├── New Mews → by foot\n└── Last House"),
+    };
+    await read(page);
+    await row(page, "Mill Lane").locator(".ck").click();
+    await expect(row(page, "Mill Lane").locator(".ck")).toHaveClass(/done/);
+    let undo = commits(more);
+    try {
+      await again(page);
+      await expect(row(page, "New Mews")).toHaveCount(1);
+      await expect(since(page)).toHaveCount(0);
+      undo();
+      await checked(page);
+      undo = commits(more);
+      await again(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      expect(await names(page)).toEqual(["the round", "New Mews"]);
+    } finally {
+      undo();
+    }
+  });
+
+  test("a new file alone brings the switch once you've given a verdict, and not before", async ({
+    page,
+  }) => {
+    const added = () => {
+      const at = join(process.env.TREEFY_E2E_BAKEHOUSE!, "src/ferment.ts");
+      writeFileSync(at, "export const HOURS = 12;\n");
+      return commits({});
+    };
+    await checked(page);
+    let undo = added();
+    try {
+      await again(page);
+      await expect(page.locator(".ccount .num")).toHaveText("25/26");
+      await expect(since(page)).toHaveCount(0);
+      undo();
+      await again(page);
+      await expect(page.locator(".ccount .num")).toHaveText("25/25");
+      await page.keyboard.press("KeyR");
+      await expect(page.locator(".csaid")).toHaveText("Approved");
+      undo = added();
+      await again(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".oneread .chg .fp")).toHaveText([
+        "src/ferment.ts",
+      ]);
+    } finally {
+      undo();
+    }
+  });
+
   test("its state is one for Review, Diff and the Wizard; what you check there stays till you turn it", async ({
     page,
   }) => {
@@ -839,6 +974,16 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
         timeout: 20_000,
       });
       expect(await names(page)).toEqual(before);
+      // Taken back, it's all as it was, the switch too
+      await page.keyboard.press("Shift+KeyQ");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Uncheck all" }).click();
+      await rest(page);
+      await expect(since(page)).toHaveCount(0);
+      await page.keyboard.press("Control+KeyZ");
+      await rest(page);
+      await expect(page.locator(".ccount .num")).toHaveText("24/25");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("button", { name: "Uncheck all" }).click();
       await rest(page);
       await expect(page.locator(".ccount .num")).toHaveText("0/25");
@@ -921,9 +1066,126 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
     // Its code checked alone, it stays till its cases are read
     await page.keyboard.press("Control+KeyZ");
     await rest(page);
+    // Every change of its card, whatever the tree unfolded since it was drawn
+    await page.locator(".flowpane .onerow.same").first().click();
+    await rest(page);
     await algo.locator(".ch .ck").click();
     await rest(page);
+    await expect(algo.locator(".chg")).toHaveClass(/done/);
     await expect(src.first()).toBeVisible();
+  });
+
+  test("its function is there though its nodes' changes are in another file, its changes lit though a node before it has them; and S never goes back up the page", async ({
+    page,
+  }) => {
+    await read(page);
+    const made = (path: string, turn: (text: string) => string) => {
+      const at = join(process.env.TREEFY_E2E_BAKEHOUSE!, path);
+      writeFileSync(at, turn(readFileSync(at, "utf-8")));
+    };
+    try {
+      git("checkout", "-q", "-B", "wt/till-apart", "main");
+      made("docs/till.md", (t) =>
+        t
+          .replace("```tree\n", "```tree\nLegend: ① must read\n")
+          .replace(
+            "coins → by their size",
+            "① coins → by their weight → src/till/count.ts#count"
+          )
+          .replace("by their face", "by their back → src/till/count.ts#count")
+          .replace("weighed, not measured", "weighed twice")
+          .replace("goes to the cat", "goes to the dog")
+          .replace("kept apart", "kept apart, in a tin")
+          .replace(
+            "│   └── short → the rider is asked, kindly\n│       └── still short → the baker pays",
+            [
+              "│   ├── short → asked, once → src/till/people.ts#ask",
+              "│   │     it says so in src/till/tin.ts",
+              "│   │   ├── the rider → up to what's in the bag",
+              "│   │   └── anyone else → has nothing",
+              "│   └── nothing left → the baker pays",
+            ].join("\n")
+          )
+      );
+      made("src/till/count.ts", (t) =>
+        t.replace("let sum = 0;", "let sum = 1;")
+      );
+      writeFileSync(
+        join(process.env.TREEFY_E2E_BAKEHOUSE!, "src/till/tin.ts"),
+        "export const TIN = 1;\n"
+      );
+      git("add", "-A");
+      git("commit", "-qam", "feat: the till, weighed");
+      git("checkout", "-q", "main");
+      await page.goto(
+        `${new URL(process.env.TREEFY_E2E_URL!).origin}/?project=bakehouse#review?entry=branch%3Awt%2Ftill-apart`
+      );
+      await page.reload();
+      await page.locator(".algoc .cl").first().waitFor();
+      await rest(page);
+      // Its change is the coins', before it: here too, and checked in either
+      const [counted, short] = [0, 1].map((i) => page.locator(".algo").nth(i));
+      await expect(
+        page.locator(".blk.code .cl.add", { hasText: "let sum = 1;" })
+      ).toHaveCount(1);
+      await expect(
+        counted!.locator(".cl.add", { hasText: "let sum = 1;" })
+      ).toHaveCount(1);
+      await expect(counted!.locator(".onehint")).toHaveCount(0);
+      // Its function first, unchanged, then what its words name
+      await expect(short!.locator(".algoc .fp")).toHaveText([
+        "src/till/people.ts",
+        "src/till/tin.ts",
+      ]);
+      const names: (string | undefined)[] = [];
+      let last = -1;
+      for (;;) {
+        const { row: name, top } = await stands(page);
+        if (names.at(-1) === name) {
+          break;
+        }
+        names.push(name);
+        expect(top, name).toBeGreaterThanOrEqual(last);
+        last = top;
+        await page.keyboard.press("KeyS");
+        await rest(page, 500);
+      }
+      expect(names).toEqual([
+        "the till",
+        "coins",
+        "counted",
+        "a coin bent",
+        "from abroad",
+        "nothing left",
+        "short",
+        "the rider",
+        "anyone else",
+        "still short",
+        "notes",
+      ]);
+      await counted!.locator(".ch .ck").click();
+      await rest(page);
+      await expect(page.locator(".blk.code .chg").first()).toHaveClass(/done/);
+
+      // In the Wizard, a step whose code another reads says which, a press away
+      await page.keyboard.press("3");
+      const step = page.locator(".wi.on .wt");
+      await expect(step).toHaveText("coins");
+      await page.locator(".wi", { hasText: /notes$/ }).click();
+      const notes = page.locator(".wcard");
+      await expect(notes.locator(".chg[data-hunk]")).toHaveCount(0);
+      await expect(notes.locator(".onehint")).toHaveText(
+        "Its change is read under coins."
+      );
+      await notes.locator(".hereref", { hasText: "coins" }).click();
+      await expect(step).toHaveText("coins");
+      const card = page.locator(".wmain .chg.sel[data-hunk]");
+      await expect(card.locator(".fp")).toHaveText("src/till/count.ts");
+      await expect(card.locator(".ch")).toBeInViewport();
+    } finally {
+      git("checkout", "-q", "main");
+      git("branch", "-qD", "wt/till-apart");
+    }
   });
 
   for (const [view, width] of [

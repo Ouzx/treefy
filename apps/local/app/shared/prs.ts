@@ -67,6 +67,17 @@ export function stackIn(all: readonly PrGraph[], entry: string) {
     .sort((a, b) => b.length - a.length)[0];
 }
 
+/**
+ * A change in its place, as its header has it: the stack it's in, else it alone, by one PR, though it has one in each of several repos,
+ * or an old one of its branch's name.
+ */
+export const chainOf = (all: readonly PrGraph[], entry: string) =>
+  stackIn(all, entry) ??
+  perRepo(all.flatMap((g) => g.prs).filter((p) => reviewOf(p) === entry)).slice(
+    0,
+    1
+  );
+
 /** Each change's PRs, by its review entry: one in each repo it has one in, the open ones first. */
 type ByEntry = ReadonlyMap<string, readonly Pr[]>;
 

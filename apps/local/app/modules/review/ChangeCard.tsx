@@ -96,6 +96,7 @@ function Card({
   parts: under,
   fns,
   stays = false,
+  as,
   onPick,
   onCheck,
 }: {
@@ -114,6 +115,8 @@ function Card({
   fns?: readonly string[];
   /** Checked, it stays open: what's read beside it isn't all read yet. */
   stays?: boolean;
+  /** The change it's found by, folded: its first, but where a card before it holds that one. */
+  as?: string;
   /** Picks it: the keys are on it then, in Review and in the Wizard. */
   onPick?: () => void;
   onCheck: () => void;
@@ -275,7 +278,7 @@ function Card({
     <div
       ref={card}
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
-      data-hunk={its[0]!.key}
+      data-hunk={as ?? its[0]!.key}
       data-at={JSON.stringify(at)}
       data-reading={gaps.reading || undefined}
       // A press on it, but on its header, a control, a line number or words being picked, picks it where it is: Space marks it then

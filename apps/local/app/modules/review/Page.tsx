@@ -1,5 +1,4 @@
 import type { Review } from "@treefy/core";
-import { Fragment } from "preact";
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import {
   useEffect,
@@ -24,7 +23,7 @@ import { NodeWords } from "./NodeCard";
 import { partsOf } from "./one";
 import type { One, Piece } from "./one";
 import type { News } from "./since";
-import { Called, Side } from "./Title";
+import { Called, ReadUnder, Side } from "./Title";
 
 /** What a press on the page does. */
 export interface PageActs {
@@ -58,8 +57,11 @@ export interface PageApi {
   sight: () => Spot[];
   /** Puts back the first of them the page still has where it was; false where it has none. */
   keep: (at: readonly Spot[]) => boolean;
-  /** The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. */
-  near: () => Item[][];
+  /**
+   * The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. Each with where
+   * its block's top is on screen, drawn or not.
+   */
+  near: () => { its: Item[]; top: number }[];
 }
 
 /** How far under the pane's top a node picked has its title. */
@@ -74,6 +76,8 @@ interface Block {
   its?: Item[];
   /** Its file's first card there: the calls on the whole file are read on it. */
   lead?: boolean;
+  /** Right under a flow's name alone. */
+  led?: boolean;
   /** How high it's guessed to be till it's drawn. */
   high: number;
 }
@@ -81,20 +85,31 @@ interface Block {
 function blocksOf(page: readonly Piece[], u: Units): Block[] {
   const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
   const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
-  const words = (p: Piece) => ({
-    id: p.o.key,
-    by: [p.o.key],
-    p,
-    high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
-  });
-  return page.flatMap((p) => {
+  const words = (p: Piece, over?: Piece) => {
+    const led = p.level === "node" && over?.level === "flow" && over.bare;
+    const high = { flow: 124, node: 92, short: 60 }[p.level];
+    return {
+      id: p.o.key,
+      by: [p.o.key],
+      p,
+      led,
+      high: high - (p.bare ? 40 : 0) - (led ? 16 : 0),
+    };
+  };
+  return page.flatMap((p, i) => {
     if (p.cases.length) {
-      const code = p.items.reduce((n, x) => n + lines(x), 0) * rowHeight.value;
-      const its = words(p);
+      // Open till all of it is read, its cases too
+      const read =
+        p.code.every(done) &&
+        p.cases.every((c) => c.o.own.every((k) => marks.value.has(k)));
+      const code = read
+        ? 0
+        : p.code.reduce((n, x) => n + lines(x), 0) * rowHeight.value;
+      const its = words(p, page[i - 1]);
       return [{ ...its, high: its.high + p.cases.length * 48 + code + 50 }];
     }
     return [
-      words(p),
+      words(p, page[i - 1]),
       ...cardsOf(p.items).map(({ its, lead }) => ({
         id: `${p.o.key}\n${its[0]!.key}`,
         by: its.map((x) => `${p.o.key}\n${x.key}`),
@@ -232,13 +247,17 @@ export function Page({
       its
         ? [its.map((x) => x.key), lead]
         : [
-            [p.level, p.bare, p.off, p.away, p.items.length > 0],
+            [p.level, p.bare, b.led, p.off, p.away, p.items.length > 0],
             asked.has(p.o.key),
             [p.over, p.under, p.cases.map((c) => c.o)].map((list) =>
               list.map((o) => o.key)
             ),
             p.cases.map((c) => c.away),
-            [p.cases.length && p.items.map((x) => x.key), inIt?.key, on],
+            [
+              p.cases.length &&
+                [p.items, p.code].map((l) => l.map((x) => x.key)),
+            ],
+            [inIt?.key, on],
           ]
     );
     if (known?.sig === sig && known.sel === sel && known.b.p.o === p.o) {
@@ -248,7 +267,7 @@ export function Page({
     const v = (
       <div
         key={b.id}
-        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""} ${p.cases.length ? "whole" : ""}`}`}
+        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""} ${b.led ? "led" : ""} ${p.cases.length ? "whole" : ""}`}`}
       >
         {its ? (
           <ChangeCard
@@ -267,6 +286,7 @@ export function Page({
             o={p.o}
             cases={p.cases}
             items={p.items}
+            code={p.code}
             review={review}
             u={u}
             news={news}
@@ -296,7 +316,9 @@ export function Page({
   const shut = () => {
     if (room) {
       const id = blocks[from.at(-1)!]!.id;
-      out.push(<div key={`~${id}`} class="room" style={{ height: room }} />);
+      out.push(
+        <div key={`~${id}`} class="room" style={{ height: `${room}px` }} />
+      );
       room = 0;
     }
   };
@@ -651,7 +673,10 @@ export function Page({
         do {
           b += 1;
         } while (b < blocks.length && !cards(blocks[b]!).length);
-        return blocks.slice(Math.max(0, a), b + 1).flatMap(cards);
+        return blocks.slice(Math.max(0, a), b + 1).flatMap((x, k) => {
+          const top = topAt(Math.max(0, a) + k);
+          return cards(x).map((its) => ({ its, top }));
+        });
       },
     };
   });
@@ -674,7 +699,7 @@ function Node({
   asked: boolean;
   acts: RefObject<PageActs>;
 }) {
-  const { o, level, over, bare, items, off, under, away } = p;
+  const { o, level, over, bare, code, off, under, away } = p;
   const Title = level === "flow" ? "h2" : "h3";
   const [part] = partsOf(o);
   return (
@@ -720,26 +745,9 @@ function Node({
         (o.group ? (
           <GroupWords group={o.group} />
         ) : (
-          <NodeWords says={o} has={items.length + off + under.length > 0} />
+          <NodeWords says={o} has={code.length + off + under.length > 0} />
         ))}
-      {under.length > 0 && (
-        <p class="onehint">
-          Its {under.length > 1 ? "changes are" : "change is"} read under{" "}
-          {under.map((x, i) => (
-            <Fragment key={x.key}>
-              {i > 0 && (i === under.length - 1 ? " and " : ", ")}
-              <button
-                type="button"
-                class="hereref"
-                onClick={() => acts.current!.goTo(x)}
-              >
-                {x.name}
-              </button>
-            </Fragment>
-          ))}
-          .
-        </p>
-      )}
+      <ReadUnder at={under} goTo={(x) => acts.current!.goTo(x)} />
       {off > 0 && (
         <p class="onehint">
           {plural(off, "change")} hidden by the filter.{" "}

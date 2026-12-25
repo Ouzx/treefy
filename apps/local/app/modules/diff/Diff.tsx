@@ -80,8 +80,8 @@ import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { firstEntry } from "../shell/Shell";
-import { diffItems, keysOf } from "./diff";
 import { FilesPane } from "./FilesPane";
+import { diffItems, keysOf } from "./items";
 
 /** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */
 export function DiffView() {

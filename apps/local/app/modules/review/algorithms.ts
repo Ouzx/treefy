@@ -14,16 +14,16 @@ export interface Algo {
   cases: readonly { id: string; depth: number }[];
 }
 
-/** The code a node names on its line and in its notes, and whether it leads elsewhere, to another doc or node. */
+/** The code a node names on its line and in its notes, and whether it leads elsewhere, to another doc or node: a cross-link, after `←`, only says where more is. */
 function names({ spans, notes }: Node) {
   const code: { path: string; symbol?: string }[] = [];
   let away = false;
-  const read = (list: readonly Span[]) => {
+  const read = (list: readonly Span[], see = false) => {
     for (const s of list) {
       if ("spans" in s) {
-        read(s.spans);
+        read(s.spans, see || s.kind === "xref");
       } else if (s.kind === "wikilink") {
-        away = true;
+        away ||= !see;
       } else if ((s.kind === "code" || s.kind === "coderef") && s.path) {
         code.push({ path: s.path, symbol: s.symbol });
       }
@@ -38,9 +38,10 @@ function names({ spans, notes }: Node) {
 const MOST = 60;
 const algosBy = new WeakMap<DocView, ReadonlyMap<string, Algo>>();
 /**
- * The algorithms of a doc, each by the id of the node that names its function: one with more under it that names no code of its own, or
- * the same function, than names other code, as those are a flow's steps; or with a case that names its part. A case under a case is one
- * too; a node that names other code is a node by itself, with what's under it. A symbol of a line or two is no algorithm.
+ * The algorithms of a doc, each by the id of the node that names its function: one with as much under it that names no code of its own,
+ * or the same function, as names other code, or more: where most name other code, those are a flow's steps; or with a case that names its
+ * part. A case under a case is one too; a node that names other code is a node by itself, with what's under it. A symbol of a line or two
+ * is no algorithm.
  */
 export function algosOf(
   v: DocView,
@@ -76,7 +77,7 @@ export function algosOf(
       const fns = x.kids.length ? fnsOf(x) : [];
       const own = x.kids.filter((k) => fns.length > 0 && isCase(k, fns));
       if (
-        own.length * 2 > x.kids.length ||
+        (own.length > 0 && own.length * 2 >= x.kids.length) ||
         own.some((k) => v.parts.has(k.id))
       ) {
         const cases: { id: string; depth: number }[] = [];

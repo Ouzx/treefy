@@ -206,12 +206,16 @@ export interface Seen {
   at: string;
 }
 
-/** When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file and the lines it marked. */
+/**
+ * When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file and the lines it marked. One
+ * made with the last thing left to check in its file, `whole`: how many things the file held then.
+ */
 export interface Marked {
   rev: string;
   at: string;
   file?: string;
   lines?: string[];
+  whole?: number;
 }
 
 /**

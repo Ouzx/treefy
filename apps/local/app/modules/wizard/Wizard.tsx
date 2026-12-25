@@ -78,7 +78,7 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
-import { casesOf, oneTree, partsOf } from "../review/one";
+import { casesOf, codeOf, oneTree, partsOf } from "../review/one";
 import type { One } from "../review/one";
 import {
   allRead,
@@ -93,7 +93,15 @@ import {
   startedOver,
   titlesOf,
 } from "../review/Review";
-import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
+import {
+  afresh,
+  flipSince,
+  startAt,
+  TURN,
+  useSince,
+  useStill,
+} from "../review/since";
+import { ReadUnder } from "../review/Title";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -105,6 +113,8 @@ import {
   fromTour,
   HEAD,
   marksOf,
+  placesOf,
+  readUnder,
   readWith,
   stayedOn,
   stepId,
@@ -112,7 +122,7 @@ import {
   turnOf,
   wasOf,
 } from "./steps";
-import type { Step } from "./steps";
+import type { ReadAt, Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
 import { WholeTree, wholeTree } from "./WholeTree";
@@ -326,6 +336,7 @@ function Walk({
   // Every step done, or, once all are, none, at once, as one step undo takes back: their changes, and the steps with nothing to mark
   const checkSteps = (on: boolean) => {
     const was = seen;
+    const over = on ? undefined : afresh();
     const now = new Set(
       on
         ? [...seen, ...steps.filter((s) => !s.keys.length).map(stepId)]
@@ -338,7 +349,10 @@ function Walk({
       titles,
       "code",
       false,
-      (did) => keepSeen(seenKey, did ? now : was)
+      (did) => {
+        keepSeen(seenKey, did ? now : was);
+        over?.(did);
+      }
     );
     if (did && !on) {
       startedOver();
@@ -420,14 +434,25 @@ function Walk({
     cases && node !== undefined
       ? tree?.at(step?.v?.doc.path ?? "", node)
       : undefined;
+  /** An algorithm's code, whole though a step before this one reads some of it: but for what's old to you. */
+  const codeIn = (o: One) =>
+    codeOf(o, review).filter((x) => !news?.old.has(u.change.get(x.key) ?? ""));
   // What the keys stop at in the step, in the order it draws them: its cases, its cards, each node's own in a flow's step; the groups
   // of the closing one, an open group's cards after it
   const stops = useMemo<Stop[]>(() => {
+    // A change two nodes of a flow's step show is picked in the first
+    const had = new Set<string>();
     const of = (items: Item[], one?: One): Stop[] => [
       ...(one ? casesOf(one) : []).flatMap(({ o }) =>
         o.own.length ? [{ key: caseKey(o), its: [], one: o }] : []
       ),
-      ...cardsOf(items).map(({ its }) => ({ key: its[0]!.key, its })),
+      ...cardsOf(one ? codeIn(one) : items).flatMap(({ its }) => {
+        const key = its.find((x) => !had.has(x.key))?.key;
+        for (const x of its) {
+          had.add(x.key);
+        }
+        return key === undefined ? [] : [{ key, its }];
+      }),
     ];
     return step?.folds
       ? step.folds.flatMap((fold) => [
@@ -803,45 +828,79 @@ function Walk({
     />
   );
   /** An algorithm's words, its cases and its function in one card, as Review reads them. */
-  const algo = (o: One, node: string, items: Item[]) => (
-    <Algo
-      o={o}
-      cases={casesOf(o)}
-      items={items}
-      review={review}
-      u={u}
-      news={news}
-      pick={picked}
-      change={picked ? undefined : pick}
-      acts={{
-        pick: (c, it) => setPick(it?.key ?? caseKey(c)),
-        check: (c) =>
-          check(
-            c.own,
-            !c.own.every((k) => marks.value.has(k)),
-            u,
-            titles,
-            "tree",
-            true
-          ),
-        checkCard: (it) =>
-          checkIts(items.filter((x) => x.f.path === it.f.path)),
-      }}
-    >
-      <NodeCard
-        v={step!.v!}
-        id={node}
+  const algo = (o: One, node: string, items: Item[]) => {
+    const code = codeIn(o);
+    return (
+      <Algo
+        o={o}
+        cases={casesOf(o)}
+        items={items}
+        code={code}
+        review={review}
         u={u}
         news={news}
-        has
-        sel={pick === HEAD}
-      />
-    </Algo>
-  );
+        pick={picked}
+        change={picked ? undefined : pick}
+        acts={{
+          pick: (c, it) => setPick(it?.key ?? (c === o ? HEAD : caseKey(c))),
+          check: (c) =>
+            check(
+              c.own,
+              !c.own.every((k) => marks.value.has(k)),
+              u,
+              titles,
+              "tree",
+              true
+            ),
+          checkCard: (it) =>
+            checkIts(code.filter((x) => x.f.path === it.f.path)),
+        }}
+      >
+        <NodeCard
+          v={step!.v!}
+          id={node}
+          u={u}
+          news={news}
+          has
+          sel={pick === HEAD}
+        />
+      </Algo>
+    );
+  };
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
       <div class="chglist">{cardsOf(items).map((c) => cardOn(c, node))}</div>
     );
+  // A change is read in one step: another that explains it says which, as Review does
+  const places = useMemo(() => placesOf(steps), [steps]);
+  const goRead = ({ key, step: k, fold }: ReadAt) => {
+    if (fold !== undefined) {
+      unfold(fold, true);
+    }
+    if (k === i) {
+      setPick(key);
+    } else {
+      landOn.current = key;
+      to(k);
+    }
+  };
+  /** A node's words by themselves, where the changes it has elsewhere are said under them. */
+  const words = (node: string, items: Item[], sel?: boolean) => {
+    const under = readUnder(review, step!.v!, node, items, places);
+    return (
+      <>
+        <NodeCard
+          v={step!.v!}
+          id={node}
+          u={u}
+          news={news}
+          has={items.length + under.length > 0}
+          sel={sel}
+        />
+        <ReadUnder at={under} goTo={goRead} />
+      </>
+    );
+  };
   /** The step's algorithm, where its node names one's function. */
   const mine = algoAt(step?.node, step?.cases);
   return (
@@ -977,17 +1036,11 @@ function Walk({
                 )}
               </Grow>
             )}
-            {mine && algo(mine, step.node!, step.items)}
-            {step.v && step.node !== undefined && !mine && (
-              <NodeCard
-                v={step.v}
-                id={step.node}
-                u={u}
-                news={news}
-                has={step.items.length > 0}
-                sel={pick === HEAD}
-              />
-            )}
+            {mine && algo(mine, step.node!, codeIn(mine))}
+            {step.v &&
+              step.node !== undefined &&
+              !mine &&
+              words(step.node, step.items, pick === HEAD)}
             {step.parts && (
               <Grow {...grow}>
                 {(a, b) =>
@@ -1000,13 +1053,7 @@ function Walk({
                         algo(algoAt(x.node, x.cases)!, x.node, x.items)
                       ) : (
                         <>
-                          <NodeCard
-                            v={step.v!}
-                            id={x.node}
-                            u={u}
-                            news={news}
-                            has={x.items.length > 0}
-                          />
+                          {words(x.node, x.items)}
                           {listed(x.items, x.node)}
                         </>
                       )}

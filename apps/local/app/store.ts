@@ -849,7 +849,7 @@ export function changeReview(
 export function mark(
   keys: readonly string[],
   on: boolean,
-  what?: (key: string) => Pick<Marked, "file" | "lines"> | undefined,
+  what?: (key: string) => Omit<Marked, "rev" | "at"> | undefined,
   /** What marks taken back remembered (an undo): each made again as it was. */
   was: Readonly<Record<string, Marked>> = {},
   /** What the check was on, for the recorder (types.ts#Used). */

@@ -6,7 +6,7 @@ import type { Units } from "../../shared/marks";
 import { weigh } from "../../shared/weigh";
 import type { Weight } from "../../shared/weigh";
 import type { Anchor, Call, Doubted, Tour } from "../../types";
-import { algosOf } from "../review/algo";
+import { algosOf } from "../review/algorithms";
 import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { covers, joined, marksOf as marksIn, partsOf } from "../review/one";
@@ -35,7 +35,7 @@ export interface Step {
   must?: boolean;
   /** A flow's step (walk.ts): its nodes read in it, by id, each with its own changes, and its cases. */
   parts?: { node: string; items: Item[]; cases?: readonly string[] }[];
-  /** The cases of the algorithm its node names the function of, by their ids: read with it as one (review/algo.ts). */
+  /** The cases of the algorithm its node names the function of, by their ids: read with it as one (review/algorithms.ts). */
   cases?: readonly string[];
   /** What the tour says of the same algorithm in the steps after, read here with it. */
   more?: { title: string; text: string }[];
@@ -109,6 +109,52 @@ function wholeOf(r: Review, v: DocView, id: string, u: Units) {
     ...(cases && { cases }),
   };
 }
+
+/** Where a change is read in a walk: its step, by the name it goes by there, the change to land on, and the closing step's group it's in. */
+export interface ReadAt {
+  key: string;
+  name: string;
+  step: number;
+  fold?: string;
+}
+/** Each change of a walk by its key, where it's read first. */
+export function placesOf(steps: readonly Step[]): ReadonlyMap<string, ReadAt> {
+  const out = new Map<string, ReadAt>();
+  const put = (items: readonly Item[], at: Omit<ReadAt, "key">) => {
+    for (const { key } of items) {
+      if (!out.has(key)) {
+        out.set(key, { key, ...at });
+      }
+    }
+  };
+  for (const [step, s] of steps.entries()) {
+    for (const p of s.parts ?? []) {
+      put(p.items, { step, name: short(s.v!.m.names.get(p.node) ?? p.node) });
+    }
+    put(s.items, { step, name: s.title });
+    for (const f of s.folds ?? []) {
+      put(f.items, { step, name: s.title, fold: f.title });
+    }
+  }
+  return out;
+}
+/** Where a node's changes are read that aren't with it, `items`: each place once, none for one the walk leaves out. */
+export const readUnder = (
+  r: Review,
+  v: DocView,
+  id: string,
+  items: readonly Item[],
+  places: ReadonlyMap<string, ReadAt>
+): ReadAt[] => [
+  ...new Map(
+    changesOf(r, v, id).flatMap((x) => {
+      const at = items.some((y) => y.key === x.key)
+        ? undefined
+        : places.get(x.key);
+      return at ? [[`${at.step} ${at.name}`, at] as const] : [];
+    })
+  ).values(),
+];
 
 /** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */
 export const stepId = ({ title, at }: Pick<Step, "title" | "at">) =>

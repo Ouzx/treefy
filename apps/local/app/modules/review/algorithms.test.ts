@@ -2,7 +2,7 @@ import type { Link, Part } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { docView } from "../../shared/derive";
-import { algosOf } from "./algo";
+import { algosOf } from "./algorithms";
 import type { Joined } from "./one";
 
 /** The algorithms of a doc's tree, each as its first node's name with its function, and its cases, a dash a level. */
@@ -77,6 +77,23 @@ describe("algosOf: a function's node and the nodes under it that are its cases",
     expect(read(steps, { parts: [part] })).toEqual([
       ["Orders: to the door: Order", "called off"],
     ]);
+  });
+
+  test("half of them its cases, it's one; and a case that only says where more is, after ←, is a case still", () => {
+    const paid = [
+      "paid: at the door → src/pay.ts#pay",
+      "├── the price → by weight → src/price.ts#price",
+      "└── short → the rider lends it",
+    ];
+    expect(read(paid)).toEqual([["paid: at the door: pay", "short"]]);
+    expect(
+      read([
+        ...paid.slice(0, 2),
+        "├── by card → waits for the bank ← see [[docs/bank]]",
+        "├── short → the rider lends it",
+        "└── a cake → [[docs/cake]]",
+      ])
+    ).toEqual([["paid: at the door: pay", "by card", "short"]]);
   });
 
   test("more cases than anyone reads as one: each a node by itself", () => {

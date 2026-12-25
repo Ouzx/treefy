@@ -23,6 +23,7 @@ const {
   withWorktrees,
   titleOf,
   headsOf,
+  chainOf,
   stackIn,
   stackOf,
   inside,
@@ -86,6 +87,26 @@ describe("stackOf: the stack a branch here sits in, from the bottom up", () => {
     const other = graph([pr("b")]);
     expect(stackIn([one, other], "branch:b")).toBeUndefined();
     expect(stackIn([one], "branch:b")?.map((p) => p.id)).toEqual(["a", "b"]);
+  });
+
+  test("a change in its header: its stack, else it alone, once, though several repos have its PR or an old one had its name", () => {
+    const graph = (list: Pr[]) =>
+      ({ base: "main", source: "github", prs: list }) as PrGraph;
+    const it = (id: string, more: Partial<Pr>) =>
+      pr(id, { entry: "branch:b", ...more });
+    const all = [
+      graph([it("lib#9", { repo: "lib", state: "merged" })]),
+      graph([it("web#4", { repo: "web" })]),
+      graph([it("api#2", { repo: "api", state: "closed" })]),
+    ];
+    expect(chainOf(all, "branch:b").map((p) => p.id)).toEqual(["web#4"]);
+    expect(chainOf(all, "branch:none")).toEqual([]);
+    expect(
+      chainOf(
+        [...all, graph([pr("a"), it("b", { parent: "a" })])],
+        "branch:b"
+      ).map((p) => p.id)
+    ).toEqual(["a", "b"]);
   });
 });
 
