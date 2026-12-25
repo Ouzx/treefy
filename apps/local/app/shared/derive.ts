@@ -67,7 +67,7 @@ export interface DocView {
   must: Set<string>;
 }
 
-export function docView(r: Review, doc: DocChange): DocView {
+export function docView(r: Pick<Review, "links">, doc: DocChange): DocView {
   const m = model(doc.tree);
   const sections = new Map<string, SectionChange>();
   const loose: SectionChange[] = [];

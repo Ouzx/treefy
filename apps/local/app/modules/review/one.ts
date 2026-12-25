@@ -1,5 +1,12 @@
 import { namesOf, textOf } from "@treefy/core";
-import type { Attach, Catalog, NeedlessKind, Node, Review } from "@treefy/core";
+import type {
+  Attach,
+  Catalog,
+  Flow,
+  NeedlessKind,
+  Node,
+  Review,
+} from "@treefy/core";
 
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
@@ -179,6 +186,9 @@ export interface OneTree {
   home: (change: string) => One | undefined;
 }
 
+/** A doc the change leaves alone, none of its nodes naming any of it: read once, whatever change it's drawn beside. */
+const asItIs = new WeakMap<Flow, DocView>();
+
 /**
  * Every tree doc of the workspace as one tree: the root tree, each doc in the place of the node that opens it, then the docs no root
  * reaches, and last Everything else, the code no node explains and what needs none, grouped as the Wizard's closing step groups them
@@ -205,7 +215,11 @@ export function oneTree(
     let v = mine.get(path);
     if (!v) {
       const f = flows.get(path)!;
-      v = docView(review, { ...f, status: "unchanged", sections: [] });
+      v = asItIs.get(f);
+      if (!v) {
+        v = docView({ links: [] }, { ...f, status: "unchanged", sections: [] });
+        asItIs.set(f, v);
+      }
       mine.set(path, v);
     }
     return v;
