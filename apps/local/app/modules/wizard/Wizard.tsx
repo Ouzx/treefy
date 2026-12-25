@@ -998,11 +998,16 @@ function Context({
     // Said whole under the tree: the step's own, and one pressed
     read: x === look || shown.includes(x),
   });
+  // A flow's first node is most often its title; where it isn't, the doc's is over it
+  const [root = ""] = v.m.names.values();
+  const { path, title } = v.doc;
   return (
     <div class="wctx">
-      <div class="wch" title={v.doc.path}>
-        {v.doc.title}
-      </div>
+      {!root.toLowerCase().startsWith(title.toLowerCase()) && (
+        <div class="wch" title={path}>
+          {title}
+        </div>
+      )}
       <FlowTree
         tree={v.m.tree}
         doc={v.doc.path}

@@ -594,7 +594,8 @@ test.describe("the Wizard keeps you in it", () => {
     await expect(step.locator("h2")).toHaveText("steep");
     expect(await times("a timer for the tea's time")).toBe(1);
     expect(await times("in 2 changes")).toBe(0);
-    await expect(step.locator(".wch")).toHaveText("Brewing a cup");
+    // Its flow is named by its own first node, not over it as well
+    expect(await times("Brewing a cup")).toBe(1);
     // The others of its flow keep theirs, till one is pressed and says it whole
     const root = page.locator(".wctx .grp").first();
     await expect(root).toContainText("the tea picked");
@@ -605,6 +606,8 @@ test.describe("the Wizard keeps you in it", () => {
     await open(page, `#wizard?entry=${big}&step=0`);
     await expect(step.locator(".wpart").first()).toBeVisible();
     expect(await times("a timer for the tea's time")).toBe(1);
+    // Its title, its first node, and that node's own words and code
+    expect(await times("Brewing a cup")).toBe(3);
   });
 
   test("a node of its flow pressed says what it says right there; pressed again, or Esc, all is where it was", async ({
