@@ -44,7 +44,7 @@ Legend: ① must read
 │   └── By path ..... else the nodes that name its whole file, or a line in it
 ├── Parts: a case's own lines, in the function it's of → packages/core/src/review/parts.ts#partsOf, packages/core/src/symbols.ts#partLines
 │     a case names them by the words its code starts with, in backticks after a `#`, on its line, a note or its section, as a line number moves
-│     looked for in the function or the file its own node names, else in what the nearest node above it names (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
+│     looked for in the function or the file its own node names, else, as its section may name code beside its function, in what the nearest node above it names (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
 │     the one statement or block that starts so, to where its next branch begins; spaces and line breaks don't count
 │     in the file after the change, a removed node's before it, with whether the change touches them (packages/core/src/review/types.ts#Part)
 │   ├── Gone, or in two places → no lines, never a guess, and a stale flag with why

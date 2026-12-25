@@ -181,7 +181,7 @@ A node often stands for a function, and the nodes under it for its cases. A case
 
 | Rule | |
 | --- | --- |
-| Where it's looked for | In the function or the file its own node names, on its line, its notes or its section; else in what the nearest node above it names. |
+| Where it's looked for | In the function or the file its own node names, on its line, its notes or its section; else, as where that is code beside its function, in what the nearest node above it names. |
 | What it finds | The one line that starts with the words, after what closes the statement before it (`} else if (x)` starts with `else if (x)`); with none, the one line of code that holds them, never a comment. Spaces and line breaks don't count, and a word is never found inside a longer one (`partLines`). |
 | Its lines | The statement or the block that starts there, closers included, to where its next branch begins: an `if`'s are not its `else`'s. |
 | Its version | The file after the change; a removed node's, before it. `changed` says whether the change adds or removes a line there. |

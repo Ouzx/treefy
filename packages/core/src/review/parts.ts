@@ -17,8 +17,8 @@ export type Placed =
   | { why: string };
 
 /**
- * Finds the lines a part's words are in, in a version: in the functions and files its node names, else the nearest node above it that
- * names any. Exactly one place, or why not: a wrong pointer is worse than none.
+ * Finds the lines a part's words are in, in a version: in the functions and files its node names, else, as a case's section may name code
+ * beside its function, in those of the nearest node above that names any. Exactly one place, or why not: a wrong pointer is worse than none.
  */
 export async function placed(
   { p, at, files, out }: Loaded,
@@ -29,7 +29,11 @@ export async function placed(
 ): Promise<Placed> {
   const codeOf = (node: string) =>
     (refs.get(node) ?? []).filter((r) => r.path && r.sides.includes(side));
-  const home = [id, ...up(id)].map(codeOf).find((l) => l.length) ?? [];
+  // Its own code and the nearest above it, or that alone
+  const homes = [id, ...up(id)]
+    .map(codeOf)
+    .filter((l) => l.length)
+    .slice(0, codeOf(id).length ? 2 : 1);
   const from = side === "-" ? (doc.from ?? doc.path) : doc.path;
   const within = async (r: Ref) => {
     const hit = resolve(files[side], from, r.path!);
@@ -53,15 +57,19 @@ export async function placed(
         ]
       : [];
   };
-  const places = (await Promise.all(home.map(within))).flat();
+  const looked = await Promise.all(
+    homes.map(async (home) => (await Promise.all(home.map(within))).flat())
+  );
+  const places = looked.flat();
   if (!places.length) {
     // The code it's in, gone, is a flag of its own: said once
     return {
-      why: home.length ? "" : "no code named here or above it to find it in",
+      why: homes.length ? "" : "no code named here or above it to find it in",
     };
   }
+  const near = looked.find((l) => l.some((x) => x.at.length)) ?? [];
   const found = new Map(
-    places.flatMap(({ file, name, at: all }) =>
+    near.flatMap(({ file, name, at: all }) =>
       all.map(([first, last]) => [
         `${file}:${first}`,
         { file, name, first, last },

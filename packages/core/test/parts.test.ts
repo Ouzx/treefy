@@ -195,6 +195,30 @@ describe("a review's parts: each case's own lines in the function it's of", () =
     expect(r.links.map((l) => l.node)).toEqual(["0.0"]);
   });
 
+  test("a case whose own section names other code still has its lines in the function above, unless they're in what it names", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "src/slots.ts": "export const release = (batch: string[]) => batch;\n",
+      "docs/job.md": CASES("Kept"),
+    });
+    branch(dir, "wt/x", {
+      "src/job.ts": JOB.replace("    alert(batch);\n", ""),
+      "docs/job.md": `${CASES(
+        "Nothing to send #`if (!batch.length)`",
+        "Tried too often #`if (tries > LIMIT)`",
+        "Nowhere #`wait()`"
+      )}\n## Nothing to send\n\n\`src/job.ts#drop\` has the same.\n\n## Tried too often\n\n\`src/slots.ts#release\` gives them back.\n\n## Nowhere\n\n\`src/slots.ts\`\n`,
+    });
+    const r = await wt(dir);
+    expect(r.parts?.map((p) => [p.node, p.file, p.first, p.last])).toEqual([
+      ["0.0.1", "src/job.ts", 22, 24],
+      ["0.0.2", "src/job.ts", 9, 10],
+    ]);
+    expect(flags(r, "stale")).toEqual([
+      "docs/job.md › Nowhere: #`wait()`: not in src/slots.ts or send of src/job.ts",
+    ]);
+  });
+
   test("a removed case has its lines in the file before it; one in a section counts as one on a line", async () => {
     const dir = repo({
       "src/job.ts": JOB,
