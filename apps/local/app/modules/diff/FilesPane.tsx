@@ -59,9 +59,11 @@ export function FilesPane({
       paths={listed}
       current={current}
       onPick={onPick}
-      says={(path) =>
-        `${stateIn(path) ?? "none"} ${shareOf(u.files.get(path), m)}`
-      }
+      says={{
+        of: u,
+        row: (path) =>
+          `${stateIn(path) ?? "none"} ${shareOf(u.files.get(path), m)}`,
+      }}
       side={(path) => {
         const { f, added, removed } = of.get(path)!;
         const st = stateIn(path);

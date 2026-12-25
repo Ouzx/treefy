@@ -41,9 +41,9 @@ function apart(all: readonly (At & { r: number })[]) {
 }
 
 /**
- * Docs as a sky around their root, from the outline's rows, each with its size: each branch its share of the turn, by the docs at its ends, those strewn
- * from near the middle to the edge, so many fill the room a ring of them would leave empty; a doc that holds others between them and
- * the root. The first row is the middle, where it holds any.
+ * Docs as a sky around their root, from the outline's rows, each with its size: each branch its share of the turn, by the docs at its
+ * ends, those strewn from near the middle to the edge, so many fill the room a ring of them would leave empty; a doc that holds others
+ * between them and the root. The first row is the middle, where it holds any.
  */
 export function galaxy(rows: readonly { depth: number; r: number }[]): At[] {
   const ends = rows.map((r, i) => (rows[i + 1]?.depth ?? 0) <= r.depth);

@@ -77,8 +77,11 @@ export function FileTree({
   onPick: (path: string) => void;
   /** What a file's row shows at its end. */
   side?: (path: string) => ComponentChildren;
-  /** The same in a word or two, `done` one of them where the file is dealt with: a row that says what it said isn't drawn again. */
-  says?: (path: string) => string;
+  /**
+   * The same in a word or two, `done` the first where the file is dealt with: a row that says what it said, of what it said it `of`,
+   * isn't drawn again.
+   */
+  says?: { of: unknown; row: (path: string) => string };
   /** Every folder open, as while filtering. */
   all?: boolean;
   /** Folders start closed, as in a whole repo, but the ones that hold `shown`. */
@@ -191,16 +194,19 @@ export function FileTree({
     e.stopPropagation();
   };
   // Each row as last drawn, passed over while it says the same
-  const drawn = useRef(new Map<string, { sig: string; v: VNode }>());
+  const drawn = useRef(
+    new Map<string, { sig: string; of: unknown; v: VNode }>()
+  );
   const onRow = useRef({ flip, onPick });
   onRow.current = { flip: (path) => !all && flip(path), onPick };
   const row = (r: Row, j: number): VNode => {
-    const said = r.dir ? "" : says?.(r.path);
+    const said = r.dir ? "" : says?.row(r.path);
+    const of = r.dir ? undefined : says?.of;
     const on = r.path === current;
     const grow = grows[j];
     const sig = [r.dir, r.depth, r.open, on, grow, said].join(" ");
     const was = drawn.current.get(r.path);
-    if (said !== undefined && was?.sig === sig) {
+    if (said !== undefined && was?.sig === sig && was.of === of) {
       return was.v;
     }
     const cls = `${r.dir ? "dir" : "file"} ${on ? "on" : ""} ${grow === undefined ? "" : "grow"}`;
@@ -243,7 +249,7 @@ export function FileTree({
         {side && <span class="xs">{side(r.path)}</span>}
       </button>
     );
-    drawn.current.set(r.path, { sig, v });
+    drawn.current.set(r.path, { sig, of, v });
     return v;
   };
   return (

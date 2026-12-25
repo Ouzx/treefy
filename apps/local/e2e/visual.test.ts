@@ -5511,6 +5511,38 @@ test.describe("what a view reads itself follows the files as the server tells a 
     expect(await read.evaluate((el) => el.scrollTop)).toBe(900);
   });
 
+  test("Diff: its list of files says the change as it's read again, and a check there is of the lines there now", async ({
+    page,
+  }) => {
+    await told(page, "none", "");
+    let more: string[] = [];
+    await page.route(/\/api\/review\?/, async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replaceAll(/&(after|have)=[^&]*/g, "");
+      const res = await route.fetch({ url });
+      const json = await res.json();
+      json.files
+        .find((f: { path: string }) => f.path === "src/log.ts")
+        .hunks[0].lines.push(...more);
+      return route.fulfill({ response: res, json });
+    });
+    await open(page, views.diff);
+    const row = page.locator('.filespane [data-path="src/log.ts"]');
+    await expect(row.locator(".cnt")).toHaveText("+1 −0");
+    more = ["+// two", "+// three"];
+    await page.evaluate(() => dispatchEvent(new Event("told")));
+    await expect(row.locator(".cnt")).toHaveText("+3 −0");
+    // A press right as it came marks none of it (modules/review/news.ts)
+    await page.waitForTimeout(1200);
+    await row.locator(".ck").click();
+    await expect(row).toHaveClass(/done/);
+    await expect(
+      page.locator(".chg", { hasText: "src/log.ts" }).first()
+    ).toHaveClass(/done/);
+  });
+
   test("Files: the file open is the one on disk now, blame too, where you scrolled it, and an unchanged one is left as drawn", async ({
     page,
   }) => {
