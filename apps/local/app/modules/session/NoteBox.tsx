@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import { placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
+import { noRepeats } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { scrollerOf } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
@@ -166,6 +167,15 @@ function Box({ n }: { n: Noting }) {
   };
   const box = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    // Pressed at its edge, its field keeps the caret: the page's keys are no place for its words
+    box.current!.addEventListener("mousedown", (e) => {
+      if (!(e.target as Element).closest("textarea, button")) {
+        e.preventDefault();
+      }
+    });
+    return noRepeats();
+  }, []);
 
   // The words picked as it opened, held and lit while it has the caret: a field focused lets the page's own selection go
   const words = useRef<Range>(undefined);

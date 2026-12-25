@@ -210,6 +210,28 @@ export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
 export const stillDown = (e: KeyboardEvent, a: Action) =>
   e.repeat && (a === "act" || a === "uncheck");
 
+/**
+ * For what opens with a field: the key that opened it, still down, is no word in it, nor the press again. Till it's let go or another
+ * is pressed; gives the way to stop it.
+ */
+export function noRepeats() {
+  const on = (e: KeyboardEvent) => {
+    if (e.repeat) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    } else {
+      off();
+    }
+  };
+  const off = () => {
+    removeEventListener("keydown", on, true);
+    removeEventListener("keyup", off, true);
+  };
+  addEventListener("keydown", on, true);
+  addEventListener("keyup", off, true);
+  return off;
+}
+
 /** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
 export const inField = (e: Event) => {
   const t = e.target as HTMLElement | null;

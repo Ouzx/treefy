@@ -50,6 +50,7 @@ import {
   Refresh,
 } from "../../shared/icons";
 import { byRank } from "../../shared/inbox";
+import { noRepeats } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { codeOf } from "../../shared/named";
@@ -939,6 +940,7 @@ export function Palette() {
     const i = input.current;
     i?.focus();
     i?.setSelectionRange(i.value.length, i.value.length);
+    return noRepeats();
   }, []);
   useEffect(() => setAt(0), [q]);
   useEffect(

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { Check, Message, X } from "../../shared/icons";
 import { still } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { askAgent, notes, route } from "../../store";
+import { askAgent, notes, route, toast } from "../../store";
 import type { Anchor, NoteKind } from "../../types";
 
 /** Where a button that sends stands: on its way, there, open since, pressed again while open, or not saved. */
@@ -143,6 +143,9 @@ export function AskButton({
     const t = setTimeout(() => setState("rest"), 2000);
     return () => clearTimeout(t);
   }, [state]);
+  // Its page left meanwhile, only the app can say it wasn't saved
+  const here = useRef(true);
+  useEffect(() => () => void (here.current = false), []);
   const press = async () => {
     if (state === "sending" || state === "sent") {
       return;
@@ -155,7 +158,11 @@ export function AskButton({
       await askAgent(ask, at, kind);
       setState("sent");
     } catch (e) {
-      setWhy(e instanceof Error ? e.message : String(e));
+      const said = e instanceof Error ? e.message : String(e);
+      if (!here.current) {
+        return toast(`Your ask wasn't saved: ${said}`);
+      }
+      setWhy(said);
       setState("failed");
     }
   };
