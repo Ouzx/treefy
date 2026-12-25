@@ -191,8 +191,8 @@ function Cards({
   const [showFiles, setShowFiles] = useState(() =>
     kept.get("treefy:diff-files", true)
   );
-  // Of a change of hundreds, a frame after the cards: they never wait for it
-  const [listed, setListed] = useState(byFile.size < 300);
+  // In a change of many files, a frame after the cards: they never wait for it
+  const [listed, setListed] = useState(byFile.size < 60);
   useEffect(() => {
     const t = setTimeout(() => setListed(true), 0);
     return () => clearTimeout(t);

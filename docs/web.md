@@ -723,7 +723,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     Approve, Request changes and Check all icons alone, each named in its tooltip and for a screen reader (ADR-130)
 │   │     Check all, here and in the Wizard, turns into Uncheck all once it has nothing left to mark, what the filter hides too; must-read changes left don't hold it, as only their own checks mark them, and its tooltip counts them: a press unmarks it all, one step undo takes back (ADR-140, apps/local/app/modules/review/Review.tsx#AllButton, apps/local/app/modules/review/Review.tsx#checkAll)
 │   │     that list, at the right: each file's lines, git's letter for what became of it and its check, all of the file as its card's is; a press brings its card up; what the filter hides of the cards it hides there (apps/local/app/modules/diff/FilesPane.tsx#FilesPane)
-│   │     X or its button puts the list away, kept so; Shift and ← or → moves its line; on a phone the cards alone; a change of hundreds of files has it a frame after its cards
+│   │     X or its button puts the list away, kept so; Shift and ← or → moves its line; on a phone the cards alone; a change of sixty files or more has it a frame after its cards
 │   │     wrapped on a phone; nothing past the window's edge, a long title, a commit's whole SHA, cut short first (apps/local/app/modules/diff/diff.css)
 │   │     its PR's message over the cards, as Review's header draws a description, folded on its header and kept so, its PR on GitHub from there or by Shift and G; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     a table in it as wide as the card, its words kept to the prose's measure (apps/local/app/modules/diff/diff.css)

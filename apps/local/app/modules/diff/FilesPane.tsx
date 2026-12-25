@@ -33,7 +33,7 @@ export function FilesPane({
   onPick: (path: string) => void;
 }) {
   const m = marks.value;
-  // What each file's row says that no mark changes: read once a change, as one of thousands is drawn at every check
+  // What no mark changes in a file's row, read once a change: the list is gone over at every check
   const of = useMemo(
     () =>
       new Map(
