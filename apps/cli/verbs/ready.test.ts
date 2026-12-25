@@ -29,7 +29,7 @@ const idOf = (dir: string, file = "") =>
 
 /** What a branch with no line in the merge order is asked for, and one that has it. */
 const ORDER =
-  '- No line in the merge order: say it in one sentence with treefy task --says "<what it does>", and --after <branch> for each branch that has to merge before it';
+  '- No line in the merge order: say it in one sentence with treefy task set --says "<what it does>", and --after <branch> for each branch that has to merge before it';
 const LINE = ["task", "--says", "An empty batch is no longer sent."];
 
 test("cases that don't say where they are in their function are told once for it, in next too, and hold nothing back (ADR-163)", () => {
@@ -78,7 +78,7 @@ describe("treefy ready reads the change's place in the merge order (ADR-139)", (
       ws
     );
     expect(left(wt)).toContain(
-      "- It waits for work that waits for it: one of them merges first: treefy task --after <branch>, or --after none\n  - wt/other"
+      "- It waits for work that waits for it: one of them merges first: treefy task set --after <branch>, or --after none\n  - wt/other"
     );
   });
 });
@@ -410,7 +410,7 @@ describe("treefy notes and treefy tour", () => {
     run(LINE, wt);
     // Its PR open, its place among the others is an agent's to say (ADR-146)
     expect(ready()[1]).toContain(
-      "- Nobody gave it a place in the merge order: treefy order lists every open PR's work; arrange it with treefy order <branch> <branch> …, all of them, the first to merge first\n"
+      "- Nobody gave it a place in the merge order: treefy order lists every open PR's work; arrange it with treefy order set <branch> <branch> …, all of them, the first to merge first\n"
     );
     arrange(store, ["wt/send"]);
     run(["notes", "--resolve", "n-open"], wt);
@@ -621,7 +621,7 @@ describe("treefy notes and treefy tour", () => {
     arrange(store, ["wt/send"]);
     // A PR in each of two repos: which merges first is the agent's to say
     expect(ready()[1]).toContain(
-      "- It changes app and lib, and nothing says which of its PRs merges first: treefy task --repos app,lib, the first to merge first"
+      "- It changes app and lib, and nothing says which of its PRs merges first: treefy task set --repos app,lib, the first to merge first"
     );
     run(["task", "--repos", "lib,app"], wt);
     both([lib]);

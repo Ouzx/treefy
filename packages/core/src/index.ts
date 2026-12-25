@@ -92,7 +92,9 @@ export {
   wordMarks,
 } from "./marks";
 export {
+  amongIts,
   doubtsIn,
+  placesOf,
   firstLine,
   ID,
   listing,
@@ -186,7 +188,7 @@ export {
   waitsOf,
 } from "./task";
 export { type MergePr, plain, type Work, worksOf } from "./works";
-export { idOf, targetOf } from "./review/target";
+export { changeHere, idOf, targetOf } from "./review/target";
 export type {
   Attach,
   Catalog,

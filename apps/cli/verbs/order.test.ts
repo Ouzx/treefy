@@ -58,7 +58,7 @@ describe("treefy order: the merge order, as the agents arrange it (ADR-146)", ()
         "   changes the same lines as wt/pack",
         "3. wt/send: An empty batch is no longer sent.",
         "   lib#3 · +30 −1 · 1 commit · opened 2026-12-20 · not placed yet",
-        "Nobody arranged it yet, so it goes by size. Arrange it whole: treefy order wt/pack wt/stamp …, every branch above, the first to merge first.",
+        "Nobody arranged it yet, so it goes by size. Arrange it whole: treefy order set wt/pack wt/stamp …, every branch above, the first to merge first.",
         "",
       ].join("\n")
     );

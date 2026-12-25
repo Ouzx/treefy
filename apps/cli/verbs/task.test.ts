@@ -12,7 +12,7 @@ import { note, run, workspace } from "../shared/workspace";
 
 /** What a task with no line says of it. */
 const NONE =
-  'It says nothing yet: treefy task --says "<one sentence: what it does>"\n';
+  'It says nothing yet: treefy task set --says "<one sentence: what it does>"\n';
 
 describe("treefy task: the branches that are one task (ADR-133)", () => {
   test("a branch name is a task wherever it is; another name joins it with --with, and leaves with --alone", () => {

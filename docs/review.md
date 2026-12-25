@@ -11,6 +11,7 @@ Legend: ① must read
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index (packages/core/src/review/repo.ts#statusOf, packages/core/src/review/repo.ts#uncommitted); in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review/target.ts#untracked)
+│   │     or all its branch will be once it's committed, its own commits too, which is where a doubt said there has to stand (packages/core/src/review/target.ts#changeHere, ADR-168)
 │   ├── A commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review/target.ts#idOf, packages/core/src/review/target.ts#parts)
 │   │     from where <from> and <to> meet, their merge base (else <from>), so a stacked PR reads as its own commits

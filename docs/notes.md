@@ -111,7 +111,9 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
 └── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
-    ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
+    ├── In a change: on the lines that read as its own, one of them added, and of several the one it was said on → packages/core/src/notes.ts#doubtsIn, packages/core/src/notes.ts#amongIts
+    │     told by what stood around it, wherever it moves; where that doesn't tell, nowhere, never a guess (ADR-168)
+    ├── Its lines edited → named once by treefy next and treefy ready, till it's said again or dropped → apps/cli/verbs/ready.ts#lostIn
     ├── One doubt → its words or its place changed, or taken away once it's settled
     ├── The PR body → the doubts it holds, after its flags → packages/core/src/body.ts#parts
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
@@ -176,7 +178,7 @@ A note's places say what it is about, for the agent; where it was written says w
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 
-`treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are. The app shows it as your agent's mark, a dashed square with ~ and the agent's spark, at the first of its lines, which it tints; hovered, the mark says whose it is and why, as a call's does.
+`treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Of several places that read the same, it keeps to its own: with it are kept the three lines on each side, how many of those its nearest twin had too, and, where a twin had them all, which of them it was. It is where most of them still are, half at least and more than any twin had (packages/core/src/notes.ts#amongIts). One said before that has its line alone, and goes to the nearest. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are. The app shows it as your agent's mark, a dashed square with ~ and the agent's spark, at the first of its lines, which it tints; hovered, the mark says whose it is and why, as a call's does.
 
 ## One doubt
 

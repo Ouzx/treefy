@@ -1,6 +1,6 @@
 import { patch } from "../git";
 import type { FileChange, Io } from "../git";
-import { doubtsIn } from "../notes";
+import { placesOf } from "../notes";
 import type { Doubt } from "../notes";
 import { catalog } from "./catalog";
 import { DIFF } from "./diff-options";
@@ -178,7 +178,7 @@ async function onOrigin(
 
 /**
  * Of these doubts, the ids of the ones no change here holds: no branch's own commits, origin's copy of a branch included, nor
- * worktree's uncommitted changes add their lines, as a review would show them (`doubtsIn`). A doubt names no entry: this is its
+ * worktree's uncommitted changes add their lines anywhere (`placesOf`). A doubt names no entry: this is its
  * change gone. Git failing rejects, as in `gone`; and one on a file of a submodule not checked out just now stays, as no change
  * there is read.
  */
@@ -196,7 +196,8 @@ export async function unheld(
     .flatMap((p) =>
       p.changes.map((f) => ({ ...f, path: `${p.prefix}${f.path}` }))
     );
-  const held = new Set(doubtsIn(files, doubts).map((d) => d.doubt.id));
+  const reads = (by: FileChange[], d: Doubt) => placesOf(by, d).length > 0;
+  const held = new Set(doubts.flatMap((d) => (reads(files, d) ? d.id : [])));
   const left = doubts.filter((d) => !held.has(d.id));
   if (!left.length) {
     return new Set();
@@ -217,8 +218,8 @@ export async function unheld(
       dir,
       left.map((d) => d.file)
     );
-    for (const { doubt } of doubtsIn(theirs, left)) {
-      held.add(doubt.id);
+    for (const d of left.filter((x) => reads(theirs, x))) {
+      held.add(d.id);
     }
     // The catalog passes over a worktree git can't read, which may be the one that holds a doubt
     for (const w of await worktrees(io, dir)) {

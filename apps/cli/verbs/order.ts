@@ -170,7 +170,7 @@ function inWords({
     ...quiet,
     ...(works.length > 1
       ? [
-          `${loose ? `${loose === works.length ? "Nobody arranged it yet, so it goes by size. " : `${loose} not placed yet, last. `}` : ""}Arrange it whole: treefy order ${works
+          `${loose ? `${loose === works.length ? "Nobody arranged it yet, so it goes by size. " : `${loose} not placed yet, last. `}` : ""}Arrange it whole: treefy order set ${works
             .slice(0, 2)
             .map((w) => w.id)
             .join(

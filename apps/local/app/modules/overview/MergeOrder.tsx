@@ -71,7 +71,7 @@ function useReorder(
 }
 
 const ARRANGE =
-  "Arrange the merge order. `treefy order` lists every open PR's work with its size, its commits, what it merges after and whose lines it changes too. Decide what should merge first, then run `treefy order <branch> <branch> …` with all of them, the first to merge first. Then tell me in a sentence or two what you put first, and why.";
+  "Arrange the merge order. `treefy order` lists every open PR's work with its size, its commits, what it merges after and whose lines it changes too. Decide what should merge first, then run `treefy order set <branch> <branch> …` with all of them, the first to merge first. Then tell me in a sentence or two what you put first, and why.";
 
 /** A PR as a chip in its repo's color, the one its avatar has: how its merging stands, the repo, then its number, how its checks stand, and a draft said. */
 const PrChip = ({ p }: { p: Pr }) => {

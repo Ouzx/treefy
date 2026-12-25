@@ -136,7 +136,7 @@ How long they read each change is `treefy time` (apps/cli/verbs/time.ts), day by
 
 ## What to do now
 
-`treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A note its agent replied to and left open waits on the person, and says so.
+`treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A doubt its agent settles it deletes; what only the person can settle stays for them, and holds nothing back. A note its agent replied to and left open waits on the person, and says so.
 
 Last, what would make the change easier to read and holds nothing back: the cases it writes under a function that name no part of it, a line a function (packages/core/src/review/parts.ts#unplaced, ADR-163). `treefy ready` ends as it would without them, and the guard leaves them out of a stop.
 

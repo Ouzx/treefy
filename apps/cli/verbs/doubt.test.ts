@@ -1,9 +1,9 @@
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
-import { doubts } from "@treefy/local/shared/notes";
+import { changeDoubt, doubts } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
-import { ISO, run, workspace } from "../shared/workspace";
+import { data, ISO, run, say, workspace } from "../shared/workspace";
 
 describe("treefy notes and treefy tour", () => {
   test("a doubt's reason may hold a word that looks like an option, and --port must be a number", () => {
@@ -62,6 +62,11 @@ describe("treefy notes and treefy tour", () => {
       file: "src/job.ts",
       line: 2,
       lines: ["  return batch.length > 0"],
+      among: {
+        between: [["export function send(batch: string[]) {"], []],
+        like: -1,
+      },
+      branch: "wt/send",
       why: "I guessed an empty batch is the only bad one",
       created: expect.stringMatching(ISO),
     });
@@ -117,5 +122,70 @@ describe("treefy notes and treefy tour", () => {
       1,
       "treefy: ../x.ts is outside the repo\n",
     ]);
+  });
+
+  test("one on a line that reads as another does keeps to its own, not committed yet too; edited, next and ready name it once, till it's said again or dropped (ADR-168)", async () => {
+    const { wt, store } = workspace();
+    const body = (...more: string[]) =>
+      t(
+        "export function send(batch: string[]) {",
+        "  if (!batch.length) {",
+        "    return done(batch);",
+        "  }",
+        ...more,
+        "  mail(batch);",
+        "  return done(batch);",
+        "}",
+        ""
+      ).replace("  mail(batch);\n  return", "  mail(batch);\n    return");
+    // On the branch's second commit's lines, before it's made
+    fx.write(wt, { "src/job.ts": body() });
+    const add = await say(wt, ["doubt", "add", "src/job.ts:6", "Sent twice?"]);
+    expect(add).toContain("so its review shows it once it does");
+    const [d] = doubts(store);
+    const lost = "1 doubt lost its place";
+    // Not committed yet is not lost
+    expect(run(["ready"], wt)[1]).not.toContain(lost);
+    fx.commit(wt, {}, "done");
+    expect((await data(wt, ["doubts"]))[0].lines).toEqual([6, 6]);
+    fx.commit(wt, { "src/job.ts": body("  log(batch);", "  a();") }, "log");
+    expect((await data(wt, ["doubts"]))[0].lines).toEqual([8, 8]);
+    expect(run(["ready"], wt)[1]).not.toContain(lost);
+    // Its own line edited: the other one is never it
+    const edited = body("  log(batch);").replace(
+      "mail(batch);\n    return done(batch)",
+      "mail(batch);\n    return done(batch, 1)"
+    );
+    fx.commit(wt, { "src/job.ts": edited }, "count");
+    expect(await say(wt, ["doubts"])).toBe("No doubts in branch:wt/send.\n");
+    const line = `- ${lost}: its lines were edited, or others read the same now: say it again where it stands with treefy doubt set <id> --at <file>:<first>[-<last>], or drop it with treefy doubt delete <id>\n  - ${d!.id} at src/job.ts:6: Sent twice?\n`;
+    for (const verb of ["ready", "next"]) {
+      const said = run([verb], wt)[1];
+      expect(said).toContain(line);
+      expect(said.split(d!.id)).toHaveLength(2);
+    }
+    await say(wt, ["doubt", "set", d!.id, "--at", "src/job.ts:7"]);
+    expect((await data(wt, ["doubts"]))[0].lines).toEqual([7, 7]);
+    expect(run(["ready"], wt)[1]).not.toContain(lost);
+  });
+
+  test("uncommitted changes: one whose line was edited is named; one the last commit took with it isn't, nor one on lines no change ever added", async () => {
+    const dir = fx.repo({ "src/job.ts": "a();\nb();\nc();\n" });
+    const lost = "lost its place";
+    fx.write(dir, { "src/job.ts": "a();\nb();\nguess();\nc();\n" });
+    await say(dir, ["doubt", "add", "src/job.ts:3", "Is it?"]);
+    await say(dir, ["doubt", "add", "src/job.ts:1", "Why a?"]);
+    expect(run(["ready"], dir)[1]).not.toContain(lost);
+    fx.write(dir, { "src/job.ts": "a();\nb();\nknown();\nc();\n" });
+    expect(run(["ready"], dir)[1]).toContain("1 doubt lost its place");
+    // Said before the last commit, it went with that one
+    const store = `${dir}/.git/treefy`;
+    for (const { id } of doubts(store)) {
+      changeDoubt(store, id, (d) => ({
+        ...d,
+        created: "2020-01-01T10:00:00.000Z",
+      }));
+    }
+    expect(run(["ready"], dir)[1]).not.toContain(lost);
   });
 });

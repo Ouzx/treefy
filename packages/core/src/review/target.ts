@@ -140,16 +140,19 @@ async function prBase(
   return undefined;
 }
 
+/** Each repo's part of a target; a worktree's since its last commit, or since `from`. */
 export async function parts(
   io: Io,
   root: string,
-  target: Target
+  target: Target,
+  from = ""
 ): Promise<Part[]> {
   const run = (dir: string, ...args: string[]) => io.git(["-C", dir, ...args]);
   if (target.kind === "worktree") {
     const dir = target.path;
     // A repo with no commit yet has no HEAD: its files are all added, against the empty tree
     const base =
+      from ||
       (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() ||
       (await emptyTree(io, dir));
     const changes = patch(
@@ -305,6 +308,16 @@ export async function parts(
     throw new Error(`no branch ${target.name}`);
   }
   return out;
+}
+
+/** The change in the repo at `dir` as it will be once all there is committed: its branch's own commits, and what isn't committed yet. */
+export async function changeHere(io: Io, dir: string): Promise<FileChange[]> {
+  const head = (
+    await io.git(["-C", dir, "rev-parse", "-q", "--verify", "HEAD"])
+  ).trim();
+  const here: Target = { kind: "worktree", path: dir };
+  const from = head && (await baseOf(io, dir, head));
+  return (await parts(io, dir, here, from)).flatMap((p) => p.changes);
 }
 
 /**

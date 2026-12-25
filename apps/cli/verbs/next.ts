@@ -72,7 +72,7 @@ export async function nextOf(dir: string, word?: string) {
     steps.push({
       kind: "doubt",
       text: `Doubt ${d.doubt.id} at ${d.file}:${b > a ? `${a}-${b}` : a}: ${d.doubt.why}`,
-      command: `settle it, then treefy doubt delete ${d.doubt.id}`,
+      command: `once you settle it, treefy doubt delete ${d.doubt.id}; what only the person can settle stays for them`,
     });
   }
   // Its open notes on the change were said above

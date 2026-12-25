@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
-import { doubtsIn, idOf, review, targetOf } from "@treefy/core";
+import {
+  amongIts,
+  changeHere,
+  doubtsIn,
+  idOf,
+  review,
+  targetOf,
+} from "@treefy/core";
 import type { Doubt, Doubted } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
@@ -23,7 +30,7 @@ import {
   wordsOf,
 } from "../shared/command";
 import type { Command } from "../shared/command";
-import { fromTop, pathAt, targetIn, topOf } from "../shared/repo";
+import { branchAt, fromTop, pathAt, targetIn, topOf } from "../shared/repo";
 
 /** The doubts a word's change holds, each with where its lines are now. */
 async function doubtsAt(dir: string, word?: string) {
@@ -51,8 +58,11 @@ const line = ({
 }: ReturnType<typeof asRead>) =>
   `- ${id} ${file}:${b > a ? `${a}-${b}` : a}: ${why}`;
 
-/** The lines a place, `<file>:<first>[-<last>]` from the repo's top, names in its file as it reads now. */
-async function linesAt(dir: string, place = "") {
+/**
+ * A place, `<file>:<first>[-<last>]` from the repo's top, as a doubt keeps it: its lines as the file reads now, what tells them from
+ * others that read the same, and the branch here where its change adds them, committed yet or not (ADR-168).
+ */
+async function placeAt(dir: string, place = "") {
   const [, path = "", a = "", b = a] =
     /^(.+?):(\d+)(?:-(\d+))?$/.exec(place) ?? [];
   if (!path) {
@@ -81,7 +91,12 @@ async function linesAt(dir: string, place = "") {
       `${path} has ${lines.length} lines: lines run first-last from 1, not ${first}-${last}`
     );
   }
-  return { file, line: first, lines: lines.slice(first - 1, last) };
+  const its = { file, line: first, lines: lines.slice(first - 1, last) };
+  // Kept with less where git can't tell, as in a clone with too little history
+  const here = await changeHere(io, top).catch(() => []);
+  const said = { ...its, among: amongIts(its, here, lines) };
+  const held = doubtsIn(here, [{ ...said, id: "", why: "", created: "" }]);
+  return { ...said, branch: held.length ? await branchAt(top) : undefined };
 }
 
 /** Keeps a doubt on a place's lines, as the file reads now, and why; and whether the change here adds them yet, where it can be read. */
@@ -94,7 +109,7 @@ async function addDoubt(dir: string, place?: string, why?: string) {
   const { root, store } = await home(io, dir);
   const d: Doubt = {
     id: randomUUID().slice(0, 8),
-    ...(await linesAt(dir, place)),
+    ...(await placeAt(dir, place)),
     why: why.trim(),
     created: new Date().toISOString(),
   };
@@ -158,7 +173,7 @@ export const doubt: Command = {
     "doubt set <id> [<why> | -] [--at <file>:<first>[-<last>]]",
     "doubt delete <id>",
   ],
-  more: `A guess, an assumption, a case you didn't try. The file is from the repo's top; the lines are kept as they read, so the doubt follows them into the branch and its PR.
+  more: `A guess, an assumption, a case you didn't try. The file is from the repo's top; the lines are kept as they read, and what stands around them, so the doubt follows them into the branch and its PR, and never to others that read the same. Edited, they are lost to it: treefy next and treefy ready say so.
 --json: as treefy doubts gives one, its lines where they were said.
 Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one, and with no words it lists the change's.`,
   writes: (words) =>
@@ -217,7 +232,7 @@ Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one,
     }
     const now: Doubt = {
       ...was,
-      ...(v.at !== undefined && (await linesAt(ctx.dir, v.at))),
+      ...(v.at !== undefined && (await placeAt(ctx.dir, v.at))),
       why: words_,
     };
     changeDoubt(store, id, () => now);

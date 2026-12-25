@@ -150,7 +150,7 @@ const inWords = (t: Awaited<ReturnType<typeof taskHere>>) =>
         `- ${b.branch}: ${b.repos.join(", ") || "in no repo here any more"}`
     ),
     t.says === undefined
-      ? 'It says nothing yet: treefy task --says "<one sentence: what it does>"'
+      ? 'It says nothing yet: treefy task set --says "<one sentence: what it does>"'
       : `It says: ${t.says}`,
     ...(t.after.length ? [`After: ${t.after.join(", ")}`] : []),
     ...(t.repos.length ? [`Its PRs in: ${t.repos.join(", ")}`] : []),
