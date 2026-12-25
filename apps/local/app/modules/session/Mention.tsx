@@ -7,7 +7,7 @@ import { hit } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
-import { go, project, route, toast, writeNote } from "../../store";
+import { go, noting, project, route, toast, writeNote } from "../../store";
 import type { Anchor } from "../../types";
 import { peekableAt, peekWord } from "../peek/Peek";
 import { anchorWords } from "./Session";
@@ -49,7 +49,7 @@ export function placeOf(el: Element, range?: Range): Anchor | undefined {
 }
 
 const QUIET =
-  '.dock, .scrim, .mpop, .mmenu, input, textarea, select, [contenteditable="true"]';
+  '.dock, .scrim, .mpop, .mmenu, .notebox, input, textarea, select, [contenteditable="true"]';
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement);
 
 /** The words picked in something with a place, with where they are, unless they're in the session or a field. */
@@ -82,22 +82,21 @@ function picked(): { at: Anchor; rect: DOMRect } | undefined {
   };
 }
 
-/** The words picked that offer to go into the review session, while they do: the key that adds to it adds them first. */
+/** The words picked that offer a note, while they do: the note's key takes them first. */
 let wordsPicked: Anchor | undefined;
 
-/** Adds the words picked to the review session, when some are offered; whether it did. */
+/** Writes a note on the words picked, when some are offered; whether it did. */
 export function notePicked() {
   if (!wordsPicked) {
     return false;
   }
   writeNote(wordsPicked);
-  getSelection()?.removeAllRanges();
   return true;
 }
 
 /**
- * Mentions, on every page: words picked anywhere offer to go into the review session, as a quote from where they are, and a right-click
- * on anything with a place (a node, a change, lines of code, a file, a doc, a PR) adds it there as a chip, or copies it.
+ * Mentions, on every page: words picked anywhere offer a note on them, quoted from where they are, and a right-click on anything with a
+ * place (a node, a change, lines of code, a file, a doc, a PR) notes that, or copies it; the note's box opens there (NoteBox.tsx).
  * Shift with the right-click keeps the browser's menu, but in the app window, which has none.
  */
 export function Mention() {
@@ -107,6 +106,8 @@ export function Mention() {
     x: number;
     y: number;
     at: Anchor;
+    /** What was right-clicked, where a note on it opens. */
+    on: Element;
     quote?: string;
     word?: ReturnType<typeof peekableAt>;
   }>();
@@ -116,10 +117,15 @@ export function Mention() {
   useEffect(() => {
     // Put away by Esc or by the peek of the word picked, they're offered again only once other words are: any key let go offers
     // them, Esc and F12 too, and the offer came back over the peek and took each Esc from it
-    let put = false;
+    let put: string | undefined;
+    const words = () => String(getSelection() ?? "");
+    // The note's box closed, its words given back: they're offered as they were before it, and the key that closed it, let go, puts
+    // nothing away
+    let back = false;
+    let was = false;
     const look = () =>
       setTimeout(() => {
-        const p = !put && project.value ? picked() : undefined;
+        const p = project.value && words() !== put ? picked() : undefined;
         const z = zoomOf();
         setPop(
           p && {
@@ -135,22 +141,45 @@ export function Mention() {
     const up = (e: Event) =>
       !(e.target as Element).closest?.(".mpop, .mmenu") && look();
     const key = (e: KeyboardEvent) => {
+      const own = back && e.type === "keyup";
+      back = false;
+      if (own) {
+        return;
+      }
       if (hit(e, "close") || hit(e, "peek") || hit(e, "uses")) {
-        put = true;
+        put = words();
         setPop(undefined);
       } else if (e.type === "keyup") {
         up(e);
       }
     };
+    // By touch the system's own handles pick, and let go with no event but the selection's: offered once it holds still
+    let touch = false;
+    let still = 0;
     const gone = () => {
-      put = false;
+      clearTimeout(still);
       if (getSelection()?.isCollapsed) {
+        put = undefined;
         setPop(undefined);
+      } else if (touch) {
+        still = window.setTimeout(look, 400);
       }
     };
+    const shut = noting.subscribe((n) => {
+      if (was && !n) {
+        put = undefined;
+        back = true;
+        look();
+      }
+      was = !!n;
+    });
     const away = () => (setPop(undefined), setMenu(undefined));
-    const down = (e: PointerEvent) =>
-      !(e.target as Element).closest?.(".mmenu") && setMenu(undefined);
+    const down = (e: PointerEvent) => {
+      touch = e.pointerType === "touch";
+      if (!(e.target as Element).closest?.(".mmenu")) {
+        setMenu(undefined);
+      }
+    };
     const ctx = (e: MouseEvent) => {
       const el = e.target as Element;
       if (
@@ -182,6 +211,7 @@ export function Mention() {
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
         y: Math.min(e.clientY, innerHeight - (word ? 210 : 170) * z) / z,
         at,
+        on: el,
         ...(quote && { quote }),
         ...(word && { word }),
       });
@@ -195,6 +225,8 @@ export function Mention() {
     document.addEventListener("contextmenu", ctx);
     addEventListener("blur", away);
     return () => {
+      shut();
+      clearTimeout(still);
       document.removeEventListener("pointerup", up);
       document.removeEventListener("keydown", key);
       document.removeEventListener("keyup", key);
@@ -210,6 +242,12 @@ export function Mention() {
     getSelection()?.removeAllRanges();
     setPop(undefined);
     setMenu(undefined);
+  };
+  // The words stay picked: the note's box gives them back
+  const note = (at: Anchor, on?: Element) => () => {
+    setPop(undefined);
+    setMenu(undefined);
+    writeNote(at, on);
   };
   // Where it is, and the words a place quotes of itself, as a pre-review's call does
   const place = menu && anchorWords(menu.at);
@@ -228,9 +266,9 @@ export function Mention() {
         >
           <button
             type="button"
-            onClick={done(() => writeNote(pop.at))}
+            onClick={note(pop.at)}
             {...tip(
-              `Add the words to the review session${placeText(pop.at) ? `, from ${anchorWords(pop.at)}` : ""}`,
+              `A note for your agent on these words${placeText(pop.at) ? `, from ${anchorWords(pop.at)}` : ""}`,
               "note"
             )}
           >
@@ -262,13 +300,13 @@ export function Mention() {
               <Search size={14} /> See references and uses
             </button>
           )}
-          <button type="button" onClick={done(() => writeNote(menu.at))}>
+          <button type="button" onClick={note(menu.at, menu.on)}>
             <Message size={14} /> Add to the review session
           </button>
           {menu.quote && (
             <button
               type="button"
-              onClick={done(() => writeNote({ ...menu.at, quote: menu.quote }))}
+              onClick={note({ ...menu.at, quote: menu.quote })}
             >
               <Message size={14} /> Add the selected words
             </button>

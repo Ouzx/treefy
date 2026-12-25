@@ -21,7 +21,6 @@ import { chime } from "../../shared/sound";
 import { tip } from "../../shared/Tip";
 import { store as kept, plural } from "../../shared/util";
 import {
-  askAgent,
   doubts,
   errors,
   fill,
@@ -359,14 +358,6 @@ export const said = (on: boolean) =>
     on
       ? `Already reviewed: ${caps(KEYS.uncheck[0]).join(" ")} marks it not reviewed`
       : "Not reviewed yet: nothing to unmark"
-  );
-
-const PRE_ASK =
-  "Have a fresh agent, one that didn't write this change, pre-review it as the treefy skill says: it reads the change and writes `treefy prereview --write <prereview.md>`, each step's title headed ✓ (skim it), ? (look at it) or ✗ (wrong), with `at:` or `code:` naming its place and why.";
-/** Asks your agent for a pre-review, as a note in the review session: the Wizard's button. */
-export const askPrereview = () =>
-  void askAgent(PRE_ASK).catch((e: unknown) =>
-    toast(`The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`)
   );
 
 /** Each doc's title, from the catalog and the review. */

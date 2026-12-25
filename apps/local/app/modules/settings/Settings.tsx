@@ -579,6 +579,14 @@ function SystemTab() {
         {on("showKeys", "Show shortcuts")}
       </Row>
       <Row
+        label="Session tab"
+        hint={
+          <Keyed text="At the window's left edge, with how many of your notes are open. Off, [[session]] opens the session." />
+        }
+      >
+        {on("sessionTab", "Session tab")}
+      </Row>
+      <Row
         label="Line height"
         hint="The space between lines: in trees, code, the files and text."
       >

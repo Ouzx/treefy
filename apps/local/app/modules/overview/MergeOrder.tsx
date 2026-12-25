@@ -10,12 +10,12 @@ import { reviewOf } from "../../shared/inbox";
 import { works } from "../../shared/merge";
 import { PrMark } from "../../shared/PrMark";
 import { graphs, isWorkspace, repoName, routeTo } from "../../shared/prs";
-import { tip } from "../../shared/Tip";
 import { hue } from "../../shared/util";
-import { askAgent, go, src, toast } from "../../store";
+import { go, src } from "../../store";
 import type { Pr } from "../../types";
 import { calm } from "../graph/Graph";
 import { CheckDot } from "../prs/Prs";
+import { AskButton } from "../session/Ask";
 import { prsRead } from "../shell/Shell";
 import { ahead } from "./InboxRow";
 import { pageOf, Pager } from "./pager";
@@ -129,22 +129,14 @@ export function MergeOrder() {
           </span>
         )}
         {all.length > 1 && src.value.act && (
-          <button
-            type="button"
-            class="btn ghost small"
-            {...tip(
-              "Ask your agent, in the review session, to arrange what merges first"
-            )}
-            onClick={() =>
-              void askAgent(ARRANGE).catch((e: unknown) =>
-                toast(
-                  `The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`
-                )
-              )
-            }
+          <AskButton
+            ask={ARRANGE}
+            cls="btn ghost small"
+            says="Asks your agent to arrange what merges first"
+            icon={null}
           >
             Arrange
-          </button>
+          </AskButton>
         )}
       </div>
       <div class="card mo-card">

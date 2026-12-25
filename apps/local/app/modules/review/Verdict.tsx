@@ -23,18 +23,20 @@ import {
   changeReview,
   marks,
   go,
+  here,
   loadReview,
   name,
   nextKind,
   notes,
+  noting,
   project,
   reviewed,
   reviews,
   route,
-  sessionOpen,
   settings,
   src,
   toast,
+  writeNote,
 } from "../../store";
 import { MAYBE } from "../../types";
 import type { Pr } from "../../types";
@@ -354,7 +356,7 @@ export const turnIn = (entry: string, r: Review) =>
     }
   );
 
-/** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write in the session. */
+/** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write there on what's picked. */
 export function judge(
   entry: string,
   r: Review,
@@ -371,14 +373,19 @@ export function judge(
   used({ t: "verdict", change: entry, to: kind ?? "none" });
   void onPr(entry, kind, r);
   if (kind === "changes") {
-    nextKind.value = "must-fix";
-    sessionOpen.value = true;
+    // What to change is written right there, on what's picked; in the session's window while that's open
+    (here.note ?? writeNote)();
+    if (noting.value) {
+      noting.value = { ...noting.value, must: true };
+    } else {
+      nextKind.value = "must-fix";
+    }
   }
   toast(
     kind === "approved"
       ? "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
-        ? "Changes requested: write each must-fix in the session"
+        ? "Changes requested: write each must-fix where it is"
         : "Verdict taken back"
   );
 }
@@ -539,7 +546,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         {...tip(
           v?.kind === "changes"
             ? "Changes requested: press to take it back"
-            : "Request changes: write each must-fix in the session",
+            : "Request changes: write each must-fix where it is",
           "changes"
         )}
         onClick={() => judgeKey("changes", entry, r)}

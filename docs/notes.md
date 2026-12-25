@@ -36,14 +36,14 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         a change, read, made and written under the file's lock, so writers in other processes lose nothing → apps/local/shared/notes.ts#locked
 │         a lock a dead writer left is taken over by one waiter at a time, under a second lock, so two never both get in
 ├── 2. Review sessions: the person to their agent
-│   ├── 1. Written in order in a window floating on every page → POST /api/notes → apps/local/modules/notes/notes.routes.ts#notesRoutes, apps/local/app/modules/session/Session.tsx#SessionDock
-│   │     on one place or several (a node, a change, lines of a file, a doc, a PR, what a PR says, the words picked there), or on nothing: a question written straight in
+│   ├── 1. Written where you read, in a small box, or in the window that lists them → POST /api/notes → apps/local/modules/notes/notes.routes.ts#notesRoutes, apps/local/app/modules/session/NoteBox.tsx#NoteBox, apps/local/app/modules/session/Session.tsx#Dock
+│   │     on one place or several (a node, a change, lines of a file, a doc, a PR, what a PR says, the words picked there), or on nothing: a question written straight in; several places in the window alone
 │   │     each says what it asks: a must-fix, which keeps its change from approval while open, a question, an FYI, or a BTW, a side question the agent answers in passing without changing anything (apps/local/app/store.ts#nextKind, apps/local/app/types.ts#NoteKind)
-│   │     on lines, Suggest a fix, on the field's foot, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/modules/session/Session.tsx#Dock)
-│   │   ├── Its images → pasted, or dropped anywhere on the window, the session opened for them when folded, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Session.tsx#Images, apps/local/app/modules/session/Session.tsx#SessionDock
+│   │     on lines, Suggest a fix, on the window's field, edits them as they should read, and the note carries the fix: the lines as they read, and as edited (apps/local/app/modules/session/Session.tsx#Dock)
+│   │   ├── Its images → pasted, or dropped anywhere, into the note being written or a new one there, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Images.tsx#Images, apps/local/app/modules/session/Session.tsx#SessionDock
 │   │   │     several, or one alone with no words; PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, anything else refused in words; a spreadsheet's cells paste as words
 │   │   │     large in a dialog at a press, Esc back; edited with its note, and there again when its delete is undone
-│   │   │     what's unsent, its words, images and suggested fix, is there after a fold or a reload, apart for each project; a sent note's edit after a fold (apps/local/app/modules/session/Session.tsx#unsent, apps/local/app/modules/session/Session.tsx#composer)
+│   │   │     what's unsent in the window, its words, images and suggested fix, is there after a fold or a reload, apart for each project, and in a box by its place; a sent note's edit after a fold (apps/local/app/modules/session/Session.tsx#unsent, apps/local/app/modules/session/Session.tsx#composer)
 │   │   │     what you write while a note is saved stays in the field, the next note's (apps/local/app/modules/session/Session.tsx#Dock)
 │   │   │     where it points, what it asks and the sent note it edits too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
@@ -89,8 +89,8 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     resolved or deleted in the app, Ctrl or ⌘+Z brings it back: open again, or as the store held it when deleted, a reply written since in it (apps/local/app/modules/session/Session.tsx#Item, apps/local/app/store.ts#step, apps/local/app/store.ts#dropNote)
 │   │     a sent note edited back: to the composer as a draft, its words, places, kind and fix as they were, sent again in its place (apps/local/app/store.ts#editing)
 │   │     marked edited when the agent read the session since, so treefy notes hands it over again; one the agent resolved stays, 409, a new note going instead (apps/local/shared/notes.ts#saveNote)
-│   │     the window resized from its top-left corner and its left and top edges, its size kept in this browser, within the window (apps/local/app/modules/session/size.ts#fitSize)
-│   └── 7. Copied as one prompt → then a new session, or the same one kept going → apps/local/app/modules/session/Session.tsx#asPrompt
+│   │     the window resized from its right and bottom edges and their corner, its size kept in this browser, within the window (apps/local/app/modules/session/size.ts#fitSize)
+│   └── 7. Copied as one prompt, for an agent that can't run treefy notes → apps/local/app/modules/session/Session.tsx#asPrompt, apps/local/app/modules/session/Session.tsx#Dock
 ├── 3. Tours: the agent to its reviewer
 │   ├── 1. Written as Markdown → treefy tour --write <tour.md>, or --write - on stdin, no file first → packages/core/src/notes.ts#tourFor, apps/cli/treefy.ts
 │   │   ├── Each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file

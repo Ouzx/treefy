@@ -104,16 +104,16 @@ describe("a long card's minimap", () => {
     ]);
   });
 
-  test("its foot 88 px over the pane's foot wherever its top sits, under the header or lower, at the card's top (round 15)", () => {
+  test("its foot at the pane's foot, 4 px off it, wherever its top sits, under the header or lower, at the card's top (round 15, ADR-154)", () => {
     // A pane 678 px high, the 196,000-px card's strip held 107 px down, or lower as the card's top is in sight, or in zen's slide
-    expect(reach(107, 678, 196_000)).toBe(483);
+    expect(reach(107, 678, 196_000)).toBe(567);
     for (const top of [107, 150, 389.6, 500]) {
-      expect(top + reach(top, 678, 196_000)).toBeCloseTo(678 - 88, 0);
+      expect(top + reach(top, 678, 196_000)).toBeCloseTo(678 - 4, 0);
     }
     // With little room, 80 px still
-    expect(reach(600, 678, 196_000)).toBe(80);
+    expect(reach(660, 678, 196_000)).toBe(80);
     // A pane on a half pixel, its part in sight 677.5 px: the foot where it should be, not half a pixel past it
-    expect(reach(107, 677.5, 196_000)).toBe(482.5);
+    expect(reach(107, 677.5, 196_000)).toBe(566.5);
   });
 
   test("never longer than its card: a short card's strip as long as its body, less 4 px (round 15)", () => {

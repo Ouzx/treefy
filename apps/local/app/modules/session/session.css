@@ -22,10 +22,12 @@
   font-weight: 600;
 }
 
-/* The review session: a window floating at the bottom right of every page, a round button when folded: how you talk to your
-   agent. It wears the app's own blue, deepening across it, dark enough in either theme that white reads on it at 5:1 or more. */
+/* The review session: notes written in place, in a small box, and a window at the window's left edge that lists them, shut but for its
+   tab there. It wears the app's own blue, deepening across it, dark enough in either theme that white reads on it at 5:1 or more. */
 .dock,
-.dockfab,
+.edgetab,
+.notebox,
+.snd,
 .mpop,
 .mmenu {
   --rs-a: var(--accent-fill);
@@ -34,60 +36,76 @@
   --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
   --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
 }
-.dockfab {
+/* Its tab: a sliver of it in sight, less than any page's own margin, till the pointer rests on it or the keys reach it. A drag, of words
+   or of a pane's line, passes it by */
+.edgetab {
+  --out: 48px;
   position: fixed;
-  right: max(18px, env(safe-area-inset-right, 0px));
-  bottom: max(18px, env(safe-area-inset-bottom, 0px));
-  z-index: 80;
-  width: 54px;
-  height: 54px;
+  top: calc(50 * var(--vh));
+  /* Past the edge by more than the spring overshoots */
+  left: -12px;
+  z-index: 79;
+  width: calc(var(--out) + 12px);
+  min-height: 56px;
   display: grid;
-  place-items: center;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 0 8px 12px;
   border: 0;
-  border-radius: 50%;
+  border-radius: 0 14px 14px 0;
   background: var(--rs-grad);
   color: #fff;
-  box-shadow:
-    0 6px 16px -6px rgba(0, 0, 0, 0.35),
-    0 0 0 1px rgba(255, 255, 255, 0.12) inset;
+  font: 600 var(--text-sm) / 1 var(--font-sans);
+  opacity: 0.5;
+  transform: translate(calc(5px - var(--out)), -50%);
   transition:
-    transform var(--duration-fast) var(--ease-spring),
+    transform var(--duration-medium) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out),
     box-shadow var(--duration-fast) var(--ease-smooth-out);
-  animation: fab-in var(--duration-fast) var(--ease-spring);
 }
-@keyframes fab-in {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
+/* With a note open, it's said by its color */
+.edgetab.some {
+  opacity: 0.85;
+}
+.edgetab:is(:hover, :focus-visible, .out) {
+  opacity: 1;
+  transform: translate(0, -50%);
+  box-shadow: var(--shadow-2);
+}
+.edgetab:hover {
+  /* The pointer passing by the edge doesn't call it */
+  transition-delay: 70ms;
+}
+.edgetab:active {
+  transform: translate(-3px, -50%);
+  transition-delay: 0s;
+}
+.edgetab > svg {
+  transition: transform var(--duration-medium) var(--ease-spring);
+}
+.edgetab:hover > svg {
+  transform: rotate(-6deg) scale(1.08);
+}
+:root:active .edgetab:not(:active) {
+  pointer-events: none;
+}
+/* By touch there's no hover: a little more of it in sight, and a press area past it that a thumb finds */
+@media (hover: none) {
+  .edgetab:not(.out, :focus-visible) {
+    transform: translate(calc(9px - var(--out)), -50%);
   }
-}
-.dockfab:active {
-  transform: scale(0.94);
-  transition-duration: var(--duration-micro);
-}
-.dockfab:hover {
-  transform: translateY(-2px) scale(1.04);
-  box-shadow:
-    0 10px 22px -6px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.18) inset;
-}
-.dockfab .count {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 8px;
-  border-radius: 999px;
-  background: #fff;
-  color: var(--rs-b);
-  font: 700 var(--text-xs)/20px var(--font-sans);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  .edgetab::after {
+    content: "";
+    position: absolute;
+    inset: -8px -12px -8px 0;
+  }
 }
 .dock {
   position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  left: max(16px, env(safe-area-inset-left, 0px));
+  inset-block: 0;
+  margin-block: auto;
   z-index: 80;
   width: min(424px, calc(calc(100 * var(--vw)) - 32px));
   height: min(600px, calc(calc(100 * var(--vh)) - 120px));
@@ -98,32 +116,39 @@
   background: var(--surface);
   box-shadow: var(--shadow-3);
   overflow: hidden;
-  transform-origin: bottom right;
+  transform-origin: left center;
   animation: dock-in var(--duration-medium) var(--ease-spring);
 }
-/* Its top-left corner and its left and top edges resize it, as a window's do (modules/session/Session.tsx#fitSize) */
+/* A phone's: at its foot, near the thumb */
+@media (max-width: 560px) {
+  .dock {
+    inset-block: auto max(16px, env(safe-area-inset-bottom, 0px));
+    transform-origin: left bottom;
+  }
+}
+/* Its right and bottom edges and their corner resize it, as a window's do (modules/session/size.ts#fitSize) */
 .dock-grip {
   position: absolute;
   z-index: 2;
   touch-action: none;
 }
-.dock-grip.top {
-  top: 0;
-  left: 16px;
-  right: 0;
+.dock-grip.foot {
+  bottom: 0;
+  left: 0;
+  right: 16px;
   height: 5px;
   cursor: ns-resize;
 }
-.dock-grip.left {
-  top: 16px;
-  bottom: 0;
-  left: 0;
+.dock-grip.right {
+  top: 0;
+  bottom: 16px;
+  right: 0;
   width: 5px;
   cursor: ew-resize;
 }
 .dock-grip.corner {
-  top: 0;
-  left: 0;
+  right: 0;
+  bottom: 0;
   width: 16px;
   height: 16px;
   cursor: nwse-resize;
@@ -156,7 +181,7 @@
 @keyframes dock-in {
   from {
     opacity: 0;
-    transform: translate(12px, 12px) scale(0.92);
+    transform: translateX(-24px) scale(0.94);
   }
 }
 .dock .count {
@@ -183,6 +208,10 @@
 .dockh .iconbtn:hover {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;
+}
+.dockh .iconbtn[disabled] {
+  opacity: 0.4;
+  pointer-events: none;
 }
 .dockt {
   flex: 1;
@@ -300,20 +329,6 @@
   max-height: 120px;
   overflow: auto;
 }
-.dockask {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--rs-soft);
-  font-size: var(--text-md);
-  color: var(--fg);
-}
-.dockask span {
-  flex: 1 1 100%;
-}
 /* The composer: a quiet field whose edge takes the session's blue as you hover and write; no glow */
 /* Its column the dock's width, never a line's (a suggestion's title): what it holds keeps its edges inside the dock's */
 .dockc {
@@ -385,28 +400,6 @@
   border-color: color-mix(in srgb, var(--rs-a) 70%, var(--border));
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
 }
-.dockf {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  font-size: var(--text-sm);
-}
-.btn.vivid {
-  background: var(--rs-grad);
-  color: #fff;
-  border-color: transparent;
-}
-.btn.vivid:hover {
-  filter: brightness(1.1);
-}
-.btn.vivid[disabled] {
-  background: color-mix(in srgb, var(--rs-a) 12%, var(--surface));
-  color: var(--rs-ink);
-  box-shadow: none;
-  opacity: 0.7;
-  filter: none;
-}
 /* Mentions: the button on words picked, and the menu a right-click opens */
 .mpop {
   position: fixed;
@@ -440,6 +433,289 @@
 }
 .mpop button:hover {
   background: rgba(255, 255, 255, 0.16);
+}
+/* A note written in place (modules/session/NoteBox.tsx): the offer's pill opened into a field, its blue the button that sends it. It
+   grows with its words; sent, the field dissolves and the button alone says so, where it was pressed */
+.notebox {
+  position: fixed;
+  z-index: 90;
+  width: min(360px, calc(100 * var(--vw) - 16px));
+  padding: 3px;
+  border: 1px solid color-mix(in srgb, var(--rs-a) 45%, var(--border));
+  border-radius: 20px;
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-3);
+  animation: notebox-in var(--duration-fast) var(--ease-spring);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+@keyframes notebox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.5, 0.86);
+  }
+}
+.noterow {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+.notebox textarea {
+  flex: 1;
+  min-width: 0;
+  /* Fitting its words, a line at first */
+  field-sizing: content;
+  min-height: 32px;
+  max-height: min(240px, calc(40 * var(--vh)));
+  padding: 6px 4px 6px 12px;
+  border: 0;
+  background: none;
+  font-size: var(--text-base);
+  line-height: 20px;
+  resize: none;
+  outline: none;
+}
+/* Under 16 px, iOS zooms the page to the field */
+@media (hover: none) {
+  .notebox textarea {
+    font-size: 16px;
+  }
+}
+/* The box's own edge says it has the caret */
+.notebox textarea:focus-visible {
+  outline: none;
+}
+.notebox textarea::placeholder {
+  color: var(--fg-3);
+}
+.noterow > .nkind {
+  align-self: flex-start;
+  margin: 6px 0 0 8px;
+  cursor: pointer;
+}
+.noterow > .nkind + textarea {
+  padding-left: 4px;
+}
+.notebox > .nimgs {
+  padding: 4px 12px 8px;
+}
+.notewhy {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--red);
+  font-size: var(--text-sm);
+  animation: pr-shake 0.28s linear;
+}
+.notebox.must {
+  --rs-a: var(--red-fill);
+}
+.notebox.sent {
+  border-color: transparent;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  pointer-events: none;
+  animation: note-gone var(--duration-fast) var(--ease-smooth-out) 1.1s forwards;
+}
+.notebox.sent :is(textarea, .nkind, .nimgs) {
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+/* On its way it grows over the words, which stay as they lie */
+.notesend:is([data-send="sending"], [data-send="sent"]) {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+}
+.noterow:has(> .notesend:is([data-send="sending"], [data-send="sent"]))
+  textarea {
+  margin-right: 36px;
+}
+@keyframes note-gone {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+/* The words it's on, lit while it has the caret (::selection's own look) */
+::highlight(noted) {
+  background-color: var(--accent-soft-2);
+}
+.notesend {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--rs-grad);
+  color: #fff;
+  font: 600 var(--text-md) / 1 var(--font-sans);
+  white-space: nowrap;
+}
+.notesend:hover {
+  filter: brightness(1.1);
+}
+.notesend .snd-says:not(:empty) {
+  padding: 0 14px 0 12px;
+}
+/* A button that sends (modules/session/Ask.tsx#SendButton): the plane crosses it, its words going as it passes and the button filling
+   behind it, then a check draws itself and it says so */
+.snd {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.snd-w {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.snd-says:empty {
+  display: none;
+}
+.snd:is([data-send="sending"], [data-send="sent"]) > .snd-w {
+  position: absolute;
+  /* Where they lay at rest, past the button's padding, as it narrows */
+  inset: 0 auto 0 12px;
+  animation: snd-wipe 0.42s var(--ease-in-out) both;
+}
+@keyframes snd-wipe {
+  from {
+    clip-path: inset(0);
+  }
+  to {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+.snd-fly {
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: var(--rs-grad);
+  color: #fff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-medium) var(--ease-smooth-out);
+}
+.snd:is([data-send="sending"], [data-send="sent"]) > .snd-fly {
+  z-index: 1;
+  opacity: 1;
+  animation: snd-fly 0.42s var(--ease-in-out) both;
+}
+@keyframes snd-fly {
+  from {
+    transform: translateX(-100%);
+  }
+}
+.snd-fly > svg {
+  opacity: 0;
+}
+/* The plane at the head of what it fills, then off over the button's end */
+.snd:is([data-send="sending"], [data-send="sent"]) > .snd-fly > svg {
+  animation: snd-plane 0.56s var(--ease-in-out) both;
+}
+@keyframes snd-plane {
+  0%,
+  60% {
+    opacity: 1;
+    transform: rotate(8deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -14px) rotate(-6deg);
+  }
+}
+/* The box's own button is the plane: it leans back and is off, from where it stood */
+.notesend:is([data-send="sending"], [data-send="sent"]) > .snd-w {
+  visibility: hidden;
+}
+.notesend:is([data-send="sending"], [data-send="sent"]) > .snd-fly {
+  inset: 0;
+  padding-right: 8.5px;
+  background: none;
+  animation: none;
+}
+.notesend:is([data-send="sending"], [data-send="sent"]) > .snd-fly > svg {
+  animation: note-off 0.36s var(--ease-in-out) both;
+}
+@keyframes note-off {
+  35% {
+    opacity: 1;
+    transform: translate(-3px, 3px) rotate(-4deg);
+  }
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -18px) scale(0.8);
+  }
+}
+.snd:is([data-send="sending"], [data-send="sent"]) > .snd-says {
+  position: relative;
+  z-index: 2;
+  color: #fff;
+}
+.snd-says > .snd-w {
+  animation: snd-says var(--duration-fast) var(--ease-smooth-out) both;
+}
+.snd[data-send="sent"] > .snd-says > .snd-w {
+  animation-delay: 0.32s;
+}
+/* Only a slow one gets as far as saying so */
+.snd[data-send="sending"] > .snd-says > .snd-w {
+  animation-delay: 0.5s;
+}
+@keyframes snd-says {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+.snd-says svg path {
+  stroke-width: 2.6;
+}
+.snd:is([data-send="sent"], [data-send="asked"]) .snd-says path {
+  stroke-dasharray: 24;
+  animation: snd-check var(--duration-medium) var(--ease-smooth-out) both;
+}
+.snd[data-send="sent"] .snd-says path {
+  animation-delay: 0.42s;
+}
+@keyframes snd-check {
+  from {
+    stroke-dashoffset: 24;
+  }
+}
+.snd:is([data-send="asked"], [data-send="again"]):not(.notesend) {
+  color: var(--fg-2);
+}
+.snd:is([data-send="asked"], [data-send="again"]) .snd-says svg {
+  color: var(--accent);
+}
+.snd[data-send="again"] {
+  animation: pr-shake 0.28s linear;
+}
+.snd[data-send="failed"] {
+  animation: pr-shake 0.28s linear;
+}
+.snd[data-send="failed"]:not(.notesend) {
+  border-color: color-mix(in srgb, var(--red) 50%, transparent);
+  color: var(--red);
+}
+.notesend[data-send="failed"] {
+  background: var(--red-fill);
 }
 .mmenu {
   position: fixed;

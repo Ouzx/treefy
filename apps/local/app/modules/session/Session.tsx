@@ -1,6 +1,6 @@
 import { batch, effect, signal } from "@preact/signals";
 import { firstLine, idWords, placeText } from "@treefy/core";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { placeRoute, routeOf } from "../../shared/from";
 import {
@@ -9,7 +9,6 @@ import {
   Diff,
   Message,
   Minus,
-  PathIcon,
   Pencil,
   Plus,
   Trash,
@@ -17,10 +16,10 @@ import {
 } from "../../shared/icons";
 import { which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
-import { covered, Modal, useLayer } from "../../shared/Modal";
+import { covered, useLayer } from "../../shared/Modal";
 import { PrMark } from "../../shared/PrMark";
 import { allPrs } from "../../shared/prs";
-import { Keyed, tip } from "../../shared/Tip";
+import { tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { used } from "../../shared/used";
 import { ago, copy, store as keep, plural } from "../../shared/util";
@@ -37,6 +36,7 @@ import {
   noteId,
   noteRefs,
   notes,
+  noting,
   openSession,
   project,
   putNote,
@@ -49,15 +49,20 @@ import {
   sessionId,
   sessionList,
   sessionOpen,
+  settings,
   src,
   step,
   toast,
+  tourHere,
+  writeNote,
 } from "../../store";
 import { APPLIED } from "../../types";
 import type { Anchor, Note, NoteKind } from "../../types";
 import { showPlace } from "../find/FindBar";
 import { startTour, touring } from "../help/Tour";
 import { notedOn } from "../record/names";
+import { Images, keepImage, Large, pasted } from "./Images";
+import { dropped, NoteBox, takeDraft } from "./NoteBox";
 import { fitSize } from "./size";
 
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
@@ -111,9 +116,8 @@ const editNote = (n: Note) => {
   });
 };
 
-/** Files dragged over the window; and the ones let go there, till the composer takes them. */
+/** Files dragged over the window. */
 const over = signal(false);
-const dropped = signal<readonly File[]>([]);
 
 /** Opens another session, or a new one, then `done`; refused, it says why, and the one open stays. */
 async function turnTo(done: () => void, id?: string) {
@@ -126,9 +130,6 @@ async function turnTo(done: () => void, id?: string) {
     );
   }
 }
-
-/** The image shown large, by its name in the store. */
-const large = signal<string | undefined>(undefined);
 
 /** Where a note points, in words. */
 export function anchorWords(a?: Anchor) {
@@ -274,13 +275,14 @@ function asPrompt(id: string, open: Note[]) {
 }
 
 /**
- * The review session, floating at the bottom right of every page: your notes, questions and references for your agent in the order
- * you wrote them, its answers beside them. Folded, it's a pill with how many notes wait. The session it shows is the one
- * `treefy notes` reads, so your agent picks up where you are without being told which.
+ * The review session on every page: your notes, questions and references for your agent in the order you wrote them, its answers beside
+ * them. Notes are written in place (NoteBox.tsx) and the app's buttons ask in place (Ask.tsx), so its window stays shut till you open
+ * it, by T or its tab at the window's left edge, to edit or delete one. The session it shows is the one `treefy notes` reads, so your
+ * agent picks up where you are without being told which.
  */
 export function SessionDock() {
-  // An image let go anywhere on the window goes in the note, the session opened for it when folded; never opened by the browser in the
-  // app's place
+  // An image let go anywhere on the window goes in the note being written, in the session's window or in place, a new one where it was
+  // let go with none; never opened by the browser in the app's place
   useEffect(() => {
     const drag = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
@@ -297,7 +299,9 @@ export function SessionDock() {
         e.preventDefault();
         if (project.value) {
           dropped.value = files;
-          sessionOpen.value = true;
+          if (!noting.value) {
+            writeNote({}, e.target as Element);
+          }
         }
       }
     };
@@ -310,7 +314,30 @@ export function SessionDock() {
       removeEventListener("drop", drop);
     };
   }, []);
-  const waiting = notes.value.filter((n) => !n.resolved).length;
+  // Opened over a note being written in place (F4), it goes on with it, where a fix can be suggested too; a sent note's edit is left
+  // alone, the words waiting where they were written
+  useLayoutEffect(() => {
+    const n = noting.peek();
+    if (!sessionOpen.value || !n) {
+      return;
+    }
+    batch(() => {
+      noting.value = undefined;
+      if (editing.peek()) {
+        return;
+      }
+      const d = takeDraft(n);
+      const was = composer.peek();
+      writeNote(n.at);
+      if (d) {
+        compose({
+          text: [was.text, d.text].filter(Boolean).join("\n"),
+          images: [...was.images, ...d.images],
+        });
+        nextKind.value = d.must ? "must-fix" : nextKind.value;
+      }
+    });
+  }, [sessionOpen.value]);
   // A layer while open: Esc folds it when it's on top
   useLayer(
     sessionOpen.value && !!project.value,
@@ -319,86 +346,37 @@ export function SessionDock() {
   if (!project.value) {
     return null;
   }
-  if (!sessionOpen.value) {
-    return (
-      <button
-        type="button"
-        class="dockfab"
-        onClick={() => (sessionOpen.value = true)}
-        {...tip(
-          `Talk to your agent: the review session${waiting ? `, ${plural(waiting, "note")} open` : ""}`,
-          "session"
-        )}
-        aria-label={`Talk to your agent: the review session, ${waiting} open`}
-      >
-        <Message size={22} />
-        {waiting > 0 && <span class="count">{waiting}</span>}
-      </button>
-    );
-  }
   return (
     <>
-      <Dock />
-      {large.value && (
-        <Modal
-          title="Image"
-          icon={<PathIcon path={large.value} size={16} />}
-          cls="nlarge"
-          onClose={() => (large.value = undefined)}
-        >
-          <img
-            src={src.value.noteImage?.(name.value, large.value)}
-            alt="As pasted into the note"
-          />
-        </Modal>
+      {sessionOpen.value ? (
+        <Dock />
+      ) : (
+        settings.value.sessionTab && <SessionTab />
       )}
+      <NoteBox />
+      <Large />
     </>
   );
 }
 
-/** A note's images, small, a press on one showing it large; in the composer each with its way out (`onDrop`), and a place for each still on its way. */
-function Images({
-  list,
-  coming = 0,
-  onDrop,
-}: {
-  list: readonly string[];
-  coming?: number;
-  onDrop?: (image: string) => void;
-}) {
-  return list.length + coming ? (
-    <div class="nimgs">
-      {list.map((x, i) => (
-        <span class="nimg" key={x}>
-          <button
-            type="button"
-            class="nimg-open"
-            onClick={() => (large.value = x)}
-            aria-label={`Show image ${i + 1} large`}
-          >
-            <img
-              src={src.value.noteImage?.(name.value, x)}
-              alt={`Pasted, ${i + 1}`}
-            />
-          </button>
-          {onDrop && (
-            <button
-              type="button"
-              class="nimg-x"
-              onClick={() => onDrop(x)}
-              aria-label={`Take image ${i + 1} out`}
-              title="Take it out"
-            >
-              <X size={11} />
-            </button>
-          )}
-        </span>
-      ))}
-      {Array.from({ length: coming }, (_, i) => (
-        <span class="nimg coming" key={`coming-${i}`} aria-hidden="true" />
-      ))}
-    </div>
-  ) : null;
+/** The session's tab, nearly all of it past the window's left edge: the pointer, the keys' focus or the tour's step on it slide it out. */
+function SessionTab() {
+  const open = notes.value.filter((n) => !n.resolved).length;
+  const t = tourHere.value;
+  const shown =
+    t && TOURS.find((x) => x.name === t.name)?.steps[t.step]?.target;
+  return (
+    <button
+      type="button"
+      class={`edgetab ${open ? "some" : ""} ${shown === ".edgetab" ? "out" : ""}`}
+      onClick={() => (sessionOpen.value = true)}
+      {...tip("Your notes for your agent", "session")}
+      aria-label={`Your notes for your agent, ${open} open`}
+    >
+      <Message size={18} />
+      {open > 0 && <span class="num">{open}</span>}
+    </button>
+  );
 }
 
 function Dock() {
@@ -413,17 +391,11 @@ function Dock() {
   const [coming, setComing] = useState(0);
   const sent = useRef(false);
   const attach = async (files: readonly File[]) => {
-    const { addImage } = src.value;
-    if (!addImage) {
-      return toast(
-        "This page is a snapshot, with no server to keep an image: add it in treefy app"
-      );
-    }
     const at = name.value;
     setComing((n) => n + files.length);
     for (const f of files) {
       try {
-        const x = await addImage(at, f);
+        const x = await keepImage(at, f);
         if (name.value === at) {
           compose({ images: [...composer.value.images, x] });
         } else {
@@ -434,14 +406,12 @@ function Dock() {
       } catch (e) {
         // A note sent before its images were here waits, now that one won't be
         sent.current = false;
-        toast(
-          `The image wasn't added: ${e instanceof Error ? e.message : String(e)}`
-        );
+        toast(e instanceof Error ? e.message : String(e));
       }
       setComing((n) => n - 1);
     }
   };
-  // Files let go on the window, folded or not (SessionDock)
+  // Files let go on the window (SessionDock)
   const files = dropped.value;
   useEffect(() => {
     if (files.length) {
@@ -450,7 +420,7 @@ function Dock() {
     }
   }, [files]);
   const [busy, setBusy] = useState(false);
-  const [copied, setCopied] = useState(0);
+  const [copied, setCopied] = useState(false);
   const [menu, setMenu] = useState(false);
   // Its sessions' menu, a layer over it
   const menuBox = useRef<HTMLDivElement>(null);
@@ -520,7 +490,8 @@ function Dock() {
       nextKind.value = undefined;
       compose({ text: was.text, images: was.images, fix: undefined });
     });
-  // Its size, dragged from its top-left corner or its left or top edge, kept in this browser, within the window
+  // Its size, dragged from its right or bottom edge or the corner they share, kept in this browser, within the window; centered at the
+  // left, it grows up as much as down, its foot staying under the pointer
   const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
     keep.get("treefy:session-size", undefined)
   );
@@ -537,8 +508,8 @@ function Dock() {
     const move = (m: PointerEvent) =>
       setSize(
         fitSize(
-          x ? r.width + sx - m.clientX : r.width,
-          y ? r.height + sy - m.clientY : r.height
+          x ? r.width + m.clientX - sx : r.width,
+          y ? r.height + 2 * (m.clientY - sy) : r.height
         )
       );
     const up = () => {
@@ -571,8 +542,6 @@ function Dock() {
     const t = setInterval(() => void loadNotes(true), 15_000);
     return () => clearInterval(t);
   }, []);
-  // Where the note is written, as it'll keep it: read with the route, so it follows you as you move
-  const here = fromHere();
   const add = async () => {
     // Sent once its images are here
     sent.current = coming > 0;
@@ -660,7 +629,8 @@ function Dock() {
       return;
     }
     if (await copy(asPrompt(id, open))) {
-      setCopied(open.length);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } else {
       toast("Copy failed: your browser blocked the clipboard");
     }
@@ -676,7 +646,7 @@ function Dock() {
       if (k === "copyNotes") {
         void copyAll();
       } else {
-        void turnTo(() => (setMenu(false), setCopied(0)));
+        void turnTo(() => setMenu(false));
       }
     };
     document.addEventListener("keydown", keys);
@@ -695,14 +665,14 @@ function Dock() {
         }
       }
     >
-      {/* Its top-left corner and its left and top edges resize it, as a window's do */}
+      {/* Its right and bottom edges and their corner resize it, as a window's do */}
       <div
-        class="dock-grip top"
+        class="dock-grip foot"
         aria-hidden="true"
         onPointerDown={(e) => drag(e, false, true)}
       />
       <div
-        class="dock-grip left"
+        class="dock-grip right"
         aria-hidden="true"
         onPointerDown={(e) => drag(e, true, false)}
       />
@@ -754,6 +724,19 @@ function Dock() {
         <button
           type="button"
           class="iconbtn"
+          disabled={!open.length}
+          onClick={() => void copyAll()}
+          {...tip(
+            "Copy the open notes as one prompt for your agent",
+            "copyNotes"
+          )}
+          aria-label="Copy the open notes"
+        >
+          {copied ? <Check size={15} /> : <CopyIcon size={15} />}
+        </button>
+        <button
+          type="button"
+          class="iconbtn"
           onClick={() => void turnTo(() => setMenu(false))}
           {...tip("Start a new session", "newSession")}
           aria-label="Start a new session"
@@ -793,54 +776,23 @@ function Dock() {
         {list.length ? (
           list.map((n) => <Item key={n.id} n={n} />)
         ) : (
-          <p class="dockempty">
-            <Keyed text="How you talk to your agent from treefy: your notes, questions and references, on code, changes, nodes and flags, in the order you write them. Your agent reads them with treefy notes, and answers beside them. Press [[note]] on what you picked, a note button, a line number, or write below." />
-          </p>
+          <p class="dockempty">No notes yet</p>
         )}
         <div ref={end} />
       </div>
-      {copied > 0 && (
-        <div class="dockask">
-          <span>
-            Copied {plural(copied, "open note")}. Start a new session, or keep
-            going in this one?
-          </span>
-          <button
-            type="button"
-            class="btn small"
-            onClick={() => void turnTo(() => setCopied(0))}
-            {...tip("Start a new session", "newSession")}
-          >
-            New session
-          </button>
-          <button
-            type="button"
-            class="btn small ghost"
-            onClick={() => setCopied(0)}
-          >
-            Keep going
-          </button>
-        </div>
-      )}
       <div
         class="dockc"
         onPaste={(e) => {
-          const c = e.clipboardData;
-          const files = [...(c?.files ?? [])];
-          // A spreadsheet's cells come as words, a table and a picture of it: the words are what was meant
-          const cells = ["text/plain", "text/html"].every((t) =>
-            c?.types.includes(t)
-          );
-          if (files.length && !cells) {
-            e.preventDefault();
-            void attach(files);
+          const got = pasted(e);
+          if (got.length) {
+            void attach(got);
           }
         }}
       >
         {draft && (
           <div class="dedit">
             <Pencil size={13} />
-            <span>Editing a sent note: send it again to replace it</span>
+            <span>Editing a sent note</span>
             <button type="button" class="btn small ghost" onClick={clear}>
               Cancel
             </button>
@@ -871,33 +823,6 @@ function Dock() {
                 </button>
               </span>
             ))}
-          </div>
-        )}
-        {/* The places the note will carry, as a sent note shows them: where each chip was added, else where it's written, which
-            follows you as you move; each goes there */}
-        {here && (
-          <div class="dplaces lk-carry">
-            <span class="faint">{refs.length ? "Added in" : "Written in"}</span>
-            {(refs.length ? refs : [undefined]).map((a, i) => {
-              const back = a?.from ?? here;
-              return (
-                <button
-                  type="button"
-                  key={i}
-                  class="anchor linkish"
-                  title={
-                    a
-                      ? `Back where you added ${anchorWords(a)}`
-                      : "Where the note is written: it goes back here"
-                  }
-                  onClick={() =>
-                    goPlace({ from: here, entry: route.peek().entry }, a)
-                  }
-                >
-                  {back.label}
-                </button>
-              );
-            })}
           </div>
         )}
         {fix && (
@@ -953,11 +878,7 @@ function Dock() {
             ref={box}
             class="input"
             rows={2}
-            placeholder={
-              refs.length
-                ? "Your note on these, or Enter to keep them as references"
-                : "A note or a question for your agent"
-            }
+            placeholder="A note for your agent"
             value={text}
             onInput={(e) => compose({ text: e.currentTarget.value })}
             onKeyDown={(e) => {
@@ -993,29 +914,6 @@ function Dock() {
             </div>
           )}
         </div>
-        <div class="dockf">
-          <span class="faint">
-            {src.value.snapshot ? (
-              "Kept in this browser."
-            ) : (
-              <>
-                Your agent reads it with <span class="mono">treefy notes</span>
-              </>
-            )}
-          </span>
-          <button
-            type="button"
-            class="btn small vivid"
-            disabled={!open.length}
-            onClick={() => void copyAll()}
-            {...tip(
-              "Copy the open notes as one prompt for your agent",
-              "copyNotes"
-            )}
-          >
-            <CopyIcon size={13} /> Copy review notes
-          </button>
-        </div>
       </div>
     </section>
   );
@@ -1042,7 +940,6 @@ function Item({ n }: { n: Note }) {
       class={`dnote ${n.resolved ? "resolved" : ""} ${editing.value?.id === n.id ? "editing" : ""}`}
     >
       <div class="dnh">
-        {!places.length && <span class="faint">To your agent</span>}
         {n.kind && (
           <span class={`nkind ${n.kind} on tag`} title={KIND_TIPS[n.kind]}>
             {KIND_WORDS[n.kind]}
@@ -1058,9 +955,7 @@ function Item({ n }: { n: Note }) {
           <button
             type="button"
             class="iconbtn sm"
-            {...tip(
-              "Edit it: back to the composer as a draft, sent again in its place"
-            )}
+            {...tip("Edit it, and send it again in its place")}
             aria-label="Edit the note"
             onClick={() => editNote(n)}
           >

@@ -125,15 +125,10 @@
   .tab:not([aria-current]) .tlbl {
     display: none;
   }
-  /* A pane's head: its title keeps room to read, its tools wrap under it */
-  /* The tour's card goes to the top while the part it points at is low on the screen, as the review session is */
+  /* The tour's card goes to the top while the part it points at is low on the screen, as the review session's window is */
   .tour-card.up {
     top: max(16px, env(safe-area-inset-top, 0px));
     bottom: auto;
-  }
-  /* The map's shapes and legend sit above the session's button */
-  .atlas-float {
-    bottom: 84px;
   }
   /* A setting's control goes under its words, and a long row of choices wraps */
   .srow {
@@ -146,10 +141,9 @@
   .srow .sc .seg {
     flex-wrap: wrap;
   }
-  /* The Wizard's bar wraps, still clear of the session's button */
   .wnav {
     flex-wrap: wrap;
-    padding: 12px 80px 12px 16px;
+    padding: 12px 16px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

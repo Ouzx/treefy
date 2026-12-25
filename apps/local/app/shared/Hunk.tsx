@@ -4,8 +4,16 @@ import type { Doubted, Hunk, Since, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 
-import { fromHere, marked, noteRefs, sessionOpen, settings } from "../store";
-import type { Marked } from "../types";
+import {
+  fromHere,
+  marked,
+  noteRefs,
+  noting,
+  sessionOpen,
+  settings,
+  writeNote,
+} from "../store";
+import type { Anchor, Marked } from "../types";
 import { LineCall } from "./AgentCall";
 import { body } from "./derive";
 import { callPins, pinnedRows } from "./first";
@@ -29,7 +37,7 @@ import { VList } from "./VList";
 import { wordMarks } from "./words";
 
 export const PICK =
-  "Drag over line numbers to add those lines to the review session; shift-click takes the lines up to this one";
+  "A note for your agent on this line, or drag for more; shift-click takes the lines up to this one";
 
 /**
  * Whether the pane the changes are listed in is wide enough, 900 pixels, for a rewritten hunk to open old beside new. Only crossing
@@ -393,10 +401,14 @@ export function Split({
   );
 }
 
+/** The lines noted last by their numbers, for shift to stretch. */
+let last: Anchor[] = [];
+
 /**
- * A press on a line number picks lines for the review session: dragging over more takes them all, lit as it goes, and letting go
- * puts them in as one place, which glows a moment; shift takes the lines from the place picked last in that file. A row names its
- * line in data-pos, else data-line. Only classes change as it moves, so nothing renders again until it ends.
+ * A press on a line number picks lines for a note: dragging over more takes them all, lit as it goes, and letting go writes a note on
+ * them there, lit till its box closes, or puts them in the one written in the session's window, where they glow a moment; shift takes
+ * the lines from the place picked last in that file. A row names its line in data-pos, else data-line. Only classes change as it
+ * moves, so nothing renders again until it ends.
  */
 export function dragLines(e: PointerEvent, file: string) {
   const rowAt = (el: Element | null) =>
@@ -442,8 +454,25 @@ export function dragLines(e: PointerEvent, file: string) {
       r.classList.remove("lpick");
     }
     lit.clear();
+    if (!sessionOpen.value) {
+      const was = e.shiftKey ? last[0] : undefined;
+      last = pin(last, file, a, b, e.shiftKey, fromHere).slice(-1);
+      const [lo, hi] = last[0]!.lines!;
+      light(lo, hi);
+      const end = [...lit].find((r) => lineOf(r) === hi);
+      writeNote(last[0], end?.querySelector(".ln") ?? knob, was);
+      const mine = noting.peek();
+      const done = noting.subscribe((n) => {
+        if (n !== mine) {
+          for (const r of lit) {
+            r.classList.remove("lpick");
+          }
+          done();
+        }
+      });
+      return;
+    }
     noteRefs.value = pin(noteRefs.value, file, a, b, e.shiftKey, fromHere);
-    sessionOpen.value = true;
     // What went in glows a moment, the lines a shift stretched to included
     const [lo, hi] = noteRefs.value.at(-1)?.lines ?? [a, b];
     light(lo, hi, "lpinned");

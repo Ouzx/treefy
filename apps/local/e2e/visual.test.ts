@@ -230,8 +230,7 @@ test.describe("a small change near a long file's end on its minimap (round 12)",
       );
       const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
       await strip.waitFor();
-      // Each row of the changes' lane drawn, and whether the strip is what the window shows there: not cut off by the card's end,
-      // nor under the review session's button
+      // Each row of the changes' lane drawn, and whether the strip is what the window shows there: not cut off by the card's end
       const rows = () =>
         strip.evaluate((c: HTMLCanvasElement) => {
           const d = c.getContext("2d")!.getImageData(1, 0, 1, c.height).data;
@@ -270,7 +269,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
     });
 
   for (const size of [1, 1.2]) {
-    test(`at ${size * 100}%: 88 px over the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
+    test(`at ${size * 100}%: at the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
       page,
     }) => {
       // On the browser's own frames, which place the strip as the page scrolls
@@ -291,7 +290,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
           .evaluate((p, y) => (p.scrollTop = y), top);
         // Settled: as the page opens, the card still grows as its file is read and colored, and its strip is placed again
         await expect
-          .poll(async () => Math.abs((await foot(page)) - 88), {
+          .poll(async () => Math.abs((await foot(page)) - 4), {
             message: `at ${top}`,
             timeout: 3000,
           })
@@ -378,7 +377,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         );
         if (
           Math.max(
-            ...feet.filter((x) => !Number.isNaN(x)).map((x) => Math.abs(x - 88))
+            ...feet.filter((x) => !Number.isNaN(x)).map((x) => Math.abs(x - 4))
           ) >= 2 ||
           feet.some(Number.isNaN)
         ) {
@@ -388,10 +387,10 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         expect(read.length).toBeGreaterThan(5);
         expect(feet.length - read.length).toBeLessThan(2);
         expect(
-          Math.max(...read.map((x) => Math.abs(x - 88))),
+          Math.max(...read.map((x) => Math.abs(x - 4))),
           feet.map((x) => Math.round(x)).join(" ")
         ).toBeLessThan(2);
-        expect(Math.abs((await foot(page)) - 88)).toBeLessThan(1);
+        expect(Math.abs((await foot(page)) - 4)).toBeLessThan(1);
       };
       await slide(async () => {}, true);
       await slide(async () => {}, true);
@@ -1408,7 +1407,7 @@ test.describe("the review session: images in notes, and notes on what a PR says"
       .context()
       .grantPermissions(["clipboard-read", "clipboard-write"]);
     await open(page, views.diff);
-    await page.locator(".dockfab").click();
+    await page.keyboard.press("t");
     const field = page.locator(".dockc textarea");
     const kept = page.locator(".dfield .nimg-open img");
     await give(page, "paste", 200);
@@ -1463,7 +1462,7 @@ test.describe("the review session: images in notes, and notes on what a PR says"
       "naturalWidth",
       240
     );
-    await page.locator(".dockf button").click();
+    await page.getByRole("button", { name: "Copy the open notes" }).click();
     const copied = await page.evaluate(() => navigator.clipboard.readText());
     const paths = [...copied.matchAll(/Image to open: (.+)/g)].map(
       (m) => m[1]!
@@ -1502,11 +1501,13 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     await pick(page, ".dmsg-body p");
     await expect(page.locator(".mpop")).toBeVisible();
     await page.keyboard.press("f");
-    const chip = page.locator(".dchip");
-    await expect(chip).toContainText("PR #12 · description");
-    await expect(chip).toContainText("A reminder a minute before");
-    await page.locator(".dockc textarea").fill("Say why a minute");
+    await page.keyboard.type("Say why a minute");
     await page.keyboard.press("Enter");
+    await expect(page.locator(".notebox")).toHaveCount(0);
+    await page.keyboard.press("t");
+    await expect(page.locator(".dnote .dquote")).toContainText(
+      "A reminder a minute before"
+    );
     const back = page.locator(".dnote .dplaces button");
     await expect(back).toHaveText("Diff › #12 description");
     // Its card folded and another page open: the way back opens both
@@ -1518,9 +1519,10 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     await expect
       .poll(() => lit(page))
       .toBe("A reminder a minute before the tea is ready.");
+    // With the window open, what's noted joins the note written there
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press("f");
-    await expect(chip).toHaveText("PR #12 · description");
+    await expect(page.locator(".dchip")).toHaveText("PR #12 · description");
   });
 
   test("Review's PR view: a review message noted, by its words or a node of its tree", async ({
@@ -1538,6 +1540,9 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     );
     await open(page, views.pr);
     await expect(page.locator(".prd-msg")).toBeVisible();
+    await page.keyboard.press("t");
+    await expect(page.locator(".dockc textarea")).toBeFocused();
+    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press("f");
     const chip = page.locator(".dchip");
     await expect(chip).toHaveText("Review message · branch wt/steep-alarm");
@@ -2759,9 +2764,7 @@ test.describe("the changed files' panel at its own width (ADR-135)", () => {
   test.use({ viewport: { width: 1920, height: 1080 } });
 
   for (const view of ["diff", "review"]) {
-    test(`${view}: every file's name reads, however deep, and the review session's button is over none of its rows`, async ({
-      page,
-    }) => {
+    test(`${view}: every file's name reads, however deep`, async ({ page }) => {
       await open(
         page,
         `#${view}?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`
@@ -2790,15 +2793,6 @@ test.describe("the changed files' panel at its own width (ADR-135)", () => {
       });
       expect(seen.length).toBeGreaterThan(20);
       expect(seen.filter((x) => !(x.reads && x.check))).toEqual([]);
-      const over = await page.evaluate(() => {
-        const pane = document.querySelector(".filespane")!;
-        const z = Number(document.documentElement.style.zoom || 1);
-        const foot = pane.getBoundingClientRect().top + pane.clientHeight * z;
-        return (
-          foot - document.querySelector(".dockfab")!.getBoundingClientRect().top
-        );
-      });
-      expect(over).toBeLessThanOrEqual(0);
     });
   }
 });
@@ -3479,7 +3473,7 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     page,
   }) => {
     await open(page, views.review);
-    await page.locator(".dockfab").click();
+    await page.keyboard.press("t");
     await page.locator(".dockt").dblclick();
     const name = page.locator(".dname");
     await name.fill("お茶");
@@ -3796,6 +3790,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       arrange(store, []);
     }
     await card.getByRole("button", { name: "Arrange" }).click();
+    await expect(card.locator("[data-send]")).toHaveText("Asked");
+    await expect(page.locator(".dock")).toHaveCount(0);
+    await page.keyboard.press("t");
     await expect(page.locator(".dock")).toContainText(
       "Arrange the merge order"
     );
@@ -4459,6 +4456,9 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await page.locator(".chg[data-hunk] .ch").first().click();
   await expect(page.locator(".chg.sel")).toBeVisible();
   await page.waitForTimeout(100);
+  await page.keyboard.press("t");
+  await expect(page.locator(".dockc textarea")).toBeFocused();
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.keyboard.press("f");
   await page.locator(".nkind.must-fix").click();
   await page.locator(".dockc textarea").fill("Ring the harbor master");
@@ -5409,7 +5409,10 @@ test.describe("the session keeps the words you type", () => {
     page,
   }) => {
     await open(page, "#files?file=src%2Fteas.ts");
+    // Begun in place, gone on with in the window
     await page.locator(".vbody .fl .ln").nth(2).click();
+    await expect(page.locator(".notebox")).toBeVisible();
+    await page.keyboard.press("F4");
     await page.getByRole("button", { name: "Suggest a fix…" }).click();
     const fix = page.getByRole("textbox", {
       name: "The lines as they should read",
@@ -5605,7 +5608,7 @@ test.describe("the session, when it can't and when it's folded", () => {
     expect(thrown).toEqual([]);
   });
 
-  test("an image dropped on the window with the session folded goes in the next note, never opened in the app's place", async ({
+  test("an image dropped on the window with the session folded starts a note there, never opened in the app's place", async ({
     page,
   }) => {
     await open(page, "#overview");
@@ -5631,7 +5634,8 @@ test.describe("the session, when it can't and when it's folded", () => {
       }, type);
     expect(await drop("dragover")).toBe(true);
     expect(await drop("drop")).toBe(true);
-    await expect(page.locator(".dfield .nimg img")).toHaveCount(1);
+    await expect(page.locator(".notebox .nimg img")).toHaveCount(1);
+    await expect(page.locator(".dock")).toHaveCount(0);
     await page.getByRole("button", { name: "Take image 1 out" }).click();
   });
 });
