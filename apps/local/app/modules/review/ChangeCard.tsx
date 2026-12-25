@@ -107,7 +107,7 @@ function Card({
   sel: boolean;
   /** The file's first card in its list: the calls on the whole file read on it. */
   lead?: boolean;
-  /** Say that a must-read node explains it: where no tree beside it does (Diff). */
+  /** Say that a must-read node explains it: where no tree beside it does (Diff, and a step of the Wizard on another node). */
   must?: boolean;
   /** The nodes it's read under: the lines they name are lit, as a change can hold more than theirs. */
   parts?: readonly Part[];

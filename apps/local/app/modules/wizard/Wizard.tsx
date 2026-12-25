@@ -700,6 +700,8 @@ function Walk({
             u={u}
             sel={its.some((x) => x.key === pick)}
             lead={lead}
+            // Another node's sign: this change is read here, not in its step, and no tree here shows it
+            must={!(node !== undefined && step?.v?.must.has(node))}
             parts={
               step?.v && node !== undefined
                 ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({

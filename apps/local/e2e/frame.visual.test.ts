@@ -1057,6 +1057,34 @@ test.describe("your agent commits while you read", () => {
   });
 });
 
+test("the Wizard: a change read under one node says it's must-read by another, whose step holds it no more; under its own the tree says it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#wizard?entry=${commit("MUST")}&step=0`);
+  const sign = page.getByLabel("Must read", { exact: true });
+  await expect(page.locator(".wmain .wctx")).toContainText("steep");
+  await expect(page.locator(".wmain .chg", { has: sign })).toHaveCount(0);
+  await committed(
+    {
+      "docs/brew.md": (text) =>
+        text
+          .replace("```tree\n", "```tree\nLegend: ① must read\n")
+          .replace(
+            "└── 3. steep",
+            "├── ① the record → src/meta/snapshot.json\n└── 3. steep"
+          ),
+    },
+    async () => {
+      await go(page, `#wizard?entry=${big}`);
+      await page.locator(".wi", { hasText: "steep" }).click();
+      await expect(page.locator(".wmain .chg", { has: sign })).toContainText(
+        "snapshot.json"
+      );
+    }
+  );
+});
+
 test.describe("words that read as they're meant", () => {
   test("what the change did to a node is said beside its name, not struck through with it", async ({
     page,
