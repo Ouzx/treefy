@@ -684,6 +684,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         a row is its PRs' title, its repo and its branch, its time under each day's bar and in all; a press opens it to review, its repo with it, found by its folder, whatever it's called now (apps/local/app/modules/time/Sheet.tsx#Change, apps/local/app/shared/openRepo.ts#openRepo)
 │   │         one only glanced at, under a minute in the week, has no row (apps/local/app/modules/time/Sheet.tsx#rowsOf, apps/local/app/modules/time/Sheet.tsx#told, apps/local/app/modules/time/Sheet.tsx#MINUTE); a branch of this project that's gone keeps its row, which opens nothing; narrow, a row has its time in all
 │   │         a day is yours, from midnight to midnight here, a week from its Monday (apps/local/app/modules/time/words.ts#weekOf, apps/local/app/modules/time/words.ts#long)
+│   │         a day's form is made as it's first said, as treefy time reads the same words and every command starts with them (apps/local/app/modules/time/words.ts#said)
 │   │         Q and E turn the weeks, W and S walk the rows; under them twelve weeks, a bar each, a press going there
 │   │         what it counts is said where there's nothing yet; no goal, no reminder, no judgment
 │   ├── The recorder → how you use the app, told to the server while it's on, every four seconds and as the window hides (ADR-138) → apps/local/app/modules/record/recorder.ts#start, apps/local/app/modules/record/recorder.ts#turn

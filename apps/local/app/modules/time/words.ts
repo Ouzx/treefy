@@ -17,18 +17,19 @@ export const dateOf = (day: string) => {
 };
 
 const FORMS = {
-  weekday: new Intl.DateTimeFormat("en", { weekday: "short" }),
-  short: new Intl.DateTimeFormat("en", { day: "numeric", month: "short" }),
-  long: new Intl.DateTimeFormat("en", { day: "numeric", month: "long" }),
-  whole: new Intl.DateTimeFormat("en", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }),
-};
+  weekday: { weekday: "short" },
+  short: { day: "numeric", month: "short" },
+  long: { day: "numeric", month: "long" },
+  whole: { day: "numeric", month: "long", year: "numeric" },
+} as const;
+/** Each made as it's first asked for: that takes a millisecond, and every command of the CLI reads this file as it starts. */
+const made = new Map<keyof typeof FORMS, Intl.DateTimeFormat>();
 /** A day in words. */
-export const said = (day: string, as: keyof typeof FORMS) =>
-  FORMS[as].format(dateOf(day));
+export const said = (day: string, as: keyof typeof FORMS) => {
+  const form = made.get(as) ?? new Intl.DateTimeFormat("en", FORMS[as]);
+  made.set(as, form);
+  return form.format(dateOf(day));
+};
 
 /** The seven days of the week a day is in, `back` weeks before it, from its Monday. */
 export function weekOf(now: Date, back = 0) {
