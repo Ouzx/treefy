@@ -217,7 +217,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-163 · A case of an algorithm names its lines by the code's own words; the whole tree lies over a step of the Wizard → packages/core/src/review/parts.ts#partsOf, packages/core/src/symbols.ts#partLines, apps/local/app/modules/wizard/WholeTree.tsx#WholeTree
     ├── ADR-164 · An algorithm is read whole: the node that names its function and its cases stand together beside that function, and each case points at its part → apps/local/app/modules/review/algo.ts#algosOf, apps/local/app/modules/review/Algo.tsx#Algo, apps/local/app/modules/review/one.ts#casesOf, apps/local/app/modules/wizard/steps.ts#readWith
     ├── ADR-165 · Chips an agent writes itself: a kind, a value, one quiet look, and the like of the one under the pointer lit → packages/core/src/spans.ts#chipOf, packages/look/marks.css, apps/local/app/shared/chips.ts#chipped, apps/local/app/shared/lit.ts#lightChips, mod/view.tsx#chipSvg
-    └── ADR-166 · One message for a change, its PR's own: the review message apart from it goes, and Diff shows it where Review does → apps/local/app/modules/review/PrText.tsx#useMessage, apps/local/app/modules/find/FindBar.tsx#showText, apps/cli/commands.ts#GONE
+    ├── ADR-166 · One message for a change, its PR's own: the review message apart from it goes, and Diff shows it where Review does → apps/local/app/modules/review/PrText.tsx#useMessage, apps/local/app/modules/find/FindBar.tsx#showText, apps/cli/commands.ts#GONE
+    └── ADR-167 · The skill holds what every session needs; the rest is a file beside it, read when its work comes → skills/treefy/SKILL.md, skills/treefy/tree-docs.md, skills/treefy/pull-requests.md
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -927,6 +928,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** the owner's v3 plan, step 5: once agents write tree docs through verbs that check them (ADR-106, ADR-107) and treefy keeps its own store (ADR-108), the skill's format rules are the verbs' to enforce. The skill was 192 lines and about 3,700 words, read whole each time Claude draws a tree, changes code or opens a PR.
 - **Decision:** the skill names the verbs and keeps only what they can't check: how to draw a tree in a reply and name it, session stories, what a node is and what it points at, must-read, linking repos, setting a repo up with `treefy init`, the steps of a change, its PR, its tour and pre-review, and `treefy ready` (skills/treefy/SKILL.md). The rules of a doc's shape, its sections' headings and Tidy's drawing, and the fix for each flag, are left to the verbs, which list each flag with its fix.
 - **Consequences:** the skill is 98 lines and about 1,900 words, half what it was: the PR's commands and the tour's format stay, as no verb writes them. A rule a verb doesn't check yet is still the skill's to say until one does.
+- **Update 2026-12-25:** down to what every session needs, the rest in files beside it (ADR-167).
 
 ## ADR-110 · Diff: a plain review, file by file, no tree docs needed; Review's parts reused, its marks shared
 
@@ -1483,3 +1485,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, what was written stays readable:** a note left on a review message says so still, and goes to the PR's message, its words lit where they stand there too (apps/local/app/modules/find/FindBar.tsx#showText). A message saved before stays unread, and goes with its branch by `treefy clean`, as a tour does.
 - **Decision, the old command ends well:** other old spellings are still taken, and an agent with an old skill calls `treefy message set`. It gets a line that says what's there in its place, and exit 0, so its work goes on. No list names it (apps/cli/commands.ts#GONE).
 - **Consequences:** before its PR is open, a change has nowhere for such words but its tour's intro and its doubts.
+
+## ADR-167 · The skill holds what every session needs; the rest is a file beside it, read when its work comes
+
+- **Context:** the owner: "i want you to make the treefy skill simpler, i mean we can reduce the unnecessary parts". ADR-109 had left it at about 1,900 words, and it had grown to 2,500 since, all read for as little as one tree in a reply.
+- **Decision, about 1,000 words:** what treefy is for, how a tree is drawn, with its marks, its chips and one example, the session story, and a change of code from `treefy docs` to `treefy ready`. Writing tree docs and setting a repo up, and pull requests with what their reviewer gets, are a file each beside it, as the full trees were already.
+- **Decision, gone for good:** what `treefy <command> --help` says, what the plugin does by itself, reasons an agent doesn't need to act right, and what was said twice.
+- **Decision, what guards the person stays word for word:** never done before `treefy ready` says so, never a guessed path or pointer, the verdict theirs.
+- **Decision, tried, not argued:** a fresh agent with the skill alone, on a made-up repo with a stand-in `gh`, explained a flow, changed a function that has cases, and opened a pull request until `treefy ready` said nothing was left. The old skill's agent got as far, at the same cost in tokens. What they stumbled over was changed in the words: the function on its node's line shown by an example, a pull request's second body as a recipe, doubts that stay for the person. One was no matter of words: a case whose section named other code lost its function, which the review now finds (ADR-163).
+- **Consequences:** an agent that opens a pull request reads two files, about 1,550 words, and three with a tree doc to write, about 2,050. A rule goes into the file whose work it's for, and into the skill only when every session needs it.

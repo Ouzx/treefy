@@ -5,8 +5,8 @@ Legend: ① must read
 Agents' tools: all there is to do with a change or a tree but read and judge it, from one command
 ├── 1. The skill ...... what to run, and when
 │   ├── Setting treefy up in a repo
-│   ├── The full trees ... read from a file of its own, when the person asks
-│   └── A calm page ...... what an agent writes, the person reads
+│   ├── What is read when its work comes ... tree docs and setting a repo up, pull requests, the full trees: a file each beside it
+│   └── A calm page ........................ what an agent writes, the person reads
 ├── 2. The commands ... one way to call them all, so one's output feeds the next
 │   ├── Tree docs, their nodes and sections
 │   │   ├── A node's name
@@ -45,11 +45,11 @@ The person reads and judges in the app; what is left, the links, the counts, the
 
 The plugin carries it (skills/treefy/SKILL.md), and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version; not installed, it gives the one-line install.
 
-It says when to run what, and what a command can't check: how to draw a tree in a reply, what a node is, the steps of a change ([[docs/change]]) and its pull request ([[docs/pr]]), what the reviewer gets ([[docs/notes]]). How to call a command is that command's `--help`, so it's written once.
+It says when to run what, and what a command can't check: how to draw a tree in a reply, with one example, the session story, and the steps of a change to its last, `treefy ready` ([[docs/change]]). A new version of it is tried by a fresh agent on a made-up repo before it goes in, as only that shows which words are missing. How to call a command is that command's `--help`, so it's written once.
 
 ## Setting treefy up in a repo
 
-The skill (skills/treefy/SKILL.md) walks an agent through it:
+The skill (skills/treefy/tree-docs.md) walks an agent through it:
 
 1. `treefy init`: the root tree, a first flow and the store (apps/cli/verbs/init.ts#initOf).
 2. The processes a person would name, found from the code's ways in: routes, commands, jobs, screens, queues, scheduled work.
@@ -59,9 +59,13 @@ The skill (skills/treefy/SKILL.md) walks an agent through it:
 6. A line in the repo's agent instructions (CLAUDE.md, AGENTS.md), so every agent keeps them true.
 7. `treefy app`, for the person to open it.
 
-## The full trees
+## What is read when its work comes
 
-skills/treefy/full-trees.md: the merge order, the merged PRs by how far each is proven in production, a change log for each repo, the session story. Asked for now and then, so its words aren't in front of an agent on every other task. Read from git and GitHub as they stand, never from memory, and nothing in production is changed for it.
+The skill is read whole for as little as one tree in a reply, so it holds what every such session needs, and names the files beside it (ADR-167):
+
+- skills/treefy/tree-docs.md, before a tree doc is written or a repo set up.
+- skills/treefy/pull-requests.md, before a pull request is opened or updated: its body, the tour, the pre-review, the merge order.
+- skills/treefy/full-trees.md, when the person asks for them: the merge order, the merged PRs by how far each is proven in production, a change log for each repo, the session story. Read from git and GitHub as they stand, never from memory, and nothing in production is changed for it.
 
 ## A calm page
 

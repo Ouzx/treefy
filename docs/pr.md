@@ -1,7 +1,7 @@
 # A pull request's flow
 
 ```tree
-A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, apps/cli/treefy.ts)
+A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/pull-requests.md, apps/cli/treefy.ts)
 ├── 1. The flows and the flags → `treefy review --body` → packages/core/src/body.ts#parts
 │   ├── Each tree doc the change touches or that explains its code → its tree diff, then each section it changed → packages/core/src/body.ts#flows
 │   ├── Each flag on a line of its own, with the answer kept to it
