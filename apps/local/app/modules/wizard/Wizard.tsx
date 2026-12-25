@@ -29,6 +29,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   keyName,
   stepTo,
   twice,
@@ -503,6 +504,9 @@ function Walk({
       if (!k) {
         return;
       }
+      if (stillDown(e, k)) {
+        return e.preventDefault();
+      }
       const last = first.current;
       first.current = undefined;
       clearTimeout(lone.current);
@@ -611,8 +615,8 @@ function Walk({
       } else {
         // Space, or Ctrl and Space, on the card picked, else on the step: Space alone only marks
         const on = k !== "uncheck";
-        // All of the step reviewed already, Space goes on into the next; held down, it doesn't
-        if (card && on && !e.repeat && step?.keys.length && doneAt(i)) {
+        // All of the step reviewed already, Space goes on into the next
+        if (card && on && step?.keys.length && doneAt(i)) {
           into.current = true;
           finish();
         } else if (card) {

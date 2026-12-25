@@ -206,6 +206,10 @@ export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
     (a) => hit(e, a) && !(e.repeat && (a === "approve" || a === "changes"))
   );
 
+/** A check's key still down: it marks what was picked as it was pressed, never what comes after, which you haven't read. */
+export const stillDown = (e: KeyboardEvent, a: Action) =>
+  e.repeat && (a === "act" || a === "uncheck");
+
 /** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
 export const inField = (e: Event) => {
   const t = e.target as HTMLElement | null;

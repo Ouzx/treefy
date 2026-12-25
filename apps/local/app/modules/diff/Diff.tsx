@@ -22,6 +22,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   keyName,
   stepTo,
   twice,
@@ -346,6 +347,9 @@ function Cards({
         return;
       }
       e.preventDefault();
+      if (stillDown(e, k)) {
+        return;
+      }
       // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
       pressed();
       acted.current = undefined;

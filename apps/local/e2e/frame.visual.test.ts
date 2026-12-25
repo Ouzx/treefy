@@ -705,6 +705,24 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await expect(page).toHaveURL(/#wizard/);
   });
 
+  for (const view of ["review", "wizard", "diff"]) {
+    test(`${view}: Space held down marks what's picked once, never the rest you haven't read`, async ({
+      page,
+    }) => {
+      await open(page, `#${view}?entry=${steep}`);
+      // A key held comes again and again, as Playwright's does while it's down
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(i ? 30 : 400);
+      }
+      await page.keyboard.up("Space");
+      await expect(read(page)).toHaveText(/^1\/[45]$/);
+      // Let go, it's a press again
+      await page.keyboard.press("Space");
+      await expect(read(page)).not.toHaveText(/^1\//);
+    });
+  }
+
   test("a note on code no node explains opens by it, not in the middle of nowhere, and says where it was", async ({
     page,
   }) => {

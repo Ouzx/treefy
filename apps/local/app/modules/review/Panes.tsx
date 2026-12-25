@@ -15,6 +15,7 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import { ArrowLeft, Check, FileIcon } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   inField,
   keyName,
   stepTo,
@@ -517,6 +518,9 @@ export function Panes({
       if (!k) {
         return;
       }
+      if (stillDown(e, k)) {
+        return e.preventDefault();
+      }
       // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
       pressed();
       acted.current = undefined;
@@ -581,10 +585,9 @@ export function Panes({
         const keys = at
           ? items.map((x) => u.change.get(x.key) ?? "")
           : marksOf(covers(pick, shut(pick)));
-        // All of it reviewed already, Space goes on to the next with something left; held down, it doesn't
+        // All of it reviewed already, Space goes on to the next with something left
         if (
           k === "act" &&
-          !e.repeat &&
           !wide.value &&
           keys.every((x) => marks.value.has(x))
         ) {
