@@ -396,7 +396,11 @@ function cut(md: string) {
         title = heading[2];
       } else if (heading?.[1] === "##") {
         steps.push({ title: heading[2]!, meta: [], text: [] });
-      } else if (step && !step.text.length && /^(at|code):/.test(line)) {
+      } else if (
+        // A blank line after its heading, as Markdown is mostly written, is none of its words
+        step?.text.every((l) => !l.trim()) &&
+        /^(at|code):/.test(line)
+      ) {
         step.meta.push(line);
       } else {
         (step?.text ?? intro).push(line);

@@ -32,6 +32,14 @@ test("a step's node is named as every command names one, or as treefy prints it"
   const tour = await read("docs/a.md#send it");
   expect(tour.steps[0]!.at).toEqual({ doc: "docs/a.md", node: "send it" });
   expect((await read("docs/a.md › send it")).steps).toEqual(tour.steps);
+  // A blank line under its title, as a formatter puts one
+  const apart = await tourFor(
+    io,
+    dir,
+    { kind: "branch", name: "wt/x" },
+    "# T\n\n## Send\n\nat: docs/a.md#send it\n\nWhy.\n"
+  );
+  expect(apart.steps).toEqual(tour.steps);
   expect(stepText(tour.steps[0]!)).toBe(
     "## Send\nat: docs/a.md#send it\n\nWhy."
   );
