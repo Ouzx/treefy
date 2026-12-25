@@ -242,15 +242,6 @@
   flex: none;
   align-self: center;
 }
-.pclose svg {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.pclose:hover svg {
-  transform: rotate(90deg);
-}
-.pclose:active {
-  transform: scale(0.88);
-}
 @media (prefers-reduced-motion: reduce) {
   .gm-clash,
   .gm-chk,
@@ -263,8 +254,6 @@
   .atlas-empty-card .ei {
     animation: none;
   }
-  .pclose:hover svg,
-  .pclose:active,
   .atlas-empty-card .btn:active {
     transform: none;
   }

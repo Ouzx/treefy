@@ -74,6 +74,3 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.cpick:active {
-  transform: scale(0.99);
-}

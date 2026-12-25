@@ -2,7 +2,7 @@ import { computed, signal } from "@preact/signals";
 import { heldAt, revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { Fragment } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Check, External, Message } from "../../shared/icons";
 import { benched, rowsOf, turnFor } from "../../shared/inbox";
@@ -185,7 +185,7 @@ export function GitHubVerdict() {
   const close = () => (askingVerdict.value = undefined);
   const changes = a.kind === "changes";
   const field = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  useLayoutEffect(() => field.current?.focus(), []);
   return (
     <Modal
       cls="pask"
@@ -488,46 +488,6 @@ export async function nextYours() {
   }
   go({ view: "review", entry: mine.e.id });
   toast(`Your turn: ${mine.e.label}, ${mine.why}`);
-}
-
-const WORDS = { yours: "Your turn", agent: "Agent's turn", done: "Done" };
-
-/**
- * A change's state and turn as a pill, colored by its state: changes requested red, approved green, else by whose turn it is, yours
- * blue and the agent's amber. It says the state, then whose turn and why; small, whose turn alone. It pops as it changes.
- */
-export function TurnPill({
-  entry,
-  r,
-  small,
-}: {
-  entry: string;
-  r: Review;
-  small?: boolean;
-}) {
-  const t = turnIn(entry, r);
-  const state =
-    t.state === "approved"
-      ? "Approved"
-      : t.state === "changes"
-        ? "Changes requested"
-        : undefined;
-  const turn = t.state === "approved" ? "Approved" : WORDS[t.turn];
-  return (
-    <span
-      class={`turn ${t.turn} ${t.state ?? ""} ${small ? "small" : ""}`}
-      title={`${state ? `${state}. ` : ""}${WORDS[t.turn]}: ${t.why}`}
-      key={`${t.state}${t.turn}`}
-    >
-      {t.state === "approved" ? <Check size={11} /> : <span class="tdot" />}
-      {small ? turn : (state ?? turn)}
-      {!small && t.state !== "approved" && (
-        <span class="twhy">
-          {state ? `${WORDS[t.turn].toLowerCase()}: ${t.why}` : t.why}
-        </span>
-      )}
-    </span>
-  );
 }
 
 /** The review's verdict: its turn, and Approve and Request changes, each with its key, each pressed again to take it back. */

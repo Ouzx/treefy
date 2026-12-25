@@ -672,6 +672,17 @@ export function reread(entry: string) {
   void src.value.review(at, entry, put, true).then(put, () => {});
 }
 
+/** Where a file is read: on a side of a change, or, with no `entry`, in the working tree; in the project open, or a linked repo's. */
+export interface ReadAt {
+  entry: string;
+  side: Side;
+  /** A linked repo's project, by its name (modules/settings/LinkedRepos.tsx). */
+  repo?: string;
+}
+/** The project a read asks, and the side it asks for, none for the working tree. */
+export const askAt = (at?: ReadAt) =>
+  [at?.repo ?? name.value, at?.entry ? at : undefined] as const;
+
 /**
  * Files' texts as the app reads them, by repo, change, side and path: what a commit holds is kept, the rest read again after a few
  * seconds; reads of one file share one request. What was read draws at once (`fileNow`), so a file seen before opens with no wait.
@@ -680,11 +691,11 @@ const texts = new Map<
   string,
   { at: number; text: Promise<string | undefined>; done: boolean; got?: string }
 >();
-const textKey = (path: string, at?: { entry: string; side: Side }) =>
-  `${name.value}\u0000${at?.entry ?? ""}\u0000${at?.side ?? ""}\u0000${path}`;
+const textKey = (path: string, at?: ReadAt) =>
+  `${askAt(at)[0]}\u0000${at?.entry ?? ""}\u0000${at?.side ?? ""}\u0000${path}`;
 export function readFile(
   path: string,
-  at?: { entry: string; side: Side },
+  at?: ReadAt,
   /** Read now, past what was read: for lines that must match a review just read. */
   fresh = false
 ) {
@@ -703,7 +714,8 @@ export function readFile(
     done: boolean;
     got?: string;
   } = { at: Date.now(), text: Promise.resolve(undefined), done: false };
-  read.text = src.value.file(name.value, path, at).then(
+  const [of, side] = askAt(at);
+  read.text = src.value.file(of, path, side).then(
     (t) => ((read.done = true), (read.got = t), t),
     () => ((read.done = true), undefined)
   );
@@ -714,10 +726,7 @@ export function readFile(
   return read.text;
 }
 /** A file's text when it was read already, else null. */
-export function fileNow(
-  path: string,
-  at?: { entry: string; side: Side }
-): string | undefined | null {
+export function fileNow(path: string, at?: ReadAt): string | undefined | null {
   const hit = texts.get(textKey(path, at));
   return hit?.done ? hit.got : null;
 }

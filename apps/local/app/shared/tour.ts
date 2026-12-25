@@ -59,13 +59,13 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "Files",
-    text: "Every file, each line under the nodes that name it. [[peek]] on a name peeks at where it's defined, [[uses]] where it's used.",
+    text: "The repo's code, for looking around. [[peek]] on a name opens where it's defined, right there, and [[uses]] where it's used; Blame says who last changed each line.",
     route: { view: "files", file: "src/brew.ts" },
     target: ".vmain",
   },
   {
-    title: "The atlas",
-    text: "The tree docs as one map, lit along the paths to a change; the PRs have one of their own. [[prevTab]] and [[nextTab]] change its shape.",
+    title: "The maps",
+    text: "The tree docs around their root: pick one, and its flow is beside it. The PRs have a map of their own, along the branches they merge into, with what each waits for in words.",
     route: { view: "docs" },
     target: ".atlas-stage",
   },

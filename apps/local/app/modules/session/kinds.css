@@ -56,10 +56,6 @@
 .nkind:hover::before {
   transform: scale(1.25);
 }
-.nkind:active {
-  transform: scale(var(--press));
-  transition-duration: var(--duration-micro);
-}
 .nkind.on,
 .nkind.on:hover {
   background: var(--k-fill);

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
 import { docView } from "../../shared/derive";
 import {
+  Broom,
   Check,
   Code,
   External,
@@ -49,7 +50,6 @@ import {
   askCleanup,
   askMerge,
   askRestack,
-  Broom,
   leftOver,
   Restack,
   WAY,
@@ -304,7 +304,7 @@ export function PrSide({
                 "cleanup"
               )}
             >
-              <Broom /> Clean up
+              <Broom size={14} /> Clean up
             </button>
           )}
         </div>
@@ -524,7 +524,7 @@ export function PrSide({
                   "cleanup"
                 )}
               >
-                <Broom />{" "}
+                <Broom size={14} />{" "}
                 {pr.worktree ? "Remove its worktree" : "Delete its branch"}
               </button>
             )}

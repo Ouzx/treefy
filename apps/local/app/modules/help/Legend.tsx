@@ -3,7 +3,7 @@ import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 
-import { Badge, MustMark, Pill, Seg } from "../../shared/bits";
+import { MustMark, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
 import { DOTS } from "../../shared/FlowTree";
 import { holds, wordsOf } from "../../shared/found";
@@ -216,7 +216,7 @@ function PrsPart() {
   const mk = (
     state: string,
     marks?: Parameters<typeof LegendMark>[0]["marks"]
-  ) => <LegendMark prs state={state} marks={marks} />;
+  ) => <LegendMark state={state} marks={marks} />;
   return (
     <>
       <h4>A PR's marker: its state</h4>
@@ -231,10 +231,9 @@ function PrsPart() {
             <i key={h} style={tint(h)} />
           ))}
         </span>,
-        "Its line's color, as on a subway map: a PR starts a line, the PRs stacked on it go on in its color"
+        "Its line, as on a subway map: a PR starts one, and those stacked on it go on along it"
       )}
       <h4>Around it</h4>
-      {row(mk("open", { checks: "pass" }), "Its checks pass")}
       {row(mk("open", { checks: "fail" }), "Its checks fail")}
       {row(mk("open", { checks: "pending" }), "Its checks are running")}
       {row(
@@ -243,16 +242,6 @@ function PrsPart() {
       )}
       {row(mk("open", { restack: true }), "Its parent moved on: restack it")}
       {row(<b class="legend-news">name</b>, "Changed since you looked")}
-      <h4>Lines</h4>
-      {row(<LegendLine cls="g-edge stack hued" hue={0} />, "Stacked on it")}
-      {row(<LegendLine cls="g-edge mention" />, "Names it")}
-      {row(<LegendLine cls="g-edge link" />, "Your link between two PRs")}
-      {row(
-        <svg width="30" height="16" aria-hidden="true">
-          <rect class="g-hub" x="1" y="2" width="28" height="12" rx="6" />
-        </svg>,
-        "The branch it merges into (Radial, Force, Islands)"
-      )}
     </>
   );
 }
@@ -263,13 +252,7 @@ function FilesPart() {
     <>
       <h4>The files</h4>
       {row(<span class="dot green" />, "Changed in this review")}
-      {row(<span class="dkn">2</span>, "How many nodes name it")}
-      {row(<span class="dkn faint">a.ts</span>, "No tree doc names it: shaded")}
       <h4>A file's lines</h4>
-      {row(
-        <span class="dkl cov" />,
-        "A blue bar: lines a node covers; hover one for which"
-      )}
       {row(<span class="dkn chg">12</span>, "A line this change touches")}
       {row(<span class="dkl target" />, "The lines a link opened it at")}
       {row(
@@ -282,7 +265,6 @@ function FilesPart() {
         "A function; C a class, v a variable, T a type, # a heading"
       )}
       {row(<span class="ol-dot" />, "The change touches it")}
-      {row(<span class="chip link">node</span>, "A node that names it")}
       <h4>Peek and search</h4>
       {row(
         <span class="dkl hit" />,
@@ -293,61 +275,31 @@ function FilesPart() {
   );
 }
 
-/** A doc's marker, its lines, the sky's, and a doc's own badges. */
+/** The docs' map: a doc, its nodes around it, and what joins it to others. */
 function DocsPart() {
-  const mk = (state: string) => <LegendMark prs={false} state={state} />;
   return (
     <>
-      <h4>A doc's marker</h4>
-      {row(mk("root"), "The root tree")}
-      {row(mk("chg"), "Changed")}
-      {row(mk("lit"), "On the way to a change")}
-      {row(mk("plain"), "Untouched")}
-      <h4>Lines</h4>
-      {row(<LegendLine cls="g-edge tree" />, "Attached under it")}
-      {row(<LegendLine cls="g-edge cross" />, "A cross-link")}
-      <h4>In Radial and Force</h4>
-      {row(<LegendLine cls="a-edge lit" />, "The path to a change")}
-      {row(<LegendLine cls="a-edge cross" />, "A cross-link")}
+      <h4>The map</h4>
       {row(
-        <span class="dkdots">
-          <span class="dot green" />
-          <span class="dot red" />
-          <span class="dot amber" />
-        </span>,
-        "Its nodes: added, removed, flagged"
+        <span class="dkdisc" />,
+        "A doc, a dot around it for each of its nodes; the root tree filled, in the middle"
       )}
+      {row(<span class="dkdisc chg" />, "Changed: it pulses")}
       {row(
-        <svg width="14" height="14" aria-hidden="true">
-          <circle
-            cx="7"
-            cy="7"
-            r="5.5"
-            fill="none"
-            stroke="var(--red)"
-            stroke-dasharray="3 3"
-          />
-        </svg>,
-        "The root can't reach it"
+        <>
+          {dot("add")}
+          {dot("del")}
+        </>,
+        "Its dots in color: nodes added, removed"
       )}
-      <h4>A doc</h4>
-      {row(
-        <Badge tone="purple">root</Badge>,
-        "The root tree, every doc hangs under it"
-      )}
-      {row(
-        <Badge tone="purple">no node</Badge>,
-        "A section whose heading names no node"
-      )}
-      {row(
-        <Badge tone="blue">code</Badge>,
-        "How many places in the code its nodes name"
-      )}
+      {row(<LegendLine cls="g-edge tree" />, "It hangs under the other")}
+      {row(<LegendLine cls="g-edge tree lit" />, "The way to a change")}
+      {row(<LegendLine cls="g-edge cross" />, "One links to the other")}
     </>
   );
 }
 
-/** Whose turn each change is, and where work stands. */
+/** Whose turn each change is. */
 function OverviewPart() {
   const turn = (k: keyof typeof SECTION, color: string) =>
     row(
@@ -362,29 +314,12 @@ function OverviewPart() {
       {turn("merge", "green")}
       {turn("writing", "fg-3")}
       {turn("merged", "purple")}
-      <h4>Where work stands</h4>
-      {row(
-        <span class="ix-dot" style={{ "--ix": "var(--accent)" }} />,
-        "Each branch a lane from where it left the base, its tip in its turn's color"
-      )}
-      {row(
-        <span class="dkring" />,
-        "A dashed ring that turns: changes not committed yet"
-      )}
       <h4>A change's row</h4>
-      {row(<Badge tone="blue">flows</Badge>, "The flows it changes")}
       {row(
-        <Badge>
-          <span class="plus">+</span>
-          <span class="minus">−</span>
-        </Badge>,
+        <span class="num">
+          <span class="plus">+</span> <span class="minus">−</span>
+        </span>,
         "Lines added and removed"
-      )}
-      {row(
-        <Badge tone="green">
-          <Check size={11} />
-        </Badge>,
-        "Clean: no flags"
       )}
     </>
   );

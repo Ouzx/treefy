@@ -58,6 +58,7 @@ import {
 import { APPLIED } from "../../types";
 import type { Anchor, Note, NoteKind } from "../../types";
 import { showPlace } from "../find/FindBar";
+import { stay } from "../find/stay";
 import { startTour, touring } from "../help/Tour";
 import { notedOn } from "../record/names";
 import { Images, keepImage, Large, pasted } from "./Images";
@@ -169,7 +170,8 @@ const PlaceMark = ({ a }: { a?: Anchor }) => {
 
 /**
  * Goes back where a note's place was added, else where the note was written: the same view, change and pick, or the tour's step
- * (shared/from.ts#routeOf). A note from before it kept that goes where it points, on its own change (shared/from.ts#placeRoute).
+ * (shared/from.ts#routeOf). One that kept none, as an agent's, goes where it points, on the page its change is read on
+ * (shared/from.ts#placeRoute, modules/find/stay.ts).
  */
 export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   const from = a?.from ?? n.from;
@@ -185,7 +187,7 @@ export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
       go(to);
     }
   } else if (a) {
-    go(
+    stay(
       placeRoute(a, n.entry, {
         review: n.entry ? reviews.value.get(n.entry) : undefined,
         flows: project.value?.catalog.flows,
@@ -200,7 +202,8 @@ export function goBack(n: Pick<Note, "from" | "entry">, a?: Anchor) {
  */
 function goPlace(n: Pick<Note, "from" | "entry">, a?: Anchor) {
   goBack(n, a);
-  if (a) {
+  // A file's lines with no way back, as an agent's note, are shown as it goes (modules/find/stay.ts)
+  if (a && (a.from ?? n.from ?? !a.file)) {
     void showPlace(a);
   }
 }
@@ -233,7 +236,7 @@ export function nextNote() {
   lastNote = n.id;
   const place = placesOf(n).find((a) => placeText(a));
   if (place || n.from) {
-    goBack(n, place);
+    goPlace(n, place);
   }
   toast(
     `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${firstLine(n).slice(0, 80) || anchorWords(n.at)}`
@@ -460,7 +463,7 @@ function Dock() {
   const [nameText, setNameText] = useState("");
   const nameBox = useRef<HTMLInputElement>(null);
   useLayer(naming, () => setNaming(false), [nameBox]);
-  useEffect(() => nameBox.current?.select(), [naming]);
+  useLayoutEffect(() => nameBox.current?.select(), [naming]);
   const keepName = async () => {
     if (!naming || !id) {
       return;
@@ -474,7 +477,7 @@ function Dock() {
     );
   };
   const draft = editing.value;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (draft) {
       box.current?.focus();
     }
@@ -523,7 +526,7 @@ function Dock() {
   // Not while the tour walks it: the field would take the keys that step the tour; nor under what covers the page, as the ask before
   // a verdict goes to GitHub, opened with it by Shift and R, whose field keeps the caret; nor as the page loads with the session left
   // open, so the page's keys work at once: opening it, or a place added to it, puts the caret there
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (restored) {
       restored = false;
       return;

@@ -29,7 +29,6 @@
 }
 /* Pressed, it darkens: one that shrank lost the press at its edge */
 .bc-i:active {
-  transform: none;
   background: var(--active);
 }
 .bc-i.file {

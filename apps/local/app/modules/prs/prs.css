@@ -134,10 +134,6 @@
   background: var(--purple-soft);
   border-color: var(--purple);
 }
-.pact .btn:not([disabled]):active,
-.pheadacts .btn:active {
-  transform: scale(0.97);
-}
 .pact .btn,
 .pheadacts .btn {
   transition:
@@ -280,19 +276,6 @@
   background: var(--amber-soft);
   border-color: var(--amber-fill);
 }
-.btn.prestack svg {
-  transition: transform var(--duration-medium) var(--ease-smooth-out);
-}
-.btn.prestack:hover svg {
-  transform: rotate(180deg);
-}
-.btn.pclean svg {
-  transform-origin: 50% 20%;
-  transition: transform var(--duration-medium) var(--ease-spring);
-}
-.btn.pclean:hover svg {
-  transform: rotate(-14deg);
-}
 /* A PR in a worktree: blue, as branches here are */
 .btn.pworktree {
   border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
@@ -301,57 +284,6 @@
 .btn.pworktree:hover {
   background: var(--accent-soft);
   border-color: var(--accent);
-}
-/* Told when it's your turn: the bell, on like a pressed key; it swings when it tells you something, and its dot shows it's on */
-.pbell {
-  position: relative;
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.pbell:active {
-  transform: scale(0.92);
-}
-.pbell-i {
-  display: inline-grid;
-  transform-origin: 50% 15%;
-}
-.pbell-i.rung {
-  animation: pr-ring 0.9s var(--ease-smooth-out);
-}
-.pbell.on::after {
-  content: "";
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-fill);
-  box-shadow: 0 0 0 2px var(--bg);
-  animation: pr-pop var(--duration-medium) var(--ease-bounce);
-}
-@keyframes pr-ring {
-  0%,
-  100% {
-    transform: rotate(0);
-  }
-  15% {
-    transform: rotate(16deg);
-  }
-  30% {
-    transform: rotate(-14deg);
-  }
-  45% {
-    transform: rotate(10deg);
-  }
-  60% {
-    transform: rotate(-6deg);
-  }
-  75% {
-    transform: rotate(3deg);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .pchk,
@@ -362,18 +294,11 @@
   .pask-list li,
   .pask-no.shake,
   .pdone,
-  .pbell-i.rung,
-  .pbell.on::after,
   .prow.prestack {
     animation: none;
   }
   .pstk:hover,
-  .pstk:active,
-  .pact .btn:active,
-  .pheadacts .btn:active,
-  .pbell:active,
-  .btn.prestack:hover svg,
-  .btn.pclean:hover svg {
+  .pstk:active {
     transform: none;
   }
 }

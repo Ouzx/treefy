@@ -54,15 +54,6 @@
 .pk-h > .iconbtn:first-child {
   margin-left: -8px;
 }
-.pk-h > .iconbtn svg {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.pk-h > .iconbtn:first-child:hover svg {
-  transform: translateX(-2px);
-}
-.pk-h > .iconbtn:last-child:hover svg {
-  transform: translateX(2px);
-}
 /* A file by its name, its folder quieter before it and first to give way */
 .pk-f {
   display: flex;

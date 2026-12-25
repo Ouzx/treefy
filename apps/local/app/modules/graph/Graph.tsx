@@ -94,9 +94,7 @@ export function Marker({ n }: { n: GNode }) {
           transform="translate(7.2 6.8)"
         >
           <circle r={4.2} />
-          {m.checks === "pass" ? (
-            <path d="M -1.9 0.1 L -0.5 1.5 L 2 -1.3" />
-          ) : m.checks === "fail" ? (
+          {m.checks === "fail" ? (
             <path d="M -1.5 -1.5 L 1.5 1.5 M 1.5 -1.5 L -1.5 1.5" />
           ) : (
             <circle class="gm-run" r={1.6} />

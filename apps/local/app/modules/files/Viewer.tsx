@@ -409,7 +409,7 @@ export function Viewer({
         {!src.value.snapshot && project.value?.root && (
           <button
             type="button"
-            class="btn small ghost vact"
+            class="btn small ghost"
             {...keyTip("Open in VS Code at the line you're on", "editor")}
             onClick={() => void openInEditor()}
           >
@@ -419,7 +419,7 @@ export function Viewer({
         {project.value?.github && (
           <button
             type="button"
-            class="btn small ghost vact"
+            class="btn small ghost"
             title="Open this line on GitHub"
             onClick={() => void openOnGitHub()}
           >

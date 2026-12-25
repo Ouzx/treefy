@@ -12,15 +12,17 @@ export type Doc = Extract<Peeked, { doc: string }>;
 export type File = Exclude<Peeked, Word | Doc>;
 export type At = Peeked["at"];
 
-/** A place it shows, as a note names it. */
-export const noted = (s: Exclude<Peeked, Word>): Anchor =>
-  "doc" in s
-    ? { doc: s.doc, ...(s.node && { node: s.node }) }
+/** A place it shows, as a note names it: in a linked repo, under its name. */
+export const noted = (s: Exclude<Peeked, Word>): Anchor => {
+  const under = s.at?.repo ? `${s.at.repo}/` : "";
+  return "doc" in s
+    ? { doc: under + s.doc, ...(s.node && { node: s.node }) }
     : {
-        file: s.path,
+        file: under + s.path,
         ...(s.symbol && { symbol: s.symbol }),
         ...(s.line && { lines: [s.line, s.line] }),
       };
+};
 
 export interface Frame {
   way: string;

@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Folder, Link, PathIcon } from "../../shared/icons";
 import { Modal } from "../../shared/Modal";
@@ -123,7 +123,7 @@ export function GitHubLink() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; n: number }>();
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), []);
+  useLayoutEffect(() => field.current?.focus(), []);
   const close = () => !busy && (asking.value = undefined);
   return (
     <Modal

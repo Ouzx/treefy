@@ -81,14 +81,6 @@
 .dkl.del {
   background: var(--del-strong);
 }
-.dkl.sel {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-.dkl.linked {
-  background: color-mix(in srgb, var(--accent) 6%, transparent);
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 50%, transparent);
-}
 .dkl.hl {
   background: var(--hover);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -113,15 +105,11 @@
     0 0,
     5px 0;
 }
-/* Samples of other pages' marks: a reviewed card's header, Files' lines, a peek's places, a lane's uncommitted ring */
+/* Samples of other pages' marks: a reviewed card's header, Files' lines, a peek's places, a doc of the map */
 .dkl.done {
   background: color-mix(in srgb, var(--green) 7%, var(--bg-2));
   box-shadow: inset 0 0 0 1px
     color-mix(in srgb, var(--green) 45%, var(--border));
-}
-.dkl.cov {
-  background: var(--hover);
-  box-shadow: inset 4px 0 0 var(--accent-fill);
 }
 .dkl.target {
   background: var(--amber-soft);
@@ -147,16 +135,19 @@
   border-radius: 3px;
   box-shadow: 0 0 0 1px var(--amber-soft);
 }
-.dkdots,
 .dkm .legend-hues {
   display: inline-flex;
   gap: 4px;
 }
-.dkring {
-  width: 12px;
-  height: 12px;
+.dkdisc {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-2);
   border-radius: 50%;
-  border: 1.5px dashed var(--fg-3);
+  background: var(--surface);
+}
+.dkdisc.chg {
+  box-shadow: 0 0 0 2px var(--amber-fill);
 }
 .chip svg {
   margin-right: 2px;

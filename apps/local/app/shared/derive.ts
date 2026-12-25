@@ -51,14 +51,6 @@ export const KINDS: Record<
     tone: "blue",
   },
 };
-export const KIND_ORDER: FlagKind[] = [
-  "unexplained",
-  "unbacked",
-  "stale",
-  "orphan",
-  "unreachable",
-  "overlap",
-];
 
 /** A changed tree doc as the review pane reads it. */
 export interface DocView {

@@ -19,7 +19,7 @@ export interface GNode {
   hue?: number;
   /** What a PR's marker carries beside its state: its checks, a conflict, a parent that moved on. A PR's name is measured bold. */
   marks?: {
-    checks?: "pass" | "fail" | "pending";
+    checks?: "fail" | "pending";
     clash?: boolean;
     restack?: boolean;
   };

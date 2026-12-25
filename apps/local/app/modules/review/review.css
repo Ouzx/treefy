@@ -76,7 +76,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  animation: here var(--duration-fast) var(--ease-smooth-out);
+  animation: view-in var(--duration-fast) var(--ease-smooth-out);
 }
 .rmsg > .prd-body {
   margin: 0;
@@ -155,14 +155,6 @@
   border: 0;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
   white-space: nowrap;
-}
-.chip.sec {
-  background: var(--purple-soft);
-  color: var(--purple);
-}
-.chip.sec.changed {
-  background: var(--amber-soft);
-  color: var(--amber);
 }
 .chip.flag {
   background: var(--amber-soft);

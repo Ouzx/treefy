@@ -103,12 +103,6 @@
 .onehead > .iconbtn {
   margin-top: 8px;
 }
-.onehead svg path {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.onehead > button:hover svg {
-  scale: 1.12;
-}
 /* A row's fold and its state are one mark: a dot; an arrow where something is folded under it, or the pointer is on its row. Everything
    left of the words presses it */
 .onetree .tm {

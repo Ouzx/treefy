@@ -52,7 +52,7 @@ Retries: a failed send waits, then tries again
 └── 3. Give up after five tries → src/upload.ts#send
 ```
 
-Press a node and every change it explains comes up, in whatever file it sits; check them off and the node is reviewed. The test needs no node. The line in `src/log.ts` that no node explains is flagged, so nothing slips through unread. In the Wizard, your agent's tour sets the order: which change to read first, and why.
+Press a node and every change it explains comes up, in whatever file it sits; check them off and the node is reviewed. The test needs no node. The line in `src/log.ts` that no node explains is listed after the flows, so nothing slips through unread. In the Wizard, your agent's tour sets the order: which change to read first, and why.
 
 ## Who it's for
 
@@ -141,11 +141,11 @@ Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real ap
   <img alt="The Overview of hyper-sync: the tree docs in numbers, an inbox of PRs by whose turn it is, each with its flows, lines and flags, and the repo's health" src="apps/web/public/media/readme/overview-light.webp">
 </picture>
 
-Every branch, worktree and PR in one inbox, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there and offers what's next.
+Every branch, worktree and PR in one list, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. A row says its change, and what holds it where something does. Press it and you're reviewing.
 
 ### The merge order: every open PR, in the order to merge it
 
-Overview starts with it: one line for each piece of work, a branch name in every repo of a workspace being one piece, with one sentence on what it does and its PRs in the order they merge. treefy works the order out from what each PR is stacked on, what each agent says its branch waits for, and size; a merge or a new base moves it at once.
+Beside that list: one line for each piece of work, a branch name in every repo of a workspace being one piece, with one sentence on what it does and its PRs in the order they merge. treefy works the order out from what each PR is stacked on, what each agent says its branch waits for, and size; a merge or a new base moves it at once.
 
 ### Review: a change by its flows
 
@@ -154,7 +154,7 @@ Overview starts with it: one line for each piece of work, a branch name in every
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The root tree, the flow a change touches as a diff tree, and the code changes each node explains. Press a node, check its changes off (a code card's whole header is its check), answer the flags; the PR body the app writes carries the answers. Progress counts files, as GitHub's header does: `1/5 files reviewed`; the header holds the change and its progress alone. `N` goes to what to read first: a fresh agent's pre-review calls (`✗` wrong, `?` worth a look), the places your agent doubted, and the must-read changes, which a setting lists in a row under the header; a must-read change is checked on its own, never with its node or flow. Code no node explains has an entry of its own under the root tree, with a button that asks your agent to explain it. The flow's tree folds to a strip when the code needs the room. A side panel's inner edge drags to resize it, a double click putting it back. A stacked PR shows its stack, a map draws each flow against the files, and `Shift` `C` shows what changed in a branch since the revision you last marked.
+The whole repo's tree on the left, every doc in its place, what the change leaves alone folded away. Pick a node, and beside it is what it says, the changed words marked, then all the code behind it, in whatever file it sits. Check it once you've read it; the count at the top is of files, as GitHub's is. What your agent calls wrong (`✗`), worth a look (`?`) or must-read is marked on its node, and the code no node explains comes last. Anything a node or your agent names, a file, a function, another doc, opens right there over the page, and closes to the same spot. The flags are your agent's to answer, through the command.
 
 ### The Wizard: your agent's tour
 
@@ -163,7 +163,7 @@ The root tree, the flow a change touches as a diff tree, and the code changes ea
   <img alt="The Wizard playing an agent's tour of a PR: its steps down the side, the step's words, its node in its flow and the code it changed" src="apps/web/public/media/readme/wizard-light.webp">
 </picture>
 
-The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review: the pre-review's `✗` and `?` first, then doubts and must-read changes, then the core, its `✓` last.
+The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review: the pre-review's `✗` and `?` first, then doubts and must-read changes, then the core, its `✓` last. **Mark reviewed, next** marks all of a step.
 
 ### The review session: talk to your own agent
 
@@ -172,9 +172,9 @@ The tour your agent wrote with `treefy tour --write`, a step at a time: its word
   <img alt="The review session floating over a review: a question the agent answered, a must-fix and an FYI, each on its place in the change" src="apps/web/public/media/readme/session-light.webp">
 </picture>
 
-treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, a flag, the words of a PR's description, or nothing at all, with an image pasted in where words won't do. Press `T` to open it and `F` to add what you picked. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
+treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, the words of a PR's description, or nothing at all, with an image pasted in where words won't do. Press `F` on what you picked, and a small box opens there; Enter sends it, and you read on. `T` opens the session with every note. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
 
-### The PR atlas, Files, Docs and Diff
+### PRs, Files, Docs and Diff
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/prs-dark.webp">
@@ -183,10 +183,10 @@ treefy runs no model of its own. The review session is how you talk to the agent
 
 | View | What it shows |
 | --- | --- |
-| PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, with their checks and conflicts. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
-| Files | Every file as VS Code's explorer lists them, each line under the nodes whose symbol holds it; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
-| Docs | The tree docs as an atlas around the root tree, lit along the paths to a change |
-| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
+| PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, and what each waits for in words. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
+| Files | Every file as VS Code's explorer lists them; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
+| Docs | The tree docs on a map around the root tree, and each flow to read beside it |
+| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, with nothing beside them, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
@@ -205,7 +205,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | Key | Does |
 | --- | --- |
 | `1` to `7` | Overview, Review, Wizard, Diff, then PRs, Files, Docs at the right |
-| `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files, flags |
+| `W` `S` | Up and down the list at hand: nodes, then a node's changes, its description first; steps, files |
 | `A` `D` | Out and in: into a node's changes where you left them, else at its description, and back to the tree |
 | `Q` `E` | The tabs of a dialog, and in Files the files or the search |
 | `↑` `↓` or `Shift` `W` `S`, `Shift` `↑` `↓`, `←` `→` | Scroll what you read, the right side, whatever side the keys are on: a few lines or a page; the code picked sideways |
@@ -216,8 +216,8 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Alt` `W`, `Alt` `S` | The change before or the next; with `Shift`, more of the file above or below what you read, the view staying where it is |
 | `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
 | `Alt` `Q`, `Alt` `E` | In Review, the flow before or after |
-| `Shift` `←` `→` | The page's main line left or right: between Review's tree and the code, beside the files' list, the steps, the map |
-| `T` or `F4`, `F` | The review session, `F4` from its text box too; add what you picked to it |
+| `Shift` `←` `→` | The page's main line left or right: between Review's tree and the code, beside the Wizard's steps, Files' list or a map |
+| `F`, `T` or `F4` | A note on what you picked, written right there; the review session with every note, `F4` from its text box too |
 | `Alt` `T` or `Alt` `N` | A new review session |
 | `R`, `Shift` `R` | Approve; request changes; on a PR, sent to GitHub as your review once you say so |
 | `G` | The next change whose turn is yours |
@@ -225,7 +225,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Shift` `F` | The noise filter: hide what's reviewed, tests, generated files |
 | `⌘` `K`, `⌘` `P` or `/` | The box: any view, change, flow, node, file or command; `prs:`, `branches:`, `commits:` and `projects:` narrow it, each found by any of its words (number, title, branch, repo, author, state, label, file), `⌘` `Shift` `P` opens it at its commands |
 | `` ` `` twice, three times | The box at `prs:`, to switch to a PR by its name; at `projects:`, to switch the project |
-| `⌘` `F` | Find in the page on Review and the Wizard; elsewhere, search the code |
+| `⌘` `F` | Find in the page on Review, the Wizard and Diff; elsewhere, search the code |
 | `⌘` `Z`, `⌘` `Shift` `Z` | Undo the last mark, resolve or git action, back where it was made; redo |
 | `.` | Open VS Code at the line you're on |
 

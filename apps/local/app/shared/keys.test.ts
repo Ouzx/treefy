@@ -188,8 +188,6 @@ describe("the keys, as a game lays them out", () => {
     expect(KEYS.checkout).toEqual(["Shift+D"]);
     expect(KEYS.restack).toEqual(["Shift+B"]);
     expect(KEYS.github).toEqual(["Shift+G"]);
-    expect(KEYS.link).toEqual(["Shift+A"]);
-    expect(KEYS.reread).toEqual(["R"]);
     expect(at("PRs and Docs")).toEqual(
       expect.arrayContaining([
         "open",
@@ -198,8 +196,6 @@ describe("the keys, as a game lays them out", () => {
         "checkout",
         "restack",
         "github",
-        "link",
-        "reread",
       ])
     );
     expect(at("Overview")).toEqual(

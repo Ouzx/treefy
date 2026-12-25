@@ -15,7 +15,7 @@ import { asWord } from "../../shared/lit";
 import { VList } from "../../shared/VList";
 import type { VApi } from "../../shared/VList";
 import type { Range as Marks } from "../../shared/words";
-import { name, src } from "../../store";
+import { askAt, src } from "../../store";
 import { binaryOf, imageType } from "../../types";
 import { NotHere } from "../settings/LinkedRepos";
 import { ScrollMarks } from "./ScrollMarks";
@@ -54,7 +54,7 @@ export function InFile({ s }: { s: File }) {
     return imageType(s.path) && src.value.image ? (
       <img
         class="pk-img"
-        src={src.value.image(name.value, s.path, s.at)}
+        src={src.value.image(askAt(s.at)[0], s.path, askAt(s.at)[1])}
         alt={s.path}
       />
     ) : (
@@ -215,6 +215,7 @@ export function Named({
       return;
     }
     const { definitions, grep } = src.value;
+    const [of, side] = askAt(s.at);
     const put = (x: Found[] | string) => setFound((f) => ({ ...f, [mode]: x }));
     const ask = async () => {
       if (!definitions || !grep) {
@@ -222,9 +223,9 @@ export function Named({
       }
       if (mode === "uses") {
         const { hits } = await grep(
-          name.value,
+          of,
           { pattern: s.word, word: true, case: true },
-          s.at
+          side
         );
         return hits.map((h): Found => ({
           path: h.path,
@@ -232,7 +233,7 @@ export function Named({
           text: h.text,
         }));
       }
-      const { defs } = await definitions(name.value, s.word, s.path, s.at);
+      const { defs } = await definitions(of, s.word, s.path, side);
       // Asked from the line that defines it: where it's used says more
       if (
         defs.length === 1 &&

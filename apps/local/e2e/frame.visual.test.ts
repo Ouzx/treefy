@@ -189,14 +189,17 @@ test.describe("the frame turns by your own scroll alone", () => {
 test.describe("a press never moves what it's on from under the pointer", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  /** The controls as wide as their words or as a row, in sight; the pages' own rows, which another part draws, left out. */
-  const WIDE =
-    "button:not(.ov-row, .ix-main, .hx-c, .bc-i, .prrow, .cpick, .rfi, .mo-main, .mo-pr, .xr)";
-
   for (const [name, hash, act] of [
     ["the Wizard", `#wizard?entry=${steep}&step=0`, undefined],
     ["its closing step", `#wizard?entry=${steep}&step=9`, undefined],
-    ["Overview's frame", "#overview", undefined],
+    ["Overview", "#overview", undefined],
+    ["Review", `#review?entry=${steep}`, undefined],
+    ["Diff", `#diff?entry=${steep}`, undefined],
+    ["PRs", "#prs?pr=branch%3Awt%2Fsteep-alarm", undefined],
+    ["Files", "#files?file=src%2Fbrew.ts", undefined],
+    ["Files' search", "#files?find=tea", undefined],
+    ["Docs", "#docs?doc=docs%2Fbrew.md", undefined],
+    ["the review session", "#overview", "KeyT"],
     ["Settings", "#overview", "KeyP"],
     ["Help", "#overview", "F1"],
   ] as const) {
@@ -208,12 +211,10 @@ test.describe("a press never moves what it's on from under the pointer", () => {
         await page.keyboard.press(act);
         await page.waitForTimeout(400);
       }
-      const root = act
-        ? ".modal"
-        : name === "Overview's frame"
-          ? ".topbar"
-          : ".shell";
-      const all = await page.locator(`${root} ${WIDE}`).all();
+      const root = act === "KeyT" ? ".dock" : act ? ".modal" : "body";
+      const all = await page
+        .locator(`${root} :is(button, summary, [role=button])`)
+        .all();
       let seen = 0;
       for (const el of all) {
         const r = await el.boundingBox();
@@ -240,7 +241,7 @@ test.describe("a press never moves what it's on from under the pointer", () => {
         expect(held, (await el.textContent()) ?? "").toBe(true);
         seen++;
       }
-      expect(seen).toBeGreaterThan(name === "Overview's frame" ? 6 : 3);
+      expect(seen).toBeGreaterThan(3);
     });
   }
 
@@ -489,6 +490,7 @@ test.describe("glass on what's stuck, an icon that answers the pointer", () => {
           getComputedStyle(el, "::before").backdropFilter,
           getComputedStyle(el, "::before").backgroundColor,
         ]);
+    await page.locator(".chg .cl").first().waitFor();
     expect((await glass())[0]).toBe("none");
     await wheel(page, ".chgpane", 6, 100);
     await expect.poll(async () => (await glass())[0]).toMatch(/^blur/);
@@ -520,7 +522,8 @@ test.describe("glass on what's stuck, an icon that answers the pointer", () => {
     expect(await pose()).toBe("none");
     // A list's rows stay still
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const row = page.locator(".filespane .xr").last();
+    await page.keyboard.press("Digit6");
+    const row = page.locator(".xtree .xr").last();
     await row.hover();
     await page.waitForTimeout(400);
     expect(
@@ -594,6 +597,55 @@ test.describe("the Wizard keeps you in it", () => {
       "change"
     );
   });
+});
+
+test.describe("the box keeps you on the page you read a change on", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const pick = async (page: Page, words: string) => {
+    await page.keyboard.press("Control+KeyK");
+    await page.keyboard.type(words);
+    await page.locator(".palette .pi.on").waitFor();
+    await page.keyboard.press("Enter");
+  };
+
+  for (const [view, pane] of [
+    ["review", ".chgpane"],
+    ["wizard", ".wmain"],
+    ["diff", ".chgpane"],
+  ] as const) {
+    test(`${view}: a changed file is its card there; another file, a flow and a line of it open over the page, and Esc gives it back`, async ({
+      page,
+    }) => {
+      await go(page, `#${view}?entry=${steep}`);
+      const here = new RegExp(`#${view}\\?`);
+      await pick(page, "src/notify.ts");
+      const card = page.locator(`${pane} .chg[data-hunk^="src/notify.ts"]`);
+      await expect(card.first()).toBeInViewport();
+      await expect(page).toHaveURL(here);
+      const at = page.url();
+      const peek = page.locator(".pk");
+      for (const [words, says] of [
+        ["src/kettle.ts", "heat"],
+        ["Telling you it's ready", "chime"],
+      ] as const) {
+        await pick(page, words);
+        await expect(peek).toContainText(says);
+        expect(page.url()).toBe(at);
+        await page.keyboard.press("Escape");
+        await expect(peek).toHaveCount(0);
+      }
+      // A flow the change touches is its row in Review
+      if (view === "review") {
+        await pick(page, "Brewing a cup");
+        await expect(page.locator(".onerow.sel")).toContainText(/brewing/i);
+        await expect(page).toHaveURL(here);
+      }
+      // Another change, read the same way
+      await pick(page, "a big record");
+      await expect(page).toHaveURL(new RegExp(`#${view}\\?entry=${big}`));
+    });
+  }
 });
 
 test("each stop of both tours points at a part the page has, and its words fit the card", async ({

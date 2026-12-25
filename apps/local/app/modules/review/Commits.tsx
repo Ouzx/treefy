@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Check, Commit as CommitIcon, UpDown } from "../../shared/icons";
 import { useLayer } from "../../shared/Modal";
@@ -36,7 +36,7 @@ export function Commits({ entry }: { entry: string }) {
     };
   }, [key]);
   useLayer(open, () => (pickerOpen.value = false), box);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (open) {
       box.current?.querySelector<HTMLElement>(".cpick.on, .cpick")?.focus();
     }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { EntryIcon } from "../../shared/bits";
 import { ChevronRight, UpDown } from "../../shared/icons";
@@ -93,7 +93,7 @@ function Picks({
     }
   }, []);
   // C while the picker is open is its own, before the view's (Review's commits)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (!inField(e) && hit(e, "commits")) {
         e.preventDefault();

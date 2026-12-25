@@ -389,8 +389,7 @@ const VIEWS: [string, string, string][] = [
 
 /**
  * The page at rest for a minute, then an agent at work beside it, a file saved now and then: what the server and the page do for
- * each, with Overview, Review and Diff open, then with the tab in the background; and last a minute with the bell on, whose reads
- * come every 20 seconds.
+ * each, with Overview, Review and Diff open, then with the tab in the background.
  */
 async function live(app: string, w: Workspace, runs: number) {
   const file = join(w.trees["crane:wt/crane-17"]!, "src/part3/mod3.ts");
@@ -398,7 +397,7 @@ async function live(app: string, w: Workspace, runs: number) {
   for (const counting of passes(1)) {
     const s = await serve(app, w, counting);
     const { browser, page } = await opened(s.link);
-    let { busy } = await costs(page);
+    const { busy } = await costs(page);
     /** What a stretch of time cost, or each act in it: processes when they're counted, else the server's and the page's CPU. */
     const cost = async (name: string, times: number, act: () => unknown) => {
       const was = await busy();
@@ -441,15 +440,8 @@ async function live(app: string, w: Workspace, runs: number) {
     }
     await hidden(page, true);
     await saved("the tab in the background");
-    await browser.close();
-    await s.rest(2500);
-    const rung = await opened(s.link, true);
-    ({ busy } = await costs(rung.page));
-    await timed(rung.page, VIEWS[0]![1], VIEWS[0]![2]);
-    await s.rest(5000, 400_000);
-    await minute("a minute with the bell on");
     writeFileSync(file, kept);
-    await rung.browser.close();
+    await browser.close();
     await s.stop();
   }
 }

@@ -47,9 +47,6 @@
 .box-scopes button:hover {
   color: var(--fg);
 }
-.box-scopes button:active {
-  transform: scale(0.96);
-}
 .box-scopes button[aria-pressed="true"] {
   color: var(--fg);
 }

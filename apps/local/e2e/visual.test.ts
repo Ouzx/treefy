@@ -1,4 +1,4 @@
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -2027,7 +2027,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
 
   for (const [name, view, full] of [
     ["Review", "#review", { full: 55, file: 91 }],
-    ["Diff", "#diff", { full: 39, file: 75 }],
+    ["Diff", "#diff", { full: 36, file: 72 }],
   ] as const) {
     test(`${name}: one line and a file bar of 26 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
       page,
@@ -2130,12 +2130,11 @@ test.describe("slim headers in zen (ADR-135)", () => {
         .evaluate((el) => getComputedStyle(el).opacity)
     ).toBe("1");
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
-    expect(
-      await page
-        .locator(".zfull")
-        .evaluate((el) => getComputedStyle(el).opacity)
-    ).toBe("0");
+    await expect
+      .poll(() =>
+        page.locator(".zfull").evaluate((el) => getComputedStyle(el).opacity)
+      )
+      .toBe("0");
   });
 
   test("every frame of the fold and of the way back, a line of code goes one way, no step past the slide's own", async ({
@@ -5558,4 +5557,63 @@ test("Diff of 150 files reads the ones near the view, and colors those a jump la
     .evaluate((pane) => pane.scrollTo({ top: pane.scrollHeight }));
   await expect(colored("last")).toBeVisible();
   expect(read.size).toBeLessThan(40);
+});
+
+test("a link into a linked repo opens its doc over the page, its code and its own links with it; your project and your page stay (ADR-156)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await serveHarbor(page);
+  const api = join(process.env.TREEFY_E2E_API!, "docs/index.md");
+  const teapot = process.env.TREEFY_E2E_TEAPOT!;
+  const was = readFileSync(api, "utf-8");
+  writeFileSync(
+    api,
+    `${was}\n## booking\n\nThe crew's tea is [[teapot/docs/pour#warm the pot]].\n`
+  );
+  mkdirSync(join(teapot, "docs"), { recursive: true });
+  writeFileSync(
+    join(teapot, "docs/index.md"),
+    "# teapot\n\n```tree\nteapot: holds the tea\n└── pouring: [[docs/pour]]\n```\n"
+  );
+  writeFileSync(
+    join(teapot, "docs/pour.md"),
+    "# Pouring\n\n```tree\nPouring: a cup from the pot\n├── warm the pot → src/spout.ts#warm\n└── back to [[docs/index]]\n```\n"
+  );
+  mkdirSync(join(teapot, "src"), { recursive: true });
+  writeFileSync(
+    join(teapot, "src/spout.ts"),
+    "export function warm() {\n  return 80;\n}\n"
+  );
+  try {
+    await open(
+      page,
+      "#docs?doc=docs%2Findex.md",
+      "dark",
+      "harbor-api",
+      undefined,
+      false
+    );
+    const at = page.url();
+    await page
+      .locator(".prose [data-doc]", { hasText: "warm the pot" })
+      .click();
+    const card = page.locator(".pk");
+    await expect(card.locator("h3")).toHaveText("warm the pot");
+    // Its code is teapot's, read there
+    await card.locator(".hereref").click();
+    await expect(card.locator(".pk-l.hit").first()).toContainText(
+      "function warm"
+    );
+    await page.keyboard.press("KeyA");
+    await expect(card.locator("h3")).toHaveText("warm the pot");
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    expect(page.url()).toBe(at);
+    await expect(
+      page.locator(".topbar [aria-label='Switch project']")
+    ).toContainText("harbor-api");
+  } finally {
+    writeFileSync(api, was);
+  }
 });

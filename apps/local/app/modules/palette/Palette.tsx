@@ -99,6 +99,7 @@ import type { Commit, Def, Entry, Pr } from "../../types";
 import { blameOn, filterFiles } from "../files/Files";
 import { searchCode } from "../files/Search";
 import { findable, findOpen } from "../find/FindBar";
+import { stay } from "../find/stay";
 import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs, sync } from "../prs/Prs";
@@ -371,6 +372,8 @@ export function Palette() {
         path,
       });
     };
+    // A flow's root, and the node that opens it, are the flow by its name: once
+    const titles = new Set(p.catalog.flows.map((f) => f.title.toLowerCase()));
     for (const f of p.catalog.flows) {
       out.push({
         group: "Flows",
@@ -382,7 +385,7 @@ export function Palette() {
       const m = model(f.tree);
       for (const [id, n] of m.byId) {
         const nm = m.names.get(id);
-        if (nm) {
+        if (nm && !titles.has(nm.split(": ")[0]!.toLowerCase())) {
           out.push({
             group: "Nodes",
             label: nm,
@@ -925,14 +928,14 @@ export function Palette() {
     }
     close();
     if (i.route) {
-      go(i.route);
+      stay(i.route);
     } else {
       i.run?.();
     }
   };
 
-  // Focused as it opens, the caret after what it opened with
-  useEffect(() => {
+  // Focused before it's painted, the caret after what it opened with: a letter typed right behind its key is the box's, never the page's
+  useLayoutEffect(() => {
     const i = input.current;
     i?.focus();
     i?.setSelectionRange(i.value.length, i.value.length);

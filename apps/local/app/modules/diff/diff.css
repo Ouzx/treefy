@@ -67,8 +67,7 @@
   min-height: 0;
   grid-template-columns: minmax(0, 1fr);
 }
-/* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut; in the column
-   the cards take when the content is centered */
+/* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut */
 .dmsg {
   margin: 16px 16px 0;
   border: 1px solid var(--border);
@@ -77,9 +76,6 @@
   box-shadow: var(--shadow-1);
   overflow: clip;
   interpolate-size: allow-keywords;
-}
-.centered .dmsg {
-  margin-inline: max(16px, calc((100% - 1008px) / 2));
 }
 .dmsg::details-content {
   block-size: 0;

@@ -103,10 +103,6 @@
   border-style: solid;
   background: var(--rs-soft);
 }
-.dsugb:active {
-  transform: scale(var(--press));
-  transition-duration: var(--duration-micro);
-}
 .sugd {
   display: grid;
   gap: 8px;

@@ -72,15 +72,6 @@
   opacity: 0.4;
   pointer-events: none;
 }
-.pager .btn svg {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.pager .btn:first-child:hover svg {
-  transform: translateX(-2px);
-}
-.pager .btn:last-child:hover svg {
-  transform: translateX(2px);
-}
 .pager-at {
   color: var(--fg-3);
   font-size: var(--text-sm);

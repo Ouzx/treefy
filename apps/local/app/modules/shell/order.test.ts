@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { moveTo, nestOf, siblingsOf } from "./order";
+import { moveTo, nestOf } from "./order";
 import type { Node } from "./order";
 
 const list = [
@@ -45,13 +45,8 @@ describe("nestOf: the projects as the switcher lists them", () => {
   });
 });
 
-describe("moveTo and siblingsOf: a project moved among its siblings, its submodules with it", () => {
+describe("moveTo: a project moved among its siblings, its submodules with it", () => {
   test("a root moves with its submodules, and the order kept is the list as shown", () => {
-    expect(siblingsOf(list, "tea-timer")).toEqual([
-      "tea-timer",
-      "harbor-root",
-      "lone-sub",
-    ]);
     expect(moveTo(list, "tea-timer", 1)).toEqual([
       "harbor-root",
       "harbor-api",
@@ -71,10 +66,6 @@ describe("moveTo and siblingsOf: a project moved among its siblings, its submodu
   });
 
   test("a submodule moves among its siblings only; past either end, or where it is, it doesn't move", () => {
-    expect(siblingsOf(list, "harbor-web")).toEqual([
-      "harbor-api",
-      "harbor-web",
-    ]);
     expect(moveTo(list, "harbor-web", 0)).toEqual([
       "tea-timer",
       "harbor-root",

@@ -12,6 +12,7 @@ import { tip } from "../../shared/Tip";
 import { popRoom, zoomOf } from "../../shared/util";
 import { go, route, writeNote } from "../../store";
 import type { Side } from "../../types";
+import { goLinked } from "../settings/LinkedRepos";
 import { InFile, Named } from "./Code";
 import { InDoc } from "./InDoc";
 import { FileName, noted, Step } from "./Step";
@@ -150,7 +151,7 @@ const pageOf = (s: Exclude<Peeked, Word>) =>
         file: s.path,
         line: s.line,
         symbol: s.symbol,
-        ...s.at,
+        ...(s.at?.entry && { entry: s.at.entry, side: s.at.side }),
       };
 /** The page's keys, which do nothing under a peek: what's picked there and its marks stay as they are. */
 const UNDER = [
@@ -246,7 +247,9 @@ function Peek({ p }: { p: Peeking }) {
       close();
     }
   };
-  const open = () => at && go(pageOf(at));
+  const repo = at?.at?.repo;
+  const open = () =>
+    at && (repo ? void goLinked(repo, pageOf(at)) : go(pageOf(at)));
   useLayer(!out, close, box);
 
   useLayoutEffect(() => {
@@ -386,6 +389,7 @@ function Peek({ p }: { p: Peeking }) {
     <div
       ref={box}
       class={`pk ${"word" in s ? "wide" : ""} ${out ? "out" : ""}`}
+      data-repo={repo}
       role="dialog"
       aria-label={
         "word" in s

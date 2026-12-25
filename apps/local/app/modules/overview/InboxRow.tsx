@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 
 import { EntryIcon } from "../../shared/bits";
 import { stats } from "../../shared/derive";
-import { Branch, Code, MergeIcon } from "../../shared/icons";
+import { Branch, Broom, Code, MergeIcon } from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { works } from "../../shared/merge";
@@ -28,7 +28,7 @@ import {
   src,
 } from "../../store";
 import type { Entry, Pr } from "../../types";
-import { askCheckout, askCleanup, askMerge, Broom } from "../prs/actions";
+import { askCheckout, askCleanup, askMerge } from "../prs/actions";
 import { PrRef } from "../prs/PrRef";
 import { CheckDot, readPrs } from "../prs/Prs";
 import type { Sorting } from "./Overview";
@@ -292,7 +292,7 @@ function NextAction({ row, act }: { row: Sorting; act: boolean }) {
           "cleanup"
         )}
       >
-        <Broom /> Clean up
+        <Broom size={14} /> Clean up
       </button>
     );
   }

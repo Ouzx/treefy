@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { finder, search } from "../../shared/box";
@@ -40,7 +46,7 @@ export function SearchPane() {
   const at = r.entry && side !== "tree" ? { entry: r.entry, side } : undefined;
   const review = r.entry ? reviews.value.get(r.entry) : undefined;
   const box = useRef<HTMLInputElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  useLayoutEffect(() => box.current?.focus(), []);
 
   // Asked a moment after the typing stops: the lines that hold it, or where a symbol is defined, as hits
   const [found, setFound] = useState<Found>();

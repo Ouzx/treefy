@@ -24,7 +24,7 @@ export const KEYS = {
   nextNote: ["Shift+T"],
   note: ["F"],
   yours: ["G"],
-  // Every repo fetched and the PRs read again, from any page; R alone is a change's Approve, and the PRs page's own Read again
+  // Every repo fetched and the PRs read again, from any page; R alone is a change's Approve
   refresh: ["Alt+R"],
   back: ["Alt+ArrowLeft"],
   forward: ["Alt+ArrowRight"],
@@ -97,8 +97,6 @@ export const KEYS = {
   checkout: ["Shift+D"],
   restack: ["Shift+B"],
   github: ["Shift+G"],
-  link: ["Shift+A"],
-  reread: ["R"],
   // Files and the atlases
   blame: ["B"],
   filter: ["Shift+F"],
@@ -369,14 +367,12 @@ export const HELP: [
         ["scrollUp", "scrollLeft", "scrollDown", "scrollRight"],
       ],
       ["Closer, or further; the whole map", ["zoomIn", "zoomOut", "act"]],
-      ["The map's shape", ["prevTab", "nextTab"]],
       ["Review the PR, or read the doc", ["open"]],
       [
         "Merge when ready, clean up, try it in a worktree, restack",
         ["merge", "cleanup", "checkout", "restack"],
       ],
-      ["The PR on GitHub; link it to another", ["github", "link"]],
-      ["Read the PRs again", ["reread"]],
+      ["The PR on GitHub, in a new tab", ["github"]],
     ],
   ],
   [

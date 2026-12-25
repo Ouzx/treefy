@@ -48,10 +48,6 @@ function levelOf(nodes: Node[], name: string): Node[] | undefined {
   return undefined;
 }
 
-/** A project's siblings in their order, itself among them: where it can move. */
-export const siblingsOf = (list: readonly Placed[], name: string) =>
-  (levelOf(nestOf(list), name) ?? []).map((n) => n.name);
-
 /**
  * The order after a project moves to place `at` among its siblings, its submodules with it: the names as the switcher then lists
  * them; none when it has nowhere to go there (past either end, or where it is).

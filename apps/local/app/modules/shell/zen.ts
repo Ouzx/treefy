@@ -487,6 +487,20 @@ export function watchZen() {
       zen.value = false;
     }
   };
+  // A menu of the header closed by a key takes the focus with it, and nothing tells of that: looked at once it's gone
+  const keyed = () => {
+    if (root.dataset.zen === "peek") {
+      requestAnimationFrame(() => {
+        const head = document.querySelector(".zhead");
+        if (
+          !head?.contains(document.activeElement) &&
+          !head?.matches(":hover")
+        ) {
+          peek(null);
+        }
+      });
+    }
+  };
   const left = () => peek(null);
   root.addEventListener("pointerleave", left);
   const stop = new AbortController();
@@ -494,6 +508,7 @@ export function watchZen() {
   document.addEventListener("scroll", scroll, opts);
   document.addEventListener("wheel", wheel, opts);
   document.addEventListener("keydown", key, opts);
+  document.addEventListener("keyup", keyed, opts);
   document.addEventListener("pointerdown", user, opts);
   document.addEventListener("touchstart", touch, opts);
   document.addEventListener("touchmove", touch, opts);

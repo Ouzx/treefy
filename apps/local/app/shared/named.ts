@@ -4,7 +4,7 @@ import type { Catalog, Node, Review } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
 import { name, project, src } from "../store";
-import type { Side } from "../types";
+import type { ReadAt } from "../store";
 import { places } from "./tree";
 
 // The files a doc's code references name: each repo's docs name its files from its own top, or by the end of their path, so every part
@@ -120,15 +120,19 @@ export function fileNamed(doc: string, path: string, review?: Review): string {
 export const codeOf = (doc: string, n: Node, review?: Review) =>
   places(n).map((pl) => ({ ...pl, path: fileNamed(doc, pl.path, review) }));
 
-/** The side of a review a reference is read on; none, the working tree. */
-type On = { entry?: string; side?: Side };
-type At = { entry: string; side: Side };
+/** Where a reference is read: a side of a review, none the working tree; a linked repo's, by its project. */
+type On = Partial<ReadAt>;
+/** The docs of the linked repos opened here, by their project: what a link in one of them leads to. */
+export const linkedDocs = new Map<string, Catalog>();
+const docsOf = (repo?: string) =>
+  (repo === undefined ? undefined : linkedDocs.get(repo)) ??
+  project.value?.catalog;
 
 /**
  * What a peek shows: a name of code, where it's defined or used; a file, at its symbol or line; or a tree doc, at a node by its name.
- * `at` is the side of a review it's read on, none the working tree.
+ * `at` is where it's read, none the working tree.
  */
-export type Peeked = { at?: At } & (
+export type Peeked = { at?: ReadAt } & (
   | { word: string; path: string; line?: number; mode: "defs" | "uses" }
   | { path: string; line?: number; symbol?: string }
   | { doc: string; node?: string }
@@ -169,8 +173,12 @@ export function peek(to: Peeked, on: Element | Range | undefined = pressed) {
       : { id: ++opened, on, steps: [to] };
 }
 
-const sideOf = ({ entry, side }: On): { at?: At } =>
-  entry ? { at: { entry, side: side ?? "head" } } : {};
+const sideOf = ({ entry, side, repo }: On): { at?: ReadAt } =>
+  entry || repo
+    ? {
+        at: { entry: entry ?? "", side: side ?? "head", ...(repo && { repo }) },
+      }
+    : {};
 
 /**
  * Opens the file a doc's reference names, in place, at its line or symbol, a tree doc as its tree; the repo's files read first where
@@ -188,8 +196,9 @@ export async function openRef(
     await readFiles();
   }
   if (name.value === at) {
-    const file = fileNamed(doc, path, review);
-    const cat = project.value?.catalog;
+    // A linked repo's files aren't listed here: as its doc writes them, from its top
+    const file = on.repo ? normal(path) : fileNamed(doc, path, review);
+    const cat = docsOf(on.repo);
     const tree = !line && !symbol && cat?.flows.some((f) => f.path === file);
     peek(
       {
@@ -214,9 +223,7 @@ export const openDoc = (
   on: On = {}
 ) =>
   peek({
-    doc:
-      resolveDoc(project.value!.catalog, doc) ??
-      `${doc.replace(/\.md$/i, "")}.md`,
+    doc: resolveDoc(docsOf(on.repo)!, doc) ?? `${doc.replace(/\.md$/i, "")}.md`,
     node,
     ...sideOf(on),
   });

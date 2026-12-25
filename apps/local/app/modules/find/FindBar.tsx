@@ -562,6 +562,16 @@ async function linesIn(
   return { card, rows, split };
 }
 
+/** Lights a view's lines a moment, each side of them old beside new. */
+const flashRows = (rows: HTMLElement[]) => {
+  for (const row of rows) {
+    (row.classList.contains("cl")
+      ? [row]
+      : [...row.querySelectorAll(":scope > .cl")]
+    ).forEach((el) => flash(el));
+  }
+};
+
 /**
  * Goes to a match as the app goes there: a node picked in its flow, a change picked under the node that explains it (the one picked,
  * when it does), a Wizard step; then, once drawn, a line of code brought into the middle of the view by its list, its card unfolded
@@ -625,6 +635,53 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
     el.classList.add("fd-on");
     mark([el.querySelector(".src") ?? el], re);
   }
+}
+
+/**
+ * A changed file on the page its change is read on: its card brought up and lit, under its node in Review, in its step in the Wizard; at
+ * `lines` of it after the change, those lines. Whether the page has it, as a filter may hide it and lines may be of no change.
+ */
+export async function showFile(file: string, lines?: [number, number]) {
+  unmark();
+  const me = walking;
+  const { view } = route.value;
+  const walk = view === "wizard" ? walked.value : undefined;
+  const review = walk?.review ?? reviews.value.get(shown.value ?? "");
+  const f = review?.files.find((x) => x.path === file);
+  const at = f && placeIn(review!.files, { file, lines });
+  if (!at || (lines && at.i === undefined)) {
+    return false;
+  }
+  const hunk = f.hunks.length ? at.hunk : -1;
+  if (walk) {
+    const has = (s: { items: StepLike["items"] }) =>
+      s.items.some((x) => x.f.path === file && x.i === hunk);
+    const step = walk.steps.findIndex((s) => has(s) || s.folds?.some(has));
+    if (step === -1) {
+      return false;
+    }
+    patch({ step });
+  } else if (view === "diff") {
+    patch({ file, hunk });
+  } else {
+    pickChange(review!, file, hunk);
+  }
+  await drawn();
+  const pane = walk ? ".wmain" : ".chgpane";
+  walk?.open(hk(file, hunk));
+  if (!(await until(() => cardIn(pane, file, hk(file, hunk)), 500))) {
+    return false;
+  }
+  const got = await linesIn(pane, review!, file, hunk, "third", at.i, at.j);
+  if (got && me === walking) {
+    if (got.rows.length) {
+      flashRows(got.rows);
+    } else {
+      reveal(got.card, true);
+      flash(got.card);
+    }
+  }
+  return true;
 }
 
 /** A PR's description or a review message where the view shows it, by the place it says it is. */
@@ -734,12 +791,7 @@ export async function showPlace(a: Anchor) {
     );
     if (got && me === walking) {
       if (got.rows.length) {
-        for (const row of got.rows) {
-          (row.classList.contains("cl")
-            ? [row]
-            : [...row.querySelectorAll(":scope > .cl")]
-          ).forEach((el) => flash(el));
-        }
+        flashRows(got.rows);
       } else {
         reveal(got.card, true);
         flash(got.card);

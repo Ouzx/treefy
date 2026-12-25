@@ -2,22 +2,21 @@ import { chromium } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 /**
- * Opens the app's page in a headless Chromium at 1440 by 900, set as a person who took the tour left it, with the bell on when
- * `bell` says so; `errors` holds what it threw.
+ * Opens the app's page in a headless Chromium at 1440 by 900, set as a person who took the tour left it; `errors` holds what it
+ * threw.
  */
-export async function opened(link: string, bell = false) {
+export async function opened(link: string) {
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
-  await context.addInitScript((bell) => {
+  await context.addInitScript(() => {
     if (!localStorage.getItem("treefy:settings")) {
       localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }));
       localStorage.setItem("treefy:session-open", "false");
       localStorage.setItem("treefy:project", JSON.stringify("harbor"));
-      localStorage.setItem("treefy:turns", String(bell));
     }
-  }, bell);
+  });
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));

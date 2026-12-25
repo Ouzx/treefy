@@ -380,9 +380,6 @@ svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
   stroke: var(--surface);
   stroke-width: 1.4;
 }
-.gm-chk.pass > circle {
-  fill: var(--green);
-}
 .gm-chk.fail > circle {
   fill: var(--red);
 }
@@ -410,36 +407,6 @@ svg:has(.g-node.pr:is(.open, .draft, .merged, .closed))
 }
 .gm-restack > circle {
   fill: var(--amber-fill);
-}
-/* A hub: the branch PRs merge into, a pill in ink apart from the PRs' rings */
-.g-hub {
-  fill: var(--fg);
-  stroke: var(--fg);
-  stroke-width: 1;
-  transition:
-    stroke 0.15s ease,
-    stroke-width 0.15s ease;
-}
-.gm-doc {
-  fill: var(--surface);
-  stroke: var(--fg-3);
-  stroke-width: 1.5;
-}
-.g-node.root .gm-doc {
-  fill: var(--fg);
-  stroke: var(--fg);
-}
-.g-node.chg .gm-doc {
-  fill: var(--amber-fill);
-  stroke: var(--amber-fill);
-}
-.g-node.lit .gm-doc {
-  stroke: var(--amber-fill);
-  stroke-width: 2;
-}
-.g-node.sel .gm-doc {
-  stroke: var(--accent);
-  stroke-width: 3;
 }
 .g-node.sel .gm-ring {
   stroke-width: 3;
