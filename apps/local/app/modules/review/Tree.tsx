@@ -12,7 +12,7 @@ import type { State } from "../../shared/marks";
 import { tip } from "../../shared/Tip";
 import { marks } from "../../store";
 import type { TourStep } from "../../types";
-import { covers, itemsOf, marksOf, partsOf } from "./one";
+import { covers, itemsOf, marksOf, partsOf, stretches } from "./one";
 import type { One, Row } from "./one";
 
 /** What a press on the tree does, the same functions however often it draws. */
@@ -51,8 +51,8 @@ export const folded = (r: Row) =>
 /**
  * The one tree: the root tree with every doc in its place. A row holds its fold and its state in one mark, its words, a must-read node's
  * sign, your agent's ✗ or ?, and its check. What the change leaves alone is quiet, folded to one line where it comes in a row. A row that
- * says what it said is passed over, so a workspace's every node walks at once; none is hidden from layout (content-visibility), which
- * cost a scrolled frame three times what 1,600 rows laid out do.
+ * says what it said is passed over, so a workspace's every node walks at once; a stretch of rows out of sight is neither styled nor laid
+ * out (stretches), as a page of thousands opened a third of a second later with them.
  */
 export function Tree({
   rows,
@@ -91,7 +91,10 @@ export function Tree({
     }
     at.classList.toggle("on", !!row);
     if (row) {
-      at.style.transform = `translateY(${row.offsetTop}px)`;
+      // From its stretch's top, and that from the tree's; on a phone the tree isn't shown while a node is read
+      const from = row.offsetParent as HTMLElement | null;
+      const down = from && from !== box.current ? from.offsetTop : 0;
+      at.style.transform = `translateY(${down + row.offsetTop}px)`;
       at.style.height = `${row.offsetHeight}px`;
       // It never slides in as the page opens
       requestAnimationFrame(() => at.classList.add("slid"));
@@ -155,6 +158,7 @@ export function Tree({
     drawn.current.set(r.key, { sig, of, v });
     return v;
   };
+  const [root, ...below] = stretches(rows);
   return (
     <div class="onetree ftree" ref={box}>
       <div class="onehead">
@@ -171,7 +175,17 @@ export function Tree({
       </div>
       <div class="onepill" ref={pill} aria-hidden="true" />
       <div role="tree" aria-label="What the change touches, by its flows">
-        {rows.map(line)}
+        {root!.map(line)}
+        {below.map((list) => (
+          <div
+            key={list[0]!.key}
+            class="onerows"
+            role="presentation"
+            style={{ "--n": list.length }}
+          >
+            {list.map(line)}
+          </div>
+        ))}
       </div>
     </div>
   );

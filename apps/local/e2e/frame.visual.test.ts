@@ -1285,12 +1285,17 @@ test("a screen reader hears Review's tree as one: every row a node of it, how de
   await go(page, `#review?entry=${steep}`);
   const tree = page.getByRole("tree");
   await expect(tree).toHaveCount(1);
-  const rows = await tree.evaluate((el) =>
-    [...el.children].map((x) => [
+  // A box that says it's none is passed over, as a reader does
+  const rows = await tree.evaluate((el) => {
+    const all = (x: Element): Element[] =>
+      [...x.children].flatMap((c) =>
+        c.getAttribute("role") === "presentation" ? all(c) : [c]
+      );
+    return all(el).map((x) => [
       x.getAttribute("role"),
       x.getAttribute("aria-level") !== null,
-    ])
-  );
+    ]);
+  });
   expect(rows.length).toBeGreaterThan(4);
   for (const row of rows) {
     expect(row).toEqual(["treeitem", true]);

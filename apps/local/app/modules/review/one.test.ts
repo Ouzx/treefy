@@ -27,6 +27,7 @@ const {
   rowsOf,
   sameIn,
   shows,
+  stretches,
 } = await import("./one");
 const { linesOf, prose, refsOf } = await import("./prose");
 type One = ReturnType<typeof oneTree>["root"];
@@ -490,5 +491,65 @@ describe("prose: what a node says, the change in it marked in place", () => {
         "how it goes\nTitle: Tea <del>time</del><ins>times</ins>\nLegend: ① <del>must read</del><ins>worth a look</ins>",
       ],
     });
+  });
+});
+
+describe("stretches: the rows laid out as they come near the view", () => {
+  const flows = (n: number, each: number) =>
+    doc(
+      "shop",
+      [
+        "shop",
+        ...Array.from({ length: n }, (_, i) => [
+          `├── flow ${i}`,
+          ...Array.from({ length: each }, (_, k) => `│   ├── step ${i}-${k}`),
+        ]).flat(),
+        "└── the end",
+      ].join("\n")
+    );
+  const treeOf = (text: string) =>
+    oneTree(
+      {
+        root: "docs/index.md",
+        roots: ["docs/index.md"],
+        variants: [],
+        flows: [flow("docs/index.md", text)],
+      },
+      { ...review, docs: [], files: [], links: [] },
+      [],
+      units({ ...review, docs: [], files: [], links: [] }, []),
+      new Map(),
+      "shop"
+    );
+  const keys = (rows: ReturnType<typeof rowsOf>) =>
+    stretches(rows).map((x) => x.map((r) => r.key).join(","));
+
+  test("each row once and in order, the root by itself, the others from an open node on", () => {
+    const rows = rowsOf(treeOf(flows(6, 40)).root, new Map(), true);
+    const all = stretches(rows);
+    expect(all.flat()).toEqual(rows);
+    expect(all.map((x) => x.length)).toEqual([1, 41, 41, 41, 41, 41, 42]);
+    // Short flows share one, and a tree with nothing under its root has no other
+    expect(
+      stretches(rowsOf(treeOf(flows(6, 9)).root, new Map(), true)).map(
+        (x) => x.length
+      )
+    ).toEqual([1, 30, 31]);
+    expect(keys(rows.slice(0, 1))).toHaveLength(1);
+  });
+
+  test("a flow folded or unfolded leaves the others' as they are, so their rows aren't drawn again", () => {
+    const { root } = treeOf(flows(6, 40));
+    const before = keys(rowsOf(root, new Map(), true));
+    const shut = keys(
+      rowsOf(root, new Map([[root.kids[2]!.key, false]]), true)
+    );
+    expect(before.filter((x) => !shut.includes(x))).toHaveLength(2);
+    // A node with nothing under it is never open: its row is the same with all unfolded
+    expect(
+      rowsOf(root, new Map(), true).filter(
+        (r) => "one" in r && r.open && !r.one.kids.length
+      )
+    ).toEqual([]);
   });
 });

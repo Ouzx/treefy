@@ -26,6 +26,11 @@
   text-align: left;
   cursor: pointer;
 }
+/* A flow's rows: out of sight they wait, their room a line each until they were drawn once (one.ts#stretches) */
+.onerows {
+  content-visibility: auto;
+  contain-intrinsic-height: auto calc(var(--n) * var(--lh));
+}
 .onename {
   flex: 1;
   min-width: 0;

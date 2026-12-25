@@ -649,8 +649,11 @@ export function rowsOf(
 ): Row[] {
   const out: Row[] = [];
   const add = (o: One, depth: number, guides: boolean[], last: boolean) => {
+    // One with nothing under it is never open, so its row says the same whatever is unfolded, and stays as it's drawn
     const open =
-      folds.get(o.key) ?? (all || (o.touched && o.kids.some((k) => k.touched)));
+      o.kids.length > 0 &&
+      (folds.get(o.key) ??
+        (all || (o.touched && o.kids.some((k) => k.touched))));
     out.push({ key: o.key, one: o, depth, guides, last, open });
     if (!open) {
       return;
@@ -682,6 +685,23 @@ export function rowsOf(
   };
   add(root, 0, [], true);
   return out;
+}
+
+/** How many rows a stretch holds before the next open node starts another: about a screen of them. */
+const STRETCH = 30;
+/**
+ * The tree's rows in stretches, each laid out only as it comes near the view (one.css, .onerows): the root by itself, held at the top over
+ * all of them, then a screen of rows or more, each stretch from an open node on, so a fold in one leaves the others as they're drawn.
+ */
+export function stretches(rows: readonly Row[]): Row[][] {
+  const out: Row[][] = [rows.slice(0, 1), []];
+  for (const r of rows.slice(1)) {
+    if ("one" in r && r.open && out.at(-1)!.length >= STRETCH) {
+      out.push([]);
+    }
+    out.at(-1)!.push(r);
+  }
+  return out.filter((x) => x.length);
 }
 
 /** The folds that show a node: each one above it open, and the row of untouched ones it's folded in. */

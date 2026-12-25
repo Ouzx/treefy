@@ -237,7 +237,9 @@ export function Panes({
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const treeRow = () =>
-    treeBox.current?.querySelector(`[data-key="${CSS.escape(pick.key)}"]`);
+    treeBox.current?.querySelector<HTMLElement>(
+      `[data-key="${CSS.escape(pick.key)}"]`
+    );
   // A pick comes into view once, as its row is there: folding and unfolding after it moves nothing
   const coming = useRef(true);
   useLayoutEffect(() => {
@@ -262,16 +264,22 @@ export function Panes({
     }
   }, [pick.key, rows]);
   const unfoldAll = () => {
-    const pane = treeBox.current?.parentElement?.getBoundingClientRect();
-    const seen = [
-      ...(treeBox.current?.querySelectorAll<HTMLElement>(
-        ".onerow:not(.top, .same)"
-      ) ?? []),
-    ].filter((x) => {
-      const r = x.getBoundingClientRect();
-      return pane && r.top >= pane.top + 40 && r.bottom <= pane.bottom;
-    });
-    const row = seen.find((x) => x.dataset.key === pick.key) ?? seen[0];
+    const pane = treeBox.current!.parentElement!.getBoundingClientRect();
+    const inView = (x?: HTMLElement | null) => {
+      const r = x?.getBoundingClientRect();
+      return x && r && r.top >= pane.top + 40 && r.bottom <= pane.bottom
+        ? x
+        : undefined;
+    };
+    let row = inView(treeRow());
+    // Looked for where it would be: asking every row where it is lays out all those out of sight (one.ts#stretches)
+    for (let y = pane.top + 48; !row && y < pane.bottom; y += 16) {
+      row = inView(
+        document
+          .elementFromPoint(pane.left + pane.width / 2, y)
+          ?.closest<HTMLElement>(".flowpane .onerow:not(.top, .same)")
+      );
+    }
     held.current = row && {
       key: row.dataset.key!,
       top: row.getBoundingClientRect().top,
