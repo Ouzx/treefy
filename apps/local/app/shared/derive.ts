@@ -70,8 +70,26 @@ export function docView(r: Review, doc: DocChange): DocView {
   const m = model(doc.tree);
   const sections = new Map<string, SectionChange>();
   const loose: SectionChange[] = [];
-  for (const s of doc.sections) {
-    s.node ? sections.set(s.node, s) : loose.push(s);
+  for (const { heading, node, ...x } of doc.sections) {
+    // Before the root's words, the doc's own title, as words: a heading there would be one of theirs
+    const lines = heading
+      ? x.lines
+      : x.lines.map((l) => l.replace(/^([-+])# /, "$1Title: "));
+    const s = { ...x, heading, lines, ...(node && { node }) };
+    // Two sections under one heading are one node's, read one after the other
+    const had = node && sections.get(node);
+    if (!node) {
+      loose.push(s);
+    } else if (had) {
+      sections.set(node, {
+        ...had,
+        heading: had.heading || heading,
+        ...((had.change || s.change) && { change: "~" as const }),
+        lines: [...had.lines, " ", ...lines],
+      });
+    } else {
+      sections.set(node, s);
+    }
   }
   const changed = m.order.filter(
     (id) => touched(m.byId.get(id)!) || !!sections.get(id)?.change

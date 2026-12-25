@@ -408,6 +408,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the change read again, as an agent commits, leaves the pick, the tree and what you read where they were
 │   │   ├── The node picked → its name, what it says and its section as one text, then its code → apps/local/app/modules/review/Panes.tsx#Panes, apps/local/app/modules/review/NodeCard.tsx#NodeWords
 │   │   │     the words the change added and took away marked in place, word by word; a new node's read plain, and said new (apps/local/app/modules/review/prose.ts#linesOf, apps/local/app/modules/review/prose.ts#prose)
+│   │   │     what no word of it says is said too: a marker put on or taken off, by the legend's name for it, first; other code named, last; moved among the nodes beside it, by its name (apps/local/app/modules/review/one.ts#joined)
+│   │   │     a doc's new title and legend, and its sections no node holds, are read with its first node (apps/local/app/shared/derive.ts#docView)
 │   │   │     paragraphs it leaves alone folded between them, three or more in a row; with no word changed, all past the first six
 │   │   │     the code its line only points at left out: it's in the cards below, or, where the change leaves it alone, named last (apps/local/app/modules/review/prose.ts#refsOf, apps/local/app/modules/review/prose.ts)
 │   │   │     a reference in its words is a word, code by its symbol or file, a doc by its node or title; pressed, what it names opens right there, over the page, Esc puts it away (apps/local/app/shared/named.ts#openRefAt, apps/local/app/modules/review/NodeCard.tsx)

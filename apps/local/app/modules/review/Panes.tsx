@@ -899,7 +899,9 @@ const Called = ({ o }: { o: One }) => (
     ) : o.kind === "del" ? (
       <span class="onesaid del">removed</span>
     ) : (
-      o.from && <span class="onesaid">moved from {o.from}</span>
+      (o.from || o.turned) && (
+        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
+      )
     )}
   </>
 );

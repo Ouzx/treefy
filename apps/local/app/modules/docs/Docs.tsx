@@ -224,7 +224,6 @@ function Doc({
           <div class="says prose">
             {says(
               linesOf({
-                key: `${path}#`,
                 kind: "",
                 pairs: [{ now: { v, id: root } }],
               })

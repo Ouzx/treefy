@@ -27,7 +27,7 @@ const {
   sameIn,
   shows,
 } = await import("./one");
-const { linesOf, prose } = await import("./prose");
+const { linesOf, prose, refsOf } = await import("./prose");
 type One = ReturnType<typeof oneTree>["root"];
 
 const doc = (title: string, lines: string, more = "") =>
@@ -331,5 +331,114 @@ describe("prose: what a node says, the change in it marked in place", () => {
 
   test("a new node's words are read plain: all of it is new", () => {
     expect(read("Kept")).toBe("<p>for a week</p>");
+  });
+
+  /** What each node of a doc says after a change of it, its words marked. */
+  const said = (was: string, now: string) => {
+    const [a, b] = [treeDoc(was)!, treeDoc(now)!];
+    const d = {
+      path: "docs/d.md",
+      title: b.title,
+      status: "modified" as const,
+    };
+    const r: Review = {
+      ...review,
+      files: [],
+      docs: [{ ...d, attach: [], ...docDiff(a, b) }],
+    };
+    const views = r.docs.map((x) => docView(r, x));
+    const cat = { ...catalog, roots: [], flows: [] };
+    const all = oneTree(cat, r, views, units(r, views), new Map(), "d");
+    return Object.fromEntries(
+      all.walk.map((o) => [
+        o.name,
+        [
+          prose(linesOf(o), () => undefined)
+            .map((x) => x.html)
+            .join("")
+            .replaceAll(/<\/?p>/g, "")
+            .replaceAll(/<button[^>]*>|<\/button>/g, "")
+            .trim(),
+          ...refsOf(o).flatMap((x) =>
+            x.op === " " ? [] : [`${x.op}${x.symbol ?? x.path}`]
+          ),
+          ...(o.turned ? ["moved"] : []),
+        ],
+      ])
+    );
+  };
+  const D = [
+    "Legend: ① must read",
+    "D: how it goes",
+    "├── a → by post → src/a.ts#a",
+    "│     it's kept → src/k.ts",
+    "└── ① b → once",
+  ].join("\n");
+
+  test("a must-read marker taken off or put on is said, as no word of the node says it", () => {
+    expect(said(doc("D", D), doc("D", D.replace("① b", "b")))).toEqual({
+      b: ["<del>① must read</del>\nonce"],
+    });
+    expect(said(doc("D", D), doc("D", D.replace("── a", "── ① a")))).toEqual({
+      a: ["<ins>① must read</ins>\nby post\nit's kept".replace("'", "&#39;")],
+    });
+  });
+
+  test("other code named by a node is said, its line's and a note's", () => {
+    const says = "by post\nit&#39;s kept";
+    expect(said(doc("D", D), doc("D", D.replace("a.ts#a", "b.ts#b")))).toEqual({
+      a: [says, "-a", "+b"],
+    });
+    expect(said(doc("D", D), doc("D", D.replace("k.ts", "l.ts")))).toEqual({
+      a: [says, "-src/k.ts", "+src/l.ts"],
+    });
+  });
+
+  test("a note the change leaves alone isn't new because its node's line is", () => {
+    expect(said(doc("D", D), doc("D", D.replace("post", "mail")))).toEqual({
+      a: ["by <del>post</del><ins>mail</ins>\nit&#39;s kept"],
+    });
+  });
+
+  test("a node moved among the ones beside it says so", () => {
+    const lines = D.split("\n");
+    const turned = [
+      ...lines.slice(0, 2),
+      "├── ① b → once",
+      "└── a → by post → src/a.ts#a",
+      "      it's kept → src/k.ts",
+    ].join("\n");
+    expect(Object.values(said(doc("D", D), doc("D", turned))).flat()).toContain(
+      "moved"
+    );
+  });
+
+  test("both sections under one heading are read, and one no node holds with the first node", () => {
+    const more = (a: string, b: string, c: string) =>
+      doc("D", D, `\n## a\n\n${a}\n\n## a\n\n${b}\n\n## Else\n\n${c}\n`);
+    expect(
+      said(
+        more("It rains", "It snows", "Off"),
+        more("It pours", "It snows", "On")
+      )
+    ).toEqual({
+      D: ["how it goes\n<strong>Else</strong>\n<del>Off</del>\n<ins>On</ins>"],
+      a: [
+        "by post\nit&#39;s kept\n<del>It rains</del>\n<ins>It pours</ins>\nIt snows",
+      ],
+    });
+  });
+
+  test("a doc's new title and legend are words of its first node, no heading over it", () => {
+    expect(
+      said(
+        doc("Tea time", D),
+        doc("Tea times", D.replace("must read", "worth a look"))
+      )
+    ).toEqual({
+      D: [
+        "how it goes\nTitle: Tea <del>time</del><ins>times</ins>\nLegend: ① <del>must read</del><ins>worth a look</ins>",
+      ],
+    });
   });
 });

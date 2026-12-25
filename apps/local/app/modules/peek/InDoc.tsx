@@ -76,7 +76,7 @@ export function InDoc({ s, ...frame }: Frame & { s: Doc }) {
       return undefined;
     }
     const now = { v, id };
-    const one = { key: `${s.doc}#`, kind: "" as const, pairs: [{ now }] };
+    const one = { kind: "" as const, pairs: [{ now }] };
     return {
       name: id === rootOf(v.m.order) ? "" : nameOf(now),
       text: prose(linesOf(one), docOf),

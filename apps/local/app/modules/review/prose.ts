@@ -1,9 +1,9 @@
-import { merge } from "@treefy/core";
-import type { Node, Span } from "@treefy/core";
+import { markers, merge } from "@treefy/core";
+import type { Diff, Node, Span } from "@treefy/core";
 
 import { escape } from "../../shared/highlight";
 import { render } from "../../shared/md";
-import type { One, Part } from "./one";
+import type { One, Pair, Part } from "./one";
 
 /** A code place a node names, as its reference writes it. */
 export interface Ref {
@@ -139,19 +139,42 @@ function wordsOf(list: readonly Span[], refs: Ref[], first = "") {
 }
 
 /** What a node's line says: its name, what follows it, one line a note under it, and the code it only points at. */
-function said(n: Node) {
+function said(n: Pick<Node, "spans" | "notes">) {
   const refs: Ref[] = [];
   const cut = cutOf(n.spans);
   const head = cleaned(n.spans.slice(0, cut), refs);
   const whole = tidied(plain(head));
   const [name, sentence] = titled(whole);
   const line = wordsOf(n.spans.slice(cut), refs, literal(sentence));
-  const notes = n.notes.flatMap(({ spans, diff }) => {
-    const text = wordsOf(spans, refs);
-    return text ? [{ text, diff }] : [];
-  });
-  return { name, line, notes, refs };
+  const notes = n.notes.flatMap(({ spans }) => wordsOf(spans, refs) || []);
+  return { name, words: [line, ...notes].filter(Boolean), refs };
 }
+
+/** What a node says on one side of the change, `-` before it and `+` after it, as `said`; and its markers, by the names the legend gives them. */
+function onSide({ now, was }: Pair, side: Diff) {
+  const [here, there] = side === "+" ? [now, was] : [was, now];
+  const p = (here ?? there)!;
+  // A note the change leaves alone is under one of a reworded line's two: it's on both sides
+  const notes = [was, now]
+    .flatMap((x) => (x ? nodeOf(x).notes : []))
+    .filter((x) => (x.diff ?? side) === side);
+  const n = { ...nodeOf(p), notes };
+  const { legend } = p.v.m.tree;
+  return {
+    ...said(n),
+    marks: markers(n).map((m) => literal(`${m} ${legend[m] ?? ""}`.trim())),
+  };
+}
+/** Two lists as one: what the change left, added and took away. */
+const between = <T>(
+  a: readonly T[],
+  b: readonly T[],
+  same: (x: T) => unknown
+) =>
+  merge(a, b, (x, y) => same(x) === same(y)).map((s) => ({
+    op: s.op,
+    of: s.op === "-" ? s.a : s.b,
+  }));
 
 /** A node's name on its row; "" for one whose name is only a link to the doc it opens. */
 export function nameOf(p: Part) {
@@ -166,14 +189,15 @@ export function nameOf(p: Part) {
   return bare && head.some((s) => s.kind === "wikilink") ? "" : said(n).name;
 }
 
-/** The code a node names, before and after the change, each place once. */
-export const refsOf = (o: Pick<One, "pairs">): Ref[] => {
-  const all = o.pairs.flatMap((p) => said(nodeOf(p.now ?? p.was!)).refs);
-  return [
+/** The code a node names, each place once, and whether the change had it name it or no longer. */
+export const refsOf = (o: Pick<One, "pairs">): (Ref & Pick<Line, "op">)[] => {
+  const key = (r: Ref) => `${r.path}#${r.symbol ?? r.line ?? ""}`;
+  const [before, after] = (["-", "+"] as const).map((side) => [
     ...new Map(
-      all.map((r) => [`${r.path}#${r.symbol ?? r.line ?? ""}`, r])
+      o.pairs.flatMap((p) => onSide(p, side).refs).map((r) => [key(r), r])
     ).values(),
-  ];
+  ]) as [Ref[], Ref[]];
+  return between(before, after, key).map(({ op, of }) => ({ ...of, op }));
 };
 
 const blank: Line = { op: " ", text: "" };
@@ -181,47 +205,40 @@ const blank: Line = { op: " ", text: "" };
 const each = (lines: readonly Line[]) =>
   lines.flatMap((l) => [l, { op: l.op, text: "" }]);
 
-/** What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away. */
-export function linesOf(o: Pick<One, "key" | "kind" | "pairs">): Line[] {
+/**
+ * What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away; first
+ * a marker it put on or took off, as nothing else in it says that. A doc's sections that no node holds are read with its first node.
+ */
+export function linesOf(o: Pick<One, "kind" | "pairs">): Line[] {
   const whole = o.kind === "add" || o.kind === "del";
-  const lines = o.pairs.flatMap(({ now, was }, k): Line[] => {
-    const n = nodeOf(now ?? was!);
-    const after = said(n);
-    const own = [after.line, ...after.notes.map((x) => x.text)].filter(Boolean);
-    let words: Line[];
-    if (now && was) {
-      const before = said(nodeOf(was));
-      words = merge(
-        [before.line, ...before.notes.map((x) => x.text)].filter(Boolean),
-        own,
-        (a, b) => a === b
-      ).map((s) => ({ op: s.op, text: s.op === "-" ? s.a : s.b }));
-    } else {
-      words = [
-        ...(after.line ? [{ op: " " as const, text: after.line }] : []),
-        ...after.notes.map((x): Line => ({ op: x.diff ?? " ", text: x.text })),
-      ];
-    }
+  const lines = o.pairs.flatMap((pair, k): Line[] => {
+    const { now, was } = pair;
+    const { v } = (now ?? was)!;
+    const [before, after] = [onSide(pair, "-"), onSide(pair, "+")];
+    const words = [
+      ...between(before.marks, after.marks, (x) => x).filter(
+        (x) => x.op !== " "
+      ),
+      ...between(before.words, after.words, (x) => x),
+    ].map(({ op, of }): Line => ({ op, text: of }));
     // The line that opens a doc says something of its own only where the change wrote it
-    const quiet = k > 0 && !(was || n.diff);
+    const quiet = k > 0 && !(was || nodeOf((now ?? was)!).diff);
     const sections = [now, was].flatMap((p) => {
       const s = p && p.v.sections.get(p.id);
       return s ? [s.lines] : [];
     });
-    const { v } = (now ?? was)!;
-    const orphans = k
-      ? []
-      : v.loose.flatMap((s) =>
-          s.change && o.key === `${v.doc.path}#`
-            ? [
-                [
-                  `${s.change === "~" ? " " : s.change}**${s.heading}**`,
-                  " ",
-                  ...s.lines,
-                ],
-              ]
-            : []
-        );
+    const first = [now, was].some((p) => p && p.id === v.m.order[0]);
+    const orphans = v.loose.flatMap((s) =>
+      first && s.change
+        ? [
+            [
+              `${s.change === "~" ? " " : s.change}**${s.heading}**`,
+              " ",
+              ...s.lines,
+            ],
+          ]
+        : []
+    );
     return [
       ...(quiet ? [] : each(words)),
       ...[...sections, ...orphans].flatMap((list) => [

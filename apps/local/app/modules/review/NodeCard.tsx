@@ -76,7 +76,7 @@ const docNamed = (cat: Catalog, from: string, link: string) => {
 /**
  * What a node says, to read: its line after its name, its notes and its section as one text, the words the change added and took away
  * marked in place, what it left alone folded between them. A reference is a word: pressed, what it names opens right there, over the
- * page (shared/named.ts#peek). With no change of its own code under it (`has`), the code it names, last.
+ * page (shared/named.ts#peek). With no change of its own code under it (`has`), or other code named than before, the code it names, last.
  */
 export function NodeWords({ says, has }: { says: Says; has: boolean }) {
   const review = reviews.value.get(active.value ?? "");
@@ -96,17 +96,22 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
     () => prose(linesOf(o), (to) => cat && docNamed(cat, doc, to)),
     [o, cat]
   );
+  const refs = useMemo(() => {
+    const all = refsOf(o);
+    // Its own changes under it show its code; not that the change has it name another
+    return has && all.every((r) => r.op === " ") ? [] : all;
+  }, [o, has]);
   const listed = repoFiles();
   const named = useMemo(
     () => [
       ...new Map(
-        (has ? [] : refsOf(o)).map((r) => {
+        refs.map((r) => {
           const path = fileNamed(doc, r.path, review);
           return [`${path}#${r.symbol ?? r.line ?? ""}`, r];
         })
       ).values(),
     ],
-    [o, has, review, listed]
+    [refs, review, listed]
   );
   if (!text.length && !named.length) {
     return null;
@@ -132,9 +137,8 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
       {named.length > 0 && (
         <p class="saysof">
           Its code:{" "}
-          {named.map((r, i) => (
-            <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
-              {i > 0 && ", "}
+          {named.map((r, i) => {
+            const word = (
               <button
                 type="button"
                 class="hereref"
@@ -144,8 +148,20 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
               >
                 {short(r)}
               </button>
-            </span>
-          ))}
+            );
+            return (
+              <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
+                {i > 0 && ", "}
+                {r.op === "+" ? (
+                  <ins>{word}</ins>
+                ) : r.op === "-" ? (
+                  <del>{word}</del>
+                ) : (
+                  word
+                )}
+              </span>
+            );
+          })}
         </p>
       )}
     </div>

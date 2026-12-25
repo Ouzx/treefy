@@ -1,4 +1,4 @@
-import { namesOf } from "@treefy/core";
+import { namesOf, textOf } from "@treefy/core";
 import type { Attach, Catalog, NeedlessKind, Node, Review } from "@treefy/core";
 
 import { docView, needlessOf } from "../../shared/derive";
@@ -43,6 +43,8 @@ export interface One {
   pairs: readonly Pair[];
   /** The name of the node it hung under before, where the change moved it. */
   from?: string;
+  /** The change gave it another place under the same node, and no other word. */
+  turned?: true;
   kind: Kind;
   /** The must-read marker is on its own line. */
   must: boolean;
@@ -70,6 +72,8 @@ export interface Joined {
   was?: string;
   /** The node it hung under before, where the change moved it. */
   from?: string;
+  /** Its line the same before and after: moved among the nodes beside it. */
+  turned?: true;
   kids: Joined[];
 }
 
@@ -125,7 +129,12 @@ export function joined(v: DocView): Joined[] {
         id,
         n,
         ...(before !== undefined && { was: before }),
-        ...(moved && { from: moved }),
+        ...(moved
+          ? { from: moved }
+          : before !== undefined &&
+            textOf(m.byId.get(before)!.spans) === textOf(n.spans) && {
+              turned: true as const,
+            }),
         kids,
       },
     ];
@@ -353,6 +362,7 @@ export function oneTree(
       ...(x?.from && {
         from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
       }),
+      ...(x?.turned && { turned: true as const }),
       kind:
         (said === "" || said === "code") && place && kindOf(place)
           ? "chg"
