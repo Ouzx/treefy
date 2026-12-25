@@ -68,6 +68,10 @@ export async function appAt(
     // A full share of the processor while a window of it is in front, a small one once you left it
     run = await serve({ port, root, front: shareBy() });
   } catch (error) {
+    // Anything but a port in use is for the person to know now, as a list of repos cut half way
+    if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE") {
+      throw error;
+    }
     // Another launch took the port since, as two agents start treefy app at once: it takes this repo, as soon as its key is written
     const until = performance.now() + (free ? STARTING : THERE);
     while (performance.now() < until) {
