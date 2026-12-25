@@ -39,7 +39,7 @@ export function pieces(text: string): Piece[] {
 }
 
 /** Whether HTML may hold a path at all: a slash after a space, a bracket, a sign or a tag. */
-const MAY = /(?:^|[\s(,;>\u{E000}-\u{E003}])\/(?:[\w:{[&*]|\s|$)/u;
+const MAY = /(?:^|[\s(,;>\u{E000}-\u{E003}])\/(?:[\p{L}\p{N}_:{[&*]|\s|$)/u;
 /** The elements whose words are drawn as they are: code, and what's pressed. */
 const KEEP = /^<(\/?)(?:code|pre|kbd|a|button)\b/i;
 const CHARS: Record<string, string> = {

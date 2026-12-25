@@ -76,7 +76,7 @@ To set treefy up in a repo: `treefy init`; then find the processes a person woul
    - The person reads the nodes your change touches as one page, top to bottom, each node's words with its code under them. So each says, in a sentence or two in its section, what is different now and why, and names that code: a bare title over a diff leaves them to work it out.
    - Put code where it's explained: a file no node names lands at the page's end, under no words at all.
    - A function's node and its cases under it are read as one, beside the whole function: name the function on the node, and on each case its part of it, `#` and the first words of its code in backticks, at the end of its line: ``Nothing to send → done #`if (!batch.length)` ``. Copy the words, a few, just enough to fit one place there; never a line number, never a guess. The case then lights its own lines. `treefy next` names the cases that lack one.
-   - Write a route as it is, `PATCH /orders/{id}`, bare, not in backticks: the method and the path are drawn as such.
+   - Write a route as it is, `PATCH /orders/{id}`, bare, not in backticks: the method and the path are drawn as such. A command that looks like one, `/ship`, goes in backticks.
 3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. Fix what each points at. What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc), answer by its id in `treefy flags`: `treefy flag set <id> "<why>"` keeps it for the PR's body. Say why the code needs no node; that no doc covers it yet is no answer, and beside must-read code there is none. The plugin holds your stop once while flags are open.
 
 ## Pull requests

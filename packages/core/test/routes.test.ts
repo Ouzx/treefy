@@ -39,6 +39,12 @@ describe("HTTP routes: a method and a path, each a piece of its own (ADR-163)", 
         ["m GET", "r /orders?status=open&page={n}"],
       ],
       ["(GET /health)", ["m GET", "r /health"]],
+      ["GET/POST /sent", ["m GET", "m POST", "r /sent"]],
+      ["GET/POST/PUT /sent", ["m GET", "m POST", "m PUT", "r /sent"]],
+      ["GET /käse/{größe}", ["m GET", "r /käse/{größe}"]],
+      ["GET /[[...slug]] shows it", ["m GET", "r /[[...slug]]"]],
+      ["GET /* answers all", ["m GET", "r /*"]],
+      ["GET /2024/report", ["m GET", "r /2024/report"]],
     ] as const) {
       expect(read(line), line).toEqual(found);
     }
@@ -51,6 +57,11 @@ describe("HTTP routes: a method and a path, each a piece of its own (ADR-163)", 
       ["is it /orders?", ["r /orders"]],
       ["/api/* and /api/image's bytes", ["r /api/*", "r /api/image"]],
       ["/media/{sha}.{ext}", ["r /media/{sha}.{ext}"]],
+      [
+        "/türkçe/yol, then /ürünler/:ürün",
+        ["r /türkçe/yol", "r /ürünler/:ürün"],
+      ],
+      ["/docs/[[...slug]]", ["r /docs/[[...slug]]"]],
     ] as const) {
       expect(read(line), line).toEqual(found);
     }
@@ -68,6 +79,10 @@ describe("HTTP routes: a method and a path, each a piece of its own (ADR-163)", 
       '"POST /orders" in quotes',
       "written to /dev/null and /tmp/x, or /home/you",
       "// a comment",
+      "/* a comment */",
+      "/** docs */",
+      "12 /24",
+      "in /run/user, /srv/www and /boot",
       "src/orders/list",
     ]) {
       expect(read(line), line).toEqual([]);
@@ -83,6 +98,7 @@ describe("HTTP routes: a method and a path, each a piece of its own (ADR-163)", 
         .map((p) => p.text);
     expect(of("/orders/:id/items/{item}")).toEqual([":id", "{item}"]);
     expect(of("/shops/[slug]/<page>/*")).toEqual(["[slug]", "<page>", "*"]);
+    expect(of("/a/[[...slug]]/:ürün")).toEqual(["[[...slug]]", ":ürün"]);
     expect(of("/orders")).toEqual([]);
     expect(
       routeParts("/a/:id")
@@ -93,7 +109,9 @@ describe("HTTP routes: a method and a path, each a piece of its own (ADR-163)", 
 
   test("a long run of slashes takes no time", () => {
     const from = performance.now();
-    spans(`GET ${"/a".repeat(20_000)} ${"/:".repeat(20_000)} {`);
+    spans(`GET ${"/ä".repeat(20_000)} ${"/:".repeat(20_000)} {`);
+    spans("ä".repeat(40_000));
+    spans("GET/".repeat(10_000));
     expect(performance.now() - from).toBeLessThan(500);
   });
 });
