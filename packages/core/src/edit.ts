@@ -1,6 +1,9 @@
 import { HEADING, label, treeDoc } from "./doc";
 import { blocks, opener } from "./fences";
-import { parse, treesIn } from "./parse";
+import type { Wikilink } from "./links";
+import { isTree, parse, treesIn } from "./parse";
+import { spans, textOf } from "./spans";
+import type { Span } from "./spans";
 import { tidy } from "./tidy";
 import { nodes } from "./view";
 
@@ -39,7 +42,7 @@ function oneTree(text: string) {
 }
 
 /** A text as a tree doc, refused when it isn't one. */
-function docOf(md: string) {
+export function docOf(md: string) {
   const doc = treeDoc(md);
   if (!doc) {
     throw new Error(
@@ -66,14 +69,15 @@ function headings(md: string) {
   return out;
 }
 
+/** A heading's words, a last # kept by a closing # after it, so it reads back as they are. */
+const headed = (words: string) => `${words}${/ #+$/.test(words) ? " #" : ""}`;
+
 /** A title's words, trimmed; refused unless they're one line. */
 function titled(title: string) {
   if (!title.trim() || LINE.test(title)) {
     throw new Error("the title is one line of words");
   }
-  // A title that ends in a # keeps it with a closing # after it, so the heading reads back as the title, as a label does
-  const words = title.trim();
-  return / #+$/.test(words) ? `${words} #` : words;
+  return headed(title.trim());
 }
 
 /** A new tree doc: `# <title>`, then the tree in a `tree` fence, as Tidy draws it. */
@@ -172,8 +176,7 @@ export function setSection(md: string, name: string, words: string) {
     if (!text) {
       return md;
     }
-    // A label that ends in a # keeps it with a closing # after it, so the heading reads back as the label
-    const section = `## ${want}${/ #+$/.test(want) ? " #" : ""}${eol}${eol}${lined(text, eol)}${eol}`;
+    const section = `## ${headed(want)}${eol}${eol}${lined(text, eol)}${eol}`;
     const k = heads.findIndex((h) => labels.indexOf(key(h.heading)) > mine);
     return k === -1
       ? `${md.replace(/[\r\n]*$/, "")}${eol}${eol}${section}`
@@ -187,4 +190,105 @@ export function setSection(md: string, name: string, words: string) {
   }
   const heading = md.split(LINE)[heads[i]!.line]!;
   return `${md.slice(0, start(i))}${heading}${eol}${eol}${lined(text, eol)}${eol}${last ? "" : eol}${md.slice(start(i + 1))}`;
+}
+
+/** A tree doc whose tree's legend is these names, `① must read · ② later`, or none; the rest of it as it was. */
+export function setLegend(md: string, names: string) {
+  const tree = parse(docOf(md).tree);
+  const words = names.replace(/^\s*Legend:/, "").trim();
+  const { legend } = parse(`Legend: ${words}`);
+  if (words && !Object.keys(legend).length) {
+    throw new Error(
+      'a legend names markers, ① to ⑳: "① must read · ② later"; nothing takes it away'
+    );
+  }
+  return setTree(md, tidy({ ...tree, legend }));
+}
+
+/** A tree doc whose section headed by a node's label is headed by its new one, its words as they were. */
+export function rehead(md: string, from: string, to: string) {
+  const head = headings(md).find(
+    (h) => h.heading.replaceAll(/\s+/g, " ").trim() === from
+  );
+  if (!head) {
+    return md;
+  }
+  const at = starts(md)[head.line]!;
+  return `${md.slice(0, at)}## ${headed(to)}${md.slice(at + md.split(LINE)[head.line]!.length)}`;
+}
+
+/** What a link is written as in place of its words, by what it names. */
+export type Relink = (
+  link: Wikilink
+) => { doc: string; node?: string } | undefined;
+
+/** Spans with each link `to` names anew written so, the words it shows kept. */
+const relinked = (list: Span[], to: Relink): Span[] =>
+  list.map((s) => {
+    if ("spans" in s) {
+      return { ...s, spans: relinked(s.spans, to) };
+    }
+    const next = s.kind === "wikilink" ? to(s) : undefined;
+    if (!next || s.kind !== "wikilink") {
+      return s;
+    }
+    const shown = /\\?\|.*(?=\]\]$)/s.exec(s.text)?.[0] ?? "";
+    const text = `[[${next.doc}${next.node ? `#${next.node}` : ""}${shown}]]`;
+    const read = spans(text)[0];
+    if (read?.kind !== "wikilink" || (read.node ?? "") !== (next.node ?? "")) {
+      throw new Error(
+        `${s.text} links to it, and no link can name "${next.node ?? next.doc}": leave out [ ] and |`
+      );
+    }
+    return { ...s, text };
+  });
+
+/** A Markdown text whose links are written as `to` has them, in its trees and its words, never in code; the rest byte for byte. */
+export function relink(md: string, to: Relink) {
+  const lines = md.split(LINE);
+  const at = starts(md);
+  let line = 0;
+  const out: string[] = [];
+  for (const b of blocks(md)) {
+    const n = b.source.split("\n").length;
+    const read = b.code === undefined || isTree(b.code);
+    for (const l of lines.slice(line, line + n)) {
+      out.push(read && l.includes("[[") ? textOf(relinked(spans(l), to)) : l);
+    }
+    line += n;
+  }
+  return out
+    .map((l, i) => l + md.slice(at[i]! + lines[i]!.length, at[i + 1]))
+    .join("");
+}
+
+/** A tree doc whose tree links to a doc that goes (`gone`) no more, where the link was all an arrow or a cross-link said; one among other words stays, for its writer to reword. */
+export function unlink(md: string, gone: (link: Wikilink) => boolean) {
+  const tree = parse(docOf(md).tree);
+  const only = (s: Span) =>
+    (s.kind === "outcome" || s.kind === "xref") &&
+    s.spans.some((x) => x.kind === "wikilink") &&
+    s.spans.every((x) =>
+      x.kind === "wikilink"
+        ? gone(x)
+        : x.kind === "arrow" ||
+          (x.kind === "text" && /^[\s,;]*(?:see\s+)?$/.test(x.text))
+    );
+  let cut = false;
+  const cleared = (list: Span[]) =>
+    list.filter((s, i) => {
+      const next = list[i + 1];
+      const go =
+        only(s) ||
+        (s.kind === "arrow" && next?.kind === "outcome" && only(next));
+      cut ||= go;
+      return !go;
+    });
+  for (const [, n] of nodes(tree)) {
+    n.spans = cleared(n.spans);
+    n.notes = n.notes
+      .map((x) => ({ ...x, spans: cleared(x.spans) }))
+      .filter((x) => x.spans.length);
+  }
+  return cut ? setTree(md, tidy(tree)) : md;
 }

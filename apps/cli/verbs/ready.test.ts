@@ -18,6 +18,15 @@ import { describe, expect, test } from "vitest";
 import { CLI } from "../shared/fixture";
 import { run, workspace, note, TOUR, PRE } from "../shared/workspace";
 
+/** The id of a flag of the change in a folder, the first or the one that names a file, as treefy flags gives it. */
+const idOf = (dir: string, file = "") =>
+  (
+    JSON.parse(run(["flags", "wt/send", "--json"], dir)[1]) as {
+      id: string;
+      text: string;
+    }[]
+  ).find((f) => f.text.includes(file))!.id;
+
 /** What a branch with no line in the merge order is asked for, and one that has it. */
 const ORDER =
   '- No line in the merge order: say it in one sentence with treefy task --says "<what it does>", and --after <branch> for each branch that has to merge before it';
@@ -225,8 +234,8 @@ describe("treefy notes and treefy tour", () => {
     const pr = `${bin}/lib.json`;
     const FLAG = "scripts/job.ts: 1 hunk no node explains";
     const flagged = [
-      '- 1 open flag: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
-      `  - ${FLAG}`,
+      '- 1 open flag: fix what each points at, or keep an answer to it with treefy flag set <id> "<why>", for the PR body: why the code needs no node, not that no doc covers it yet',
+      `  - ${idOf(wt)} ${FLAG}`,
     ];
     // Once its PR answers it: said apart from what's left, with the agent's reason
     const EXCUSED = [
@@ -234,8 +243,8 @@ describe("treefy notes and treefy tour", () => {
       "  - lib/scripts/job.ts → the script only calls it",
     ];
     const NONE = [
-      "- No tour: write one with treefy tour --write <tour.md>",
-      "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+      "- No tour: write one with treefy tour set, the tour on stdin",
+      "- No pre-review: have a fresh agent write one with treefy prereview set, on stdin",
     ];
     expect(ready()).toEqual([
       1,
@@ -266,7 +275,7 @@ describe("treefy notes and treefy tour", () => {
     );
     saveNote(store, note("n-other", "s2", 3, { entry: "branch:main" }));
     const NOTED = [
-      '- 1 open note on it: act on each, then treefy notes --resolve <id> --reply "<what you did>"',
+      '- 1 open note on it: act on each, then treefy note set <id> --resolve --reply "<what you did>"',
       "  - n-open: Log the skipped batch.",
     ];
     expect(ready()).toEqual([
@@ -293,7 +302,7 @@ describe("treefy notes and treefy tour", () => {
       t(
         "Left in branch:wt/send:",
         ...flagged,
-        "- The tour is older than the change's last commit: check it still holds, then write it again with treefy tour --write <tour.md>",
+        "- The tour is older than the change's last commit: set right the steps it made wrong with treefy tour set <step>; where it still holds, say so with treefy tour get | treefy tour set",
         "- The pre-review is older than the change's last commit: have a fresh agent pre-review it again",
         ...NOTED,
         ""
@@ -335,7 +344,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR's flows are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
+        "- The PR's flows are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
         ...EXCUSED,
         ""
       ),
@@ -389,8 +398,8 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The tour has no step in lib: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again",
-        "- The pre-review has no step in lib: one covers the whole change, so have a fresh agent add its calls there",
+        "- The tour has no step in lib: one tour covers the whole change: add a step there with treefy tour add",
+        "- The pre-review has no step in lib: one covers the whole change: have a fresh agent add its calls there with treefy prereview add",
         ...EXCUSED,
         ""
       ),
@@ -414,14 +423,14 @@ describe("treefy notes and treefy tour", () => {
     fx.git(wt, "update-ref", "refs/remotes/origin/wt/old", "main");
     opened(answers, "wt/old");
     expect(ready()[1]).toContain(
-      "write its body again with treefy review --body commit:origin/wt/old..wt/send, keep"
+      "write its body again with treefy review --body commit:origin/wt/old..wt/send, your own words"
     );
     opened(answers);
     expect(ready()).toEqual([
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR's flows are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
+        "- The PR's flows are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
         ...EXCUSED,
         ""
       ),
@@ -454,7 +463,7 @@ describe("treefy notes and treefy tour", () => {
       })
     );
     const [, left] = ready();
-    expect(left).toContain("  - src/two.ts: 1 hunk no node explains\n");
+    expect(left).toContain(" src/two.ts: 1 hunk no node explains\n");
     expect(left).not.toContain("src/one.ts");
     // The command it says to run reads the same change
     const word = /treefy review --body (commit:\S+),/.exec(String(left))![1]!;
@@ -486,10 +495,10 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        '- 1 open flag in app: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
-        `  - ${APP}`,
-        "- No tour: write one with treefy tour --write <tour.md>",
-        "- No pre-review: have a fresh agent write one with treefy prereview --write <prereview.md>",
+        '- 1 open flag in app: fix what each points at, or keep an answer to it with treefy flag set <id> "<why>", for the PR body: why the code needs no node, not that no doc covers it yet',
+        `  - ${idOf(wt)} ${APP}`,
+        "- No tour: write one with treefy tour set, the tour on stdin",
+        "- No pre-review: have a fresh agent write one with treefy prereview set, on stdin",
         ORDER.replace(
           ", and",
           " --repos app,lib (the repo whose PR merges first, first), and"
@@ -544,8 +553,8 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The tour has no step in app: one tour covers the whole change, so print it with treefy tour, add steps there, and write it again",
-        "- The pre-review has no step in app: one covers the whole change, so have a fresh agent add its calls there",
+        "- The tour has no step in app: one tour covers the whole change: add a step there with treefy tour add",
+        "- The pre-review has no step in app: one covers the whole change: have a fresh agent add its calls there with treefy prereview add",
         ...EXCUSED,
         ""
       ),
@@ -578,9 +587,11 @@ describe("treefy notes and treefy tour", () => {
           url: "https://github.com/o/ws/pull/3",
         })
       );
-    const whole = (cli(["review", "--body", "wt/send"], ws)[1] as string)
-      .replace(`- app/${APP}`, `- app/${APP} → a call only`)
-      .replace(/^(- notes\.txt: .*)$/m, "$1 → a note");
+    // app's own PR gives its flag's answer already, so the whole's body does too
+    const whole = (
+      cli(["review", "--body", "wt/send"], ws)[1] as string
+    ).replace(/^(- notes\.txt: .*)$/m, "$1 → a note");
+    expect(whole).toContain(`- app/${APP} → a call only\n`);
     expect(whole).toContain(
       "## Flow\n\n- app: its flows are in its own PR, https://github.com/o/app/pull/2\n\n### lib/docs/job.md"
     );
@@ -599,8 +610,8 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        `- 1 open flag in ${basename(ws)}: fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet`,
-        "  - notes.txt: 1 hunk no node explains",
+        `- 1 open flag in ${basename(ws)}: fix what each points at, or keep an answer to it with treefy flag set <id> "<why>", for the PR body: why the code needs no node, not that no doc covers it yet`,
+        `  - ${idOf(ws, "notes.txt")} notes.txt: 1 hunk no node explains`,
         "Needs no node: 1 submodule, by rule; 1 file excused by its agent:",
         ...EXCUSED.slice(1),
         ""
@@ -615,7 +626,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        `- The PR's flows in ${basename(ws)} are out of date: write its body again with treefy review --body, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>`,
+        `- The PR's flows in ${basename(ws)} are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>`,
         ...SPARE,
         ""
       ),

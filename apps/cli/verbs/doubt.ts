@@ -3,31 +3,45 @@ import { readFileSync } from "node:fs";
 import { isAbsolute, join, resolve } from "node:path";
 
 import { doubtsIn, idOf, review, targetOf } from "@treefy/core";
+import type { Doubt, Doubted } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
-import { doubts, dropDoubt, home, saveDoubt } from "@treefy/local/shared/notes";
+import {
+  doubts as doubtsOf,
+  dropDoubt,
+  home,
+  saveDoubt,
+} from "@treefy/local/shared/notes";
 
-import { fromTop, topOf } from "../shared/repo";
+import {
+  changes,
+  has,
+  misused,
+  read,
+  show,
+  verbIn,
+  wordsOf,
+} from "../shared/command";
+import type { Command } from "../shared/command";
+import { fromTop, targetIn, topOf } from "../shared/repo";
+import { changeDoubt } from "../shared/store";
 
-/**
- * The doubts the change here holds, as Markdown; given a place, `<file>:<first>[-<last>]` from the repo's top, and why, a doubt
- * on those lines saved instead, as the file reads now, and whether the change adds them yet.
- */
-export async function doubtOf(dir: string, place?: string, why?: string) {
+/** The doubts a word's change holds, each with where its lines are now. */
+async function doubtsAt(dir: string, word?: string) {
   const { root, store } = await home(io, dir);
-  const target = await targetOf(io, topOf(dir));
-  const files = async () => (await review(io, root, target)).files;
-  if (place === undefined && why === undefined) {
-    const list = doubtsIn(await files(), doubts(store));
-    const at = ([a, b]: [number, number]) => (b > a ? `${a}-${b}` : `${a}`);
-    return list.length
-      ? `${[`Doubts in ${idOf(target)}:`, ...list.map((x) => `- ${x.doubt.id} ${x.file}:${at(x.lines)}: ${x.doubt.why}`)].join("\n")}\n`
-      : `No doubts in ${idOf(target)}.\n`;
-  }
+  const target = await targetIn(topOf(dir), word, dir);
+  const { files } = await review(io, root, target);
+  return { entry: idOf(target), list: doubtsIn(files, doubtsOf(store)) };
+}
+const line = ({ doubt: d, file, lines: [a, b] }: Doubted) =>
+  `- ${d.id} ${file}:${b > a ? `${a}-${b}` : a}: ${d.why}`;
+
+/** The lines a place, `<file>:<first>[-<last>]` from the repo's top, names in its file as it reads now. */
+function linesAt(dir: string, place = "") {
   const [, path = "", a = "", b = a] =
-    /^(.+?):(\d+)(?:-(\d+))?$/.exec(place ?? "") ?? [];
-  if (!path || !why?.trim()) {
+    /^(.+?):(\d+)(?:-(\d+))?$/.exec(place) ?? [];
+  if (!path) {
     throw new Error(
-      "say where and why: treefy doubt <file>:<first>[-<last>] <why>"
+      "say where and why: treefy doubt add <file>:<first>[-<last>] <why>"
     );
   }
   const top = topOf(dir);
@@ -51,21 +65,141 @@ export async function doubtOf(dir: string, place?: string, why?: string) {
       `${path} has ${lines.length} lines: lines run first-last from 1, not ${first}-${last}`
     );
   }
-  const d = {
+  return { file, line: first, lines: lines.slice(first - 1, last) };
+}
+
+/** Keeps a doubt on a place's lines, as the file reads now, and why; and whether the change here adds them yet. */
+async function addDoubt(dir: string, place?: string, why?: string) {
+  if (!why?.trim()) {
+    throw new Error(
+      "say where and why: treefy doubt add <file>:<first>[-<last>] <why>"
+    );
+  }
+  const { root, store } = await home(io, dir);
+  const d: Doubt = {
     id: randomUUID().slice(0, 8),
-    file,
-    line: first,
-    lines: lines.slice(first - 1, last),
+    ...linesAt(dir, place),
     why: why.trim(),
     created: new Date().toISOString(),
   };
   saveDoubt(store, d);
-  const shown = doubtsIn(await files(), [d]).length > 0;
-  return `Saved the doubt ${d.id}.${shown ? "" : " The change doesn't add those lines, so its review shows it once it does."}\n`;
+  const { files } = await review(io, root, await targetOf(io, topOf(dir)));
+  return { doubt: d, shown: doubtsIn(files, [d]).length > 0 };
 }
+
+/**
+ * The doubts the change here holds, as Markdown; given a place, `<file>:<first>[-<last>]` from the repo's top, and why, a doubt
+ * on those lines saved instead, as the file reads now, and whether the change adds them yet.
+ */
+export async function doubtOf(dir: string, place?: string, why?: string) {
+  if (place === undefined && why === undefined) {
+    const { entry, list } = await doubtsAt(dir);
+    return inWords(entry, list);
+  }
+  return saved(await addDoubt(dir, place, why));
+}
+const inWords = (entry: string, list: readonly Doubted[]) =>
+  list.length
+    ? `${[`Doubts in ${entry}:`, ...list.map(line)].join("\n")}\n`
+    : `No doubts in ${entry}.\n`;
+const saved = ({ doubt, shown }: { doubt: Doubt; shown: boolean }) =>
+  `Saved the doubt ${doubt.id}.${shown ? "" : " The change doesn't add those lines, so its review shows it once it does."}\n`;
 
 /** Removes a doubt the agent has since settled. */
 export async function dropOf(dir: string, id: string) {
   dropDoubt((await home(io, dir)).store, id);
   return `Dropped the doubt ${id}.\n`;
 }
+
+export const doubts: Command = {
+  name: "doubts",
+  does: "where you were unsure in a change, each with its id",
+  use: ["doubts [<change>] [--json]"],
+  async run(words, ctx) {
+    const { values, rest } = read(words, {});
+    const { entry, list } = await doubtsAt(ctx.dir, rest[0]);
+    return show(
+      values.json,
+      list.map(({ doubt, ...at }) => ({ ...doubt, ...at })),
+      () => inWords(entry, list)
+    );
+  },
+};
+
+export const doubt: Command = {
+  name: "doubt",
+  does: "one place you were unsure of, shown to the reviewer on its lines: add, change or delete it",
+  use: [
+    "doubt add <file>:<first>[-<last>] [<why> | -]",
+    "doubt get <id> [--json]",
+    "doubt set <id> [<why> | -] [--at <file>:<first>[-<last>]]",
+    "doubt delete <id>",
+  ],
+  more: `A guess, an assumption, a case you didn't try. The file is from the repo's top; the lines are kept as they read, so the doubt follows them into the branch and its PR.
+Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one, and with no words it lists the change's.`,
+  writes: (words) =>
+    changes(words) ||
+    has(words.slice(0, 1), "--drop") ||
+    (words.length > 0 && words[0] !== "get" && words[0] !== "--json"),
+  async run(words, ctx) {
+    const [verb, after] = verbIn(words, ["get", "add", "set", "delete"]);
+    if (!verb) {
+      if (words[0] === "--json") {
+        return doubts.run(words, ctx);
+      }
+      // Only a leading --drop is an option: the words after the place are why, quoted or not, whatever they look like
+      const drop =
+        words[0] === "--drop"
+          ? words[1]
+          : /^--drop=(.*)$/.exec(words[0] ?? "")?.[1];
+      const [place, ...why] = drop === undefined ? words : [];
+      return drop
+        ? dropOf(ctx.dir, drop)
+        : doubtOf(ctx.dir, place, place && why.join(" "));
+    }
+    const {
+      values: v,
+      rest: [id, why],
+    } = read(
+      after,
+      { at: { type: "string" } },
+      verb === "add" || verb === "set" ? 2 : 1
+    );
+    if (!id || (v.at !== undefined && verb !== "set")) {
+      return misused();
+    }
+    if (verb === "add") {
+      const done = await addDoubt(ctx.dir, id, await wordsOf(ctx, why));
+      return show(v.json, done.doubt, () => saved(done));
+    }
+    const { store } = await home(io, ctx.dir);
+    const was = doubtsOf(store).find((d) => d.id === id);
+    if (!was) {
+      throw new Error(`no doubt ${id}: treefy doubts lists the change's`);
+    }
+    if (verb === "get") {
+      return show(
+        v.json,
+        was,
+        () => `- ${was.id} ${was.file}:${was.line}: ${was.why}\n`
+      );
+    }
+    if (verb === "delete") {
+      return dropOf(ctx.dir, id);
+    }
+    const words_ =
+      why === undefined && v.at !== undefined
+        ? was.why
+        : (await wordsOf(ctx, why)).trim();
+    if (!words_) {
+      throw new Error("a doubt says why: treefy doubt delete takes it away");
+    }
+    const now: Doubt = {
+      ...was,
+      ...(v.at !== undefined && linesAt(ctx.dir, v.at)),
+      why: words_,
+    };
+    changeDoubt(store, id, () => now);
+    return show(v.json, now, () => `Changed the doubt ${id}.\n`);
+  },
+};

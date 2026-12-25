@@ -33,7 +33,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     const lines = out.trimEnd().split("\n");
     expect(lines[0]).toBe("Next in branch:wt/send:");
     expect(lines).toContain(
-      '- Note n-open (must-fix): Log the skipped batch. → act on it, then treefy notes --resolve n-open --reply "<what you did>"'
+      '- Note n-open (must-fix): Log the skipped batch. → act on it, then treefy note set n-open --resolve --reply "<what you did>"'
     );
     expect(out).not.toContain("n-done");
     expect(
@@ -45,7 +45,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     ).toBe(true);
     expect(out).toContain("scripts/job.ts: 1 hunk no node explains");
     expect(out).toContain(
-      "No tour: write one with treefy tour --write <tour.md>"
+      "No tour: write one with treefy tour set, the tour on stdin"
     );
     // Notes said once: the ready part's own note line is left out
     expect(out.match(/n-open/g)).toHaveLength(2);
@@ -57,7 +57,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     expect(json.next[0]).toEqual({
       kind: "note",
       text: "Note n-open (must-fix): Log the skipped batch.",
-      command: 'treefy notes --resolve n-open --reply "<what you did>"',
+      command: 'treefy note set n-open --resolve --reply "<what you did>"',
     });
     expect(json.next.map((x) => x.kind)).toEqual(
       expect.arrayContaining(["note", "doubt", "ready"])

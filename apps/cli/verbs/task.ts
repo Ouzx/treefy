@@ -10,7 +10,10 @@ import {
   tasksSaid,
 } from "@treefy/local/shared/tasks";
 
+import { has, misused, read, show, verbIn } from "../shared/command";
+import type { Command } from "../shared/command";
 import { branchAt, changeAt, sessionHere } from "../shared/repo";
+import { dropFile } from "../shared/store";
 
 /** What `treefy task` changes of a branch's task. */
 export interface TaskSays {
@@ -29,12 +32,13 @@ export interface TaskSays {
 /**
  * The task a branch is of (ADR-133): its branches and the repos each is in, the same name in every repo one already, and its place in
  * the merge order (ADR-139): what its agent says it does, and what merges before it. Given any of those, that one is changed first,
- * the others kept.
+ * the others kept; `drop` deletes what was said of it.
  */
-export async function taskText(
+async function taskHere(
   dir: string,
   word?: string,
-  { says, after, repos: first, other, alone }: TaskSays = {}
+  { says, after, repos: first, other, alone }: TaskSays = {},
+  drop = false
 ) {
   const { root, store, target } = await changeAt(dir, word);
   const repos = ["", ...(await submodules(io, root)).map(([, path]) => path)];
@@ -78,6 +82,9 @@ export async function taskText(
     );
   }
   await here(name);
+  if (drop && !dropFile(store, "lines", `branch:${name}`)) {
+    throw new Error(`nothing is said of ${name}`);
+  }
   if (alone) {
     aloneTask(store, name);
   } else if (other) {
@@ -117,23 +124,87 @@ export async function taskText(
       };
     });
   }
-  const branches = branchesOf(store, name);
-  const said = await Promise.all(
-    branches.map(
-      async (b) =>
-        `- ${b}: ${(await holding(b)).join(", ") || "in no repo here any more"}`
-    )
-  );
   const all = tasksSaid(store);
   const line = lineOf(all, name);
-  const waits = waitsOf(all, name);
-  return `${[
-    `${branches[0]} is a task of ${branches.length > 1 ? plural(branches.length, "branch", "branches") : "one branch"}:`,
-    ...said,
-    line
-      ? `It says: ${line.says}`
-      : 'It says nothing yet: treefy task --says "<one sentence: what it does>"',
-    ...(waits.length ? [`After: ${waits.join(", ")}`] : []),
-    ...(line?.repos.length ? [`Its PRs in: ${line.repos.join(", ")}`] : []),
-  ].join("\n")}\n`;
+  return {
+    branch: name,
+    branches: await Promise.all(
+      branchesOf(store, name).map(async (branch) => ({
+        branch,
+        repos: await holding(branch),
+      }))
+    ),
+    ...(line && { says: line.says }),
+    after: waitsOf(all, name),
+    repos: line?.repos ?? [],
+  };
 }
+
+/** That task in words. */
+export const taskText = async (...of: Parameters<typeof taskHere>) =>
+  inWords(await taskHere(...of));
+const inWords = (t: Awaited<ReturnType<typeof taskHere>>) =>
+  `${[
+    `${t.branches[0]!.branch} is a task of ${t.branches.length > 1 ? plural(t.branches.length, "branch", "branches") : "one branch"}:`,
+    ...t.branches.map(
+      (b) =>
+        `- ${b.branch}: ${b.repos.join(", ") || "in no repo here any more"}`
+    ),
+    t.says === undefined
+      ? 'It says nothing yet: treefy task --says "<one sentence: what it does>"'
+      : `It says: ${t.says}`,
+    ...(t.after.length ? [`After: ${t.after.join(", ")}`] : []),
+    ...(t.repos.length ? [`Its PRs in: ${t.repos.join(", ")}`] : []),
+  ].join("\n")}\n`;
+
+const OPTIONS = ["--says", "--after", "--repos", "--with", "--alone"];
+export const task: Command = {
+  name: "task",
+  does: "a branch's line in the merge order: what it does, what merges before it, its other branches",
+  use: [
+    "task [<branch>] [--json]",
+    'task set [<branch>] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]',
+    "task set [<branch>] (--with <branch> | --alone)",
+    "task delete [<branch>]",
+  ],
+  more: `--says is 140 characters at most, in the words of someone who uses it. --after names a branch that merges before it, past what its PRs are stacked on; "none" clears them. --repos, with PRs in several repos, puts the one that merges first, first. What isn't given stays.
+A task is one branch name in every repo: --with makes this branch part of that one's task, --alone a task of its own again. set can be left out.`,
+  writes: (words) =>
+    ["set", "delete"].includes(words[0] ?? "") || has(words, ...OPTIONS),
+  async run(words, ctx) {
+    const [verb, after] = verbIn(words, ["get", "set", "delete"]);
+    const { values: v, rest } = read(
+      after,
+      {
+        says: { type: "string" },
+        after: { type: "string", multiple: true },
+        repos: { type: "string" },
+        with: { type: "string" },
+        alone: { type: "boolean" },
+      },
+      Infinity
+    );
+    const given = has(after, ...OPTIONS);
+    if (
+      rest.length > 1 ||
+      (v.with && v.alone) ||
+      (verb === "set" ? !given : verb && given)
+    ) {
+      return misused();
+    }
+    const list = (x?: string) => x?.split(",").filter(Boolean);
+    const t = await taskHere(
+      ctx.dir,
+      rest[0],
+      {
+        says: v.says,
+        after: v.after?.flatMap((x) => list(x)!),
+        repos: list(v.repos),
+        other: v.with,
+        alone: v.alone,
+      },
+      verb === "delete"
+    );
+    return show(v.json, t, () => inWords(t));
+  },
+};

@@ -71,7 +71,7 @@ const UNREAD =
   "What claude plugin list said couldn't be read, so whether the treefy plugin is on in Claude Code wasn't checked: its guard has agents write tree docs and the store through treefy's verbs.\n";
 
 const NEXT = t(
-  "Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root, a node with [[docs/<flow>]], through treefy doc edit docs/index.md.",
+  'Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root: treefy node add docs/index.md# "<what the flow is> → [[docs/<flow>]]".',
   ""
 );
 
@@ -79,7 +79,7 @@ const read = (dir: string, path: string) =>
   readFileSync(`${dir}/${path}`, "utf-8");
 
 describe("treefy init", () => {
-  test("in a repo with no tree doc, it writes the root tree linking a first flow, Overview, whose node names the README; makes the store; says what it wrote, what's next and that the plugin is on", () => {
+  test("in a repo with no tree doc, it writes the root tree linking a first flow, Overview, whose node's section names the README; makes the store; says what it wrote, what's next and that the plugin is on", () => {
     const dir = fx.repo({
       "README.md": "# Shop\n\nA made-up shop.\n",
       "src/cart.ts": "export const total = 0\n",
@@ -107,8 +107,12 @@ describe("treefy init", () => {
         "",
         "```tree",
         name,
-        "└── What it does → ./README.md",
+        "└── What it does",
         "```",
+        "",
+        "## What it does",
+        "",
+        "As ./README.md says.",
         ""
       )
     );

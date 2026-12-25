@@ -48,7 +48,7 @@ describe("treefy notes and treefy tour", () => {
     }
     activate(store, "s1");
 
-    const how = `Resolve each once it's done: treefy notes --resolve <id> --reply "<what you did>"`;
+    const how = `Resolve each once it's done: treefy note set <id> --resolve --reply "<what you did>"`;
     expect(run(["notes"], wt)).toEqual([
       0,
       t(
@@ -185,7 +185,7 @@ describe("treefy notes and treefy tour", () => {
     ]);
     expect(run(["next"], wt)[1]).toContain(
       t(
-        '- Note n-one: 1 image → act on it, then treefy notes --resolve n-one --reply "<what you did>"',
+        '- Note n-one: 1 image → act on it, then treefy note set n-one --resolve --reply "<what you did>"',
         `  - Image to open: ${store}/images/${cup}`,
         ""
       )

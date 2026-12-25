@@ -7,18 +7,20 @@ import { activate, notes, saveNote, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
-import { DOC, ISO, run, workspace, note, TOUR, PRE } from "../shared/workspace";
+import { DOC, ISO, note, run, TOUR, workspace } from "../shared/workspace";
 
-/** What treefy mcp answers to these tool calls, in order: each one's text, and whether it is an error. */
-const calls = (list: [string, Record<string, unknown>][]) => {
-  const done = spawnSync("bun", [`${CLI}`, "mcp"], {
+/** A call to one of the tools: which, its words, and its text. */
+type Call = ["read" | "write", string[], string?];
+/** What treefy mcp answers to these calls on a repo, in order: whether each is an error, and its text. */
+const calls = (repo: string, list: Call[]) => {
+  const done = spawnSync("bun", [CLI, "mcp"], {
     input: list
-      .map(([name, args], id) =>
+      .map(([name, words, text], id) =>
         JSON.stringify({
           jsonrpc: "2.0",
           id,
           method: "tools/call",
-          params: { name, arguments: args },
+          params: { name, arguments: { repo, words, text } },
         })
       )
       .join("\n"),
@@ -36,186 +38,64 @@ test("a file named by an absolute path through a link to the repo is the repo's 
   const { wt } = workspace();
   const link = `${fx.scratch()}/link`;
   symlinkSync(wt, link);
-  const [through, own] = calls([
-    ["docs", { repo: link, paths: [`${link}/src/job.ts`] }],
-    ["docs", { repo: wt, paths: ["src/job.ts"] }],
-  ]);
+  const [through] = calls(link, [["read", ["docs", `${link}/src/job.ts`]]]);
   expect(through![1]).toContain("- send it (src/job.ts#send)");
-  expect(through).toEqual(own);
+  expect(calls(wt, [["read", ["docs", "src/job.ts"]]])).toEqual([through]);
 });
 
-describe("treefy notes and treefy tour", () => {
-  test("treefy mcp serves the same verbs over stdio, each on the repo it names: notes, resolve, tour, review, docs and message", () => {
-    const { ws, wt, store } = workspace();
+describe("treefy mcp", () => {
+  test("two tools, read and write, that run treefy's own commands on the repo each call names, their answers a shell's", () => {
+    const { wt, store } = workspace();
     saveNote(store, note("n-1", "s1", 1, { text: "Say why." }));
     activate(store, "s1");
-    const calls: [string, Record<string, unknown>][] = [
-      ["notes", { repo: wt }],
-      ["resolve", { repo: wt, id: "n-1", reply: "Said why." }],
-      ["notes", { repo: ws }],
-      ["tour", { repo: wt, markdown: TOUR }],
-      ["tour", { repo: wt }],
-      ["tour", { repo: wt, markdown: "No title.\n" }],
-      ["review", { repo: wt }],
-      ["docs", { repo: wt, paths: ["src/job.ts"] }],
-      ["docs", { repo: `${wt}/src` }],
-      ["nope", { repo: wt }],
-      ["notes", {}],
-      ["doubt", { repo: wt }],
-      ["prereview", { repo: wt, markdown: PRE }],
-      ["link", { repo: wt, name: "lib", path: `${ws}/lib` }],
-      ["link", { repo: wt }],
-      ["message", { repo: wt, markdown: "Read **the guard** first.\n" }],
-      ["message", { repo: wt }],
-      ["task", { repo: wt, says: "An empty batch is no longer sent." }],
-      ["task", { repo: wt, says: "One.\nTwo." }],
-    ];
-    const lines = [
-      {
-        jsonrpc: "2.0",
-        id: 0,
-        method: "initialize",
-        params: {
-          protocolVersion: "2025-06-18",
-          capabilities: {},
-          clientInfo: { name: "t", version: "1" },
-        },
-      },
-      { jsonrpc: "2.0", method: "notifications/initialized" },
-      { jsonrpc: "2.0", id: 1, method: "tools/list" },
-      ...calls.map(([name, args], i) => ({
-        jsonrpc: "2.0",
-        id: i + 2,
-        method: "tools/call",
-        params: { name, arguments: args },
-      })),
-      { jsonrpc: "2.0", id: 99, method: "resources/list" },
-    ];
-    const done = spawnSync("bun", [`${CLI}`, "mcp"], {
-      input: lines.map((l) => JSON.stringify(l)).join("\n"),
-      encoding: "utf-8",
-    });
-    expect(done.stderr).toBe("");
-    const out = done.stdout
-      .trimEnd()
-      .split("\n")
-      .map((l) => JSON.parse(l));
-    expect(out.map((r) => r.id)).toEqual([
-      0,
-      1,
-      ...calls.map((_, i) => i + 2),
-      99,
+    const answers = calls(wt, [
+      ["read", ["notes"]],
+      ["write", ["note", "set", "n-1", "--resolve", "--reply", "Said why."]],
+      ["write", ["tour", "set"], TOUR],
+      ["read", ["tour"]],
+      ["write", ["tour", "set"], "No title.\n"],
+      ["read", ["review"]],
+      ["read", ["ready"]],
+      ["write", ["doubt", "add", "src/job.ts:2", "-"], "A batch of one?"],
+      ["read", ["doubts", "--json"]],
+      ["read", ["task", "--json"]],
     ]);
-    expect(out[0].result).toEqual({
-      protocolVersion: "2025-06-18",
-      capabilities: { tools: {} },
-      serverInfo: { name: "treefy", version: expect.any(String) },
-    });
-    expect(out[1].result.tools.map((x: { name: string }) => x.name)).toEqual([
-      "notes",
-      "resolve",
-      "tour",
-      "review",
-      "docs",
-      "doubt",
-      "prereview",
-      "message",
-      "task",
-      "order",
-      "link",
-      "doc",
-      "section",
-      "next",
-    ]);
-    const text = (i: number) => out[i + 2].result.content[0].text as string;
-    const failed = (i: number) => out[i + 2].result.isError === true;
-    expect(text(0)).toBe(
-      t(
-        `Review session s1, open in the app: 1 open of 1 (${store}/sessions/s1.json)`,
-        "",
-        "- n-1 on branch:wt/send",
-        "  Say why.",
-        "",
-        `Resolve each once it's done: treefy's resolve tool, with the note's id and what you did`,
-        ""
-      )
+    expect(answers.map(([failed]) => failed)).toEqual(
+      answers.map((_, i) => i === 4)
     );
-    expect(text(1)).toBe("Resolved n-1.");
+    const text = (i: number) => answers[i]![1] as string;
+    expect(text(0)).toContain("- n-1 on branch:wt/send\n  Say why.\n");
     expect(notes(store, "s1")[0]).toMatchObject({
       reply: "Said why.",
       resolved: expect.stringMatching(ISO),
     });
-    expect(text(2)).toBe(
-      `Review session s1, open in the app: 0 open of 1 (${store}/sessions/s1.json)\n\nNo open notes.\n`
-    );
-    expect(text(3)).toBe("Saved the tour for branch:wt/send.");
     expect(tour(store, "branch:wt/send")?.title).toBe("Send only full batches");
-    expect(text(4)).toBe(run(["tour"], wt)[1]);
-    expect([failed(5), text(5)]).toEqual([
-      true,
-      expect.stringMatching(
-        /^the tour has problems, so it isn't saved:\n- it starts with no "# <title>" line/
-      ),
-    ]);
-    expect([failed(6), text(6)]).toEqual([false, run(["review"], wt)[1]]);
-    expect(text(7)).toBe(run(["docs", "src/job.ts"], wt)[1]);
-    expect(text(8)).toBe(run(["docs"], wt)[1]);
-    expect([failed(9), text(9)]).toEqual([true, "no tool nope"]);
-    expect([failed(10), text(10)]).toEqual([
-      true,
-      "repo: the absolute path of a folder in a repo",
-    ]);
-    expect(text(11)).toBe("No doubts in branch:wt/send.\n");
-    expect(text(12)).toBe("Saved the pre-review for branch:wt/send.");
-    expect(text(13)).toBe(
-      `Linked lib → ${ws}/lib: a link whose first folder is lib opens a tree doc there.\n`
+    expect(text(3)).toBe(run(["tour"], wt)[1]);
+    expect(text(4)).toMatch(
+      /^the tour has problems, so it isn't saved:\n- it starts with no "# <title>" line/
     );
-    expect(text(14)).toBe(`lib → ${ws}/lib\n`);
-    expect(text(15)).toBe("Saved the review message for branch:wt/send.");
-    expect(text(16)).toBe("Read **the guard** first.\n");
-    expect(text(17)).toContain("It says: An empty batch is no longer sent.\n");
-    expect([failed(18), text(18)]).toEqual([
-      true,
-      expect.stringMatching(/^--says is 9 characters over several lines/),
+    expect(text(5)).toBe(run(["review"], wt)[1]);
+    // What's left is an answer, not a failure
+    expect(text(6)).toMatch(/^Left in branch:wt\/send:\n/);
+    expect(JSON.parse(text(8))).toEqual([
+      expect.objectContaining({ why: "A batch of one?", lines: [2, 2] }),
     ]);
-    expect(out.at(-1).error.code).toBe(-32_601);
+    expect(JSON.parse(text(9))).toMatchObject({ branch: "wt/send" });
   });
 
-  test("treefy mcp's doc and section tools write tree docs as treefy doc and treefy section do, each path from the repo's top; a refusal is the answer's error", () => {
+  test("tree docs written by it, each path from the repo's top, wherever in the repo the call is; a refusal is the answer's error", () => {
     const { wt } = workspace();
     expect(
-      calls([
+      calls(`${wt}/src`, [
         [
-          "doc",
-          {
-            repo: wt,
-            path: "docs/retry.md",
-            title: "Retries",
-            tree: "Retry job\n└── try again → src/job.ts#send\n",
-          },
+          "write",
+          ["doc", "add", "docs/retry.md", "Retries"],
+          "Retry job\n└── try again → src/job.ts#send\n",
         ],
-        [
-          "doc",
-          {
-            repo: `${wt}/src`,
-            path: "docs/job.md",
-            tree: "```tree\nUpload job (src/job.ts)\n└── send it → src/job.ts#send\n```",
-          },
-        ],
-        [
-          "section",
-          {
-            repo: wt,
-            path: "docs/job.md",
-            label: "send it",
-            words: "Only full batches.",
-          },
-        ],
-        [
-          "section",
-          { repo: wt, path: "docs/job.md", label: "nope", words: "Words." },
-        ],
-        ["section", { repo: wt, path: "docs/job.md", label: "send it" }],
+        ["write", ["section", "set", "docs/job.md#send it"], "Only full."],
+        ["write", ["section", "set", "docs/job.md#nope"], "Words."],
+        ["write", ["section", "delete", "docs/job.md#send it"]],
+        ["write", ["doc", "set", "docs/job.md", "--title", "Batches"]],
       ])
     ).toEqual([
       [
@@ -227,43 +107,70 @@ describe("treefy notes and treefy tour", () => {
         ),
       ],
       [false, "Wrote docs/job.md.\n"],
-      [false, "Wrote docs/job.md.\n"],
       [true, 'docs/job.md: no node "nope" in its tree'],
-      [false, "Wrote docs/job.md.\n"],
-    ]);
-    expect(readFileSync(`${wt}/docs/retry.md`, "utf-8")).toBe(
-      t(
-        "# Retries",
-        "",
-        "```tree",
-        "Retry job",
-        "└── try again → src/job.ts#send",
-        "```",
-        ""
-      )
-    );
-    expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(DOC);
-  });
-
-  test("treefy mcp's doc tool sets the title of a doc that's there, with its tree when one is given; its section tool takes no label for the root's words", () => {
-    const { wt } = workspace();
-    const tree = "Upload job (src/job.ts)\n└── send them → src/job.ts#send\n";
-    expect(
-      calls([
-        ["doc", { repo: wt, path: "docs/job.md", title: "Sends", tree }],
-        ["doc", { repo: wt, path: "docs/job.md", title: "Batches" }],
-        ["section", { repo: wt, path: "docs/job.md", label: "", words: "Up." }],
-      ])
-    ).toEqual([
-      [false, "Wrote docs/job.md.\n"],
       [false, "Wrote docs/job.md.\n"],
       [false, "Wrote docs/job.md.\n"],
     ]);
     expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(
       DOC.replace("# Uploads", "# Batches")
-        .replace("send it →", "send them →")
-        .concat("\nUp.\n")
     );
+  });
+
+  test("read refuses what changes something; words with no text for a command that wants some, a shell's own command, no words and no repo are each said", () => {
+    const { wt } = workspace();
+    const refused = calls(wt, [
+      ["read", ["section", "set", "docs/job.md#send it"], "Words."],
+      ["read", ["tour", "--write", "-"], TOUR],
+      ["write", ["section", "set", "docs/job.md#send it"]],
+      ["write", ["remove", "--yes"]],
+      ["read", ["node", "get"]],
+      ["read", ["nope"]],
+    ]);
+    expect(refused.every(([failed]) => failed)).toBe(true);
+    const said = refused.map(([, text]) => text as string);
+    expect(said[0]).toContain("call it with the write tool");
+    expect(said[1]).toContain("call it with the write tool");
+    expect(said[2]).toContain("no text");
+    expect(said[3]).toContain("a shell's");
+    // How to call it is the answer
+    expect(said[4]).toContain("usage: treefy node get <doc>#<label>");
+    expect(said[5]).toContain("no command nope");
+    expect(readFileSync(`${wt}/docs/job.md`, "utf-8")).toBe(DOC);
+    const [[none, noRepo], [help, all]] = [
+      calls("src", [["read", ["docs"]]])[0]!,
+      calls(wt, [["read", ["help"]]])[0]!,
+    ];
+    expect([none, noRepo]).toEqual([
+      true,
+      "repo: the absolute path of a folder in a repo",
+    ]);
+    expect(help).toBe(false);
+    expect(all).toContain("  node ");
+    expect(all).not.toContain("  remove ");
+  });
+
+  test("the tools it lists are few and short: an agent pays for each on every turn", () => {
+    const [first, listed, last] = spawnSync("bun", [CLI, "mcp"], {
+      input: ["initialize", "tools/list", "resources/list"]
+        .map((method, id) =>
+          JSON.stringify({ jsonrpc: "2.0", id, method, params: {} })
+        )
+        .join("\n"),
+      encoding: "utf-8",
+    })
+      .stdout.trimEnd()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    expect(first.result).toMatchObject({
+      capabilities: { tools: {} },
+      serverInfo: { name: "treefy", version: expect.any(String) },
+    });
+    expect(listed.result.tools.map((x: { name: string }) => x.name)).toEqual([
+      "read",
+      "write",
+    ]);
+    expect(JSON.stringify(listed.result.tools).length).toBeLessThan(2500);
+    expect(last.error.code).toBe(-32_601);
   });
 
   test("a line that is no request says so and the server goes on; a client is answered the version it asks for when treefy speaks it, else treefy's own", () => {

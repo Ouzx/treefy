@@ -1,4 +1,12 @@
-import { flagged, flows, header, label, nodes, parse } from "@treefy/core";
+import {
+  flagged,
+  flows,
+  header,
+  label,
+  mustRead,
+  nodes,
+  parse,
+} from "@treefy/core";
 import type { Naming, Review } from "@treefy/core";
 
 /**
@@ -45,6 +53,7 @@ export function reviewMarkdown(
       new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)])),
     ])
   );
+  const must = new Map(r.docs.map((d) => [d.path, mustRead(parse(d.tree))]));
   for (const f of r.files) {
     out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""})`);
     const units = f.hunks.length
@@ -64,7 +73,7 @@ export function reviewMarkdown(
         .filter((l) => l.file === f.path && l.hunk === i)
         .map(
           (l) =>
-            `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})`
+            `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})${must.get(l.doc)?.has(l.node) ? ", must read" : ""}`
         );
       out.push(`  - ${head}${links.length ? ` → ${links.join("; ")}` : ""}`);
     }

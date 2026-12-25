@@ -97,7 +97,7 @@ describe("treefy notes and treefy tour", () => {
     ]);
     expect(run(["doubt", "src/job.ts:2"], wt)).toEqual([
       1,
-      "treefy: say where and why: treefy doubt <file>:<first>[-<last>] <why>\n",
+      "treefy: say where and why: treefy doubt add <file>:<first>[-<last>] <why>\n",
     ]);
     expect(run(["doubt", "../x.ts:1", "why"], wt)).toEqual([
       1,

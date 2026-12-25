@@ -3,6 +3,7 @@
 ```tree
 Legend: ① must read
 treefy: review what agents change by the flows it touches, kept as plain-text trees beside the code
+├── Who it is for → your agents write the code, you review it
 ├── Reading a tree → [[docs/tree]]
 ├── A tree in a reply → [[docs/reply]]
 ├── Changing code → [[docs/change]]
@@ -37,3 +38,12 @@ treefy: review what agents change by the flows it touches, kept as plain-text tr
 ```
 
 This is the root tree: every other flow hangs under one of its nodes, and opens there in place.
+
+## Who it is for
+
+Two users, each with one place:
+
+- **The person who reviews** uses the app, for reading and judging alone. Review speed is their bottleneck, and their focus is one small window: nothing distracts them while they read, no tiny important detail gets past them, and they never need to leave the app. A thing is in the app because they need it to judge the change; anything else, or a second way to do the same, isn't.
+- **Their agent** uses the command, for everything else: the health of the docs, the links, the counts, the warnings, the writing. It reads all the app knows, and can read, add, change and delete whatever it keeps, one piece at a time. One limit, on purpose: the person's checks, their verdict and what they have seen are their signature, and no command sets them.
+
+So a change to treefy is measured by one question for each of them: is the review faster and calmer, with nothing missed? Does the agent get it from one command?

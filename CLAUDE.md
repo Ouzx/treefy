@@ -2,6 +2,8 @@
 
 treefy is a PR and codebase review toolset for agentic development: a repo's flows kept as tree docs (plain-text trees, `├──` `└──` `│`) beside the code they explain, a review that reads a change by those flows and flags what doesn't match, and the tools around it. What it is and how people use it is in [README.md](README.md), the tree format in [FORMAT.md](FORMAT.md), where it is going in [the plan](design/plan.md), and the decisions and status in [design/](design/README.md). To continue earlier work, start from the hand-off, [design/handoff.md](design/handoff.md).
 
+**The mission:** your agents write the code, you review it. What every change to treefy is measured by is the node Who it is for in [docs/index.md](docs/index.md): read it before you add anything.
+
 The repository (`Ouzx/treefy`, public under MIT since v0.1.0) is derived from **Orkide** (ADR-036): Orkide's monorepo with treefy's history merged in, Orkide the `upstream` remote with push disabled. treefy lives in the workspace `orkide-solutions` as its submodule `treefy`, and keeps its git folder in its checkout. Commit and push here first; the workspace's root records the new pointer only when the user asks.
 
 ## Map
@@ -10,7 +12,7 @@ The repository (`Ouzx/treefy`, public under MIT since v0.1.0) is derived from **
 treefy: Orkide's monorepo, treefy's parts its apps and packages beside the site's Workers
 ├── packages/core/ → @treefy/core: parse, tidy, diff, tree docs, links, symbols and the review, platform-agnostic (packages/core/src/index.ts)
 │     git and files come in through its Io; its tests and the fixture repos they make in packages/core/test/
-├── apps/cli/ → @treefy/cli: treefy diff, files, docs, review, check, app, notes, tour and mcp (apps/cli/treefy.ts); the PR body (apps/cli/shared/body.ts, its parts in packages/core/src/body.ts)
+├── apps/cli/ → @treefy/cli: every command (apps/cli/commands.ts), each in apps/cli/verbs/, and treefy mcp, which serves the same ones; a command returns what it says and never prints
 ├── apps/local/ → @treefy/local: the app, treefy app: the server over git and gh and the Preact app (app/), shown in a browser's app window
 │     each in feature modules: a module's files, tests and styles in modules/<name>/, what two or more use in shared/ (ADR-105)
 │     the entry points stay at the top: server.ts (the HTTP adapter and the dispatch), snapshot.ts, sample.ts, build.ts, icons.ts; app/main.tsx, app/store.ts, app/styles.css

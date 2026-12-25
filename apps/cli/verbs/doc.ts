@@ -1,10 +1,54 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join, resolve } from "node:path";
 
-import { newDoc, review, setSection, setTitle, setTree } from "@treefy/core";
+import {
+  addNode,
+  changedNode,
+  deletedDoc,
+  deletedNode,
+  movedDoc,
+  movedNode,
+  newDoc,
+  nodeIn,
+  plural,
+  readNode,
+  readNodes,
+  review,
+  sectionIn,
+  sectionLabel,
+  setLegend,
+  setSection,
+  setTitle,
+  setTree,
+  treeDoc,
+} from "@treefy/core";
+import type { Files, Flag, Spot } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
-import { fromTop, inRepo, linkedAt, topOf } from "../shared/repo";
+import {
+  changes,
+  misused,
+  read,
+  show,
+  verbIn,
+  wordsOf,
+} from "../shared/command";
+import type { Command } from "../shared/command";
+import {
+  docAt,
+  fromTop,
+  inRepo,
+  linkedAt,
+  nodeAt,
+  there,
+  topOf,
+} from "../shared/repo";
 
 /** The flags the doc verbs report, each with its fix; none refuses a write, as a flow can be written before its code. */
 const FIX = {
@@ -12,90 +56,470 @@ const FIX = {
   orphan: "rename it to a node's label, or remove it",
   unreachable: "link it from a node of a doc the root reaches",
 } as const;
+type Fixable = Extract<Flag, { kind: keyof typeof FIX }>;
+
+/** What a change to the docs did: the files it wrote and deleted, from the repo's top, what the review flags in them, and what it was about. */
+interface Wrote {
+  wrote: string[];
+  deleted: string[];
+  /** The nodes it was about, by their names now. */
+  nodes?: string[];
+  /** The sections that went with a node, by their headings. */
+  sections?: string[];
+  flags: { text: string; fix: string }[];
+}
+/** What a change asks for: the files, by path from their repo's top, and what it's about. */
+type Change = { files: Files; nodes?: string[]; sections?: string[] };
+
+const bare = (path: string) => path.replace(/\.md$/i, "");
+const lastOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
+/** Whether a flag says a link names one of these docs, or a node of one, that isn't there. */
+const linksInto = (f: Flag, docs: readonly string[]) => {
+  const link =
+    f.kind === "stale" && /^\[\[([^#|\]\\]+)/.exec(f.ref)?.[1]!.trim();
+  return !!link && docs.some((d) => lastOf(bare(d)) === lastOf(bare(link)));
+};
 
 /**
- * Writes a tree doc in the repo around a folder, its new text made from what it holds (nothing when it's new); a format error
- * refuses, writing nothing. Then the flags the review raises on it, each with its fix: as treefy review reads the uncommitted
- * change of the repo or worktree that holds it, run there, so a worktree under a workspace is read as its own.
+ * Changes tree docs in the repo that holds the one at `path`, as `make` has it from that repo's top and the doc's path there; a problem
+ * refuses, writing nothing. Then the flags the review raises on them, and on the links into them, each with its fix: as treefy review
+ * reads the uncommitted change of the repo or worktree that holds them, run there, so a worktree under a workspace is read as its own.
  */
 async function write(
   dir: string,
   path: string,
-  make: (md: string | undefined) => string
-) {
+  make: (top: string, at: string) => Change | Promise<Change>
+): Promise<Wrote> {
   const root = topOf(dir);
-  const at = fromTop(root, path);
-  let text: string;
+  let top: string;
+  let done: Change;
   try {
     if (!inRepo(root, path)) {
       throw new Error(`outside the repo at ${root}`);
     }
-    text = make(existsSync(path) ? readFileSync(path, "utf-8") : undefined);
+    top = topOf(there(dirname(path)));
+    done = await make(top, fromTop(top, path));
+    for (const file of done.files.keys()) {
+      if (!inRepo(top, join(top, file))) {
+        throw new Error(`${file} is outside the repo at ${top}`);
+      }
+    }
   } catch (e) {
-    throw new Error(`${at}: ${e instanceof Error ? e.message : e}`, {
-      cause: e,
-    });
+    throw new Error(
+      `${fromTop(root, path)}: ${e instanceof Error ? e.message : e}`,
+      { cause: e }
+    );
   }
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, text);
-  const top = topOf(dirname(path));
+  const [wrote, deleted]: string[][] = [[], []];
+  for (const [file, text] of done.files) {
+    const at = join(top, file);
+    if (text === undefined) {
+      rmSync(at);
+      deleted!.push(file);
+    } else {
+      mkdirSync(dirname(at), { recursive: true });
+      writeFileSync(at, text);
+      wrote!.push(file);
+    }
+  }
   const r = await review(
     io,
     top,
     { kind: "worktree", path: top },
     await linkedAt(top)
   );
-  const flags = r.flags.flatMap((f) =>
-    (f.kind === "stale" || f.kind === "orphan" || f.kind === "unreachable") &&
-    f.doc === fromTop(top, path)
-      ? [`- ${f.text} → ${FIX[f.kind]}`]
-      : []
-  );
-  return flags.length
-    ? `${[`Wrote ${at}; the review flags it, each with its fix:`, ...flags].join("\n")}\n`
-    : `Wrote ${at}.\n`;
+  const about = [...wrote!, ...deleted!];
+  const said = (file: string) => fromTop(root, join(top, file));
+  return {
+    ...(done.sections && { sections: done.sections }),
+    ...(done.nodes && {
+      nodes: done.nodes.map((n) => {
+        const at = nodeIn(n);
+        return `${said(at.doc)}#${at.node}`;
+      }),
+    }),
+    wrote: wrote!.map(said),
+    deleted: deleted!.map(said),
+    flags: r.flags
+      .filter(
+        (f): f is Fixable =>
+          f.kind in FIX &&
+          "doc" in f &&
+          (wrote!.includes(f.doc) || linksInto(f, about))
+      )
+      .map((f) => ({ text: f.text, fix: FIX[f.kind] })),
+  };
 }
 
-/** The doc at a path, refused when there is none. */
-const existing = (md: string | undefined) => {
-  if (md === undefined) {
-    throw new Error("no such file: treefy doc add writes a new doc");
-  }
-  return md;
+/** What a change did, in words: the files, the nodes it was about by their names now, then each flag with its fix. */
+const inWords = ({ wrote, deleted, nodes, sections, flags }: Wrote) => {
+  const did = [
+    ...(deleted.length ? [`deleted ${deleted.join(", ")}`] : []),
+    ...(wrote.length ? [`wrote ${wrote.join(", ")}`] : []),
+    ...(nodes?.length
+      ? [
+          `${nodes.length > 1 ? "their names are" : "its name is"} ${nodes.join(", ")}`,
+        ]
+      : []),
+    ...(sections?.length
+      ? [
+          `${plural(sections.length, "section")} gone with it: ${sections.join(", ")}`,
+        ]
+      : []),
+    ...(flags.length
+      ? [
+          `the review flags ${wrote.length > 1 ? "them" : "it"}, each with its fix`,
+        ]
+      : []),
+  ].join("; ");
+  return `${[
+    `${did[0]!.toUpperCase()}${did.slice(1)}${flags.length ? ":" : "."}`,
+    ...flags.map((f) => `- ${f.text} → ${f.fix}`),
+  ].join("\n")}\n`;
 };
 
+/** The doc at a path from a repo's top, refused when there is none. */
+const existing = (top: string, at: string) => {
+  const path = join(top, at);
+  if (!existsSync(path)) {
+    throw new Error("no such file: treefy doc add writes a new doc");
+  }
+  return readFileSync(path, "utf-8");
+};
+/** A change to one doc's own text. */
+const one =
+  (make: (md: string) => string) =>
+  (top: string, at: string): Change => ({
+    files: new Map([[at, make(existing(top, at))]]),
+  });
+
+/** What treefy doc set changes of a doc, each left as it is when it isn't given. */
+interface DocParts {
+  tree?: string;
+  title?: string;
+  legend?: string;
+}
 /**
- * treefy doc add (`add`), with a title: a new doc. treefy doc edit: a doc's tree, and its title when one is given, or its title
- * alone with no tree. A tree is given fenced or plain and written as Tidy draws it.
+ * treefy doc add (`add`), with a title: a new doc. treefy doc set, or edit: a doc's tree, title or legend, those given. A tree is given
+ * fenced or plain and written as Tidy draws it.
  */
 export const docOf = (
   dir: string,
   path: string,
-  tree: string,
-  title?: string,
+  { tree = "", title, legend }: DocParts,
   add = false
 ) =>
-  write(dir, path, (md) => {
+  write(dir, path, (top, at) => {
     if (add) {
-      if (md !== undefined) {
-        throw new Error("already there: treefy doc edit rewrites its tree");
+      if (existsSync(path)) {
+        throw new Error("already there: treefy doc set rewrites its tree");
       }
       if (!path.endsWith(".md")) {
         throw new Error("a tree doc's file ends in .md");
       }
-      return newDoc(title ?? "", tree);
+      return { files: new Map([[at, newDoc(title ?? "", tree)]]) };
     }
-    const doc =
-      title !== undefined && !tree.trim()
-        ? existing(md)
-        : setTree(existing(md), tree);
-    return title === undefined ? doc : setTitle(doc, title);
+    return one((md) => {
+      const alone = title !== undefined || legend !== undefined;
+      const drawn = alone && !tree.trim() ? md : setTree(md, tree);
+      const titled = title === undefined ? drawn : setTitle(drawn, title);
+      return legend === undefined ? titled : setLegend(titled, legend);
+    })(top, at);
   });
 
-/** treefy section set: a node's section, by its label, set to the words given, or with no label the root's words; no words remove them. */
+/** treefy section set: a node's section, by the node's name, set to the words given, or with no name the root's words; no words remove them. */
 export const sectionOf = (
   dir: string,
   path: string,
   label: string,
   words: string
-) => write(dir, path, (md) => setSection(existing(md), label, words));
+) =>
+  write(
+    dir,
+    path,
+    one((md) => setSection(md, sectionLabel(md, label), words))
+  );
+
+/** A doc's text and how it's named from the repo's top. */
+async function docHere(dir: string, word: string) {
+  const path = await docAt(dir, word);
+  const at = fromTop(topOf(dir), path);
+  if (!existsSync(path)) {
+    throw new Error(`${at}: no such file: treefy docs lists the tree docs`);
+  }
+  const md = readFileSync(path, "utf-8");
+  const doc = treeDoc(md);
+  if (!doc) {
+    throw new Error(`${at}: not a tree doc: treefy docs lists them`);
+  }
+  return { path, at, md, doc };
+}
+
+const DOC = ["get", "add", "set", "edit", "move", "delete"] as const;
+export const doc: Command = {
+  name: "doc",
+  does: "one tree doc: read, add, set its tree, title or legend, move or delete it; the links to it follow",
+  use: [
+    "doc get <path> [--json]",
+    "doc add <path> <title> [<tree> | -]",
+    "doc set <path> [<tree> | -] [--title <title>] [--legend <names>]",
+    "doc move <path> <new path>",
+    "doc delete <path>",
+  ],
+  more: `get prints the tree, which set takes back; --json adds the title, the root's words and every node.
+The tree comes on stdin, fenced or plain, and is written as Tidy draws it; the words and sections stay. For a title or a legend alone, give nothing on stdin (</dev/null).
+--legend "① must read" names the markers; "" takes the legend away.
+move and delete change every [[link]] to the doc in this repo's docs. doc edit is doc set.`,
+  writes: changes,
+  async run(words, ctx) {
+    const [verb, after] = verbIn(words, DOC);
+    const {
+      values: v,
+      rest: [at, more, extra],
+    } = read(
+      after,
+      { title: { type: "string" }, legend: { type: "string" } },
+      verb === "add" ? 3 : 2
+    );
+    if (!at || !verb) {
+      return misused();
+    }
+    if (verb === "get") {
+      const d = await docHere(ctx.dir, at);
+      const root = d.doc.sections.find((s) => !s.heading)?.body;
+      return show(
+        v.json,
+        {
+          path: d.at,
+          title: d.doc.title,
+          tree: d.doc.tree,
+          ...(root && { words: root }),
+          nodes: readNodes(d.at, d.md),
+        },
+        () => `${d.doc.tree}\n`
+      );
+    }
+    const typed = resolve(ctx.dir, at);
+    if ((verb === "add" || verb === "move") && !more) {
+      return misused();
+    }
+    if (verb === "delete" && more) {
+      return misused();
+    }
+    const path = verb === "add" ? typed : await docAt(ctx.dir, at);
+    const done =
+      verb === "add"
+        ? await docOf(
+            ctx.dir,
+            path,
+            { title: more, tree: await wordsOf(ctx, extra) },
+            true
+          )
+        : verb === "move"
+          ? await write(ctx.dir, path, async (top, from) => ({
+              files: await movedDoc(
+                io,
+                top,
+                from,
+                fromTop(top, resolve(ctx.dir, more!))
+              ),
+            }))
+          : verb === "delete"
+            ? await write(ctx.dir, path, async (top, from) => ({
+                files: await deletedDoc(io, top, from),
+              }))
+            : await docOf(ctx.dir, path, {
+                title: v.title,
+                legend: v.legend,
+                // Typed in a terminal, with nothing piped in, a title or a legend alone doesn't wait for a tree
+                tree:
+                  ctx.terminal &&
+                  more === undefined &&
+                  (v.title ?? v.legend) !== undefined
+                    ? ""
+                    : await wordsOf(ctx, more),
+              });
+    return show(v.json, done, () => inWords(done));
+  },
+};
+
+/** Where --before, --after or a node to go under says, in the doc it's in. */
+async function spotAt(
+  dir: string,
+  v: { before?: string; after?: string },
+  under?: string
+): Promise<{ path: string; spot: (doc: string) => Spot }> {
+  const given = [v.before, v.after, under].filter((x) => x !== undefined);
+  if (given.length !== 1) {
+    return misused(
+      "say one place: the node to go under, --before <node> or --after <node>"
+    );
+  }
+  const { path, node } = await nodeAt(dir, given[0]!);
+  return {
+    path,
+    spot: (doc) => {
+      const at = doc ? `${doc}#${node}` : node;
+      return v.before === undefined
+        ? v.after === undefined
+          ? { under: at }
+          : { after: at }
+        : { before: at };
+    },
+  };
+}
+
+const NODE = ["get", "add", "set", "move", "delete"] as const;
+const PLACE = {
+  before: { type: "string" },
+  after: { type: "string" },
+} as const;
+export const node: Command = {
+  name: "node",
+  does: "one node: read, add, change, rename, move or delete it; its section and the links to it follow",
+  use: [
+    "node get <doc>#<label> [--json]",
+    "node add <doc>#<label of the node above> [<node> | -]",
+    "node add (--before | --after) <doc>#<label> [<node> | -]",
+    "node set <doc>#<label> [<node> | -]",
+    "node set <doc>#<label> --label <new label>",
+    "node move <doc>#<label> (<doc>#<label of the node above> | --before <node> | --after <node>)",
+    "node delete <doc>#<label>",
+  ],
+  more: `A node goes by its label, its words before any arrow, dots or parentheses, without its number; treefy nodes <doc> lists them. Where two have the same, the ones above tell them apart: "docs/upload.md#Retry › Send it". No label, "docs/upload.md#", is the root.
+get prints the node with what's under it as a tree, which set and add take back. A node is its line, its notes indented under it, and the branches under it:
+  Try again → once a minute
+  │     three times at most
+  └── Give up → alert
+set replaces the line and the notes, and what's under it only when given some. --label renames it and keeps the rest. add takes several, a line each.
+move and delete take what's under a node and their sections along; move goes to another doc too.`,
+  writes: changes,
+  async run(words, ctx) {
+    const [verb, after] = verbIn(words, NODE);
+    const { values: v, rest } = read(
+      after,
+      { ...PLACE, label: { type: "string" } },
+      2
+    );
+    if (!verb) {
+      return misused();
+    }
+    if (verb === "add") {
+      const beside = (v.before ?? v.after) !== undefined;
+      const [under, text] = beside ? [undefined, rest[0]] : rest;
+      const { path, spot } = await spotAt(ctx.dir, v, under);
+      const given = await wordsOf(ctx, text);
+      const done = await write(ctx.dir, path, (top, at) => {
+        const { md, names } = addNode(existing(top, at), spot(""), given);
+        return {
+          files: new Map([[at, md]]),
+          nodes: names.map((n) => `${at}#${n}`),
+        };
+      });
+      return show(v.json, done, () => inWords(done));
+    }
+    const [name, more] = rest;
+    if (!name || !/#| › /.test(name)) {
+      return misused("name a node: <doc>#<label>");
+    }
+    const { path, node: label } = await nodeAt(ctx.dir, name);
+    if (verb === "get") {
+      const d = await docHere(ctx.dir, nodeIn(name).doc);
+      const one = readNode(d.at, d.md, label);
+      return show(v.json, one, () => one.tree);
+    }
+    const named = (at: string) => `${at}#${label}`;
+    if (verb === "set") {
+      const text =
+        v.label === undefined || more !== undefined
+          ? await wordsOf(ctx, more)
+          : undefined;
+      const done = await write(ctx.dir, path, async (top, at) => {
+        const { files, at: now } = await changedNode(io, top, named(at), {
+          text,
+          label: v.label,
+        });
+        return { files, nodes: [now] };
+      });
+      return show(v.json, done, () => inWords(done));
+    }
+    if (verb === "move") {
+      const to = await spotAt(ctx.dir, v, more);
+      const done = await write(ctx.dir, path, async (top, at) => {
+        const { files, at: now } = await movedNode(
+          io,
+          top,
+          named(at),
+          to.spot(fromTop(top, to.path))
+        );
+        return { files, nodes: [now] };
+      });
+      return show(v.json, done, () => inWords(done));
+    }
+    if (more) {
+      return misused();
+    }
+    const done = await write(ctx.dir, path, (top, at) =>
+      deletedNode(io, top, named(at))
+    );
+    return show(v.json, done, () => inWords(done));
+  },
+};
+
+export const nodes: Command = {
+  name: "nodes",
+  does: "every node of a tree doc by its name, a line each, as the other commands take it",
+  use: ["nodes <doc> [--json]"],
+  more: "--json gives each one's line, notes, section, the code it names, the docs it attaches, whether it's must-read, and the nodes above and under it.",
+  async run(words, ctx) {
+    const { values, rest } = read(words, {});
+    if (!rest[0]) {
+      return misused();
+    }
+    const d = await docHere(ctx.dir, rest[0]);
+    const all = readNodes(d.at, d.md);
+    return show(values.json, all, () => all.map((n) => `${n.at}\n`).join(""));
+  },
+};
+
+const SECTION = ["get", "set", "delete"] as const;
+export const section: Command = {
+  name: "section",
+  does: "a node's section, the words that go with it: read, set or delete it",
+  use: [
+    "section get <doc>#<label> [--json]",
+    "section set <doc>#<label> [<words> | -]",
+    "section delete <doc>#<label>",
+  ],
+  more: `With no label, "docs/upload.md#", the root's words, between the tree and the first section.
+set takes Markdown, writes "## <label>" over it where the tree's order puts it, and with nothing on stdin (</dev/null) removes the section, one whose node is gone too.`,
+  writes: changes,
+  async run(words, ctx) {
+    const [verb, after] = verbIn(words, SECTION);
+    const {
+      values: v,
+      rest: [name, more],
+    } = read(after, {}, 2);
+    if (!verb || !name || !/^[^#]+(?:#| › )/.test(name)) {
+      return misused();
+    }
+    const { path, node: label } = await nodeAt(ctx.dir, name);
+    if (verb === "get") {
+      const d = await docHere(ctx.dir, nodeIn(name).doc);
+      const said = sectionIn(d.md, label);
+      return show(v.json, { at: `${d.at}#${label}`, words: said }, () =>
+        said ? `${said}\n` : ""
+      );
+    }
+    if (verb === "delete" && more) {
+      return misused();
+    }
+    const done = await sectionOf(
+      ctx.dir,
+      path,
+      label,
+      verb === "set" ? await wordsOf(ctx, more) : ""
+    );
+    return show(v.json, done, () => inWords(done));
+  },
+};

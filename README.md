@@ -58,10 +58,12 @@ Press a node and every change it explains comes up, in whatever file it sits; ch
 
 ```tree Who treefy is for
 Who writes the code, and who reads it?
-├── Your agent writes it, and you don't read it → the Claude plugin: what it did and why, as trees
-├── Your agent writes it, and you review it → the app, with the plugin
+├── Your agents write it, and you review it → treefy is for you
+├── Your agents write it, and nobody reads it → you don't need treefy
 └── You write it yourself → you don't need treefy
 ```
+
+Your agents write the code, you review it. You use the app, for reading and judging alone; everything else about a change or a tree is your agent's, through the command.
 
 Agents rarely slip on syntax or logic now, so reading every line at the rate they write is the wrong job. What's left to check is the shape: what changed, in which flow, and why. Your agent keeps the flows up to date as it writes the code.
 
@@ -259,10 +261,10 @@ The root tree, `docs/index.md` (or `index.md`), reaches every other doc.
 
 ```diff
  Upload job: send each batch before its window closes
- ├── 1. pick the batch → src/upload.ts#nextBatch
+ ├── 1. Pick the batch
 +│     newest first, 20 at most
- ├── 2. send it → src/upload.ts#send ← see [[retry rules]]
-+└── 3. mark them sent → src/upload.ts#markSent
+ ├── 2. Send it
++└── 3. Mark them sent
 ```
 
 and flags what doesn't match:
@@ -276,46 +278,48 @@ and flags what doesn't match:
 | unreachable | The root tree can't reach a tree doc |
 | overlap | Another worktree changes a tree doc this change touches |
 
-A flag that points at a mistake gets fixed; the rest are answered in the PR body, and `treefy check` fails a body that leaves one unanswered. The format, the review and every rule, each with its test, are in [FORMAT.md](FORMAT.md).
+A flag that points at a mistake gets fixed; the rest are answered, each by its id with `treefy flag set`, and the PR's body gives the answers; `treefy check` fails a body that leaves one out. The format, the review and every rule, each with its test, are in [FORMAT.md](FORMAT.md).
 
 ## The CLI
 
+A plural lists, and its singular reads or changes one thing: `get`, `add`, `set`, `move`, `delete`. What `get` prints, `set` takes back. A command that reads takes `--json`, words to write come last or on stdin, and a node goes by `<doc>#<label>`, so one command's output feeds the next. `treefy --help` has them all, and `treefy <command> --help` how to call one.
+
+```bash
+treefy node set "docs/upload.md#Send it" --label "Ship it"   # its section and every link to it follow
+treefy flags --open --json | jq -r '.[] | "\(.id) \(.text)"'  # what to fix or answer, by id
+treefy tour get "Ship it" | sed 's/five/ten/' | treefy tour set "Ship it"
+```
+
 | Command | What it does |
 | --- | --- |
-| `treefy app [--port N] [--no-open] [--review]` | The app, for the outermost repo around here; `--review` opens it at the change `treefy review` reads |
-| `treefy draw [<file>] [--port N]` | A tree, from what comes in (a reply pasted, `pbpaste`), on a page of its own in the app; a file of a repo, or a tree whose fence names one by its path, opens that file in the app instead, and a tree named `review` (or `review <branch>`) that change's review; it starts the app when none runs |
-| `treefy review [<branch> \| <worktree> \| <commit>] [--json \| --body]` | A change beside its tree docs: each flow it touches as a diff tree, the flags, each hunk with its nodes. With no word, the branch here when it has commits of its own, else the uncommitted changes; a worktree named by its path reads the same way, `worktree:<path>` its uncommitted changes |
-| `treefy review --comments <folder> [<branch> \| <worktree> \| <commit>]` | The comments a PR's flows continue in once they pass half a body's room, a file each in the folder: their paths, none when the body holds them all |
-| `treefy check <body.md> [<branch> \| <worktree> \| <commit>]` | Fails when a PR body leaves a flag unanswered; answer each as `- <flag> → <answer>` |
-| `treefy ready [<branch> \| <worktree> \| <commit>]` | Everything left before the whole change is ready to merge, at once, each with its command: in each repo a branch spans, the flags its own PR's body doesn't answer and a body whose flows are out of date; a tour or pre-review missing, older than its last commit, or with no step in one of its repos; no line in the merge order; the pre-review's ✗ calls; open notes. Fails until nothing is left; with nothing changed, or submodules moved alone, there is nothing to review and it passes |
-| `treefy files <base> <url> [<body.md>]` | The files changed since the branch left `<base>`, as a tree linked to the PR's diff page, written under the body's `## Changed files` |
-| `treefy docs [<path>...]` | The tree docs whose nodes name these files, with those nodes; with none, every tree doc |
-| `treefy init` | Sets treefy up in a repo with no tree doc: `docs/index.md`, the root tree, linking `docs/overview.md`, a first flow whose node names the README, and the store; then says what to do next. A repo with tree docs is left alone, said with how many and its root. Either way it says whether the treefy plugin is on in Claude Code |
-| `treefy doc add <path> <title>` | A new tree doc: its title, then the tree on stdin, fenced or plain, as Tidy draws it. Like the two below, it writes nothing and says why when the tree or the doc is wrong (no tree, two, a diff tree, a doc already there), and once written lists the review's flags on the doc, each with its fix |
-| `treefy doc edit <path> [--title <title>]` | A tree doc's tree, from stdin, as Tidy draws it; its words and sections stay as they are, byte for byte, and its title too unless `--title` gives one. With `--title` and nothing on stdin, the title alone |
-| `treefy section set <path>#[<label>]` | A node's section, `## <label>`, set to the words on stdin, a new one where the tree's order puts it; with no label (`<path>#`), the root's words, between the tree and the first section; nothing on stdin removes them |
-| `treefy diff <before> <after>` | A diff tree for each tree that changed between two files, or two `<rev>:<path>` |
-| `treefy next [<branch> \| <worktree> \| <commit>] [--json]` | What to do now, one call: the open notes on the change, its doubts and what `treefy ready` lists, each with the command that settles it; MCP's `next` too |
-| `treefy notes [--session <id> \| --all] [--json]` | The open notes of the review session open in the app; `--sessions` lists the sessions |
-| `treefy notes --resolve <id> [--reply <text>]` | Marks a note resolved, with the reply the app shows beside it |
-| `treefy tour [<branch> \| <worktree> \| <commit>] [--write <tour.md> \| --write -]` | Checks a tour against the change's review and saves it for the Wizard, or prints the one saved |
-| `treefy prereview [<branch> \| <worktree> \| <commit>] [--write <prereview.md> \| --write -]` | Saves a fresh agent's pre-review, a tour whose every step is a call on its place: `✓` to skim, `?` to look at, `✗` wrong; or prints the one saved |
-| `treefy task [<branch>] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]` | A branch's line in the merge order: what it does, the branches that merge before it past its PRs' own bases, and with a PR in several repos, which merges first; with nothing given, what it says now |
-| `treefy order [<branch>...]` | The merge order of every PR open in the repos here: each piece of work with its size, its commits, what it merges after and whose lines it changes too. Given branches, the first to merge first, it's that order from now on, on Overview too |
-| `treefy task [<branch>] [--with <branch> \| --alone]` | The branches that are one task: the same name in every repo is one already; `--with` makes a branch part of another's, `--alone` a task of its own again |
-| `treefy message [<branch> \| <worktree> \| <commit>] [--write <message.md> \| --write -]` | Saves the review message, what your agent wants you to know first, as Markdown: the app's PR view shows it in place of the PR's description, which stays written for GitHub; or prints the one saved |
-| `treefy doubt [<file>:<first>[-<last>] <why> \| --drop <id>]` | Records where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR; with no words, lists the change's |
-| `treefy link [<name> <path> \| --remove <name>]` | The repos this project's tree docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`, and the review checks it there. Kept for the project, out of its repo; the app's Settings edit them too |
-| `treefy clean [--yes]` | Lists what's stale in the store, a line each with why: tours, pre-reviews, review messages, places in the merge order, task links and the app's copies of changes that are gone (a branch, worktree or commit no repo here has), doubts no change holds, sessions with no note left, images no note holds; `--yes` deletes them. Never marks, notes, the session open in the app or linked repos. The app prunes the same on its own, once it's 30 days old |
-| `treefy remove [--yes]` | Deletes the store, notes and marks included, after a y/N on a terminal, or with `--yes`; with neither it refuses. Never a tree doc |
-| `treefy mcp` | treefy's tools for any MCP client, over stdio |
-| `treefy --version` | The version |
+| `docs [<file>...]` | Every tree doc, or the ones whose nodes name these files, with those nodes |
+| `doc`, `nodes`, `node`, `section` | A tree doc, one node of it, or a node's section: read, add, change, rename, move or delete it, checked and drawn as Tidy draws it. A renamed or moved node takes its section along, and the links to it follow; so do those to a doc that moves. The review's flags on what it wrote are listed, each with its fix |
+| `health` | How all the docs stand: what the root can't reach, what names nothing, what two changes write |
+| `link` | The repos this project's docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`. Kept for the project, out of its repo |
+| `init` | Sets treefy up in a repo with no tree doc: the root tree, a first flow and the store |
+| `next` | What to do now: the open notes on the change, its doubts and what `ready` lists, each with the command that settles it |
+| `ready` | What's left before the whole change is ready to merge, in each repo it spans: open flags, a body out of date, the tour and the pre-review, its place in the merge order, open notes. Exit 1 until nothing is |
+| `review` | A change by its flows, as below; `--body` prints a PR's body, `--comments <folder>` writes what goes past its room |
+| `flags`, `flag` | What doesn't match, each by its id, and the answer your agent keeps to it for the PR's body |
+| `doubts`, `doubt` | Where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR |
+| `symbol <name>` | Where a name of code is defined, and every line that uses it |
+| `verdict` | What you said of the change: approved or not, what you checked, whose move it is. Read alone: no command sets it |
+| `notes`, `note` | Your review session's notes: your agent reads them, replies, and resolves each; or leaves one |
+| `tour`, `prereview`, `message` | What your agent writes for you: the walk through the change, a fresh agent's `✓`, `?` or `✗` on each place, and what to know first. Whole, or one step at a time, checked against the change |
+| `prs`, `pr` | The PRs of every repo here: state, checks, stack, conflicts, and the links drawn between them |
+| `task`, `order` | A branch's line in the merge order, and that order of every PR open |
+| `check <body.md>` | Fails when a PR's body leaves a flag unanswered; `--commit <message file>` is the commit-msg hook's |
+| `files <base> <url> [<body.md>]` | The changed files as a tree of links, written under the body's `## Changed files` |
+| `app [--review]` | The app, for the outermost repo around here; `--review` opens it at the change here |
+| `draw [<file>]` | A tree, from what comes in (a reply pasted, `pbpaste`), on a page of its own in the app, or the file or the change its fence names |
+| `diff <before> <after>` | A diff tree for each tree that changed between two files, or two `<rev>:<path>` |
+| `clean`, `remove` | What's stale in the store, deleted with `--yes`, never marks or notes; and the whole store, after a y/N. Never a tree doc |
 
-`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` to answer, `## Doubts` when the agent recorded any on the change, and the `## Changed files` heading `files` writes under. GitHub takes at most 65,536 characters in a body, so the docs past half of that go in comments headed `## Flow, continued`, which `review --comments` writes; a workspace's PR links each repo's own PR for the branch in place of its flows. Notes and tours are kept in the outermost repo's git folder, so they reach a workspace's submodules and their worktrees; the store has a format version, and treefy migrates an older one as it opens it.
+`review` takes a branch (its commits since it left `main`, in the repo and each submodule with that branch), a worktree's uncommitted changes (a path, starting with `.` or `/`) or a commit; `commit:<from>..<to>` names a range, as for a stacked PR; with no word, the branch here when it has commits of its own, else the uncommitted changes. `review --body` prints the parts of a PR's body: `## Flow` with each flow's diff tree, `## Flags` with their answers, `## Doubts` when the agent recorded any on the change, and the `## Changed files` heading `files` writes under. GitHub takes at most 65,536 characters in a body, so the docs past half of that go in comments headed `## Flow, continued`; a workspace's PR links each repo's own PR for the branch in place of its flows. Notes and tours are kept in the outermost repo's git folder, so they reach a workspace's submodules and their worktrees; the store has a format version, and treefy migrates an older one as it opens it.
 
 ## Any agent: `treefy mcp`
 
-`treefy mcp` serves thirteen tools to any MCP client over stdio, each call naming its repo: `next`, `notes`, `resolve`, `tour`, `prereview`, `message`, `card`, `review`, `docs`, `doubt`, `link`, `doc` and `section`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
+`treefy mcp` gives any MCP client the same commands over stdio, in two tools: `read`, for those that change nothing, and `write`. Each call names its repo and the command's words, as `["node", "get", "docs/upload.md#Send it"]`. For VS Code's agents, add it to `.vscode/mcp.json` in the repo, or to your own MCP settings:
 
 ```json
 {

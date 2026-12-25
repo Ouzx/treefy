@@ -27,8 +27,10 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     ├── A title, the tree, then a section for each node that needs more words
     ├── A section names its node by the node's label → packages/core/src/doc.ts#label
     ├── Two versions → the tree diff and each section's change → packages/core/src/doc.ts#docDiff
-    └── A node's own links attach other trees, opened in place → packages/core/src/links.ts
-          the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing
+    ├── A node's own links attach other trees, opened in place → packages/core/src/links.ts
+    │     the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing
+    ├── A node's name, from outside its doc
+    └── Changed in one place, the rest byte for byte
 ```
 
 Whole files, for a change outside the symbols the nodes name:
@@ -49,3 +51,11 @@ Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes pl
 ## Tree docs
 
 A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides. Words between the tree and the first section belong to the root.
+
+## A node's name, from outside its doc
+
+`<doc>#<label>`, with the labels above it where two share one, and a number where nothing tells them apart (packages/core/src/nodes.ts#namesOf, packages/core/src/nodes.ts#idNamed). A node's id is its place, which every node added before it moves; its name lasts, so commands, links and tours go by it.
+
+## Changed in one place, the rest byte for byte
+
+The tree, the title, the legend, a section or a link (packages/core/src/edit.ts); one node, with its section (packages/core/src/nodes.ts); and what others link to, the links after it (packages/core/src/follow.ts).

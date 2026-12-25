@@ -1,9 +1,15 @@
 import { execFileSync } from "node:child_process";
-import { lstatSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { headBranch, CONTINUED, targetOf } from "@treefy/core";
-import type { Target } from "@treefy/core";
+import {
+  CONTINUED,
+  headBranch,
+  nodeIn,
+  submodules,
+  targetOf,
+} from "@treefy/core";
+import type { Bodies, Review, Target } from "@treefy/core";
 import { CONFIG, io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { home, named } from "@treefy/local/shared/notes";
@@ -38,7 +44,7 @@ export const branchAt = (dir: string) =>
 export const sessionHere = () => process.env.CLAUDE_CODE_SESSION_ID;
 
 /** A path, or its nearest folder that is there. */
-function there(path: string) {
+export function there(path: string) {
   let at = resolve(path);
   while (!lstatSync(at, { throwIfNoEntry: false })) {
     at = dirname(at);
@@ -75,6 +81,50 @@ export function fromTop(top: string, path: string) {
   } catch {
     return typed;
   }
+}
+
+/** Where the repo at `top` is in the workspace at `root`, by its path there, a worktree of one as the repo it's of; "" for its own. */
+export async function pathIn(root: string, top: string) {
+  const folder = async (dir: string) =>
+    (
+      await io
+        .git([
+          "-C",
+          dir,
+          "rev-parse",
+          "--path-format=absolute",
+          "--git-common-dir",
+        ])
+        .catch(() => "")
+    ).trim();
+  const mine = await folder(top);
+  for (const [dir, prefix] of await submodules(io, root)) {
+    if ((await folder(dir)) === mine) {
+      return prefix.slice(0, -1);
+    }
+  }
+  return "";
+}
+
+/**
+ * A doc's file from its path as a command takes it: from the folder it runs in, else from the repo's top, else, as a flag or a tour
+ * names it, from the workspace's. One that is nowhere is where it was typed.
+ */
+export async function docAt(dir: string, path: string) {
+  const typed = resolve(dir, path);
+  const top = topOf(dir);
+  if (existsSync(typed) || existsSync(resolve(top, path))) {
+    return existsSync(typed) ? typed : resolve(top, path);
+  }
+  const inner = await pathIn((await home(io, dir)).root, top);
+  const own = resolve(top, path.slice(inner.length + 1));
+  return inner && path.startsWith(`${inner}/`) && existsSync(own) ? own : typed;
+}
+
+/** A node from its name, `<doc>#<label>`: its doc's file, and the label. */
+export async function nodeAt(dir: string, word: string) {
+  const { doc, node } = nodeIn(word);
+  return { path: await docAt(dir, doc), node };
 }
 
 /** A word for what to review: a path to a worktree starts with . or /; any other word is a name. */
@@ -186,6 +236,23 @@ export const prsOf = (
       branch ? prOf(join(root, path), branch) : undefined,
     ])
   );
+
+/** The open PRs of the branch a change is of (`of`, its piece of work), each by its repo's path in the review. */
+export const prsFor = (
+  top: string,
+  { repos }: Pick<Review, "repos">,
+  of: string
+) =>
+  prsOf(
+    top,
+    repos,
+    of.startsWith("branch:") ? of.slice("branch:".length) : undefined
+  );
+/** What those PRs' bodies say, by repo. */
+export const bodiesOf = (
+  prs: ReadonlyMap<string, { body: string } | undefined>
+): Bodies =>
+  Object.fromEntries([...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : [])));
 
 /** The repos of a workspace with an open PR of their own, by path, each that PR's URL: their flows are shown there, not in the workspace's (packages/core/src/body.ts#parts). */
 export const elsewhereOf = (

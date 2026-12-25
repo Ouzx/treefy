@@ -4,8 +4,10 @@ import {
   carries,
   excused,
   firstLine,
+  flagIds,
   idOf,
   integration,
+  keptAnswers,
   leftLines,
   lineOf,
   once,
@@ -17,6 +19,7 @@ import {
   taskOf,
   unanswered,
   waitsOf,
+  workOf,
 } from "@treefy/core";
 import type {
   Bodies,
@@ -31,7 +34,10 @@ import { linkedRepos } from "@treefy/local/shared/links";
 import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
 import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
 
-import { changeAt, elsewhereOf, git, prsOf } from "../shared/repo";
+import { read, show } from "../shared/command";
+import type { Command } from "../shared/command";
+import { changeAt, elsewhereOf, git, prsOf, topOf } from "../shared/repo";
+import { answers } from "../shared/store";
 
 /** What each kind of code that needs no node is, counted. */
 const KIND: Record<NeedlessKind, string> = {
@@ -171,7 +177,8 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
  * as the core reviews it from the home's top: a branch in every repo that has it. A flow for its code, where none explains any. In each repo, the flags its own open PR's body
- * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers) and its flows once that PR doesn't show them all as they are now, in its body
+ * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers), the ones an answer is kept
+ * to (`treefy flag set`) only once the PR is open and its body lacks them, and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
  * in the merge order; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
@@ -193,6 +200,7 @@ export async function readyOf(dir: string, word?: string) {
   const bodies = Object.fromEntries(
     [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
   );
+  const [all, of] = [answers(store), await workOf(io, topOf(dir), target)];
   const parts = await Promise.all(
     repos.map(async ({ path }) => {
       const at = join(root, path);
@@ -219,17 +227,26 @@ export async function readyOf(dir: string, word?: string) {
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
       const word = from && rev ? ` ${idOf({ kind: "commit", from, rev })}` : "";
-      const open =
+      const left =
         r === whole
           ? openFlags(whole, bodies)
           : pr
             ? unanswered(r, pr.body)
             : r.flags;
+      const kept = keptAnswers(r, all, of, r === whole ? "" : path);
+      const ids = flagIds(r, r === whole ? "" : path);
+      const open = left.filter((f) => !kept[f.text]);
+      const unsaid = pr ? left.length - open.length : 0;
       return [
         ...list(
           `${plural(open.length, "open flag")}${where}`,
-          'fix what each points at, or answer it in the PR body as "- <flag> → <answer>": why the code needs no node, not that no doc covers it yet',
-          open.map((f) => quiet(f.text))
+          `fix what each points at, or keep an answer to it with treefy flag set <id> "<why>"${word && ` --of${word}`}, for the PR body: why the code needs no node, not that no doc covers it yet`,
+          open.map((f) => `${ids.get(f.text)} ${quiet(f.text)}`)
+        ),
+        ...one(
+          unsaid,
+          `${plural(unsaid, "answer")} you keep${where} ${unsaid > 1 ? "aren't" : "isn't"} in the PR's body`,
+          `write its body again with treefy review --body${word}, then gh pr edit`
         ),
         ...(pr &&
         r.docs.some(
@@ -240,7 +257,7 @@ export async function readyOf(dir: string, word?: string) {
           ? [
               {
                 text: `The PR's flows${where} are out of date`,
-                how: `write its body again with treefy review --body${word}, keep the answers that still hold, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
+                how: `write its body again with treefy review --body${word}, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
               },
             ]
           : []),
@@ -296,7 +313,7 @@ export async function readyOf(dir: string, word?: string) {
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
   const nothing = nothingIn(whole);
-  const left = leftLines([
+  const left: Left[] = [
     ...bareLeft(whole, root),
     ...parts.flat(),
     ...(nothing
@@ -305,22 +322,22 @@ export async function readyOf(dir: string, word?: string) {
           ...one(
             !walk,
             "No tour",
-            "write one with treefy tour --write <tour.md>"
+            "write one with treefy tour set, the tour on stdin"
           ),
           ...one(
             walk && old(walk),
             "The tour is older than the change's last commit",
-            "check it still holds, then write it again with treefy tour --write <tour.md>"
+            "set right the steps it made wrong with treefy tour set <step>; where it still holds, say so with treefy tour get | treefy tour set"
           ),
           ...one(
             unwalked.length,
             `The tour has no step in ${unwalked.join(", ")}`,
-            "one tour covers the whole change, so print it with treefy tour, add steps there, and write it again"
+            "one tour covers the whole change: add a step there with treefy tour add"
           ),
           ...one(
             !pre,
             "No pre-review",
-            "have a fresh agent write one with treefy prereview --write <prereview.md>"
+            "have a fresh agent write one with treefy prereview set, on stdin"
           ),
           ...one(
             pre && old(pre),
@@ -330,7 +347,7 @@ export async function readyOf(dir: string, word?: string) {
           ...one(
             unjudged.length,
             `The pre-review has no step in ${unjudged.join(", ")}`,
-            "one covers the whole change, so have a fresh agent add its calls there"
+            "one covers the whole change: have a fresh agent add its calls there with treefy prereview add"
           ),
           ...placeLeft(store, whole, [...prs.values()].some(Boolean)),
           ...list(
@@ -344,9 +361,38 @@ export async function readyOf(dir: string, word?: string) {
         ]),
     ...list(
       `${plural(notesOn.length, "open note")} on it`,
-      'act on each, then treefy notes --resolve <id> --reply "<what you did>"',
+      'act on each, then treefy note set <id> --resolve --reply "<what you did>"',
       notesOn.map((n) => `${n.id}: ${firstLine(n)}`)
     ),
-  ]);
+  ];
   return { entry, left, nothing, whole, spare: spared(whole, bodies) };
 }
+
+export const ready: Command = {
+  name: "ready",
+  does: "what's left before a change is its reviewer's, each with its command; exit 1 until nothing is",
+  use: ["ready [<change>] [--json]"],
+  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.",
+  async run(words, ctx) {
+    const { values, rest } = read(words, {});
+    const { entry, left, nothing, spare } = await readyOf(ctx.dir, rest[0]);
+    return {
+      code: left.length ? 1 : 0,
+      text: show(
+        values.json,
+        { entry, left, ...(nothing && { nothing }), spare },
+        () =>
+          `${[
+            ...(left.length
+              ? [`Left in ${entry}:`, ...leftLines(left)]
+              : [
+                  nothing
+                    ? `Nothing to review in ${entry}: ${nothing}.`
+                    : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
+                ]),
+            ...spare,
+          ].join("\n")}\n`
+      ),
+    };
+  },
+};

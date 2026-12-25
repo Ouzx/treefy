@@ -1,6 +1,7 @@
 import type { TreeDoc } from "../doc";
 import { docDiff, label, treeDoc } from "../doc";
 import type { Io } from "../git";
+import { namesOf } from "../nodes";
 import { parse } from "../parse";
 import { mustRead, nodes } from "../view";
 import { nameOf, normal, resolve } from "./paths";
@@ -301,7 +302,9 @@ export async function docsNaming(
       const hit = resolve(here, path, ref);
       return hit.length === 1 && wanted.has(`${prefix}${hit[0]}`);
     };
-    const must = mustRead(parse(doc.tree));
+    const tree = parse(doc.tree);
+    const must = mustRead(tree);
+    const called = namesOf(tree);
     const naming = all.flatMap(([id, n]) => {
       const named = [
         ...new Set(
@@ -315,6 +318,7 @@ export async function docsNaming(
         ? [
             {
               id,
+              at: `${prefix}${path}#${called.get(id)}`,
               label: name(n),
               refs: named,
               ...(must.has(id) && { must: true as const }),

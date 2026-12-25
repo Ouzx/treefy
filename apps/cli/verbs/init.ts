@@ -2,10 +2,19 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-import { docsNaming, newDoc, plural, rootDoc, worktrees } from "@treefy/core";
+import {
+  docsNaming,
+  newDoc,
+  plural,
+  rootDoc,
+  setSection,
+  worktrees,
+} from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { home, opened } from "@treefy/local/shared/notes";
 
+import { read } from "../shared/command";
+import type { Command } from "../shared/command";
 import { inRepo, topOf } from "../shared/repo";
 
 const GUARD =
@@ -35,8 +44,8 @@ function plugin() {
 }
 
 /**
- * treefy init: in a repo with no tree doc, the root tree, docs/index.md, linking a first flow, docs/overview.md, whose node names
- * the README when there is one, and the store's folder, stamped with its format's version; what to do next. A repo with tree docs
+ * treefy init: in a repo with no tree doc, the root tree, docs/index.md, linking a first flow, docs/overview.md, whose node's section
+ * names the README when there is one, and the store's folder, stamped with its format's version; what to do next. A repo with tree docs
  * is left alone, and said so. Either way, whether the treefy plugin is on.
  */
 export async function initOf(dir: string) {
@@ -51,9 +60,10 @@ export async function initOf(dir: string) {
   const readme = readdirSync(top).find((f) => /^readme(?:\.|$)/i.test(f));
   const files = {
     "docs/index.md": newDoc(name, `${name}\n└── Overview → [[docs/overview]]`),
-    "docs/overview.md": newDoc(
-      "Overview",
-      `${name}\n└── What it does${readme ? ` → ./${readme}` : ""}`
+    "docs/overview.md": setSection(
+      newDoc("Overview", `${name}\n└── What it does`),
+      "What it does",
+      readme ? `As ./${readme} says.` : ""
     ),
   };
   for (const path of Object.keys(files)) {
@@ -75,8 +85,20 @@ export async function initOf(dir: string) {
   opened(store);
   return [
     `Wrote docs/index.md, the root tree, and docs/overview.md, its first flow; made the store, ${store}.`,
-    "Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root, a node with [[docs/<flow>]], through treefy doc edit docs/index.md.",
+    'Next, each flow a tree doc of its own: treefy doc add docs/<flow>.md <title>, its tree on stdin; then link it from the root: treefy node add docs/index.md# "<what the flow is> → [[docs/<flow>]]".',
     plugin(),
     "",
   ].join("\n");
 }
+
+export const init: Command = {
+  name: "init",
+  does: "sets treefy up in a repo with no tree doc: a root tree, a first flow and the store",
+  use: ["init"],
+  more: "Says too whether the treefy plugin is on in Claude Code. A repo with tree docs is left alone.",
+  writes: () => true,
+  async run(words, ctx) {
+    read(words, {}, 0);
+    return initOf(ctx.dir);
+  },
+};
