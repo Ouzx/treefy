@@ -618,6 +618,50 @@ test.describe("what you read stays where it is", () => {
     }
   });
 
+  test("its end is its end before it's drawn too; and in the middle of a card, what grows over the line read moves it no more than what grows over the card", async ({
+    page,
+  }) => {
+    await read(page);
+    // As the End key and the scrollbar go: what isn't drawn yet has its room
+    await page.locator(".chgpane").evaluate((pane) => {
+      pane.scrollTop = pane.scrollHeight;
+    });
+    await rest(page);
+    await expect(page.locator(".oneend")).toBeInViewport();
+    expect((await stands(page)).row).toBe("Tests");
+    await row(page, "Church Hill").click();
+    await rest(page);
+    await wheel(page, 3, 120);
+    await rest(page);
+    for (const over of [".chg .cl", ".chg", ".blk"]) {
+      const by = await page.evaluate(async (over) => {
+        const pane = document
+          .querySelector(".chgpane")!
+          .getBoundingClientRect();
+        const line = document
+          .elementFromPoint(pane.left + 400, pane.top + 300)!
+          .closest(".cl")!;
+        const was = line.getBoundingClientRect().top;
+        const more = document.createElement("div");
+        more.style.height = "50px";
+        const first =
+          over === ".chg .cl"
+            ? line.parentElement!.firstElementChild!
+            : line.closest(over)!;
+        first.before(more);
+        for (let i = 0; i < 3; i++) {
+          await new Promise(requestAnimationFrame);
+        }
+        const now = line.getBoundingClientRect().top;
+        more.remove();
+        return [first.getBoundingClientRect().top < pane.top, now - was];
+      }, over);
+      expect(by[0], over).toBe(true);
+      expect(Math.abs(by[1] as number), over).toBeLessThanOrEqual(1);
+      await rest(page, 200);
+    }
+  });
+
   test("your agent commits, more over it and under it: the line stays, and so does the pick", async ({
     page,
   }) => {
@@ -636,6 +680,7 @@ test.describe("what you read stays where it is", () => {
           undo = commits({
             "src/orders/again.ts": more,
             "src/round/mill-lane.ts": more,
+            "src/round/old-bridge.ts": more,
             "src/round/weir-walk.ts": more,
           });
           await expect(

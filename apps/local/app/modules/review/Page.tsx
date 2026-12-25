@@ -74,6 +74,8 @@ interface Block {
   its?: Item[];
   /** Its file's first card there: the calls on the whole file are read on it. */
   lead?: boolean;
+  /** Right under a flow's name alone. */
+  led?: boolean;
   /** How high it's guessed to be till it's drawn. */
   high: number;
 }
@@ -81,20 +83,31 @@ interface Block {
 function blocksOf(page: readonly Piece[], u: Units): Block[] {
   const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
   const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
-  const words = (p: Piece) => ({
-    id: p.o.key,
-    by: [p.o.key],
-    p,
-    high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
-  });
-  return page.flatMap((p) => {
+  const words = (p: Piece, over?: Piece) => {
+    const led = p.level === "node" && over?.level === "flow" && over.bare;
+    const high = { flow: 124, node: 92, short: 60 }[p.level];
+    return {
+      id: p.o.key,
+      by: [p.o.key],
+      p,
+      led,
+      high: high - (p.bare ? 40 : 0) - (led ? 16 : 0),
+    };
+  };
+  return page.flatMap((p, i) => {
     if (p.cases.length) {
-      const code = p.items.reduce((n, x) => n + lines(x), 0) * rowHeight.value;
-      const its = words(p);
+      // Open till all of it is read, its cases too
+      const read =
+        p.code.every(done) &&
+        p.cases.every((c) => c.o.own.every((k) => marks.value.has(k)));
+      const code = read
+        ? 0
+        : p.code.reduce((n, x) => n + lines(x), 0) * rowHeight.value;
+      const its = words(p, page[i - 1]);
       return [{ ...its, high: its.high + p.cases.length * 48 + code + 50 }];
     }
     return [
-      words(p),
+      words(p, page[i - 1]),
       ...cardsOf(p.items).map(({ its, lead }) => ({
         id: `${p.o.key}\n${its[0]!.key}`,
         by: its.map((x) => `${p.o.key}\n${x.key}`),
@@ -232,7 +245,7 @@ export function Page({
       its
         ? [its.map((x) => x.key), lead]
         : [
-            [p.level, p.bare, p.off, p.away, p.items.length > 0],
+            [p.level, p.bare, b.led, p.off, p.away, p.items.length > 0],
             asked.has(p.o.key),
             [p.over, p.under, p.cases.map((c) => c.o)].map((list) =>
               list.map((o) => o.key)
@@ -252,7 +265,7 @@ export function Page({
     const v = (
       <div
         key={b.id}
-        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""} ${p.cases.length ? "whole" : ""}`}`}
+        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""} ${b.led ? "led" : ""} ${p.cases.length ? "whole" : ""}`}`}
       >
         {its ? (
           <ChangeCard
@@ -301,7 +314,9 @@ export function Page({
   const shut = () => {
     if (room) {
       const id = blocks[from.at(-1)!]!.id;
-      out.push(<div key={`~${id}`} class="room" style={{ height: room }} />);
+      out.push(
+        <div key={`~${id}`} class="room" style={{ height: `${room}px` }} />
+      );
       room = 0;
     }
   };
