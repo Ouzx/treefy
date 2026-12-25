@@ -8,11 +8,11 @@ import type { Io, Review, Span } from "@treefy/core";
 
 import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
-import type { Commit, ReviewMessage, Snapshot, Tour } from "./app/types";
+import type { Commit, Snapshot, Tour } from "./app/types";
 import { basesOf, gh, prGraph } from "./modules/prs/prs";
 import { file, log, project } from "./shared/data";
 import { io } from "./shared/io";
-import { doubts, home, message, prereview, tour, tourIn } from "./shared/notes";
+import { doubts, home, prereview, tour, tourIn } from "./shared/notes";
 
 /** The paths the code references in spans name. */
 const named = (list: Span[]): string[] =>
@@ -45,7 +45,6 @@ async function gather(
   const reviews: Record<string, Review> = {};
   const tours: Record<string, Tour> = {};
   const prereviews: Record<string, Tour> = {};
-  const messages: Record<string, ReviewMessage> = {};
   const files: Record<string, string> = {};
   const logs: Record<string, Commit[]> = {};
   const keep = (key: string, text: string | undefined) => {
@@ -70,10 +69,6 @@ async function gather(
     const pre = prereview(store, id);
     if (pre) {
       prereviews[id] = tourIn(pre, path);
-    }
-    const msg = message(store, id);
-    if (msg) {
-      messages[id] = msg;
     }
     for (const f of r.files.filter((f) => !f.binary)) {
       keep(
@@ -110,7 +105,6 @@ async function gather(
     logs,
     tours,
     prereviews,
-    messages,
     doubts: all.filter((d) => held.has(d.id)),
     prs: await prGraph(io, root).catch(() => undefined),
   };

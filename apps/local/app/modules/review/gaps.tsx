@@ -1,3 +1,4 @@
+import { symbolLines } from "@treefy/core";
 import type { FileChange, Hunk } from "@treefy/core";
 import type { ComponentChildren, RefObject } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
@@ -9,10 +10,17 @@ import {
   Split,
   twoSided,
 } from "../../shared/Hunk";
-import { ALL, baseOf, gapsOf, opened, startAsk } from "../../shared/lines";
+import {
+  ALL,
+  askFor,
+  baseOf,
+  gapsOf,
+  opened,
+  startAsk,
+} from "../../shared/lines";
 import type { Ctx, Gap, Sides } from "../../shared/lines";
 import { where } from "../../shared/marks";
-import { scrollerOf } from "../../shared/scroll";
+import { holdView, scrollerOf } from "../../shared/scroll";
 import { plural } from "../../shared/util";
 import { readFile, settings, shown, toast } from "../../store";
 import { Lines } from "./Lines";
@@ -28,6 +36,7 @@ interface Read {
  */
 const lines = new WeakMap<FileChange, Read>();
 const NONE: string[][] = [];
+const NAMES: string[] = [];
 
 /** Whether a card has come within a screen of its pane's view, once and for good. */
 export function useNear(card: RefObject<Element | null>) {
@@ -52,19 +61,27 @@ export function useNear(card: RefObject<Element | null>) {
  * for a file the change modified, none for one that became a link, whose one hunk is all there is; one that can't be read is said
  * only when asked for. Read before you ask either way, so its lines take their colors from the file whole on each side, its side
  * before the change rebuilt from it (ADR-123): as the card first draws with the whole file, else once it's `near` the view
- * (ADR-150), so a change of 150 files reads the ones you come to.
+ * (ADR-150), so a change of 150 files reads the ones you come to. Read since your last check (since.ts), a file is the review's `of` with
+ * other changes, and the same text. A function its card reads whole (`fns`) opens with it.
  */
-export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
+export function useGaps(
+  f: FileChange,
+  ix: readonly number[],
+  near: boolean,
+  of = f,
+  /** The functions its card reads whole, by their names. */
+  fns: readonly string[] = NAMES
+) {
   const whole = settings.value.lines === "whole";
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
   // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
-  const now = f.hunks
+  const now = of.hunks
     .map((h) => `${h.old},${h.oldLines},${h.new},${h.newLines}`)
     .join(" ");
   const [got, setGot] = useState<
     { of: string; text: string[] | null } | undefined
   >(() => {
-    const text = lines.get(f)?.text;
+    const text = lines.get(of)?.text;
     return text === undefined ? undefined : { of: now, text };
   });
   const text = got?.of === now ? got.text : undefined;
@@ -76,23 +93,40 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
   const opens = could && text !== null && ix.every((i) => i >= 0);
   // Each side whole, for the card's lines to take their colors from, from where it opens: none for a file that can't be read, or
   // doesn't hold the hunks as they say, whose lines are colored a hunk at a time, as an added or deleted file's are
-  const first = f.hunks[ix[0] ?? -1];
+  const lead = f.hunks[ix[0] ?? -1];
   const sides = useMemo((): Sides | undefined => {
-    if (!could || !first || text === null) {
+    if (!could || !lead || text === null) {
       return undefined;
     }
     const at: Sides["at"] = [
-      Math.max(0, first.old - 1),
-      Math.max(0, first.new - 1),
+      Math.max(0, lead.old - 1),
+      Math.max(0, lead.new - 1),
     ];
     if (!text) {
       return { at };
     }
     const base = baseOf(text, f.hunks);
     return base && { base: base.join("\n"), head: text.join("\n"), at };
-  }, [could, first, text, f]);
+  }, [could, lead, text, f]);
+  const stretches = useMemo(
+    () =>
+      text
+        ? fns.flatMap((x) => {
+            const at = symbolLines(text.join("\n"), x);
+            return at ? [at] : [];
+          })
+        : [],
+    [text, fns.join(",")]
+  );
+  /** What a gap shows before a press. */
+  const first = (g: Gap): [number, number] =>
+    whole
+      ? startAsk(true)
+      : (stretches
+          .map((at) => askFor(g, at, text!.length))
+          .find(([t, b]) => t + b > 0) ?? [0, 0]);
   const read = (asked = true) => {
-    let kept = lines.get(f);
+    let kept = lines.get(of);
     if (!kept) {
       const entry = shown.value;
       const k: Read = {
@@ -105,7 +139,7 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
             (k.text = t === undefined ? null : t.replace(/\n$/, "").split("\n"))
         ),
       };
-      lines.set(f, (kept = k));
+      lines.set(of, (kept = k));
     }
     void kept.read.then((text) => {
       if (text === null && asked) {
@@ -129,7 +163,7 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
   const grow = (g: Gap, top: number, bottom: number) => {
     const k = `${g.at}:${g.from}`;
     setAsks((a) => {
-      const [t, b] = a[k] ?? startAsk(whole);
+      const [t, b] = a[k] ?? first(g);
       return { ...a, [k]: [Math.min(ALL, t + top), Math.min(ALL, b + bottom)] };
     });
     if (!got) {
@@ -141,12 +175,12 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
     () =>
       opens
         ? gaps.map((g) => {
-            const [t, b] = asks[`${g.at}:${g.from}`] ?? startAsk(whole);
+            const [t, b] = asks[`${g.at}:${g.from}`] ?? first(g);
             const o = opened(g, text ?? undefined, t, b);
             return [...o.head, ...o.tail].map((r) => r.text);
           })
         : [],
-    [opens, gaps, asks, text, whole]
+    [opens, gaps, asks, text, whole, stretches]
   );
   const texts = useMemo(() => runs.flat(), [runs]);
   // The whole file's gaps draw once it's read: no row that opens them meanwhile
@@ -177,7 +211,7 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
           g={g}
           file={text ?? undefined}
           sides={sides}
-          ask={asks[`${g.at}:${g.from}`] ?? startAsk(whole)}
+          ask={asks[`${g.at}:${g.from}`] ?? first(g)}
           split={split}
           context={context}
           onGrow={(t, b) => grow(g, t, b)}
@@ -280,7 +314,16 @@ function GapRows({
           <MoreLines
             dir={g.up ? (g.down ? "both" : "up") : "down"}
             left={left}
-            onMore={() => (g.up && !g.down ? onGrow(0, ALL) : onGrow(ALL, 0))}
+            onMore={(e) => {
+              if (g.up && !g.down) {
+                // The code you read under it stays where it is, as by the key (Review.tsx#openMore)
+                const row = e.currentTarget as Element;
+                holdView(scrollerOf(row), row, true);
+                onGrow(0, ALL);
+              } else {
+                onGrow(ALL, 0);
+              }
+            }}
           />
           {g.up && context && <span class="ctx mono">{context}</span>}
         </div>

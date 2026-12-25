@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Anchor } from "../../types";
-import { IDLE, idOf, nameOf, notedOn, Spent, thrown } from "./names";
+import { idOf, nameOf, notedOn, thrown } from "./names";
 
 const el = (classes = "", keys?: string, tag = "button") => ({
   tag,
@@ -61,20 +61,6 @@ test("nothing that isn't a class of ours is a name: not a color, a path, nor a c
   expect(nameOf([el("Refund_Once src/pay.ts x.y btn"), el("dmsg")])).toBe(
     "dmsg>btn"
   );
-});
-
-test("time spent on a page: each stretch between two signs of you, but the ones you were away", () => {
-  const t = new Spent(0);
-  t.saw(5000);
-  t.saw(9000);
-  // Gone for lunch
-  t.saw(9000 + IDLE + 1);
-  t.saw(9000 + IDLE + 2001);
-  expect(t.take(9000 + IDLE + 3001)).toBe(12_000);
-  expect(t.take(9000 + IDLE + 3001)).toBe(0);
-  // The window hidden, then back: the time between isn't the page's
-  t.back(9000 + IDLE + 9001);
-  expect(t.take(9000 + IDLE + 9501)).toBe(500);
 });
 
 test("a page error is told by its kind and its place in the built page, never its words", () => {

@@ -17,7 +17,7 @@ import {
   toast,
 } from "../../store";
 import type { Route } from "../../store";
-import type { Linked } from "../../types";
+import type { Linked, Project } from "../../types";
 import { entryFor, toLink, whereTo } from "./linked";
 import type { Where } from "./linked";
 
@@ -204,11 +204,20 @@ async function openLinked(
   try {
     const { name: n } = await s.connect!(to.path);
     names.value = await s.projects();
-    const { catalog, entries } = await s.project(n);
-    const doc = resolveLink(
-      catalog.flows.map((f) => f.path),
-      to.rest
-    );
+    const docOf = (p: Project) =>
+      resolveLink(
+        p.catalog.flows.map((f) => f.path),
+        to.rest
+      );
+    // Answered from what was read of it last: a doc written since is in what's read behind that, told only where it differs
+    let newer: Project | undefined;
+    let p = await s.project(n, (now) => (newer = now));
+    for (let i = 0; i < 20 && !docOf(p) && !newer; i++) {
+      await new Promise((done) => setTimeout(done, 100));
+    }
+    p = newer ?? p;
+    const { catalog, entries } = p;
+    const doc = docOf(p);
     if (doc) {
       linkedDocs.set(n, catalog);
       const entry = entryFor(entries, branch)?.id ?? "";

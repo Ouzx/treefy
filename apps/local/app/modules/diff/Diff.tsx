@@ -8,17 +8,17 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
-import { docView, hk, repoShown, stats } from "../../shared/derive";
+import { Empty, Loading } from "../../shared/bits";
+import { docView, hk, stats } from "../../shared/derive";
 import { checkedAll } from "../../shared/first";
+import { Grow } from "../../shared/grow";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
   Check,
-  ChevronRight,
   Diff as DiffIcon,
-  External,
   FileIcon,
+  PanelRight,
 } from "../../shared/icons";
 import {
   controlOf,
@@ -39,15 +39,9 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { PrMark, PrRefs } from "../../shared/PrMark";
-import { entryIn, prsHere, refOf } from "../../shared/prs";
-import {
-  flash,
-  landFirst,
-  reveal,
-  revealCard,
-  unreveal,
-} from "../../shared/scroll";
+import { entryIn, prsHere } from "../../shared/prs";
+import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
 import {
@@ -63,39 +57,31 @@ import {
   revNow,
   route,
   sessionOpen,
-  src,
   toast,
   writeNote,
 } from "../../store";
-import type { Entry, Pr } from "../../types";
+import type { Entry } from "../../types";
 import { findOpen } from "../find/FindBar";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { FileCount, Head } from "../review/Head";
 import { useUnits } from "../review/news";
+import { Message, textInView, useMessage } from "../review/PrText";
 import {
-  descriptionOf,
-  PrText,
-  textInView,
-  usePrBodies,
-} from "../review/PrText";
-import {
-  AllButton,
   check,
-  checkAll,
-  flipSince,
   hunkIn,
   openMore,
   openPr,
   said,
   titlesOf,
-  what,
 } from "../review/Review";
+import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
-import { ZenHead } from "../review/ZenHead";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
+import { FilesPane } from "./FilesPane";
 
 /** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */
 export function DiffView() {
@@ -135,7 +121,7 @@ export function DiffView() {
   return <Cards key={id} id={id} review={review} entry={entryIn(p, id)} />;
 }
 
-/** The change's cards, a file each; the keys walk them as they walk Review's changes. */
+/** The change's cards, a file each, beside the list of its files; the keys walk the cards as they walk Review's changes. */
 function Cards({
   id,
   review,
@@ -175,7 +161,11 @@ function Cards({
     r.file !== undefined && r.hunk !== undefined
       ? hk(r.file, r.hunk)
       : undefined;
-  const items = all.filter(
+  // Since your last check, or all of the change
+  const { since, news } = useSince(id, u, review);
+  const old = (it: Item) => !!news?.old.has(u.change.get(it.key) ?? "");
+  const fresh = news ? all.filter((it) => !old(it)) : all;
+  const items = fresh.filter(
     (it) =>
       it.key === sel ||
       !hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i)
@@ -184,36 +174,53 @@ function Cards({
   const selItem = items.find((x) => x.key === sel);
   const cardOf = (it: Item) =>
     cards.find((c) => c.its.includes(it))?.its ?? [it];
+  // The files' list beside the cards: on at first, kept as you leave it
+  const [showFiles, setShowFiles] = useState(() =>
+    kept.get("treefy:diff-files", true)
+  );
+  // In a change of many files, a frame after the cards: they never wait for it
+  const [listed, setListed] = useState(byFile.size < 60);
+  useEffect(() => {
+    const t = setTimeout(() => setListed(true), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const flipFiles = () =>
+    setShowFiles((was) => (kept.set("treefy:diff-files", !was), !was));
   const pane = useRef<HTMLElement>(null);
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
-  // Its PR's message over the cards, open or folded as you left it (round 17)
+  // Its PR's message, in the page's corner, as Review has it
   const prs = prsHere().get(id) ?? [];
-  const [pr] = prs;
-  const [msgOpen, setMsgOpen] = useState(() =>
-    kept.get("treefy:diff-message", true)
-  );
-  const msgShown = Boolean(pr?.number && src.value.prBody && msgOpen);
+  const message = useMessage(prs);
   // The card a check just marked, kept in sight above the next; a press that waits for its second, and the word that a lone one didn't do it
   const acted = useRef<string>(undefined);
   const space = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
+  // The switch turned, the card read stays where it was, or gives way to the next that's new; one asked for by a note's place or the
+  // find has all of the change back
+  const { turned, inSight } = useStill(news, pane);
+  const near = selItem ? [selItem.f.path] : inSight;
+  const gone = news && all.find((x) => x.key === sel && old(x));
+  useLayoutEffect(() => {
+    if (gone && turned) {
+      const i = all.indexOf(gone);
+      const to =
+        all.slice(i).find((x) => !old(x)) ??
+        all.slice(0, i).findLast((x) => !old(x));
+      patch({ file: to?.f.path, hunk: to?.i });
+    } else if (gone) {
+      since?.flip();
+    }
+  }, [gone, turned]);
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
-  // Opened with no card picked, the first card's first change in view, not its file's first line; with its PR's message open over
-  // them, the pane at its top, the message first, as a PR's page opens on its description, the PR read late too
+  // Opened with no card picked, the first card's first change in view, not its file's first line
   useLayoutEffect(() => {
-    if (!sel && !msgShown) {
+    if (!sel) {
       landFirst(pane.current);
     }
   }, []);
-  useLayoutEffect(() => {
-    if (!sel && msgShown && pane.current) {
-      unreveal(pane.current);
-      pane.current.scrollTop = 0;
-    }
-  }, [pr?.number]);
   // What the keys pick heads the pane, the card a check marked above it, shut; a press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -293,7 +300,7 @@ function Cards({
     }
   };
   useAltWheel(pane, jump);
-  // F, anywhere, adds the card picked to the review session, with none its PR's message while it's in view; the arrows scroll the cards
+  // F, anywhere, adds the card picked to the review session, with none its PR's message while it's open; the arrows scroll the cards
   useLayoutEffect(() => {
     here.note = () => {
       const h =
@@ -303,7 +310,7 @@ function Cards({
           ? cardOf(selItem).length > 1
             ? { file: selItem.f.path }
             : { file: selItem.f.path, lines: span(h) }
-          : textInView(pane.current)
+          : textInView()
       );
     };
     here.read = () => pane.current;
@@ -333,6 +340,7 @@ function Cards({
         "split",
         "space",
         "filter",
+        "rightPanel",
         "approve",
         "changes",
         "github",
@@ -412,7 +420,7 @@ function Cards({
           requestAnimationFrame(() => reveal(c, false, true));
         }
       } else if (k === "sinceWhole") {
-        flipSince(el());
+        flipSince(since);
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(el(), pane.current, k === "moreUp");
       } else if (k === "jumpUp" || k === "jumpDown") {
@@ -438,17 +446,15 @@ function Cards({
       } else if (k === "filter") {
         pressKey(k, document);
       } else if (k === "github") {
-        openPr(pr?.url);
+        openPr(prs[0]?.url);
       } else if (k === "description") {
-        // Its PR's message folded or open, as its header does; a change with none says so
-        if (pr?.number && src.value.prBody) {
-          setMsgOpen((was) => {
-            kept.set("treefy:diff-message", !was);
-            return !was;
-          });
+        if (message.prs.length) {
+          message.tell(!message.open);
         } else {
           toast("This change has no PR message");
         }
+      } else if (k === "rightPanel") {
+        flipFiles();
       } else if (k === "approve" || k === "changes") {
         // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
         judgeKey(k, id, review);
@@ -457,124 +463,101 @@ function Cards({
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  const repo = repoShown(review);
   return (
     <div class="review">
-      {/* One slim bar: the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on
-          the right. On a narrow screen it wraps, nothing past the window's edge (ADR-120) */}
-      <ZenHead
+      <Head
         review={review}
         entry={entry}
-        where={r.file}
-        done={done}
-        total={byFile.size}
-      >
-        <div class="dbar">
-          <span
-            class="dtitle"
-            title={
-              repo
-                ? `${prs.map((x) => `${refOf(x, prs.length > 1)} ${x.title}\n`).join("")}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
-                : undefined
-            }
-          >
-            {!pr && <EntryIcon entry={entry} />}
-            <span class="mono">
-              {pr ? <PrRefs prs={prs} /> : (entry?.label ?? what(review))}
-            </span>
-          </span>
-          <span class="dfacts">
+        says={
+          <span class="num counts">
             <span class="plus">+{st.added}</span>{" "}
             <span class="minus">−{st.removed}</span>
           </span>
-          <span
-            class="progress"
-            {...tip(
-              "Files reviewed: a file counts once every change in it is marked, here or in Review"
-            )}
-          >
-            <Ring done={done} total={byFile.size} />
-            <span class="num">
-              {done}/{byFile.size}
-            </span>
-          </span>
-          {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
-          <span class="dtools">
-            <VerdictBar entry={id} r={review} />
-            {/* Check all while anything of the change is left; Uncheck all once all is, whatever the filter hides */}
-            {all.length > 1 && (
-              <AllButton
-                done={checkedAll(keysOf(all, u), u.must, m)}
-                held={
-                  keysOf(all, u).filter((k) => u.must.has(k) && !m.has(k))
-                    .length
-                }
-                what="every change listed"
-                keyed
-                onClick={() =>
-                  checkAll(keysOf(all, u), keysOf(items, u), u, titles)
-                }
-              />
-            )}
-            <NoiseMenu
-              counts={tally(
-                all.map((it) => [
-                  it.f,
-                  m.has(u.change.get(it.key) ?? ""),
-                  it.i,
-                ]),
-                gen
-              )}
-              off={all.length - items.length}
-              what="changes"
-            />
-          </span>
-        </div>
-      </ZenHead>
-      <div class="diffpanes">
+        }
+        count={
+          <FileCount
+            files={byFile.size}
+            done={done}
+            mine={keysOf(all, u)}
+            shown={() => keysOf(items, u)}
+            u={u}
+            titles={titles}
+            since={since}
+          />
+        }
+      >
+        <VerdictBar entry={id} r={review} />
+        <NoiseMenu
+          counts={tally(
+            fresh.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
+            gen
+          )}
+          off={fresh.length - items.length}
+          what="changes"
+        />
+        <button
+          type="button"
+          class="iconbtn ptoggle"
+          onClick={flipFiles}
+          aria-pressed={showFiles}
+          aria-label="The list of files"
+          {...tip(
+            showFiles ? "Hide the list of files" : "Show the list of files",
+            "rightPanel"
+          )}
+        >
+          <PanelRight />
+        </button>
+      </Head>
+      <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
-          {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}
-          {src.value.prBody &&
-            prs.map((x, i) => (
-              <PrMessage
-                key={`${x.repo}#${x.number}`}
-                pr={x}
-                named={prs.length > 1}
-                entry={id}
-                open={i ? undefined : msgOpen}
-                onToggle={(on) => {
-                  if (!i) {
-                    setMsgOpen(on);
-                    kept.set("treefy:diff-message", on);
-                  }
-                }}
-              />
-            ))}
           {cards.length ? (
             <div class="chglist">
-              {cards.map(({ its, lead }) => (
-                <ChangeCard
-                  key={its[0]!.key}
-                  its={its}
-                  review={review}
-                  u={u}
-                  sel={its.some((x) => x.key === sel)}
-                  lead={lead}
-                  must
-                  onPick={() => pick(its[0]!)}
-                  onCheck={() =>
-                    checkCard(
-                      its,
-                      !keysOf(its, u).every((k) => marks.value.has(k))
-                    )
-                  }
-                />
-              ))}
+              <Grow
+                count={cards.length}
+                at={startAt(
+                  near,
+                  inSight ? cards.map((c) => [c.its[0]!.f.path]) : []
+                )}
+                of={inSight && `${!news}`}
+                {...TURN}
+              >
+                {(from, to) =>
+                  cards
+                    .slice(from, to)
+                    .map(({ its, lead }) => (
+                      <ChangeCard
+                        key={its[0]!.key}
+                        its={its}
+                        review={review}
+                        u={u}
+                        news={news}
+                        sel={its.some((x) => x.key === sel)}
+                        lead={lead}
+                        must
+                        onPick={() => pick(its[0]!)}
+                        onCheck={() =>
+                          checkCard(
+                            its,
+                            !keysOf(its, u).every((k) => marks.value.has(k))
+                          )
+                        }
+                      />
+                    ))
+                }
+              </Grow>
             </div>
+          ) : news && !fresh.length ? (
+            <Empty icon={<Check size={20} />} title="Nothing new to you">
+              You've read all of it since your last check.{" "}
+              <button type="button" class="linkish" onClick={since?.flip}>
+                Show all of the change
+              </button>
+            </Empty>
           ) : all.length ? (
             <Empty
               icon={<Check size={20} />}
-              title={`${plural(all.length - items.length, "change")} hidden`}
+              title={`${plural(fresh.length - items.length, "change")} hidden`}
             >
               The filter hides every change.{" "}
               <button
@@ -591,68 +574,32 @@ function Cards({
             </Empty>
           )}
         </section>
+        {showFiles && <SideLine name="files" keys />}
+        {showFiles && (
+          <aside class="pane filespane" aria-label="The changed files">
+            {listed && (
+              <FilesPane
+                review={review}
+                u={u}
+                titles={titles}
+                gen={gen}
+                current={r.file}
+                onPick={(path) => {
+                  const it = all.find((x) => x.f.path === path);
+                  // Whatever a press on a card picked before it, its card comes up, the one picked already too
+                  pressed();
+                  if (it && it.f.path === r.file) {
+                    revealCard(cardEl(sel), undefined, sel);
+                  } else if (it) {
+                    pick(it);
+                  }
+                }}
+              />
+            )}
+          </aside>
+        )}
+        <Message {...message} entry={id} />
       </div>
     </div>
-  );
-}
-
-/** Its PR's message over the cards, drawn as Review's header draws one, folded and opened on its header (round 17). */
-function PrMessage({
-  pr,
-  named,
-  entry,
-  open: asked,
-  onToggle,
-}: {
-  pr: Pr;
-  /** Beside another repo's: its own repo said too. */
-  named: boolean;
-  entry: string;
-  /** Open or folded as its parent keeps it; left out, folded till it's pressed. */
-  open?: boolean;
-  onToggle: (open: boolean) => void;
-}) {
-  const [own, setOwn] = useState(false);
-  const open = asked ?? own;
-  const [text] = usePrBodies(open ? [pr] : []);
-  return (
-    <details
-      class="dmsg"
-      open={open}
-      onToggle={(e) => {
-        const on = (e.currentTarget as HTMLDetailsElement).open;
-        setOwn(on);
-        onToggle(on);
-      }}
-    >
-      <summary
-        class="dmsg-head"
-        {...tip("Show or hide its PR's message", "description")}
-      >
-        <ChevronRight size={14} class="dmsg-chev" />
-        <PrMark prs={[pr]} />
-        <span class="dmsg-title">
-          <span class="faint">{refOf(pr, named)}</span> {pr.title}
-        </span>
-        <span class="dmsg-ref mono">
-          {pr.head} → {pr.base}
-        </span>
-        {pr.url && (
-          <button
-            type="button"
-            class="iconbtn sm"
-            aria-label="Open its PR in a new tab"
-            {...tip("Open its PR on GitHub in a new tab", "github")}
-            // In a summary, whose press folds the message
-            onClick={(e) => (e.preventDefault(), openPr(pr.url))}
-          >
-            <External size={14} />
-          </button>
-        )}
-      </summary>
-      <div class="dmsg-body article prose mdv" data-at={descriptionOf(pr)}>
-        <PrText text={text} entry={entry} repo={pr.repo} />
-      </div>
-    </details>
   );
 }

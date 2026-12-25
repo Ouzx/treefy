@@ -1,176 +1,77 @@
-/* Its one slim bar (ADR-120): the change and its lines on the left, small; its progress, the verdict and the cards' tools on
-   the right. A narrow screen wraps it, nothing past the window's edge: no wider than the page, so a long title, a commit's whole SHA,
-   gives way first, cut short */
-.dbar {
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 44px;
-  padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px
-    max(16px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  font-size: var(--text-md);
-  color: var(--fg-2);
-}
-.dbar .dtitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-  color: var(--fg);
-  font-weight: 500;
-}
-.dbar .dtitle .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dbar .dfacts {
-  display: inline-flex;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-}
-/* The right side starts at the progress: pushed to the edge, or to a line of its own when the window is narrow */
-.dbar .progress {
-  margin-left: auto;
-  gap: 8px;
-}
-/* The verdict and the tools as one: a narrow window moves them to the next line whole (round 17) */
-.dbar .dtools {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.dbar .ring {
-  width: 20px;
-  height: 20px;
-}
-/* A phone's two lines: the change and its progress, then the verdict and the tools, the filter's a little tighter (round 17: the
-   others are icons alone) */
-@media (max-width: 480px) {
-  .dbar .nfilt {
-    padding-inline: 8px;
-  }
-}
 /* The cards' headers hold at the pane's top: no pane header above them any more */
 .diffpanes > .chgpane {
   --stick: 0px;
 }
-/* Diff: the change's cards, file by file, and nothing beside them */
+/* Diff: the change's cards, file by file, beside the list of its files */
 .diffpanes {
+  position: relative;
   display: grid;
   min-height: 0;
+  grid-template-columns: minmax(300px, 1fr) min(var(--side-w, 280px), 50%);
+}
+.diffpanes.nofiles {
   grid-template-columns: minmax(0, 1fr);
 }
-/* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut */
-.dmsg {
-  margin: 16px 16px 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  overflow: clip;
-  interpolate-size: allow-keywords;
+.diffpanes > .chgpane {
+  grid-column: 1;
 }
-.dmsg::details-content {
-  block-size: 0;
-  overflow-y: clip;
-  transition:
-    block-size var(--duration-medium) var(--ease-smooth-out),
-    content-visibility var(--duration-medium) allow-discrete;
+/* The list and its line over its border, in one grid area (shared/SideLine.tsx) */
+.diffpanes > :is(.filespane, .sideline) {
+  grid-area: 1 / 2;
 }
-.dmsg[open]::details-content {
-  block-size: auto;
+.filespane {
+  border-left: 1px solid var(--border);
+  background: var(--side);
 }
-.dmsg-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 14px;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-  font-size: var(--text-md);
-  color: var(--fg-2);
-  transition: background var(--duration-quick) var(--ease-smooth-out);
+/* The handle of its PR's message in the corner: the list and the cards end above it */
+.diffpanes:has(> .rcorner) > .pane {
+  padding-bottom: 52px;
 }
-.dmsg-head::-webkit-details-marker {
-  display: none;
+/* A file's name reads however deep it is: the folders' steps share 48 px at most, and a row keeps its state and its check, its counts
+   only where the name leaves them room, else on a line of their own that the row cuts off */
+.filespane .xtree {
+  --ind: min(16px * var(--indent, 1), 48px / max(1, var(--deep)));
 }
-.dmsg-head:hover {
-  background: var(--hover);
+.filespane .xs {
+  flex: 1 0 58px;
+  flex-flow: row-reverse wrap;
+  height: 20px;
+  overflow: hidden;
 }
-.dmsg[open] > .dmsg-head {
-  border-bottom: 1px solid var(--border);
+.filespane .xs > * {
+  line-height: 20px;
 }
-.dmsg-head > svg:not(.dmsg-chev) {
-  flex: none;
+.filespane .xs > .ck {
+  order: -1;
+}
+.filespane .xs > .cnt {
+  order: 2;
+}
+/* No taller than the bar's other tools */
+.chead .ptoggle {
+  width: 28px;
+  height: 28px;
+}
+/* What became of a file, in git's letter and the diff's colors */
+.gst {
+  width: 12px;
+  text-align: center;
+  font: 600 var(--text-xs) / 1 var(--font-mono);
+  color: var(--amber);
+}
+.gst.added {
   color: var(--green);
 }
-.dmsg-chev {
-  flex: none;
-  color: var(--fg-3);
-  transition: transform var(--duration-fast) var(--ease-spring);
+.gst.deleted {
+  color: var(--red);
 }
-.dmsg[open] > .dmsg-head .dmsg-chev {
-  transform: rotate(90deg);
-}
-.dmsg-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-  font-weight: 500;
-}
-.dmsg-ref {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-}
-/* On GitHub, a press of its own in the header, whose own press folds the message */
-.dmsg-head > .iconbtn {
-  flex: none;
-  margin: -4px -6px -4px 0;
-}
-.dmsg-body {
-  margin: 0;
-  font-size: var(--text-base);
-}
-/* A table in it as wide as the card, its columns sharing the room; its words kept to the prose's measure (round 17) */
-.dmsg .dmsg-body {
-  max-width: none;
-  padding: 16px;
-}
-.dmsg-body :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) {
-  max-width: 860px;
-}
-.dmsg-body table {
-  width: 100%;
-}
-/* Its own titles under the card's, never over it */
-.dmsg-body h1 {
-  font-size: var(--text-xl);
-  letter-spacing: -0.02em;
-}
-@media (max-width: 480px) {
-  .dmsg-ref {
-    display: none;
+/* A narrow window: the cards alone, the list and its button waiting for a wider one */
+@media (max-width: 900px) {
+  .diffpanes {
+    grid-template-columns: minmax(0, 1fr);
   }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dmsg::details-content,
-  .dmsg-chev {
-    transition: none;
+  .diffpanes > .filespane,
+  .chead .ptoggle {
+    display: none;
   }
 }

@@ -6,7 +6,7 @@ import Icon from "@/shared/components/Icon.astro";
 
 import CallMark from "./CallMark.astro";
 import Spans from "./Spans.astro";
-import { rows } from "./tree.ts";
+import { chipHtml, rows } from "./tree.ts";
 import type { CallSaid } from "./tree.ts";
 
 /**
@@ -162,7 +162,7 @@ const classes = (...names: (string | false | undefined)[]) =>
               {refs && r.refs.length > 0 && (
                 <span class="refs">
                   {r.refs.map((ref) => (
-                    <span class="s-coderef">{ref.text}</span>
+                    <Fragment set:html={chipHtml(ref.text, true)} />
                   ))}
                 </span>
               )}

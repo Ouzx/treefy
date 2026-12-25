@@ -29,8 +29,38 @@ const idOf = (dir: string, file = "") =>
 
 /** What a branch with no line in the merge order is asked for, and one that has it. */
 const ORDER =
-  '- No line in the merge order: say it in one sentence with treefy task --says "<what it does>", and --after <branch> for each branch that has to merge before it';
+  '- No line in the merge order: say it in one sentence with treefy task set --says "<what it does>", and --after <branch> for each branch that has to merge before it';
 const LINE = ["task", "--says", "An empty batch is no longer sent."];
+
+test("cases that don't say where they are in their function are told once for it, in next too, and hold nothing back (ADR-163)", () => {
+  const dir = fx.repo({
+    "src/job.ts": "export function send(n: number) {\n  return n;\n}\n",
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n```\n",
+  });
+  fx.branch(dir, "wt/cases", {
+    "src/job.ts":
+      "export function send(n: number) {\n  if (!n) {\n    return;\n  }\n  return n;\n}\n",
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n    ├── nothing there\n    └── a few\n```\n",
+  });
+  fx.git(dir, "checkout", "-q", "wt/cases");
+  const asks =
+    "2 cases of docs/index.md#send it don't say where in src/job.ts#send: end the line of each that has one place there with # and the first words of its code in backticks: treefy node set 'docs/index.md#<case>' '<its line> #`<words>`'";
+  expect(run(["ready"], dir)[1]).toContain(
+    `Easier to read with, and nothing waits on it:\n- ${asks}\n  - nothing there\n  - a few\n`
+  );
+  const { left, also } = JSON.parse(run(["ready", "--json"], dir)[1]);
+  expect(also).toHaveLength(1);
+  expect(JSON.stringify(left)).not.toContain("don't say where");
+  expect(run(["next"], dir)[1]).toContain(`- ${asks}\n`);
+  fx.write(dir, {
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n    ├── nothing there #`if (!n)`\n    └── a few #`return n`\n```\n",
+  });
+  fx.commit(dir, {}, "say where");
+  expect(run(["ready"], dir)[1]).not.toContain("Easier to read");
+});
 
 describe("treefy ready reads the change's place in the merge order (ADR-139)", () => {
   const left = (dir: string) => run(["ready"], dir)[1];
@@ -48,7 +78,7 @@ describe("treefy ready reads the change's place in the merge order (ADR-139)", (
       ws
     );
     expect(left(wt)).toContain(
-      "- It waits for work that waits for it: one of them merges first: treefy task --after <branch>, or --after none\n  - wt/other"
+      "- It waits for work that waits for it: one of them merges first: treefy task set --after <branch>, or --after none\n  - wt/other"
     );
   });
 });
@@ -380,7 +410,7 @@ describe("treefy notes and treefy tour", () => {
     run(LINE, wt);
     // Its PR open, its place among the others is an agent's to say (ADR-146)
     expect(ready()[1]).toContain(
-      "- Nobody gave it a place in the merge order: treefy order lists every open PR's work; arrange it with treefy order <branch> <branch> …, all of them, the first to merge first\n"
+      "- Nobody gave it a place in the merge order: treefy order lists every open PR's work; arrange it with treefy order set <branch> <branch> …, all of them, the first to merge first\n"
     );
     arrange(store, ["wt/send"]);
     run(["notes", "--resolve", "n-open"], wt);
@@ -591,7 +621,7 @@ describe("treefy notes and treefy tour", () => {
     arrange(store, ["wt/send"]);
     // A PR in each of two repos: which merges first is the agent's to say
     expect(ready()[1]).toContain(
-      "- It changes app and lib, and nothing says which of its PRs merges first: treefy task --repos app,lib, the first to merge first"
+      "- It changes app and lib, and nothing says which of its PRs merges first: treefy task set --repos app,lib, the first to merge first"
     );
     run(["task", "--repos", "lib,app"], wt);
     both([lib]);

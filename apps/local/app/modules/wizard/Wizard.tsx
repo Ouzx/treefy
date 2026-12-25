@@ -11,13 +11,15 @@ import {
 } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { Empty, Loading, Ring, useSlide } from "../../shared/bits";
+import { Empty, Loading, useSlide, Words } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
+import { follow } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
 import { FlowTree } from "../../shared/FlowTree";
 import type { Decor } from "../../shared/FlowTree";
+import { Grow } from "../../shared/grow";
 import { useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -39,7 +41,7 @@ import {
 import { stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
-import { covered, useLayer } from "../../shared/Modal";
+import { covered } from "../../shared/Modal";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -68,25 +70,30 @@ import {
 } from "../../store";
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
+import { Chain } from "../prs/Chain";
+import { Algo, landCase } from "../review/Algo";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
+import { casesOf, oneTree, partsOf } from "../review/one";
+import type { One } from "../review/one";
 import {
-  AllButton,
   allRead,
   cardInView,
   check,
+  everyMark,
   docRows,
   doubtsOf,
-  flipSince,
   hunkIn,
   openMore,
   said,
+  startedOver,
   titlesOf,
-  what,
 } from "../review/Review";
+import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -98,21 +105,27 @@ import {
   fromTour,
   HEAD,
   marksOf,
+  readWith,
   stayedOn,
   stepId,
+  stepsSince,
   turnOf,
   wasOf,
 } from "./steps";
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
+import { WholeTree, wholeTree } from "./WholeTree";
 
-/** What the keys stop at in a step: a card of its changes, or a group of the closing step. */
+/** What the keys stop at in a step: a card of its changes, a case of its algorithm, or a group of the closing step. */
 interface Stop {
   key: string;
   its: Item[];
   fold?: Fold;
+  one?: One;
 }
+/** The pick that stands for a case; no change's key looks so. */
+const caseKey = (o: One) => `@case:${o.key}`;
 
 /** What it asks your agent for where a walk has none. */
 const ASK =
@@ -204,7 +217,7 @@ function Walk({
   const doubted = doubtsOf(review);
   const excused = excusedIn(id, review);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
-  const steps = useMemo(
+  const every = useMemo(
     () =>
       walkOf({
         own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
@@ -215,6 +228,14 @@ function Walk({
       }),
     [tour, review, views, u, rank, pre, doubted, excused]
   );
+  const seenKey = `treefy:seen:${name.value}:${id}`;
+  const seen = seenAt(seenKey);
+  // Since your last check, or all of the change: the steps you had read as it turned stay out, not those you read now
+  const { since, news } = useSince(id, u, review);
+  const steps = useMemo(() => {
+    const had = seenAt(seenKey);
+    return news ? stepsSince(every, news, u, (s) => had.has(stepId(s))) : every;
+  }, [every, news]);
   // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = {
@@ -231,8 +252,6 @@ function Walk({
     };
     return () => void (walked.value = undefined);
   }, [review, steps]);
-  const seenKey = `treefy:seen:${name.value}:${id}`;
-  const seen = seenAt(seenKey);
   // The walk made again, as its agent commits or writes a tour, may have put a step before the one you read: that one stays the one
   const { step: asked } = route.value;
   const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
@@ -240,7 +259,7 @@ function Walk({
     const at = Math.max(0, Math.min(steps.length - 1, asked ?? 0));
     const was = read.current;
     return was && was.steps !== steps && was.asked === asked
-      ? stayedOn(steps, was.step, at)
+      ? stayedOn(steps, was.step, at, was.steps)
       : at;
   }, [steps, asked]);
   const step = steps[i];
@@ -260,21 +279,20 @@ function Walk({
         )
       : [];
   // As the marks are now, not as they were drawn: a step just marked is done
-  const doneAt = (k: number) => {
-    const s = steps[k]!;
-    return s.keys.length
+  const isDone = (s: Step) =>
+    s.keys.length
       ? s.keys.every((x) => marks.value.has(x))
       : seenAt(seenKey).has(stepId(s));
-  };
-  const done = steps.filter((_, k) => doneAt(k)).length;
+  const doneAt = (k: number) => isDone(steps[k]!);
+  const done = every.filter(isDone).length;
   /** At its last step with all of it reviewed. */
-  const over = i === steps.length - 1 && done === steps.length;
+  const over = i === steps.length - 1 && done === every.length;
   // All it may do at once done: a step with only must-read changes left waits for their own checks
   const allDone =
     done > 0 &&
-    steps.every(
-      (s, k) =>
-        doneAt(k) ||
+    every.every(
+      (s) =>
+        isDone(s) ||
         (s.keys.length > 0 && s.keys.every((x) => m.has(x) || u.must.has(x)))
     );
   const to = (k: number) =>
@@ -313,8 +331,8 @@ function Walk({
         ? [...seen, ...steps.filter((s) => !s.keys.length).map(stepId)]
         : undefined
     );
-    check(
-      [...new Set(steps.flatMap((s) => s.keys))],
+    const did = check(
+      on ? [...new Set(steps.flatMap((s) => s.keys))] : everyMark(u),
       on,
       u,
       titles,
@@ -322,6 +340,9 @@ function Walk({
       false,
       (did) => keepSeen(seenKey, did ? now : was)
     );
+    if (did && !on) {
+      startedOver();
+    }
   };
   const next = () => {
     if (step && !step.keys.length) {
@@ -365,12 +386,14 @@ function Walk({
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
   useWidth(main);
+  const { inSight } = useStill(news, main);
   // A card picked among the step's changes: the keys are among them, as in Review once D went in; none picked, on the steps. Each
   // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
   // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on
   const [pick, setPick] = useState<string>();
   const left = useRef(new Map<number, string>());
   const into = useRef(false);
+  const landOn = useRef<string>(undefined);
   const acted = useRef<string>(undefined);
   // The closing step's groups open, by title: each a line until then
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -384,25 +407,53 @@ function Walk({
       }
       return n;
     });
-  // What the keys stop at in the step, in the order it draws them: its cards, each node's own in a flow's step; the groups of the
-  // closing one, an open group's cards after it
+  // The nodes of its algorithms as Review has them, read with their function (review/Algo.tsx)
+  const whole = steps.some((s) => s.cases || s.parts?.some((x) => x.cases));
+  const tree = useMemo(
+    () =>
+      whole
+        ? oneTree(p.catalog, review, views, u, excused, "", [], news)
+        : undefined,
+    [whole, p.catalog, review, views, u, excused, news]
+  );
+  const algoAt = (node?: string, cases?: readonly string[]) =>
+    cases && node !== undefined
+      ? tree?.at(step?.v?.doc.path ?? "", node)
+      : undefined;
+  // What the keys stop at in the step, in the order it draws them: its cases, its cards, each node's own in a flow's step; the groups
+  // of the closing one, an open group's cards after it
   const stops = useMemo<Stop[]>(() => {
-    const of = (items: Item[]) =>
-      cardsOf(items).map(({ its }) => ({ key: its[0]!.key, its }));
+    const of = (items: Item[], one?: One): Stop[] => [
+      ...(one ? casesOf(one) : []).flatMap(({ o }) =>
+        o.own.length ? [{ key: caseKey(o), its: [], one: o }] : []
+      ),
+      ...cardsOf(items).map(({ its }) => ({ key: its[0]!.key, its })),
+    ];
     return step?.folds
       ? step.folds.flatMap((fold) => [
           { key: foldKey(fold), its: [], fold },
           ...(open.has(fold.title) ? of(fold.items) : []),
         ])
       : step?.parts
-        ? step.parts.flatMap((x) => of(x.items))
-        : of(step?.items ?? []);
-  }, [step, open]);
+        ? step.parts.flatMap((x) => of(x.items, algoAt(x.node, x.cases)))
+        : of(step?.items ?? [], algoAt(step?.node, step?.cases));
+  }, [step, open, tree]);
   const card = stops.find(
     (c) => c.key === pick || c.its.some((x) => x.key === pick)
   );
+  /** The case picked, one the change leaves alone too, which the keys don't stop at. */
+  const picked = pick?.startsWith("@case:")
+    ? [
+        algoAt(step?.node, step?.cases),
+        ...(step?.parts ?? []).map((x) => algoAt(x.node, x.cases)),
+      ]
+        .flatMap((o) => (o ? casesOf(o) : []))
+        .find((c) => caseKey(c.o) === pick)?.o
+    : undefined;
   const keysOf = (c: Stop) =>
-    c.fold?.keys ?? c.its.flatMap((x) => u.change.get(x.key) ?? []);
+    c.fold?.keys ??
+    c.one?.own ??
+    c.its.flatMap((x) => u.change.get(x.key) ?? []);
   const cardEl = (key?: string) =>
     key === undefined
       ? undefined
@@ -410,12 +461,17 @@ function Walk({
         ? main.current?.querySelector<HTMLElement>(
             `[data-fold="${CSS.escape(key)}"]`
           )
-        : hunkIn(main.current, key)?.closest(".chg");
+        : key.startsWith("@case:")
+          ? main.current?.querySelector<HTMLElement>(
+              `.case[data-key="${CSS.escape(key.slice(6))}"]`
+            )
+          : hunkIn(main.current, key)?.closest(".chg");
   // A new step opens on the steps; gone on from among the changes, at its first change left
   useLayoutEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(go ? HEAD : undefined);
+    setPick(landOn.current ?? (go ? HEAD : undefined));
+    landOn.current = undefined;
   }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
@@ -424,6 +480,8 @@ function Walk({
     if (!pressed() && pick) {
       if (pick === HEAD) {
         reveal(main.current?.querySelector(".wcard"), true, !!marked);
+      } else if (picked) {
+        landCase(main.current, picked);
       } else {
         revealCard(cardEl(pick), marked, pick);
       }
@@ -592,7 +650,7 @@ function Walk({
           left.current.set(i, pick);
           setPick(undefined);
         }
-        reveal(row(), false);
+        follow(row());
       } else if (k === "nextNode" || k === "prevNode") {
         const down = k === "nextNode";
         const j = stepTo(steps.length, i, down);
@@ -626,7 +684,7 @@ function Walk({
           flash(row());
         }
       } else if (k === "sinceWhole") {
-        flipSince(cardEl(pick));
+        flipSince(since);
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(
           cardEl(pick) ?? cardInView(main.current),
@@ -667,7 +725,7 @@ function Walk({
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
   /** The step open's row in the side. */
   const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
-  useEffect(() => void reveal(sideRow(), false), [i]);
+  useLayoutEffect(() => follow(sideRow()), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   // Where a step is, as a chapter: its flow's title, or its file
@@ -688,45 +746,104 @@ function Walk({
       x === chapters.slice(k + 1).find(Boolean) &&
       x
   );
-  // A list of changes as cards, `node` the one they're read under
+  // What a long step holds, its nodes or its cards, drawn from what's read outward as the switch turns
+  const long = useMemo(
+    (): string[][] =>
+      step?.parts?.map((x) => x.items.map((y) => y.f.path)) ??
+      cardsOf(step?.items ?? []).map((c) => [c.its[0]!.f.path]),
+    [step]
+  );
+  const grow = {
+    count: long.length,
+    at: startAt(
+      card?.its[0] ? [card.its[0].f.path] : inSight,
+      inSight ? long : []
+    ),
+    of: inSight && `${!news} ${me}`,
+    ...TURN,
+  };
+  /** A card's own check: its changes, and with the step's last of them, its node's words. */
+  const checkIts = (its: readonly Item[]) => {
+    const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
+    const on = !keys.every((k) => marks.value.has(k));
+    check(
+      [...keys, ...(on ? wordsWith(keys) : [])],
+      on,
+      u,
+      titles,
+      "code",
+      true
+    );
+  };
+  /** A file's changes as a card, `node` the one they're read under. */
+  const cardOn = (
+    { its, lead }: ReturnType<typeof cardsOf>[number],
+    node?: string
+  ) => (
+    <ChangeCard
+      key={its[0]!.key}
+      its={its}
+      review={review}
+      u={u}
+      news={news}
+      sel={its.some((x) => x.key === pick)}
+      lead={lead}
+      // Another node's sign: this change is read here, not in its step, and no tree here shows it
+      must={!(node !== undefined && step?.v?.must.has(node))}
+      parts={
+        step?.v && node !== undefined
+          ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({
+              v: step.v!,
+              id: x,
+            }))
+          : undefined
+      }
+      onPick={() => setPick(its[0]!.key)}
+      onCheck={() => checkIts(its)}
+    />
+  );
+  /** An algorithm's words, its cases and its function in one card, as Review reads them. */
+  const algo = (o: One, node: string, items: Item[]) => (
+    <Algo
+      o={o}
+      cases={casesOf(o)}
+      items={items}
+      review={review}
+      u={u}
+      news={news}
+      pick={picked}
+      change={picked ? undefined : pick}
+      acts={{
+        pick: (c, it) => setPick(it?.key ?? caseKey(c)),
+        check: (c) =>
+          check(
+            c.own,
+            !c.own.every((k) => marks.value.has(k)),
+            u,
+            titles,
+            "tree",
+            true
+          ),
+        checkCard: (it) =>
+          checkIts(items.filter((x) => x.f.path === it.f.path)),
+      }}
+    >
+      <NodeCard
+        v={step!.v!}
+        id={node}
+        u={u}
+        news={news}
+        has
+        sel={pick === HEAD}
+      />
+    </Algo>
+  );
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
-      <div class="chglist">
-        {cardsOf(items).map(({ its, lead }) => (
-          <ChangeCard
-            key={its[0]!.key}
-            its={its}
-            review={review}
-            u={u}
-            sel={its.some((x) => x.key === pick)}
-            lead={lead}
-            // Another node's sign: this change is read here, not in its step, and no tree here shows it
-            must={!(node !== undefined && step?.v?.must.has(node))}
-            parts={
-              step?.v && node !== undefined
-                ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({
-                    v: step.v!,
-                    id: x,
-                  }))
-                : undefined
-            }
-            onPick={() => setPick(its[0]!.key)}
-            onCheck={() => {
-              const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
-              const on = !keys.every((k) => marks.value.has(k));
-              check(
-                [...keys, ...(on ? wordsWith(keys) : [])],
-                on,
-                u,
-                titles,
-                "code",
-                true
-              );
-            }}
-          />
-        ))}
-      </div>
+      <div class="chglist">{cardsOf(items).map((c) => cardOn(c, node))}</div>
     );
+  /** The step's algorithm, where its node names one's function. */
+  const mine = algoAt(step?.node, step?.cases);
   return (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
@@ -735,7 +852,8 @@ function Walk({
             <Wand size={14} />{" "}
             {tour ? "Your agent's tour" : "The changed nodes, in turn"}
           </div>
-          <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
+          <Chain entry={entry} review={review} tight />
+          {tour?.title && <h2>{tour.title}</h2>}
           {tour?.intro && (
             <div
               class="prose small"
@@ -764,19 +882,14 @@ function Walk({
               )}
             </div>
           )}
-          <div class="wprog">
-            <Ring done={done} total={steps.length} />
-            <span class="num" {...tip("Steps done")}>
-              {done}/{steps.length}
-            </span>
-            {steps.length > 1 && (
-              <AllButton
-                done={allDone}
-                what="every step"
-                onClick={() => checkSteps(!allDone)}
-              />
-            )}
-          </div>
+          <Count
+            done={done}
+            total={every.length}
+            of="Steps done"
+            all={allDone}
+            since={since}
+            onAll={() => checkSteps(!allDone)}
+          />
         </div>
         <ol class="wlist" ref={list}>
           {steps.map((s, k) => {
@@ -806,7 +919,9 @@ function Walk({
                     <span class="wn">
                       {doneAt(k) ? <Check size={11} /> : k + 1}
                     </span>
-                    <span class="wt">{s.title}</span>
+                    <span class="wt">
+                      <Words text={s.title} />
+                    </span>
                     {s.call && s.call !== "✓" && <CallMark call={s.call} />}
                   </button>
                 </li>
@@ -820,7 +935,7 @@ function Walk({
         {step ? (
           <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
-              {step.title}
+              <Words text={step.title} />
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
               {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
             </h2>
@@ -830,6 +945,15 @@ function Walk({
                 dangerouslySetInnerHTML={{ __html: md(step.text) }}
               />
             )}
+            {step.more?.map((x) => (
+              <section key={x.title} class="wmore">
+                <h3>{x.title}</h3>
+                <div
+                  class="prose"
+                  dangerouslySetInnerHTML={{ __html: md(x.text) }}
+                />
+              </section>
+            ))}
             {step.at.doc && step.node === undefined && step.at.node && (
               <div class="callout">
                 <span>
@@ -839,28 +963,69 @@ function Walk({
               </div>
             )}
             {step.v && (step.node !== undefined || step.parts) && (
-              <Context
-                v={step.v}
-                ids={step.parts?.map((x) => x.node) ?? [step.node!]}
-                u={u}
-              />
+              // A flow of a thousand nodes comes whole a frame after the switch turned
+              <Grow {...grow} step={Infinity}>
+                {(a, b) => (
+                  <Context
+                    v={step.v!}
+                    ids={
+                      step.parts?.slice(a, b).map((x) => x.node) ?? [step.node!]
+                    }
+                    cases={step.cases}
+                    u={u}
+                  />
+                )}
+              </Grow>
             )}
-            {step.v && step.node !== undefined && (
+            {mine && algo(mine, step.node!, step.items)}
+            {step.v && step.node !== undefined && !mine && (
               <NodeCard
                 v={step.v}
                 id={step.node}
+                u={u}
+                news={news}
                 has={step.items.length > 0}
                 sel={pick === HEAD}
               />
             )}
-            {step.parts?.map((x) => (
-              <section class="wpart" key={x.node}>
-                <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
-                <NodeCard v={step.v!} id={x.node} has={x.items.length > 0} />
-                {listed(x.items, x.node)}
-              </section>
-            ))}
-            {!step.parts && !step.folds && listed(step.items, step.node)}
+            {step.parts && (
+              <Grow {...grow}>
+                {(a, b) =>
+                  step.parts!.slice(a, b).map((x) => (
+                    <section class="wpart" key={x.node}>
+                      <h3>
+                        <Words text={step.v!.m.names.get(x.node) ?? x.node} />
+                      </h3>
+                      {algoAt(x.node, x.cases) ? (
+                        algo(algoAt(x.node, x.cases)!, x.node, x.items)
+                      ) : (
+                        <>
+                          <NodeCard
+                            v={step.v!}
+                            id={x.node}
+                            u={u}
+                            news={news}
+                            has={x.items.length > 0}
+                          />
+                          {listed(x.items, x.node)}
+                        </>
+                      )}
+                    </section>
+                  ))
+                }
+              </Grow>
+            )}
+            {!step.parts && !step.folds && !mine && step.items.length > 0 && (
+              <div class="chglist">
+                <Grow {...grow}>
+                  {(a, b) =>
+                    cardsOf(step.items)
+                      .slice(a, b)
+                      .map((c) => cardOn(c, step.node))
+                  }
+                </Grow>
+              </div>
+            )}
             {step.folds && (
               <Folds
                 folds={step.folds}
@@ -882,8 +1047,17 @@ function Walk({
                 draw={(items) => listed(items)}
               />
             )}
-            {step.place && <NamedCode place={step.place} />}
+            {step.place && (
+              <NamedCode place={step.place} named={step.node !== undefined} />
+            )}
           </div>
+        ) : news && every.length ? (
+          <Empty icon={<Check size={20} />} title="Nothing new to you">
+            You've read all of it since your last check.{" "}
+            <button type="button" class="linkish" onClick={since?.flip}>
+              Show all of the change
+            </button>
+          </Empty>
         ) : (
           <Empty icon={<Check size={20} />} title="Nothing to walk through">
             This change has no node and no code to review.
@@ -945,26 +1119,47 @@ function Walk({
           </div>
         )}
       </section>
+      <WholeTree
+        review={review}
+        views={views}
+        u={u}
+        news={news}
+        steps={steps}
+        step={step}
+        to={(k, o) => {
+          // An algorithm's case is picked in its step
+          const [p] = partsOf(o);
+          const key =
+            p && readWith(p.v, p.id) !== undefined ? caseKey(o) : undefined;
+          if (k === i) {
+            setPick(key);
+          } else {
+            landOn.current = key;
+            to(k);
+          }
+        }}
+      />
     </div>
   );
 }
 
 /**
  * A step's nodes in their flow: one with the nodes above it and its children, several with the nodes above them, as the flow draws them.
- * Another node pressed says what it says right there, under the tree; pressed again, or Esc, it's gone, and the step where it was.
+ * A press on it opens the whole tree over the page (WholeTree.tsx), where the step is in it.
  */
 function Context({
   v,
   ids: shown,
+  cases,
   u,
 }: {
   v: DocView;
   ids: string[];
+  /** Read under it, with the code: not here too. */
+  cases?: readonly string[];
   u: Units;
 }) {
   const m = marks.value;
-  const [look, setLook] = useState<string>();
-  useLayer(look !== undefined, () => setLook(undefined));
   const keep = useMemo(() => {
     const ids = new Set(shown.flatMap((id) => [...ancestors(id), id]));
     const id = shown.length === 1 ? shown[0] : undefined;
@@ -977,8 +1172,11 @@ function Context({
     for (const was of wasOf(v).values()) {
       ids.delete(was);
     }
+    for (const x of cases ?? []) {
+      ids.delete(x);
+    }
     return ids;
-  }, [v, shown.join(",")]);
+  }, [v, shown.join(","), cases]);
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
     // The one node of a step has its call by the step's title
@@ -989,8 +1187,8 @@ function Context({
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.has(x),
     codes: v.links.get(x)?.length,
-    // Said whole under the tree: the step's own, and one pressed
-    read: x === look || shown.includes(x),
+    // Said whole under the tree
+    read: shown.includes(x),
   });
   // A flow's first node is most often its title; where it isn't, the doc's is over it
   const [root = ""] = v.m.names.values();
@@ -1006,18 +1204,11 @@ function Context({
         tree={v.m.tree}
         doc={v.doc.path}
         keep={(x) => keep.has(x)}
-        sel={look ?? (shown.length === 1 ? shown[0] : undefined)}
+        sel={shown.length === 1 ? shown[0] : undefined}
         decor={decor}
-        onPress={(x) =>
-          setLook(x === look || shown.includes(x) ? undefined : x)
-        }
+        onPress={() => (wholeTree.value = true)}
         dense
       />
-      {look !== undefined && (
-        <div class="wlook" key={look}>
-          <NodeCard v={v} id={look} has={false} />
-        </div>
-      )}
     </div>
   );
 }

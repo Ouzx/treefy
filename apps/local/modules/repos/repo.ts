@@ -11,11 +11,19 @@ import { io } from "../../shared/io";
 import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
+import { lanes as lanesOf } from "../prs/lanes";
 import { basesOf, graphIn, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
-import { holding, projectStamp, reviewStamp, sceneOf } from "./scene";
+import {
+  holding,
+  lanesStamp,
+  placesStamp,
+  projectStamp,
+  reviewStamp,
+  sceneOf,
+} from "./scene";
 import type { Scene } from "./scene";
 
 /** Each repo's branches here as its PRs were last read with, and when. */
@@ -233,6 +241,16 @@ export const repoAt = (
     !again && !syncing && last && Date.now() - Date.parse(last.at) < SYNC_EVERY
       ? Promise.resolve({ ...last, moved: false })
       : (syncing ??= syncAll().finally(() => (syncing = undefined)));
+  // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
+  const lanes = keep(
+    () => lanesOf(io, top),
+    0,
+    disk("lanes"),
+    async () => {
+      const s = await now();
+      return s && lanesStamp(s);
+    }
+  );
   // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
   // one kept. Each reads the links into the repos linked to the project there (links.ts), and its copy on disk is kept by them
   // too. The newest 100 asked for are held, the one asked for longest ago dropped first: asked again, it starts from its copy on disk
@@ -318,7 +336,7 @@ export const repoAt = (
     return watched?.ready;
   };
   const watching = (on: boolean) => ((listened = on), watch());
-  // Read ahead, where no copy on disk holds it: the project, its PRs, then each review it lists that is still someone's turn,
+  // Read ahead, where no copy on disk holds it: the project, its PRs and lanes, then each review it lists that is still someone's turn,
   // one at a time, in its order; one of a branch that's done or a commit that's in is built as it's opened. Watched meanwhile, so each
   // has the stamp of what it was built from, and the page that opens next has none of them built again
   const ahead = async () => {
@@ -326,7 +344,9 @@ export const repoAt = (
     try {
       await watch();
       const p = await project.value();
-      await prs.ahead().catch(() => undefined);
+      await Promise.all(
+        [prs, lanes].map((k) => k.ahead().catch(() => undefined))
+      );
       for (const e of p.entries) {
         if (reading && !e.stale && !e.integrated) {
           await reviewOf(e.id)
@@ -354,6 +374,7 @@ export const repoAt = (
     prsInside,
     prBody,
     sync,
+    lanes,
     reviewOf,
     /** Drops the reviews held, so each is read again: the repos linked to the project changed. */
     forget: () => reviews.clear(),
@@ -362,6 +383,11 @@ export const repoAt = (
     close,
     /** Something here was written by an ask: what is asked next is read anew, before the watcher hears of it. */
     wrote: () => void (scene = undefined),
+    /** The stamp of where the workspace's branches and worktrees stand, for an answer read from those. */
+    places: async () => {
+      const s = await now();
+      return s && placesStamp(s);
+    },
   };
 };
 

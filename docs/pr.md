@@ -1,7 +1,7 @@
 # A pull request's flow
 
 ```tree
-A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, apps/cli/treefy.ts)
+A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/pull-requests.md, apps/cli/treefy.ts)
 ├── 1. The flows and the flags → `treefy review --body` → packages/core/src/body.ts#parts
 │   ├── Each tree doc the change touches or that explains its code → its tree diff, then each section it changed → packages/core/src/body.ts#flows
 │   ├── Each flag on a line of its own, with the answer kept to it
@@ -28,6 +28,7 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
     ├── No tour or pre-review, one older than the change's last commit, or one with no step in one of its repos
     ├── No line in the merge order, no repo said to merge first with a PR in several, or work it waits for that waits for it → apps/cli/verbs/ready.ts#placeLeft ← see [[docs/tasks]]
     ├── The places a current pre-review calls ✗
+    ├── The doubts said on it whose lines were edited since, which its reviewer would never read → apps/cli/verbs/ready.ts#lostIn
     ├── The notes open on the change, in any session
     └── Apart from what's left, passing or not: the code that needs no node, counted by rule and by kind, then each file its agent excused, with why → apps/cli/verbs/ready.ts#spared
 ```

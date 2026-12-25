@@ -3,18 +3,19 @@ import { effect, signal, untracked } from "@preact/signals";
 import { stats } from "../../shared/derive";
 import { takenAs } from "../../shared/keys";
 import { openIn } from "../../shared/prs";
+import { Stretches, sumOf } from "../../shared/stretches";
 import { hearUsed, used } from "../../shared/used";
 import { name, reviews, route, src, toast, version } from "../../store";
 import type { Route } from "../../store";
 import type { Recorded, Used, UsedLine } from "../../types";
-import { idOf, nameOf, Spent, thrown } from "./names";
+import { IDLE, idOf, nameOf, thrown } from "./names";
 
 /** Whether treefy records how you use it, and where, as the server says; none till it's asked, nor on a snapshot page. */
 export const recorded = signal<Recorded | undefined>(undefined);
 
 /** What a press may be on: a control, or a row that opens. */
 const CONTROL =
-  'button, a, summary, input, textarea, select, [role="switch"], [role="option"], .press, .ch';
+  'button, a, summary, [role="button"], input, textarea, select, [role="switch"], [role="option"], .press, .ch';
 /** Text the app only shows, an author's: a link in it has no name of ours. */
 const WRITTEN = ".prose, .mdv, .article";
 /** How often what was done goes to the server, in ms. */
@@ -68,9 +69,12 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
       await send(all).catch(() => void load());
     }
   };
-  const spent = new Spent(performance.now());
+  const spent = new Stretches(IDLE);
+  const seen = () => spent.saw(performance.now());
+  seen();
   const time = ({ view, entry }: Partial<Route> = route.peek()) => {
-    const ms = spent.take(performance.now());
+    seen();
+    const ms = Math.round(sumOf(spent.take()));
     if (ms) {
       tell({ t: "time", ms, ...(entry && { change: entry }) }, view);
     }
@@ -111,13 +115,14 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
       }
     }, 0);
   };
-  const seen = () => spent.saw(performance.now());
   const hidden = () => {
     if (document.visibilityState === "hidden") {
       time();
+      // The time between isn't the page's
+      spent.leave(performance.now());
       void flush();
     } else {
-      spent.back(performance.now());
+      seen();
     }
   };
   const failed = (e: ErrorEvent | PromiseRejectionEvent) => {

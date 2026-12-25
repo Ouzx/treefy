@@ -16,11 +16,15 @@ export type Span =
         | "alt"
         | "step"
         | "option"
-        | "leader";
+        | "leader"
+        /** A word its writer says the kind of, `state#ON_DELIVERY` (`chipOf`). */
+        | "chip";
       text: string;
     }
   | ({ kind: "code"; text: string } & Partial<Place>)
   | ({ kind: "coderef"; text: string } & Place)
+  /** `#` and code in backticks: the part of the code its node, or the one above, names, that starts with these words (`partLines`). */
+  | { kind: "part"; text: string; words: string }
   /** `[[doc]]` or `[[doc#node label]]`, and after `|` the words to show: another tree doc, or a node in it. */
   | {
       kind: "wikilink";
@@ -35,11 +39,15 @@ const EXT = String.raw`\.[A-Za-z]\w*`;
 const AT = String.raw`${EXT}(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`;
 /** A whole file: a path that holds a / and ends in an extension. */
 const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`;
+/** What a chip may be: its writer names one of these, and nothing here guesses it. */
+const KINDS = "http|state|event|table|role|env|job|tag";
+/** A kind, `#` and a value: up to the next space, a bracket or the signs that end a sentence; or anything in double quotes. */
+const CHIP = String.raw`(?<chip>(?<![\w./#-])(?:${KINDS})#(?:"[^"\n]+"|[^\s"()\x60]*[^\s"()\x60.,;:!?…'’]))`;
 // Whitespace runs are matched from their start only, so a long run costs one pass.
 // A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
-  String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
+  String.raw`(?<code>\`[^\`]+\`)|(?<part>(?<![\w\`])#\`[^\`\n]+\`)|${CHIP}|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
     String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   "g"
 );
@@ -113,6 +121,8 @@ function tokens(text: string): Span[] {
         text: code,
         ...(WHOLE_REF.test(code) ? target(code) : {}),
       });
+    } else if (kind === "part") {
+      out.push({ kind, text: value, words: value.slice(2, -1) });
     } else if (kind === "coderef") {
       out.push({ kind: "coderef", text: value, ...target(value) });
     } else if (kind === "wikilink") {
@@ -205,3 +215,152 @@ export const textOf = (list: Span[]): string =>
           : s.text
     )
     .join("");
+
+/** The answers of HTTP that a chip says in words. */
+const ANSWERS: Record<string, string> = {
+  100: "Continue",
+  101: "Switching Protocols",
+  103: "Early Hints",
+  200: "OK",
+  201: "Created",
+  202: "Accepted",
+  204: "No Content",
+  206: "Partial Content",
+  301: "Moved Permanently",
+  302: "Found",
+  303: "See Other",
+  304: "Not Modified",
+  307: "Temporary Redirect",
+  308: "Permanent Redirect",
+  400: "Bad Request",
+  401: "Unauthorized",
+  402: "Payment Required",
+  403: "Forbidden",
+  404: "Not Found",
+  405: "Method Not Allowed",
+  406: "Not Acceptable",
+  408: "Request Timeout",
+  409: "Conflict",
+  410: "Gone",
+  411: "Length Required",
+  412: "Precondition Failed",
+  413: "Content Too Large",
+  414: "URI Too Long",
+  415: "Unsupported Media Type",
+  416: "Range Not Satisfiable",
+  418: "I'm a teapot",
+  421: "Misdirected Request",
+  422: "Unprocessable Content",
+  423: "Locked",
+  424: "Failed Dependency",
+  425: "Too Early",
+  426: "Upgrade Required",
+  428: "Precondition Required",
+  429: "Too Many Requests",
+  431: "Request Header Fields Too Large",
+  451: "Unavailable For Legal Reasons",
+  500: "Internal Server Error",
+  501: "Not Implemented",
+  502: "Bad Gateway",
+  503: "Service Unavailable",
+  504: "Gateway Timeout",
+  507: "Insufficient Storage",
+};
+const SAYS: Record<string, string> = {
+  http: "HTTP",
+  state: "State",
+  event: "Event",
+  table: "Table",
+  role: "Role",
+  env: "Setting",
+  job: "Job",
+  tag: "Tag",
+};
+
+/** A stretch of a chip's value: a method, what parts one from the next, a path's words or a parameter in it; else the value whole. */
+export interface ChipPart {
+  text: string;
+  is?: "method" | "gap" | "path" | "param";
+}
+const METHOD = "(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)";
+/** Methods, a path, or both; a path is all from its first slash on. */
+const ROUTE = new RegExp(
+  String.raw`^(?:(${METHOD}(?:(?:\s*[|,/]\s*|\s+)${METHOD})*)(?:(\s+)(?=\/)|$))?(\/.*)?$`
+);
+/** A path's parameter: `:id` after a slash, `{id}`, `[id]`, `[[...rest]]`, `<id>`, or a star for the rest of it. */
+const PARAM =
+  /((?<=\/):[\p{L}\p{N}_]+|\{[^{}]+\}|\[\[[^[\]]+\]\]|\[[^[\]]+\]|<[^<>]+>|\*+)/u;
+/** An HTTP chip's value in pieces, none lost; whole where it's neither a method nor a path, never half of it. */
+function routeOf(value: string): ChipPart[] {
+  const [, methods = "", gap = "", path = ""] = ROUTE.exec(value) ?? [];
+  const parts: ChipPart[] = [
+    ...methods
+      .split(new RegExp(`(${METHOD})`))
+      .map((text, i): ChipPart => ({ text, is: i % 2 ? "method" : "gap" })),
+    { text: gap, is: "gap" as const },
+    ...path
+      .split(PARAM)
+      .map((text, i): ChipPart => ({ text, is: i % 2 ? "param" : "path" })),
+  ].filter((p) => p.text);
+  return parts.length ? parts : [{ text: value }];
+}
+
+/**
+ * A chip read: its kind, its value and that in pieces, what is written round it and isn't shown, what it is in words, for its tooltip, and
+ * the word the code has for it.
+ */
+export function chipOf(text: string) {
+  const i = text.indexOf("#");
+  const is = text.slice(0, i);
+  const quote = text[i + 1] === '"' ? '"' : "";
+  const value = text.slice(i + 1 + quote.length, text.length - quote.length);
+  const parts = is === "http" ? routeOf(value) : [{ text: value }];
+  const answer = is === "http" && ANSWERS[value];
+  const column = is === "table" ? value.lastIndexOf(".") : -1;
+  return {
+    is,
+    lead: `${is}#${quote}`,
+    value,
+    tail: quote,
+    parts,
+    says: answer
+      ? `${value} ${answer}`
+      : column > 0
+        ? `Column of ${value.slice(0, column)}`
+        : SAYS[is]!,
+    word:
+      parts
+        .filter((p) => p.is === "path" || p.is === "param")
+        .map((p) => p.text)
+        .join("") || value,
+  };
+}
+
+/**
+ * A reference to code read as a chip, though nothing more is written for it: the symbol's name, else the file's, its path out of sight
+ * and in the tooltip; `file`, where there's no tooltip, the file's name with its symbol or line, its folders alone out of sight. The code
+ * has a word for a symbol alone.
+ */
+export function codeOf(text: string, file = false): ReturnType<typeof chipOf> {
+  const i = text.indexOf("#");
+  const [, lead = "", value = text, tail = ""] = file
+    ? (/^((?:[^#]*\/)?)([^/#]+\/?(?:[#:].*)?)$/s.exec(text) ?? [])
+    : i > 0
+      ? [text, text.slice(0, i + 1), text.slice(i + 1)]
+      : (/^(.*\/)?([^/:]+)(.*)$/s.exec(text) ?? []);
+  return {
+    is: "code",
+    lead,
+    value,
+    tail,
+    parts: [{ text: value }],
+    says: text,
+    word:
+      i > 0
+        ? text
+            .slice(i + 1)
+            .split(".")
+            .at(-1)!
+        : "",
+  };
+}

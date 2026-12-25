@@ -13,7 +13,8 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
 ├── 2. The marks on each line → packages/core/src/spans.ts
 │   ├── A line reads `[step or option] [label ...] condition → outcome ← cross-link`
 │   │     a step `1.`, an option `A.` to `H.`, at the start of a node
-│   └── Code, code references, asides, quotes, alternatives, markers, refs and wikilinks
+│   ├── Code, code references, a case's part of the code, asides, quotes, alternatives, markers, refs and wikilinks
+│   └── Chips ... a word its writer says the kind of, `state#ON_DELIVERY`, `http#"GET /orders"`; nothing is found by itself → packages/core/src/spans.ts#chipOf
 ├── 3. Lines into nodes → packages/core/src/parse.ts#parse
 │   ├── A node's parent: the nearest open node whose branch sits further left
 │   ├── In a diff tree, each line finds its parent in its own version

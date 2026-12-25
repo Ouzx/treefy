@@ -16,7 +16,8 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { autoTour, fromTour, stayedOn, turnOf } = await import("./steps");
+const { autoTour, fromTour, stayedOn, stepOf, stepsSince, turnOf } =
+  await import("./steps");
 
 const file = (path: string): FileChange => ({
   path,
@@ -138,4 +139,146 @@ test("the step read is the same one in the walk made again: by what it is, else 
   const twice = [step("Look"), step("Look")];
   expect(turnOf(twice, 0)).not.toBe(turnOf(twice, 1));
   expect(turnOf([step("Kept", "Kept"), ...twice], 2)).toBe(turnOf(twice, 1));
+});
+
+test("since your last check: a step you had done or read is out, one with some of it old holds the rest; the step read gives way to the nearest", () => {
+  const item = (path: string) => ({ key: path, f: { path }, i: 0 }) as never;
+  const u = { change: new Map(["a", "b", "c"].map((k) => [k, k])) } as never;
+  const step = (title: string, keys: string[], more = {}) =>
+    ({
+      title,
+      text: "",
+      at: { file: title },
+      keys,
+      items: keys.map(item),
+      ...more,
+    }) as never;
+  const all = [
+    step("read", []),
+    step("done", ["a"]),
+    step("some", ["a", "b"]),
+    step("rest", ["a", "c"], {
+      items: [],
+      folds: [
+        {
+          title: "Tests",
+          items: [item("a")],
+          keys: ["a"],
+          files: [{ path: "a" }],
+        },
+        {
+          title: "Docs",
+          items: [item("c")],
+          keys: ["c"],
+          files: [{ path: "c" }],
+        },
+      ],
+    }),
+  ] as Parameters<typeof stepsSince>[0];
+  const now = stepsSince(
+    all,
+    { old: new Set(["a"]), was: new Map() },
+    u,
+    (s) => s.title === "read"
+  );
+  expect(now.map((s) => [s.title, s.keys, s.items.length])).toEqual([
+    ["some", ["b"], 1],
+    ["rest", ["c"], 0],
+  ]);
+  expect(now[1]!.folds!.map((f) => f.title)).toEqual(["Docs"]);
+  expect(stayedOn(now, all[1]!, 1, all)).toBe(0);
+  expect(stayedOn(all, now[1]!, 1, now)).toBe(3);
+});
+
+test("an algorithm is one step, its cases in it, whichever a tour stops at; what the tour says of the others is read there", () => {
+  const doc = (cases: string[]) =>
+    treeDoc(
+      `# Till\n\n\`\`\`tree\nTill → counted at noon\n├── counted → once → src/till.ts#count\n${cases.map((c) => `│   ├── ${c}`).join("\n")}\n│   └── short → asked\n└── notes → by face${cases.length > 1 ? ", all" : ""}\n\`\`\`\n`
+    )!;
+  const review = {
+    target: { kind: "branch", name: "x" },
+    repos: [],
+    files: [file("src/till.ts")],
+    docs: [
+      {
+        path: "docs/till.md",
+        title: "Till",
+        status: "modified",
+        attach: [],
+        ...docDiff(
+          doc(["bent → weighed"]),
+          doc(["bent → tossed", "torn → taped"])
+        ),
+      },
+    ],
+    links: [
+      {
+        file: "src/till.ts",
+        hunk: 0,
+        doc: "docs/till.md",
+        node: "0.0",
+        ref: "src/till.ts#count",
+        by: "symbol",
+        lines: { side: "+", first: 1, last: 40 },
+      },
+    ],
+    flags: [],
+  } as unknown as Review;
+  const views = review.docs.map((d) => docView(review, d));
+  const u = units(review, views);
+  const names = (s: { cases?: readonly string[] }) =>
+    s.cases?.map((id) => views[0]!.m.names.get(id));
+  const auto = autoTour(review, views, u, new Map(), undefined, []);
+  expect(auto.map((s) => [s.title, names(s)])).toEqual([
+    ["counted", ["bent", "torn", "short"]],
+    ["notes", undefined],
+  ]);
+  // Its code once, and the words of the two cases the change has
+  expect(auto[0]!.items.map((x) => x.f.path)).toEqual(["src/till.ts"]);
+  expect(auto[0]!.keys).toHaveLength(4);
+  const stop = (node: string) => ({
+    title: `On ${node}`,
+    text: `Why ${node}.`,
+    at: { doc: "docs/till.md", node },
+  });
+  const tour = fromTour(
+    { steps: [stop("torn"), stop("notes"), stop("bent")] } as unknown as Tour,
+    review,
+    views,
+    u,
+    undefined,
+    []
+  );
+  expect(tour.map((s) => [s.title, s.keys.length, s.more])).toEqual([
+    ["On torn", 4, [{ title: "On bent", text: "Why bent." }]],
+    ["On notes", 2, undefined],
+  ]);
+});
+
+test("a node of the whole tree goes to its own step, else to the one with its code, else with what's under it; none, it says so", () => {
+  const v = { doc: { path: "docs/a.md" } };
+  const one = (id: string, own: string[], kids: unknown[] = []) =>
+    ({
+      own,
+      kids,
+      touched: true,
+      pairs: [{ now: { v, id } }],
+    }) as unknown as Parameters<typeof stepOf>[1];
+  const step = (keys: string[], more = {}) =>
+    ({ keys, items: [], ...more }) as never;
+  const steps = [
+    step(["c:b"]),
+    step(["c:a"]),
+    step(["c:b"], { v, node: "0.1" }),
+    step([], { v, parts: [{ node: "0.2", items: [], cases: ["0.2.0"] }] }),
+    step([], { v, node: "0.6", cases: ["0.6.1"] }),
+  ];
+  expect(stepOf(steps, one("0.1", ["c:b"]))).toBe(2);
+  expect(stepOf(steps, one("0.2", []))).toBe(3);
+  expect(stepOf(steps, one("0.3", ["c:a"], [one("0.3.0", ["c:b"])]))).toBe(1);
+  expect(stepOf(steps, one("0.4", [], [one("0.4.0", ["c:b"])]))).toBe(0);
+  expect(stepOf(steps, one("0.5", []))).toBe(-1);
+  // A case of an algorithm, to that one's step
+  expect(stepOf(steps, one("0.2.0", []))).toBe(3);
+  expect(stepOf(steps, one("0.6.1", []))).toBe(4);
 });

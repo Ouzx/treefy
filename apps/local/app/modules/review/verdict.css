@@ -17,6 +17,12 @@
   border-color: var(--green-fill);
   color: #fff;
 }
+/* Asked to approve what isn't all read: it waits for a second press */
+.vbtn.ok.sure {
+  border-color: var(--amber-fill);
+  background: var(--amber-soft);
+  color: var(--amber);
+}
 .vbtn.ask.on {
   background: var(--red-soft);
   border-color: color-mix(in srgb, var(--red) 40%, transparent);

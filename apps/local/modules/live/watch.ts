@@ -311,14 +311,9 @@ export function watchStore(
       if (!dir || stopped) {
         return;
       }
-      const folders = [
-        "",
-        "sessions",
-        "tours",
-        "prereviews",
-        "messages",
-        "lines",
-      ].map((f) => join(dir, f));
+      const folders = ["", "sessions", "tours", "prereviews", "lines"].map(
+        (f) => join(dir, f)
+      );
       // All made first: a folder made after the store is watched would be a change
       for (const f of folders) {
         mkdirSync(f, { recursive: true });

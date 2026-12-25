@@ -32,20 +32,6 @@
   font-family: var(--font-mono);
   font-size: 0.94em;
 }
-.s-coderef {
-  color: var(--accent);
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  text-underline-offset: 3px;
-  cursor: pointer;
-  border: 0;
-  background: none;
-  padding: 0;
-  font: inherit;
-}
-.s-coderef:hover {
-  text-decoration-color: var(--accent);
-}
 .s-wiki {
   color: var(--purple);
   cursor: pointer;
@@ -105,4 +91,12 @@
 }
 .s-marker[data-h="6"] {
   --mk: #7b8798;
+}
+/* In Review's tree a chip is its value alone, as it holds few signs */
+.onetree .s-chip {
+  padding: 0;
+  border: 0;
+}
+.onetree .s-chip::before {
+  content: none;
 }

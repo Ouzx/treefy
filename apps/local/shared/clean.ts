@@ -74,6 +74,7 @@ export async function stale(
   for (const [folder, what] of [
     ["tours", "the tour of"],
     ["prereviews", "the pre-review of"],
+    // Written before a change had its PR's message alone (ADR-166)
     ["messages", "the review message of"],
     ["lines", "the place in the merge order of"],
   ] as const) {

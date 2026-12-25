@@ -315,7 +315,8 @@ export function SessionDock() {
     const drop = (e: DragEvent) => {
       over.value = false;
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) {
+      // Not one taken already, as Settings takes a picture for behind the app
+      if (files.length && !e.defaultPrevented) {
         e.preventDefault();
         if (project.value) {
           dropped.value = files;
@@ -382,7 +383,10 @@ export function SessionDock() {
   );
 }
 
-/** The session's tab, nearly all of it past the window's left edge: the pointer, the keys' focus or the tour's step on it slide it out. */
+/**
+ * The session's tab, its end alone in sight at the window's left edge, with how many notes are open: the pointer, the keys' focus or the
+ * tour's step on it slide out the rest.
+ */
 function SessionTab() {
   const open = notes.value.filter((n) => !n.resolved).length;
   const t = tourHere.value;
@@ -396,8 +400,16 @@ function SessionTab() {
       {...tip("Your notes for your agent", "session")}
       aria-label={`Your notes for your agent, ${open} open`}
     >
-      <Message size={18} />
-      {open > 0 && <span class="num">{open}</span>}
+      Notes
+      <span class="et">
+        <Message size={11} />
+        {/* Two digits are what its end holds: its name says them all */}
+        {open > 0 && (
+          <span key={open} class="num">
+            {Math.min(open, 99)}
+          </span>
+        )}
+      </span>
     </button>
   );
 }

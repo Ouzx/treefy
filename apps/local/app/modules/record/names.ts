@@ -74,33 +74,8 @@ export function nameOf(chain: readonly Named[]) {
   return part ? `${part}>${what}` : what;
 }
 
-/** How long nothing may come from you before you're away, in ms. */
+/** How long nothing may come from you before the record has you away, in ms (shared/stretches.ts). */
 export const IDLE = 60_000;
-
-/** The time spent on a page, by the signs of you: a stretch between two of them longer than IDLE isn't counted. */
-export class Spent {
-  private sum = 0;
-  private last: number;
-  constructor(now: number) {
-    this.last = now;
-  }
-  saw(now: number) {
-    const gap = now - this.last;
-    this.sum += gap <= IDLE ? gap : 0;
-    this.last = now;
-  }
-  /** Counted from now: the window was hidden. */
-  back(now: number) {
-    this.last = now;
-  }
-  /** The time since the last take. */
-  take(now: number) {
-    this.saw(now);
-    const { sum } = this;
-    this.sum = 0;
-    return Math.round(sum);
-  }
-}
 
 /**
  * What was thrown, by its kind and where in the built page: the first of its stack's places in it. None where nothing was: the browser

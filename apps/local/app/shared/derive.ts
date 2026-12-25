@@ -5,6 +5,7 @@ import type {
   Flag,
   Link,
   NeedlessKind,
+  Part,
   Review,
   SectionChange,
 } from "@treefy/core";
@@ -63,11 +64,16 @@ export interface DocView {
   changed: ReadonlySet<string>;
   /** The code changes each node explains, by its id. */
   links: ReadonlyMap<string, readonly Link[]>;
+  /** The lines each node says are its own, by its id: none for one that names no part of its code. */
+  parts: ReadonlyMap<string, readonly Part[]>;
   /** Its must-read nodes' ids: a marker the legend names must read, and every node under it. */
   must: Set<string>;
 }
 
-export function docView(r: Pick<Review, "links">, doc: DocChange): DocView {
+export function docView(
+  r: Pick<Review, "links" | "parts">,
+  doc: DocChange
+): DocView {
   const m = model(doc.tree);
   const sections = new Map<string, SectionChange>();
   const loose: SectionChange[] = [];
@@ -106,6 +112,10 @@ export function docView(r: Pick<Review, "links">, doc: DocChange): DocView {
     links: Map.groupBy(
       r.links.filter((l) => l.doc === doc.path),
       (l) => l.node
+    ),
+    parts: Map.groupBy(
+      (r.parts ?? []).filter((x) => x.doc === doc.path),
+      (x) => x.node
     ),
     must: mustRead(m.tree),
   };

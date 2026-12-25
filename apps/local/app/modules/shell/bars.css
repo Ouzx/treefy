@@ -1,9 +1,5 @@
 /* The bars held over or beside what you read, as low as their controls let them be (ADR-156), no action hidden: what each part's own
-   sheet leaves to this one, beside the heights they share (shared/base.css). Diff's header, a card's bar */
-.dbar {
-  min-height: 36px;
-  padding-block: 3px;
-}
+   sheet leaves to this one, beside the heights they share (shared/base.css). A card's bar */
 .ch {
   padding-block: 4px;
 }
@@ -31,9 +27,6 @@
 }
 .vside-h {
   padding-block: 6px 4px;
-}
-:is(.sx-mode, .vside-h) .seg button {
-  height: 24px;
 }
 :is(.prside, .atlas-side) .head {
   gap: 6px;

@@ -4,79 +4,97 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
-/* Its header (ADR-153): the change's name, its branches and the switches beside them; its progress and the filter at the right; under
-   them, the stack it's in and, opened, its PR's message */
-.rhead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 10px 16px;
-  align-items: start;
-  padding: 14px max(20px, env(safe-area-inset-right, 0px)) 12px
+/* A change's header, Review's and Diff's (ADR-159): one low row, what it is in the chain of its branches, then its count and the few
+   controls; what has no room is cut, never put under it (Head.tsx, prs/Chain.tsx) */
+.chead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  height: 40px;
+  padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0
     max(20px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--border);
-  background: var(--bg);
-}
-.rtitle {
-  display: grid;
-  gap: 4px;
-  min-width: 0;
-}
-.rtitle h1 {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 24px;
-  overflow-wrap: anywhere;
-}
-.rtitle h1 > .faint {
-  margin-right: 4px;
-}
-.rtitle h1 > svg {
-  vertical-align: -0.15em;
-}
-.rfacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: center;
-  min-height: 24px;
+  background: var(--page);
   color: var(--fg-2);
   font-size: var(--text-md);
+  white-space: nowrap;
 }
-.rfacts:not(:has(*:not(:empty))) {
-  display: none;
+.chead > :not(.chain, .spacer) {
+  flex: none;
 }
-.rfacts > .mono {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.ccount {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.chead .ring,
+.ccount .ring {
+  width: 18px;
+  height: 18px;
+}
+/* What you said of it, beside how much of it you read */
+.csaid {
+  font-weight: 500;
+}
+.csaid.approved {
+  color: var(--green);
+}
+.csaid.changes {
+  color: var(--red);
+}
+/* The change's message, held in the page's corner: its handle in the room the page keeps at its right, beside a card's minimap and the
+   scrollbar, over nothing; opened, over the page's corner, from there */
+.onepanes {
+  position: relative;
+}
+.rcorner {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  z-index: 8;
+  display: flex;
+  align-items: flex-end;
 }
 .rtell {
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px 0 4px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
   color: var(--fg-2);
 }
-.rtell svg {
-  transition: rotate var(--duration-fast) var(--ease-spring);
+.rtell[aria-expanded="true"] {
+  background: var(--active);
+  color: var(--fg);
 }
-.rtell[aria-expanded="true"] svg {
-  rotate: 90deg;
-}
-.rhead > :is(.pstack, .rmsg) {
-  grid-column: 1 / -1;
-}
-/* A long message scrolls in its own room, so the change stays under it */
 .rmsg {
-  max-height: calc(44 * var(--vh));
-  margin-bottom: 4px;
-  padding: 16px 20px;
+  position: absolute;
+  right: 60px;
+  bottom: 0;
+  width: min(600px, calc(100 * var(--vw) - 100px));
+  max-height: calc(62 * var(--vh));
+  padding: 18px 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--bg-2);
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow-3);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  animation: view-in var(--duration-fast) var(--ease-smooth-out);
+  transform-origin: 100% 100%;
+  animation: rmsg-in var(--duration-fast) var(--ease-smooth-out);
+}
+/* Opened by a key, its own motion too, not the ring's: else the first press would hand it back, and it would move from under the pointer */
+.kb .rmsg:focus-visible {
+  outline: none;
+  animation: rmsg-in var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes rmsg-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.94);
+  }
 }
 .rmsg > .prd-body {
   margin: 0;
@@ -84,6 +102,46 @@
 }
 .rmsg > .prd-body + .prd-body {
   margin-top: 24px;
+}
+@media (max-width: 1100px) {
+  .csince .wide {
+    display: none;
+  }
+}
+/* Its sign alone where the header has no room for words */
+.csince > svg {
+  display: none;
+}
+@media (max-width: 560px) {
+  .chead .csince > svg {
+    display: block;
+  }
+  .chead .csince > .word,
+  .csaid,
+  .chead .ring {
+    display: none;
+  }
+}
+/* A phone's page keeps no room at its side: the handle hangs at its foot, clear of the minimap, over the last line alone */
+@media (max-width: 900px) {
+  .rcorner {
+    right: 40px;
+    bottom: 0;
+  }
+  .rtell {
+    width: 40px;
+    height: 26px;
+    border: 1px solid var(--border);
+    border-bottom: 0;
+    border-radius: var(--radius-s) var(--radius-s) 0 0;
+    background: var(--glass);
+    backdrop-filter: var(--blur);
+  }
+  .rmsg {
+    right: -32px;
+    bottom: 34px;
+    width: calc(100 * var(--vw) - 16px);
+  }
 }
 .progress {
   display: inline-flex;
@@ -108,11 +166,6 @@
   stroke: var(--green);
   stroke-linecap: round;
   transition: stroke-dashoffset var(--duration-medium) var(--ease-smooth-out);
-}
-.rhead .tools {
-  display: flex;
-  gap: 12px;
-  align-items: center;
 }
 .pane {
   min-height: 0;

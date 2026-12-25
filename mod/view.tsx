@@ -7,6 +7,8 @@ import type {
 
 import {
   changed,
+  chipOf,
+  codeOf,
   count,
   hueOf,
   markers,
@@ -142,6 +144,15 @@ export const HUES = [
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
+/** Drawn with a picture before it: a pull request, branch or repo, a chip, or a reference to code, which is one. */
+const pictured = (r: Run) =>
+  r.kind === "chip" || r.kind === "coderef" || isGh(r);
+/** An HTTP method's hue, one a method, none that says added, removed or changed: what only reads gray, what takes away in the ink itself. */
+const METHOD: Record<string, string> = {
+  POST: "#4f86e0",
+  PUT: "#22998c",
+  PATCH: "#9b6bd6",
+};
 /** The press under a row's words: figure spaces, more than the widest row holds, clipped by the row. */
 const SPAN = "\u2007".repeat(160);
 
@@ -281,11 +292,15 @@ const joined = (list: Span[]): Span[] => {
   );
 };
 
-/** Spans without their markers, which draw as badges, kept in `into`; a group left with no words goes. */
+/** Spans without their markers, which draw as badges, kept in `into`, nor the words of a part of the code; a group left with no words goes. */
 const unmarked = (list: Span[], into: string[]): Span[] =>
   list.flatMap((s): Span[] => {
     if (s.kind === "marker") {
       return (into.push(s.text), []);
+    }
+    // Where in the code its part is says nothing with no code beside it
+    if (s.kind === "part") {
+      return [];
     }
     if (!("spans" in s)) {
       return [s];
@@ -526,18 +541,30 @@ const pillSvg = (marker: string, on = false, h = PH, title?: string) => {
 };
 
 /** A code reference's mark: brackets, in the host's ink. */
-const REF = picture(
-  12,
-  12,
-  `<path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`
-);
-
 /** A pull request's, branch's and repo's icon, drawn as the app draws them (apps/local/app/shared/icons.tsx), a repo as a book. */
 const GH_ICON: Record<string, string> = {
   pr: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="19" r="2.2"/><path d="M6 7.2v9.6M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5"/>`,
   branch: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11.2 8"/>`,
   repo: `<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20M9 2v7l2.5-2L14 9V2"/>`,
 };
+/** A chip's sign, by its kind, as the app and the site draw it (packages/look/marks.css), in the host's ink. */
+const CHIP_ICON: Record<string, string> = {
+  state: `<path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/>`,
+  http: `<path d="M20 5v6a4 4 0 0 1-4 4H4M9 10l-5 5 5 5"/>`,
+  event: `<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>`,
+  table: `<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>`,
+  role: `<circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 20 3M16 7l3 3"/>`,
+  env: `<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>`,
+  job: `<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`,
+  code: `<path d="M8.5 6 3 12l5.5 6M15.5 6 21 12l-5.5 6"/>`,
+  tag: `<path d="M4 4h8l8.5 8.5-8 8L4 12z"/><path d="M8.5 8.5h.01"/>`,
+};
+const chipSvg = (kind: string, size: number) =>
+  picture(
+    size,
+    size,
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${CHIP_ICON[kind]}</svg>`
+  );
 const ghSvg = (kind: string, size: number) =>
   picture(
     size,
@@ -589,15 +616,19 @@ export function view(
       </Text>
     ));
   /**
-   * A row's words in one Text; with a pull request, branch or repo in them, each word an item that wraps as words do, a
+   * A row's words in one Text; with a pull request, branch, repo or chip in them, each word an item that wraps as words do, a
    * space apart, and the reference its icon and its name in their hue, no chip under them.
    */
   const prose = (list: Run[], look: Look = {}) => {
-    if (!list.some(isGh)) {
+    if (!list.some(pictured)) {
       return <Text {...look}>{texts(list)}</Text>;
     }
     const words: Run[][] = [[]];
     for (const r of list) {
+      if (r.kind === "chip" || r.kind === "coderef") {
+        words.at(-1)!.push({ ...r, look: { ...look, ...r.look } });
+        continue;
+      }
       for (const w of r.text.split(/(\s+)/)) {
         if (/^\s+$/.test(w)) {
           words.push([]);
@@ -607,6 +638,41 @@ export function view(
       }
     }
     const piece = (r: Run) => {
+      if (r.kind === "chip" || r.kind === "coderef") {
+        // No tooltip here to say the rest: a reference has its file with it
+        const { is, parts, says } =
+          r.kind === "chip" ? chipOf(r.text) : codeOf(r.text, true);
+        const size = r.look.size === "footnote" ? 11 : 12;
+        const look = { ...r.look, dimColor: false, mono: true };
+        // What parts two methods is a space here
+        const words = parts.map((p) => (
+          <Text
+            {...look}
+            {...(p.is === "method" && {
+              color:
+                METHOD[p.text] ?? (p.text === "DELETE" ? undefined : "#7b8798"),
+              weight: "semibold" as const,
+            })}
+            {...(p.is === "param" && { italic: true })}
+          >
+            {p.is === "gap" ? " " : p.text}
+          </Text>
+        ));
+        // A route's method is its sign
+        return parts.some((p) => p.is) ? (
+          <Text>{words}</Text>
+        ) : (
+          <Box flexDirection="row" alignItems="center" columnGap={0.25}>
+            <Svg
+              source={chipSvg(is, size)}
+              alt={says}
+              width={size}
+              height={size}
+            />
+            {words}
+          </Box>
+        );
+      }
       const [, kind = "", name = ""] = isGh(r) ? GH.exec(r.text)! : [];
       if (!kind) {
         return <Text {...r.look}>{r.text}</Text>;
@@ -656,7 +722,7 @@ export function view(
         {words
           .filter((w) => w.length)
           .map((w) =>
-            w.some(isGh) ? (
+            w.some(pictured) ? (
               <Box flexDirection="row" alignItems="center">
                 {w.map(piece)}
               </Box>
@@ -738,29 +804,6 @@ export function view(
     </Box>
   );
   /** A code reference: its mark, then its path in mono, the folder and the line or symbol quieter than the file. */
-  const chip = (r: Ref, key: string) => {
-    const [, dir = "", file = "", at = ""] =
-      /^(.*\/)?([^/#:]*)(.*)$/.exec(r.text) ?? [];
-    return (
-      <Box
-        key={key}
-        flexDirection="row"
-        alignItems="center"
-        columnGap={0.5}
-        minWidth={0}
-        paddingX={0.5}
-        backgroundColor={CHIP}
-      >
-        <Svg source={REF} alt="code reference" width={12} height={12} />
-        <Text mono size="caption">
-          {dir && <Text dimColor>{dir}</Text>}
-          <Text>{file}</Text>
-          {at && <Text dimColor>{at}</Text>}
-        </Text>
-      </Box>
-    );
-  };
-
   const header = (extra?: RenderElement) =>
     (title !== undefined || open || extra) && (
       <Box
@@ -964,7 +1007,11 @@ export function view(
                 ]
               : []),
           ])}
-          {p.refs.map((ref, i) => chip(ref, `${k}/c:${it.id}:${i}`))}
+          {p.refs.map((ref, i) => (
+            <Box key={`${k}/c:${it.id}:${i}`} flexDirection="row">
+              {prose(runs([ref], QUIET))}
+            </Box>
+          ))}
         </Box>
       </Box>
     );

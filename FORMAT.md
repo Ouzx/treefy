@@ -37,6 +37,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | --- | --- | --- |
 | Code | a word in backticks | `code`, its text without the backticks |
 | Code reference | `src/job.ts:120`, `job.ts#retry`, or a whole file, `src/job.ts`; bare or in backticks | `coderef` when bare, `code` in backticks; both carry `path`, and `line` or `symbol` when given. The path ends in an extension that starts with a letter; a whole file's path also holds a `/` (`./package.json`). `:120-130` keeps line 120. A bare path that holds `(`, `)`, `[`, `]`, `@` or `+` stays text, so a link never points at part of a path; in backticks any path links. |
+| Part | ``#`if (!batch.length)` ``: `#` and the first words of a statement or a block, in backticks | `part`, carrying the `words`: a case's own lines in the code its node, or the nearest one above it that names any, names (see Parts). Not after a letter, a digit or a backtick: ``C#`x` `` is text and code |
 | Wikilink | `[[docs/retry]]`, `[[docs/backup#send it\|sending]]` | `wikilink`, carrying `doc`, after a `#` the `node`, and after a `\|` the `display` words: another tree doc, or a node in it by its label (see Tree docs) |
 | Outcome | `condition → outcome → next` | an `arrow`, then an `outcome` group per part; the condition stays plain |
 | Cross-link | `text ← see the retry branch` | an `xref` group from the first `←` to the end |
@@ -47,6 +48,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Quote | `"nothing sent"` | `quote`, quotes included |
 | Alternatives | `landed: read it │ not landed: send it` | `alt`, the bar with a space each side |
 | Marker | ① to ⑳ | `marker`, named by the legend |
+| Chip | `state#ON_DELIVERY`, `http#"PATCH /orders/{id}"`, `http#404`, `event#order.shipped`, `table#orders.status`, `role#ORDERS_MANAGE`, `env#DATABASE_URL`, `job#nightly-cleanup`, `tag#"two words"` | `chip`: a word its writer says the kind of, one of those eight, never guessed; any other word before a `#` stays text, as a route or a state in plain words does. The value goes up to the next space, double quote or parenthesis, without the signs that end a sentence; in double quotes it is taken as written. Not after a letter, a digit, `_`, `.`, `/`, `-` or `#`. A viewer shows the value, with a sign and a tooltip for the kind (`chipOf`), and an `http` one's methods (`GET\|POST /sent` has two), its path and the path's parameters (`{id}`, `:id`, `[id]`, `<id>`, `*`) each for what it is, whole where it is neither; the text, a copy and a node's label keep it as written |
 | Reference | `#42`, `90210`; a pull request, branch or repo as `pr#42`, `branch#wt/upload`, `repo#owner/name`; a pull request with its source branch as `pr#42@wt/upload` | `ref`: `#` and digits, or a number of 4 or more digits; or `pr#` and digits, `branch#` or `repo#` and a name of letters, digits, `_`, `.`, `/` and `-` that ends in a letter, digit or `_`; after `pr#` and digits, `@` and such a name that starts with a letter, digit or `_` |
 
 Every other character is a `text` span. Spans keep every character: `textOf(spans)` gives the line back.
@@ -114,7 +116,7 @@ A tree is what a person reads first, so its lines hold words alone: a title shor
 | Tree | The fenced block right after the title, holding a tree. It still reads as one on GitHub. |
 | Section | Each `## ` heading after the tree opens a section, up to the next one; deeper headings and fenced blocks stay in it. Its heading names a node by the node's label. |
 | Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
-| Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
+| Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers, asides or its part, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
 | Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). It is the node's place, so it moves as others do. |
 | Node name | `<doc>#<label>`, how a node is named from outside its doc, by a command, a tour or a link; `<doc> › <label>`, as treefy prints it, reads the same. Where two nodes have a label, the ones above tell them apart, `docs/upload.md#Retry › Send it`, and `:1`, `:2` in the tree's order where nothing does (`namesOf`, `idNamed`). A link, a heading and a tour's or a note's place name the first node with the label. |
 | Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show (`\\|` in a Markdown table). |
@@ -145,13 +147,15 @@ Review ... target, repos, docs, files, links, flags
 │                    (blob: the new blob id of a file shown with no lines, a binary, one too big or an untracked link with no file to read;
 │                    size: an untracked file's past the first 300; unread: why an untracked file's lines weren't read)
 │   └── Hunk ... old, oldLines, new, newLines, context, lines (each led by ` `, `+`, `-`, or `\` for no newline at the end)
+├── Part ......... doc, node, ref, file, side, first, last, changed: a case's own lines (Parts); left out when there are none
 ├── Link ......... file, hunk (-1 for a file with no hunks), doc, node (its id in the doc's tree), ref, by ("symbol" or "path"), lines?
 │                    (by symbol: the symbol's first and last line, in the file after the change, side "+", or before it, "-")
 └── Flag ......... kind, text (the flag in a line), and what it is about
 
 Catalog ... root?, variants, flows
 ├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes
-└── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
+└── Flow ...... path, title, tree, attach, named?, variants (ids): every tree doc in the working trees, and the ones only a variant has
+                 (named: the code its sections name, by the paths as written, each time one does; left out when none does)
 ```
 
 The docs' own state, whatever changed, is `standing(io, root, linked?)`, what the working trees' docs hold and name, and every reference and section of theirs that names nothing, and `factsOf(catalog)`, the ones a root can't reach and the ones changed in more than one place; `treefy health` prints both.
@@ -172,13 +176,25 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | A reference's file | Its path from the repo's top, else from the doc's folder, else the one file whose path ends with it. |
 | A symbol's lines | `symbolLines`, a heuristic across languages: the outermost line that defines it (at one indent, a signature with no body, a TypeScript overload or a C prototype, gives way to a later one with a body), on a keyword (`function`, `def`, `fn`, `fun`, `func`, `class`, `const`, ...), else after its type (`public int send(`, `<T> T first(`, `char *name(`; not after `return` or `await`), else with its name at the start of a line, else a heading; its block runs while the lines below are indented deeper, closers and a lone `{` at its own indent included, and C's preprocessor lines and a C++ class's labels (`public:`), written at the left of a block, passed over while its braces are open; the comments, decorators and attributes right above it at its indent, no blank line between, are part of it. A call is no definition: on one line, or over several or handed a callback, its parentheses close with no body (`{`) or type (`:`) after them; nor is a call after Go's `go` or `defer`. `Job.run` finds `run` inside `Job`. |
 
+### Parts
+
+A node often stands for a function, and the nodes under it for its cases. A case names its part of the code by the code's own words, never a line number, as lines move: ``Nothing to send → done #`if (!batch.length)` ``. It explains no hunk by itself, the function's node does; it says where to look.
+
+| Rule | |
+| --- | --- |
+| Where it's looked for | In the function or the file its own node names, on its line, its notes or its section; else, as where that is code beside its function, in what the nodes above it name, to the nearest that names any on its line or in a note. |
+| What it finds | The one line that starts with the words, after what closes the statement before it (`} else if (x)` starts with `else if (x)`); with none, the one line of code that holds them, never a comment. Spaces and line breaks don't count, and a word is never found inside a longer one (`partLines`). |
+| Its lines | The statement or the block that starts there, closers included, to where its next branch begins: an `if`'s are not its `else`'s. |
+| Its version | The file after the change; a removed node's, before it. `changed` says whether the change adds or removes a line there. |
+| No place, or two | A `stale` flag, never a guess. |
+
 ### Flags
 
 | Kind | Flagged when | About |
 | --- | --- | --- |
 | `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too; a name with `test` or `spec` before its extension after a `.`, `_` or `-`, as `job.test.ts`, `job_test.go` or `job-spec.js`; or a name that starts with `test_`, as `test_job.py`; in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; nor do stylesheets, generated files (a lockfile, or marked `linguist-generated` in `.gitattributes`), a hunk of import lines alone, or a manifest's hunk that only moves versions. Those are listed apart, each file's hunks with why (`needless`: `tests`, `docs`, `submodules`, `styles`, `generated`, `imports`, `versions`). A file with no hunks counts whole. In a file a must-read node names, `must` is set and no answer in a PR body closes the flag. | `file`, `hunks`, `must` |
 | `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. Nor does a node whose links alone changed, on its line, a note or in its section, as when what they name got another name. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
-| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or, in one it left alone, naming a file or tree doc it touched, where it held before the change. A link into a linked repo is checked in that repo's working tree; a repo not linked, or a folder that is gone, holds no doc. | `doc`, `node`, `ref` |
+| `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there, or the words of a part that start no one place in its code; in a doc the change touched, or, in one it left alone, naming a file or tree doc it touched, where it held before the change. A link into a linked repo is checked in that repo's working tree; a repo not linked, or a folder that is gone, holds no doc. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |
 | `unreachable` | The root doc (`index.md`, else `docs/index.md`) can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. Without a root doc, none. | `doc` |
 | `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another, nor one git can't read. | `doc`, `worktree`, `branch` |

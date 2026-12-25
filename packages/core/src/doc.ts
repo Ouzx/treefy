@@ -85,7 +85,7 @@ export function treeDoc(md: string): TreeDoc | undefined {
   return { title: title[1]!, tree: tree.code, sections };
 }
 
-/** A node's name, which its section's heading gives: its words before its leader dots, an arrow or a cross-link, without its step number, markers or asides. */
+/** A node's name, which its section's heading gives: its words before its leader dots, an arrow or a cross-link, without its step number, markers, asides or the code of its part. */
 export function label(n: Node): string {
   const cut = n.spans.findIndex(
     (s) => s.kind === "leader" || s.kind === "arrow" || s.kind === "xref"
@@ -96,7 +96,8 @@ export function label(n: Node): string {
         s.kind === "aside" ||
         s.kind === "step" ||
         s.kind === "option" ||
-        s.kind === "marker"
+        s.kind === "marker" ||
+        s.kind === "part"
           ? ""
           : "spans" in s
             ? words(s.spans)

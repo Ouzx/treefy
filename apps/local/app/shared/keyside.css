@@ -1,6 +1,6 @@
 /* After a key, until the pointer presses: the side the keys act on, the tree or its code (the Wizard's steps or theirs), in a neon light
    (ADR-156). The one they left fades toward it as it comes on, bright all round its pane, so A or D is seen from the corner of the eye;
-   then it steps back to a glow along the pane's top. One over each side, in that pane's grid area, so it never scrolls nor moves a
+   then it steps back to a trace along the pane's top, there when you look for it. One over each side, in that pane's grid area, so it never scrolls nor moves a
    pane, and only fades and glides, on the compositor; one pane at a time on a narrow screen shows none */
 @media (min-width: 901px) {
   .onepanes,
@@ -43,7 +43,7 @@
   }
   .keyed :is(.onepanes, .wizard)[data-keys="node"]::before,
   .keyed :is(.onepanes, .wizard)[data-keys="change"]::after {
-    opacity: 0.32;
+    opacity: 0.12;
     transform: none;
     animation: keyside 1.1s var(--ease-smooth-out);
   }

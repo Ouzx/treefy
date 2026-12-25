@@ -1,6 +1,8 @@
 ---
 import type { Span } from "@treefy/core";
 
+import { chipHtml } from "./tree.ts";
+
 /** A line's spans in their looks, as the app's Spans draws them (apps/local/app/shared/bits.tsx#Spans): marks color, words stay. */
 interface Props {
   spans: Span[];
@@ -17,6 +19,10 @@ const { spans } = Astro.props;
     <span class="s-wiki">
       {s.display ?? (s.node ? `${s.doc} › ${s.node}` : s.doc)}
     </span>
+  ) : s.kind === "chip" ? (
+    <Fragment set:html={chipHtml(s.text)} />
+  ) : s.kind === "coderef" || (s.kind === "code" && s.path) ? (
+    <Fragment set:html={chipHtml(s.text, true)} />
   ) : s.kind === "text" ? (
     s.text
   ) : (

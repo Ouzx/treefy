@@ -43,8 +43,8 @@ for (const [where, hash, code, link] of [
     page,
   }) => {
     await open(page, hash);
-    const ref = page.locator(".prose :is(.s-coderef, .hereref)", {
-      hasText: new RegExp(`^${code}$`),
+    const ref = page.locator(".prose .s-chip[data-is=code]", {
+      hasText: new RegExp(`(?:^|#)${code}$`),
     });
     await ref.scrollIntoViewIfNeeded();
     const before = await page$(page);
@@ -85,7 +85,7 @@ for (const [where, hash, code, link] of [
     await expect(card(page)).toContainText("a chime and a note on the screen");
     await card(page).locator(".grp", { hasText: "a chime" }).click();
     await expect(card(page).locator("h3")).toHaveText("a chime");
-    await card(page).locator("button.hereref").click();
+    await card(page).locator(".s-chip[data-is=code]").click();
     await expect(head(page)).toHaveText("src/notify.tschime");
     await page.keyboard.press("a");
     await expect(card(page).locator("h3")).toHaveText("a chime");
@@ -98,7 +98,7 @@ for (const [where, hash, code, link] of [
   });
 }
 
-test("Overview: a doc its line on the docs names opens in place, and Esc gives the page back as it was", async ({
+test("Overview: a doc its health names opens in place, and Esc gives the page back as it was", async ({
   page,
 }) => {
   const loose = join(tea(), "docs/cups.md");
@@ -108,8 +108,10 @@ test("Overview: a doc its line on the docs names opens in place, and Esc gives t
   );
   try {
     await open(page, "#overview");
-    await page.locator(".health summary").click();
-    const doc = page.locator(".health button", { hasText: "The cups" });
+    const doc = page.locator(".health button", { hasText: "docs/cups.md" });
+    await expect(page.locator(".hrow.bad")).toContainText(
+      "1 doc the root can't reach"
+    );
     const before = await page$(page);
     await doc.click();
     await expect(head(page)).toHaveText("The cups");
@@ -133,7 +135,9 @@ test("a link to a node opens at that node; a symbol that's gone says so over its
   await page.locator(".prose .s-wiki", { hasText: "a chime" }).click();
   await expect(card(page).locator("h3")).toHaveText("a chime");
   await page.keyboard.press("Escape");
-  await page.locator(".prose .s-coderef", { hasText: "#boil" }).click();
+  await page
+    .locator(".prose .s-chip[data-is=code]", { hasText: "#boil" })
+    .click();
   await expect(card(page)).toContainText("boil isn't in this file now.");
   // One opened as the last one leaves is its own, never on its way out with it
   await expect(card(page)).not.toHaveClass(/out/);
@@ -144,7 +148,9 @@ test("the rest of its file is a scroll away, at full strength once you scroll; t
   page,
 }) => {
   await open(page, "#files?file=docs%2Fbrew.md");
-  await page.locator(".prose .s-coderef", { hasText: "#teaOf" }).click();
+  await page
+    .locator(".prose .s-chip[data-is=code]", { hasText: "#teaOf" })
+    .click();
   const other = page.locator(".pk-l:not(.hit) .src", { hasText: /\S/ }).first();
   const shown = () => other.evaluate((x) => getComputedStyle(x).opacity);
   expect(Number(await shown())).toBeLessThan(1);
@@ -207,7 +213,9 @@ test("F in a peek notes what it shows; the note's box closes before it", async (
   page,
 }) => {
   await open(page, "#files?file=docs%2Fbrew.md");
-  await page.locator(".prose .s-coderef", { hasText: "#steep" }).click();
+  await page
+    .locator(".prose .s-chip[data-is=code]", { hasText: "#steep" })
+    .click();
   await expect(page.locator(".pk-l.hit").first()).toBeVisible();
   await page.keyboard.press("f");
   await expect(page.locator(".notebox textarea")).toBeFocused();
@@ -225,7 +233,9 @@ for (const theme of ["light", "dark"] as const) {
     }) => {
       await page.setViewportSize({ height: 900, width });
       await open(page, "#files?file=docs%2Fbrew.md", theme);
-      await page.locator(".prose .s-coderef", { hasText: "#steep" }).click();
+      await page
+        .locator(".prose .s-chip[data-is=code]", { hasText: "#steep" })
+        .click();
       await page.waitForTimeout(400);
       expect(await overflow(page)).toEqual([]);
       await expect(card(page)).toHaveScreenshot(

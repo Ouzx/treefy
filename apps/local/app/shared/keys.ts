@@ -35,7 +35,7 @@ export const KEYS = {
   close: ["Escape"],
   // A card's lines, the whole file or around the changes, as V and Shift and V set how its code reads (round 17)
   wholeFile: ["Alt+V"],
-  // The PR's description: Diff's message card folded or open, and the message in Review's header (round 17)
+  // The PR's description, in the corner of Review and Diff
   description: ["Shift+P"],
   // Zen mode: the top bar and the tabs folded away (ADR-120)
   zen: ["Alt+Z"],
@@ -326,9 +326,10 @@ export const HELP: [
       ["Change to change by the wheel", ["jump"]],
       ["Old beside new, or in one", ["split"]],
       ["The whole file, or its changes", ["wholeFile"]],
-      ["What moved since your review", ["sinceWhole"]],
+      ["What's new since your last check, or all of it", ["sinceWhole"]],
       ["Whitespace-only changes, shown or not", ["space"]],
       ["Hide what's reviewed, tests, generated", ["filter"]],
+      ["Diff's files, or the Wizard's whole tree", ["rightPanel"]],
       ["The flow before, or the next", ["prevFlow", "nextFlow"]],
       ["Pick the commits to review", ["commits"]],
       ["Your last round, against now", ["rounds"]],

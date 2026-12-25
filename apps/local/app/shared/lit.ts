@@ -4,7 +4,7 @@
  * drawn only near the view (shared/VList.tsx), so only those are read: a long file costs what it shows.
  */
 import { signal } from "@preact/signals";
-import { escapeRegExp } from "@treefy/core";
+import { chipOf, codeOf, escapeRegExp } from "@treefy/core";
 
 /** The code drawn on the page: a change's lines, a gap's, Files' lines. */
 const CODE = ".cl .src, .fl .src";
@@ -118,7 +118,7 @@ export function wordAt(x: number, y: number) {
 /** A name of code as a whole word, wherever it stands. */
 export const asWord = (word: string) =>
   new RegExp(
-    `(?<![\\p{L}\\p{N}_$])${word.replaceAll("$", "\\$")}(?![\\p{L}\\p{N}_$])`,
+    `(?<![\\p{L}\\p{N}_$])${escapeRegExp(word)}(?![\\p{L}\\p{N}_$])`,
     "gu"
   );
 
@@ -239,4 +239,41 @@ export function lightSelections() {
     },
     true
   );
+}
+
+/**
+ * The chip under the pointer lit wherever it stands in what's drawn, the same kind and value, and its word in the code beside it, so one
+ * follows a state through an algorithm (ADR-165). It goes with the pointer, and nothing lights by itself. One listener for all, however many are drawn. Started once, as the app starts.
+ */
+export function lightChips() {
+  let on: Element | null = null;
+  const look = (at: EventTarget | null) => {
+    const chip = (at as Element | null)?.closest?.<HTMLElement>(".s-chip");
+    if ((chip ?? null) === on) {
+      return;
+    }
+    on = chip ?? null;
+    const { is = "", v = "" } = chip?.dataset ?? {};
+    // A file has no word in the code: its other chips alone
+    const { word, value } = (is === "code" ? codeOf : chipOf)(
+      (is === "code" ? v : chip?.textContent) ?? ""
+    );
+    light(
+      "chip",
+      chip ? asWord(word || value) : undefined,
+      `${word ? `${CODE}, ` : ""}.s-chip[data-is="${is}"][data-v="${CSS.escape(v)}"]`
+    );
+  };
+  document.addEventListener("pointerover", (e) => look(e.target), {
+    passive: true,
+  });
+  document.documentElement.addEventListener("pointerleave", () => look(null));
+  // One that opens code is pressed as a button is, which it can't be (shared/bits.tsx#CodeChip)
+  document.addEventListener("keydown", (e) => {
+    const chip = e.target as HTMLElement;
+    if (/^(?:Enter| )$/.test(e.key) && chip.matches?.(".s-chip[role=button]")) {
+      e.preventDefault();
+      chip.click();
+    }
+  });
 }

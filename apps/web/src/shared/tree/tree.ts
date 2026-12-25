@@ -1,4 +1,4 @@
-import { lines, mustRead, parse, textOf } from "@treefy/core";
+import { chipOf, codeOf, lines, mustRead, parse, textOf } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
 /** Your agent's call on a place, as a pre-review makes it: ✗ wrong, ? worth a look, ✓ fine to skim (CallMark.astro). */
@@ -44,11 +44,14 @@ export interface Row {
 
 type Ref = Extract<Span, { kind: "coderef" }>;
 
-/** Spans with the code references taken out, into `refs`; a group left with nothing but brackets and spaces goes too. */
+/** Spans with the code references taken out, into `refs`, and the words of a part of the code; a group left with nothing but brackets and spaces goes too. */
 const strip = (list: Span[], refs: Ref[]): Span[] =>
   list.flatMap((s): Span[] => {
     if (s.kind === "coderef") {
       return (refs.push(s), []);
+    }
+    if (s.kind === "part") {
+      return [];
     }
     if (!("spans" in s)) {
       return [s];
@@ -157,4 +160,34 @@ export const rows = (src: string): Row[] => {
     row.kids = (out[i + 1]?.depth ?? -1) > row.depth;
   }
   return out;
+};
+
+const escape = (text: string) =>
+  text.replaceAll(
+    /[&<>"]/gu,
+    (sign) =>
+      ({ '"': "&quot;", "&": "&amp;", "<": "&lt;", ">": "&gt;" })[sign] ?? sign
+  );
+const PARTS = { gap: "s-as", method: "s-method", param: "s-param", path: "" };
+/**
+ * A chip as HTML, as the app draws it (apps/local/app/shared/chips.ts), by the sheet both share (packages/look/marks.css): in one string, as
+ * a line break between its elements would show as a space in it. `code`, a reference to code, drawn as one, with its file as in a reply.
+ */
+export const chipHtml = (text: string, code: boolean | "file" = false) => {
+  const { is, lead, parts, says, tail } = code
+    ? codeOf(text, code === "file")
+    : chipOf(text);
+  const part = (words: string, name = "", more = "") =>
+    name && words.trim()
+      ? `<span class="${name}"${more}>${escape(words)}</span>`
+      : escape(words);
+  const value = parts.map((x) =>
+    part(
+      x.text,
+      x.is && PARTS[x.is],
+      x.is === "method" ? ` data-is="${x.text}"` : ""
+    )
+  );
+  const route = parts.some((x) => x.is) ? " s-http" : "";
+  return `<span class="s-chip${route}" data-is="${is}" title="${escape(says)}">${part(lead, "s-as")}${value.join("")}${part(tail, "s-as")}</span>`;
 };

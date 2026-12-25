@@ -112,7 +112,8 @@
 ::highlight(fd-hit) {
   background-color: rgba(245, 166, 35, 0.6);
 }
-/* A selection's other places in the code on screen, as VS Code lights them: quieter than the find's */
-::highlight(sel-all) {
+/* A selection's other places in the code on screen, as VS Code lights them, and a chip's under the pointer: quieter than the find's */
+::highlight(sel-all),
+::highlight(chip) {
   background-color: color-mix(in srgb, var(--accent) 22%, transparent);
 }

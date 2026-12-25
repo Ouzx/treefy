@@ -2,6 +2,7 @@ import { isTree } from "@treefy/core";
 import { Marked } from "marked";
 import type { Token, Tokens, TokensList } from "marked";
 
+import { chipped, codeChip, pieces } from "./chips";
 import { escape, seen } from "./highlight";
 
 /** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */
@@ -99,6 +100,19 @@ function marked(pr: boolean) {
   const md = new Marked({ gfm: true });
   md.use({
     extensions: [
+      // A chip's value is as written: no star, bracket or line in it is Markdown's
+      {
+        name: "chip",
+        level: "inline",
+        start: (src: string) => /[a-z]+#[^\s"]|[a-z]+#"/.exec(src)?.index,
+        tokenizer(src: string) {
+          const [first] = /^[a-z]+#/.test(src)
+            ? pieces(src.split("\n", 1)[0]!)
+            : [];
+          return first?.chip ? { type: "chip", raw: first.text } : undefined;
+        },
+        renderer: (t: Tokens.Generic) => escape(t.raw),
+      },
       {
         name: "wikilink",
         level: "inline",
@@ -153,8 +167,10 @@ function marked(pr: boolean) {
         if (!m) {
           return `<code>${escape(t.text)}</code>`;
         }
-        const attrs = `data-path="${escape(m[1]!)}"${m[2] ? ` data-line="${m[2]}"` : ""}${m[3] ? ` data-symbol="${escape(m[3])}"` : ""}`;
-        return `<code class="s-coderef" ${attrs}>${escape(t.text)}</code>`;
+        return codeChip(
+          { path: m[1]!, line: Number(m[2]) || undefined, symbol: m[3] },
+          t.text
+        );
       },
     },
   });
@@ -176,7 +192,7 @@ function orPlain<T>(draw: () => T, src: string, plain: (html: string) => T) {
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
   orPlain(
-    () => seen(md.parse(src, { async: false }) as string),
+    () => seen(chipped(md.parse(src, { async: false }) as string)),
     src,
     (html) => html
   );
@@ -191,7 +207,7 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
   const flush = () => {
     if (run.length) {
       out.push({
-        html: seen(m.parser(Object.assign(run, { links: all.links }))),
+        html: seen(chipped(m.parser(Object.assign(run, { links: all.links })))),
       });
     }
     run = [];

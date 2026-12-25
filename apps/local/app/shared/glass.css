@@ -16,24 +16,13 @@
 .topbar::before,
 .docpanel .dph::before,
 .covtip::before,
-.wnav::before,
-:root[data-zen="peek"] .zfull::before {
+.wnav::before {
   content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   background: var(--glass-bg);
   backdrop-filter: var(--blur);
-}
-/* A slim header whole again lies over the code: its line gone, its own ground the glass */
-:root[data-zen="peek"] .zfull {
-  isolation: isolate;
-}
-:root[data-zen="peek"] .zfull > * {
-  background: none;
-}
-:root[data-zen="peek"] .zline {
-  visibility: hidden;
 }
 /* A card's bar, only while it's stuck, so of a page of cards one blurs at most two (modules/review/cards.css) */
 :root {

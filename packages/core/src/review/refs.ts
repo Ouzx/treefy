@@ -1,4 +1,5 @@
 import { label, wordsIn } from "../doc";
+import type { TreeDoc } from "../doc";
 import { blocks } from "../fences";
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
@@ -7,14 +8,17 @@ import type { Span } from "../spans";
 import { nodes } from "../view";
 import type { DocChange } from "./types";
 
-/** A code reference or a wikilink on a node, and the versions it is on: '+' after the change, '-' before it. */
+/** A code reference, a part's words or a wikilink on a node, and the versions it is on: '+' after the change, '-' before it. */
 export type Ref = {
   text: string;
   path?: string;
   line?: number;
   symbol?: string;
+  part?: string;
   doc?: string;
   node?: string;
+  /** In the node's section, not on its line or in a note. */
+  section?: true;
   sides: Diff[];
 };
 
@@ -28,6 +32,9 @@ const refsIn = (list: Span[], sides: Diff[]): Ref[] =>
       return [
         { text: s.text, doc: s.doc, ...(s.node && { node: s.node }), sides },
       ];
+    }
+    if (s.kind === "part") {
+      return [{ text: s.text, part: s.words, sides }];
     }
     if ((s.kind === "code" || s.kind === "coderef") && s.path) {
       return [
@@ -43,13 +50,31 @@ const refsIn = (list: Span[], sides: Diff[]): Ref[] =>
     return [];
   });
 
+/** What a line that names anything holds: a file's extension, a link or a part's sign. Most lines hold none, and are read no further. */
+const MAY = /\.[A-Za-z]|\[\[|#`/;
 /** The references in a section's words, outside its fenced blocks. */
 const refsOf = (body: string, sides: Diff[]) =>
   blocks(body).flatMap((b) =>
     b.code === undefined
-      ? b.source.split("\n").flatMap((line) => refsIn(spans(line), sides))
+      ? b.source
+          .split("\n")
+          .flatMap((line) => (MAY.test(line) ? refsIn(spans(line), sides) : []))
       : []
   );
+
+/**
+ * The code places a doc's sections name, by their paths as written, each time one does: what `walk` finds in them, with no diff made. A
+ * section no node holds names none.
+ */
+export function namedIn(
+  { sections }: Pick<TreeDoc, "sections">,
+  all: readonly [string, Node][]
+): string[] {
+  const labels = new Set(sections.length ? all.map(([, n]) => label(n)) : []);
+  return sections
+    .filter((s) => !s.heading || labels.has(s.heading.replaceAll(/\s+/g, " ")))
+    .flatMap((s) => refsOf(s.body, ["+"]).flatMap((r) => r.path ?? []));
+}
 
 const SIDES = (d?: Diff): Diff[] => (d ? [d] : ["+", "-"]);
 
@@ -74,9 +99,21 @@ export function walk(doc: DocChange) {
         .join("\n");
     refs
       .get(s.node)!
-      .push(...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"]));
+      .push(
+        ...[...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"])].map(
+          (r) => ({ ...r, section: true as const })
+        )
+      );
   }
   return { doc, all, byId: new Map(all), refs };
 }
 
 export const name = (n: Node) => label(n) || textOf(n.spans);
+
+/** The ids of the nodes above one, nearest first. */
+export const up = (id: string) =>
+  id
+    .split(".")
+    .slice(0, -1)
+    .map((_, i, parts) => parts.slice(0, i + 1).join("."))
+    .reverse();

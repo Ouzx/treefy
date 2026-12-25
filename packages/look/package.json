@@ -2,8 +2,9 @@
   "name": "@treefy/look",
   "version": "0.0.0",
   "private": true,
-  "description": "treefy's design tokens, one sheet the local app and the site both import",
+  "description": "treefy's design tokens and the marks of a tree's words, sheets the local app and the site both import",
   "exports": {
+    "./marks.css": "./marks.css",
     "./tokens.css": "./tokens.css"
   }
 }

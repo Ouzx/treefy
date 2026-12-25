@@ -84,6 +84,19 @@ export function FlowTree(props: TreeProps) {
       class={`ftree ${props.dense ? "dense" : ""}`}
       role="tree"
       data-at={props.doc && JSON.stringify({ doc: props.doc })}
+      // One press for every reference in it; with no one here to open them, the page around it does
+      onClick={(e) => {
+        const at = (e.target as Element).closest<HTMLElement>("[data-path]");
+        if (at && props.onRef) {
+          e.stopPropagation();
+          const { path, line, symbol } = at.dataset;
+          props.onRef({
+            path: path!,
+            line: line ? Number(line) : undefined,
+            symbol,
+          });
+        }
+      }}
     >
       {list.map((g) => (
         <Block
@@ -127,9 +140,7 @@ function Block({
   ]
     .filter(Boolean)
     .join(" ");
-  const words = (spans: Span[]) => (
-    <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
-  );
+  const words = (spans: Span[]) => <Spans spans={spans} onWiki={p.onWiki} />;
   const pills = (marks: string[]) =>
     marks.map((mk) =>
       isMust(mk, p.tree.legend) ? (

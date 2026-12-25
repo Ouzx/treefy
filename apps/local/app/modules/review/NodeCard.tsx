@@ -1,46 +1,44 @@
 import { docDiff, resolveLink, symbolLines, treeDoc } from "@treefy/core";
 import type { Catalog, Review } from "@treefy/core";
+import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 
+import { CodeChip } from "../../shared/bits";
+import { written } from "../../shared/chips";
 import { docView } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { paint, useTokens } from "../../shared/highlight";
 import { PathIcon } from "../../shared/icons";
+import type { Units } from "../../shared/marks";
 import { fileNamed, openRefAt, repoFiles } from "../../shared/named";
 import { useText } from "../../shared/text";
 import { plural, splitPath } from "../../shared/util";
 import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
-import { joined } from "./one";
-import type { Joined, One, Pair } from "./one";
-import { linesOf, prose, refsOf, short } from "./prose";
+import { hadOf, pairAt } from "./one";
+import type { One } from "./one";
+import { linesOf, prose, refsOf } from "./prose";
+import type { News } from "./since";
 
-/** What a node says: the doc's nodes it stands for, and how it changed. */
-type Says = Pick<One, "key" | "kind" | "pairs">;
+/** What a node says: the doc's nodes it stands for, how it changed, and what its words are to you since your last check. */
+type Says = Pick<One, "key" | "kind" | "pairs" | "had">;
 
 /** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
-function saysOf(v: DocView, id: string): Says {
-  const find = (list: readonly Joined[]): Joined | undefined => {
-    for (const x of list) {
-      const got = x.id === id || x.was === id ? x : find(x.kids);
-      if (got) {
-        return got;
-      }
-    }
-    return undefined;
-  };
-  const x = find(joined(v));
-  const diff = v.m.byId.get(id)?.diff;
-  const pair: Pair =
-    x?.was === undefined
-      ? diff === "-"
-        ? { was: { v, id } }
-        : { now: { v, id } }
-      : { now: { v, id: x.id }, was: { v, id: x.was } };
+function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
+  const pair = pairAt(v, id);
+  const had = pair && hadOf(pair, u, news);
   return {
     key: `${v.doc.path}#${id}`,
-    kind: pair.was ? (pair.now ? "chg" : "del") : diff === "+" ? "add" : "",
-    pairs: v.m.byId.has(id) ? [pair] : [],
+    kind:
+      had || (pair?.was && pair.now)
+        ? "chg"
+        : pair?.was
+          ? "del"
+          : v.m.byId.get(id)?.diff === "+"
+            ? "add"
+            : "",
+    pairs: pair ? [pair] : [],
+    ...(had && { had: [had] }),
   };
 }
 
@@ -144,30 +142,18 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
       )}
       {named.length > 0 && (
         <p class="saysof">
-          Its code:{" "}
-          {named.map((r, i) => {
-            const word = (
-              <button
-                type="button"
-                class="hereref"
-                data-path={r.path}
-                data-line={r.line}
-                data-symbol={r.symbol}
-              >
-                {short(r)}
-              </button>
-            );
+          {named.map((r) => {
+            const chip = <CodeChip at={r} />;
             return (
-              <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
-                {i > 0 && ", "}
+              <Fragment key={written(r)}>
                 {r.op === "+" ? (
-                  <ins>{word}</ins>
+                  <ins>{chip}</ins>
                 ) : r.op === "-" ? (
-                  <del>{word}</del>
+                  <del>{chip}</del>
                 ) : (
-                  word
-                )}
-              </span>
+                  chip
+                )}{" "}
+              </Fragment>
             );
           })}
         </p>
@@ -180,16 +166,20 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
 export function NodeCard({
   v,
   id,
+  u,
+  news,
   has,
   sel,
 }: {
   v: DocView;
   id: string;
+  u: Units;
+  news?: News;
   has: boolean;
   /** What the keys act on: no change of it is picked. */
   sel?: boolean;
 }) {
-  const says = useMemo(() => saysOf(v, id), [v, id]);
+  const says = useMemo(() => saysOf(v, id, u, news), [v, id, u, news]);
   return (
     <div
       class={`nodecard ${sel ? "sel" : ""}`}
@@ -205,12 +195,17 @@ export function NodeCard({
 
 /**
  * The lines a code reference names, in the file as the change leaves it, else as the working tree holds it: its symbol's, a few
- * around its line, or the file's start; colored as its whole file is.
+ * around its line, or the file's start; colored as its whole file is. A symbol of one line is its name alone, no card, and not said again
+ * where its node says it (`named`). `whole`, a function is all there, as an algorithm's cases are read beside it.
  */
 export function NamedCode({
   place,
+  whole = false,
+  named = whole,
 }: {
   place: { path: string; line?: number; symbol?: string };
+  whole?: boolean;
+  named?: boolean;
 }) {
   const entry = route.value.entry;
   const text = useText(
@@ -231,26 +226,34 @@ export function NamedCode({
             ]
           : [1, Math.min(lines.length, 24)];
   const [a, b] = (range ?? [1, 0]) as [number, number];
-  const cap = Math.min(b, a + 59);
+  const cap = Math.min(b, a + (whole ? 799 : 59));
   // Colored as its whole file, so a method reads as its class's (ADR-123): as Files colors it, so either colors it for both
   const toks = useTokens(place.path, text?.replace(/\n$/, ""), a - 1);
+  if (place.symbol && (text === null || (range && a === b))) {
+    return text === null || named ? null : (
+      <div
+        class="saysof"
+        onClick={(e) => openRefAt(".", e, { entry, side: "head" })}
+      >
+        <CodeChip at={place} />
+      </div>
+    );
+  }
   return (
     <div class="chg named-code">
       <div class="ch">
-        <div class="chin">
-          <PathIcon path={place.path} size={14} />
-          <span class="fp" title={place.path}>
-            <span class="dir">{splitPath(place.path).dir}</span>
-            <span>{splitPath(place.path).name}</span>
-          </span>
-          <span class="where">
-            {place.symbol
-              ? `#${place.symbol}`
-              : place.line
-                ? `line ${place.line}`
-                : ""}
-          </span>
-        </div>
+        <PathIcon path={place.path} size={14} />
+        <span class="fp" title={place.path}>
+          <span class="dir">{splitPath(place.path).dir}</span>
+          <span>{splitPath(place.path).name}</span>
+        </span>
+        <span class="where">
+          {place.symbol
+            ? `#${place.symbol}`
+            : place.line
+              ? `line ${place.line}`
+              : ""}
+        </span>
       </div>
       {text === null ? (
         <div
@@ -273,7 +276,7 @@ export function NamedCode({
       ) : (
         <div class="lines">
           {lines.slice(a - 1, cap).map((l, i) => (
-            <div key={i} class="cl one">
+            <div key={i} class="cl one" data-pos={a + i} data-line={a + i}>
               <span class="ln">{a + i}</span>
               <span
                 class="src"

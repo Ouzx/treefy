@@ -10,6 +10,12 @@
   --lh: calc(var(--ln) + 2 * var(--pad));
   --my: calc(var(--lh) / 2);
   position: relative;
+  /* A tree so deep that its words have no room is as wide as they need, and its pane scrolls to them (shared/camera.ts#follow) */
+  min-width: max(
+    100%,
+    calc(var(--gut) + (var(--deep) + 1) * var(--tw) + var(--words) + 88px)
+  );
+  --words: 9em;
   padding: 0 0 calc(40 * var(--vh));
   font: var(--text-base)/var(--ln) var(--font-sans);
 }
@@ -19,7 +25,7 @@
   align-items: flex-start;
   width: 100%;
   min-height: var(--lh);
-  padding: 0 12px 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 8px);
+  padding: 0 0 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 8px);
   border: 0;
   background: none;
   color: var(--fg);
@@ -31,9 +37,17 @@
   content-visibility: auto;
   contain-intrinsic-height: auto calc(var(--n) * var(--lh));
 }
+.onerows.wait {
+  height: calc(var(--n) * var(--lh));
+}
+/* Its words wrap at the pane's edge, but for the room of what's at their end (Tree.tsx, --s) */
 .onename {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: max(
+    var(--words),
+    calc(100cqw - var(--gut) - (var(--d) + 1) * var(--tw) - 8px - var(--s))
+  );
   padding: var(--pad) 0;
   overflow-wrap: anywhere;
   transition: color var(--duration-quick) var(--ease-smooth-out);
@@ -43,8 +57,16 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  margin-left: auto;
+}
+.oneside > .mustmark {
+  margin-inline: 0;
+}
+.onerow > .oneside {
+  position: sticky;
+  right: 0;
   height: var(--lh);
-  padding-left: 8px;
+  padding-inline: 8px 12px;
 }
 /* What's reviewed steps back, and what the change leaves alone further, so what's left stands out */
 .onerow.done .onename {
@@ -99,7 +121,9 @@
 .onehead {
   position: sticky;
   top: 0;
+  left: 0;
   z-index: 5;
+  width: 100cqw;
   height: 0;
   display: flex;
   justify-content: flex-end;
@@ -206,29 +230,119 @@
   }
 }
 
-/* The node picked, read as a page: its name, its words, its code */
+/* The page beside the tree (Page.tsx): a node after another, its title, its words and its code, each block its own room over it, so what
+   a block is high is all of it. At the right, room for what's held in the page's corner */
 .oneread {
-  padding: 24px 28px calc(45 * var(--vh));
+  position: relative;
+  padding: 4px 0 0;
 }
-.oneread > h2,
-.onepart > h3 {
+.blk {
+  position: relative;
+  padding: 0 48px 0 28px;
+}
+/* Two levels of it, by room (one.ts#pageOf): a flow starts something new, under a line; a node in it stands apart; one of a sentence
+   reads on from the node it's under */
+.blk:not(.code) {
+  padding-top: var(--room);
+}
+.blk.flow {
+  --room: 68px;
+}
+.blk.flow::after {
+  content: "";
+  position: absolute;
+  inset: 38px 0 auto;
+  height: 1px;
+  background: var(--border-2);
+}
+.oneread > .blk.flow:first-child {
+  --room: 16px;
+}
+.oneread > .blk.flow:first-child::after {
+  content: none;
+}
+.blk.node {
+  --room: 30px;
+}
+.blk.short {
+  --room: 12px;
+}
+.blk.flow.over + .blk.node {
+  --room: 14px;
+}
+.blk.code {
+  padding-block: 6px;
+}
+/* What a check of the pick marks: a light down its left, less where a card of it is what's picked, which is ringed itself */
+.blk::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 12px;
+  width: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.blk:not(.code)::before {
+  top: var(--room);
+}
+.blk[data-on] + .blk[data-on]:not(.flow)::before {
+  top: 0;
+}
+.blk[data-on]::before {
+  opacity: 0.75;
+}
+.blk[data-on="card"]::before {
+  opacity: 0.25;
+}
+.onetitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.onetitle > :is(h2, h3) {
+  flex: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 12px;
-  max-width: 40em;
+  min-width: 0;
   font-weight: 600;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
+  letter-spacing: -0.015em;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
-.oneread > h2 {
-  font-size: var(--text-xl);
+.onetitle > h2 {
+  font-size: calc(var(--text-lg) + 5px);
+  letter-spacing: -0.02em;
+  line-height: 28px;
 }
-.onepart > h3 {
-  font-size: var(--text-lg);
+.onetitle > h3 {
+  font-size: calc(var(--text-base) + 1px);
 }
-:is(.oneread > h2, .onepart > h3) > .k-del {
+.onetitle > .oneside {
+  height: 24px;
+}
+/* The headings a node is in, a line over its name */
+.onepath {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 2px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  line-height: 18px;
+}
+.onepath > * + *::before {
+  content: "/";
+  display: inline-block;
+  margin-inline: 6px;
+  color: var(--border-2);
+}
+/* A heading in a flow says where what's read is, and no more */
+.blk.node.over .onetitle > h3 {
+  color: var(--fg-2);
+}
+.onetitle .k-del {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent);
 }
@@ -244,8 +358,14 @@
 .onesaid.del {
   color: var(--red);
 }
-.onepart {
-  margin-top: 32px;
+/* Where its change is read, what's hidden or folded away */
+.onehint {
+  margin: 2px 0 6px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+}
+.onehint .hereref {
+  color: var(--fg-2);
 }
 .says {
   max-width: 46em;
@@ -256,6 +376,13 @@
 }
 .says :is(p, ul, ol, pre, table, blockquote) {
   margin: 0 0 8px;
+}
+/* On the page a node's words are as close to its title as to each other, and the next node's to them */
+.blk .says {
+  margin-top: 4px;
+}
+.blk .says > :last-child > :last-child {
+  margin-bottom: 0;
 }
 .says :is(li, p, code) {
   color: inherit;
@@ -310,9 +437,11 @@
 .says details[open] > summary {
   display: none;
 }
+/* The code it names, chips close together, on as many lines as they need */
 .saysof {
-  color: var(--fg-3) !important;
+  color: var(--fg-2) !important;
   font-size: var(--text-md);
+  line-height: 24px;
 }
 /* A reference is a word like the others, until the pointer or the keys are on it */
 .hereref {
@@ -330,51 +459,137 @@
   text-decoration-color: var(--accent);
   text-underline-offset: 3px;
 }
-/* The same in a message's own Markdown */
-.md-parts .s-coderef {
-  color: inherit;
-  text-decoration: none;
+/* An algorithm read whole (Algo.tsx): its function's words and its cases, then that function in one card. The case picked is held over
+   the code while it goes by; beside it, where there's room, all the words are */
+.algo {
+  container-type: inline-size;
 }
-.md-parts .s-coderef:hover {
-  text-decoration: underline;
+.algow {
+  display: contents;
 }
-.saysof .hereref {
-  color: var(--fg-2);
+.case {
+  position: relative;
+  margin-left: calc(min(var(--d), 6) * 16px + 1px);
+  padding: 7px 0 7px 15px;
 }
-.oneread .chglist {
-  padding: 12px 0 0;
+.onepart + .case {
+  margin-top: 10px;
 }
-.hid {
-  margin-top: 16px;
+/* The line down a tree's level, and on it what's picked */
+.case::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: var(--border);
+}
+.case[data-on]::before {
+  width: 2px;
+  background: var(--accent);
+}
+.case .onetitle > h4 {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.case .onesaid {
+  line-height: 20px;
+}
+.case .says {
+  margin: 0;
+}
+.case.quiet :is(h4, .says) {
   color: var(--fg-3);
-  font-size: var(--text-md);
+  font-weight: 400;
 }
-/* What comes after it, where its code ends */
-.onenext {
+.case.lit h4 {
+  color: var(--accent);
+}
+.case[data-holds="true"][data-on] {
+  position: sticky;
+  top: var(--stick, 0px);
+  z-index: 4;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--border);
+}
+.algoc {
+  margin-top: 12px;
+}
+.algoc .ch {
+  top: calc(var(--stick, 0px) + var(--held, 0px));
+}
+.algof + .algof {
+  margin-top: 12px;
+}
+/* A case's own lines */
+.algoc .cl.mine > .ln:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.algoc .cl.mine:not(.add, .del) {
+  background: var(--accent-soft);
+}
+@container (min-width: 920px) {
+  .algos {
+    display: grid;
+    grid-template-columns: minmax(260px, 33%) minmax(0, 1fr);
+    gap: 0 28px;
+    align-items: start;
+  }
+  .algow {
+    display: block;
+    position: sticky;
+    top: calc(var(--stick, 0px) + 16px);
+    max-height: calc(100 * var(--vh) - 180px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .case[data-holds="true"][data-on] {
+    position: relative;
+    top: 0;
+    z-index: auto;
+    background: none;
+    box-shadow: none;
+  }
+  .algoc {
+    margin-top: 0;
+  }
+  .algoc .ch {
+    top: var(--stick, 0px);
+  }
+}
+/* Where the reading ends: the verdict, and under it room, so the last nodes come up as any other and one folding pulls nothing down */
+.oneend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 24px;
+  margin-top: 28px;
+  padding: 24px 48px max(88px, calc(36 * var(--vh))) 28px;
+  border-top: 1px solid var(--border);
   font-size: var(--text-md);
 }
 @media (max-width: 900px) {
-  .oneread {
+  .blk,
+  .oneend {
     padding-inline: 16px;
   }
-}
-/* On a line of its own, the verdict keeps to the right: at the left was the button that led to it, the finger still there */
-@media (max-width: 560px) {
-  .onenext .verdict {
-    margin-left: auto;
+  .blk::before {
+    left: 5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .onepill.slid,
-  .rtell svg {
+  .blk::before {
     transition: none;
   }
-  .rmsg,
   .onerow.flash,
   .onerow.edge {
     animation: none;

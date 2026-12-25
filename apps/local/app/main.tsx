@@ -1,15 +1,17 @@
 import { batch, effect } from "@preact/signals";
 import { render } from "preact";
 
+import { watchPicture } from "./modules/background/picture";
 import { keepSynced } from "./modules/prs/Prs";
 import { load } from "./modules/record/recorder";
 import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
+import { watchTime } from "./modules/time/clock";
 import { appWindow, browserKey } from "./shared/appwin";
 import { watchFront } from "./shared/front";
 import { color, warm } from "./shared/highlight";
-import { lightSelections } from "./shared/lit";
+import { lightChips, lightSelections } from "./shared/lit";
 import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
 import type { Spots } from "./shared/nav";
 import { wake } from "./shared/sound";
@@ -263,6 +265,7 @@ void (async () => {
   watchRing(document);
   // A selection in code lights its other places on screen
   lightSelections();
+  lightChips();
   // The chime's way out wakes as a press starts, so the chime a click brings rings on it
   for (const type of ["pointerdown", "keydown"]) {
     document.addEventListener(type, () => settings.value.sound && wake(), true);
@@ -276,6 +279,7 @@ void (async () => {
     .started?.()
     .then((n) => (startedWith.value = n))
     .catch(() => {});
+  watchPicture();
   render(<Shell />, document.getElementById("app")!);
   // How you use it, written down while you ask for it (ADR-138)
   void load();
@@ -295,6 +299,7 @@ void (async () => {
   listen();
   // The project open synced with its remote, as it opens and every five minutes (ADR-117)
   keepSynced();
+  watchTime();
   watchFront((front) => void src.value.front?.(front).catch(() => {}));
   if (first) {
     await open(first);

@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { IMAGE_CAP } from "../app/types";
+
 export const fail = (status: number, error: string) =>
   Response.json({ error }, { status });
 
@@ -17,6 +19,19 @@ export const imageSent = (bytes: Uint8Array, type: string) =>
       "cache-control": "no-store",
     },
   });
+
+/** An image sent as JSON, as every action is, its bytes in base64; or why it's none, as the answer. */
+export async function imageIn(req: Request): Promise<Response | Uint8Array> {
+  const body: unknown = await req.json().catch(() => undefined);
+  const data = (body as { data?: unknown } | undefined)?.data;
+  if (typeof data !== "string") {
+    return fail(400, 'send {"data": "<the image\'s bytes in base64>"}');
+  }
+  const bytes = Buffer.from(data, "base64");
+  return bytes.length > IMAGE_CAP
+    ? fail(413, `an image is at most ${IMAGE_CAP / 1024 / 1024} MB`)
+    : bytes;
+}
 
 /** A short name for some text, or its bytes, as a tag or a folder's name. */
 export const hashOf = (text: string | Uint8Array) =>

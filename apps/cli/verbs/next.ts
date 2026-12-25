@@ -13,9 +13,9 @@ import type { Command } from "../shared/command";
 import { notYet } from "../shared/repo";
 import { readyOf, waits } from "./ready";
 
-/** One thing to do now: what it is, in a line, and the command that settles it; ready's, in its line, as `treefy ready` words it. */
+/** One thing to do now: what it is, in a line, and the command that settles it; ready's, in its line, as `treefy ready` words it, and what would make it easier to read, a part. */
 export interface Step {
-  kind: "note" | "doubt" | "ready";
+  kind: "note" | "doubt" | "ready" | "part";
   text: string;
   command?: string;
   /** A note its agent replied to and left open: the person's to answer before the command. */
@@ -31,7 +31,10 @@ export interface Step {
  * change left out as said.
  */
 export async function nextOf(dir: string, word?: string) {
-  const { entry, left, store, top, unseen, whole } = await readyOf(dir, word);
+  const { also, entry, left, store, top, unseen, whole } = await readyOf(
+    dir,
+    word
+  );
   const shown = active(store);
   const own = new Set([
     entry,
@@ -69,7 +72,7 @@ export async function nextOf(dir: string, word?: string) {
     steps.push({
       kind: "doubt",
       text: `Doubt ${d.doubt.id} at ${d.file}:${b > a ? `${a}-${b}` : a}: ${d.doubt.why}`,
-      command: `settle it, then treefy doubt delete ${d.doubt.id}`,
+      command: `once you settle it, treefy doubt delete ${d.doubt.id}; what only the person can settle stays for them`,
     });
   }
   // Its open notes on the change were said above
@@ -81,6 +84,9 @@ export async function nextOf(dir: string, word?: string) {
         items,
       });
     }
+  }
+  for (const { text, how, items } of also) {
+    steps.push({ kind: "part", text: `${text}: ${how}`, items });
   }
   return {
     entry,
@@ -105,7 +111,7 @@ export const next: Command = {
   name: "next",
   does: "what to do now: the open notes, the doubts, then what ready lists, each with its command",
   use: ["next [<change>] [--json]"],
-  more: "--json: entry (the change), and next, each step's kind (note, doubt or ready), text, command, items, and waits, true on a note you replied to and left open.",
+  more: "--json: entry (the change), and next, each step's kind (note, doubt, ready, or part: cases that don't say where they are in their function, which hold nothing back), text, command, items, and waits, true on a note you replied to and left open.",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const { entry, next: steps, unseen } = await nextOf(ctx.dir, rest[0]);

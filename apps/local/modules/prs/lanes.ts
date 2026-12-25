@@ -1,0 +1,110 @@
+import type { Io } from "@treefy/core";
+
+import type { Lane, Lanes } from "../../app/types";
+import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
+import { emojify } from "../../shared/emoji";
+import { cutOf } from "../../shared/io";
+import { known } from "../../shared/known";
+import { baseOf, refOf } from "./prs";
+
+/**
+ * Where a branch left the base, how far each is ahead since, and its newest commits past it: by the two tips, and where a shallow clone
+ * is cut, as it never changes but for that.
+ */
+const placed = known<{
+  fork: string;
+  behind: number;
+  ahead: number;
+  chain: string[];
+}>();
+
+/**
+ * Where the work stands, as `git log --graph` would draw it: the base's newest commits along its first parents, and each branch here
+ * with the newest commits, `most` of them: where it left the base, how far ahead and behind it is, the branch whose tip it was built
+ * on, and the worktree it's checked out in. A branch with no history in common with the base has no place on it.
+ */
+export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
+  const run = (...args: string[]) => io.git(["-C", root, ...args]);
+  const refs = (
+    await run(
+      "for-each-ref",
+      "--sort=-committerdate",
+      "--format=%(refname:lstrip=2)%00%(objectname)%00%(objectname:short)%00%(subject)%00%(authorname)%00%(authordate:iso-strict)",
+      "refs/heads"
+    )
+  )
+    .split("\n")
+    .filter(Boolean)
+    .map((l) => l.split("\0").map((x, i) => (i === 5 ? isoDate(x) : x)));
+  const base = await baseOf(
+    io,
+    root,
+    refs.map(([h]) => h!)
+  );
+  const ref = refOf(
+    base,
+    refs.map(([h]) => h!)
+  );
+  const line = commits(
+    await run("log", "--first-parent", `-n${most}`, FORMAT, ref).catch(() => "")
+  );
+  const top = line[0]?.rev ?? ref;
+  const cut = await cutOf(root);
+  const others = refs.filter(([h]) => h !== base);
+  const at = new Map<string, string[]>();
+  for (const [h, tip] of others) {
+    at.set(tip!, [...(at.get(tip!) ?? []), h!]);
+  }
+  const out = await worktrees(io, root);
+  const list: Lane[] = [];
+  for (const [name, rev, short, subject, author, date] of others.slice(
+    0,
+    most
+  )) {
+    const place = await placed(`${top} ${rev} ${cut}`, async () => {
+      const fork = (await run("merge-base", top, rev!).catch(() => "")).trim();
+      if (!fork) {
+        return undefined;
+      }
+      const [counts, commits] = await Promise.all([
+        run("rev-list", "--left-right", "--count", `${top}...${rev}`),
+        run("rev-list", "--first-parent", "-n100", `${top}..${rev}`),
+      ]);
+      const [behind = 0, ahead = 0] = counts.trim().split(/\s+/).map(Number);
+      return {
+        fork,
+        behind,
+        ahead,
+        chain: commits.split("\n").filter(Boolean),
+      };
+    });
+    if (!place) {
+      continue;
+    }
+    const { fork, behind, ahead, chain } = place;
+    // Built on another branch: its tip the nearest commit under this one's, along its first parents
+    const own = chain.findIndex((c, i) => i > 0 && at.has(c));
+    list.push({
+      name: name!,
+      tip: {
+        rev: rev!,
+        short: short!,
+        subject: emojify(subject!),
+        author: author!,
+        date: date!,
+      },
+      fork,
+      at: line.findIndex((c) => c.rev === fork),
+      ahead,
+      behind,
+      ...(own > 0 && { on: at.get(chain[own]!)![0]!, own }),
+      ...(out.has(name!) && { worktree: out.get(name!)! }),
+    });
+  }
+  return {
+    base,
+    commits: line,
+    lanes: list,
+    more: Math.max(0, others.length - most),
+  };
+}

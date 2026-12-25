@@ -85,7 +85,7 @@ export function fromRoute(
       label: `Tour › ${name} › step ${step + 1}`,
     };
   }
-  if (r.view === "draw") {
+  if (r.view === "draw" || r.view === "time") {
     return undefined;
   }
   const kept = Object.fromEntries(
@@ -150,7 +150,7 @@ export function routeOf(f: NoteFrom): Route | { tour: string; step: number } {
 /**
  * Where a note from before it kept its place goes: where it points, on the change it was written on. Lines or a symbol in Files, on
  * that change's head side, never a working tree that may not have the file; a node in its review; a file's changes there, else the
- * file; a PR in the PRs; its description or its review message in Review's header.
+ * file; a PR in the PRs; its description in Review's corner.
  */
 export function placeRoute(
   a: Anchor,

@@ -2,6 +2,8 @@ import { basename, join } from "node:path";
 
 import {
   carries,
+  changeHere,
+  doubtsIn,
   excused,
   firstLine,
   flagIds,
@@ -18,11 +20,14 @@ import {
   review,
   taskOf,
   unanswered,
+  unplaced,
   waitsOf,
+  worktrees,
   workOf,
 } from "@treefy/core";
 import type {
   Bodies,
+  Doubt,
   Io,
   Left,
   NeedlessKind,
@@ -34,6 +39,7 @@ import { io as disk } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import {
   answers,
+  doubts,
   notes,
   prereview,
   sessions,
@@ -44,6 +50,7 @@ import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
 import {
+  branchAt,
   changeAt,
   elsewhereOf,
   git,
@@ -167,12 +174,12 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
     ...one(
       !line,
       "No line in the merge order",
-      `say it in one sentence with treefy task --says "<what it does>"${apart ? ` --repos ${inner.join(",")} (the repo whose PR merges first, first)` : ""}, and --after <branch> for each branch that has to merge before it`
+      `say it in one sentence with treefy task set --says "<what it does>"${apart ? ` --repos ${inner.join(",")} (the repo whose PR merges first, first)` : ""}, and --after <branch> for each branch that has to merge before it`
     ),
     ...one(
       line && apart,
       `It changes ${inner.join(" and ")}, and nothing says which of its PRs merges first`,
-      `treefy task --repos ${inner.join(",")}, the first to merge first`
+      `treefy task set --repos ${inner.join(",")}, the first to merge first`
     ),
     ...one(
       open &&
@@ -180,15 +187,67 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
           (b) => taskOf(said.links, b) === taskOf(said.links, name)
         ),
       "Nobody gave it a place in the merge order",
-      "treefy order lists every open PR's work; arrange it with treefy order <branch> <branch> …, all of them, the first to merge first"
+      "treefy order lists every open PR's work; arrange it with treefy order set <branch> <branch> …, all of them, the first to merge first"
     ),
     ...list(
       "It waits for work that waits for it",
-      "one of them merges first: treefy task --after <branch>, or --after none",
+      "one of them merges first: treefy task set --after <branch>, or --after none",
       both
     ),
   ];
 }
+
+/**
+ * The doubts said on a change that it has no place for any more, nor what isn't committed yet where its branch is checked out: their
+ * lines were edited since, so its reviewer never reads them, and their agent has to hear of it (ADR-168). Of uncommitted changes, the
+ * ones said since the last commit, as those before went with it.
+ */
+async function lostIn(root: string, whole: Review, all: readonly Doubt[]) {
+  const { target, files, repos } = whole;
+  if (target.kind === "commit") {
+    return [];
+  }
+  const own = target.kind === "branch" ? undefined : target.path;
+  const branch = own ? await branchAt(own) : (target as { name: string }).name;
+  const since = own
+    ? Number(
+        await disk
+          .git(["-C", own, "log", "-1", "--no-show-signature", "--format=%ct"])
+          .catch(() => "")
+      ) * 1000
+    : 0;
+  const less = (left: readonly Doubt[], by: Review["files"]) => {
+    const held = new Set(doubtsIn(by, left).map((d) => d.doubt.id));
+    return left.filter((d) => !held.has(d.id));
+  };
+  let left = less(
+    all.filter(
+      (d) => branch && d.branch === branch && Date.parse(d.created) >= since
+    ),
+    files
+  );
+  for (const { path } of own ? [] : repos) {
+    const at =
+      left.length &&
+      (await worktrees(disk, join(root, path))).find((w) => w.branch === branch)
+        ?.path;
+    if (at) {
+      left = less(left, await changeHere(disk, at).catch(() => []));
+    }
+  }
+  return left;
+}
+
+/**
+ * What makes a change easier to read and holds nothing back: the cases it writes that don't say which lines of their function are theirs,
+ * a line a function (ADR-163).
+ */
+const eased = (whole: Review): Left[] =>
+  unplaced(whole).map(({ doc, node, code, cases }) => ({
+    text: `${plural(cases.length, "case")} of ${doc}#${node} ${cases.length > 1 ? "don't" : "doesn't"} say where in ${code.join(" or ")}`,
+    how: `end the line of each that has one place there with # and the first words of its code in backticks: treefy node set '${doc}#<case>' '<its line> #\`<words>\`'`,
+    items: cases,
+  }));
 
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
@@ -197,7 +256,7 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
  * to (`treefy flag set`) only once the PR is open and its body lacks them, and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; the links it broke in repos it isn't in; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
- * in the merge order; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
+ * in the merge order; the doubts that lost their lines; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
  * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, the files here it doesn't hold yet, and
  * the code that needs no node (`spared`).
  */
@@ -348,6 +407,7 @@ export async function readyOf(dir: string, word?: string) {
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
   const nothing = nothingIn(whole);
+  const lost = nothing ? [] : await lostIn(root, whole, doubts(store));
   const left: Left[] = [
     ...bareLeft(whole, root),
     ...parts.flat(),
@@ -355,6 +415,11 @@ export async function readyOf(dir: string, word?: string) {
       `${plural(beyond.length, "open flag")} in repos the change isn't in`,
       'fix each link there, or keep an answer to it with treefy flag set <id> "<why>"',
       beyond.map((f) => `${flagIds(whole).get(f.text)} ${quiet(f.text)}`)
+    ),
+    ...list(
+      `${plural(lost.length, "doubt")} lost ${lost.length > 1 ? "their places: their" : "its place: its"} lines were edited, or others read the same now`,
+      `say ${lost.length > 1 ? "each" : "it"} again where it stands with treefy doubt set <id> --at <file>:<first>[-<last>], or drop it with treefy doubt delete <id>`,
+      lost.map((d) => `${d.id} at ${d.file}:${d.line}: ${d.why}`)
     ),
     ...(nothing
       ? []
@@ -416,6 +481,7 @@ export async function readyOf(dir: string, word?: string) {
     top,
     whole,
     unseen,
+    also: eased(whole),
     spare: spared(whole, bodies),
   };
 }
@@ -424,10 +490,10 @@ export const ready: Command = {
   name: "ready",
   does: "what's left before a change is its reviewer's, each with its command; exit 1 until nothing is",
   use: ["ready [<change>] [--json]"],
-  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), and spare (the code that needs no node).",
+  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the doubts that lost their lines, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), also (what would make it easier to read, and never holds it back), and spare (the code that needs no node).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
-    const { entry, left, nothing, spare, unseen } = await readyOf(
+    const { also, entry, left, nothing, spare, unseen } = await readyOf(
       ctx.dir,
       rest[0]
     );
@@ -435,7 +501,7 @@ export const ready: Command = {
       code: left.length ? 1 : 0,
       text: show(
         values.json,
-        { entry, left, ...(nothing && { nothing }), spare },
+        { entry, left, ...(nothing && { nothing }), also, spare },
         () =>
           `${[
             ...(left.length
@@ -446,6 +512,12 @@ export const ready: Command = {
                     : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
                 ]),
             ...spare,
+            ...(also.length
+              ? [
+                  "Easier to read with, and nothing waits on it:",
+                  ...leftLines(also),
+                ]
+              : []),
           ].join("\n")}\n${notYet(unseen, "ready")}`
       ),
     };

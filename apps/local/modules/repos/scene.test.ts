@@ -14,7 +14,15 @@ import { describe, expect, test } from "vitest";
 
 import { project } from "../../shared/data";
 import { io } from "../../shared/io";
-import { holding, projectStamp, reviewStamp, sceneOf } from "./scene";
+import { lanes } from "../prs/lanes";
+import {
+  holding,
+  lanesStamp,
+  placesStamp,
+  projectStamp,
+  reviewStamp,
+  sceneOf,
+} from "./scene";
 
 const doc = (title: string, ...nodes: string[]) =>
   t(`# ${title}`, "", "```text", title, ...nodes, "```", "");
@@ -61,7 +69,7 @@ const workspace = () => {
 };
 
 describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", () => {
-  test("whenever a review or the project comes out another, so does its stamp; and a change elsewhere leaves a review's stamp as it was", async () => {
+  test("whenever a review, the project or the lanes come out another, so does its stamp; and a change elsewhere leaves a review's stamp as it was", async () => {
     const w = workspace();
     const linked = { beside: w.beside };
     const head = git(w.top, "rev-parse", "HEAD").trim();
@@ -87,6 +95,9 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
           }),
           said(project(io, w.top)).then(
             (x) => ["project", { said: x, stamp: projectStamp(scene) }] as const
+          ),
+          said(lanes(io, w.top)).then(
+            (x) => ["lanes", { said: x, stamp: lanesStamp(scene) }] as const
           ),
         ])
       );
@@ -220,12 +231,13 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
     git(up, "clone", "-q", "--depth", "1", `file://${up}`, dir);
     const stamps = async () => {
       const s = await sceneOf(io, dir, {});
-      return projectStamp(s);
+      return [projectStamp(s), lanesStamp(s), placesStamp(s)];
     };
     const before = await stamps();
     expect(await stamps()).toEqual(before);
     git(dir, "fetch", "-q", "--unshallow", "origin");
-    expect(await stamps()).not.toEqual(before);
+    const now = await stamps();
+    expect(now.filter((x, i) => x === before[i])).toEqual([]);
   });
 
   test("an entry it can't tell has no stamp: a word that may name another commit tomorrow, a worktree that isn't there, one that moved a submodule", async () => {

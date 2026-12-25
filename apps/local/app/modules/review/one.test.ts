@@ -23,6 +23,7 @@ const {
   LOOSE,
   marksOf,
   oneTree,
+  pageOf,
   placeOf,
   rowsOf,
   sameIn,
@@ -30,6 +31,7 @@ const {
   stretches,
 } = await import("./one");
 const { linesOf, prose, refsOf } = await import("./prose");
+const { movedIn, remember } = await import("./since");
 type One = ReturnType<typeof oneTree>["root"];
 
 const doc = (title: string, lines: string, more = "") =>
@@ -287,17 +289,20 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     const find = (t: typeof was, name: string) =>
       t.at("docs/orders.md")!.kids.find((k) => k.name === name)!;
     for (const name of ["Paid", "Packed", "Kept"]) {
-      const to = sameIn(now, find(was, name));
+      const to = sameIn(now, find(was, name).key);
       expect(to).toBe(find(now, name));
       expect(placeOf(to!)).not.toEqual(placeOf(find(was, name)));
     }
-    expect(sameIn(now, was.at("docs/orders.md")!)).toBe(
+    expect(sameIn(now, was.at("docs/orders.md")!.key)).toBe(
       now.at("docs/orders.md")
     );
-    expect(sameIn(now, was.at("docs/staff.md", "0.1")!)).toBe(
+    expect(sameIn(now, was.at("docs/staff.md", "0.1")!.key)).toBe(
       now.at("docs/staff.md", "0.1")
     );
-    expect(sameIn(now, find(was, "Sent"))).toBeUndefined();
+    expect(sameIn(now, find(was, "Sent").key)).toBeUndefined();
+    // A group of Everything else, of no doc
+    const code = tree.at(LOOSE, "Code no node explains")!;
+    expect(sameIn(tree, code.key)).toBe(code);
   });
 
   test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", () => {
@@ -366,6 +371,179 @@ describe("oneTree: every doc in the root tree's place for it", () => {
       `${LOOSE}#Needs no node, says your agent`,
       `${LOOSE}#Tests`,
     ]);
+  });
+});
+
+describe("pageOf: all the change says and does, one node after another", () => {
+  const u = units(review, views);
+  const tree = oneTree(catalog, review, views, u, new Map(), "shop");
+  const page = (
+    folds = new Map<string, boolean>(),
+    asked: string[] = [],
+    shown: (path: string) => boolean = () => true
+  ) =>
+    pageOf(rowsOf(tree.root, folds, false), review, new Set(asked), (x) =>
+      shown(x.f.path)
+    );
+  const said = (list: ReturnType<typeof page>) =>
+    list.map(
+      (p) =>
+        `${p.bare ? "# " : ""}${p.o.name}${p.items.map((x) => ` ${x.f.path}`).join("")}`
+    );
+
+  test("in the tree's order: each node the change touches, a heading by its name; nothing it leaves alone, nor the project's own name", () => {
+    expect(said(page())).toEqual([
+      "# Orders",
+      "Paid src/pay.ts",
+      "Packed src/pack.ts",
+      "Kept",
+      "Late",
+      "# Everything else",
+      "Code no node explains src/log.ts",
+      "Tests src/pay.test.ts",
+    ]);
+  });
+
+  /** A workspace of two repos, a tree in each, the first's holding a flow in its middle. */
+  test("a flow starts something new, the headings it's in said over it; a node is set apart in it, and one of a sentence reads on from the node it's under", () => {
+    const text = (title: string, lines: string[], more = "") =>
+      doc(title, lines.join("\n"), more);
+    const says: Record<string, [string, string]> = {
+      "docs/index.md": [
+        text("all", [
+          "all",
+          "├── The repos",
+          "│   ├── Api",
+          "│   └── Web",
+          "└── Rent",
+        ]),
+        text("all", [
+          "all",
+          "├── The repos",
+          "│   ├── Api",
+          "│   └── Web",
+          "└── Rent → monthly",
+        ]),
+      ],
+      "api/index.md": [
+        text("Api", ["Api", "├── Sales", "│   └── Orders", "└── Logs"]),
+        text("Api", [
+          "Api",
+          "├── Sales",
+          "│   └── Orders",
+          "└── Logs → a line each",
+        ]),
+      ],
+      "api/orders.md": [
+        text("Orders", ["Orders", "├── Status", "└── Sent"]),
+        text("Orders", [
+          "Orders",
+          "├── Status → by hand",
+          "│   ├── Any move → allowed",
+          "│   └── Nothing moved → no word sent",
+          "└── Sent → by post",
+        ]),
+      ],
+      "web/index.md": [
+        text("Web", ["Web", "└── Page"]),
+        text("Web", ["Web", "└── Page → loads once"]),
+      ],
+    };
+    const flows = Object.entries(says).map(([path, [, now]]) =>
+      flow(
+        path,
+        now,
+        path === "docs/index.md"
+          ? [at("api/index.md", "0.0.0"), at("web/index.md", "0.0.1")]
+          : path === "api/index.md"
+            ? [at("api/orders.md", "0.0.0")]
+            : []
+      )
+    );
+    const all: Review = {
+      ...review,
+      files: [],
+      links: [],
+      needless: [],
+      docs: flows.map((f) => ({
+        path: f.path,
+        title: f.title,
+        status: "modified" as const,
+        attach: f.attach,
+        ...docDiff(treeDoc(says[f.path]![0]), treeDoc(says[f.path]![1])),
+      })),
+    };
+    const views = all.docs.map((d) => docView(all, d));
+    const tree = oneTree(
+      { root: "docs/index.md", roots: ["docs/index.md"], variants: [], flows },
+      all,
+      views,
+      units(all, views),
+      new Map(),
+      "all"
+    );
+    const read = pageOf(
+      rowsOf(tree.root, new Map(), false),
+      all,
+      new Set(),
+      () => true
+    ).map(
+      (p) =>
+        `${p.level}: ${[...p.over, p.o].map((o) => o.name).join(" › ")}${p.bare ? " ·" : ""}`
+    );
+    expect(read).toEqual([
+      "flow: The repos › Api › Sales › Orders ·",
+      "node: Status",
+      "short: Any move",
+      "short: Nothing moved",
+      "node: Sent",
+      // The rest of the flow it hangs in, which says so
+      "flow: Api › Logs",
+      "flow: Web ·",
+      "short: Page",
+      "flow: Rent",
+    ]);
+  });
+
+  test("what a row folds away is folded on the page too, and said how much", () => {
+    const kept = tree.at("docs/orders.md", names.get("+Kept"))!;
+    const at = page(new Map([[kept.key, false]]));
+    expect(said(at)).not.toContain("Late");
+    expect(at.find((p) => p.o === kept)?.away).toBe(1);
+  });
+
+  test("a node the change leaves alone is on it once it's picked", () => {
+    const staff = tree.at("docs/staff.md")!;
+    expect(said(page(new Map(), [staff.key]))).not.toContain("# Staff");
+    // Its row, folded among other untouched ones, shows first
+    expect(
+      said(page(new Map(shows(staff).map((k) => [k, true])), [staff.key]))
+    ).toContain("# Staff");
+  });
+
+  test("a change two nodes explain is read once, under the first; the other says where", () => {
+    const both: Review = {
+      ...review,
+      links: [...review.links, link("src/pay.ts", "+Kept")],
+    };
+    const views = both.docs.map((d) => docView(both, d));
+    const u = units(both, views);
+    const tree = oneTree(catalog, both, views, u, new Map(), "shop");
+    const at = pageOf(
+      rowsOf(tree.root, new Map(), false),
+      both,
+      new Set(),
+      () => true
+    );
+    const kept = at.find((p) => p.o.name === "Kept")!;
+    expect(kept.items).toEqual([]);
+    expect(kept.under.map((o) => o.name)).toEqual(["Paid"]);
+  });
+
+  test("what the filter hides of a node is counted, never the node itself", () => {
+    const at = page(undefined, [], (path) => path !== "src/pack.ts");
+    const packed = at.find((p) => p.o.name === "Packed")!;
+    expect([packed.items.length, packed.off]).toEqual([0, 1]);
   });
 });
 
@@ -551,5 +729,213 @@ describe("stretches: the rows laid out as they come near the view", () => {
         (r) => "one" in r && r.open && !r.one.kids.length
       )
     ).toEqual([]);
+  });
+});
+
+describe("an algorithm: its function's node and its cases, one thing to read (ADR-164)", () => {
+  const [before, after] = [
+    ["a coin bent → weighed", "a note torn → nothing"],
+    [
+      "a coin bent → weighed",
+      "a note torn → taped",
+      "> twice → glued",
+      "a button → the cat's",
+    ],
+  ].map((cases) =>
+    doc(
+      "Till",
+      [
+        "Till: counted at noon",
+        "├── counted → once → src/till.ts#count",
+        ...cases.map((c) =>
+          c.replace(/^(> )?/, (under) => (under ? "│   │   └── " : "│   ├── "))
+        ),
+        "│   └── short → asked → src/people.ts#ask",
+        "└── notes → by face",
+      ].join("\n")
+    )
+  ) as [string, string];
+  const r: Review = {
+    ...review,
+    files: [file("src/till.ts"), file("src/people.ts")],
+    docs: [
+      {
+        path: "docs/till.md",
+        title: "Till",
+        status: "modified",
+        attach: [],
+        ...docDiff(treeDoc(before), treeDoc(after)),
+      },
+    ],
+    links: ["till.ts#count", "people.ts#ask"].map((ref, i) => ({
+      file: `src/${ref.split("#")[0]}`,
+      hunk: 0,
+      doc: "docs/till.md",
+      node: i ? "0.0.4" : "0.0",
+      ref: `src/${ref}`,
+      by: "symbol" as const,
+      lines: { side: "+" as const, first: 1, last: 40 },
+    })),
+    needless: [],
+  };
+  const views = r.docs.map((d) => docView(r, d));
+  const tree = oneTree(
+    { ...catalog, root: undefined, roots: [], flows: [] },
+    r,
+    views,
+    units(r, views),
+    new Map(),
+    "till"
+  );
+  const rows = (folds = new Map<string, boolean>()) =>
+    pageOf(rowsOf(tree.root, folds, false), r, new Set(), () => true).map(
+      (p) => [
+        p.o.name,
+        p.cases.map((c) => `${c.o.name}${c.o.touched ? "" : " ·"}`).join(", "),
+        p.items.map((x) => x.f.path).join(","),
+      ]
+    );
+  const counted = tree.walk.find((o) => o.name === "counted")!;
+
+  test("the cases are read with it, one the change leaves alone too, and none by itself; one that names other code is", () => {
+    expect(rows()).toEqual([
+      ["counted", "a coin bent ·, a note torn, twice, a button", "src/till.ts"],
+      ["short", "", "src/people.ts"],
+    ]);
+  });
+
+  test("a check of it is of its cases too, one of a case that case's alone; folded in the tree, it's a node with some folded away", () => {
+    expect(covers(counted, false).map((o) => o.name)).toEqual([
+      "counted",
+      "a note torn",
+      "twice",
+      "a button",
+    ]);
+    const torn = tree.walk.find((o) => o.name === "a note torn")!;
+    expect(covers(torn, false)).toEqual([torn]);
+    // A case folded in the tree says what's folded under it
+    const [algo] = pageOf(
+      rowsOf(tree.root, new Map([[torn.key, false]]), false),
+      r,
+      new Set(),
+      () => true
+    );
+    expect(algo!.cases.map((c) => [c.o.name, c.away])).toEqual([
+      ["a coin bent", undefined],
+      ["a note torn", 1],
+      ["a button", undefined],
+    ]);
+    expect(rows(new Map([[counted.key, false]]))).toEqual([
+      ["counted", "", "src/till.ts"],
+    ]);
+  });
+});
+
+describe("since your last check: what's new to you, as the tree and the page have it", () => {
+  /** The review of the shop's orders once its doc says `now`, and what your check of all of it remembers. */
+  const at = (now: string, files = review.files) => {
+    const r: Review = {
+      ...review,
+      files,
+      docs: [
+        {
+          ...review.docs[0]!,
+          ...docDiff(treeDoc(ORDERS[0]), treeDoc(now)),
+        },
+      ],
+      links: [],
+    };
+    const views = r.docs.map((d) => docView(r, d));
+    const id = (name: string) =>
+      [...views[0]!.m.names].find(
+        ([i, n]) => n === name && views[0]!.m.byId.get(i)!.diff !== "-"
+      )![0];
+    r.links = [
+      { ...link("src/pay.ts", "+Paid"), node: id("Paid") },
+      { ...link("src/pack.ts", " Packed"), node: id("Packed") },
+    ];
+    const all = r.docs.map((d) => docView(r, d));
+    return { r, views: all, u: units(r, all) };
+  };
+  const before = at(ORDERS[1]);
+  const marked = Object.fromEntries(
+    before.u.all.map((k) => [
+      k,
+      { rev: "r1", at: "2026-12-01T10:00:00Z", ...remember(before.u)(k) },
+    ])
+  );
+  const old = new Set(before.u.all);
+  const since = (now: string, files?: Review["files"]) => {
+    const { r, views, u } = at(now, files);
+    const news = { old, was: movedIn(u, old, marked) };
+    const tree = oneTree(catalog, r, views, u, new Map(), "shop", [], news);
+    const mark = (k: string) => u.change.get(k) ?? "";
+    return {
+      tree,
+      rows: rowsOf(tree.root, new Map(), false).map((x) =>
+        "same" in x ? `${x.same.length} untouched` : x.one.name
+      ),
+      page: pageOf(
+        rowsOf(tree.root, new Map(), false),
+        r,
+        new Set(),
+        () => true,
+        (x) => news.old.has(mark(x.key))
+      ).map((p) => `${p.o.name}${p.items.map((x) => ` ${x.f.path}`).join("")}`),
+    };
+  };
+  const says = (o: One) =>
+    prose(linesOf(o), () => undefined)
+      .map((x) => x.html.trim())
+      .join("");
+
+  test("a node reworded since says what moved in its words since you read them, not in all of the change", () => {
+    const { tree, page, rows } = since(
+      ORDERS[1].replace("for a week", "for two weeks")
+    );
+    expect(page).toEqual(["Orders", "Kept"]);
+    expect(rows).toEqual([
+      "shop",
+      "Orders",
+      "3 untouched",
+      "Kept",
+      "3 untouched",
+    ]);
+    const [kept] = tree.walk;
+    // New to the change, and read already: changed, to you
+    expect([kept!.name, kept!.kind]).toEqual(["Kept", "chg"]);
+    expect(says(kept!)).toBe(
+      "<p>for <del>a week</del><ins>two weeks</ins></p>"
+    );
+  });
+
+  test("a node whose code alone moved since has its words as you left them", () => {
+    const { tree, page } = since(
+      ORDERS[1],
+      review.files.map((f) =>
+        f.path === "src/pay.ts" ? file(f.path, ["-a", "+b", "+c"]) : f
+      )
+    );
+    expect(page).toEqual(["Orders", "Paid src/pay.ts"]);
+    const [paid] = tree.walk;
+    expect(paid!.kind).toBe("code");
+    expect(says(paid!)).toBe("<p>by card or by phone</p>");
+  });
+
+  test("a node that's new since is whole, as is a file; what's old is on the page only where it's asked for", () => {
+    const { page } = since(
+      ORDERS[1].replace("└── Kept", "├── Lost → paid back\n└── Kept"),
+      [...review.files, file("src/new.ts")]
+    );
+    expect(page).toEqual([
+      "Orders",
+      "Lost",
+      "Everything else",
+      "Code no node explains src/new.ts",
+    ]);
+  });
+
+  test("nothing of it moved: nothing to read", () => {
+    expect(since(ORDERS[1]).page).toEqual([]);
   });
 });

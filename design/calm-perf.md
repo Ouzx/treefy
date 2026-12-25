@@ -6,7 +6,7 @@ The overhaul reviewed, and made faster: the branch wt/calm over v0.44.1, on 2026
 ├── 2. What made the difference → each change a commit that can be read or dropped alone
 ├── 3. What the two reviews found → 83 bugs, the worst first; and four small things after them
 ├── 4. What is still slower, and why
-├── 5. What keeps it fast → what the next change to Review or Diff must not undo → apps/local/app/modules/review/one.ts#stretches, apps/local/app/shared/VList.tsx#VList, apps/local/app/modules/shell/zen.ts#sizeHead, apps/local/app/modules/review/cards.ts#changesAt
+├── 5. What keeps it fast → what the next change to Review or Diff must not undo → apps/local/app/modules/review/one.ts#stretches, apps/local/app/shared/VList.tsx#VList, apps/local/app/modules/review/Page.tsx#Page, apps/local/app/modules/review/cards.ts#changesAt
 ├── 6. Tried and dropped
 ├── 7. Not checked
 └── 8. Yours to decide → each with what I'd do
@@ -123,7 +123,7 @@ The commands were timed in turns, the three versions one after another, fifteen 
 
 **Glass and neon at 2560 by 1440**, scrolled for three seconds on the integrated graphics: 180 frames of 180, with them and without. The glass takes some 0.5 ms of the processor a frame and nothing measurable of the graphics card; the neon 0.6 to 2.5 ms of the graphics card's 9 to 12. Drawn by the processor alone, as where a browser has no graphics card, the two take 5 ms a frame of 22 and still lose none. So neither was touched.
 
-**At rest** no page runs a timer, a frame or a git process of its own, but one check in half a minute of whether a sync is due. Overview's two beating dots are drawn while its window is the one in front, a tenth of a core; v0.44.1 spent nearly twice that, and as much on the maps.
+**At rest** no page runs a timer, a frame or a git process of its own, but one check in half a minute of whether a sync is due. Overview's two beating dots are drawn while its window is the one in front, a tenth of a core; v0.44.1 spent nearly twice that, and as much on the maps. Since ADR-160 they beat a few times as something new comes, then rest: Overview at rest does some 30 ms of work a minute, with the picture of ADR-161 behind it or not.
 
 ## What made the difference
 
@@ -176,11 +176,16 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 
 - **The tree's rows are in stretches** (apps/local/app/modules/review/one.ts#stretches, `.onerows` in apps/local/app/modules/review/one.css): out of sight a stretch is neither styled nor laid out. Asking a row there where it is (`getBoundingClientRect`, `offsetTop`) lays its whole stretch out, and asking all of them undoes it: ask the rows in view (apps/local/app/modules/review/Panes.tsx). A row's place is from its stretch's top, not the tree's.
 - **A row that says the same keeps its node** (apps/local/app/modules/review/Tree.tsx#Tree): what a row shows goes into its signature there, and nothing that changes at each scroll or press goes on a row that doesn't show it.
-- **Nothing that changes is set as a variable on the page's outer boxes** (apps/local/app/modules/shell/zen.ts#sizeHead): every row and line under it is styled again. Set a class or a variable on the one row, or on the tree's or the pane's own box when it does change.
+- **Nothing that changes is set as a variable on the page's outer boxes** as you scroll: every row and line under it is styled again. Set a class or a variable on the one row, or on the tree's or the pane's own box when it does change.
 - **Cards are blocks with a margin**, not a grid (`.chglist`, apps/local/app/modules/review/cards.css).
 - **A pane's view is read once a scroll**, for all its lists (apps/local/app/shared/VList.tsx#VList). What follows the scroll reads there first and writes after, never by turns.
 - **A node's changes come by its name** (apps/local/app/modules/review/cards.ts#changesAt), and a doc the change leaves alone is read once (apps/local/app/modules/review/one.ts#oneTree).
 - **Cards aren't hidden from layout** as the rows are: it was tried, and a long step opened six times slower.
+- **Review's page draws a block as it comes near** (apps/local/app/modules/review/Page.tsx#Page), and what it asks where it is is what's in view, a dozen by halves (`apps/local/app/modules/review/eye.ts#lastAt`). What a block shows goes into its signature there, as a row's does.
+- **A card on a page of hundreds is drawn again for its own marks alone** (apps/local/app/modules/review/ChangeCard.tsx): read all the marks in it, and each check draws them all.
+- **No rule of the stylesheet names any sibling after any** (`* + *`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame.
+- **A long list comes from what's in view outward** (apps/local/app/shared/grow.tsx#Grow): Review's tree as it opens, and Diff's cards and a Wizard's long step as Since your last check turns, a few a frame, each by itself, so what's around isn't drawn again with them.
+- **An algorithm is one block of the page**, so it's capped at 60 cases (apps/local/app/modules/review/algo.ts#algosOf): past that each is a node by itself, drawn as it comes near.
 
 ## Tried and dropped
 
@@ -203,6 +208,6 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 
 | # | The question | What I'd do |
 | --- | --- | --- |
-| 1 | Overview's dots beat for as long as its window is in front, a tenth of a core | Three beats as something new comes, then still |
+| 1 | Overview's dots beat for as long as its window is in front, a tenth of a core | Done in ADR-160: a few beats as something new comes, then still |
 | 2 | R approves with nothing read, and with Always it is on GitHub a second later | Say "3 of 8 files not read", and take a second press |
 | 3 | With one commit of a branch read, Approve beside it approves the whole branch | Name the branch on the button there |

@@ -127,7 +127,6 @@ test("every command that reads says it in words, and with --json as data", async
   fx.commit(wt, {}, "say why");
   await say(wt, ["tour", "set"], TOUR);
   await say(wt, ["prereview", "set"], PRE);
-  await say(wt, ["message", "set", "Read the guard first."]);
   await say(wt, ["task", "set", "--says", "Empty batches stay."]);
   const note = await data(wt, ["note", "add", "Why?", "--at", "src/job.ts"]);
   const doubt = await data(wt, ["doubt", "add", "src/job.ts:2", "One?"]);
@@ -158,7 +157,6 @@ test("every command that reads says it in words, and with --json as data", async
     ["tour"],
     ["tour", "get", "1"],
     ["prereview"],
-    ["message"],
     ["task"],
     ["clean"],
   ];
@@ -194,9 +192,6 @@ test("every command that writes gives what it wrote with --json, or what it took
   expect(tour).toMatchObject({ entry: "branch:wt/send", steps: [{}, {}, {}] });
   expect(await data(wt, ["tour", "delete"])).toEqual(tour);
   expect((await data(wt, ["prereview", "set"], PRE)).steps).toHaveLength(2);
-  const message = await data(wt, ["message", "set", "The guard first."]);
-  expect(message.text).toBe("The guard first.");
-  expect(await data(wt, ["message", "delete"])).toEqual(message);
   const note = await data(wt, ["note", "add", "Why?"]);
   expect(await data(wt, ["notes", "--resolve", note.id])).toMatchObject({
     id: note.id,
@@ -289,4 +284,21 @@ describe("in a pipe", () => {
       expect.stringMatching(/^treefy: ENOSPC/),
     ]);
   });
+});
+
+test("a command that's gone says what's there in its place, however it's called, and ends well; no list names it (ADR-166)", async () => {
+  const { wt } = workspace();
+  for (const words of [
+    ["message"],
+    ["message", "--write", "-"],
+    ["message", "set", "Read the guard first.", "--of", "wt/send"],
+    ["message", "--help"],
+  ]) {
+    expect(await say(wt, words, "The guard first.")).toBe(
+      "treefy message is gone: the app shows the PR's own description. Put what your reviewer should know first at its top.\n"
+    );
+    expect(writes(words)).toBe(false);
+  }
+  expect(NAMES).not.toContain("message");
+  expect(list(false)).not.toMatch(/^ {2}message /m);
 });

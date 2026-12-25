@@ -3,7 +3,8 @@
   /* Blocks, not a grid: in one, a line drawn in a card has every card's row measured again */
   padding: 16px 16px calc(40 * var(--vh));
 }
-.chglist > * + * {
+/* By their class: with any sibling after any (* + *), a block put anywhere on a page has the browser style every card on it again */
+.chglist > .chg + .chg {
   margin-top: 12px;
 }
 .chg {
@@ -29,7 +30,7 @@
 /* Held at the pane's top as its code goes by under it, it's glass (scroll-state, where the browser has it) */
 .ch {
   position: sticky;
-  top: calc(var(--stick, 0px) + var(--lift, 0px));
+  top: var(--stick, 0px);
   z-index: 3;
   container-type: scroll-state;
   display: flex;
@@ -214,7 +215,7 @@
    code beside it, never under it */
 .minimap {
   position: sticky;
-  top: calc(var(--stick, 0px) + var(--lift, 0px) + var(--ch) + 8px);
+  top: calc(var(--stick, 0px) + var(--ch) + 8px);
   z-index: 2;
   display: none;
   justify-content: flex-end;

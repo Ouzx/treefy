@@ -29,8 +29,8 @@ export interface Anchor {
   /** A PR, pr:<number>, or a branch with none, branch:<name>; in a repo inside a workspace, with that repo's path (pr-id.ts). */
   pr?: string;
   /**
-   * Which of a change's texts, when it's on one: a PR's description, or the review message its agent saved, `pr` then its branch, the
-   * change's own where it has PRs in several repos; `node` is a node of a tree in it.
+   * Which of a change's texts, when it's on one: a PR's description, or, in a note from before (ADR-166), the review message its agent
+   * saved, `pr` then its branch; `node` is a node of a tree in it.
    */
   text?: "description" | "message";
   /** The words picked there, when the place came from a selection. */
@@ -180,19 +180,9 @@ export interface Tour {
 }
 
 /**
- * What an agent tells its reviewer of a whole change (`treefy message --write`), as Markdown: Review's PR view shows it in place of the
- * PR's own description, which is written for GitHub (round 17).
- */
-export interface ReviewMessage {
-  entry: string;
-  text: string;
-  /** ISO 8601. */
-  written: string;
-}
-
-/**
  * Where an agent was unsure as it worked, recorded for its reviewer (`treefy doubt`): a file's lines as they read then, and why.
- * Kept by their words, not their place, so a doubt follows its lines from the uncommitted changes to the branch and its PR.
+ * Kept by their words, not their place, so a doubt follows its lines from the uncommitted changes to the branch and its PR; `among`
+ * says which it was where others read the same (ADR-168).
  */
 export interface Doubt {
   /** Made when it's written: unique, URL-safe. */
@@ -202,9 +192,23 @@ export interface Doubt {
   /** Its first line, when it was written. */
   line: number;
   lines: string[];
+  /** Left out in one from before this. */
+  among?: Among;
+  /** The branch it was said on, whose agent hears of it once its lines are gone. */
+  branch?: string;
   why: string;
   /** ISO 8601. */
   created: string;
+}
+
+/** What tells a doubt's place from the others that read the same, as they were when it was said. */
+export interface Among {
+  /** The three lines before it and after it, as its hunk showed them, but blank ones and signs alone: a brace says nothing. */
+  between: [string[], string[]];
+  /** How many of those the one most like it had around it too; -1 with no other. */
+  like: number;
+  /** Where one had them all: which of them it was in the change, from 0, by file and line, and how many there were. */
+  nth?: [number, number];
 }
 
 /** A doubt in a change: the file and hunk whose new side holds its lines, and where they are after the change. */
@@ -215,48 +219,134 @@ export interface Doubted {
   lines: [number, number];
 }
 
+/** A place in a change that reads as a doubt's lines do, and up to three lines the hunk shows on each side of it. */
+type Reads = Omit<Doubted, "doubt"> & Pick<Among, "between">;
+
 /**
- * Each doubt in a change: in the file whose path is its own or ends with it, the first hunk whose new side holds its lines in order,
- * one of them added; indents and blank lines don't count. A doubt whose lines the change left alone, or no longer holds, is in none.
+ * Every place in a change that reads as a doubt's lines, one of them added, in the order of their files and lines: in a file whose path
+ * is the doubt's own or ends with it, in a hunk whose new side holds them in order. Indents and blank lines don't count.
  */
-export function doubtsIn(files: FileChange[], doubts: Doubt[]): Doubted[] {
-  const words = (l: string) => l.trim();
-  return doubts.flatMap((d) => {
-    const want = d.lines.flatMap((l) => words(l) || []);
-    for (const f of want.length ? files : []) {
-      if (f.path !== d.file && !f.path.endsWith(`/${d.file}`)) {
-        continue;
-      }
-      for (const [i, h] of f.hunks.entries()) {
-        let n = h.new;
-        const side = h.lines.flatMap((l) =>
-          l[0] === "+" || l[0] === " "
-            ? [{ text: words(l.slice(1)), added: l[0] === "+", n: n++ }]
-            : []
-        );
-        const kept = side.filter((x) => x.text);
-        for (let at = 0; at + want.length <= kept.length; at++) {
-          const run = kept.slice(at, at + want.length);
-          if (
-            run.length === want.length &&
-            run.every((x, k) => x.text === want[k]) &&
-            run.some((x) => x.added)
-          ) {
-            return [
-              {
-                doubt: d,
-                file: f.path,
-                hunk: i,
-                lines: [run[0]!.n, run.at(-1)!.n],
-              },
-            ];
-          }
-        }
-      }
-    }
-    return [];
-  });
+export function placesOf(
+  files: readonly FileChange[],
+  { file, lines }: Pick<Doubt, "file" | "lines">
+): Reads[] {
+  const want = lines.flatMap((l) => l.trim() || []);
+  return want.length
+    ? files
+        .filter((f) => f.path === file || f.path.endsWith(`/${file}`))
+        .toSorted((a, b) => (a.path < b.path ? -1 : 1))
+        .flatMap((f) =>
+          f.hunks.flatMap((h, hunk) => {
+            const side = h.lines
+              .filter((l) => l[0] === "+" || l[0] === " ")
+              .map((l, i) => ({
+                text: l.slice(1).trim(),
+                added: l[0] === "+",
+                n: h.new + i,
+                i,
+              }));
+            const kept = side.filter((x) => x.text);
+            const near = (from: number, to: number) =>
+              side.slice(Math.max(from, 0), to).map((x) => x.text);
+            return kept.flatMap((_, k): Reads[] => {
+              const run = kept.slice(k, k + want.length);
+              const [a, b] = [run[0]!, run.at(-1)!];
+              return run.length === want.length &&
+                run.every((x, i) => x.text === want[i]) &&
+                run.some((x) => x.added)
+                ? [
+                    {
+                      file: f.path,
+                      hunk,
+                      lines: [a.n, b.n],
+                      between: [near(a.i - 3, a.i), near(b.i + 1, b.i + 4)],
+                    },
+                  ]
+                : [];
+            });
+          })
+        )
+    : [];
 }
+/** How many of the lines around a doubt a place has around it, on the same side. */
+const shared = (around: Among["between"], p: Reads) =>
+  around.flatMap((side, k) => side.filter((l) => p.between[k]!.includes(l)))
+    .length;
+
+/** What tells a doubt's place from its likes, as it's said: those in the change here, and in its file's own lines, as it reads now. */
+export function amongIts(
+  d: Pick<Doubt, "file" | "line" | "lines">,
+  files: readonly FileChange[],
+  text: readonly string[]
+): Among {
+  const first = d.line + d.lines.findIndex((l) => l.trim());
+  const its = (p: Reads) => p.file === d.file && p.lines[0] === first;
+  // The file as one hunk: its likes the change left alone count too, as a later one may touch them
+  const whole: FileChange = {
+    path: d.file,
+    status: "added",
+    hunks: [
+      {
+        old: 0,
+        oldLines: 0,
+        new: 1,
+        newLines: text.length,
+        context: "",
+        lines: text.map((l) => `+${l}`),
+      },
+    ],
+  };
+  const all = placesOf([whole], d);
+  const places = placesOf(files, d);
+  const between = ((places.find(its) ?? all.find(its))?.between.map((side) =>
+    side.filter((l) => /[\p{L}\p{N}]/u.test(l))
+  ) ?? [[], []]) as Among["between"];
+  const like = Math.max(
+    -1,
+    ...all.flatMap((p) => (its(p) ? [] : shared(between, p)))
+  );
+  return {
+    between,
+    like,
+    ...(like >= between.flat().length && {
+      nth: [places.findIndex(its), places.length],
+    }),
+  };
+}
+
+/**
+ * A doubt's own place among the ones that read as its lines: the one with most of what stood around it, half at least and more than any
+ * other had when it was said, wherever it moved; where others had it all, the same one of as many. None where that doesn't tell, as its
+ * line was edited, or most around it: its reviewer would read harmless code, and past the doubt. One from before this has its line alone,
+ * the nearest to that.
+ */
+function ownPlace(places: readonly Reads[], { among, line }: Doubt) {
+  if (!among) {
+    const far = (p: Reads) => Math.abs(p.lines[0] - line) || 0;
+    return places.toSorted((a, b) => far(a) - far(b))[0];
+  }
+  const { between, like, nth } = among;
+  if (nth) {
+    return places.length === nth[1] ? places[nth[0]] : undefined;
+  }
+  const has = places.map((p) => shared(between, p));
+  const most = Math.max(...has);
+  return most > like &&
+    most * 2 >= between.flat().length &&
+    has.indexOf(most) === has.lastIndexOf(most)
+    ? places[has.indexOf(most)]
+    : undefined;
+}
+
+/** Each doubt in a change, at its own place. One whose lines the change left alone, or no longer holds, is in none. */
+export const doubtsIn = (
+  files: readonly FileChange[],
+  doubts: readonly Doubt[]
+): Doubted[] =>
+  doubts.flatMap((doubt) => {
+    const p = ownPlace(placesOf(files, doubt), doubt);
+    return p ? [{ doubt, file: p.file, hunk: p.hunk, lines: p.lines }] : [];
+  });
 
 /** The target a word names in the home, as `treefy review` takes one; a commit, and a range's `from`, by its whole hash, as the app names its entries. */
 export async function named(
@@ -289,14 +379,14 @@ export const kindWord = (k: NoteKind) =>
 const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
-/** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it; a review message by the verb that writes it. */
+/** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it. */
 const textAt = (a: Anchor) => {
   const pr = a.pr?.startsWith("pr:")
     ? ` of PR ${idWords(a.pr)}`
     : a.pr
       ? ` of ${a.pr}`
       : "";
-  return `the ${a.text === "message" ? "review message (treefy message)" : "description"}${pr}${a.node ? ` › ${a.node}` : ""}`;
+  return `the ${a.text === "message" ? "review message" : "description"}${pr}${a.node ? ` › ${a.node}` : ""}`;
 };
 
 /** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR, or a text of a change; each it names, by commas. */

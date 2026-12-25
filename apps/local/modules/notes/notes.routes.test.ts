@@ -12,7 +12,6 @@ import {
   notes,
   resolveNote,
   saveDoubt,
-  saveMessage,
   savePrereview,
   saveTour,
   tourFor,
@@ -127,7 +126,7 @@ describe("notes and tours", () => {
     }
   });
 
-  test("a note on a PR's description or a review message: which text and which PR; anything else refused", async () => {
+  test("a note on a PR's description, or one from before on a review message: which text and which PR; anything else refused", async () => {
     const { post } = await start(fixture());
     const at = { pr: "pr:app:7", text: "description", quote: "Why" };
     expect((await post({ ...NOTE, at })).status).toBe(200);
@@ -583,22 +582,6 @@ describe("notes and tours", () => {
     saveTour(`${dir}/.git/treefy`, tour);
     expect(await json("/api/tour?entry=branch%3Awt%2Fsend")).toEqual(tour);
     expect((await get("/api/tour?entry=branch%3Aother")).status).toBe(204);
-  });
-
-  test("/api/message: the review message the store holds for an entry, else 204 (round 17)", async () => {
-    const dir = fixture();
-    const { get, json } = await start(dir);
-    const none = await get("/api/message?entry=branch%3Awt%2Fsend");
-    // Nothing kept is an answer, never an error the browser's console logs on each page load
-    expect(none.status).toBe(204);
-    const msg = {
-      entry: "branch:wt/send",
-      text: "Read the guard first.",
-      written: "2026-11-25T10:00:00.000Z",
-    };
-    saveMessage(`${dir}/.git/treefy`, msg);
-    expect(await json("/api/message?entry=branch%3Awt%2Fsend")).toEqual(msg);
-    expect((await get("/api/message?entry=branch%3Aother")).status).toBe(204);
   });
 
   test("/api/prereview: the pre-review the store holds for an entry, else 204; /api/doubts: every doubt the store holds", async () => {

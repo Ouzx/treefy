@@ -32,6 +32,9 @@
     padding: 20px 16px;
     grid-template-columns: minmax(0, 1fr);
   }
+  .wnav {
+    padding-inline: 16px;
+  }
   .search {
     min-width: 0;
   }
@@ -107,7 +110,6 @@
   }
   .wnav {
     flex-wrap: wrap;
-    padding: 12px 16px;
   }
   /* What you press each step has a line of its own, all of it under a thumb */
   .wnav > .primary,

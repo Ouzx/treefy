@@ -237,7 +237,7 @@ test.describe("a small change near a long file's end on its minimap (round 12)",
         `#review?entry=commit%3A${process.env.TREEFY_E2E_END}&doc=%E2%88%85&file=src%2Fsteps.ts&hunk=0`,
         theme
       );
-      const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
+      const strip = page.locator(".chgpane .chg .minimap.on canvas");
       await strip.waitFor();
       // Each row of the changes' lane drawn, and whether the strip is what the window shows there: not cut off by the card's end
       const rows = () =>
@@ -270,12 +270,26 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   /** How far over the window's foot the strip picked ends, in the page's own pixels, the app's size undone. */
+  const STRIP = '.chg[data-hunk^="src/meta/snapshot.json"] .minimap.on canvas';
   const foot = (page: Page) =>
-    page.evaluate(() => {
-      const c = document.querySelector(".chgpane .chg.sel .minimap.on canvas")!;
+    page.evaluate((s) => {
+      const c = document.querySelector(s)!;
       const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
       return (innerHeight - c.getBoundingClientRect().bottom) / z;
-    });
+    }, STRIP);
+  /** Scrolls the pane so the long card's top is `y` px over its own, or, from its foot, its end as far over the pane's. */
+  const stand = (page: Page, y: number, end = false) =>
+    page.locator(".chgpane").evaluate(
+      (p, { y, end }) => {
+        const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
+        const [a, b] = [
+          p.querySelector('.chg[data-hunk^="src/meta/snapshot.json"]')!,
+          p,
+        ].map((el) => el.getBoundingClientRect());
+        p.scrollTop += (end ? a!.bottom - b!.bottom : a!.top - b!.top) / z + y;
+      },
+      { y, end }
+    );
 
   for (const size of [1, 1.2]) {
     test(`at ${size * 100}%: at the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
@@ -291,12 +305,10 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         );
       }, size);
       await page.reload();
-      await page.locator(".chgpane .chg.sel .minimap.on canvas").waitFor();
-      // The card's top in sight under the node above it, its header held, and far down it
-      for (const top of [200, 5000, 30_000]) {
-        await page
-          .locator(".chgpane")
-          .evaluate((p, y) => (p.scrollTop = y), top);
+      await page.locator(STRIP).waitFor();
+      // The card's top in sight under what's over it, its header held, and far down it
+      for (const top of [-200, 5000, 30_000]) {
+        await stand(page, top);
         // Settled: as the page opens, the card still grows as its file is read and colored, and its strip is placed again
         await expect
           .poll(async () => Math.abs((await foot(page)) - 4), {
@@ -305,20 +317,18 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
           })
           .toBeLessThan(1);
       }
-      // Zen by its key, then back, and by auto zen on a scroll down: each frame of the slide, then settled. In v0.34.0 the foot went
+      // Zen by its key, then back: each frame of the slide, then settled. In v0.34.0 the foot went
       // 101 px down at each turn, 13 px past the window's. Each frame read as it is painted, after every frame callback and the
       // layout: by a resize observer on a speck resized each frame. One frame at most in which the page's own slide has no time yet,
       // or one further along than the time since it started, is the browser's, as it hands the slide's start from the compositor to
       // the page: there the page reads where its layout puts it, its motion not applied, and the strip's own can't be read in step
-      const slide = async (go: () => Promise<void>, key: boolean) => {
-        await page.evaluate((key) => {
+      const slide = async () => {
+        await page.evaluate((strip) => {
           const w = window as unknown as { feet: number[] };
           w.feet = [];
           (w as unknown as { log: string[] }).log = [];
           const root = document.documentElement;
-          const c = document.querySelector(
-            ".chgpane .chg.sel .minimap.on canvas"
-          )!;
+          const c = document.querySelector(strip)!;
           const z = Number(getComputedStyle(root).zoom) || 1;
           const read = () => {
             const end = performance.now() + 650;
@@ -358,25 +368,16 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
             };
             requestAnimationFrame(f);
           };
-          if (key) {
-            root.dispatchEvent(
-              new KeyboardEvent("keydown", {
-                key: "z",
-                code: "KeyZ",
-                altKey: true,
-                bubbles: true,
-              })
-            );
-            read();
-          } else {
-            const turned = new MutationObserver(() => {
-              turned.disconnect();
-              read();
-            });
-            turned.observe(root, { attributeFilter: ["class"] });
-          }
-        }, key);
-        await go();
+          root.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "z",
+              code: "KeyZ",
+              altKey: true,
+              bubbles: true,
+            })
+          );
+          read();
+        }, STRIP);
         await page.waitForTimeout(700);
         const feet = await page.evaluate(
           () => (window as unknown as { feet: number[] }).feet
@@ -390,7 +391,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
           ) >= 2 ||
           feet.some(Number.isNaN)
         ) {
-          console.log("BAD", key, log.join(" "));
+          console.log("BAD", log.join(" "));
         }
         const read = feet.filter((x) => !Number.isNaN(x));
         expect(read.length).toBeGreaterThan(5);
@@ -401,31 +402,18 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         ).toBeLessThan(2);
         expect(Math.abs((await foot(page)) - 4)).toBeLessThan(1);
       };
-      await slide(async () => {}, true);
-      await slide(async () => {}, true);
-      await page.mouse.move(700, 500);
-      await slide(() => page.mouse.wheel(0, 300), false);
-      expect(
-        await page.evaluate(() =>
-          document.documentElement.classList.contains("zen")
-        )
-      ).toBe(true);
-      // From the card's top, the wheel going on through the slide: the card moves up under the strip meanwhile
-      await page.locator(".chgpane").evaluate((p) => (p.scrollTop = 0));
-      await page.waitForTimeout(700);
-      await slide(async () => {
-        for (let i = 0; i < 6; i++) {
-          await page.mouse.wheel(0, 40);
-          await page.waitForTimeout(40);
-        }
-      }, false);
-      // At the card's end, it goes up with the end, its foot 4 px over it
-      await page
-        .locator(".chgpane")
-        .evaluate((p) => (p.scrollTop = p.scrollHeight));
+      await page.waitForTimeout(400);
+      await slide();
+      await slide();
+      // At the card's end, it goes up with the end, its foot 4 px over it; there once its last lines are drawn
+      await stand(page, 0, true);
+      await page.waitForTimeout(200);
+      await stand(page, 0, true);
       await page.waitForTimeout(200);
       const end = await page.evaluate(() => {
-        const card = document.querySelector(".chgpane .chg.sel")!;
+        const card = document.querySelector(
+          '.chg[data-hunk^="src/meta/snapshot.json"]'
+        )!;
         const z = Number(getComputedStyle(document.documentElement).zoom) || 1;
         return (
           (card.querySelector(".cbody")!.getBoundingClientRect().bottom -
@@ -665,7 +653,7 @@ test.describe("Alt and the wheel, change to change (round 15)", () => {
   });
 });
 
-test.describe("Diff's bar at a phone's width (round 15)", () => {
+test.describe("Diff's header at a phone's width (round 15)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
   for (const theme of ["light", "dark"] as const) {
@@ -678,7 +666,7 @@ test.describe("Diff's bar at a phone's width (round 15)", () => {
         theme
       );
       expect(await overflow(page)).toEqual([]);
-      const title = page.locator(".dbar .dtitle .mono");
+      const title = page.locator(".chead .chn-here > b");
       await expect(title).toContainText(process.env.TREEFY_E2E_TWO!);
       expect(
         await title.evaluate((el) => el.scrollWidth > el.clientWidth)
@@ -726,7 +714,7 @@ test.describe("Diff, its keys and its reads", () => {
   }) => {
     await open(page, views.diff);
     await page.keyboard.press("Digit1");
-    await page.locator(".ix").waitFor();
+    await page.locator(".hero").waitFor();
     await page.waitForTimeout(500);
     const reads: string[] = [];
     page.on("request", (r) => {
@@ -827,22 +815,69 @@ test.describe("side panels resize as Review's tree does: dragged, put back by a 
   });
 });
 
-test.describe("Review's header: the change and its progress, the rest a setting, keys or the box (round 11)", () => {
+test.describe("a change's header: one low row, its place in the stack its name (ADR-159)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
 
-  test("the change's name, its branches and one count; no verdict till all is read, no tabs, no link off the page", async ({
+  test("its base, it, and what's stacked on it; one count, and nothing else to press but what's checked at once and the filter; never a second row", async ({
     page,
   }) => {
-    await open(page, steep);
-    const head = page.locator(".rhead");
-    await expect(head.locator("h1")).toContainText("wt/steep-alarm");
-    await expect(head.locator(".progress .ring")).toBeVisible();
-    await expect(head.locator(".progress")).toHaveCount(1);
-    for (const gone of [".verdict", ".seg", ".rounds", "a[href]"]) {
-      await expect(head.locator(gone), gone).toHaveCount(0);
+    for (const [view, width] of [
+      ["review", 1440],
+      ["diff", 1440],
+      ["review", 390],
+      ["diff", 390],
+    ] as const) {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page, steep.replace("#review", `#${view}`));
+      const head = page.locator(".chead");
+      await expect(head.locator("h1")).toContainText("wt/steep-alarm");
+      await expect(head.locator(".progress")).toHaveCount(1);
+      await expect(head.getByRole("button", { name: "Check all" })).toHaveText(
+        "Check all"
+      );
+      expect((await head.boundingBox())!.height).toBe(40);
+      for (const gone of [".seg", ".rounds", "a[href]"]) {
+        await expect(head.locator(gone), gone).toHaveCount(0);
+      }
+      expect(await overflow(page)).toEqual([]);
+      if (width < 900) {
+        // The rest of its stack behind how many there are
+        await expect(head.locator(".chn-base")).toBeHidden();
+        await head.getByRole("button", { name: "+1" }).click();
+        await head.locator(".menu .mi", { hasText: "wt/big" }).click();
+      } else {
+        await expect(head.locator(".chn-base")).toHaveText("main");
+        await expect(
+          head.locator(".chn-s").filter({ visible: true })
+        ).toHaveText(["wt/big"]);
+        await head.getByRole("button", { name: "wt/big" }).click();
+      }
+      await expect(head.locator("h1")).toContainText("wt/big");
+      await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbig/);
     }
+  });
+
+  test("a PR's title in place of its branch, which follows it", async ({
+    page,
+  }) => {
+    await fakePrs(page, {
+      "wt/steep-alarm": {
+        number: 12,
+        state: "open",
+        title: "A reminder a minute before",
+      },
+    });
+    await open(page, steep);
+    const head = page.locator(".chead");
+    await expect(head.locator("h1")).toHaveText(
+      "#12A reminder a minute beforewt/steep-alarm"
+    );
+    await expect(head.locator("h1")).toHaveAttribute(
+      "title",
+      "A reminder a minute before\nwt/steep-alarm → main"
+    );
   });
 
   test("the keys whose control went do nothing: no panel, no other view, no other page", async ({
@@ -855,6 +890,9 @@ test.describe("Review's header: the change and its progress, the rest a setting,
         location.hash,
         document.querySelectorAll("main *").length,
       ]);
+    // Once its code has its colors
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
     const was = await at();
     for (const key of [
       "KeyN",
@@ -919,12 +957,12 @@ test.describe("a selection's other matches on a long card's minimap (round 11)",
   });
 });
 
-test.describe("Review's header: its PR's message a press away (ADR-153)", () => {
+test.describe("the PR's message, in the page's corner (ADR-159)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const steep = views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm");
 
-  test("folded at first; its button, Shift and P or the box opens it: Markdown, its trees drawn as trees, what one names read under it", async ({
+  test("shut at first; its handle, Shift and P or the box opens it: Markdown, its trees drawn as trees, what one names read under it", async ({
     page,
   }) => {
     // GitHub's answers, as gh would give them: the branch's PR, and its description
@@ -943,10 +981,23 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
       })
     );
     await open(page, steep);
-    await expect(page.locator(".rhead h1")).toContainText("#12");
+    await expect(page.locator(".chead h1")).toContainText("#12");
     const said = page.locator(".rmsg");
-    const button = page.getByRole("button", { name: "Message" });
+    const button = page.getByRole("button", { name: "Read the message" });
     await expect(button).toBeVisible();
+    // Over nothing: no card, no minimap, no scrollbar
+    const over = await button.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const pane = document.querySelector(".chgpane")!;
+      return {
+        cards: [...document.querySelectorAll(".chg, .minimap")]
+          .map((x) => x.getBoundingClientRect())
+          .filter((c) => c.width && c.right > r.left).length,
+        bar: pane.getBoundingClientRect().right - 11 - r.right,
+      };
+    });
+    expect(over.cards).toBe(0);
+    expect(over.bar).toBeGreaterThanOrEqual(0);
     await expect(said).toHaveCount(0);
     await button.click();
     await expect(said.locator("h2", { hasText: "Why" })).toBeVisible();
@@ -956,7 +1007,7 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     // What it names opens right there, the page where it was; Esc puts it away
     const hash = await page.evaluate(() => location.hash);
     await tree.locator(".grp", { hasText: "a minute before" }).click();
-    await tree.locator("button.s-coderef").click();
+    await tree.locator(".s-chip[data-is=code]").click();
     await expect(page.locator(".pk")).toContainText("SOON");
     await page.keyboard.press("Escape");
     await expect(page.locator(".pk")).toHaveCount(0);
@@ -987,7 +1038,7 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     );
     await page.setViewportSize({ width: 1440, height: 600 });
     await open(page, steep, "dark", undefined, undefined, false, {});
-    await expect(page.locator(".rhead h1")).toContainText("#12");
+    await expect(page.locator(".chead h1")).toContainText("#12");
     const said = page.locator(".rmsg");
     const down = async () => {
       const r = (await page.locator(".chgpane").boundingBox())!;
@@ -996,7 +1047,6 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
         await page.mouse.wheel(0, 120);
         await page.waitForTimeout(60);
       }
-      await expect(page.locator("html")).toHaveAttribute("data-zen", "slim");
     };
     await down();
     const at = () => page.locator(".chgpane").evaluate((el) => el.scrollTop);
@@ -1030,18 +1080,19 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
       await page.mouse.move(900, 500);
       await page.waitForTimeout(500);
       await expect(said, how).toBeInViewport({ ratio: 0.9 });
-      await page.keyboard.press("Escape");
       await page.keyboard.press("Shift+KeyP");
       await expect(said, how).toHaveCount(0);
     }
   });
 
-  test("a change with no PR and no message has no button for one", async ({
+  test("a change with no PR has no message, and no handle for one", async ({
     page,
   }) => {
     await open(page, steep);
-    await expect(page.locator(".rhead h1")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Message" })).toHaveCount(0);
+    await expect(page.locator(".chead h1")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Read the message" })
+    ).toHaveCount(0);
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -1089,7 +1140,7 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
   }
 });
 
-test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press away, its message over the cards (round 17)", () => {
+test.describe("Diff with a PR: its message in the corner Review has (ADR-166)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const WHY =
@@ -1107,13 +1158,13 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     );
   };
 
-  test("Approve, Request changes and Check all are icons alone, each named; its message opens the PR in a new tab", async ({
+  test("Approve and Request changes are icons alone, each named; Shift and G or the box opens its PR on GitHub", async ({
     page,
   }) => {
     await withPr(page);
     await open(page, views.diff);
-    const bar = page.locator(".dbar");
-    for (const name of ["Approve", "Request changes", "Check all"]) {
+    const bar = page.locator(".chead");
+    for (const name of ["Approve", "Request changes"]) {
       const b = bar.getByRole("button", { name, exact: true });
       await expect(b).toBeVisible();
       await expect(b).toHaveText("");
@@ -1124,14 +1175,57 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
         return null;
       };
     });
-    await page
-      .locator(".dmsg")
-      .getByRole("button", { name: "Open its PR in a new tab" })
-      .click();
-    await expect(page.locator("body")).toHaveAttribute(
-      "data-opened",
-      "https://example.com/12"
+    await page.keyboard.press("Shift+KeyG");
+    const body = page.locator("body");
+    await expect(body).toHaveAttribute("data-opened", "https://example.com/12");
+    await page.evaluate(() => delete document.body.dataset.opened);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("GitHub");
+    await page.locator(".palette .pi", { hasText: "GitHub" }).first().click();
+    await expect(body).toHaveAttribute("data-opened", "https://example.com/12");
+  });
+
+  test("the title is said once, the first change heads the page, and the message is shut till its handle, its key or the box opens it, over no card", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    await expect(page.locator(".chead h1")).toContainText("#12");
+    await expect(
+      page.locator(".review").getByText("A reminder a minute before")
+    ).toHaveCount(1);
+    const said = page.locator(".rmsg");
+    await expect(said).toHaveCount(0);
+    const button = page.getByRole("button", { name: "Read the message" });
+    const over = await button.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...document.querySelectorAll(".chg, .filespane .xr, .minimap")]
+        .map((x) => x.getBoundingClientRect())
+        .filter(
+          (c) =>
+            c.width &&
+            c.right > r.left &&
+            c.left < r.right &&
+            c.bottom > r.top &&
+            c.top < r.bottom
+        ).length;
+    });
+    expect(over).toBe(0);
+    await button.click();
+    await expect(said.locator("h2", { hasText: "Why" })).toBeVisible();
+    // A diff tree's lines are what the PR adds and removes, never their signs as text (round 19)
+    await expect(said.locator(".treecard .gl.add")).toContainText(
+      "a sand timer"
     );
+    await expect(said.locator(".treecard .gl.del")).toContainText("a bell");
+    await page.keyboard.press("Shift+KeyP");
+    await expect(said).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("PR:");
+    await page.keyboard.press("Enter");
+    await expect(said).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(said).toHaveCount(0);
   });
 
   test("a node's code in the message opens in place, and Esc gives the page back as it was", async ({
@@ -1140,76 +1234,38 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     await withPr(page);
     await open(page, views.diff);
     const pane = page.locator(".chgpane");
-    await expect(page.locator(".dmsg h2")).toBeVisible();
     await pane.evaluate((p) => (p.scrollTop = 60));
+    await page.keyboard.press("Shift+KeyP");
     const at = page.url();
-    await page.locator(".dmsg .s-coderef").first().click();
+    await page.locator(".rmsg .s-chip[data-is=code]").first().click();
     await expect(page.locator(".pk-h")).toContainText("src/timer.ts");
     await expect(page.locator(".pk-l").first()).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".pk")).toHaveCount(0);
+    await expect(page.locator(".rmsg")).toBeVisible();
     expect(page.url()).toBe(at);
     expect(await pane.evaluate((p) => p.scrollTop)).toBe(60);
   });
 
-  test("its PR's message over the cards, as Markdown, its trees drawn, the pane at its top; folded, it stays folded", async ({
+  test("a branch with no PR has no message", async ({ page }) => {
+    await open(page, views.diff);
+    await expect(page.locator(".chg").first()).toBeVisible();
+    await expect(page.locator(".rcorner")).toHaveCount(0);
+  });
+
+  test("Shift and P opens the message in Review's corner, never by itself as the page opens again", async ({
     page,
   }) => {
     await withPr(page);
-    await open(page, views.diff);
-    const msg = page.locator(".chgpane .dmsg");
-    await expect(msg).toContainText("#12");
-    await expect(msg.locator("h2", { hasText: "Why" })).toBeVisible();
-    await expect(msg.locator("strong")).toHaveText("a minute");
-    await expect(msg.locator(".treecard .ftree").first()).toBeVisible();
-    expect(
-      await page.locator(".diffpanes > .chgpane").evaluate((p) => p.scrollTop)
-    ).toBe(0);
-    // A diff tree's lines are what the PR adds and removes, never their signs as text (round 19)
-    await expect(msg.locator(".treecard .gl.add")).toContainText(
-      "a sand timer"
-    );
-    await expect(msg.locator(".treecard .gl.del")).toContainText("a bell");
-    await msg.locator("summary").click();
-    await expect(msg.locator("h2")).toBeHidden();
-    await open(page, views.diff);
-    await expect(page.locator(".chgpane .dmsg")).toBeVisible();
-    await expect(page.locator(".chgpane .dmsg h2")).toBeHidden();
-  });
-
-  test("a branch with no PR has no message and no PR button", async ({
-    page,
-  }) => {
-    await open(page, views.diff);
-    await expect(page.locator(".chgpane .dmsg")).toHaveCount(0);
-    await expect(
-      page.locator(".dbar").getByRole("button", {
-        name: "Open its PR in a new tab",
-      })
-    ).toHaveCount(0);
-  });
-
-  test("Shift and P shows or hides the PR's description: Diff's message card folds; Review's opens in its header, kept as the page opens again", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await open(page, views.diff);
-    const why = page.locator(".dmsg h2");
-    await expect(why).toBeVisible();
-    await page.keyboard.press("Shift+KeyP");
-    await expect(why).toBeHidden();
-    await page.keyboard.press("Shift+KeyP");
-    await expect(why).toBeVisible();
     await open(page, views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm"));
-    await expect(page.locator(".rhead h1")).toContainText("#12");
+    await expect(page.locator(".chead h1")).toContainText("#12");
     const said = page.locator(".rmsg");
     await expect(said).toHaveCount(0);
     await page.keyboard.press("Shift+KeyP");
     await expect(said).toBeVisible();
     await page.reload();
-    await expect(said).toBeVisible();
+    await expect(page.locator(".chead h1")).toContainText("#12");
     await page.waitForTimeout(500);
-    await page.keyboard.press("Shift+KeyP");
     await expect(said).toHaveCount(0);
   });
 
@@ -1301,49 +1357,6 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     ];
     expect(box.x + box.width).toBeLessThanOrEqual(head.x + head.width + 1);
     expect(await overflow(page)).toEqual([]);
-  });
-
-  test("Diff's PR message draws a table as wide as its card", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await page.unroute(/\/api\/pr\?/);
-    await page.route(/\/api\/pr\?/, (route) =>
-      route.fulfill({
-        json: { body: "| # | Fix |\n| --- | --- |\n| 1 | trim the name |\n" },
-      })
-    );
-    await open(page, views.diff);
-    const card = page.locator(".dmsg");
-    const table = card.locator("table");
-    await expect(table).toBeVisible();
-    const [c, t] = await Promise.all([card.boundingBox(), table.boundingBox()]);
-    // The card's border and its body's padding on each side, and nothing more, whatever the prose's measure
-    expect(Math.round(t!.width)).toBe(Math.round(c!.width) - 2 - 32);
-  });
-
-  test("Review's header shows the message its agent saved for the review in place of the PR's; with none, the PR's", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await page.route(/\/api\/message\?/, (route) =>
-      route.fulfill({
-        json: {
-          entry: "branch:wt/steep-alarm",
-          text: "Read **the alarm** first: the rest follows from it.",
-          written: "2026-12-01T11:00:00Z",
-        },
-      })
-    );
-    await open(page, views.pr);
-    const prd = page.locator(".rmsg");
-    await expect(prd.locator("strong")).toHaveText("the alarm");
-    await expect(prd).not.toContainText("before the tea is ready");
-    await page.unroute(/\/api\/message\?/);
-    await open(page, views.pr);
-    await expect(page.locator(".rmsg")).toContainText(
-      "before the tea is ready"
-    );
   });
 });
 
@@ -1494,7 +1507,9 @@ test.describe("the review session: images in notes, and notes on what a PR says"
   }) => {
     await say(page);
     await open(page, views.diff);
-    await pick(page, ".dmsg-body p");
+    await page.keyboard.press("Shift+KeyP");
+    await expect(page.locator(".rmsg h2")).toBeVisible();
+    await pick(page, ".rmsg p");
     await expect(page.locator(".mpop")).toBeVisible();
     await page.keyboard.press("f");
     await page.keyboard.type("Say why a minute");
@@ -1506,54 +1521,50 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     );
     const back = page.locator(".dnote .dplaces button");
     await expect(back).toHaveText("Diff › #12 description");
-    // Its card folded and another page open: the way back opens both
-    await page.locator(".dmsg summary").click();
+    // Another page open: the way back opens Diff, and the message in its corner
     await page.evaluate(() => (location.hash = "#overview"));
-    await expect(page.locator(".dmsg")).toHaveCount(0);
+    await expect(page.locator(".rmsg")).toHaveCount(0);
     await back.click();
-    await expect(page.locator(".dmsg-body p")).toBeVisible();
+    await expect(page.locator(".rmsg h2")).toBeVisible();
     await expect
       .poll(() => lit(page))
       .toBe("A reminder a minute before the tea is ready.");
+    expect(page.url()).toContain("#diff");
     // With the window open, what's noted joins the note written there
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press("f");
     await expect(page.locator(".dchip")).toHaveText("PR #12 · description");
   });
 
-  test("Review's header: a review message noted, by its words or a node of its tree", async ({
+  test("a note left on a review message, from before a change had its PR's alone, reads as it did and opens the PR's message (ADR-166)", async ({
     page,
   }) => {
     await say(page);
-    await page.route(/\/api\/message\?/, (r) =>
-      r.fulfill({
-        json: {
-          entry: "branch:wt/steep-alarm",
-          text: SAID,
-          written: "2026-12-01T11:00:00Z",
+    const entry = "branch:wt/steep-alarm";
+    const { origin, headers } = server();
+    await page.request.post(`${origin}/api/notes?project=tea-timer`, {
+      headers,
+      data: {
+        id: "n-old",
+        session: "s-old",
+        entry,
+        at: {
+          pr: entry,
+          text: "message",
+          quote: "the tea is ready",
+          from: { view: "review", entry, mode: "pr", label: "Review › PR" },
         },
-      })
-    );
-    await open(page, views.pr);
-    await expect(page.locator(".rmsg .prd-body")).toBeVisible();
+        text: "Say why a minute",
+        created: "2026-12-01T11:00:00.000Z",
+      },
+    });
+    await open(page, views.pr.replace("&mode=pr", ""));
     await page.keyboard.press("t");
-    await expect(page.locator(".dockc textarea")).toBeFocused();
-    const chip = page.locator(".dchip");
-    const said = page.locator(".rmsg .prd-body");
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await said.locator("p").first().click({ clickCount: 3 });
-    await expect(page.locator(".mpop")).toBeVisible();
-    await page.keyboard.press("f");
-    await expect(chip).toContainText("Review message · branch wt/steep-alarm");
-    await said
-      .locator("[data-name^='a minute before']")
-      .click({ button: "right" });
-    await page
-      .locator(".mmenu button", { hasText: "Add to the review session" })
-      .click();
-    await expect(chip.nth(1)).toHaveText(
-      "Review message · branch wt/steep-alarm · a minute before"
-    );
+    const back = page.locator(".dnote .anchor").last();
+    await expect(page.locator(".dnote")).toContainText("Say why a minute");
+    await back.click();
+    await expect(page.locator(".rmsg .prd-body")).toBeVisible();
+    await expect.poll(() => lit(page)).toBe("the tea is ready");
   });
 });
 
@@ -1595,7 +1606,7 @@ const TREEFY_BODY = [
 ].join("\n");
 
 /**
- * GitHub's PRs, as gh would give them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here.
+ * GitHub's PRs, as gh would give them, and its count of them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here.
  */
 async function fakePrs(
   page: Page,
@@ -1627,6 +1638,16 @@ async function fakePrs(
     ];
     await route.fulfill({ response: r, json: g });
   });
+  await page.route(/\/api\/about\?/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    await route.fulfill({
+      response: r,
+      json: { ...(await r.json()), prs: { open: 4, merged: 128, closed: 9 } },
+    });
+  });
 }
 
 /** Six PRs whose branches aren't here, made up: one with a long branch name and more lines, as a row's right side must hold. */
@@ -1648,10 +1669,10 @@ const AWAY = Array.from({ length: 6 }, (_, i) => ({
 }));
 
 for (const width of widths) {
-  test.describe(`Overview's rows, ${width}px (ADR-157)`, () => {
+  test.describe(`Overview's numbers and rows, ${width}px (ADR-160)`, () => {
     test.use({ viewport: { width, height: width < 900 ? 2400 : 1600 } });
 
-    test("what's next alone: no totals, no map, no lanes; a row is its title and what holds it, 5 a section at first", async ({
+    test("its name and the change next, its numbers, then each row: why it's there, where it merges, its size, its flows and what's next, all inside it; 5 a section at first", async ({
       page,
     }) => {
       await fakePrs(
@@ -1667,34 +1688,49 @@ for (const width of widths) {
         AWAY
       );
       await open(page, "#overview");
-      await expect(page.locator(".ix-row .skel")).toHaveCount(0);
+      await expect(page.locator(".ix-row .skel, .band .skel")).toHaveCount(0);
+      await expect(page.locator(".hero h1")).toHaveText("tea-timer");
+      await expect(page.locator(".hero-go")).toHaveText(
+        /^Review #1[23] wt\/(steep-alarm|big)$/
+      );
+      // Beside the words that may end in an ellipsis, never in them: Chromium left it undrawn there once the window was resized
+      await expect(page.locator(".hero-go > .prr .prmk")).toBeVisible();
+      await expect(page.locator(".band .stat")).toHaveText([
+        "Tree docs3",
+        "Nodes10",
+        /^References\d+$/,
+        "Open changes2",
+        "Commits2",
+        "Pull requests41289",
+        "Branches3",
+        "Worktrees0",
+      ]);
       const yours = page.locator(".ix-sec.yours");
       await expect(yours.locator(".ix-row")).toHaveCount(5);
       // Seven PRs at least, the page's own reads deciding where the draft sorts
       const all = Number(await yours.locator(".ix-count").textContent());
       expect(all).toBeGreaterThan(5);
       await expect(yours.locator(".pager-at")).toHaveText(`1–5 of ${all}`);
-      for (const gone of [
-        ".hero",
-        ".band",
-        ".lanes",
-        ".atlas-stage",
-        ".mini-atlas",
-        ".chip",
-        "a[href]",
-      ]) {
-        await expect(page.locator(`main ${gone}`), gone).toHaveCount(0);
-      }
+      const row = page.locator(".ix-row", { hasText: "#13" });
+      await expect(row.locator(".ix-ref")).toHaveText("wt/big→wt/steep-alarm");
+      await expect(row.locator(".ix-nums")).toHaveText(/^\+7,274 −31 flag/);
+      await expect(row.locator(".ix-flow")).toHaveText("Brewing a cup");
+      await expect(row.locator(".ix-go")).toHaveText("Review it");
       const wrong = await page.evaluate(() => {
         const out: string[] = [];
         for (const row of document.querySelectorAll(".ix-row")) {
           const r = row.getBoundingClientRect();
           const name = row.querySelector(".ix-title")?.textContent;
           for (const part of row.querySelectorAll(
-            ".ix-body, .ix-nums, .ix-when, .ix-go"
+            ".ix-body, .ix-tag, .ix-flow, .ix-ref, .ix-when, .ix-go"
           )) {
             const p = part.getBoundingClientRect();
-            if (p.left < r.left || p.right > r.right || p.bottom > r.bottom) {
+            if (
+              p.left < r.left + 4 ||
+              p.right > r.right - 4 ||
+              p.top < r.top + 4 ||
+              p.bottom > r.bottom - 4
+            ) {
               out.push(`${part.className} past the edge of ${name}`);
             }
           }
@@ -1705,23 +1741,47 @@ for (const width of widths) {
       expect(await overflow(page)).toEqual([]);
     });
 
+    test("a flow on a row opens in place, over the page, which stays; Esc gives it back", async ({
+      page,
+    }) => {
+      await open(page, "#overview");
+      const flow = page.locator(".ix-flow", { hasText: "Brewing a cup" });
+      const at = page.url();
+      await flow.first().click();
+      await expect(page.locator(".pk")).toContainText("Brewing a cup");
+      expect(page.url()).toBe(at);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".pk")).toHaveCount(0);
+    });
+
     test("a row is pressed to its very edge, and nothing in it moves away from the pointer", async ({
       page,
     }) => {
       await fakePrs(page, {
         "wt/steep-alarm": { number: 12, state: "open", title: LONG_TITLE },
       });
-      await open(page, "#overview");
-      const row = page.locator(".ix-main", { hasText: "#12" });
-      await row.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      const r = (await row.boundingBox())!;
-      await page.mouse.move(r.x + 2, r.y + 2);
-      await page.mouse.down();
-      await page.waitForTimeout(200);
-      expect(await row.boundingBox()).toEqual(r);
-      await page.mouse.up();
-      await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
+      // Its top left, then its right end, over the card's round corner
+      for (const [x, y] of [
+        [2, 2],
+        [-2, -14],
+      ] as const) {
+        await open(page, "#overview");
+        const row = page.locator(".ix-row", { hasText: "#12" });
+        await row.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        const r = (await row.boundingBox())!;
+        await page.mouse.move(
+          x > 0 ? r.x + x : r.x + r.width + x,
+          y > 0 ? r.y + y : r.y + r.height + y
+        );
+        await page.mouse.down();
+        await page.waitForTimeout(200);
+        expect(await row.boundingBox()).toEqual(r);
+        await page.mouse.up();
+        await expect(page).toHaveURL(
+          /#review\?entry=branch%3Awt%2Fsteep-alarm/
+        );
+      }
     });
   });
 }
@@ -1742,7 +1802,9 @@ for (const theme of ["light", "dark"] as const) {
         deviceScaleFactor: zoom,
       });
 
-      test("its rows, as they looked", async ({ page }) => {
+      test("its numbers, its rows and its cards, as they looked", async ({
+        page,
+      }) => {
         // As if you had opened none of them yet, whatever the tests before this one opened
         await page.route(/\/api\/marks\?/, (r) =>
           r.request().method() === "GET"
@@ -1764,8 +1826,10 @@ for (const theme of ["light", "dark"] as const) {
         await open(page, "#overview", theme);
         await expect(page.locator(".ix-row .skel")).toHaveCount(0);
         await expect(page.locator(".ix-row", { hasText: "#13" })).toBeVisible();
+        await expect(page.locator(".band .skel")).toHaveCount(0);
         expect(await overflow(page)).toEqual([]);
-        await page.waitForTimeout(400);
+        // Its numbers counted up, its lanes and its map drawn
+        await page.waitForTimeout(1500);
         await expect(page).toHaveScreenshot(
           `overview-prs-${Math.round(width * zoom)}-${zoom * 100}-${theme}.png`
         );
@@ -1774,40 +1838,25 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-test.describe("Diff's header, one slim bar (round 13)", () => {
+test.describe("Diff's header, Review's (round 13, ADR-159)", () => {
   for (const width of [390, 1440]) {
     test.describe(`${width}px`, () => {
       test.use({ viewport: { width, height: width < 900 ? 844 : 900 } });
 
-      test("the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on the right; no title row or subject", async ({
+      test("the change and its size on the left; its progress, the verdict and the cards' tools on the right; the cards alone under it", async ({
         page,
       }) => {
         await open(page, views.diff);
-        const bar = page.locator(".dbar");
-        await expect(bar.locator(".dtitle")).toHaveText("wt/steep-alarm");
-        await expect(bar.locator(".dtitle")).toHaveAttribute(
-          "title",
-          /^[0-9a-f]{7} → [0-9a-f]{7}$/
-        );
-        await expect(bar.locator(".dfacts")).toHaveText(/^\+\d+ −\d+$/);
+        const bar = page.locator(".chead");
+        await expect(bar.locator("h1 b")).toHaveText("wt/steep-alarm");
+        await expect(bar.locator(".counts")).toHaveText(/^\+\d+ −\d+$/);
         await expect(bar.locator(".progress .num")).toHaveText("0/4");
         for (const name of ["Approve", "Request changes"]) {
           await expect(bar.getByRole("button", { name })).toBeVisible();
         }
         await expect(bar.locator(".nfilt")).toBeVisible();
-        await expect(bar).not.toContainText("feat:");
-        for (const gone of [".rhead", ".phead", ".turn"]) {
-          await expect(page.locator(`.review ${gone}`), gone).toHaveCount(0);
-        }
-        // One line, or two on a phone, and nothing past the window's edge
-        const h = (await bar.boundingBox())!.height;
-        expect(h).toBeLessThanOrEqual(width < 900 ? 84 : 45);
+        expect((await bar.boundingBox())!.height).toBe(40);
         expect(await overflow(page)).toEqual([]);
-        // The cards alone: no list of files beside them, nor a button for one
-        await expect(page.locator(".diffpanes > *")).toHaveCount(1);
-        await expect(bar.getByRole("button", { name: /files/i })).toHaveCount(
-          0
-        );
       });
     });
   }
@@ -1817,7 +1866,7 @@ test.describe("Diff's header, one slim bar (round 13)", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, views.diff);
-    const bar = page.locator(".dbar");
+    const bar = page.locator(".chead");
     await bar.getByRole("button", { name: "Check all" }).click();
     await expect(bar.locator(".progress .num")).toHaveText("4/4");
     await bar.getByRole("button", { name: "Uncheck all" }).click();
@@ -1847,68 +1896,112 @@ test.describe("Files says what the code is, not which docs name it (ADR-157)", (
 /** How tall the top bar and the tabs are together, at 100%. */
 const BARS = 79;
 
-test.describe("zen mode and auto zen (round 13)", () => {
+test.describe("zen: a switch (ADR-120, ADR-159)", () => {
+  const hidden = (page: Page) =>
+    page.evaluate(
+      () =>
+        document.querySelector(".topbar")!.getBoundingClientRect().bottom <= 0
+    );
+
   for (const width of [390, 1440]) {
     test.describe(`${width}px`, () => {
       const height = width < 900 ? 844 : 900;
 
       test.use({ viewport: { width, height } });
 
-      const hidden = (page: Page) =>
-        page.evaluate(
-          () =>
-            document.querySelector(".topbar")!.getBoundingClientRect().bottom <=
-            0
-        );
-      const barTop = (page: Page) =>
-        page
-          .locator(".zhead")
-          .evaluate((el) => Math.round(el.getBoundingClientRect().top));
-      const wheel = async (page: Page, dy: number) => {
-        const box = (await page
-          .locator(".diffpanes > .chgpane")
-          .boundingBox())!;
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.wheel(0, dy);
-      };
-
-      test("Alt and Z folds the top bar and the tabs away, the page taking their height; again, they're back", async ({
+      test("Alt and Z folds the top bar and the tabs away, the page taking their height, its header as it was; again, or the box, and they're back", async ({
         page,
       }) => {
         await open(page, views.diff);
-        expect(await barTop(page)).toBe(BARS);
+        const top = () =>
+          page
+            .locator(".chead")
+            .evaluate((el) => Math.round(el.getBoundingClientRect().top));
+        expect(await top()).toBe(BARS);
         await page.keyboard.press("Alt+KeyZ");
         await expect.poll(() => hidden(page)).toBe(true);
-        await expect.poll(() => barTop(page)).toBe(0);
+        await expect.poll(top).toBe(0);
+        expect((await page.locator(".chead").boundingBox())!.height).toBe(40);
         expect(
           await page
             .locator(".diffpanes")
             .evaluate((el) => Math.round(el.getBoundingClientRect().bottom))
         ).toBe(height);
         expect(await overflow(page)).toEqual([]);
-        await page.keyboard.press("Alt+KeyZ");
-        await expect.poll(() => barTop(page)).toBe(BARS);
-        expect(await hidden(page)).toBe(false);
-      });
-
-      test("auto zen: a scroll down the cards folds the bars away, a small scroll up brings them back, as does the box's Zen mode", async ({
-        page,
-      }) => {
-        await open(page, views.diff);
-        await wheel(page, 300);
-        await expect.poll(() => hidden(page)).toBe(true);
-        await page.waitForTimeout(500);
-        await wheel(page, -40);
-        await expect.poll(() => hidden(page)).toBe(false);
-        await page.waitForTimeout(500);
         await page.keyboard.press("Control+Shift+KeyP");
         await page.keyboard.type("Zen");
         await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^Zen: /);
         await page.keyboard.press("Enter");
-        await expect.poll(() => hidden(page)).toBe(true);
+        await expect.poll(top).toBe(BARS);
+        expect(await hidden(page)).toBe(false);
       });
     });
   }
+
+  test("nothing else turns it, on or off: no scroll either way, no pointer at the window's top, no other page, no Tab into bars that are away", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const read = async (pane: string) => {
+      const r = (await page.locator(pane).first().boundingBox())!;
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+      for (const by of [120, 120, 120, 120, -120, -40, -2000]) {
+        await page.mouse.wheel(0, by);
+        await page.waitForTimeout(80);
+      }
+      await page.mouse.move(700, 1);
+      await page.waitForTimeout(300);
+    };
+    await open(page, views.diff, "dark", undefined, undefined, false, {});
+    for (const away of [false, true]) {
+      if (away) {
+        await page.keyboard.press("Alt+KeyZ");
+        await expect.poll(() => hidden(page)).toBe(true);
+      }
+      for (const [key, pane] of [
+        ["Digit4", ".chgpane"],
+        ["Digit3", ".wmain"],
+        ["Digit2", ".chgpane"],
+        ["Digit6", ".vbody"],
+      ] as const) {
+        await page.keyboard.press(key);
+        await page.locator(pane).first().waitFor();
+        await page.waitForTimeout(300);
+        await read(pane);
+        expect(await hidden(page), `${key} ${away}`).toBe(away);
+      }
+    }
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press("Tab");
+      expect(
+        await page.evaluate(() => !!document.activeElement?.closest(".topbar"))
+      ).toBe(false);
+    }
+    expect(await hidden(page)).toBe(true);
+  });
+
+  test("the setting has the app open in it, but on a phone, which has no key to leave it by", async ({
+    page,
+    browser,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, views.diff, "dark", undefined, undefined, false, {
+      zen: true,
+    });
+    expect(await hidden(page)).toBe(true);
+    await page.keyboard.press("Alt+KeyZ");
+    await expect.poll(() => hidden(page)).toBe(false);
+    const phone = await browser.newPage({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+    await open(phone, views.diff, "dark", undefined, undefined, false, {
+      zen: true,
+    });
+    expect(await hidden(phone)).toBe(false);
+    await phone.close();
+  });
 
   test("1440px: the slide moves the cards with the bars frame by frame, never a gap at the window's foot; at the cards' foot their lines stay put; with less motion, at once", async ({
     page,
@@ -1977,13 +2070,12 @@ test.describe("zen mode and auto zen (round 13)", () => {
     await page.waitForTimeout(900);
     for (const to of [0, BARS]) {
       const frames = await slide();
-      // Mid-slide frames, the bars partly away: the cards come with them, and the 12 px Diff's header is cut by, and fill the window
-      // to its foot
+      // Mid-slide frames, the bars partly away: the cards come with them, and fill the window to its foot
       expect(frames.some((f) => f.bar > 5 && f.bar < BARS - 5)).toBe(true);
       for (const f of frames) {
         expect(
           Math.abs(f.line - f.bar - (frames[0]!.line - frames[0]!.bar))
-        ).toBeLessThanOrEqual(12.5);
+        ).toBeLessThanOrEqual(1.5);
         expect(f.foot).toBeGreaterThanOrEqual(900);
         expect(f.top).toBe(frames[0]!.top);
       }
@@ -2009,204 +2101,18 @@ test.describe("zen mode and auto zen (round 13)", () => {
     expect((await slide())[1]!.bar).toBe(BARS);
   });
 
-  for (const theme of ["light", "dark"] as const) {
-    test(`1440px, ${theme}: the bars shown, then folded away after a scroll down`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await open(page, views.diff, theme);
-      await expect(page).toHaveScreenshot(`zen-shown-${theme}.png`);
-      const box = (await page.locator(".diffpanes > .chgpane").boundingBox())!;
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.wheel(0, 300);
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () =>
-              document.querySelector(".topbar")!.getBoundingClientRect().bottom
-          )
-        )
-        .toBeLessThanOrEqual(0);
-      await page.waitForTimeout(400);
-      await expect(page).toHaveScreenshot(`zen-hidden-${theme}.png`);
-    });
-  }
-});
-
-test.describe("slim headers in zen (ADR-135)", () => {
-  test.use({ viewport: { width: 1920, height: 1080 } });
-
-  const PANE = ".chgpane, .wmain";
-  /** Where the bars over what you read stand, from the window's top in the app's pixels; one out of sight left out. */
-  const bars = (page: Page) =>
-    page.evaluate(() => {
-      const z = Number(document.documentElement.style.zoom || 1);
-      const foot = (s: string) =>
-        [...document.querySelectorAll(s)]
-          .flatMap((el) => {
-            const r = el.getBoundingClientRect();
-            const top = document.elementFromPoint(
-              r.left + r.width / 2,
-              r.bottom - 3
-            );
-            return top && el.contains(top) ? [Math.round(r.bottom / z)] : [];
-          })
-          .sort((a, b) => a - b)[0] ?? 0;
-      return {
-        line: foot(".zline"),
-        full: foot(".zfull"),
-        file: foot(".chg > .ch"),
-      };
-    });
-  /** The first line of code in sight at the pane's middle, and where it stands. */
-  const line = (page: Page) =>
-    page.evaluate((s) => {
-      const r = document.querySelector(s)!.getBoundingClientRect();
-      const el = document
-        .elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)!
-        .closest(".cl")!;
-      return [el.textContent, el.getBoundingClientRect().top];
-    }, PANE);
-  const down = async (page: Page) => {
-    const box = (await page.locator(PANE).first().boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.wheel(0, 700);
-    await expect
-      .poll(() =>
-        page.evaluate(() => document.documentElement.classList.contains("zen"))
-      )
-      .toBe(true);
-    // Deep in the longest card, its bar held at the pane's top
-    await page.locator(PANE).evaluate((el) => {
-      const c = [...el.querySelectorAll<HTMLElement>(".chg")].sort(
-        (a, b) => b.offsetHeight - a.offsetHeight
-      )[0]!;
-      const by = c.getBoundingClientRect().top - el.getBoundingClientRect().top;
-      el.scrollTop += Math.max(0, by + 300);
-    });
-    await page.waitForTimeout(900);
-  };
-  const state = (page: Page) =>
-    page.evaluate(() => document.documentElement.dataset.zen);
-  const long = (view: string) =>
-    `${view}?entry=commit%3A${process.env.TREEFY_E2E_MANY}`;
-
-  for (const [name, view, full] of [
-    ["Review", "#review", { full: 55, file: 91 }],
-    ["Diff", "#diff", { full: 36, file: 72 }],
-  ] as const) {
-    test(`${name}: one line and a file bar of 26 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
-      page,
-    }) => {
-      await open(page, long(view), "dark", undefined, undefined, false);
-      await down(page);
-      expect(await bars(page)).toEqual({
-        line: 28,
-        full: 0,
-        file: 28 + 26,
-      });
-      const was = await line(page);
-      await page.mouse.move(1200, 20);
-      await page.waitForTimeout(500);
-      expect(await state(page)).toBe("peek");
-      expect(await bars(page)).toEqual({ line: 0, ...full });
-      expect(await line(page)).toEqual(was);
-      // Down to its last bar it stays; out of it, it slims again
-      await page.mouse.move(1200, full.full * 1.1 - 8);
-      await page.waitForTimeout(400);
-      expect(await state(page)).toBe("peek");
-      await page.mouse.move(1200, 700);
-      await expect.poll(() => state(page)).toBe("slim");
-      await page.waitForTimeout(400);
-      expect(await bars(page)).toEqual({
-        line: 28,
-        full: 0,
-        file: 28 + 26,
-      });
-      expect(await line(page)).toEqual(was);
-    });
-  }
-
-  test("the tree's own bar, in sight at its top, opens nothing: its button under the pointer stays there", async ({
-    page,
-  }) => {
-    await open(page, long("#review"), "dark", undefined, undefined, false);
-    await down(page);
-    const button = page.locator(".onehead button").last();
-    const was = await button.boundingBox();
-    await button.hover();
-    await page.waitForTimeout(500);
-    expect(await state(page)).toBe("slim");
-    expect(await button.boundingBox()).toEqual(was);
-  });
-
-  test("the Wizard has no header over what you read: its file bar alone, 26 px", async ({
-    page,
-  }) => {
-    await open(
-      page,
-      `${long("#wizard")}&step=0`,
-      "dark",
-      undefined,
-      undefined,
-      false
-    );
-    await down(page);
-    expect((await bars(page)).file).toBe(26);
-  });
-
-  test("Tab into the header brings it back, out of it slims it; the commits' picker opened by its key shows its header", async ({
-    page,
-  }) => {
-    await open(
-      page,
-      "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2",
-      "dark",
-      undefined,
-      undefined,
-      false
-    );
-    await down(page);
-    const was = await line(page);
-    await page
-      .locator(".rhead .tools button")
-      .first()
-      .evaluate((el) => {
-        // As Tab moves it: a key pressed, then the focus
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
-        (el as HTMLElement).focus();
-      });
-    await expect.poll(() => state(page)).toBe("peek");
-    await page.waitForTimeout(400);
-    expect(await line(page)).toEqual(was);
-    await page
-      .locator(".onetree .onerow button")
-      .first()
-      .evaluate((el) => {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab" }));
-        (el as HTMLElement).focus();
-      });
-    await expect.poll(() => state(page)).toBe("slim");
-    // Its picker, by its key, in a header that shows while it's open
-    await page.keyboard.press("KeyC");
-    await page.waitForTimeout(400);
-    expect(
-      await page
-        .locator(".zfull")
-        .evaluate((el) => getComputedStyle(el).opacity)
-    ).toBe("1");
-    await page.keyboard.press("Escape");
-    await expect
-      .poll(() =>
-        page.locator(".zfull").evaluate((el) => getComputedStyle(el).opacity)
-      )
-      .toBe("0");
-  });
-
   test("every frame of the fold and of the way back, a line of code goes one way, no step past the slide's own", async ({
     page,
   }) => {
-    await open(page, long("#review"), "dark", undefined, undefined, false);
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await open(
+      page,
+      `#review?entry=commit%3A${process.env.TREEFY_E2E_MANY}`,
+      "dark",
+      undefined,
+      undefined,
+      false
+    );
     await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 5000));
     await page.waitForTimeout(900);
     for (const folded of [true, false]) {
@@ -2244,47 +2150,27 @@ test.describe("slim headers in zen (ADR-135)", () => {
       tops.slice(1).forEach((t, i) => {
         expect((t - tops[i]!) * way).toBeGreaterThanOrEqual(-0.5);
       });
-      // The app's bars, 79 px, and as they fold the header's cut to its line, which stays a line on the way back
-      const by = (tops.at(-1)! - tops[0]!) * way;
-      expect(by).toBeGreaterThan(folded ? 95 : 79);
-      expect(by).toBeLessThan(folded ? 130 : 95);
+      // The app's bars, 79 px at its size, and nothing more: the header is the same in zen
+      expect(
+        Math.abs((tops.at(-1)! - tops[0]!) * way - BARS * 1.1)
+      ).toBeLessThan(2);
       await page.waitForTimeout(900);
     }
   });
 
-  test("out of zen the line stays as you read on; the pointer resting on it opens the header, one passing over it doesn't", async ({
-    page,
-  }) => {
-    await open(page, long("#review"), "dark", undefined, undefined, false);
-    await down(page);
-    // A little up: the bars are back, the line under them
-    await page.mouse.move(1200, 700);
-    await page.mouse.wheel(0, -40);
-    await page.waitForTimeout(900);
-    const slim = { line: 79 + 28, full: 0, file: 79 + 28 + 26 };
-    expect(await bars(page)).toMatchObject(slim);
-    const was = await line(page);
-    // On its way to the tabs
-    await page.mouse.move(1200, 600);
-    await page.mouse.move(1200, 105);
-    await page.mouse.move(1200, 60);
-    await page.waitForTimeout(400);
-    expect(await state(page)).toBe("slim");
-    await page.mouse.move(1200, 105);
-    await expect.poll(() => state(page)).toBe("peek");
-    await page.waitForTimeout(400);
-    expect((await bars(page)).line).toBe(0);
-    expect(await line(page)).toEqual(was);
-    await page.mouse.move(1200, 700);
-    await expect.poll(() => state(page)).toBe("slim");
-    // In zen, the bars gone too, and back
-    await page.keyboard.press("Alt+KeyZ");
-    await page.waitForTimeout(700);
-    expect(await bars(page)).toMatchObject({ line: 28, file: 28 + 26 });
-    await page.keyboard.press("Alt+KeyZ");
-    await page.waitForTimeout(700);
-    expect(await bars(page)).toMatchObject(slim);
-  });
+  for (const theme of ["light", "dark"] as const) {
+    test(`1440px, ${theme}: the bars shown, then folded away`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open(page, views.diff, theme);
+      await expect(page).toHaveScreenshot(`zen-shown-${theme}.png`);
+      await page.keyboard.press("Alt+KeyZ");
+      await expect.poll(() => hidden(page)).toBe(true);
+      await page.waitForTimeout(400);
+      await expect(page).toHaveScreenshot(`zen-hidden-${theme}.png`);
+    });
+  }
 });
 
 test.describe("round 19's frame (ADR-141)", () => {
@@ -2512,16 +2398,25 @@ for (const width of [390, 1440]) {
     test.use({ viewport: { width, height: width < 900 ? 3000 : 1700 } });
 
     for (const theme of ["light", "dark"] as const) {
-      test(`${theme}: each page of recent commits loads with no hover`, async ({
+      test(`${theme}: each page of recent commits loads with no hover; its parent, its linked repo and who wrote it beside them`, async ({
         page,
       }) => {
         await serveHarbor(page);
         await open(page, "#overview", theme, "harbor-api");
-        const commits = page.locator(".ix-sec.recent");
+        const commits = page.locator(".recent");
         // Every row on the page read by itself: no skeleton waits on a hover
         await expect(commits.locator(".skel")).toHaveCount(0);
         await expect(commits.locator(".ix-row")).toHaveCount(5);
+        await expect(page.locator(".ov-row")).toHaveText([
+          /^Tteapot.*wt\/handle$/,
+          "harbor-rootsuperproject",
+          /^upstreamhttps:/,
+          "RRobin Ash8",
+          "SSam Lee7",
+          "KKit Moss3",
+        ]);
         expect(await overflow(page)).toEqual([]);
+        await page.waitForTimeout(1200);
         await expect(page).toHaveScreenshot(`history-${width}-${theme}.png`);
         await commits.getByRole("button", { name: "Next" }).click();
         await expect(commits.locator(".skel")).toHaveCount(0);
@@ -2764,7 +2659,7 @@ test.describe("the change switcher, hybrid: here, origin or both (round 13)", ()
         `switcher-places-${theme}.png`
       );
       await page.locator(".menu .mi", { hasText: "wt/from-origin" }).click();
-      await expect(page.locator(".dbar .dtitle")).toHaveText("wt/from-origin");
+      await expect(page.locator(".chead h1 b")).toHaveText("wt/from-origin");
       await expect(page.locator(".chg[data-hunk]").first()).toContainText(
         "NIGHT"
       );
@@ -3429,7 +3324,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     const rows = card.locator(".mo-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toHaveText(
-      /^1The quay's bells rest between ten and six, but for a storm\.quay-api #12quay-web #5$/
+      /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5.*\+6 −2$/
     );
     // Every row as tall as the tallest
     const tall = await rows.evaluateAll((all) =>
@@ -3459,7 +3354,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       "1 of 2 checks failing"
     );
     // A draft last, said so
-    await expect(rows.nth(1)).toHaveText(/quay-api #14draft$/);
+    await expect(rows.nth(1)).toHaveText(/quay-api#14draft/);
     expect(await overflow(page)).toEqual([]);
     await rows.nth(1).locator(".mo-pr").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
@@ -3481,7 +3376,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#overview");
     const rows = page.locator(".mo-row");
     const card = page.locator(".mo");
-    await expect(card.locator(".mo-head .faint")).toHaveCount(0);
+    await expect(card.locator(".mo-head .faint")).toHaveText("by size so far");
     await expect(rows.nth(1)).toContainText("The quay's bells");
     try {
       arrange(store, ["wt/quiet-bells"]);
@@ -3489,6 +3384,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
         timeout: 15_000,
       });
       await expect(rows).toHaveCount(2);
+      await expect(card.locator(".mo-head .faint")).toHaveText(
+        "1 not placed yet"
+      );
     } finally {
       arrange(store, []);
     }
@@ -3627,8 +3525,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       row("feat: no bell between ten and six").locator(".ix-why")
     ).toHaveText("quay-web #5 is a draft");
     const tide = row("The tide table reads faster");
-    // Its press reviews it: no button says so again
-    await expect(tide.locator(".ix-go")).toHaveCount(0);
+    await expect(tide.locator(".ix-go")).toHaveText("Review it");
     await tide.locator(".ix-main").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Ftide-table/);
     await expect(
@@ -3724,12 +3621,12 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       `${READY}\n${BAD}`
     );
     await openQuay(page, "#diff?entry=branch%3Awt%2Fquiet-bells");
-    await expect(page.locator(".dtitle .prr")).toHaveText([
+    await expect(page.locator(".chead .prr")).toHaveText([
       "quay-api #12",
       " quay-web #5",
     ]);
-    await said(mark(".dtitle .prr", "#12"), "ok", READY);
-    await said(mark(".dtitle .prr", "#5"), "bad", BAD);
+    await said(mark(".chead .prr", "#12"), "ok", READY);
+    await said(mark(".chead .prr", "#5"), "bad", BAD);
     await openQuay(page, "#prs");
     await said(mark(".pitem", "#14"), "wait", HELD);
     // The merged ones once they're asked for
@@ -3873,7 +3770,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#docs?doc=quay-web%2Fdocs%2Findex.md");
     // The node pressed reads in full, its code with it
     await page.locator(".docpanel .grp", { hasText: "bells" }).first().click();
-    await page.locator(".pk button.hereref").first().click();
+    await page.locator(".pk .s-chip[data-is=code]").first().click();
     await expect(page.locator(".pk-h")).toContainText("quay-web/src/bells.ts");
     await expect(
       page.locator(".pk-l", { hasText: "function bells" })
@@ -3919,22 +3816,20 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(cards.nth(1)).toContainText("What #5 does in quay-web.");
   });
 
-  test("Diff has each repo's message over the cards, the first open, the others folded to their titles", async ({
+  test("Diff's corner has each repo's message too, one after the other", async ({
     page,
   }) => {
     await quayPrs(page);
     await openQuay(page, `#diff?${BELLS}`);
-    const said = page.locator(".dmsg");
+    await page.keyboard.press("Shift+KeyP");
+    const said = page.locator(".rmsg .prd-body");
     await expect(said).toHaveCount(2);
     await expect(said.nth(0)).toContainText("What #12 does in quay-api.");
-    await expect(said.nth(1)).not.toHaveAttribute("open");
-    await said.nth(1).locator("summary").click();
     await expect(said.nth(1)).toContainText("What #5 does in quay-web.");
-    await expect(said.nth(0)).toHaveAttribute("open");
   });
 });
 
-test("a change no tree doc explains opens on its PR's message, its trees drawn, and its code under Everything else (ADR-144, ADR-153)", async ({
+test("a change no tree doc explains opens on its code under Everything else, its PR's message a press away, its trees drawn (ADR-144, ADR-159)", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -3975,13 +3870,15 @@ test("a change no tree doc explains opens on its PR's message, its trees drawn, 
     })
   );
   await openQuay(page, "#review?entry=branch%3Awt%2Fbell-names");
-  const said = page.locator(".rmsg");
-  await expect(said.locator(".treecard")).toHaveCount(1);
-  await expect(said).toContainText("A bell's name");
   await expect(
     page.locator(".onerow", { hasText: "Everything else" })
   ).toBeVisible();
   await expect(page.locator(".oneread .chg").first()).toContainText("names.ts");
+  const said = page.locator(".rmsg");
+  await expect(said).toHaveCount(0);
+  await page.getByRole("button", { name: "Read the message" }).click();
+  await expect(said.locator(".treecard")).toHaveCount(1);
+  await expect(said).toContainText("A bell's name");
 });
 
 test("on a phone the PRs and the docs are their list, no map behind it: a doc picked is read in its place, and A gives the list back", async ({
@@ -4098,9 +3995,10 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   await expect(own).toHaveAttribute("aria-pressed", "true");
   await own.dispatchEvent("click");
   await expect(own).toHaveAttribute("aria-pressed", "false");
-  for (let k = 0; k < 2; k++) {
+  // The first press says what isn't read, the second approves it all the same, the third takes it back
+  for (let k = 0; k < 3; k++) {
     await page.keyboard.press("r");
-    await page.waitForTimeout(200);
+    await page.waitForTimeout(300);
     if (await page.locator(".scrim").count()) {
       await page.keyboard.press("Escape");
     }
@@ -4219,7 +4117,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
 });
 
-/** The review of a long file's one change, as if you had read an earlier version of it: its card offers what moved since. */
+/** The review of a long file's one change, as if you had checked an earlier version of it: what moved since is what's new. */
 async function readBefore(page: Page) {
   const line = (n: number, by = `+ ${n}`) =>
     `export const step${n} = (n: number) => n ${by};`;
@@ -4250,15 +4148,26 @@ async function readBefore(page: Page) {
 }
 
 for (const width of [1440, 390]) {
-  test(`${width}px: the toggle of what moved since your review and the code stay clear of the minimap's strip`, async ({
+  test(`${width}px: what moved since your check alone, by the header's switch, the code clear of the minimap's strip`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await readBefore(page);
     await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
-    await page
-      .locator(".sincetoggle button", { hasText: "Whole" })
-      .click({ timeout: 5000 });
+    const since = page.getByRole("button", { name: "Since your last check" });
+    await expect(since).toHaveAttribute("aria-pressed", "true");
+    const card = page.locator(".chg").first();
+    await expect(card.locator(".cl.add .src")).toHaveCount(1);
+    await expect(card.locator(".cl.del .src")).toHaveText([
+      "export const step200 = (n: number) => n * 9;",
+    ]);
+    await expect(card.locator(".ch")).toContainText("since your check");
+    expect(await overflow(page)).toEqual([]);
+    await since.click();
+    await expect(since).toHaveAttribute("aria-pressed", "false");
+    await expect(card.locator(".cl.del .src")).not.toHaveText([
+      "export const step200 = (n: number) => n * 9;",
+    ]);
     await page.locator(".minimap.on").waitFor();
     await page.waitForTimeout(300);
     const at = await page.evaluate(() => {
@@ -4267,12 +4176,10 @@ for (const width of [1440, 390]) {
       return {
         strip: of(".minimap .mm").width,
         left: of(".minimap .mmview").left,
-        toggle: of(".sincetoggle").right,
         code: of(".minimap ~ .cscroll").right,
       };
     });
     expect(at.strip).toBe(14);
-    expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
     expect(at.code).toBeLessThanOrEqual(at.left);
     expect(await overflow(page)).toEqual([]);
   });
@@ -4357,6 +4264,7 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     ["Overview", views.overview, ".grid-2 > .sideline"],
     ["the PRs", views.prs, ".atlas-wrap > .sideline"],
     ["Docs", views.docs, ".atlas-wrap > .sideline"],
+    ["Diff", views.diff, ".diffpanes > .sideline"],
   ] as const) {
     test(`${name}: Shift and ← moves its line left, Shift and → right, that one alone; kept as the page opens again`, async ({
       page,
@@ -4539,7 +4447,7 @@ test.describe("matches lit in the frame you pick them (round 19)", () => {
     await expect.poll(() => lit(page)).toBe(0);
     await page.mouse.click(at.x + at.w / 2, at.y);
     await expect.poll(() => lit(page)).toBeGreaterThan(1);
-    await page.locator(".dbar .dfacts").click();
+    await page.locator(".chead .counts").click();
     await expect.poll(() => lit(page)).toBe(0);
   });
 
@@ -4654,8 +4562,8 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
   test.use({ viewport: { width: 1440, height: 900 } });
 
   for (const [name, hash, bar] of [
-    ["Diff", views.diff, ".dbar"],
-    ["the Wizard", views.wizard, ".wprog"],
+    ["Diff", views.diff, ".chead"],
+    ["the Wizard", views.wizard, ".whead"],
   ] as const) {
     test(`${name}: with the noise hidden too, all of it unmarked as one step undo takes back`, async ({
       page,
@@ -4670,13 +4578,13 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
         );
       // Marks are kept by change: what the test before left marked, its page closed before the last was saved, unmarked first
       await expect(all).toBeVisible();
-      if ((await all.getAttribute("aria-label")) === "Uncheck all") {
+      if ((await all.textContent()) === "Uncheck all") {
         await all.click();
       }
-      await expect(all).toHaveAttribute("aria-label", "Check all");
+      await expect(all).toHaveText("Check all");
       // It turns at once, all it may do done; the must-read left for its own check: checked one by one till all is
       await all.click();
-      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      await expect(all).toHaveText("Uncheck all");
       for (const c of await page.locator(".chg.todo > .ch .ck").all()) {
         await c.click();
       }
@@ -4687,7 +4595,7 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
           await c.click();
         }
       }
-      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      await expect(all).toHaveText("Uncheck all");
       if (name !== "the Wizard") {
         // Reviewed hidden: nothing listed, and still all of it
         await page.keyboard.press("Shift+KeyF");
@@ -4696,32 +4604,32 @@ test.describe("Check all turns into Uncheck all, to start again (round 19)", () 
           .first()
           .click();
         await page.keyboard.press("Escape");
-        await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+        await expect(all).toHaveText("Uncheck all");
       }
       const done = await marks();
       await all.click();
-      await expect(all).toHaveAttribute("aria-label", "Check all");
+      await expect(all).toHaveText("Check all");
       expect(await page.locator(".chg.done, .wi.done").count()).toBe(0);
       await page.keyboard.press("Control+KeyZ");
-      await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+      await expect(all).toHaveText("Uncheck all");
       await expect.poll(marks).toBe(done);
       if (name === "the Wizard") {
         // Taken back from another page too: the steps read with nothing to mark among them
         await all.click();
-        await expect(all).toHaveAttribute("aria-label", "Check all");
+        await expect(all).toHaveText("Check all");
         await page.keyboard.press("Digit2");
         await expect(page.locator(".chgpane")).toBeVisible();
         await page.keyboard.press("Digit3");
-        await expect(all).toHaveAttribute("aria-label", "Check all");
+        await expect(all).toHaveText("Check all");
         await page.keyboard.press("Control+KeyZ");
-        await expect(all).toHaveAttribute("aria-label", "Uncheck all");
+        await expect(all).toHaveText("Uncheck all");
         await expect.poll(marks).toBe(done);
       }
       if (name === "Diff") {
         // Its key does what it says: Backspace twice, with nothing listed
         await page.keyboard.press("Backspace");
         await page.keyboard.press("Backspace");
-        await expect(all).toHaveAttribute("aria-label", "Check all");
+        await expect(all).toHaveText("Check all");
         return;
       }
       // As it was, for the tests after it
@@ -4759,7 +4667,7 @@ test.describe("each step back is in the project it was taken in", () => {
     await expect(page.locator(".chgpane")).toBeVisible();
     await page.goForward();
     await expect(projectOpen(page)).toHaveText("harbor-api");
-    await expect(page.locator(".ix h1")).toBeVisible();
+    await expect(page.locator(".hero h1")).toBeVisible();
     await page.goBack();
     await expect(change).toHaveText("wt/steep-alarm");
     await expect(page.locator(".chgpane")).toBeVisible();
@@ -4805,7 +4713,7 @@ test.describe("each step back is in the project it was taken in", () => {
       "harbor-web is no longer connected"
     );
     await expect(projectOpen(page)).toHaveText("tea-timer");
-    await expect(page.locator(".ix h1")).toBeVisible();
+    await expect(page.locator(".hero h1")).toBeVisible();
     await page.goBack();
     await page.goBack();
     await expect(page).toHaveURL(/#files/);
@@ -4813,13 +4721,17 @@ test.describe("each step back is in the project it was taken in", () => {
   });
 });
 
-test("another repo opens with none of the change open here: Review then has its own (ADR-119)", async ({
+test("a repo opened from Overview's cards opens with none of the change open here: Review then has its own (ADR-119)", async ({
   page,
 }) => {
   await serveHarbor(page);
   await open(page, "#overview?entry=branch%3Amain", "dark", "harbor-api");
   await switchTo(page, "harbor-web");
   await expect(projectOpen(page)).toHaveText("harbor-web");
+  await expect(page).toHaveURL(/#overview$/);
+  await switchTo(page, "harbor-api");
+  await page.locator(".ov-row", { hasText: "teapot" }).click();
+  await expect(projectOpen(page)).toHaveText("teapot");
   await expect(page).toHaveURL(/#overview$/);
 });
 
@@ -5129,7 +5041,7 @@ test("on a drawn tree's page, which holds no dialog, the keys that open one open
     await page.keyboard.press(key);
   }
   await page.getByRole("button", { name: "treefy, home" }).click();
-  await expect(page.locator(".ix h1")).toBeVisible();
+  await expect(page.locator(".hero h1")).toBeVisible();
   await expect(page.locator(".scrim, .dock")).toHaveCount(0);
 });
 
@@ -5409,7 +5321,9 @@ test.describe("what a view reads itself follows the files as the server tells a 
     );
     expect(await tell(".oneread")).toEqual({ reads: 0, drawn: 0 });
     // A node the change leaves alone names its code last: a word, which opens it right there
-    const word = page.locator(".oneread .hereref", { hasText: "teaOf" });
+    const word = page.locator(".oneread .s-chip[data-is=code]", {
+      hasText: "teaOf",
+    });
     const line = page.locator(".pk-l", { hasText: "function teaOf" });
     await word.click();
     await expect(line).toHaveAttribute("data-line", "1");
@@ -5440,13 +5354,50 @@ test.describe("what a view reads itself follows the files as the server tells a 
     const read = page.locator(".oneread").locator("..");
     await expect(page.locator(".onerow.sel")).toContainText("steep");
     await read.evaluate((el) => (el.scrollTop = 900));
+    await page.waitForTimeout(400);
+    const at = await page.locator(".onerow.sel").textContent();
+    const line = page.locator(".chg:has(.cl)").last();
+    const was = (await line.boundingBox())!.y;
     more = "\n+└── a biscuit with it";
     await page.evaluate(() => dispatchEvent(new Event("told")));
     await expect(
       page.locator(".onerow", { hasText: "a biscuit with it" })
     ).toBeVisible();
-    await expect(page.locator(".onerow.sel")).toContainText("steep");
-    expect(await read.evaluate((el) => el.scrollTop)).toBe(900);
+    // A node came over it, and what you read stayed where it was on screen
+    await expect(page.locator(".onerow.sel")).toHaveText(at!);
+    expect((await line.boundingBox())!.y).toBe(was);
+  });
+
+  test("Diff: its list of files says the change as it's read again, and a check there is of the lines there now", async ({
+    page,
+  }) => {
+    await told(page, "none", "");
+    let more: string[] = [];
+    await page.route(/\/api\/review\?/, async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replaceAll(/&(after|have)=[^&]*/g, "");
+      const res = await route.fetch({ url });
+      const json = await res.json();
+      json.files
+        .find((f: { path: string }) => f.path === "src/log.ts")
+        .hunks[0].lines.push(...more);
+      return route.fulfill({ response: res, json });
+    });
+    await open(page, views.diff);
+    const row = page.locator('.filespane [data-path="src/log.ts"]');
+    await expect(row.locator(".cnt")).toHaveText("+1 −0");
+    more = ["+// two", "+// three"];
+    await page.evaluate(() => dispatchEvent(new Event("told")));
+    await expect(row.locator(".cnt")).toHaveText("+3 −0");
+    // A press right as it came marks none of it (modules/review/news.ts)
+    await page.waitForTimeout(1200);
+    await row.locator(".ck").click();
+    await expect(row).toHaveClass(/done/);
+    await expect(
+      page.locator(".chg", { hasText: "src/log.ts" }).first()
+    ).toHaveClass(/done/);
   });
 
   test("Files: the file open is the one on disk now, blame too, where you scrolled it, and an unchanged one is left as drawn", async ({
@@ -5495,7 +5446,7 @@ test.describe("what a view reads itself follows the files as the server tells a 
     [
       "Review's node the change leaves alone",
       `#review?entry=commit%3A${"$LONG"}&node=0&doc=`,
-      ".oneread",
+      ".blk[data-on]",
     ],
   ] as const) {
     test(`${name}: the doc read is the one named, a slow answer for the one before dropped, and follows the disk`, async ({
@@ -5677,7 +5628,7 @@ test("a link into a linked repo opens its doc over the page, its code and its ow
       timeout: 20_000,
     });
     // Its code is teapot's, read there
-    await card.locator(".hereref").click();
+    await card.locator(".s-chip[data-is=code]").click();
     await expect(card.locator(".pk-l.hit").first()).toContainText(
       "function warm"
     );

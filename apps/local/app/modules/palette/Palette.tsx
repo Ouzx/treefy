@@ -22,10 +22,12 @@ import {
   wordsIn,
 } from "../../shared/box";
 import type { Found, Recent, Scope } from "../../shared/box";
+import { follow } from "../../shared/camera";
 import { Kind } from "../../shared/Crumbs";
 import {
   Book,
   Branch,
+  Clock,
   Code,
   Columns,
   Commit as CommitIcon,
@@ -43,11 +45,11 @@ import {
   PullRequest,
   Pulse,
   Question,
+  Refresh,
   Search,
   Swatches,
   Tree,
   Wand,
-  Refresh,
 } from "../../shared/icons";
 import { byRank } from "../../shared/inbox";
 import { noRepeats } from "../../shared/keys";
@@ -438,6 +440,11 @@ export function Palette() {
       () => (zen.value = !zen.value),
       "zen"
     );
+    if (src.value.timesheet) {
+      act("Timesheet: how long you read each change", <Clock />, () =>
+        go({ view: "time" })
+      );
+    }
     act("Filter the files", <Code />, filterFiles, "filter");
     act("Settings", <Gear />, () => (settingsOpen.value = true), "settings");
     act(
@@ -501,9 +508,9 @@ export function Palette() {
         "blame"
       );
     }
-    if (r.view === "review") {
+    if (r.view === "review" || r.view === "diff") {
       act(
-        "PR: what it says, in the header",
+        "PR: what it says",
         <PullRequest />,
         () => fill({ mode: "pr" }),
         "description"
@@ -943,13 +950,7 @@ export function Palette() {
     return noRepeats();
   }, []);
   useEffect(() => setAt(0), [q]);
-  useEffect(
-    () =>
-      list.current
-        ?.querySelector(".pi.on")
-        ?.scrollIntoView({ block: "nearest" }),
-    [at]
-  );
+  useEffect(() => follow(list.current?.querySelector(".pi.on")), [at]);
   // The scope's pill slides to the scope picked
   useLayoutEffect(() => {
     const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');

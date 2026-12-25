@@ -1,6 +1,7 @@
 import { markers, merge } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
+import { DEL, DEL_, INS, INS_ } from "../../shared/chips";
 import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
 import type { One, Pair, Part } from "./one";
@@ -49,7 +50,11 @@ const cleaned = (list: readonly Span[], refs: Ref[]): Span[] => {
   const out: Span[] = [];
   let took = false;
   for (const s of list) {
-    if (s.kind === "marker" || (s.kind === "aside" && onlyRefs(s.spans))) {
+    if (
+      s.kind === "marker" ||
+      s.kind === "part" ||
+      (s.kind === "aside" && onlyRefs(s.spans))
+    ) {
       refs.push(...refsIn([s]));
       took = true;
       continue;
@@ -201,14 +206,19 @@ export function nameOf(p: Part) {
 }
 
 /** The code a node names, each place once, and whether the change had it name it or no longer. */
-export const refsOf = (o: Pick<One, "pairs">): (Ref & Pick<Line, "op">)[] => {
+export const refsOf = (
+  o: Pick<One, "pairs" | "had">
+): (Ref & Pick<Line, "op">)[] => {
   const key = (r: Ref) => `${r.path}#${r.symbol ?? r.line ?? ""}`;
   const [before, after] = (["-", "+"] as const).map((side) => [
     ...new Map(
       o.pairs.flatMap((p) => onSide(p, side).refs).map((r) => [key(r), r])
     ).values(),
   ]) as [Ref[], Ref[]];
-  return between(before, after, key).map(({ op, of }) => ({ ...of, op }));
+  // Read before, it names what it names
+  return o.had
+    ? after.map((of) => ({ ...of, op: " " as const }))
+    : between(before, after, key).map(({ op, of }) => ({ ...of, op }));
 };
 
 const blank: Line = { op: " ", text: "" };
@@ -220,56 +230,77 @@ const each = (lines: readonly Line[]) =>
  * What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away; first
  * a marker it put on or took off, as nothing else in it says that. A doc's sections that no node holds are read with its first node.
  */
-export function linesOf(o: Pick<One, "kind" | "pairs">): Line[] {
+export function linesOf(o: Pick<One, "kind" | "pairs" | "had">): Line[] {
   const whole = o.kind === "add" || o.kind === "del";
   const lines = o.pairs.flatMap((pair, k): Line[] => {
-    const { now, was } = pair;
-    const { v } = (now ?? was)!;
-    const [before, after] = [onSide(pair, "-"), onSide(pair, "+")];
-    const words = [
-      ...between(before.marks, after.marks, (x) => x).filter(
-        (x) => x.op !== " "
-      ),
-      ...between(before.words, after.words, (x) => x),
-    ].map(({ op, of }): Line => ({ op, text: of }));
-    // The line that opens a doc says something of its own only where the change wrote it
-    const quiet = k > 0 && !(was || nodeOf((now ?? was)!).diff);
-    const sections = [now, was].flatMap((p) => {
-      const s = p && p.v.sections.get(p.id);
-      return s ? [s.lines] : [];
-    });
-    const first = [now, was].some((p) => p && p.id === v.m.order[0]);
-    const orphans = v.loose.flatMap((s) =>
-      first && s.change
-        ? [
-            [
-              `${s.change === "~" ? " " : s.change}**${s.heading}**`,
-              " ",
-              ...s.lines,
-            ],
-          ]
-        : []
-    );
-    return [
-      ...(quiet ? [] : each(words)),
-      ...[...sections, ...orphans].flatMap((list) => [
-        ...list.map((l): Line => ({
-          op: l[0] as Line["op"],
-          text: l.slice(1),
-        })),
-        blank,
-      ]),
-    ];
+    const had = o.had?.[k];
+    // As you left them; or what moved in them since you read them
+    return had === true
+      ? wordsNow(pair, k).map((text) => ({ op: " ", text }))
+      : had
+        ? between(had, wordsNow(pair), (x) => x).map(({ op, of }) => ({
+            op,
+            text: of,
+          }))
+        : [...marksOf(pair, k), ...pairLines(pair, k)];
   });
   return whole ? lines.map((l) => ({ op: " ", text: l.text })) : lines;
 }
 
-// Where a change starts and ends in a line, as characters taken out of the doc's own words, until the Markdown around them is drawn. An
-// end has a space of no width before it, where a web address stops: it would take the mark for its own
-const INS = "\u{E000}";
-const INS_ = "\u{FEFF}\u{E001}";
-const DEL = "\u{E002}";
-const DEL_ = "\u{FEFF}\u{E003}";
+/** What a node's words are after the change: what your check of them remembers, so a later one shows what moved since. */
+export const wordsNow = (pair: Pair, k = 0) =>
+  pairLines(pair, k).flatMap((l) => (l.op === "-" ? [] : [l.text]));
+
+/** Whether a node's line, its `k`th doc's, says nothing: one that opens a doc says something of its own only where the change wrote it. */
+const isQuiet = ({ now, was }: Pair, k: number) =>
+  k > 0 && !(was || nodeOf((now ?? was)!).diff);
+/** The markers the change put on a node or took off, by the names the legend gives them. */
+const marksOf = (pair: Pair, k: number) =>
+  isQuiet(pair, k)
+    ? []
+    : each(
+        between(
+          onSide(pair, "-").marks,
+          onSide(pair, "+").marks,
+          (x) => x
+        ).flatMap(({ op, of }) => (op === " " ? [] : [{ op, text: of }]))
+      );
+/** A node's lines in one doc, its `k`th, with what the change added to them and took away. */
+function pairLines(pair: Pair, k: number): Line[] {
+  const { now, was } = pair;
+  const { v } = (now ?? was)!;
+  const [before, after] = [onSide(pair, "-"), onSide(pair, "+")];
+  const words = between(before.words, after.words, (x) => x).map(
+    ({ op, of }): Line => ({ op, text: of })
+  );
+  const sections = [now, was].flatMap((p) => {
+    const s = p && p.v.sections.get(p.id);
+    return s ? [s.lines] : [];
+  });
+  const first = [now, was].some((p) => p && p.id === v.m.order[0]);
+  const orphans = v.loose.flatMap((s) =>
+    first && s.change
+      ? [
+          [
+            `${s.change === "~" ? " " : s.change}**${s.heading}**`,
+            " ",
+            ...s.lines,
+          ],
+        ]
+      : []
+  );
+  return [
+    ...(isQuiet(pair, k) ? [] : each(words)),
+    ...[...sections, ...orphans].flatMap((list) => [
+      ...list.map((l): Line => ({
+        op: l[0] as Line["op"],
+        text: l.slice(1),
+      })),
+      blank,
+    ]),
+  ];
+}
+
 const MARK = /[\u{E000}-\u{E003}]/u;
 const MARKS = new RegExp(`\u{FEFF}?${MARK.source}`, "gu");
 /** A line's words, what Markdown reads as one piece (code, a link, an escaped mark) whole. */
@@ -513,18 +544,11 @@ const ATTR = /data-(path|line|symbol|doc|node)="([^"]*)"/g;
 const attrsOf = (s: string) =>
   Object.fromEntries([...s.matchAll(ATTR)].map((m) => [m[1]!, m[2]!]));
 /**
- * Markdown as HTML, the words the change added and took away marked, and each reference a word that opens in place: code by its symbol or
- * its file's name, a doc by its node's or its own title, its path the one its repo's link means.
+ * Markdown as HTML, the words the change added and took away marked, and each reference opening in place: code as a chip (shared/chips.ts),
+ * a doc a word, its node's or its own title, its path the one its repo's link means.
  */
 const drawn = (text: string, docOf: DocOf) =>
   render(text)
-    .replaceAll(
-      /<code class="s-coderef" ([^>]*)>[^<]*<\/code>/g,
-      (_, at: string) => {
-        const { path, symbol } = attrsOf(at);
-        return `<button type="button" class="hereref" ${at}>${short({ path: path!, symbol })}</button>`;
-      }
-    )
     .replaceAll(
       /<button type="button" class="s-wiki" ([^>]*)>([^<]*)<\/button>/g,
       (_, at: string, words: string) => {

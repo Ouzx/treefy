@@ -457,25 +457,68 @@ test("a line reads as the app draws it: its step a badge, its name, what it says
   }
 });
 
-test("a code reference is a quiet mono chip: its folder dim, its file, its line or symbol, marked as a reference", async ($) => {
+test("a code reference is a chip as the others: its file's name and its symbol or line in mono, as nothing here says the rest on hover, a picture of code before it that says its path", async ($) => {
   const tree = t(
     "Root",
     "└── 1. find the trees → mod/register.tsx#parts src/job.ts:120"
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
-    const chip = await ui.find({ key: "t0/c:0.0:0" });
-    expect(chip?.text).toBe("mod/register.tsx#parts");
-    expect(pictures(chip)[0]?.props.alt).toBe("code reference");
+    const first = await ui.find({ key: "t0/c:0.0:0" });
+    expect(first?.text).toBe("register.tsx#parts");
+    expect(pictures(first)[0]?.props.alt).toBe("mod/register.tsx#parts");
     expect(
-      (await ui.find({ type: "Text", text: /^mod\/register\.tsx#parts$/ }))
-        ?.props
+      (await ui.find({ type: "Text", text: /^register\.tsx#parts$/ }))?.props
     ).toMatchObject({ mono: true });
-    expect(
-      (await ui.find({ type: "Text", text: /^mod\/$/ }))?.props
-    ).toMatchObject({ dimColor: true });
-    expect((await ui.find({ key: "t0/c:0.0:1" }))?.text).toBe("src/job.ts:120");
+    const second = await ui.find({ key: "t0/c:0.0:1" });
+    expect(second?.text).toBe("job.ts:120");
+    expect(pictures(second)[0]?.props.alt).toBe("src/job.ts:120");
     expect(await ui.findAll({ type: "Link" })).toEqual([]);
+    await ui.unmount();
+  }
+});
+
+test("an HTTP chip is its method in a hue of its own and its path in mono, the parameters told apart; plain words stay words", async ($) => {
+  const tree = t(
+    "Root",
+    '├── http#"PATCH /orders/{id}" → saved',
+    "└── DELETE /orders by hand"
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const look = async (text: RegExp) =>
+      (await ui.find({ type: "Text", text }))?.props;
+    expect(await look(/^PATCH$/)).toMatchObject({
+      color: "#9b6bd6",
+      mono: true,
+    });
+    expect(await look(/^\/orders\/$/)).toMatchObject({ mono: true });
+    expect(await look(/^\{id\}$/)).toMatchObject({ italic: true, mono: true });
+    expect(await look(/^DELETE$/)).toBeUndefined();
+    await ui.unmount();
+  }
+});
+
+test("a chip is its value in mono, a picture of its kind before it that says what it is; a kind there is none of stays words", async ($) => {
+  const tree = t(
+    "Root",
+    "├── paid → state#ON_DELIVERY, or http#404",
+    '└── color#red and tag#"two words"'
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    for (const value of ["ON_DELIVERY", "404", "two words"]) {
+      expect(
+        (await ui.find({ type: "Text", text: new RegExp(`^${value}$`) }))
+          ?.props,
+        value
+      ).toMatchObject({ mono: true });
+    }
+    const alts = (await ui.findAll({ type: "Svg" })).map((p) => p.props.alt);
+    expect(alts).toEqual(
+      expect.arrayContaining(["State", "404 Not Found", "Tag"])
+    );
+    expect(await ui.find({ type: "Text", text: /^color#red$/ })).toBeDefined();
     await ui.unmount();
   }
 });

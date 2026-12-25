@@ -39,7 +39,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     expect(
       lines.some((l) =>
         l.startsWith(
-          "- Doubt d1 at lib/src/job.ts:2: Is an empty batch ever sent on purpose? → "
+          "- Doubt d1 at lib/src/job.ts:2: Is an empty batch ever sent on purpose? → once you settle it, treefy doubt delete d1; what only the person can settle stays for them"
         )
       )
     ).toBe(true);

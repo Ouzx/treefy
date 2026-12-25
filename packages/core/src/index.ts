@@ -77,24 +77,24 @@ export {
   mustNodes,
   mustReads,
   plural,
-  priorOf,
+  movedSince,
   reviewFile,
   heldAt,
   revOf,
-  since,
   span,
   turnOf,
   type Marked,
   type Reviewed,
   type ReviewFile,
   type Seen,
-  type Since,
   type Turn,
   type Verdict,
   wordMarks,
 } from "./marks";
 export {
+  amongIts,
   doubtsIn,
+  placesOf,
   firstLine,
   ID,
   listing,
@@ -114,7 +114,6 @@ export {
   type Doubted,
   type NoteFrom,
   type NoteKind,
-  type ReviewMessage,
   type ReviewNote,
   type Session,
   type Tour,
@@ -157,6 +156,7 @@ export {
   type NeedlessKind,
 } from "./review/needless";
 export { gone, unheld } from "./review/gone";
+export { unplaced } from "./review/parts";
 export { factsOf, type Facts, standing, type Standing } from "./review/health";
 export { LIVE } from "./review/diff-options";
 export {
@@ -188,7 +188,7 @@ export {
   waitsOf,
 } from "./task";
 export { type MergePr, plain, type Work, worksOf } from "./works";
-export { idOf, targetOf } from "./review/target";
+export { changeHere, idOf, targetOf } from "./review/target";
 export type {
   Attach,
   Catalog,
@@ -197,6 +197,7 @@ export type {
   Flow,
   Link,
   Naming,
+  Part,
   Repo,
   Review,
   Target,
@@ -204,8 +205,16 @@ export type {
 } from "./review/types";
 export { review } from "./review";
 export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
-export { textOf, type Place, type Span } from "./spans";
-export { symbolLines, symbols, type Definition } from "./symbols";
+export {
+  chipOf,
+  codeOf,
+  spans,
+  textOf,
+  type ChipPart,
+  type Place,
+  type Span,
+} from "./spans";
+export { partLines, symbolLines, symbols, type Definition } from "./symbols";
 export { tidy } from "./tidy";
 export {
   changed,

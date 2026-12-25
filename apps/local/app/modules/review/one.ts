@@ -5,6 +5,7 @@ import type {
   Flow,
   NeedlessKind,
   Node,
+  Part as CodePart,
   Review,
 } from "@treefy/core";
 
@@ -16,9 +17,12 @@ import { outline } from "../../shared/outline";
 import type { TourStep } from "../../types";
 import { REST, walkOf } from "../wizard/walk";
 import type { Fold } from "../wizard/walk";
+import { algosOf } from "./algo";
+import type { Algo } from "./algo";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { nameOf } from "./prose";
+import type { News } from "./since";
 
 /** The place of what no node of a tree doc holds, as if it were a doc: the tree's last branch, Everything else. */
 export const LOOSE = "∅";
@@ -62,6 +66,8 @@ export interface One {
   /** Whether there's something to review in it or under it, or a call of your agent's to read. */
   touched: boolean;
   up?: One;
+  /** What each of its pairs' words are to you, while the pages hold what's new to you alone. */
+  had?: readonly Had[];
   /** What hangs under it, made as it's first asked for: a workspace's untouched docs are read only once unfolded. */
   readonly kids: readonly One[];
   /** A group of Everything else: why it's one, and its changes. */
@@ -165,6 +171,57 @@ export function joined(v: DocView): Joined[] {
   return roots;
 }
 
+const pairsBy = new WeakMap<DocView, ReadonlyMap<string, Pair>>();
+/** A node of a doc by any of its ids, before the change or after it, the two together. */
+export function pairAt(v: DocView, id: string): Pair | undefined {
+  let pairs = pairsBy.get(v);
+  if (!pairs) {
+    const all = new Map<string, Pair>();
+    const walk = (list: readonly Joined[]) => {
+      for (const x of list) {
+        const pair = pairOf(v, x);
+        all.set(x.id, pair);
+        if (x.was !== undefined) {
+          all.set(x.was, pair);
+        }
+        walk(x.kids);
+      }
+    };
+    walk(joined(v));
+    pairs = all;
+    pairsBy.set(v, pairs);
+  }
+  return pairs.get(id);
+}
+const pairOf = (v: DocView, x: Joined): Pair =>
+  x.n.diff === "-"
+    ? { was: { v, id: x.id } }
+    : {
+        now: { v, id: x.id },
+        ...(x.was !== undefined && { was: { v, id: x.was } }),
+      };
+
+/**
+ * What a node's words are to you since you last checked them: `true` where they're as you left them, their lines then where they moved,
+ * nothing where the change has none of them or you never checked them.
+ */
+export type Had = true | readonly string[] | undefined;
+export function hadOf(pair: Pair, u: Units, news: News | undefined): Had {
+  if (!news) {
+    return undefined;
+  }
+  const keys = [pair.now, pair.was].flatMap(
+    (p) =>
+      (p && u.node.get(`${p.v.doc.path}#${p.id}`))?.filter((k) =>
+        u.words.has(k)
+      ) ?? []
+  );
+  return (
+    (keys.length > 0 && keys.every((k) => news.old.has(k))) ||
+    keys.map((k) => news.was.get(k)?.lines).find(Boolean)
+  );
+}
+
 const namesBy = new WeakMap<DocView, ReadonlyMap<string, string>>();
 /** A node of a doc by its name, a removed one apart from one of that name now: its id is only its place, which moves. */
 function keyOf({ v, id }: Part) {
@@ -203,8 +260,24 @@ export function oneTree(
   /** What the tree is called where no doc is its root. */
   title: string,
   /** Your agent's ✗ and ? on the change (treefy prereview). */
-  calls: readonly TourStep[] = []
+  calls: readonly TourStep[] = [],
+  /** What's new to you alone (since.ts): what's old is as what the change leaves alone. */
+  news?: News
 ): OneTree {
+  const isNew = (k: string) => !news?.old.has(k);
+  if (news) {
+    // What it says of what you've read and nobody touched since, you've read too
+    calls = calls.filter(({ at: { doc, node } }) => {
+      const v = views.find((x) => x.doc.path === doc);
+      const keys =
+        v && node
+          ? [...v.m.names].flatMap(([id, n]) =>
+              n === node ? (u.node.get(`${doc}#${id}`) ?? []) : []
+            )
+          : (u.doc.get(doc ?? "") ?? []);
+      return !keys.length || keys.some(isNew);
+    });
+  }
   // The docs as the change leaves them: the review's own over the working tree's
   const mine = new Map(views.map((v) => [v.doc.path, v]));
   const attachOf = new Map<string, Attach[]>(
@@ -280,7 +353,7 @@ export function oneTree(
   const busy = new Set<string>();
   for (const doc of [
     ...views.flatMap((v) =>
-      u.doc.get(v.doc.path)?.length ? [v.doc.path] : []
+      u.doc.get(v.doc.path)?.some(isNew) ? [v.doc.path] : []
     ),
     ...[...saidAt.values()].map(([c]) => c!.at.doc!),
   ]) {
@@ -329,17 +402,10 @@ export function oneTree(
   const mustAt = ({ v, id }: Part) =>
     v.must.has(id) &&
     !v.must.has(id.slice(0, Math.max(0, id.lastIndexOf("."))));
-  const pairOf = (v: DocView, x: Joined): Pair =>
-    x.n.diff === "-"
-      ? { was: { v, id: x.id } }
-      : {
-          now: { v, id: x.id },
-          ...(x.was !== undefined && { was: { v, id: x.was } }),
-        };
   const ownOf = (pairs: readonly Pair[]) => [
     ...new Set(
       partsOf({ pairs }).flatMap(
-        (p) => u.node.get(`${p.v.doc.path}#${p.id}`) ?? []
+        (p) => u.node.get(`${p.v.doc.path}#${p.id}`)?.filter(isNew) ?? []
       )
     ),
   ];
@@ -370,8 +436,24 @@ export function oneTree(
     }: { x?: Joined; title?: string; touched: boolean }
   ): Omit<One, "kids"> => {
     const [main, place] = pairs;
-    const said = main ? kindOf(main) : "";
     const lead = pairs.at(-1);
+    const own = ownOf(pairs);
+    const had = news && pairs.map((p) => hadOf(p, u, news));
+    // Since your last check its words may be as you left them, or changed from what you read, though they're new to the change
+    const read = had?.some(Boolean);
+    const kinds = pairs.map((p, i): Kind => {
+      const kind = kindOf(p);
+      return !own.length && news
+        ? ""
+        : had?.[i] === true
+          ? p.now?.v.links.has(p.now.id)
+            ? "code"
+            : ""
+          : had?.[i]
+            ? "chg"
+            : kind;
+    });
+    const said = main ? kinds[0]! : "";
     return {
       key: partsOf({ pairs }).map(keyOf)[0]!,
       // Under the name its place gives it, else its own
@@ -380,16 +462,16 @@ export function oneTree(
         (main && nameOf(main.now ?? main.was!)) ||
         called,
       pairs,
-      ...(x?.from && {
-        from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
-      }),
-      ...(x?.turned && { turned: true as const }),
+      ...(read && { had }),
+      ...(!read &&
+        x?.from && {
+          from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
+        }),
+      ...(!read && x?.turned && { turned: true as const }),
       kind:
-        (said === "" || said === "code") && place && kindOf(place)
-          ? "chg"
-          : said,
+        (said === "" || said === "code") && place && kinds[1] ? "chg" : said,
       must: partsOf({ pairs }).some(mustAt),
-      own: ownOf(pairs),
+      own,
       said: [...new Set(partsOf({ pairs }).flatMap(saidOn))],
       touched,
     };
@@ -423,7 +505,7 @@ export function oneTree(
     return one;
   };
 
-  const rest = restOf(review, u, excused);
+  const rest = restOf(review, u, excused, isNew);
   const more = () => [
     ...tops.slice(1).map((d) => whole(d)),
     ...(rest
@@ -521,22 +603,45 @@ export function oneTree(
   };
 }
 
-/** A node in the change read again: the one of its name in its doc, wherever that is now. */
-export function sameIn(tree: OneTree, o: One): One | undefined {
-  const { doc } = placeOf(o);
+/** The node next to one in a walk of its tree, after it or before, from one the walk leaves out too: a heading, one the change leaves alone. */
+export function beside(
+  walk: readonly One[],
+  from: One,
+  down: boolean
+): One | undefined {
+  const i = walk.indexOf(from);
+  if (i !== -1) {
+    return walk[i + (down ? 1 : -1)];
+  }
+  const way = (o: One): number[] =>
+    o.up ? [...way(o.up), o.up.kids.indexOf(o)] : [];
+  const at = way(from);
+  const after = (o: One) => {
+    const to = way(o);
+    const k = to.findIndex((x, j) => x !== at[j]);
+    return k !== -1 && (at[k] === undefined || to[k]! > at[k]);
+  };
+  return down ? walk.find(after) : walk.findLast((o) => !after(o));
+}
+
+/** A node in the change read again, by its key: the one of its name in its doc, wherever that is now. */
+export function sameIn(tree: OneTree, key: string): One | undefined {
+  const doc = key.slice(0, key.indexOf("#"));
   const look = (x: One): One | undefined => {
-    if (x.key === o.key) {
+    if (x.key === key) {
       return x;
     }
     for (const k of x.kids) {
-      const got = partsOf(k).some((p) => p.v.doc.path === doc) && look(k);
+      const got =
+        (doc === LOOSE || partsOf(k).some((p) => p.v.doc.path === doc)) &&
+        look(k);
       if (got) {
         return got;
       }
     }
     return undefined;
   };
-  const top = doc === undefined ? undefined : tree.at(doc);
+  const top = tree.at(key === LOOSE || doc === LOOSE ? LOOSE : doc);
   return top && look(top);
 }
 
@@ -550,13 +655,16 @@ const byKey = (root: One, key: string) => {
 function restOf(
   review: Review,
   u: Units,
-  excused: ReadonlyMap<string, string>
+  excused: ReadonlyMap<string, string>,
+  isNew: (mark: string) => boolean
 ) {
-  const items = changesFor("loose", review);
+  const keyOf = (x: Item) => u.change.get(x.key);
+  const items = changesFor("loose", review).filter((x) =>
+    isNew(keyOf(x) ?? "")
+  );
   if (!items.length) {
     return undefined;
   }
-  const keyOf = (x: Item) => u.change.get(x.key);
   const steps = walkOf({
     auto: [
       {
@@ -614,8 +722,74 @@ export function itemsOf(o: One, review: Review): Item[] {
   );
 }
 
-/** What a pick shows and its check marks: the node alone; folded, or with nothing of its own to review, every node under it too. */
+/** The algorithm a node names the function of, or none. */
+export const algoOf = (o: One): Algo | undefined => {
+  const [p] = partsOf(o);
+  return p && algosOf(p.v, joined(p.v)).get(p.id);
+};
+const casesBy = new WeakMap<One, readonly Case[]>();
+/** A case of an algorithm, and how deep it is under the ones beside the first. */
+export interface Case {
+  o: One;
+  depth: number;
+  /** How many nodes with something to review its row has folded away under it. */
+  away?: number;
+}
+/** The cases of the algorithm a node names the function of, in the tree's order, those the change leaves alone too. */
+export function casesOf(o: One): readonly Case[] {
+  let cases = casesBy.get(o);
+  if (!cases) {
+    const at = new Map(algoOf(o)?.cases.map((c) => [c.id, c.depth]));
+    const [from] = partsOf(o);
+    const under = (x: One): Case[] =>
+      x.kids.flatMap((k) => {
+        const [p] = partsOf(k);
+        const depth = p?.v === from?.v ? at.get(p?.id ?? "") : undefined;
+        return depth === undefined ? [] : [{ o: k, depth }, ...under(k)];
+      });
+    cases = at.size ? under(o) : [];
+    casesBy.set(o, cases);
+  }
+  return cases;
+}
+
+/** The lines a node says are its own, in the file after the change: none for one that names no part of its code, never a guess. */
+export const linesAt = (o: One): readonly CodePart[] =>
+  partsOf(o)
+    .flatMap(({ v, id }) => v.parts.get(id) ?? [])
+    .filter((x) => x.side === "+");
+/** The case a line of code is of: the one whose lines it's in, the shortest where one is in another's. */
+export function caseOn(
+  cases: readonly Case[],
+  file: string,
+  line: number
+): One | undefined {
+  let best: { o: One; n: number } | undefined;
+  for (const { o } of cases) {
+    for (const { file: at, first, last } of linesAt(o)) {
+      const n = last - first;
+      if (
+        at === file &&
+        line >= first &&
+        line <= last &&
+        n < (best?.n ?? 1e9)
+      ) {
+        best = { o, n };
+      }
+    }
+  }
+  return best?.o;
+}
+
+/**
+ * What a pick shows and its check marks: the node alone, or, naming an algorithm's function, with its cases; folded, or with nothing of
+ * its own to review, every node under it too.
+ */
 export function covers(o: One, folded: boolean): One[] {
+  const cases = folded ? [] : casesOf(o).filter((c) => c.o.own.length);
+  if (cases.length) {
+    return [...(o.own.length ? [o] : []), ...cases.map((c) => c.o)];
+  }
   const under = (x: One): One[] => [
     ...(x.own.length ? [x] : []),
     ...x.kids.flatMap((k) => (k.touched ? under(k) : [])),
@@ -716,6 +890,200 @@ export function stretches(rows: readonly Row[]): Row[][] {
     out.at(-1)!.push(r);
   }
   return out.filter((x) => x.length);
+}
+
+/** Whether a row hides something to review: its check stands for that too. */
+export const folded = (r: Row) =>
+  "one" in r && !r.open && r.one.kids.some((k) => k.touched);
+
+/** A node as the page beside the tree reads it. */
+export interface Piece {
+  o: One;
+  /** How deep its row is in the tree. */
+  depth: number;
+  /** A heading over what follows it: nothing of its own to review. */
+  bare: boolean;
+  /**
+   * How it's set apart from what's over it: a flow starts something new, a node is set apart more quietly, and one of a sentence reads
+   * on from the node it's under.
+   */
+  level: "flow" | "node" | "short";
+  /** The headings right over it, said with it in a line. */
+  over: One[];
+  /** Naming an algorithm's function, its cases, read with it as one: each as deep as it is, those the change leaves alone too. */
+  cases: readonly Case[];
+  /** Its changes the filter lets through, each under the first node on the page that explains it, and how many it hides. */
+  items: Item[];
+  off: number;
+  /** The nodes its other changes are read under. */
+  under: One[];
+  /** How many nodes with something to review its row has folded away. */
+  away: number;
+}
+
+/**
+ * The flow a node reads in, by the node that stands for it: its doc's, or Everything else; in the root tree, the one right under the root
+ * that groups it with others, else the root.
+ */
+function flowOf(o: One): One {
+  const whole = (x: One) => x.key === LOOSE || x.key.endsWith("#");
+  let at = o;
+  while (!whole(at) && at.up?.up) {
+    at = at.up;
+  }
+  return whole(at) || at.kids.some((k) => k.touched) ? at : (at.up ?? at);
+}
+/** Whether a flow starts with it. */
+const heads = (o: One) => flowOf(o) === o;
+
+/**
+ * The page beside the tree, a node after another as its rows have them (ADR-158): each one the change touches, a heading by its name
+ * alone, and what the change leaves alone only where it was picked by hand (`asked`). What a row folds away is folded here too. Each says
+ * how it's set apart from what's over it, and the headings a flow's name comes after are said with it, not each on its own. An
+ * algorithm's cases are read with the node that names its function, not each on its own (ADR-164).
+ */
+export function pageOf(
+  rows: readonly Row[],
+  review: Review,
+  asked: ReadonlySet<string>,
+  shown: (it: Item) => boolean,
+  /** What's as you left it when you checked it: there only on a node asked for. */
+  old: (it: Item) => boolean = () => false
+): Piece[] {
+  const home = new Map<string, One>();
+  const out: Piece[] = [];
+  let flow: One | undefined;
+  /** How deep the node is that short ones read on from. */
+  let head = 0;
+  let over: { o: One; depth: number }[] = [];
+  const put = (
+    p: Pick<Piece, "o" | "depth" | "bare"> & Partial<Piece>,
+    short = false
+  ) => {
+    const now = flowOf(p.o);
+    const starts = now !== flow;
+    const before = over.map((x) => x.o);
+    over = [];
+    // In the middle of a flow again, after another that hangs in it: it says which
+    const back = starts && now !== p.o && now.up && !before.includes(now);
+    flow = now;
+    if (!short || starts) {
+      head = p.depth;
+    }
+    out.push({
+      level: starts ? "flow" : short ? "short" : "node",
+      over: back ? [now, ...before] : before,
+      items: [],
+      off: 0,
+      under: [],
+      away: 0,
+      cases: [],
+      ...p,
+    });
+  };
+  /** The headings met since the last piece, now that something is read under them: a flow's name, then the last after it. */
+  const headings = () => {
+    const k = over.findLastIndex((x) => heads(x.o));
+    const after = over.slice(k + 1);
+    if (k !== -1) {
+      over = over.slice(0, k + 1);
+      put({ ...over.pop()!, bare: true });
+    }
+    const last = after.pop();
+    over = after;
+    if (last) {
+      put({ ...last, bare: true });
+    }
+  };
+  const read = new Set<One>();
+  /** An algorithm's cases: those the change leaves alone, and those it touches as the rows show them, one folded away not there. */
+  const casesAt = (i: number, o: One): Case[] => {
+    const all = casesOf(o);
+    const { depth } = rows[i]!;
+    const shown = new Map<One, number>();
+    for (let j = i + 1; all.length && (rows[j]?.depth ?? 0) > depth; j++) {
+      const r = rows[j]!;
+      if ("one" in r) {
+        const under = folded(r) ? covers(r.one, true) : [];
+        shown.set(r.one, under.filter((x) => x !== r.one).length);
+      }
+    }
+    const its = all.flatMap((c) => {
+      const away = shown.get(c.o);
+      return c.o.touched && away === undefined
+        ? []
+        : [away ? { ...c, away } : c];
+    });
+    // One that only leads to a node that isn't a case is that node's heading as well
+    for (const c of its) {
+      if (!c.o.touched || c.o.own.length || c.o.said.length) {
+        read.add(c.o);
+      }
+    }
+    return its;
+  };
+  for (const [i, r] of rows.entries()) {
+    if (!("one" in r) || read.has(r.one)) {
+      continue;
+    }
+    const { one: o, depth } = r;
+    const cases = o.touched && !folded(r) ? casesAt(i, o) : [];
+    const bare =
+      !o.own.length &&
+      (depth === 0 || !o.said.length) &&
+      !cases.some((c) => c.o.own.length || c.o.said.length);
+    // The tree's first is the page's too only with something in it to read: its name is the project's
+    if (
+      !asked.has(o.key) &&
+      (!o.touched || (depth === 0 && bare && !o.said.length))
+    ) {
+      continue;
+    }
+    const away = folded(r) ? covers(o, true).filter((x) => x !== o).length : 0;
+    if (bare && !away && !asked.has(o.key)) {
+      over.push({ o, depth });
+      continue;
+    }
+    if (!heads(o)) {
+      headings();
+    }
+    const all =
+      o.own.length || asked.has(o.key)
+        ? itemsOf(o, review).filter((x) => !old(x) || !o.own.length)
+        : [];
+    for (const x of cases.flatMap((c) => itemsOf(c.o, review))) {
+      if (!old(x) && !all.some((y) => y.key === x.key)) {
+        all.push(x);
+      }
+    }
+    const mine = all.filter((x) => !home.has(x.key));
+    const under = new Set(all.flatMap((x) => home.get(x.key) ?? []));
+    for (const x of mine) {
+      home.set(x.key, o);
+    }
+    const items = mine.filter(shown);
+    put(
+      {
+        o,
+        depth,
+        bare,
+        items,
+        off: mine.length - items.length,
+        under: [...under],
+        away,
+        cases,
+      },
+      // A sentence, with no code and nothing under it, reads on from the node it's under
+      !bare &&
+        !all.length &&
+        !cases.length &&
+        depth > head &&
+        !o.kids.some((k) => k.touched) &&
+        !partsOf(o).some(({ v, id }) => v.sections.has(id))
+    );
+  }
+  headings();
+  return out;
 }
 
 /** The folds that show a node: each one above it open, and the row of untouched ones it's folded in. */

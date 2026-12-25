@@ -28,7 +28,6 @@ import type {
   Doubt,
   Io,
   ReviewFile,
-  ReviewMessage,
   ReviewNote as Note,
   Session,
   TaskLine,
@@ -609,7 +608,7 @@ const tourFile = (store: string, entry: string, kind = "tours") =>
 export const dropFile = (
   store: string,
   entry: string,
-  kind: "tours" | "prereviews" | "messages" | "lines"
+  kind: "tours" | "prereviews" | "lines"
 ) => {
   const path = tourFile(store, entry, kind);
   return locked(path, () => {
@@ -637,15 +636,6 @@ export const changeTour = (
   kind: "tours" | "prereviews",
   change: (own?: Tour) => Tour
 ) => edit<Tour>(tourFile(store, entry, kind), change)!;
-
-/** The review message an agent saved for an entry, if any: kept as a tour is, a file each (round 17). */
-export const message = (
-  store: string,
-  entry: string
-): ReviewMessage | undefined => got(tourFile(store, entry, "messages"));
-
-export const saveMessage = (store: string, m: ReviewMessage) =>
-  put(tourFile(store, m.entry, "messages"), m);
 
 /** What each branch's agent said of its work, for the merge order: a file each, as a tour is, so agents never write over each other's (ADR-139). */
 export const taskLines = (store: string): TaskLine[] => {

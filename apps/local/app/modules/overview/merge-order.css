@@ -1,14 +1,13 @@
-/* The merge order, beside what's next (ADR-142): a row a piece of work, its PRs small beneath its sentence */
+/* The merge order, beside what's next (ADR-142): a row a piece of work, its PRs beneath its sentence */
 .mo {
   display: grid;
   gap: 12px;
 }
-/* Its title over the card, on the line of What's next beside it; Arrange at its end, no taller than the words */
-.mo-head {
-  display: flex;
-  align-items: center;
+.mo-head > .faint {
+  font-size: var(--text-md);
 }
-.mo-head .btn {
+/* Arrange at its title's end, no taller than the words */
+.mo-head > .btn {
   margin-block: -6px;
   margin-left: auto;
 }
@@ -143,27 +142,61 @@
   align-items: center;
   gap: 6px;
 }
-/* A PR by its number, as quiet as the words around it till the pointer is on it */
+/* A PR's chip in its repo's color: the repo on a tint of it, its number on a deeper one */
 .mo-pr {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin: 0 -6px;
-  padding: 2px 6px;
-  border: 0;
-  border-radius: var(--radius-s);
-  background: none;
+  overflow: hidden;
+  height: 24px;
+  padding: 0 8px 0 0;
+  border: 1px solid color-mix(in oklch, var(--hue) 45%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklch, var(--hue) 12%, var(--surface));
   color: var(--fg-2);
-  font-size: var(--text-md);
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    border-color var(--duration-quick) var(--ease-smooth-out);
+}
+.mo-pr > .prmk {
+  margin-left: 8px;
+}
+.mo-num {
+  align-self: stretch;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 8px;
+  background: color-mix(in oklch, var(--hue) 26%, transparent);
+  color: var(--fg);
+  font-weight: 600;
+}
+.mo-num:last-child {
+  margin-right: -8px;
+  padding-right: 10px;
 }
 .mo-pr:hover {
-  background: var(--active);
-  color: var(--fg);
+  border-color: var(--hue);
+  background: color-mix(in oklch, var(--hue) 22%, var(--surface));
 }
 .mo-pr i {
   color: var(--fg-3);
+}
+.mo-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.mo-commits {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 .mo-pr .pchk {
   margin-top: 0;

@@ -140,7 +140,7 @@ export const reviewCommand: Command = {
     "review [<change>] --body",
     "review [<change>] --comments <folder>",
   ],
-  more: `--body prints a PR's body: ## Flow, ## Flags, each with the answer kept to it (treefy flag set) or given in the PR's body already, and ## Changed files, empty till treefy files fills it once the PR has its url.
+  more: `--body prints a PR's body: ## Flow, ## Flags, each with the answer kept to it (treefy flag set) or given in the PR's body already, ## Doubts where there are any, and ## Changed files, empty till treefy files fills it once the PR has its url.
 --comments writes what goes past a body's room into the folder, a file for each comment, and prints their paths; none when the body holds it all.
 --json: target, repos, docs (their trees and sections as diffs), files (their hunks), links (the node behind each hunk, by its id in the doc's diff tree), flags, each with its id and answer, must (the must-read nodes touched, by name), and the repo's catalog, variants and flows.
 A PR stacked on another branch is commit:<that branch>..HEAD.`,

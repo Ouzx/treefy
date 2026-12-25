@@ -17,7 +17,6 @@ import type {
   Project,
   ReviewChange,
   Reviewed,
-  ReviewMessage,
   Session,
   Side,
   Source,
@@ -33,9 +32,10 @@ export type View =
   | "prs"
   | "files"
   | "diff"
-  | "draw";
-/** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
-export type Tab = Exclude<View, "draw">;
+  | "draw"
+  | "time";
+/** The views with a tab and a key: all but a drawn tree's page, reached by a paste or a link, and the timesheet, by its timer or the box. */
+export type Tab = Exclude<View, "draw" | "time">;
 export type Mode = "split" | "pr";
 const VIEWS: View[] = [
   "overview",
@@ -46,6 +46,7 @@ const VIEWS: View[] = [
   "docs",
   "diff",
   "draw",
+  "time",
 ];
 
 /** Where the app stands: the view, and what it shows. */
@@ -136,6 +137,9 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   /** The color theme, a palette the theme picks the light or the dark of. */
   colors: (typeof COLORS)[number]["id"];
+  /** The picture behind the app: treefy's own, yours, or none; and its blur, in pixels (modules/background, ADR-161). */
+  picture: "ours" | "yours" | "none";
+  blur: number;
   sound: boolean;
   volume: number;
   wrap: boolean;
@@ -162,12 +166,16 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
+  /** The app opens in zen: the top bar and the tabs folded away till its key brings them back (modules/shell/zen.ts). */
+  zen: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
   sessionTab: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
   colors: "treefy",
+  picture: "ours",
+  blur: 8,
   sound: true,
   volume: 0.6,
   wrap: false,
@@ -179,6 +187,7 @@ export const DEFAULTS: Settings = {
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
+  zen: false,
   sessionTab: true,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
@@ -512,7 +521,6 @@ export function changed(p: string) {
     shed(errors, keep);
     shed(tours);
     shed(prereviews);
-    shed(messages);
   });
   void src.value
     .project(p, (x) => name.value === p && (project.value = x), true)
@@ -533,9 +541,6 @@ export function changed(p: string) {
   }
   for (const t of prereviews.value.keys()) {
     void loadPrereview(t, true);
-  }
-  for (const t of messages.value.keys()) {
-    void loadMessage(t, true);
   }
   void loadDoubts();
   pass();
@@ -574,7 +579,6 @@ export async function open(projectName: string) {
     errors.value = new Map();
     tours.value = new Map();
     prereviews.value = new Map();
-    messages.value = new Map();
     doubts.value = [];
     failure.value = undefined;
   });
@@ -761,6 +765,8 @@ export const marked = computed<Readonly<Record<string, Marked>>>(
 );
 /** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
 export const revNow = signal("");
+/** The project whose marks were read: till they are, nothing says what you checked. */
+export const marksFrom = signal<string | undefined>(undefined);
 
 // The Source's reads and writes, one after another, so each change lands in the order made; and how many changes were made here
 let turn: Promise<unknown> = Promise.resolve();
@@ -792,6 +798,7 @@ export function loadMarks() {
           now[e] && JSON.stringify(now[e]) === JSON.stringify(r) ? now[e] : r,
         ])
       );
+      marksFrom.value = at;
     })
     .catch(() => {});
 }
@@ -842,7 +849,7 @@ export function changeReview(
 export function mark(
   keys: readonly string[],
   on: boolean,
-  what?: (key: string) => { file: string; lines: string[] } | undefined,
+  what?: (key: string) => Pick<Marked, "file" | "lines"> | undefined,
   /** What marks taken back remembered (an undo): each made again as it was. */
   was: Readonly<Record<string, Marked>> = {},
   /** What the check was on, for the recorder (types.ts#Used). */
@@ -864,7 +871,7 @@ export function mark(
                 was[k] ?? {
                   rev: revNow.value,
                   at,
-                  ...(w && { file: w.file, lines: w.lines }),
+                  ...w,
                 },
               ];
             })
@@ -1120,24 +1127,6 @@ export async function loadPrereview(entry: string, again = false) {
   } catch {}
   if (name.value === at) {
     prereviews.value = new Map(prereviews.value).set(entry, t ?? null);
-  }
-}
-
-/** The review message an agent saved for each entry, once read; null when there is none (round 17). */
-export const messages = signal<ReadonlyMap<string, ReviewMessage | null>>(
-  new Map()
-);
-export async function loadMessage(entry: string, again = false) {
-  if (!again && messages.value.has(entry)) {
-    return;
-  }
-  const at = name.value;
-  let m: ReviewMessage | undefined;
-  try {
-    m = await src.value.message(at, entry);
-  } catch {}
-  if (name.value === at) {
-    messages.value = new Map(messages.value).set(entry, m ?? null);
   }
 }
 

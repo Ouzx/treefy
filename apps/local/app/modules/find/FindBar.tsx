@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { escapeRegExp } from "@treefy/core";
+import { changeMark, escapeRegExp } from "@treefy/core";
 import type { Anchor, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
@@ -10,6 +10,7 @@ import {
   useState,
 } from "preact/hooks";
 
+import { follow } from "../../shared/camera";
 import { body, hk } from "../../shared/derive";
 import { placeRoute } from "../../shared/from";
 import {
@@ -29,19 +30,11 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import {
-  fill,
-  go,
-  patch,
-  reviews,
-  route,
-  shown,
-  loadMessage,
-} from "../../store";
+import { fill, patch, reviews, route, shown } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
-import { wide } from "../review/Panes";
+import { wholeFor } from "../review/since";
 import {
   cursorTo,
   find,
@@ -185,9 +178,9 @@ function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
   // The match walked to, or the cursor, stays in sight in the list
   useLayoutEffect(
     () =>
-      box.current
-        ?.querySelector(pick < 0 ? ".sx-h.on" : ".sx-h.fd-cur")
-        ?.scrollIntoView({ block: "nearest" }),
+      follow(
+        box.current?.querySelector(pick < 0 ? ".sx-h.on" : ".sx-h.fd-cur")
+      ),
     [cur, pick]
   );
   const re = pattern(q);
@@ -513,7 +506,7 @@ const cardIn = (view: string, file: string, key: string) => {
 /**
  * Brings lines `i` to `j` of a change into view where a view draws it, once drawn: its card unfolded when reviewed, the first line's row
  * brought where asked by the list that draws it (shared/VList.tsx), however far off it is; then the rows drawn of those lines, and whether
- * they're old beside new. With no lines, or read as what moved since your review, the card alone. Undefined when a newer walk began.
+ * they're old beside new. With no lines, the card alone. Undefined when a newer walk began.
  */
 async function linesIn(
   view: string,
@@ -571,6 +564,14 @@ async function linesIn(
   return { card, rows, split };
 }
 
+/** A change to be read whole, though the page holds what's new to you alone: its lines are counted in all of it. */
+const allOf = (review: Review, file: string, hunk: number) => {
+  const f = review.files.find((x) => x.path === file);
+  if (f) {
+    wholeFor(changeMark(f, hunk));
+  }
+};
+
 /** Lights a view's lines a moment, each side of them old beside new. */
 const flashRows = (rows: HTMLElement[]) => {
   for (const row of rows) {
@@ -593,7 +594,6 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   if (wizard) {
     patch({ step: l.step });
   } else if (s.kind === "node") {
-    wide.value = false;
     patch({
       mode: "split",
       doc: s.doc,
@@ -603,6 +603,9 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
     });
   } else if (s.kind === "code") {
     pickChange(review, s.file, s.hunk);
+  }
+  if (s.kind === "code") {
+    allOf(review, s.file, s.hunk);
   }
   await drawn();
   if (me !== walking) {
@@ -619,7 +622,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
           ]
         : [
             ...document.querySelectorAll(
-              ".flowpane .onerow.sel, .chgpane .oneread > :is(h2, .says)"
+              ".flowpane .onerow.sel, :is(.blk, .case)[data-on] :is(.onetitle, .says)"
             ),
           ];
       return got.length ? got : undefined;
@@ -636,7 +639,6 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   }
   const row = got.rows[0];
   if (!row) {
-    // Read as what moved since your review: the change itself, lit
     return flash(got.card);
   }
   const el = got.split ? row.children[s.sign === "-" ? 0 : 1] : row;
@@ -676,6 +678,7 @@ export async function showFile(file: string, lines?: [number, number]) {
   } else {
     pickChange(review!, file, hunk);
   }
+  allOf(review!, file, hunk);
   await drawn();
   const pane = walk ? ".wmain" : ".chgpane";
   walk?.open(hk(file, hunk));
@@ -694,43 +697,23 @@ export async function showFile(file: string, lines?: [number, number]) {
   return true;
 }
 
-/** A PR's description or a review message where the view shows it, by the place it says it is. */
+/** A PR's description in the page's corner; the first for a note left on a review message, which a change had before (ADR-166). */
 const textBox = (a: Anchor) =>
-  [
-    ...document.querySelectorAll<HTMLElement>(
-      ".prd-body[data-at], .dmsg-body[data-at]"
-    ),
-  ].find((el) => {
-    const at = JSON.parse(el.dataset.at!) as Anchor;
-    return at.text === a.text && at.pr === a.pr;
-  });
+  [...document.querySelectorAll<HTMLElement>(".rmsg .prd-body[data-at]")].find(
+    (el) =>
+      a.text === "message" || (JSON.parse(el.dataset.at!) as Anchor).pr === a.pr
+  );
 
 /**
- * Goes to a note's place in a PR's description or a review message: its card opened when folded, then the words it quotes, else its node
- * of a tree there, else the text itself brought into view and lit a moment. A description whose place in Review's header a review
- * message took since is shown in Diff, which always has the PR's.
+ * Goes to a note's place in a PR's description: the corner it's in opened when shut, then the words it quotes, else its node of a tree
+ * there, else the text itself brought into view and lit a moment.
  */
 async function showText(a: Anchor) {
   const me = walking;
-  // A review message still to come takes a description's place once it's here
-  const { entry } = route.value;
-  if (entry) {
-    await loadMessage(entry);
-    await drawn();
-  }
-  // Folded in Review's header, it opens there
-  if (route.value.view === "review" && !textBox(a)) {
+  if (!textBox(a)) {
     fill({ mode: "pr" });
   }
-  let box = await until(() => textBox(a));
-  if (!box && a.text === "description" && me === walking) {
-    go({ view: "diff", entry: route.value.entry });
-    box = await until(() => textBox(a));
-  }
-  const card = box?.closest("details");
-  if (card) {
-    card.open = true;
-  }
+  const box = await until(() => textBox(a));
   // Drawn once GitHub's answer is here
   const scope = await until(
     () =>
@@ -763,7 +746,7 @@ async function showText(a: Anchor) {
  * The place itself, once a press on a note's place went back where it was added (modules/session/Session.tsx#goBack): on Review's flows or in the
  * Wizard, lines of a change it reads brought a third down the pane by the list that draws them and lit a moment, their card picked
  * under its node first when the view doesn't list it; with no lines, the words it quotes, else its card; a node, picked and lit.
- * A PR's description or a review message at its words (showText). Elsewhere, Files at its lines, a PR, the route said it all.
+ * A PR's description at its words (showText). Elsewhere, Files at its lines, a PR, the route said it all.
  */
 export async function showPlace(a: Anchor) {
   unmark();
@@ -818,7 +801,6 @@ export async function showPlace(a: Anchor) {
     if (id === undefined) {
       return;
     }
-    wide.value = false;
     if (r.doc !== a.doc || r.node !== id) {
       patch({ doc: a.doc, node: id, file: undefined, hunk: undefined });
       await drawn();
@@ -826,7 +808,7 @@ export async function showPlace(a: Anchor) {
     const els = await until(() => {
       const got = [
         ...document.querySelectorAll(
-          ".flowpane .onerow.sel, .chgpane .oneread > :is(h2, .says)"
+          ".flowpane .onerow.sel, .blk[data-on] :is(.onetitle, .says)"
         ),
       ];
       return got.length ? got : undefined;

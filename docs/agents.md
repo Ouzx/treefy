@@ -5,8 +5,8 @@ Legend: ① must read
 Agents' tools: all there is to do with a change or a tree but read and judge it, from one command
 ├── 1. The skill ...... what to run, and when
 │   ├── Setting treefy up in a repo
-│   ├── The full trees ... read from a file of its own, when the person asks
-│   └── A calm page ...... what an agent writes, the person reads
+│   ├── What is read when its work comes ... tree docs and setting a repo up, pull requests, the full trees: a file each beside it
+│   └── A calm page ........................ what an agent writes, the person reads
 ├── 2. The commands ... one way to call them all, so one's output feeds the next
 │   ├── Tree docs, their nodes and sections
 │   │   ├── A node's name
@@ -14,8 +14,8 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   │   └── A write is checked → a problem writes nothing, a flag comes with its fix
 │   ├── The docs' health ............... whatever changed
 │   ├── Flags and their answers
-│   ├── What is said to the reviewer ... notes, doubts, a tour, a pre-review, a message
-│   ├── What the reviewer said → read alone
+│   ├── What is said to the reviewer ... notes, doubts, a tour, a pre-review
+│   ├── What the reviewer said → read alone: their verdict and checks, and how long they read each change → apps/cli/verbs/verdict.ts#verdict, apps/cli/verbs/time.ts#time
 │   ├── Pull requests and the merge order
 │   ├── What to do now ................. next, and ready
 │   ├── Names of code
@@ -45,11 +45,11 @@ The person reads and judges in the app; what is left, the links, the counts, the
 
 The plugin carries it (skills/treefy/SKILL.md), and Claude reads it whenever it draws a tree, changes code or opens a pull request. Every step is a command of the `treefy` the person installed, never a copy inside the plugin, so the skill, the shell and the app agree on one version; not installed, it gives the one-line install.
 
-It says when to run what, and what a command can't check: how to draw a tree in a reply, what a node is, the steps of a change ([[docs/change]]) and its pull request ([[docs/pr]]), what the reviewer gets ([[docs/notes]]). How to call a command is that command's `--help`, so it's written once.
+It says when to run what, and what a command can't check: how to draw a tree in a reply, with one example, the session story, and the steps of a change to its last, `treefy ready` ([[docs/change]]). A new version of it is tried by a fresh agent on a made-up repo before it goes in, as only that shows which words are missing. How to call a command is that command's `--help`, so it's written once.
 
 ## Setting treefy up in a repo
 
-The skill (skills/treefy/SKILL.md) walks an agent through it:
+The skill (skills/treefy/tree-docs.md) walks an agent through it:
 
 1. `treefy init`: the root tree, a first flow and the store (apps/cli/verbs/init.ts#initOf).
 2. The processes a person would name, found from the code's ways in: routes, commands, jobs, screens, queues, scheduled work.
@@ -59,9 +59,13 @@ The skill (skills/treefy/SKILL.md) walks an agent through it:
 6. A line in the repo's agent instructions (CLAUDE.md, AGENTS.md), so every agent keeps them true.
 7. `treefy app`, for the person to open it.
 
-## The full trees
+## What is read when its work comes
 
-skills/treefy/full-trees.md: the merge order, the merged PRs by how far each is proven in production, a change log for each repo, the session story. Asked for now and then, so its words aren't in front of an agent on every other task. Read from git and GitHub as they stand, never from memory, and nothing in production is changed for it.
+The skill is read whole for as little as one tree in a reply, so it holds what every such session needs, and names the files beside it (ADR-167):
+
+- skills/treefy/tree-docs.md, before a tree doc is written or a repo set up.
+- skills/treefy/pull-requests.md, before a pull request is opened or updated: its body, the tour, the pre-review, the merge order.
+- skills/treefy/full-trees.md, when the person asks for them: the merge order, the merged PRs by how far each is proven in production, a change log for each repo, the session story. Read from git and GitHub as they stand, never from memory, and nothing in production is changed for it.
 
 ## A calm page
 
@@ -116,7 +120,7 @@ A flag's id is a hash of its kind and its place, so it stays while a count or a 
 
 ## What is said to the reviewer
 
-The store's own words are in [[docs/notes]]. One note by its id, a reply that leaves it open, a note added for the person or another agent (apps/cli/verbs/notes.ts). One step of a tour or a pre-review by its title: only the step given is checked against the change, so an old one whose place is gone never stops it, and those are said (apps/cli/verbs/tour.ts). A doubt's words or place changed (apps/cli/verbs/doubt.ts), a message deleted (apps/cli/verbs/message.ts).
+The store's own words are in [[docs/notes]]. One note by its id, a reply that leaves it open, a note added for the person or another agent (apps/cli/verbs/notes.ts). One step of a tour or a pre-review by its title: only the step given is checked against the change, so an old one whose place is gone never stops it, and those are said (apps/cli/verbs/tour.ts). A doubt's words or place changed (apps/cli/verbs/doubt.ts).
 
 ## What the reviewer said
 
@@ -124,13 +128,17 @@ The store's own words are in [[docs/notes]]. One note by its id, a reply that le
 
 No command sets any of it, on purpose: a check, a verdict and what they have seen are their signature, and an agent that could write one would make the review worth nothing.
 
+How long they read each change is `treefy time` (apps/cli/verbs/time.ts), day by day over every project, the app's own timesheet in words or as JSON (ADR-162). None but the app adds to it.
+
 ## Pull requests and the merge order
 
 `treefy prs` and `treefy pr` (apps/cli/verbs/pr.ts): state, checks, stack, conflicts and the links drawn between PRs, read through gh as the app reads them (apps/cli/shared/prs.ts). The order they merge in is in [[docs/tasks]] (apps/cli/verbs/task.ts, apps/cli/verbs/order.ts), a body's parts in [[docs/pr]] (apps/cli/verbs/review.ts, apps/cli/verbs/files.ts).
 
 ## What to do now
 
-`treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A note its agent replied to and left open waits on the person, and says so.
+`treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A doubt its agent settles it deletes; what only the person can settle stays for them, and holds nothing back. A note its agent replied to and left open waits on the person, and says so.
+
+Last, what would make the change easier to read and holds nothing back: the cases it writes under a function that name no part of it, a line a function (packages/core/src/review/parts.ts#unplaced, ADR-163). `treefy ready` ends as it would without them, and the guard leaves them out of a stop.
 
 Both say when files here aren't committed yet, as a branch is read by its commits and the reviewer sees none of those (apps/cli/shared/repo.ts#notYet). The guard tells it with what's left (mod/guard.ts#leftAsks), and holds no stop again for it.
 

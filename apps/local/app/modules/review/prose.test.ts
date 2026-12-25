@@ -153,14 +153,17 @@ describe("what the change did to a table, a link or a block is drawn as one", ()
   });
 });
 
-describe("a reference reads as a word, and says what it opens", () => {
+describe("a reference reads by its name, and says what it opens", () => {
   test("code by its symbol, or its file's name; a doc by its node's or its title", () => {
     const out = html(
       " See `src/pay.ts#pay`, `src/box.ts`, [[docs/pay#Late]] and [[docs/pay]]."
     );
-    expect(out.replaceAll(/<[^>]+>/g, "")).toBe(
-      "See pay, box.ts, Late and Paying."
-    );
+    // Its path is there for a copy alone
+    expect(
+      out
+        .replaceAll(/<span class="s-as">[^<]*<\/span>/g, "")
+        .replaceAll(/<[^>]+>/g, "")
+    ).toBe("See pay, box.ts, Late and Paying.");
     expect(out).toContain('data-path="src/pay.ts" data-symbol="pay"');
     expect(out).toContain('data-doc="shop/docs/pay.md" data-node="Late"');
   });

@@ -1,0 +1,215 @@
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { open, overflow } from "./open";
+import { test } from "./test";
+
+/** The time spent on a change, in the top bar, and the timesheet behind it (ADR-162), on a clock the check moves. */
+const REVIEW = "#review?entry=branch%3Awt%2Fsteep-alarm";
+const at = (page: Page, minute: number) =>
+  page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 1, 12, minute)));
+/** You move the pointer, a sign you're there. */
+let x = 700;
+const move = async (page: Page) => {
+  x = x === 700 ? 720 : 700;
+  await page.mouse.move(x, 500);
+};
+const front = (page: Page, on: boolean) =>
+  page.evaluate(
+    (type) => void dispatchEvent(new Event(type)),
+    on ? "focus" : "blur"
+  );
+
+test("a pause of four minutes counts, one of six doesn't, nor a window behind another; it goes on where it was, and the sheet has it", async ({
+  page,
+}) => {
+  await open(page, REVIEW);
+  const timer = page.locator(".timer");
+  await expect(timer).toHaveText("0m");
+  await move(page);
+  await at(page, 4);
+  await move(page);
+  await expect(timer).toHaveText("4m");
+  await at(page, 10);
+  await move(page);
+  await at(page, 11);
+  await move(page);
+  await expect(timer).toHaveText("5m");
+  // To another window: the minute till then is in, the ones there aren't, whatever moves over this one
+  await at(page, 12);
+  await front(page, false);
+  await expect(timer).toHaveText("6m");
+  await at(page, 14);
+  await move(page);
+  await at(page, 16);
+  await front(page, true);
+  await expect(timer).toHaveText("6m");
+  await at(page, 17);
+  await move(page);
+  await expect(timer).toHaveText("7m");
+  // On the Wizard and in Diff it is the same change; on Overview none is open
+  await page.keyboard.press("3");
+  await expect(page.locator(".wizard")).toBeVisible();
+  await expect(timer).toHaveText("7m");
+  await page.keyboard.press("1");
+  await expect(page.locator(".ix")).toBeVisible();
+  await expect(timer).toHaveCount(0);
+  await at(page, 19);
+  await move(page);
+  await page.keyboard.press("2");
+  await expect(timer).toHaveText("7m");
+  await timer.click();
+  await expect(page.locator(".ts-row")).toHaveCount(1);
+  await expect(page.locator(".ts-row b")).toHaveText("7m");
+  await expect(page.locator(".ts-day.today .ts-ms")).toHaveText("7m");
+  await expect(timer).toHaveCount(0);
+  // A press opens the change again
+  await page.locator(".ts-open").click();
+  await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
+});
+
+test("a clock set back loses at most what it hadn't told yet, and all read after it counts", async ({
+  page,
+}) => {
+  await open(page, REVIEW);
+  const timer = page.locator(".timer");
+  await expect(timer).toHaveText("0m");
+  // Two hours ahead of the computer the server runs on, which refuses what is still to come
+  const ahead = Date.now() + 2 * 3_600_000;
+  for (const minute of [0, 2, 4]) {
+    await page.clock.setFixedTime(new Date(ahead + minute * 60_000));
+    await move(page);
+  }
+  const kept = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" && r.url().includes("/api/time") && r.ok()
+  );
+  for (const minute of [0, 1, 2, 3]) {
+    await at(page, minute);
+    await move(page);
+  }
+  await kept;
+  await expect(timer).toHaveText("3m");
+});
+
+test("a row opens its change by its repo's folder, one let go since connected again", async ({
+  page,
+}) => {
+  const top = process.env.TREEFY_E2E_FERRY!;
+  await page.route(/\/api\/timesheet\?/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          day: "2026-12-01",
+          ms: 65 * 60_000,
+          changes: [
+            ["wt/local-only", 64 * 60_000],
+            ["wt/shared", 20_000],
+          ].map(([name, ms]) => ({
+            // As it was called then: no repo's name now
+            project: "ferry-2",
+            top,
+            entry: `branch:${name}`,
+            name,
+            prs: [],
+            ms,
+          })),
+        },
+      ],
+    })
+  );
+  await open(page, "#time");
+  // One glanced at, under a minute in all, has no row
+  await expect(page.locator(".ts-row")).toHaveCount(1);
+  await page.locator(".ts-open").click();
+  await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Flocal-only/);
+  await expect(page.locator(".switch").first()).toHaveText(/ferry$/);
+});
+
+/** Made-up weeks: five changes in four repos, one of them in two PRs, the same on each run; `here`, the folder of the repo open. */
+async function weeks(page: Page, here = "/work/tea-timer") {
+  const changes = [
+    ["harbor-api", "wt/tide-window", 118, "A tide window's last minute counts"],
+    ["tea-timer", "wt/steep-alarm", 12, "A reminder a minute before the cup"],
+    ["harbor-web", "wt/berth-board", 64, "The berth board shows the tide"],
+    ["tea-timer", "wt/gone", 0, ""],
+    ["ferry", "wt/night-crossing", 31, "A night crossing, and its crew"],
+  ] as const;
+  await page.route(/\/api\/timesheet\?/, (route) => {
+    const days = Array.from({ length: 60 }, (_, i) => {
+      const d = new Date(Date.UTC(2026, 11, 3 - i));
+      const read = changes.flatMap(([project, name, number, title], k) =>
+        (i * 7 + k * 3) % 5 < 2
+          ? [
+              {
+                project,
+                top: project === "tea-timer" ? here : `/work/${project}`,
+                entry: `branch:${name}`,
+                name,
+                prs: number ? [{ number, title }] : [],
+                ms: (((i * 13 + k * 29) % 70) + 4) * 60_000,
+              },
+            ]
+          : []
+      );
+      return {
+        day: d.toISOString().slice(0, 10),
+        ms: read.reduce((n, c) => n + c.ms, 0),
+        changes: read,
+      };
+    });
+    return route.fulfill({ json: days.reverse() });
+  });
+}
+
+test("the keys turn the weeks and walk the changes; a branch deleted since keeps its time and opens nothing", async ({
+  page,
+}) => {
+  await weeks(page, join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer"));
+  await open(page, "#time");
+  await expect(page.locator("h1")).toHaveText("This week");
+  await page.keyboard.press("q");
+  await expect(page.locator("h1")).toHaveText("Last week");
+  await page.keyboard.press("e");
+  await page.keyboard.press("e");
+  await expect(page.locator("h1")).toHaveText("This week");
+  const gone = page.locator(".ts-row", { hasText: "wt/gone" });
+  await expect(gone).toContainText("no longer here");
+  await expect(gone).not.toHaveClass(/ts-open/);
+  await page.keyboard.press("s");
+  await expect(page.locator(".ts-open").first()).toBeFocused();
+  // The box finds the page, which has no tab
+  await page.keyboard.press("1");
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type(">timesheet");
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".timesheet")).toBeVisible();
+});
+
+for (const [width, height, theme] of [
+  [1440, 900, "dark"],
+  [1440, 900, "light"],
+  [2560, 1440, "dark"],
+  [390, 844, "light"],
+] as const) {
+  test(`${width}px ${theme}: the timesheet, nothing past the window's edge, at rest once it's there`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await weeks(page);
+    await open(page, "#time", theme);
+    await expect(page.locator(".ts-row").first()).toBeVisible();
+    await page.waitForTimeout(1200);
+    expect(await overflow(page)).toEqual([]);
+    expect(
+      await page.evaluate(
+        () =>
+          document.getAnimations().filter((a) => a.playState === "running")
+            .length
+      )
+    ).toBe(0);
+    await expect(page).toHaveScreenshot(`timesheet-${width}-${theme}.png`);
+  });
+}

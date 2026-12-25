@@ -1,7 +1,7 @@
 // A task: one piece of work across a workspace's repos, a branch name in each. What its agent says of it for the merge order, and that
 // order; and what's left of a change before it's ready
 
-/** What a branch's agent says of its work, for the person's list of what to merge (`treefy task --says`): one sentence, and its place. */
+/** What a branch's agent says of its work, for the person's list of what to merge (`treefy task set --says`): one sentence, and its place. */
 export interface TaskLine {
   entry: string;
   /** One sentence, in the words of someone who uses it. */

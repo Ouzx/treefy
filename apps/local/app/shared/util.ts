@@ -185,10 +185,9 @@ export const sideWidth = (w: number, min: number, max: number) =>
   Math.round(Math.min(max, Math.max(min, w)));
 
 /**
- * How far a pane scrolls to bring what the keys picked (`el`, its top and bottom) into its open part (`pane`, under its held header):
- * `top` puts it a little under the header wherever it is (a card, read from its top); else only when it's out of view, a quarter of
- * the pane down (a tree's row, its parents still in sight). In view is whole, or its top with half the pane of it below, as a long
- * card's. A move within the pane's height eases; a farther one jumps, so what is drawn on the way can't throw it off.
+ * How far a pane scrolls to bring what was picked (`el`, its top and bottom) into its open part (`pane`, under its held header), and
+ * whether it's in sight already: whole, or its top with half the pane of it below, as a long card's. `top` puts it a little under the
+ * header (a card, read from its top); else a quarter of the pane down (its row, those over it still in sight).
  */
 export function aim(
   el: { top: number; bottom: number },
@@ -196,12 +195,12 @@ export function aim(
   top: boolean
 ) {
   const h = pane.bottom - pane.top;
-  const seen =
-    el.top >= pane.top &&
-    (el.bottom <= pane.bottom || el.top <= pane.bottom - h / 2);
-  const by =
-    !top && seen ? 0 : el.top - pane.top - (top ? 12 : Math.min(96, h / 4));
-  return { by: Math.abs(by) < 1 ? 0 : by, seen, ease: Math.abs(by) <= h };
+  return {
+    by: el.top - pane.top - (top ? 12 : Math.min(96, h / 4)),
+    seen:
+      el.top >= pane.top &&
+      (el.bottom <= pane.bottom || el.top <= pane.bottom - h / 2),
+  };
 }
 
 /** How far a menu `width` wide, its left edge at `left`, moves sideways to sit a `gutter` inside both edges of a screen `view` wide; the left gutter wins when it can't fit. */

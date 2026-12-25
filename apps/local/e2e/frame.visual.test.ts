@@ -74,11 +74,8 @@ const panes = [
 /** On the browser's own timers, a card as short as its changes make it. */
 const go = (page: Page, hash: string, theme: "light" | "dark" = "dark") =>
   open(page, hash, theme, undefined, undefined, false, {});
-const zen = (page: Page) =>
-  page.evaluate(() => ({
-    away: document.documentElement.classList.contains("zen"),
-    head: document.documentElement.dataset.zen,
-  }));
+/** The title of the node picked, on Review's page. */
+const picked = ".blk[data-on] .onetitle > :is(h2, h3)";
 /** The pointer over a pane's middle, then notches of the wheel there, a beat apart, and the frame settled. */
 async function wheel(page: Page, pane: string, notches: number, dy: number) {
   const r = (await page.locator(pane).first().boundingBox())!;
@@ -122,7 +119,7 @@ async function committed(
   }
 }
 
-test.describe("a page scrolls to its foot and stays there, the bars folding or not", () => {
+test.describe("a page scrolls to its foot and stays there", () => {
   for (const [name, hash, pane] of panes) {
     test(`${name}: with a little left to scroll or much, down by the wheel; nothing read goes back up, not for a frame`, async ({
       page,
@@ -134,7 +131,7 @@ test.describe("a page scrolls to its foot and stays there, the bars folding or n
           .first()
           .evaluate((el) => el.scrollHeight - el.clientHeight);
       let height = 640;
-      // What's left to scroll: less than the bars take, about as much, more
+      // What's left to scroll: less than the bars over it take, about as much, more
       for (const want of [330, 200, 125, 80, 30]) {
         await go(page, hash());
         for (let i = 0; i < 12 && Math.abs((await left()) - want) > 12; i++) {
@@ -173,54 +170,21 @@ test.describe("a page scrolls to its foot and stays there, the bars folding or n
   }
 });
 
-test.describe("the frame turns by your own scroll alone", () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
-
-  test("Review: away as you scroll down, its header one line; a little up, the bars are back and the line stays; whole at the top", async ({
-    page,
-  }) => {
-    await go(page, `#review?entry=${commit("MANY")}`);
-    expect(await zen(page)).toEqual({ away: false, head: undefined });
-    await wheel(page, ".chgpane", 8, 100);
-    expect(await zen(page)).toEqual({ away: true, head: "slim" });
-    await wheel(page, ".chgpane", 1, -60);
-    expect(await zen(page)).toEqual({ away: false, head: "slim" });
-    await wheel(page, ".chgpane", 12, -100);
-    expect(await zen(page)).toEqual({ away: false, head: undefined });
-  });
-
-  test("the Wizard: the next step opens at its top with the bars still away; a scroll up there brings them back", async ({
-    page,
-  }) => {
-    await go(page, `#wizard?entry=${big}&step=0`);
-    await wheel(page, ".wmain", 6, 100);
-    expect((await zen(page)).away).toBe(true);
-    await page.locator(".wnav .btn.primary").click();
-    await expect(page.locator(".wcard h2")).toHaveText("Code no node explains");
-    await page.waitForTimeout(900);
-    expect((await zen(page)).away).toBe(true);
-    // By the keys too: back at the step before, from its top
-    await page.keyboard.press("KeyW");
-    await page.waitForTimeout(900);
-    expect(await page.locator(".wmain").evaluate((el) => el.scrollTop)).toBe(0);
-    expect((await zen(page)).away).toBe(true);
-    await wheel(page, ".wmain", 1, -60);
-    expect((await zen(page)).away).toBe(false);
-  });
-
-  test("Alt and Z at a pane's foot folds them, and they stay folded; another page opens with them", async ({
-    page,
-  }) => {
-    await go(page, `#wizard?entry=${commit("TWO")}&step=0`);
-    await page.locator(".wmain").evaluate((el) => (el.scrollTop = 9999));
-    await page.waitForTimeout(900);
-    await page.keyboard.press("Alt+KeyZ");
-    await page.waitForTimeout(1200);
-    expect((await zen(page)).away).toBe(true);
-    await page.keyboard.press("Digit4");
-    await page.waitForTimeout(700);
-    expect(await zen(page)).toEqual({ away: false, head: undefined });
-  });
+test("Alt and Z at a pane's foot folds the bars, and they stay folded, on the next page too", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const away = () =>
+    page.evaluate(() => document.documentElement.classList.contains("zen"));
+  await go(page, `#wizard?entry=${commit("TWO")}&step=0`);
+  await page.locator(".wmain").evaluate((el) => (el.scrollTop = 9999));
+  await page.waitForTimeout(900);
+  await page.keyboard.press("Alt+KeyZ");
+  await page.waitForTimeout(1200);
+  expect(await away()).toBe(true);
+  await page.keyboard.press("Digit4");
+  await page.waitForTimeout(700);
+  expect(await away()).toBe(true);
 });
 
 test.describe("a press never moves what it's on from under the pointer", () => {
@@ -321,7 +285,7 @@ test.describe("a press never moves what it's on from under the pointer", () => {
 test.describe("the frame holds what a review needs, and no more", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the top bar: treefy, the project, the change, the search, Refresh, Settings, Help", async ({
+  test("the top bar: treefy, the project, the change, the search, the time on it, Refresh, Settings, Help", async ({
     page,
   }) => {
     await open(page, `#wizard?entry=${steep}&step=0`);
@@ -335,6 +299,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Ttea-timer",
       "wt/steep-alarm",
       "Search and run commands",
+      "0m on this change: the timesheet",
       "Refresh: fetch every repo, and read the PRs again",
       "Settings",
       "Help",
@@ -380,6 +345,8 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Theme",
       "Colors",
       "Size",
+      "Start in zen",
+      "Picture",
       "Lines around a change",
       "Minimap",
       "Text size",
@@ -432,12 +399,12 @@ test.describe("the side the keys act on, in a neon light", () => {
       );
 
   for (const motion of ["no-preference", "reduce"] as const) {
-    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a glow"}; a press puts it out`, async ({
+    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a trace"}; a press puts it out`, async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: motion });
       await go(page, `#wizard?entry=${steep}&step=0`);
-      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.32);
+      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.12);
       await page.keyboard.press("KeyD");
       if (motion === "no-preference") {
         await expect
@@ -445,10 +412,10 @@ test.describe("the side the keys act on, in a neon light", () => {
           .toBeGreaterThan(0.9);
       }
       await page.waitForTimeout(motion === "reduce" ? 60 : 1300);
-      expect(await lights(page)).toEqual([0, 0.32]);
+      expect(await lights(page)).toEqual([0, 0.12]);
       await page.keyboard.press("KeyA");
       await page.waitForTimeout(motion === "reduce" ? 60 : 1400);
-      expect(await lights(page)).toEqual([0.32, 0]);
+      expect(await lights(page)).toEqual([0.12, 0]);
       // It takes no press, and a press puts it out
       await page.locator(".wmain .chg .ch").first().click();
       await expect(page.locator("html")).not.toHaveClass(/keyed/);
@@ -473,19 +440,19 @@ test("the light follows Review's panes: D lights the code, A the tree", async ({
   await page.keyboard.press("KeyD");
   await page.waitForTimeout(1400);
   const [tree, code] = await lit();
-  expect([tree![1], code![1]]).toEqual(["0", "0.32"]);
+  expect([tree![1], code![1]]).toEqual(["0", "0.12"]);
   expect(
     Math.abs(code![0]! - (await wide(".onepanes > .chgpane")))
   ).toBeLessThan(16);
   await page.keyboard.press("KeyA");
   await page.waitForTimeout(1400);
-  expect((await lit()).map(([, on]) => on)).toEqual(["0.32", "0"]);
+  expect((await lit()).map(([, on]) => on)).toEqual(["0.12", "0"]);
   expect(
     Math.abs(tree![0]! - (await wide(".onepanes > .flowpane")))
   ).toBeLessThan(16);
 });
 
-test("what a reference opened stays by it as the bars fold away and come back under it", async ({
+test("what a reference opened stays by it as the page scrolls and the bars fold away under it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 700 });
@@ -504,9 +471,11 @@ test("what a reference opened stays by it as the bars fold away and come back un
   };
   const was = await apart();
   const top = (await card.boundingBox())!.y;
-  // The page under it, scrolled: the bars fold too, and slide it further than the wheel did
+  // The page under it, scrolled, and slid by the bars
   await page.mouse.move(800, 640);
   await page.mouse.wheel(0, 60);
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Alt+KeyZ");
   await page.waitForTimeout(700);
   expect((await card.boundingBox())!.y).toBeLessThan(top - 120);
   expect(Math.abs((await apart()) - was)).toBeLessThanOrEqual(1);
@@ -634,12 +603,10 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await times("in 2 changes")).toBe(0);
     // Its flow is named by its own first node, not over it as well
     expect(await times("Brewing a cup")).toBe(1);
-    // The others of its flow keep theirs, till one is pressed and says it whole
-    const root = page.locator(".wctx .grp").first();
-    await expect(root).toContainText("the tea picked");
-    await root.click();
-    await expect(page.locator(".wlook")).toContainText("the tea picked");
-    expect(await times("the tea picked")).toBe(1);
+    // The others of its flow keep theirs
+    await expect(page.locator(".wctx .grp").first()).toContainText(
+      "the tea picked"
+    );
     // A flow's step says each of its nodes the same way
     await open(page, `#wizard?entry=${big}&step=0`);
     await expect(step.locator(".wpart").first()).toBeVisible();
@@ -648,27 +615,57 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await times("Brewing a cup")).toBe(3);
   });
 
-  test("a node of its flow pressed says what it says right there; pressed again, or Esc, all is where it was", async ({
+  test("the whole tree lies over a step, its node picked, by a press on its way or a key: walked as in Review, it goes to a node's step; closed, all is where it was", async ({
     page,
   }) => {
-    await open(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    await open(page, "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=2");
     const at = page.url();
-    const root = page.locator(".wctx .grp").first();
-    const card = page
-      .locator(".wmain > .wcard > .chglist, .wmain .chg")
-      .first();
-    const was = await card.boundingBox();
-    await root.click();
-    await expect(page.locator(".wlook")).toContainText("the tea picked");
-    const where = (await root.boundingBox())!;
-    await root.click();
-    await expect(page.locator(".wlook")).toHaveCount(0);
-    expect(await card.boundingBox()).toEqual(was);
-    expect(await root.boundingBox()).toEqual(where);
-    await root.click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".wlook")).toHaveCount(0);
+    const main = page.locator(".wmain");
+    await main.evaluate((x) => x.scrollTo(0, 120));
+    const was = await main.evaluate((x) => [
+      x.scrollTop,
+      x.getBoundingClientRect().left,
+    ]);
+    const drawer = page.locator(".wholetree");
+    const sel = drawer.locator(".onerow.sel");
+    const title = await page.locator(".wcard > h2").textContent();
+    await page.locator(".wctx .grp").first().click();
+    await expect(drawer).toBeVisible();
+    await expect(sel).toBeInViewport();
+    const picked = await sel.locator(".onename").textContent();
+    // The keys are the tree's: a step stays, a node goes
+    await page.keyboard.press("w");
+    await expect(sel.locator(".onename")).not.toHaveText(picked!);
     expect(page.url()).toBe(at);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    expect(page.url()).toBe(at);
+    expect(
+      await main.evaluate((x) => [x.scrollTop, x.getBoundingClientRect().left])
+    ).toEqual(was);
+    // By its key, which closes it too
+    await page.keyboard.press("x");
+    await expect(sel.locator(".onename")).toHaveText(picked!);
+    await page.keyboard.press("x");
+    await expect(drawer).toHaveCount(0);
+    // A node pressed, or D on it, goes to the step that reads it
+    await page.keyboard.press("x");
+    await page.keyboard.press("s");
+    const to = await sel.locator(".onename").textContent();
+    await page.keyboard.press("d");
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator(".wcard")).toContainText(to!);
+    expect(await page.locator(".wcard > h2").textContent()).not.toBe(title);
+    // And no farther: the same press is none of the step's
+    await expect(page.locator(".wizard")).toHaveAttribute("data-keys", "node");
+    // One no step reads says which key has it whole, and that key goes there with the tree still open
+    await page.keyboard.press("x");
+    await drawer.getByText("2 untouched").click();
+    await drawer.getByText("heat the water").click();
+    await expect(page.locator(".toast")).toContainText("2 has it whole");
+    await page.keyboard.press("2");
+    await expect(page).toHaveURL(/#review\?.*doc=docs%2Fbrew.md&node=0.1/);
+    await expect(drawer).toHaveCount(0);
   });
 
   test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({
@@ -690,7 +687,7 @@ test.describe("the Wizard keeps you in it", () => {
       await page.keyboard.press("Space");
       await page.waitForTimeout(80);
     }
-    await expect(page.locator(".wprog .num")).toHaveText("2/2");
+    await expect(page.locator(".whead .progress .num")).toHaveText("2/2");
     await expect(
       page.locator(".toast", { hasText: "approves it" })
     ).toHaveCount(0);
@@ -772,10 +769,9 @@ test.describe("the box keeps you on the page you read a change on", () => {
 test.describe("a change read by Space alone, to its verdict", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  const read = (page: Page) =>
-    page.locator(".progress .num, .wprog .num").first();
+  const read = (page: Page) => page.locator(".progress .num").first();
 
-  test("Review: a node's last card marks its reworded words too, Space again goes on, and at the end the verdict is named", async ({
+  test("Review: a node's last card marks its reworded words too and goes on, and at the end is the verdict, its keys named", async ({
     page,
   }) => {
     await open(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`);
@@ -783,10 +779,10 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await page.keyboard.press("KeyD");
     await page.keyboard.press("Space");
     await page.keyboard.press("Space");
-    // Nothing of it left open, for all that its words changed as well
-    await expect(page.locator(".onerow.sel .ck")).toHaveClass(/done/);
-    await expect(page.locator(".toast").last()).toContainText(/again goes on/);
-    await page.keyboard.press("Space");
+    // Nothing of it left open, for all that its words changed as well; what's next is picked
+    await expect(
+      page.locator(".onerow", { hasText: "steep" }).locator(".ck")
+    ).toHaveClass(/done/);
     await expect(page.locator(".onerow.sel")).not.toContainText("steep");
     for (let i = 0; i < 8; i++) {
       await page.keyboard.press("Space");
@@ -794,8 +790,12 @@ test.describe("a change read by Space alone, to its verdict", () => {
     }
     await expect(read(page)).toHaveText("5/5");
     await expect(page.locator(".toast").last()).toContainText(/approves it/);
+    await expect(
+      page.getByRole("button", { name: "Approve", exact: true })
+    ).toBeInViewport();
     await page.keyboard.press("KeyR");
     await expect(page.locator(".vbtn.ok")).toHaveClass(/on/);
+    await expect(page.locator(".chead .csaid")).toHaveText("Approved");
   });
 
   test("the Wizard: from its first step to its verdict, on its own foot; an open must-fix is named as it's approved", async ({
@@ -826,7 +826,7 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await expect(page).toHaveURL(/#wizard/);
   });
 
-  test("Review by the mouse alone, on a laptop and a phone: what comes after its last node is the verdict, in sight, never under the pointer", async ({
+  test("Review by the mouse alone, on a laptop and a phone: a check beside each title, nothing moved by it, and at the page's end the verdict", async ({
     page,
   }) => {
     for (const width of [390, 1440]) {
@@ -834,37 +834,62 @@ test.describe("a change read by Space alone, to its verdict", () => {
       await go(page, `#review?entry=${steep}`);
       if (width === 390) {
         await page.locator(".onerow").nth(1).click();
+        await page.waitForTimeout(500);
       }
-      const next = page.locator(".onenext .btn.primary", {
-        hasText: "Reviewed",
-      });
-      for (let left = 3; left; left--) {
-        await next.scrollIntoViewIfNeeded();
-        await next.click();
+      const checks = page.locator(".onetitle .ck");
+      for (let i = 0; i < 3; i++) {
+        const check = page.locator(".onetitle .ck.todo").first();
+        await check.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(400);
+        const at = await check.elementHandle();
+        const y = (await at!.boundingBox())!.y;
+        await check.click();
+        await page.waitForTimeout(600);
+        expect(Math.abs((await at!.boundingBox())!.y - y)).toBeLessThan(2);
       }
+      await expect(page.locator(".onetitle .ck.todo")).toHaveCount(0);
+      await expect(checks).toHaveCount(3);
       await expect(read(page)).toHaveText("5/5");
       const approve = page.getByRole("button", { name: "Approve" });
       await expect(approve).toHaveCount(1);
-      await expect(approve).toBeInViewport();
-      expect(
-        await page.evaluate(() =>
-          document.querySelector(":is(.vbtn, .vbtn *):hover")
-        )
-      ).toBeNull();
+      await approve.scrollIntoViewIfNeeded();
       await approve.click();
       await expect(approve).toHaveText(/Approved/);
-      // Some of it to read again, and what was said of it is in the header, beside the count
-      await page.locator(".chg .ch .ck").first().click();
-      await expect(page.locator(".rhead .vbtn.ok")).toHaveClass(/on/);
-      await expect(approve).toHaveCount(1);
       // As it came, for the next
       await approve.click();
-      for (const back of [0, 1, 2, 3, 4]) {
+      for (const back of [0, 1, 2]) {
         await page.keyboard.press("Control+KeyZ");
         await page.waitForTimeout(back ? 80 : 200);
       }
       await expect(read(page)).toHaveText("0/5");
     }
+  });
+
+  test("with files not read, the button says how many and waits for a second press; so does R", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, `#review?entry=${steep}`);
+    const approve = page.getByRole("button", { name: "Approve" });
+    await approve.scrollIntoViewIfNeeded();
+    await approve.click();
+    await expect(approve).toHaveText(" 5 of 5 files not read: approve anyway?");
+    await expect(page.locator(".csaid")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await approve.click();
+    await expect(approve).toHaveText(" Approved");
+    await approve.click();
+    await expect(approve).toHaveText(" Approve");
+    await page.keyboard.press("KeyR");
+    await expect(page.locator(".toast").last()).toContainText(
+      "5 of 5 files not read"
+    );
+    await expect(page.locator(".csaid")).toHaveCount(0);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("KeyR");
+    await expect(page.locator(".csaid")).toHaveText("Approved");
+    await page.keyboard.press("KeyR");
+    await expect(page.locator(".csaid")).toHaveCount(0);
   });
 
   for (const view of ["review", "wizard", "diff"]) {
@@ -893,7 +918,7 @@ test.describe("a change read by Space alone, to its verdict", () => {
       `#review?entry=${steep}&doc=${encodeURIComponent("\u2205")}&node=Code%20no%20node%20explains`
     );
     await page.keyboard.press("KeyF");
-    const head = (await page.locator(".oneread > h2").boundingBox())!;
+    const head = (await page.locator(picked).boundingBox())!;
     const at = (await page.locator("textarea:focus").boundingBox())!;
     expect(at.y - (head.y + head.height)).toBeLessThan(140);
     await page.keyboard.type("Where is it used?");
@@ -914,44 +939,48 @@ test("some of a branch's commits read whole say so, not that all of it is", asyn
   await page.keyboard.press("KeyC");
   await page.locator(".cpick", { hasText: "a reminder a minute" }).click();
   await expect(page.locator(".cbtn")).toContainText("Commit 1 of 2");
-  const next = page.locator(".onenext");
-  await expect(next).toContainText("Reviewed, next");
+  const end = page.locator(".oneend");
+  // What it approves is all of the branch, and it says which
+  await expect(end.locator(".vbtn.ok")).toHaveText(" Approve wt/big");
+  await expect(end).not.toContainText("reviewed");
   for (let i = 0; i < 6; i++) {
     await page.keyboard.press("Space");
     await page.waitForTimeout(80);
   }
-  await expect(next).toContainText("These commits are reviewed");
+  await expect(end).toContainText("These commits are reviewed");
 });
 
-test("every change, file by file, is a view of the change you turned it on for: a node gone to is read in its place, another change opens on its tree", async ({
+test("the find goes to a node's words and to its code on the page, and back from another page it's where you left it", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0`);
-  const head = page.locator(".oneread > h2");
-  const every = async () => {
-    await page.keyboard.press("Shift+KeyF");
-    await page.getByRole("menuitemradio", { name: /file by file/ }).click();
-    await page.keyboard.press("Escape");
-    await expect(head).toHaveText("Every change, file by file");
-  };
-  await every();
-  // The one picked before it too
   for (const [words, name] of [
-    ["the water heated", /brewing a cup/i],
     ["turns bitter", /steep/],
+    ["the water heated", /brewing a cup/i],
+    ["ready in a minute", /steep/],
   ] as const) {
     await page.keyboard.press("Control+KeyF");
     await page.keyboard.type(words);
     await page.keyboard.press("Enter");
-    await expect(head).toHaveText(name);
+    await expect(page.locator(picked).first()).toHaveText(name);
     await page.keyboard.press("Escape");
-    await every();
+    await expect(page.locator(".fd")).toHaveCount(0);
+    await page.waitForTimeout(300);
   }
+  await wheel(page, ".chgpane", 2, 60);
+  const at = () =>
+    page.evaluate(() => [
+      document.querySelector(".onerow.sel .onename")!.textContent,
+      Math.round(document.querySelector(".chgpane")!.scrollTop),
+    ]);
+  const was = await at();
   await page.keyboard.press("Digit3");
   await expect(page.locator(".wizard")).toBeVisible();
   await page.keyboard.press("Digit2");
-  await expect(head).toHaveText(/brewing a cup/i);
+  await expect(page.locator(picked).first()).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(await at()).toEqual(was);
 });
 
 test.describe("your agent commits while you read", () => {
@@ -1061,7 +1090,7 @@ test.describe("your agent commits while you read", () => {
         page.locator(".onerow", { hasText: "a warm pot first" })
       ).toBeVisible({ timeout: 15_000 });
       await expect(page.locator(".onerow.sel")).toContainText("steep");
-      await expect(page.locator(".oneread > h2")).toContainText("steep");
+      await expect(page.locator(picked)).toContainText("steep");
     });
   });
 
@@ -1081,8 +1110,10 @@ test.describe("your agent commits while you read", () => {
           ),
       },
       async () => {
-        await expect(names).toHaveText("Its code: teaOf", { timeout: 15_000 });
-        await expect(names.locator("ins")).toHaveText("teaOf");
+        await expect(names).toHaveText("src/teas.ts#teaOf", {
+          timeout: 15_000,
+        });
+        await expect(names.locator("ins")).toHaveText("src/teas.ts#teaOf");
       }
     );
   });
@@ -1173,7 +1204,7 @@ test.describe("words that read as they're meant", () => {
       async () => {
         await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md`);
         await page.locator(".onerow", { hasText: "heat the water" }).click();
-        const head = page.locator(".oneread > h2");
+        const head = page.locator(picked);
         await expect(head).toHaveText("2. heat the waterremoved");
         expect(await head.locator(".onesaid").evaluate(struck)).toBe(false);
         expect(await head.locator("span").first().evaluate(struck)).toBe(true);
@@ -1392,7 +1423,7 @@ test("a first run: the tour is offered on Overview, over nothing there, and neve
   }
 });
 
-test("Overview's line on the docs says what it looked at: the root tree's reach, not that all is in order", async ({
+test("Overview's health says what it looked at: the root tree's reach, and that no two changes write one doc", async ({
   page,
 }) => {
   await page.route("**/api/project?*", async (r) => {
@@ -1403,7 +1434,9 @@ test("Overview's line on the docs says what it looked at: the root tree's reach,
     await r.fulfill({ json: project });
   });
   await open(page, "#overview");
-  await expect(page.locator(".health")).toHaveText(
-    "The root tree reaches every doc."
-  );
+  await expect(page.locator(".hrow")).toHaveText([
+    "Root treedocs/index.md reaches 3 of 3 tree docs.",
+    "Every doc is reachableEvery tree doc hangs under the root tree.",
+    "No overlapping changesNo two branches or worktrees change the same tree doc.",
+  ]);
 });

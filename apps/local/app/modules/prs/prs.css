@@ -78,52 +78,145 @@
     opacity: 0;
   }
 }
-/* The stack a stacked branch is in, in its review's header, from the bottom up; the one shown lit */
-.pstack {
+/* What a change is, in its place (Chain.tsx): the branch it goes into, what it's stacked on, it, lit and by its title, and what's on it.
+   The title and what's beside it give way first, then the others' names */
+.chain {
   display: flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 4px;
   min-width: 0;
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  white-space: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
-.pstk {
+.chn-base {
+  flex: none;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-3);
+}
+.chn-l {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 6px;
-  max-width: 320px;
-  height: 26px;
-  padding: 0 8px;
+  gap: 4px;
+}
+.chn-sep {
+  flex: none;
+  color: var(--fg-3);
+  opacity: 0.7;
+}
+.chn-s {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 6px;
   border: 0;
   border-radius: var(--radius-s);
   background: none;
-  color: inherit;
-  font-size: inherit;
-  transition: background var(--duration-quick) var(--ease-smooth-out);
+  color: var(--fg-2);
 }
-.pstk:hover {
+.chn-s:hover {
   background: var(--hover);
   color: var(--fg);
 }
-.pstk.on {
-  background: var(--active);
-  color: var(--fg);
-}
-.pstk-n {
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.pstk-t {
+.chn-n {
+  max-width: 120px;
   overflow: hidden;
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
 }
-.pstk-sep {
+.chn-here {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--radius-s);
+  background: var(--hover);
+  color: var(--fg);
+  font: inherit;
+  text-wrap: nowrap;
+}
+.chn-here > svg {
   flex: none;
+}
+.chn-id {
+  flex: none;
+  color: var(--fg-2);
+}
+.chn-here > b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.chn-says {
+  /* What room the name leaves it */
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--fg-3);
+}
+.chn-more {
+  flex: none;
+}
+.chn-more.narrow {
+  display: none;
+}
+.chn-more .menu {
+  width: min(360px, calc(90 * var(--vw)));
+}
+.mi.chn-mi {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
+.chn-t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg-2);
+}
+/* In a narrow place, the Wizard's side, its name and a menu of the rest */
+.chain.tight > :is(.chn-base, .chn-sep, .chn-l, .chn-more:not(.narrow)),
+.chain.tight .chn-says {
+  display: none;
+}
+.chain.tight > .chn-more.narrow {
+  display: inline-flex;
+}
+.chain.tight > .chn-here {
+  height: auto;
+  min-height: 26px;
+  padding-block: 3px;
+  align-items: flex-start;
+}
+.chain.tight > .chn-here > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 20px;
+  white-space: normal;
+}
+@media (max-width: 1100px) {
+  .chn-says {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .chain > :is(.chn-base, .chn-sep, .chn-l, .chn-more:not(.narrow)) {
+    display: none;
+  }
+  .chn-more.narrow {
+    display: inline-flex;
+  }
+  .chn-here {
+    padding: 0;
+    background: none;
+  }
 }
 /* Merge when ready: purple, as merged PRs are; once on, a line says how GitHub will merge it */
 .btn.pmerge:not([disabled]) {
@@ -289,16 +382,11 @@
   .pchk,
   .pchk.pending::after,
   .pclash,
-  .pstk.on,
   .pauto,
   .pask-list li,
   .pask-no.shake,
   .pdone,
   .prow.prestack {
     animation: none;
-  }
-  .pstk:hover,
-  .pstk:active {
-    transform: none;
   }
 }

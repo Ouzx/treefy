@@ -11,6 +11,7 @@ Legend: ① must read
 │   ├── A worktree ... its uncommitted changes, untracked files included, read without writing its index (packages/core/src/review/repo.ts#statusOf, packages/core/src/review/repo.ts#uncommitted); in a repo with no commit yet, all its files as added
 │   │     only one of this repo's or a submodule's, sharing its git folder: another repo's config could run a command
 │   │     an untracked file over 1 MB, or past the first 300, is listed with no lines read, and says why (packages/core/src/review/target.ts#untracked)
+│   │     or all its branch will be once it's committed, its own commits too, which is where a doubt said there has to stand (packages/core/src/review/target.ts#changeHere, ADR-168)
 │   ├── A commit ..... against its parent; the first commit against nothing
 │   │     or a range, commit:<from>..<to>: the commits after <from> up to <to>, as one change (packages/core/src/review/target.ts#idOf, packages/core/src/review/target.ts#parts)
 │   │     from where <from> and <to> meet, their merge base (else <from>), so a stacked PR reads as its own commits
@@ -42,6 +43,13 @@ Legend: ① must read
 │   │     a renamed doc's references before the change read from its old folder
 │   │     a short path looked up among the files of its name alone (packages/core/src/review/paths.ts#resolve)
 │   └── By path ..... else the nodes that name its whole file, or a line in it
+├── Parts: a case's own lines, in the function it's of → packages/core/src/review/parts.ts#partsOf, packages/core/src/symbols.ts#partLines
+│     a case names them by the words its code starts with, in backticks after a `#`, on its line, a note or its section, as a line number moves
+│     looked for in the function or the file its own node names, else, as its section may name code beside its function, in what the nodes above it name, to the nearest that names any on its line or in a note, and never past it (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
+│     the one statement or block that starts so, to where its next branch begins, else the one line of code that holds them, never a comment about it; spaces and line breaks don't count
+│     in the file after the change, a removed node's before it, with whether the change touches them (packages/core/src/review/types.ts#Part)
+│   ├── Gone, or in two places → no lines, never a guess, and a stale flag with why
+│   └── None named → listed once a function for its agent, by next and ready, and no flag, as some cases have no one place (packages/core/src/review/parts.ts#unplaced)
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)
@@ -66,6 +74,7 @@ Legend: ① must read
 │   ├── Each worktree with uncommitted changes
 │   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
 │         and the tree shown first, and each repo's root
+│         and the code its sections name, read again only for a doc whose words changed (packages/core/src/review/refs.ts#namedIn, packages/core/src/review/catalog.ts#said)
 ├── 8. treefy review prints it → apps/cli/verbs/review.ts
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/shared/io.ts)
 └── 9. What the person is pointed at, before they read

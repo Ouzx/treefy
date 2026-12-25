@@ -1,12 +1,14 @@
 import { docDiff, namesOf, nodes, treeDoc } from "@treefy/core";
 import type { Review, TreeDoc } from "@treefy/core";
+import { Fragment } from "preact";
 import { useMemo, useState } from "preact/hooks";
 
+import { CodeChip, Words } from "../../shared/bits";
+import { written } from "../../shared/chips";
 import { docView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Book } from "../../shared/icons";
 import {
-  fileNamed,
   openDoc,
   openRef,
   openRefAt,
@@ -17,7 +19,7 @@ import { rootOf } from "../../shared/tree";
 import type { TreeModel } from "../../shared/tree";
 import { splitPath, toggle } from "../../shared/util";
 import { project } from "../../store";
-import { linesOf, nameOf, prose, refsOf, short } from "../review/prose";
+import { linesOf, nameOf, prose, refsOf } from "../review/prose";
 import { NotHere } from "../settings/LinkedRepos";
 import { noted, Step, useNow } from "./Step";
 import type { Doc, Frame } from "./Step";
@@ -114,7 +116,11 @@ export function InDoc({ s, ...frame }: Frame & { s: Doc }) {
         data-at={JSON.stringify(noted(s))}
         onClick={(e) => openRefAt(s.doc, e, on)}
       >
-        {said?.name && <h3>{said.name}</h3>}
+        {said?.name && (
+          <h3>
+            <Words text={said.name} />
+          </h3>
+        )}
         {said && (said.text.length > 0 || said.refs.length > 0) && (
           <div class="says prose">
             {said.text.map(({ html, more }, i) =>
@@ -129,21 +135,10 @@ export function InDoc({ s, ...frame }: Frame & { s: Doc }) {
             )}
             {said.refs.length > 0 && (
               <p class="saysof">
-                Its code:{" "}
-                {said.refs.map((r, i) => (
-                  <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
-                    {i > 0 && ", "}
-                    <button
-                      type="button"
-                      class="hereref"
-                      title={fileNamed(s.doc, r.path)}
-                      data-path={r.path}
-                      data-line={r.line}
-                      data-symbol={r.symbol}
-                    >
-                      {short(r)}
-                    </button>
-                  </span>
+                {said.refs.map((r) => (
+                  <Fragment key={written(r)}>
+                    <CodeChip at={r} />{" "}
+                  </Fragment>
                 ))}
               </p>
             )}

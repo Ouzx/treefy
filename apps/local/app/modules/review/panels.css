@@ -19,7 +19,8 @@
 }
 .onepanes > .flowpane {
   border-right: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
+  container-type: inline-size;
   /* The page holds a row's place itself as the tree unfolds (Panes.tsx) */
   overflow-anchor: none;
 }
@@ -32,26 +33,16 @@
   .onepanes[data-phone="read"] > .flowpane {
     display: none;
   }
-  /* The header's title has the width, the filter and the progress beside its branches; reading a node, it's one line */
-  .rhead {
-    gap: 6px 12px;
-    padding: 10px 16px;
+  /* The header's one row: its name takes what the count and the filter leave; which commits, only once some are picked */
+  .chead {
+    gap: 6px;
+    padding-inline: 14px 10px;
   }
-  .rtitle {
-    display: contents;
-  }
-  .rtitle h1 {
-    grid-column: 1 / -1;
-  }
-  .review:has(> .onepanes[data-phone="read"]) .rtitle h1 {
-    grid-column: 1;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .review:has(> .onepanes[data-phone="read"])
-    :is(.rfacts, .pstack, h1 > .faint) {
+  .chead :is(.cbtn:not(.on), .counts, .ckall svg) {
     display: none;
+  }
+  .chead .ckall {
+    padding-inline: 8px;
   }
   .totree {
     position: sticky;

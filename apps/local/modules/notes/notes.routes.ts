@@ -1,7 +1,7 @@
-import { IMAGE_CAP, imageType, KINDS_OF_NOTE } from "../../app/types";
+import { imageType, KINDS_OF_NOTE } from "../../app/types";
 import type { Note, NoteKind } from "../../app/types";
 import { safe } from "../../shared/data";
-import { fail, imageSent, ISO, PR } from "../../shared/http";
+import { fail, imageIn, imageSent, ISO, PR } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import {
   activate,
@@ -15,7 +15,6 @@ import {
   noteById,
   notes,
   renameSession,
-  message,
   prereview,
   saveImage,
   saveNote,
@@ -124,7 +123,7 @@ function flaw(x: unknown): string | undefined {
     }
     return undefined;
   };
-  // A place: a node, lines of a file, a PR, a change's text (its PR's description, its review message), the words picked there, and where in the app it was added
+  // A place: a node, lines of a file, a PR, a change's text (its PR's description; a review message, which it had before), the words picked there, and where in the app it was added
   const place = (at: unknown, name: string): string | undefined => {
     if (!object(at)) {
       return `${name} is an object`;
@@ -310,14 +309,9 @@ export async function notesRoutes(
     }
     // An image pasted into a note: its bytes in base64, as every action is JSON; kept under a random name, which the note then holds
     case "POST /api/notes/image": {
-      const body: unknown = await req.json().catch(() => undefined);
-      const data = (body as { data?: unknown } | undefined)?.data;
-      if (typeof data !== "string") {
-        return fail(400, 'send {"data": "<the image\'s bytes in base64>"}');
-      }
-      const bytes = Buffer.from(data, "base64");
-      if (bytes.length > IMAGE_CAP) {
-        return fail(413, `an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
+      const bytes = await imageIn(req);
+      if (bytes instanceof Response) {
+        return bytes;
       }
       const kept = saveImage(await store(), bytes);
       return kept
@@ -426,11 +420,6 @@ export async function notesRoutes(
       return t
         ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
         : new Response(null, { status: 204 });
-    }
-    // The review message its agent saved for an entry: Markdown, its references read as the PR's description reads them (round 17)
-    case "GET /api/message": {
-      const m = message(await store(), q("entry"));
-      return m ? Response.json(m) : new Response(null, { status: 204 });
     }
     // Every doubt the home holds: each from its own repo's top, which a review's path is or ends with (packages/core/src/notes.ts#doubtsIn)
     case "GET /api/doubts": {

@@ -7,7 +7,7 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Empty, Loading } from "../../shared/bits";
+import { Empty, Loading, Words } from "../../shared/bits";
 import { FlowTree } from "../../shared/FlowTree";
 import { ArrowLeft, Book, FoldAll, UnfoldAll } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
@@ -129,7 +129,8 @@ function Doc({
         !k ||
         inField(e) ||
         document.querySelector(".scrim, :popover-open") ||
-        (k === "open" && (e.target as Element).closest?.("button, a"))
+        (k === "open" &&
+          (e.target as Element).closest?.("button, a, [role=button]"))
       ) {
         return;
       }
@@ -256,7 +257,9 @@ function Doc({
             data-sec={id}
             data-at={JSON.stringify({ doc: path, node: v.m.names.get(id) })}
           >
-            <h2>{s.heading}</h2>
+            <h2>
+              <Words text={s.heading} />
+            </h2>
             <div class="says prose">{says(own(s.lines))}</div>
           </section>
         ))}
