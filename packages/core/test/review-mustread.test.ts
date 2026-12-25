@@ -124,6 +124,50 @@ describe("must read: the changes a must-read node explains", () => {
     ]);
   });
 
+  test("a doc's new title, or a legend that takes must-read away, is a check on its root, shown with its words; no flag is, nor hides one under it", async () => {
+    const doc = (title: string, legend: string[], log = "log it") =>
+      t(
+        `# ${title}`,
+        "",
+        "```tree",
+        ...legend,
+        "Pay",
+        "├── charge the card ①",
+        `└── ${log}`,
+        "```",
+        ""
+      );
+    const LEGEND = ["Legend: ① must read"];
+    dir = repo({ "docs/pay.md": doc("Pay", LEGEND) });
+    branch(dir, "wt/title", { "docs/pay.md": doc("Pay, never", LEGEND) });
+    branch(dir, "wt/legend", { "docs/pay.md": doc("Pay", []) });
+    branch(dir, "wt/both", { "docs/pay.md": doc("Pay", [], "log it all") });
+    const read = async (name: string) => {
+      const r = await wt(name);
+      return [
+        checksOf(r).map((c) => c.nodes[0]),
+        r.docs[0]!.sections.flatMap((s) => s.lines),
+        r.flags.map((f) => f.text),
+      ];
+    };
+    const root = "docs/pay.md#Pay";
+    expect(await read("wt/title")).toEqual([
+      [root],
+      ["-# Pay", "+# Pay, never"],
+      [],
+    ]);
+    expect(await read("wt/legend")).toEqual([
+      [root],
+      ["-Legend: ① must read"],
+      [],
+    ]);
+    expect(await read("wt/both")).toEqual([
+      [root, "docs/pay.md#log it", "docs/pay.md#log it all"],
+      ["-Legend: ① must read"],
+      ["docs/pay.md › log it all: changed, with no code change behind it"],
+    ]);
+  });
+
   test("a node with two sections under its label is a check when either changed", async () => {
     const doc = (first: string) =>
       t(

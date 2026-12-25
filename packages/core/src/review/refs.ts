@@ -1,4 +1,4 @@
-import { label } from "../doc";
+import { label, wordsIn } from "../doc";
 import { blocks } from "../fences";
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
@@ -68,7 +68,7 @@ export function walk(doc: DocChange) {
       continue;
     }
     const version = (skip: string) =>
-      s.lines
+      wordsIn(s)
         .filter((l) => l[0] !== skip)
         .map((l) => l.slice(1))
         .join("\n");

@@ -27,6 +27,7 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     ├── A title, the tree, then a section for each node that needs more words
     ├── A section names its node by the node's label → packages/core/src/doc.ts#label
     ├── Two versions → the tree diff and each section's change → packages/core/src/doc.ts#docDiff
+    │     a new title and other names for the markers go before the root's words, so they're shown and checked with it: must-read taken away never passes unseen (packages/core/src/doc.ts#docDiff, packages/core/src/doc.ts#wordsIn)
     ├── A node's own links attach other trees, opened in place → packages/core/src/links.ts
     │     the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing
     ├── A node's name, from outside its doc

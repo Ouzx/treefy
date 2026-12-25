@@ -1,4 +1,4 @@
-import { docDiff, label } from "../doc";
+import { docDiff, label, wordsIn } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
@@ -169,10 +169,10 @@ function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
     );
   return (
     said("+") === said("-") &&
-    doc.sections.every(({ node, change, lines }) => {
+    doc.sections.every((s) => {
       const side = (d: Diff) =>
-        linkless(lines.flatMap((l) => (l[0] === d ? [l.slice(1)] : [])));
-      return !ids.includes(node ?? "") || !change || side("+") === side("-");
+        linkless(wordsIn(s).flatMap((l) => (l[0] === d ? [l.slice(1)] : [])));
+      return !ids.includes(s.node ?? "") || side("+") === side("-");
     })
   );
 }
@@ -205,7 +205,9 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
     const twin = twins(all);
     const quiet = new Set<string>();
     for (const [id, n] of all) {
-      const section = doc.sections.some((s) => s.node === id && s.change);
+      const section = doc.sections.some(
+        (s) => s.node === id && wordsIn(s).some((l) => l[0] !== " ")
+      );
       if (!n.diff && !n.notes.some((x) => x.diff) && !section) {
         continue;
       }

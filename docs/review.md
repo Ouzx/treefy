@@ -48,6 +48,7 @@ Legend: ① must read
 │   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)
 │   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
+│   │     a change of its links alone asks for none, nor does the doc's new title or legend, which are only shown (packages/core/src/review/flags.ts#linksAlone)
 │   ├── A stale reference → packages/core/src/review/flags.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
 │   │     in a branch's review, or a worktree's on a branch, its worktree on that branch when it has one; never a repo linked by a name the repo itself goes by
