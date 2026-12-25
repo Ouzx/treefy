@@ -11,91 +11,6 @@
   gap: 12px;
   border-bottom: 1px solid var(--border);
 }
-.pstates {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.pstate {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 24px;
-  padding: 0 8px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: none;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  transition:
-    color var(--duration-quick) var(--ease-smooth-out),
-    background var(--duration-quick) var(--ease-smooth-out),
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.pstate:active {
-  transform: scale(0.94);
-}
-.pstate .pdot {
-  transition:
-    transform var(--duration-fast) var(--ease-spring),
-    opacity var(--duration-quick) var(--ease-smooth-out);
-}
-.pstate:not(.on) .pdot {
-  transform: scale(0.6);
-  opacity: 0.55;
-}
-.pstate.on {
-  color: var(--fg);
-  border-color: var(--border-2);
-  background: var(--hover);
-}
-.pdot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  flex: none;
-  background: var(--green);
-}
-.pdot.draft {
-  background: none;
-  border: 1.5px dashed var(--fg-3);
-}
-.pdot.local {
-  background: none;
-  border: 2px solid var(--accent);
-}
-.pdot.merged {
-  background: var(--purple);
-}
-.pdot.closed {
-  background: none;
-  border: 2px solid var(--red);
-}
-.pstate.draft .pdot {
-  background: none;
-  border: 1.5px dashed var(--fg-3);
-}
-.pstate.local .pdot {
-  background: none;
-  border: 2px solid var(--accent);
-}
-.pstate.merged .pdot {
-  background: var(--purple);
-}
-.pstate.closed .pdot {
-  background: none;
-  border: 2px solid var(--red);
-}
-.pconnect {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 16px;
-  background: var(--accent-soft);
-  font-size: var(--text-md);
-}
 .pcard {
   padding: 16px;
   display: grid;
@@ -104,14 +19,6 @@
   border-bottom: 1px solid var(--border);
   font-size: var(--text-md);
   overflow-wrap: anywhere;
-}
-/* A long path or name goes on in the next line, in its chip, never past the side's edge */
-.pcard .chip {
-  height: auto;
-  min-height: 20px;
-  border-radius: 10px;
-  text-align: left;
-  white-space: normal;
 }
 .pct {
   display: flex;
@@ -134,11 +41,6 @@
   flex-wrap: wrap;
   align-items: center;
   font-size: var(--text-md);
-}
-.plink {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
 }
 .pact {
   display: flex;
@@ -183,40 +85,42 @@
   padding: 8px 16px;
   border: 0;
   background: var(--bg);
-  color: var(--fg-2);
+  color: var(--fg-3);
   text-align: left;
   font-size: var(--text-md);
-  transition: color var(--duration-quick) var(--ease-smooth-out);
-}
-.pgroup b {
   font-weight: 600;
+  transition: color var(--duration-quick) var(--ease-smooth-out);
 }
 .pgroup:hover {
   color: var(--fg);
 }
-.pgroup.on b {
-  color: var(--accent);
+.pgroup.on {
+  color: var(--fg);
 }
-/* Which repo is on the map, a press switching it */
-.atlas-repo {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  z-index: 4;
-  max-width: calc(100% - 32px);
-  animation: rise var(--duration-fast) var(--ease-smooth-out);
+/* Another PR or a file named in the card: a word like the others till the pointer is on it */
+.pword {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
 }
-.atlas-repo .btn {
-  min-width: 0;
+.pword:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
 }
-.atlas-repo .btn .nm {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
+/* How a PR stands, in words: red what stops it, amber what holds it */
+.psay {
+  color: var(--fg-2);
 }
-.atlas-repo .chev {
-  flex: none;
-  color: var(--fg-3);
+.psay.bad {
+  color: var(--red);
+}
+.psay.wait {
+  color: var(--amber);
 }
 /* A branch with no PR yet, quieter than the PRs beside it */
 .pitem:has(.prmk.local) .nm {
@@ -232,10 +136,16 @@
   display: flex;
   gap: 4px;
   align-items: center;
+  gap: 0 8px;
   color: var(--fg-3);
-  font: var(--text-sm) var(--font-mono);
+  font-size: var(--text-sm);
   white-space: nowrap;
   overflow: hidden;
+}
+.pitem .pth > * {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .atlas-side {
   position: relative;
@@ -268,46 +178,8 @@
   animation: pr-pop var(--duration-medium) var(--ease-bounce);
 }
 /* Nothing to draw: the controls step away for the empty state */
-.atlas-tools.away,
-.atlas-float.away {
+.atlas-tools.away {
   display: none;
-}
-.legend {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2;
-  display: grid;
-  gap: 8px;
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-  padding: 12px;
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: var(--blur);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.legend span {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-}
-.legend svg {
-  flex: none;
-}
-.legend .legend-hues {
-  display: inline-flex;
-  gap: 4px;
-}
-.legend-hues i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  border: 2.2px solid var(--c);
-}
-.legend-news {
-  color: var(--fg);
-  font-weight: 700;
 }
 /* The atlas with nothing to draw: what's missing and how to get some, over the stage */
 .atlas-empty {
@@ -364,27 +236,17 @@
     translate: 0 -3px;
   }
 }
-/* A card's close: it turns under the pointer, gives under a press */
-.atlas-close {
-  position: absolute;
-  top: 9px;
-  right: 10px;
-  z-index: 3;
-}
 .pclose {
   margin-left: auto;
   flex: none;
   align-self: center;
 }
-.atlas-close svg,
 .pclose svg {
   transition: transform var(--duration-fast) var(--ease-spring);
 }
-.atlas-close:hover svg,
 .pclose:hover svg {
   transform: rotate(90deg);
 }
-.atlas-close:active,
 .pclose:active {
   transform: scale(0.88);
 }
@@ -400,9 +262,7 @@
   .atlas-empty-card .ei {
     animation: none;
   }
-  .atlas-close:hover svg,
   .pclose:hover svg,
-  .atlas-close:active,
   .pclose:active,
   .atlas-empty-card .btn:active {
     transform: none;
@@ -432,44 +292,32 @@
   color: var(--fg-3);
   margin-top: 2px;
 }
-.tip .row {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-  flex-wrap: wrap;
-}
 .flowlist {
-  padding: 8px;
-  display: grid;
-  gap: 2px;
+  padding: 8px 0 24px;
 }
 .flowitem {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
+  display: flex;
   gap: 8px;
   align-items: center;
-  padding: 8px 12px;
-  border-radius: var(--radius-s);
+  width: 100%;
+  padding: 6px 16px;
   border: 0;
   background: none;
-  text-align: left;
+  color: var(--fg-2);
   font-size: var(--text-base);
-  width: 100%;
+  text-align: left;
 }
 .flowitem:hover,
 .flowitem.focus {
   background: var(--hover);
+  color: var(--fg);
 }
 .flowitem .nm {
-  white-space: nowrap;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.flowitem .pth {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.flowitem .dot {
+  flex: none;
 }

@@ -2,7 +2,6 @@
 .bc {
   display: flex;
   align-items: center;
-  gap: 1px;
   min-width: 0;
   flex-wrap: wrap;
   font: var(--text-md) var(--font-mono);
@@ -21,16 +20,17 @@
   white-space: nowrap;
   transition:
     background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-smooth-out);
+    color var(--duration-quick) var(--ease-smooth-out);
 }
 .bc-i:hover,
 .bc-i.on {
   background: var(--hover);
   color: var(--fg);
 }
+/* Pressed, it darkens: one that shrank lost the press at its edge */
 .bc-i:active {
-  transform: scale(0.97);
+  transform: none;
+  background: var(--active);
 }
 .bc-i.file {
   color: var(--fg);

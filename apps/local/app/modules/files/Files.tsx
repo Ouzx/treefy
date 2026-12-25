@@ -1,9 +1,8 @@
 import { signal } from "@preact/signals";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
 import { Empty, Seg } from "../../shared/bits";
 import { sideIn } from "../../shared/files";
-import type { Naming } from "../../shared/FileSide";
 import { FileTree } from "../../shared/FileTree";
 import { Code, FileIcon, Search } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
@@ -13,7 +12,7 @@ import { SideLine } from "../../shared/SideLine";
 import { readSince } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
-import { fuzzy, plural } from "../../shared/util";
+import { fuzzy } from "../../shared/util";
 import { go, loadReview, patch, project, reviews, route } from "../../store";
 import { SearchPane } from "./Search";
 import { Viewer } from "./Viewer";
@@ -37,7 +36,7 @@ export function filterFiles() {
  * history beside the file, W and S walk that, D opens what's picked in it, and A goes back to the files.
  */
 function FilesKeys() {
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
@@ -91,48 +90,22 @@ export function Files() {
       loadReview(r.entry).catch(() => {});
     }
   }, [r.entry]);
-  // The whole repo, once the server lists it; a snapshot holds only the files named and changed
+  const changed = useMemo(
+    () => new Set(review?.files.map((f) => f.path) ?? []),
+    [review]
+  );
+  // The whole repo, once the server lists it; a snapshot holds only the files its docs name and the ones changed
   const repoFiles = useRepoFiles();
-  const onDisk = repoFiles?.files;
-  const named = useMemo(() => {
-    const map = new Map<string, Naming[]>();
-    for (const f of p.catalog.flows) {
-      const m = model(f.tree);
-      for (const [id, n] of m.byId) {
-        for (const pl of codeOf(f.path, n)) {
-          const at = pl.path;
-          const list = map.get(at) ?? [];
-          list.push({
-            doc: f.path,
-            title: f.title,
-            id,
-            node: m.names.get(id) ?? id,
-            symbol: pl.symbol,
-            line: pl.line,
-          });
-          map.set(at, list);
-        }
-      }
-    }
-    return map;
-  }, [p, onDisk]);
-  const changed = new Set(review?.files.map((f) => f.path) ?? []);
-  // A file a doc names that isn't there is no file to list
-  const known = useMemo(
-    () =>
-      [
-        ...new Set([
-          ...[...named.keys()].filter((x) => !onDisk || onDisk.has(x)),
-          ...changed,
-        ]),
-      ].sort(),
-    [named, review, onDisk]
-  );
-  const all = useMemo(
-    () =>
-      repoFiles ? [...new Set([...repoFiles.files, ...known])].sort() : known,
-    [repoFiles, known]
-  );
+  const all = useMemo(() => {
+    const own =
+      repoFiles?.files ??
+      p.catalog.flows.flatMap((f) =>
+        [...model(f.tree).byId.values()].flatMap((n) =>
+          codeOf(f.path, n).map((pl) => pl.path)
+        )
+      );
+    return [...new Set([...own, ...changed])].sort();
+  }, [p, repoFiles, changed]);
   const [q, setQ] = useState("");
   // Filtering a whole repo keeps the best matches, a few hundred, in the tree's order
   const list = useMemo(() => {
@@ -151,7 +124,13 @@ export function Files() {
           .map((h) => h.x)
       : hits.map((h) => h.x);
   }, [q, all]);
-  const path = r.file ?? known[0] ?? all[0];
+  // With none asked for: the change's first, else the repo's own words on what it is, its readme or its root tree
+  const path =
+    r.file ??
+    [...changed].sort()[0] ??
+    all.find((x) => /^readme\.md$/i.test(x)) ??
+    p.catalog.root ??
+    all[0];
   // A phone shows the files or the file, one at a time; a file opened, from the list or anywhere, shows the file
   const [mobile, setMobile] = useState<"list" | "file">("file");
   useEffect(() => setMobile("file"), [r.file, r.line, r.symbol]);
@@ -215,11 +194,6 @@ export function Files() {
         {r.find === undefined ? (
           <>
             <div class="sh">
-              <div class="muted" style={{ fontSize: "var(--text-md)" }}>
-                {repoFiles
-                  ? `Every file in the repo${repoFiles.cut ? `, the first ${repoFiles.files.size.toLocaleString()}` : ""}; the ones no tree doc names are shaded${review ? ", and a dot marks what this change touches" : ""}.`
-                  : `The files tree docs name${review ? ", and the ones this change touches" : ""}.`}
-              </div>
               <div
                 style={{ position: "relative" }}
                 {...keyTip("Filter the files", "filter")}
@@ -243,6 +217,11 @@ export function Files() {
                   aria-label="Filter the files"
                 />
               </div>
+              {repoFiles?.cut && (
+                <p class="faint">
+                  The first {repoFiles.files.size.toLocaleString()} files alone.
+                </p>
+              )}
             </div>
             <div
               class="body"
@@ -266,29 +245,18 @@ export function Files() {
                 current={path}
                 all={!!q.trim()}
                 folded={!!repoFiles}
-                shown={known}
-                rowClass={(f) => (repoFiles && !named.has(f) ? "unnamed" : "")}
+                shown={[...changed]}
                 onPick={open}
-                side={(f) => (
-                  <>
-                    {changed.has(f) && (
-                      <span class="dot green" title="Changed in this review" />
-                    )}
-                    {named.has(f) && (
-                      <span
-                        class="n"
-                        title={`Named by ${plural(named.get(f)!.length, "node")}`}
-                      >
-                        {named.get(f)!.length}
-                      </span>
-                    )}
-                  </>
-                )}
+                side={(f) =>
+                  changed.has(f) && (
+                    <span class="dot green" title="Changed in this review" />
+                  )
+                }
               />
             </div>
           </>
         ) : (
-          <SearchPane named={named} />
+          <SearchPane />
         )}
       </aside>
       <SideLine name="tree" keys />
@@ -296,7 +264,6 @@ export function Files() {
         <Viewer
           key={`${path}|${r.entry ?? ""}|${r.side ?? ""}`}
           path={path}
-          names={named.get(path) ?? []}
           line={r.line}
           to={r.to}
           symbol={r.symbol}
@@ -304,10 +271,7 @@ export function Files() {
           onFile={open}
         />
       ) : (
-        <Empty icon={<FileIcon />} title="No files to show">
-          No tree doc names a file yet. Code references look like
-          src/job.ts#retry.
-        </Empty>
+        <Empty icon={<FileIcon />} title="No files to show" />
       )}
     </div>
   );

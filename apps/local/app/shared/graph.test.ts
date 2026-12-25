@@ -1,18 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import {
-  fit,
-  guess,
-  hubbed,
-  hues,
-  LINES,
-  plan,
-  settled,
-  slot,
-  step,
-  track,
-} from "./graph";
-import type { Body, Box, GEdge, GNode, Ground, Plan, Sim } from "./graph";
+import { fit, guess, hues, LINES, plan, slot, track } from "./graph";
+import type { Box, GNode, Ground, Plan } from "./graph";
 
 const day = (d: number) =>
   Date.parse(`2026-11-${String(d).padStart(2, "0")}T10:00:00Z`);
@@ -24,8 +13,6 @@ const prs: GNode[] = [
     state: "merged",
     base: "main",
     time: day(1),
-    lane: "main",
-    group: "billing",
   },
   {
     id: "b",
@@ -33,8 +20,6 @@ const prs: GNode[] = [
     state: "open",
     base: "main",
     time: day(2),
-    lane: "b",
-    group: "jobs",
   },
   {
     id: "c",
@@ -43,8 +28,6 @@ const prs: GNode[] = [
     base: "b",
     parent: "b",
     time: day(4),
-    lane: "b",
-    group: "jobs",
   },
   {
     id: "d",
@@ -53,8 +36,6 @@ const prs: GNode[] = [
     base: "b",
     parent: "b",
     time: day(5),
-    lane: "b",
-    group: "jobs",
   },
   {
     id: "e",
@@ -62,14 +43,7 @@ const prs: GNode[] = [
     state: "open",
     base: "dev",
     time: day(6),
-    lane: "dev",
-    group: "billing",
   },
-];
-const edges: GEdge[] = [
-  { from: "b", to: "c", kind: "stack" },
-  { from: "b", to: "d", kind: "stack" },
-  { from: "e", to: "a", kind: "mention" },
 ];
 const at = (p: ReturnType<typeof plan>, id: string) => p.pos.get(id)!;
 
@@ -91,8 +65,6 @@ const seven: GNode[] = titles.map((t, i) => ({
   state: i === 1 || i === 6 ? "merged" : i === 4 ? "closed" : "open",
   base: "main",
   time: day(1) + i * 3 * hour,
-  lane: "into main",
-  group: ["billing", "jobs", "auth"][i % 3]!,
 }));
 // The same, with a stack on the fourth: one PR going on along its line, one branching off; and a PR into a second base
 const stacked: GNode[] = [
@@ -105,8 +77,6 @@ const stacked: GNode[] = [
     base: "x",
     parent: "p3",
     time: day(2) + 2 * hour,
-    lane: "stack",
-    group: "jobs",
   },
   {
     id: "s2",
@@ -116,8 +86,6 @@ const stacked: GNode[] = [
     base: "x",
     parent: "p3",
     time: day(2) + 4 * hour,
-    lane: "stack",
-    group: "jobs",
   },
   {
     id: "v",
@@ -126,8 +94,6 @@ const stacked: GNode[] = [
     state: "open",
     base: "release/2.0",
     time: day(1) + 20 * hour,
-    lane: "into release",
-    group: "billing",
   },
 ];
 // A hundred PRs over two months, as a busy repo has them: a branch of its own first, a third of the PRs stacked on it and merging
@@ -160,8 +126,6 @@ const hundred: GNode[] = Array.from({ length: 100 }, (_, k): GNode => {
               : "merged",
     ...(on ? { parent: on } : { base: "dev" }),
     time: day(1) + Math.floor(i / 6) * 4 * 24 * hour + (i % 6) * hour,
-    lane: "x",
-    group: "x",
     marks: {},
   };
 });
@@ -290,7 +254,7 @@ const lineOf = (p: Plan, id: string) =>
 
 describe("plan: where each shape puts a graph", () => {
   test("metro: each base a trunk, each PR on it a line of its own in time, a stack going on along its line, a second one branching off", () => {
-    const p = plan("metro", prs, edges);
+    const p = plan("metro", prs);
     expect(
       p.ground.filter((x) => x.kind === "trunk").map((x) => x.label)
     ).toEqual(["main", "dev"]);
@@ -314,48 +278,12 @@ describe("plan: where each shape puts a graph", () => {
     }
   });
 
-  test("lanes: a row of cards for each lane, in time, none overlapping", () => {
-    const p = plan("lanes", prs, edges);
-    expect(
-      p.ground.filter((x) => x.kind === "lane").map((x) => x.label)
-    ).toEqual(["main", "b", "dev"]);
-    expect([at(p, "b").y, at(p, "c").y, at(p, "d").y]).toEqual([
-      at(p, "b").y,
-      at(p, "b").y,
-      at(p, "b").y,
-    ]);
-    expect(at(p, "c").x - at(p, "b").x).toBeGreaterThanOrEqual(p.card.w);
-    expect(at(p, "d").x - at(p, "c").x).toBeGreaterThanOrEqual(p.card.w);
-  });
-
-  test("islands: each group an island, its nodes inside it", () => {
-    const p = plan("islands", prs, edges);
-    const isles = p.ground.filter((x) => x.kind === "island");
-    expect(isles.map((x) => x.label)).toEqual(["billing", "jobs"]);
-    for (const [id, i] of [
-      ["a", 0],
-      ["e", 0],
-      ["b", 1],
-      ["c", 1],
-      ["d", 1],
-    ] as const) {
-      const { cx, cy, r } = isles[i]!;
-      expect(Math.hypot(at(p, id).x - cx!, at(p, id).y - cy!)).toBeLessThan(r!);
-    }
-  });
-
   test("radial: the roots on the first ring around the center, what hangs from them further out", () => {
-    const p = plan("radial", prs, edges);
+    const p = plan("radial", prs);
     const r = (id: string) => Math.round(Math.hypot(at(p, id).x, at(p, id).y));
     expect(new Set(["a", "b", "e"].map(r)).size).toBe(1);
     expect(r("c")).toBeGreaterThan(r("b"));
     expect(r("d")).toBe(r("c"));
-  });
-
-  test("force: every node placed, the same graph in the same places each time", () => {
-    const p = plan("force", stacked, edges);
-    expect([...p.pos.keys()].sort()).toEqual(stacked.map((n) => n.id).sort());
-    expect(plan("force", stacked, edges).pos).toEqual(p.pos);
   });
 });
 
@@ -370,17 +298,17 @@ describe("labels: where names go, none over another", () => {
     expect(guess(cut, "name")).toBeGreaterThan(120 - 14);
   });
 
-  test("radial: seven PRs on one ring: no two labels overlap, none runs over the core, each anchored away from the middle", () => {
-    const p = plan("radial", seven, []);
+  test("radial: seven nodes on one ring: no two labels overlap, none runs over the middle, each anchored away from it", () => {
+    const p = plan("radial", seven);
     expect(clashes(p)).toEqual([]);
-    const core = p.ground.find((g) => g.kind === "ring" && g.label)!;
+    const core = p.ground.find((g) => g.kind === "ring");
     for (const n of seven) {
       const b = boxOf(p, n.id);
       const near = {
         x: Math.max(b.x0, Math.min(0, b.x1)),
         y: Math.max(b.y0, Math.min(0, b.y1)),
       };
-      expect(Math.hypot(near.x, near.y)).toBeGreaterThan(core.r!);
+      expect(Math.hypot(near.x, near.y)).toBeGreaterThan(core!.r!);
       const q = at(p, n.id);
       const l = p.labels.get(n.id)!;
       // Left of the middle a name ends at its node, right of it a name starts there; near the top and bottom it is centered
@@ -401,8 +329,6 @@ describe("labels: where names go, none over another", () => {
         label: "The shop",
         sub: "docs/index.md",
         state: "root",
-        lane: "x",
-        group: "x",
       },
       {
         id: "a",
@@ -410,8 +336,6 @@ describe("labels: where names go, none over another", () => {
         sub: "docs/billing.md",
         state: "plain",
         parent: "root",
-        lane: "x",
-        group: "x",
       },
       {
         id: "b",
@@ -419,8 +343,6 @@ describe("labels: where names go, none over another", () => {
         sub: "docs/jobs.md",
         state: "plain",
         parent: "root",
-        lane: "x",
-        group: "x",
       },
       {
         id: "a1",
@@ -428,19 +350,15 @@ describe("labels: where names go, none over another", () => {
         sub: "docs/refunds.md",
         state: "plain",
         parent: "a",
-        lane: "x",
-        group: "x",
       },
       {
         id: "lost",
         label: "Old notes",
         sub: "docs/old.md",
         state: "loose",
-        lane: "x",
-        group: "x",
       },
     ];
-    const p = plan("radial", docs, []);
+    const p = plan("radial", docs);
     const r = (id: string) => Math.round(Math.hypot(at(p, id).x, at(p, id).y));
     expect(r("root")).toBe(0);
     expect(r("a")).toBe(r("b"));
@@ -449,195 +367,14 @@ describe("labels: where names go, none over another", () => {
     expect(clashes(p)).toEqual([]);
   });
 
-  test("radial: the core grows to hold its bases; a stack further out clears the ring inside it", () => {
-    const p = plan("radial", stacked, []);
-    expect(clashes(p)).toEqual([]);
-    const core = p.ground.find((g) => g.kind === "ring" && g.label)!;
-    expect(core.label).toBe("main · release/2.0");
-    expect(core.r! * 2).toBeGreaterThan(guess(core.label!, "label") + 8);
-  });
-
   test("metro: stations at nearby times: no two labels overlap, and no line or join runs through a label", () => {
-    const p = plan("metro", stacked, []);
+    const p = plan("metro", stacked);
     expect(clashes(p)).toEqual([]);
     expect(
       p.ground.filter((g) => g.kind === "line" || g.kind === "join").length
     ).toBeGreaterThan(stacked.length);
     // A line runs between the names and second lines of the stations on it, and a join ends at its station
     expect(through(p)).toEqual([]);
-  });
-
-  test("lanes: a card's name and second line fit inside it", () => {
-    const p = plan("lanes", stacked, []);
-    for (const n of stacked) {
-      const l = p.labels.get(n.id)!;
-      expect(l.anchor).toBe("start");
-      expect(l.x + guess(l.name, "name")).toBeLessThanOrEqual(p.card.w / 2 - 8);
-      expect(l.x + guess(l.sub, "sub")).toBeLessThanOrEqual(p.card.w / 2 - 8);
-    }
-    expect(p.labels.get("p0")!.name.endsWith("…")).toBe(true);
-    // A lane's name fits before its first card
-    for (const g of p.ground.filter((x) => x.kind === "lane")) {
-      expect(g.lx! + guess(g.label!, "label")).toBeLessThan(
-        Math.min(...stacked.map((n) => at(p, n.id).x - p.card.w / 2))
-      );
-    }
-  });
-
-  test("islands: no label over another, within an island or across them; an island's name above its nodes", () => {
-    const p = plan("islands", stacked, []);
-    expect(clashes(p)).toEqual([]);
-    for (const g of p.ground.filter((x) => x.kind === "island")) {
-      for (const n of stacked.filter((x) => x.group === g.label)) {
-        expect(boxOf(p, n.id).y0).toBeGreaterThan(g.ly!);
-      }
-    }
-  });
-
-  test("force: settled, no label or marker over another", () => {
-    expect(
-      clashes(
-        plan("force", stacked, [
-          { from: "p3", to: "s1", kind: "stack" },
-          { from: "p3", to: "s2", kind: "stack" },
-          { from: "p0", to: "p5", kind: "mention" },
-        ])
-      )
-    ).toEqual([]);
-  });
-});
-
-describe("hubs: each branch PRs merge into, a node they gather around", () => {
-  const kinds = (g: { edges: GEdge[] }, kind: GEdge["kind"]) =>
-    g.edges
-      .filter((e) => e.kind === kind)
-      .map((e) => `${e.from}>${e.to}`)
-      .sort();
-
-  test("radial and force: a hub for each base, an edge from it to each PR on it not stacked on another; metro and lanes none", () => {
-    for (const shape of ["radial", "force"] as const) {
-      const g = hubbed(shape, prs, edges);
-      expect(
-        g.nodes.filter((n) => n.state === "hub").map((n) => [n.id, n.label])
-      ).toEqual([
-        ["hub:main", "main"],
-        ["hub:dev", "dev"],
-      ]);
-      expect(kinds(g, "base")).toEqual([
-        "hub:dev>e",
-        "hub:main>a",
-        "hub:main>b",
-      ]);
-      // The PRs' own lines as they were
-      expect(g.edges.filter((e) => e.kind !== "base")).toEqual(edges);
-    }
-    // In metro the trunks are the branches already; lanes have none
-    for (const shape of ["metro", "lanes"] as const) {
-      expect(hubbed(shape, prs, edges)).toEqual({ nodes: prs, edges });
-    }
-    // Docs merge into nothing
-    expect(
-      hubbed(
-        "force",
-        [{ id: "x", label: "X", state: "root", lane: "x", group: "x" }],
-        []
-      ).nodes.map((n) => n.id)
-    ).toEqual(["x"]);
-  });
-
-  test("a PR whose parent is hidden hangs from the hub of the branch it merges into", () => {
-    const g = hubbed(
-      "force",
-      prs.filter((n) => n.id !== "b"),
-      []
-    );
-    expect(kinds(g, "base")).toEqual([
-      "hub:b>c",
-      "hub:b>d",
-      "hub:dev>e",
-      "hub:main>a",
-    ]);
-    const lone = hubbed("force", [{ ...prs[2]!, parent: undefined }], []);
-    expect(kinds(lone, "base")).toEqual(["hub:b>c"]);
-  });
-
-  test("radial: one base, its hub in the middle and its PRs around; two, the hubs on the first ring and their PRs further out", () => {
-    const one = hubbed("radial", seven, []);
-    const p1 = plan("radial", one.nodes, one.edges);
-    expect(at(p1, "hub:main")).toEqual({ x: 0, y: 0 });
-    expect(clashes(p1)).toEqual([]);
-    const two = hubbed("radial", stacked, []);
-    const p2 = plan("radial", two.nodes, two.edges);
-    const r = (id: string) => Math.hypot(at(p2, id).x, at(p2, id).y);
-    expect(Math.round(r("hub:main"))).toBe(Math.round(r("hub:release/2.0")));
-    for (const n of stacked) {
-      expect(r(n.id)).toBeGreaterThan(r("hub:main") + 20);
-    }
-    expect(clashes(p2)).toEqual([]);
-  });
-
-  test("force: each PR nearer its own hub than another's; no name over another", () => {
-    const g = hubbed("force", stacked, [
-      { from: "p3", to: "s1", kind: "stack" },
-      { from: "p3", to: "s2", kind: "stack" },
-    ]);
-    const p = plan("force", g.nodes, g.edges);
-    expect(clashes(p)).toEqual([]);
-    const d = (a: string, b: string) =>
-      Math.hypot(at(p, a).x - at(p, b).x, at(p, a).y - at(p, b).y);
-    for (const e of g.edges.filter((x) => x.kind === "base")) {
-      for (const other of ["hub:main", "hub:release/2.0"]) {
-        if (other !== e.from) {
-          expect(d(e.to, e.from)).toBeLessThan(d(e.to, other));
-        }
-      }
-    }
-  });
-
-  test("force: a hundred PRs, most round one busy hub, still no name over another", () => {
-    const many: GNode[] = Array.from({ length: 100 }, (_, i) => ({
-      id: `pr:${i + 1}`,
-      label: `#${i + 1} ${titles[i % titles.length]}`,
-      sub: `someone · feat/${titles[i % titles.length]!.toLowerCase().replaceAll(/\W+/g, "-").slice(0, 24)}`,
-      state: i % 9 ? "merged" : "open",
-      base: i % 7 ? "dev" : "main",
-      time: day(1) + i * hour,
-      lane: "x",
-      group: "x",
-      marks: {},
-    }));
-    const g = hubbed("force", many, []);
-    expect(clashes(plan("force", g.nodes, g.edges))).toEqual([]);
-  });
-
-  test("islands: each island its own hub for each base its PRs merge into, in its middle, inside the ring of its PRs", () => {
-    const g = hubbed("islands", stacked, []);
-    expect(g.nodes.filter((n) => n.state === "hub").map((n) => n.id)).toEqual([
-      "hub:main@billing",
-      "hub:main@jobs",
-      "hub:main@auth",
-      "hub:release/2.0@billing",
-    ]);
-    expect(kinds(g, "base")).toContain("hub:release/2.0@billing>v");
-    const p = plan("islands", g.nodes, g.edges);
-    expect(clashes(p)).toEqual([]);
-    for (const isle of p.ground.filter((x) => x.kind === "island")) {
-      const on = g.nodes.filter((n) => n.group === isle.label);
-      const far = (n: GNode) =>
-        Math.hypot(at(p, n.id).x - isle.cx!, at(p, n.id).y - isle.cy!);
-      const nearest = Math.min(...on.filter((n) => n.state !== "hub").map(far));
-      for (const h of on.filter((n) => n.state === "hub")) {
-        expect(far(h)).toBeLessThan(nearest);
-      }
-    }
-  });
-
-  test("a hub's name sits in its pill, the pill its box", () => {
-    const g = hubbed("force", prs, []);
-    const l = plan("force", g.nodes, g.edges).labels.get("hub:main")!;
-    expect(l).toMatchObject({ name: "main", anchor: "middle", x: 0 });
-    expect(l.box.x0).toBeCloseTo(-l.box.x1);
-    expect(l.box.x1 * 2).toBeGreaterThan(guess("main", "hub"));
   });
 });
 
@@ -664,8 +401,6 @@ describe("line colors: each line its own, the same for a branch whatever else sh
         state: "open",
         parent: "b",
         time: day(9),
-        lane: "b",
-        group: "jobs",
       },
     ]);
     for (const id of ["b", "c", "d"]) {
@@ -684,10 +419,10 @@ describe("line colors: each line its own, the same for a branch whatever else sh
 describe("pins: a node dropped stays where it was dropped", () => {
   const pin = { x: 4321, y: -1234 };
 
-  test("every shape keeps a pinned node at its pin when it plans again, the rest where they were, the box around it", () => {
-    for (const shape of ["metro", "lanes", "islands", "radial"] as const) {
-      const free = plan(shape, stacked, []);
-      const p = plan(shape, stacked, [], guess, new Map([["p3", pin]]));
+  test("each atlas keeps a pinned node at its pin when it plans again, the rest where they were, the box around it", () => {
+    for (const shape of ["metro", "radial"] as const) {
+      const free = plan(shape, stacked);
+      const p = plan(shape, stacked, guess, new Map([["p3", pin]]));
       expect(at(p, "p3")).toEqual(pin);
       for (const n of stacked) {
         if (n.id !== "p3") {
@@ -698,22 +433,10 @@ describe("pins: a node dropped stays where it was dropped", () => {
       expect(p.box.y0).toBeLessThan(pin.y);
     }
   });
-
-  test("force: a pinned node held at its pin while the rest settle around it, the same each time", () => {
-    const e: GEdge[] = [
-      { from: "p3", to: "s1", kind: "stack" },
-      { from: "p0", to: "p5", kind: "mention" },
-    ];
-    const pins = new Map([["p0", { x: 600, y: 40 }]]);
-    const p = plan("force", stacked, e, guess, pins);
-    expect(at(p, "p0")).toEqual({ x: 600, y: 40 });
-    expect(plan("force", stacked, e, guess, pins).pos).toEqual(p.pos);
-    expect(clashes(p)).toEqual([]);
-  });
 });
 
 describe("metro: its lines drawn from where the stations are", () => {
-  const p = plan("metro", prs, edges);
+  const p = plan("metro", prs);
   const line = p.ground.find(
     (g) => g.kind === "line" && g.stops?.includes("c")
   )!;
@@ -757,7 +480,7 @@ describe("metro: its lines drawn from where the stations are", () => {
   });
 
   test("a station moved: its line through it, its joins at it; what leaves its line or lands on it stays on it; nothing else moves", () => {
-    const p = plan("metro", hundred, []);
+    const p = plan("metro", hundred);
     const tracks = p.ground.filter(
       (g) => g.kind === "line" || g.kind === "join"
     );
@@ -826,7 +549,7 @@ describe("metro: its lines drawn from where the stations are", () => {
 });
 
 describe("metro: many PRs in little space", () => {
-  const p = plan("metro", hundred, []);
+  const p = plan("metro", hundred);
   const lines = p.ground.filter((g) => g.kind === "line");
   const trunk = p.ground.find((g) => g.kind === "trunk")!;
   const rows = [...new Set(hundred.map((n) => at(p, n.id).y))];
@@ -849,11 +572,11 @@ describe("metro: many PRs in little space", () => {
         expect(at(p, n.id).x).toBeGreaterThanOrEqual(at(p, byTime[i]!.id).x)
       );
     const two = (gap: number) =>
-      plan(
-        "metro",
-        [prs[0]!, prs[1]!, { ...prs[4]!, base: "main", time: day(1) + gap }],
-        []
-      );
+      plan("metro", [
+        prs[0]!,
+        prs[1]!,
+        { ...prs[4]!, base: "main", time: day(1) + gap },
+      ]);
     const [near, far] = [two(24 * hour), two(365 * 24 * hour)];
     expect(at(far, "e").x - at(far, "a").x).toBe(
       at(near, "e").x - at(near, "a").x
@@ -917,7 +640,7 @@ describe("metro: many PRs in little space", () => {
         ? { ...n, base: "release/2.0" }
         : n
     );
-    const q = plan("metro", two, []);
+    const q = plan("metro", two);
     const trunks = q.ground.filter((g) => g.kind === "trunk");
     expect(trunks.map((g) => g.label)).toEqual(["dev", "release/2.0"]);
     const root = (n: GNode): GNode =>
@@ -990,68 +713,5 @@ describe("metro: many PRs in little space", () => {
         expect(pts.at(-1)!.y).toBe(trunk.y!);
       }
     }
-  });
-});
-
-describe("step: the force shape, a tick at a time", () => {
-  const box = { x0: -9, y0: -9, x1: 9, y1: 9 };
-  const body = (x: number, y = 0): Body => ({ x, y, vx: 0, vy: 0, box });
-  const sim = (bodies: Body[], links: [number, number][] = []): Sim => ({
-    bodies,
-    links: links.map(([a, b]) => [a, b, 1, 110]),
-    alpha: 1,
-    target: 0,
-  });
-
-  test("a link pulls its ends toward its length; nodes with none push each other apart", () => {
-    const far = sim([body(0), body(600)], [[0, 1]]);
-    step(far);
-    expect(far.bodies[1]!.x - far.bodies[0]!.x).toBeLessThan(600);
-    const near = sim([body(0), body(30)]);
-    step(near);
-    expect(near.bodies[1]!.x - near.bodies[0]!.x).toBeGreaterThan(30);
-  });
-
-  test("a held node stays where it is held, and what it links to follows it", () => {
-    const s = sim([{ ...body(0), fx: 400, fy: 300 }, body(20)], [[0, 1]]);
-    s.target = 0.3;
-    for (let i = 0; i < 200; i++) {
-      step(s);
-    }
-    expect(s.bodies[0]).toMatchObject({ x: 400, y: 300 });
-    expect(Math.hypot(s.bodies[1]!.x - 400, s.bodies[1]!.y - 300)).toBeLessThan(
-      250
-    );
-  });
-
-  test("it settles: alpha decays below its floor in a few hundred steps, markers apart, around the middle", () => {
-    const s = sim(
-      Array.from({ length: 40 }, (_, i) =>
-        body((i % 7) * 3, Math.floor(i / 7) * 3)
-      ),
-      Array.from({ length: 30 }, (_, i): [number, number] => [
-        i,
-        (i * 7 + 3) % 40,
-      ])
-    );
-    let n = 0;
-    for (; !settled(s) && n < 1000; n++) {
-      step(s);
-    }
-    expect(n).toBeLessThan(400);
-    const b = s.bodies;
-    for (let i = 0; i < b.length; i++) {
-      for (let j = i + 1; j < b.length; j++) {
-        expect(
-          Math.hypot(b[i]!.x - b[j]!.x, b[i]!.y - b[j]!.y)
-        ).toBeGreaterThan(18);
-      }
-    }
-    expect(Math.abs(b.reduce((t, q) => t + q.x, 0) / b.length)).toBeLessThan(
-      40
-    );
-    expect(Math.abs(b.reduce((t, q) => t + q.y, 0) / b.length)).toBeLessThan(
-      40
-    );
   });
 });

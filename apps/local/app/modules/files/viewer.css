@@ -1,4 +1,4 @@
-/* A row as a change's is: a flex row, its blame, number, bar and code side by side */
+/* A row as a change's is: a flex row, its blame, number and code side by side */
 .fl {
   display: flex;
   flex-wrap: wrap;
@@ -11,9 +11,6 @@
 }
 .fl > .ln {
   width: 56px;
-}
-.fl > .cov {
-  width: 4px;
 }
 .fl > .bl {
   width: 236px;
@@ -29,15 +26,9 @@
 .fl .ln:hover {
   color: var(--accent);
 }
-.fl .cov {
-  background: transparent;
-}
 .fl .src {
   white-space: pre;
   padding: 0 24px 0 16px;
-}
-.fl.covered .cov {
-  background: var(--accent-fill);
 }
 /* As wide as its longest line, so the view scrolls to a line's end, drawn or not */
 .flist {
@@ -53,6 +44,7 @@
 .fl.target {
   background: var(--amber-soft);
 }
+/* What the blame has to say, over the code */
 .covtip {
   position: sticky;
   top: 0;
@@ -66,30 +58,4 @@
   font-size: var(--text-md);
   color: var(--fg-2);
   min-height: 40px;
-}
-/* A hovered line's nodes, with no row above the code to hold them: floating over its top right, held there as it scrolls either
-   way, taking no clicks, so the code never moves under the pointer */
-.covfloat-at {
-  position: sticky;
-  top: 0;
-  left: 0;
-  z-index: 3;
-  height: 0;
-}
-.covfloat {
-  position: absolute;
-  top: 8px;
-  right: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
-  max-width: min(60%, 520px);
-  padding: 4px;
-  border-radius: var(--radius-s);
-  background: var(--glass-bg);
-  backdrop-filter: var(--blur);
-  box-shadow: var(--shadow-2);
-  pointer-events: none;
-  animation: fade var(--duration-quick) var(--ease-smooth-out);
 }

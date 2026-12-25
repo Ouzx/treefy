@@ -11,6 +11,15 @@
   gap: 2px;
   padding: 0 8px 2px;
 }
+/* With no title, its fold alone, on the first row's right end, where a folder shows nothing */
+.xbar:not(:has(.xtitle)) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 0;
+  padding: 0 8px;
+  align-items: flex-start;
+}
 /* A panel's slim title, on the row of its fold (Review's and Diff's files) */
 .xbar .xtitle {
   margin-right: auto;

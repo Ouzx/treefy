@@ -1,4 +1,4 @@
-/* Its one slim bar (ADR-120): the change, its lines and files on the left, small; its progress, the verdict and the cards' tools on
+/* Its one slim bar (ADR-120): the change and its lines on the left, small; its progress, the verdict and the cards' tools on
    the right. A narrow screen wraps it, nothing past the window's edge: no wider than the page, so a long title, a commit's whole SHA,
    gives way first, cut short */
 .dbar {
@@ -61,22 +61,11 @@
 .diffpanes > .chgpane {
   --stick: 0px;
 }
-/* Diff: the change's cards, file by file, beside its files' list: Review's changes and files panes, in two columns */
+/* Diff: the change's cards, file by file, and nothing beside them */
 .diffpanes {
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(300px, 1fr) min(var(--side-w, 260px), 50%);
-}
-.diffpanes.nofiles {
   grid-template-columns: minmax(0, 1fr);
-}
-.diffpanes > .chgpane {
-  grid-column: 1;
-}
-/* The files' list and its line over its border, in one grid area (shared/SideLine.tsx) */
-.diffpanes > :is(.filespane, .sideline) {
-  grid-column: 2;
-  grid-row: 1;
 }
 /* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut; in the column
    the cards take when the content is centered */
@@ -137,6 +126,7 @@
   transform: rotate(90deg);
 }
 .dmsg-title {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -145,13 +135,17 @@
   font-weight: 500;
 }
 .dmsg-ref {
-  margin-left: auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-sm);
   color: var(--fg-3);
+}
+/* On GitHub, a press of its own in the header, whose own press folds the message */
+.dmsg-head > .iconbtn {
+  flex: none;
+  margin: -4px -6px -4px 0;
 }
 .dmsg-body {
   margin: 0;
@@ -168,6 +162,11 @@
 .dmsg-body table {
   width: 100%;
 }
+/* Its own titles under the card's, never over it */
+.dmsg-body h1 {
+  font-size: var(--text-xl);
+  letter-spacing: -0.02em;
+}
 @media (max-width: 480px) {
   .dmsg-ref {
     display: none;
@@ -177,22 +176,5 @@
   .dmsg::details-content,
   .dmsg-chev {
     transition: none;
-  }
-}
-/* No tree docs: a quiet line over the cards, and the button that asks your agent to set them up */
-.nodocs {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-@media (max-width: 900px) {
-  .diffpanes {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  /* The cards alone: the files' list, and its toggle, wait for a wider window */
-  .diffpanes > .filespane,
-  .dbar .ptoggle {
-    display: none;
   }
 }

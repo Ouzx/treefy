@@ -1,32 +1,31 @@
-import { label, resolveLink, treeDoc } from "@treefy/core";
-import type { Catalog } from "@treefy/core";
-import { Fragment } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
-
-import { Badge, Empty, Loading } from "../../shared/bits";
-import { CodeHistory } from "../../shared/FileSide";
-import { FlowTree } from "../../shared/FlowTree";
-import { Book, Code, History, Link } from "../../shared/icons";
-import { inField, stepTo, which } from "../../shared/keys";
-import { render as md } from "../../shared/md";
+import { namesOf, nodes, treeDoc } from "@treefy/core";
 import {
-  codeOf,
-  openDoc,
-  openRef,
-  openRefAt,
-  useRepoFiles,
-} from "../../shared/named";
-import { reveal, still } from "../../shared/scroll";
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { Empty, Loading } from "../../shared/bits";
+import { FlowTree } from "../../shared/FlowTree";
+import { ArrowLeft, Book, FoldAll, UnfoldAll } from "../../shared/icons";
+import { inField, stepTo, which } from "../../shared/keys";
+import { openDoc, openRef, openRefAt, peek, peeking } from "../../shared/named";
+import { reveal } from "../../shared/scroll";
 import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
-import { links as linksOf, model } from "../../shared/tree";
-import { ago, plural, toggle } from "../../shared/util";
-import { go, name, project, src } from "../../store";
-import type { Commit } from "../../types";
+import { ancestors, rootOf } from "../../shared/tree";
+import { toggle } from "../../shared/util";
+import { go, here, project, writeNote } from "../../store";
+import { branchesOf, docOf, viewOf } from "../peek/InDoc";
+import { linesOf, prose } from "../review/prose";
+import type { Line } from "../review/prose";
 
-export { resolveDoc } from "../../shared/named";
+/** A tree of more nodes than this opens with its first two levels alone. */
+const LONG = 40;
 
-/** A tree doc read whole, in the docs atlas's side: its tree, sections, links in, code and history; read when it opens. */
+/** A tree doc read whole, in the docs atlas's side: its words, its tree, then each node's section; read when it opens. */
 export function DocPanel({
   path,
   node,
@@ -36,42 +35,13 @@ export function DocPanel({
   node?: string;
   onBack: () => void;
 }) {
-  const cat = project.value!.catalog;
   const text = useText(path);
-  const [log, setLog] = useState<Commit[]>([]);
-  useEffect(() => {
-    let live = true;
-    src.value.log(name.value, path).then(
-      (l) => live && setLog(l),
-      () => live && setLog([])
-    );
-    return () => {
-      live = false;
-    };
-  }, [path]);
   return (
     <div class="docpanel">
-      <div class="dph">
-        <button
-          type="button"
-          class="btn small ghost"
-          onClick={onBack}
-          {...tip("Back to every doc", "out")}
-        >
-          ← All docs
-        </button>
-      </div>
       {text === null ? (
         <Loading text="Reading the doc…" />
       ) : (
-        <Doc
-          key={path}
-          path={path}
-          text={text}
-          cat={cat}
-          log={log}
-          node={node}
-        />
+        <Doc key={path} path={path} text={text} node={node} onBack={onBack} />
       )}
     </div>
   );
@@ -80,452 +50,218 @@ export function DocPanel({
 function Doc({
   path,
   text,
-  cat,
-  log,
   node,
+  onBack,
 }: {
   path: string;
   text: string | undefined;
-  cat: Catalog;
-  log: Commit[];
   node?: string;
+  onBack: () => void;
 }) {
-  const p = project.value!;
-  const doc = useMemo(() => (text ? treeDoc(text) : undefined), [text]);
-  const flow = cat.flows.find((f) => f.path === path);
-  const m = useMemo(() => model(doc?.tree ?? flow?.tree ?? ""), [doc, flow]);
-  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [hot, setHot] = useState<string | undefined>(node);
-  const article = useRef<HTMLDivElement>(null);
-  const ids = useMemo(() => {
-    const byLabel = new Map<string, string>();
-    for (const id of m.order) {
-      const l = label(m.byId.get(id)!);
-      if (l && !byLabel.has(l)) {
-        byLabel.set(l, id);
+  const v = useMemo(() => {
+    const doc = text ? treeDoc(text) : undefined;
+    return doc && viewOf(path, doc);
+  }, [text]);
+  const up = useMemo(() => {
+    const { flows } = project.value!.catalog;
+    // The docs it hangs under, the root first; each doc once, as two may attach each other
+    const up: { path: string; title: string }[] = [];
+    for (let at = path; ;) {
+      const f = flows.find((x) => x.attach.some((a) => a.doc === at));
+      if (!f || f.path === path || up.some((x) => x.path === f.path)) {
+        break;
       }
+      up.unshift({ path: f.path, title: f.title });
+      at = f.path;
     }
-    return byLabel;
-  }, [m]);
-  const sections = doc?.sections ?? [];
-  const secOf = new Map(
-    sections.flatMap((s) =>
-      s.heading && ids.has(s.heading) ? [[ids.get(s.heading)!, s] as const] : []
-    )
+    return up;
+  }, [path, project.value]);
+  const root = v && rootOf(v.m.order);
+  const tree = useMemo(() => v && branchesOf(v.m, root), [v]);
+  const names = useMemo(() => v && namesOf(v.m.tree), [v]);
+  const folds = useMemo(
+    () =>
+      tree
+        ? nodes(tree).flatMap(([id, n]) =>
+            id.includes(".") && n.children.length ? [id] : []
+          )
+        : [],
+    [tree]
   );
-  const crumbs = useMemo(() => {
-    const parent = new Map<string, { doc: string; node: string }>();
-    // From the tree shown first, then each repo's own root
-    const seen = new Set(
-      [cat.root, ...(cat.roots ?? [])].filter((r): r is string => !!r)
-    );
-    const queue = [...seen];
-    while (queue.length) {
-      const at = queue.shift()!;
-      for (const a of cat.flows.find((f) => f.path === at)?.attach ?? []) {
-        if (!seen.has(a.doc)) {
-          seen.add(a.doc);
-          parent.set(a.doc, { doc: at, node: a.node });
-          queue.push(a.doc);
-        }
-      }
-    }
-    const out: { doc: string; title: string }[] = [];
-    for (let at: string | undefined = path; at; at = parent.get(at)?.doc) {
-      out.unshift({
-        doc: at,
-        title: cat.flows.find((f) => f.path === at)?.title ?? at,
-      });
-    }
-    return out;
-  }, [cat, path]);
-  const backlinks = useMemo(() => {
-    const out: { doc: string; title: string; how: "attaches" | "links" }[] = [];
-    const docs = cat.flows.map((f) => f.path);
-    for (const f of cat.flows) {
-      if (f.path === path) {
-        continue;
-      }
-      if (f.attach.some((a) => a.doc === path)) {
-        out.push({ doc: f.path, title: f.title, how: "attaches" });
-      } else if (
-        [...model(f.tree).byId.values()].some((n) =>
-          linksOf(n).some((l) => resolveLink(docs, l.doc) === path)
-        )
-      ) {
-        out.push({ doc: f.path, title: f.title, how: "links" });
-      }
-    }
-    return out;
-  }, [cat, path]);
-  // The files its references name, known once the repo's are listed
-  const listed = useRepoFiles();
-  const code = useMemo(() => {
-    const seen = new Map<
-      string,
-      { path: string; symbol?: string; line?: number }
-    >();
-    for (const n of m.byId.values()) {
-      for (const pl of codeOf(path, n)) {
-        seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ""}`, pl);
-      }
-    }
-    return [...seen.values()];
-  }, [m, path, listed]);
-  // The symbols and lines the node in view names: their commits are its history in the code
-  const named = useMemo(() => {
-    const n = hot === undefined ? undefined : m.byId.get(hot);
-    const seen = new Map(
-      (n ? codeOf(path, n) : []).flatMap((pl) =>
-        pl.symbol || pl.line
-          ? [
-              [
-                `${pl.path}#${pl.symbol ?? pl.line}`,
-                {
-                  path: pl.path,
-                  ...(pl.symbol
-                    ? { symbol: pl.symbol }
-                    : { lines: [pl.line!, pl.line!] as [number, number] }),
-                },
-              ] as const,
-            ]
+  const [closed, setClosed] = useState<ReadonlySet<string>>(
+    () =>
+      new Set(
+        v && v.m.order.length > LONG
+          ? folds.filter((id) => id.split(".").length > 2)
           : []
       )
-    );
-    return [...seen.values()];
-  }, [hot, m, path, listed]);
-  // A node asked for within the doc open is picked too, as on opening it
+  );
+  const [hot, setHot] = useState<string | undefined>(node);
+  const box = useRef<HTMLDivElement>(null);
+  const row = (id: string) =>
+    box.current?.querySelector(`[data-node="${CSS.escape(id)}"]`);
+  // A node asked for, by the box or a link, is lit, what holds it unfolded, its section read, else its line
   useEffect(() => {
     if (!node) {
       return;
     }
     setHot(node);
+    setClosed(
+      (c) => new Set([...c].filter((x) => !ancestors(node).includes(x)))
+    );
     requestAnimationFrame(() =>
-      article.current
-        ?.querySelector(`[data-sec="${CSS.escape(node)}"]`)
-        ?.scrollIntoView({
-          block: "start",
-          behavior: still() ? "auto" : "smooth",
-        })
+      reveal(
+        box.current?.querySelector(`[data-sec="${CSS.escape(node)}"]`) ??
+          row(node),
+        true
+      )
     );
   }, [node]);
-  // W and S walk its tree's nodes, each lit: its section brought to the top, else its line to the middle (the tree scrolls sideways,
-  // so its own pane isn't the one to measure against)
-  useEffect(() => {
+  const open = (id: string, on?: Element | null) => {
+    setHot(id);
+    peek({ doc: path, node: names?.get(id) }, on ?? undefined);
+  };
+  // W and S walk the nodes shown, D or Enter reads the one lit in place, F notes it; attached before the paint, as the atlas's keys are
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const k = which(e, ["up", "down"]);
-      if (!k || inField(e) || document.querySelector(".scrim, :popover-open")) {
+      const k = which(e, ["up", "down", "in", "open"]);
+      if (
+        !k ||
+        inField(e) ||
+        document.querySelector(".scrim, :popover-open") ||
+        (k === "open" && (e.target as Element).closest?.("button, a"))
+      ) {
         return;
       }
+      if (k === "in" || k === "open") {
+        if (hot && row(hot)) {
+          e.preventDefault();
+          open(hot, row(hot)!.querySelector(".gt"));
+        }
+        return;
+      }
+      const shown = [
+        ...(box.current?.querySelectorAll<HTMLElement>("[data-node]") ?? []),
+      ].map((x) => x.dataset.node!);
       const to =
-        m.order[
-          stepTo(m.order.length, m.order.indexOf(hot!), k === "down") ?? -1
-        ];
+        shown[stepTo(shown.length, shown.indexOf(hot!), k === "down") ?? -1];
       if (to) {
         e.preventDefault();
         setHot(to);
-        const sec = article.current?.querySelector(
-          `[data-sec="${CSS.escape(to)}"]`
-        );
-        if (sec) {
-          reveal(sec, true);
-        } else {
-          article.current
-            ?.querySelector(`[data-node="${CSS.escape(to)}"]`)
-            ?.scrollIntoView({ block: "center" });
-        }
+        reveal(row(to), false);
       }
     };
     document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
+    here.note =
+      hot === undefined
+        ? undefined
+        : () => writeNote({ doc: path, node: v?.m.names.get(hot) });
+    return () => {
+      document.removeEventListener("keydown", keys);
+      here.note = undefined;
+    };
   });
-  if (!doc && !flow) {
+  if (!v || !tree) {
     return (
       <Empty icon={<Book />} title="Not a tree doc">
         {path} has no tree after its title.
       </Empty>
     );
   }
-  const intro = sections.find((s) => s.heading === "");
-  const loose = sections.filter((s) => s.heading && !ids.has(s.heading));
-  const showNode = (id: string) => {
-    setHot(id);
-    article.current
-      ?.querySelector(`[data-sec="${CSS.escape(id)}"]`)
-      ?.scrollIntoView({
-        block: "start",
-        behavior: still() ? "auto" : "smooth",
-      });
-  };
-  const latest = log[0];
+  const says = (lines: readonly Line[]) =>
+    prose(lines, docOf).map(({ html }, i) => (
+      <div key={i} dangerouslySetInnerHTML={{ __html: html }} />
+    ));
+  const own = (lines: readonly string[]) =>
+    lines.map((l): Line => ({ op: " ", text: l.slice(1) }));
   return (
     <>
-      <div class="scroll" style={{ minHeight: 0 }}>
-        <div class="article" ref={article} onClick={(e) => openRefAt(path, e)}>
+      <div class="dph">
+        <button
+          type="button"
+          class="btn small ghost"
+          onClick={onBack}
+          {...tip("Back to every doc", "out")}
+        >
+          <ArrowLeft size={13} /> All docs
+        </button>
+        <span class="spacer" />
+        {folds.length > 0 && (
+          <button
+            type="button"
+            class="iconbtn sm"
+            aria-label={closed.size ? "Unfold the tree" : "Fold the tree"}
+            {...tip(closed.size ? "Unfold the tree" : "Fold the tree")}
+            onClick={() => setClosed(new Set(closed.size ? [] : folds))}
+          >
+            {closed.size ? <UnfoldAll size={14} /> : <FoldAll size={14} />}
+          </button>
+        )}
+      </div>
+      <div
+        class="article"
+        ref={box}
+        data-at={JSON.stringify({ doc: path })}
+        onClick={(e) => openRefAt(path, e)}
+      >
+        {up.length > 0 && (
           <div class="crumbs">
-            {crumbs.map((c, i) => (
-              <Fragment key={c.doc}>
-                {i > 0 && <span>›</span>}
+            {up.map((c) => (
+              <span key={c.path}>
                 <button
                   type="button"
-                  onClick={() => go({ view: "docs", doc: c.doc })}
-                  style={
-                    i === crumbs.length - 1 ? { color: "var(--fg)" } : undefined
-                  }
+                  onClick={() => go({ view: "docs", doc: c.path })}
                 >
                   {c.title}
-                </button>
-              </Fragment>
-            ))}
-          </div>
-          <h1>{doc?.title ?? flow?.title ?? path}</h1>
-          <div class="meta">
-            <span class="mono" style={{ fontSize: "var(--text-md)" }}>
-              {path}
-            </span>
-            <Badge>{plural(m.order.length, "node")}</Badge>
-            {code.length > 0 && (
-              <Badge tone="blue">{plural(code.length, "code reference")}</Badge>
-            )}
-            {path === cat.root && <Badge tone="purple">root tree</Badge>}
-            {latest && (
-              <span class="faint">
-                changed {ago(latest.date)} by {latest.author}
+                </button>{" "}
+                ›
               </span>
-            )}
-          </div>
-          <div class="treecard">
-            <div class="tch">
-              <span>Tree</span>
-              <span class="spacer" />
-              <button
-                type="button"
-                class="btn small ghost"
-                onClick={() =>
-                  setClosed(
-                    new Set(
-                      m.order.filter(
-                        (id) =>
-                          id.includes(".") && m.byId.get(id)!.children.length
-                      )
-                    )
-                  )
-                }
-              >
-                Fold
-              </button>
-              <button
-                type="button"
-                class="btn small ghost"
-                onClick={() => setClosed(new Set())}
-              >
-                Unfold
-              </button>
-            </div>
-            <FlowTree
-              tree={m.tree}
-              doc={path}
-              closed={closed}
-              sel={hot}
-              decor={(id) => ({
-                hidden: closed.has(id)
-                  ? m.order.filter((x) => x.startsWith(`${id}.`)).length
-                  : 0,
-              })}
-              onPress={showNode}
-              onFold={(id) => setClosed((c) => toggle(c, id))}
-              onRef={(pl) => void openRef(path, pl)}
-              onWiki={openDoc}
-            />
-          </div>
-          <div class="prose">
-            {intro?.body.trim() && (
-              <div
-                class="psec"
-                dangerouslySetInnerHTML={{ __html: md(intro.body) }}
-              />
-            )}
-            {m.order
-              .filter((id) => secOf.has(id))
-              .map((id) => {
-                const s = secOf.get(id)!;
-                return (
-                  <div
-                    key={id}
-                    data-sec={id}
-                    data-at={JSON.stringify({
-                      doc: path,
-                      node: m.names.get(id) ?? id,
-                    })}
-                    class={`psec ${hot === id ? "hot" : ""}`}
-                    onMouseEnter={() => setHot(id)}
-                  >
-                    <h2>
-                      {s.heading}
-                      <span class="chip">
-                        {id.split(".").length > 1
-                          ? `node ${id
-                              .split(".")
-                              .slice(1)
-                              .map((n) => Number(n) + 1)
-                              .join(".")}`
-                          : "root"}
-                      </span>
-                    </h2>
-                    <div dangerouslySetInnerHTML={{ __html: md(s.body) }} />
-                  </div>
-                );
-              })}
-            {loose.map((s) => (
-              <div
-                key={s.heading}
-                class="psec"
-                data-at={JSON.stringify({ doc: path })}
-              >
-                <h2>
-                  {s.heading} <Badge tone="purple">no node</Badge>
-                </h2>
-                <div dangerouslySetInnerHTML={{ __html: md(s.body) }} />
-              </div>
             ))}
-            {!sections.some((s) => s.heading) && !intro?.body.trim() && (
-              <p class="faint">
-                This doc has no sections: its tree says it all.
-              </p>
-            )}
           </div>
-        </div>
-      </div>
-      <aside class="side right scroll">
-        <div class="rail">
-          {secOf.size > 0 && (
-            <div>
-              <h4>On this page</h4>
-              {m.order
-                .filter((id) => secOf.has(id))
-                .map((id) => (
-                  <button
-                    type="button"
-                    key={id}
-                    class="li"
-                    onClick={() => showNode(id)}
-                    style={hot === id ? { color: "var(--fg)" } : undefined}
-                  >
-                    {secOf.get(id)!.heading}
-                  </button>
-                ))}
-            </div>
-          )}
-          <div>
-            <h4>
-              <Link size={12} /> Linked from
-            </h4>
-            {backlinks.length ? (
-              backlinks.map((b) => (
-                <button
-                  type="button"
-                  key={b.doc}
-                  class="li"
-                  onClick={() => go({ view: "docs", doc: b.doc })}
-                >
-                  <span style={{ minWidth: 0 }}>
-                    {b.title} <span class="faint">· {b.how}</span>
-                    <span class="m" style={{ display: "block" }}>
-                      {b.doc}
-                    </span>
-                  </span>
-                </button>
-              ))
-            ) : (
-              <p class="faint" style={{ fontSize: "var(--text-md)" }}>
-                {path === cat.root
-                  ? "This is the root: the top of every flow."
-                  : "No other doc links here."}
-              </p>
-            )}
-          </div>
-          {code.length > 0 && (
-            <div>
-              <h4>
-                <Code size={12} /> Code it names
-              </h4>
-              {code.map((c) => (
-                <button
-                  type="button"
-                  key={`${c.path}#${c.symbol ?? c.line ?? ""}`}
-                  class="li"
-                  onClick={() =>
-                    go({
-                      view: "files",
-                      file: c.path,
-                      line: c.line,
-                      symbol: c.symbol,
-                    })
-                  }
-                >
-                  <span class="m">
-                    {c.path}
-                    {c.symbol ? `#${c.symbol}` : c.line ? `:${c.line}` : ""}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-          {named.length > 0 && (
-            <div>
-              <h4>
-                <History size={12} /> {m.names.get(hot!) ?? "This node"}, in the
-                code
-              </h4>
-              <CodeHistory asks={named} />
-            </div>
-          )}
-          <div>
-            <h4>
-              <History size={12} /> History
-            </h4>
-            {log.length ? (
-              log.slice(0, 12).map((c) => {
-                const e = p.entries.find(
-                  (x) => x.target.kind === "commit" && x.target.rev === c.rev
-                );
-                return (
-                  <button
-                    type="button"
-                    key={c.rev}
-                    class="li"
-                    onClick={() =>
-                      e && go({ view: "review", entry: e.id, doc: path })
-                    }
-                    style={e ? undefined : { cursor: "default" }}
-                    title={e ? "Review this commit" : c.subject}
-                  >
-                    <span style={{ minWidth: 0 }}>
-                      <span
-                        style={{
-                          display: "block",
-                          whiteSpace: "nowrap",
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                        }}
-                      >
-                        {c.subject}
-                      </span>
-                      <span class="m">
-                        {c.short} · {ago(c.date)}
-                      </span>
-                    </span>
-                  </button>
-                );
+        )}
+        <h1 title={path}>{v.doc.title}</h1>
+        {root !== undefined && (
+          <div class="says prose">
+            {says(
+              linesOf({
+                key: `${path}#`,
+                kind: "",
+                pairs: [{ now: { v, id: root } }],
               })
-            ) : (
-              <p class="faint" style={{ fontSize: "var(--text-md)" }}>
-                No commits yet.
-              </p>
             )}
           </div>
-        </div>
-      </aside>
+        )}
+        <FlowTree
+          tree={tree}
+          doc={path}
+          dense
+          closed={closed}
+          sel={peeking.value ? undefined : hot}
+          onPress={(id) => open(id)}
+          onFold={(id) => setClosed((c) => toggle(c, id))}
+          onRef={(pl) => void openRef(path, pl)}
+          onWiki={openDoc}
+        />
+        {[
+          ...v.m.order.flatMap((id) => {
+            const s = id === root ? undefined : v.sections.get(id);
+            return s ? [{ id, s }] : [];
+          }),
+          ...v.loose
+            .filter((s) => s.heading)
+            .map((s) => ({ id: s.heading, s })),
+        ].map(({ id, s }) => (
+          <section
+            key={id}
+            class="dsec"
+            data-sec={id}
+            data-at={JSON.stringify({ doc: path, node: v.m.names.get(id) })}
+          >
+            <h2>{s.heading}</h2>
+            <div class="says prose">{says(own(s.lines))}</div>
+          </section>
+        ))}
+      </div>
     </>
   );
 }

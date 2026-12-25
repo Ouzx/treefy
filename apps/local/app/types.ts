@@ -683,10 +683,6 @@ export interface Source {
     input: object,
     repo?: string
   ): Promise<unknown>;
-  /** The connections drawn between PRs. A snapshot keeps them in this browser. */
-  links(name: string): Promise<PrLink[]>;
-  saveLink(name: string, link: PrLink): Promise<void>;
-  deleteLink(name: string, from: string, to: string): Promise<void>;
   /** The server only: a branch's own commits since its base, oldest first, and its base, to pick from. */
   picks?(
     name: string,

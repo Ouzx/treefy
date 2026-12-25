@@ -5,11 +5,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(var(--side-w, 320px), 60%);
 }
-/* The side and its line over its border, in one grid area, where the side shows beside the map (shared/SideLine.tsx) */
-@media (min-width: 1181px) {
-  .atlas-wrap > :is(.atlas-side, .sideline) {
-    grid-area: 1 / 2;
-  }
+/* The side and its line over its border, in one grid area (shared/SideLine.tsx) */
+.atlas-wrap > :is(.atlas-side, .sideline) {
+  grid-area: 1 / 2;
 }
 .atlas-stage {
   position: relative;
@@ -53,27 +51,6 @@
   width: 100%;
   height: 100%;
 }
-.a-edge {
-  fill: none;
-  stroke: var(--border-2);
-  stroke-width: 1.2;
-}
-.a-edge.cross {
-  stroke-dasharray: 3 5;
-  stroke: var(--fg-3);
-  opacity: 0.6;
-}
-.a-edge.lit {
-  stroke: var(--accent);
-  stroke-width: 1.8;
-  stroke-dasharray: 6 8;
-  animation: flow 1.1s linear infinite;
-}
-@keyframes flow {
-  to {
-    stroke-dashoffset: -28;
-  }
-}
 .a-doc {
   cursor: pointer;
 }
@@ -93,14 +70,6 @@
 .a-doc.root .glyph {
   color: var(--bg);
 }
-.a-doc.changed .disc {
-  stroke: var(--amber-fill);
-  stroke-width: 2;
-}
-.a-doc.orphan .disc {
-  stroke: var(--red);
-  stroke-dasharray: 3 3;
-}
 .a-doc .glyph {
   color: var(--fg-2);
 }
@@ -112,9 +81,6 @@
 }
 .a-dot.del {
   fill: var(--red);
-}
-.a-dot.flag {
-  fill: var(--amber-fill);
 }
 .a-pulse {
   fill: none;
@@ -146,75 +112,6 @@
     --shown: 0;
   }
 }
-/* The atlases' shapes: metro lines, lanes of cards, islands and rings, for docs and PRs alike */
-/* The shape picker floats with the legend at the atlas's bottom right */
-.atlas-float {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 3;
-  /* As far in from the left as from the right where the atlas is narrow, never against the window's edge */
-  max-width: calc(100% - 32px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-.atlas-float .legend {
-  position: static;
-  animation: rise 0.22s var(--ease-out);
-}
-.shapes {
-  position: relative;
-  display: inline-flex;
-  gap: 2px;
-  padding: 4px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: color-mix(in srgb, var(--surface) 86%, transparent);
-  backdrop-filter: var(--blur);
-  box-shadow: var(--shadow-2);
-}
-/* On the button picked, as far in as the padding all round, concentric with the bar */
-.shapes::before {
-  content: "";
-  position: absolute;
-  left: 4px;
-  top: 4px;
-  width: 34px;
-  height: 30px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  transform: translateX(calc(var(--at, 0) * 36px));
-  transition: transform 0.28s var(--ease-out);
-}
-.shapes button {
-  position: relative;
-  width: 34px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--fg-3);
-  transition:
-    color 0.15s ease,
-    background 0.15s ease,
-    transform 0.12s ease;
-}
-.shapes button:hover {
-  color: var(--fg);
-  background: var(--hover);
-}
-.shapes button:active {
-  transform: scale(0.9);
-}
-.shapes button.on,
-.shapes button.on:hover {
-  color: var(--accent);
-  background: none;
-}
 /* A doc read in the docs atlas's side, which widens for it */
 .atlas-wrap.reading {
   grid-template-columns: minmax(0, 1fr) min(
@@ -223,8 +120,6 @@
     );
 }
 .docpanel {
-  display: flex;
-  flex-direction: column;
   min-height: 0;
   height: 100%;
   overflow: hidden auto;
@@ -233,24 +128,47 @@
   position: sticky;
   top: 0;
   z-index: 2;
+  display: flex;
+  align-items: center;
   padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-}
-.docpanel > * {
-  flex: none;
-}
-.docpanel > .scroll {
-  overflow: visible;
+  background: var(--glass);
+  backdrop-filter: var(--blur);
 }
 .docpanel .article {
-  padding: 20px 24px 28px;
+  padding: 16px 28px 48px;
 }
 .docpanel .article h1 {
   font-size: var(--text-2xl);
 }
-.docpanel > .side.right {
-  border-left: 0;
-  border-top: 1px solid var(--border);
+.docpanel .ftree {
+  margin: 20px -28px 0 -12px;
+}
+.dsec {
+  margin-top: 32px;
+  scroll-margin-top: 56px;
+}
+.dsec h2 {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+/* On a phone, the list and what's picked in it, and no map */
+@media (max-width: 900px) {
+  .atlas-wrap,
+  .atlas-wrap.reading {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .atlas-stage,
+  .atlas-wrap > .sideline {
+    display: none;
+  }
+  .atlas-wrap > .atlas-side {
+    grid-area: 1 / 1;
+    border-left: 0;
+  }
+  .docpanel .article {
+    padding-inline: 16px;
+  }
 }
 /* The atlases' states and line hues, the legend's samples of them too (modules/help/Legend.tsx) */
 .atlas-wrap,
@@ -261,76 +179,4 @@
   --pr-merged: var(--purple);
   --pr-closed: var(--red);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-}
-/* The small one, on Overview: its docs are dragged where you want them, as the big one's are */
-.ma-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 0;
-}
-.ma-head > .faint {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-}
-.ma-head > .btn {
-  flex: none;
-  margin-left: auto;
-}
-.mini-atlas {
-  position: relative;
-  padding: 8px 8px 12px;
-}
-.mini-atlas > svg {
-  display: block;
-  width: 100%;
-  height: 240px;
-  position: relative;
-  pointer-events: none;
-}
-.ma-room {
-  position: absolute;
-  inset: 0;
-  border: 0;
-  border-radius: var(--radius-l);
-  background: none;
-  cursor: pointer;
-}
-.mini-atlas .a-doc {
-  pointer-events: auto;
-  cursor: grab;
-  touch-action: none;
-}
-.mini-atlas .a-doc.held {
-  cursor: grabbing;
-}
-.mini-atlas .disc {
-  transform-box: fill-box;
-  transform-origin: center;
-  transition:
-    stroke var(--duration-quick),
-    transform var(--duration-quick) var(--ease-smooth-out);
-}
-.mini-atlas .a-doc:hover .disc {
-  transform: scale(1.08);
-}
-.mini-atlas .a-doc.held .disc {
-  transform: scale(1.2);
-  stroke: var(--accent);
-}
-/* Over any doc dragged into its corner */
-.ma-back {
-  position: absolute;
-  z-index: 1;
-  right: 8px;
-  bottom: 8px;
-  animation: g-fade var(--duration-fast) var(--ease-smooth-out);
-}
-@media (prefers-reduced-motion: reduce) {
-  .mini-atlas .disc {
-    transition: none;
-  }
 }

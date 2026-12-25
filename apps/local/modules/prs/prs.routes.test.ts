@@ -9,9 +9,9 @@ import { start, PR, fixture } from "../../shared/fixture";
 import { fetchRemote } from "../repos/sync";
 import type { Gh } from "./prs";
 
-describe("notes and tours", () => {
-  test("/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only", async () => {
-    const { send, json } = await start(fixture(), {
+describe("the PRs of a repo", () => {
+  test("/api/prs: the PRs gh lists and the branches with none", async () => {
+    const { json } = await start(fixture(), {
       gh: async () => JSON.stringify([PR]),
     });
     const g = await json("/api/prs");
@@ -20,39 +20,6 @@ describe("notes and tours", () => {
       g.source,
       g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry]),
     ]).toEqual(["main", "github", [["pr:7", "branch:wt/send"]]]);
-    expect(await json("/api/links")).toEqual([]);
-    const post = (body: string, type = "application/json") =>
-      send("POST", "/api/links", body, { "content-type": type });
-    expect([
-      (
-        await post(
-          JSON.stringify({ from: "pr:7", to: "branch:x", note: "same rules" })
-        )
-      ).status,
-    ]).toEqual([200]);
-    expect(
-      (await post(JSON.stringify({ from: "pr:7", to: "pr:8" }), "text/plain"))
-        .status
-    ).toBe(415);
-    for (const bad of [
-      "{}",
-      '{"from":"pr:7"}',
-      '{"from":"pr:7","to":"x:1"}',
-      '{"from":"pr:7","to":"pr:7"}',
-      '{"from":"pr:7","to":"pr:8","more":1}',
-      `{"from":"pr:7","to":"pr:8","note":"${"x".repeat(501)}"}`,
-    ]) {
-      expect([bad, (await post(bad)).status]).toEqual([bad, 400]);
-    }
-    expect(await json("/api/links")).toEqual([
-      { from: "pr:7", to: "branch:x", note: "same rules" },
-    ]);
-    expect(
-      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
-    ).toBe(204);
-    expect(
-      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
-    ).toBe(404);
   });
 
   test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {

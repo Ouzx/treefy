@@ -7,12 +7,7 @@
 .away .turn.yours .tdot,
 .away .g-edge.lit,
 .away .gm-chk .gm-run,
-.away .a-edge.lit,
 .away .a-pulse,
 .away .atlas-empty-card .ei {
   animation-play-state: paused;
-}
-/* It pops in once, then turns: the turning alone */
-.away .lg-wip {
-  animation-play-state: running, paused;
 }

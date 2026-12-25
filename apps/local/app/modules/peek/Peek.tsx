@@ -214,10 +214,12 @@ function Peek({ p }: { p: Peeking }) {
   // The place picked among a name's: what Open and a note take
   const [place, setPlace] = useState<File>();
   const at = "word" in s ? place : s;
-  // A change being read is never left from here
-  const { view } = route.value;
+  // A change being read is never left from here, nor a doc for itself
+  const { view, doc } = route.value;
   const leaves =
-    at && view !== "review" && view !== "wizard" && view !== "diff";
+    at &&
+    !["review", "wizard", "diff"].includes(view) &&
+    !("doc" in at && at.doc === doc);
   // Which way the last step went, for its slide
   const was = useRef(p.steps.length);
   const way =

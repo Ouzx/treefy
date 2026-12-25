@@ -38,15 +38,12 @@ test("a branch with no PR yet sits in the PR atlas beside the PRs, on its base, 
       }),
     ],
   };
-  const { nodes } = prsGraph(g, [], () => undefined);
+  const { nodes } = prsGraph(g);
   const [pr, branch] = nodes;
-  expect([pr!.label, pr!.sub]).toEqual([
-    "#12 Pour a second cup",
-    "robin · wt/pour",
-  ]);
+  expect([pr!.label, pr!.sub]).toEqual(["#12 Pour a second cup", undefined]);
   expect([branch!.label, branch!.sub, branch!.state, branch!.base]).toEqual([
     "wt/wide",
-    "no PR yet · feat: a wider chime",
+    "no PR yet",
     "local",
     "main",
   ]);

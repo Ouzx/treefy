@@ -12,18 +12,9 @@ import { go, name, src } from "../store";
 import type { Commit, Side } from "../types";
 import { Avatar } from "./bits";
 import { Kind } from "./Crumbs";
-import { ago, plural } from "./util";
+import { ago } from "./util";
 import { VList } from "./VList";
 import type { VApi } from "./VList";
-
-export interface Naming {
-  doc: string;
-  title: string;
-  id: string;
-  node: string;
-  symbol?: string;
-  line?: number;
-}
 
 /** Code whose history is asked: some lines of a file, a symbol of it, or the whole file. */
 export interface Asked {
@@ -147,36 +138,30 @@ function placesOf(outline: readonly Definition[]) {
 }
 
 /**
- * A file's outline, as VS Code's Outline view lists it: its symbols by their nesting, each with the nodes that name it and a dot
- * where the change touches it; the symbol the view is in lit, and kept in sight as the file scrolls. A long file's draws only the
- * rows near its view.
+ * A file's outline, as VS Code's Outline view lists it: its symbols by their nesting, a dot where the change touches one; the symbol
+ * the view is in lit, and kept in sight as the file scrolls. A long file's draws only the rows near its view.
  */
 export function Outline({
   outline,
-  names,
   touched,
   inView,
   onSymbol,
-  onNode,
 }: {
   outline: Definition[];
-  names: Naming[];
   touched: ReadonlySet<number>;
   inView?: Definition;
   onSymbol: (s: Definition) => void;
-  onNode: (n: Naming) => void;
 }) {
   const list = useRef<VApi>(undefined);
   const lit = inView ? outline.indexOf(inView) : -1;
   useLayoutEffect(() => list.current?.show(lit, "near"), [inView]);
   const places = useMemo(() => placesOf(outline), [outline]);
   // As the last draw has them: a row drawn before calls them as it is
-  const on = useRef({ onSymbol, onNode });
-  on.current = { onSymbol, onNode };
+  const on = useRef(onSymbol);
+  on.current = onSymbol;
   const row = useCallback(
     (i: number) => {
       const s = outline[i]!;
-      const by = names.filter((n) => n.symbol === s.path);
       let hit = false;
       for (let l = s.line; l <= s.end && !hit; l++) {
         hit = touched.has(l);
@@ -195,43 +180,20 @@ export function Outline({
             type="button"
             class="ol-b"
             title={`${s.path}, lines ${s.line}–${s.end}`}
-            onClick={() => on.current.onSymbol(s)}
+            onClick={() => on.current(s)}
           >
             <Kind kind={s.kind} />
             <span class="ol-n">{s.name}</span>
             {hit && <span class="ol-dot" title="The change touches it" />}
             <span class="ol-l num">{s.line}</span>
           </button>
-          {by.length > 0 && (
-            <div class="ol-nodes">
-              {by.slice(0, 3).map((n) => (
-                <button
-                  type="button"
-                  key={`${n.doc}#${n.id}`}
-                  class="chip link"
-                  title={`${n.title} › ${n.node}`}
-                  onClick={() => on.current.onNode(n)}
-                >
-                  {n.node}
-                </button>
-              ))}
-              {by.length > 3 && (
-                <span class="faint">{plural(by.length - 3, "more node")}</span>
-              )}
-            </div>
-          )}
         </div>
       );
     },
-    [outline, names, touched, lit, places]
+    [outline, touched, lit, places]
   );
   if (!outline.length) {
-    return (
-      <p class="ol-none faint">
-        No symbols here: the outline lists what opens on a keyword, a class's
-        members, and a Markdown file's headings.
-      </p>
-    );
+    return <p class="ol-none faint">No symbols here.</p>;
   }
   return (
     <div class="ol" role="tree" aria-label="The file's symbols">

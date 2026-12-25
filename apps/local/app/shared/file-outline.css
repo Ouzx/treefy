@@ -1,4 +1,4 @@
-/* Beside a file: its outline, the symbol in view lit, a dot where the change touches one, the nodes that name it */
+/* Beside a file: its outline, the symbol in view lit, a dot where the change touches one */
 .vmain {
   position: relative;
   flex: 1;
@@ -125,20 +125,6 @@
   100% {
     box-shadow: 0 0 0 3px var(--amber-soft);
   }
-}
-.ol-nodes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding: 1px 8px 8px 32px;
-  font-size: var(--text-xs);
-}
-/* A block, not a flex row, so a long name ends in an ellipsis inside its padding, never cut against the chip's edge */
-.ol-nodes .chip {
-  display: inline-block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 @media (max-width: 1180px) {
   .vside {

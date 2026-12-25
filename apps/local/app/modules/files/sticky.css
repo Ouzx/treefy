@@ -13,7 +13,7 @@
 }
 .ss-l {
   display: grid;
-  grid-template-columns: 56px 4px max-content;
+  grid-template-columns: 56px max-content;
   font: var(--code-size, 13px) var(--font-mono);
   line-height: var(--row);
   white-space: nowrap;
