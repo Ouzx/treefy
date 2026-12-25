@@ -3525,7 +3525,8 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       await expect(says).toHaveText(now);
       return says.evaluate((x) => ({
         cut: x.scrollHeight > x.clientHeight,
-        row: Math.round(x.closest(".mo-row")!.getBoundingClientRect().height),
+        // As laid out: on screen, a half pixel goes either way while the row eases in
+        row: getComputedStyle(x.closest(".mo-row")!).height,
         shown: Math.round(
           x.clientHeight /
             Number(getComputedStyle(x).lineHeight.replace("px", ""))
@@ -5671,7 +5672,10 @@ test("a link into a linked repo opens its doc over the page, its code and its ow
       .locator(".prose [data-doc]", { hasText: "warm the pot" })
       .click();
     const card = page.locator(".pk");
-    await expect(card.locator("h3")).toHaveText("warm the pot");
+    // The first press connects teapot and reads it, behind what the other checks have the server read
+    await expect(card.locator("h3")).toHaveText("warm the pot", {
+      timeout: 20_000,
+    });
     // Its code is teapot's, read there
     await card.locator(".hereref").click();
     await expect(card.locator(".pk-l.hit").first()).toContainText(
