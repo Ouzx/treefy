@@ -114,34 +114,21 @@ async function onPr(
     return;
   }
   // Each repo's still open, at the head this review read there
-  const prs = prsHere().get(entry) ?? [];
-  toGitHub(
-    [entry],
-    kind,
-    prs.flatMap(({ repo = "", number, title, state }) => {
-      const sha = r.repos.find((x) => x.path === repo)?.head;
-      return number && sha && takes(state)
-        ? [
-            {
-              repo,
-              ...((repo || prs.length > 1) && { name: repoName(repo) }),
-              number,
-              title,
-              sha,
-            },
-          ]
-        : [];
-    })
-  );
-}
-
-/** A verdict on a change's PRs, or one taken back, as the setting says: `entries` the branches its words are read from, the first its own. */
-function toGitHub(
-  entries: string[],
-  kind: Verdict["kind"] | undefined,
-  prs: GhPr[]
-) {
-  const entry = entries[0]!;
+  const all = prsHere().get(entry) ?? [];
+  const prs = all.flatMap(({ repo = "", number, title, state }): GhPr[] => {
+    const sha = r.repos.find((x) => x.path === repo)?.head;
+    return number && sha && takes(state)
+      ? [
+          {
+            repo,
+            ...((repo || all.length > 1) && { name: repoName(repo) }),
+            number,
+            title,
+            sha,
+          },
+        ]
+      : [];
+  });
   if (!prs.length || !src.value?.act) {
     return;
   }
@@ -153,11 +140,9 @@ function toGitHub(
     }
     return;
   }
-  const words = entries
-    .flatMap((e) => wordsOf(notes.value, e) || [])
-    .join("\n");
+  const words = wordsOf(notes.value, entry);
   const what = onGitHub(settings.value.ghVerdict, kind, words);
-  const v = { at: name.value, entry, prs, kind, words };
+  const v = { at, entry, prs, kind, words };
   if (what === "send") {
     void sendVerdict(v);
   } else if (what === "ask") {
@@ -356,25 +341,35 @@ export function judge(
     nextKind.value = noting.value ? nextKind.value : "must-fix";
   }
   const box = kind === "changes" ? noting.value : undefined;
-  if (box) {
-    noting.value = { ...box, must: true };
-    // Its PR hears of it once the box is gone, with the words written in it
-    forget = noting.subscribe((n) => {
-      if (n?.id !== box.id) {
-        forget();
-        void onPr(entry, kind, r);
-      }
-    });
-  } else {
-    void onPr(entry, kind, r);
-  }
   const must = notes.value.filter(
     (n) => n.entry === entry && n.kind === "must-fix" && !n.resolved
   ).length;
+  // Approved over what you said must change first: kept here, never told to its PR as if nothing were open
+  const held = kind === "approved" && must > 0;
+  if (box) {
+    noting.value = { ...box, must: true };
+    const at = name.value;
+    // Its PR hears of it once the box is gone, with the words written in it; not one gone as another project opened
+    forget = noting.subscribe((n) => {
+      if (n?.id !== box.id) {
+        forget();
+        if (name.value === at) {
+          void onPr(entry, kind, r);
+        }
+      }
+    });
+  } else if (!held) {
+    void onPr(entry, kind, r);
+  }
+  const told =
+    settings.value.ghVerdict !== "never" &&
+    prsHere()
+      .get(entry)
+      ?.some((p) => p.number && takes(p.state));
   toast(
     kind === "approved"
-      ? must
-        ? `Approved, but ${plural(must, "must-fix is", "must-fixes are")} still open`
+      ? held
+        ? `Approved here, but ${plural(must, "must-fix is", "must-fixes are")} still open${told ? ": nothing sent to GitHub" : ""}`
         : "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
         ? "Changes requested: write each must-fix where it is"

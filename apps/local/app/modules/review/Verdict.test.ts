@@ -30,6 +30,7 @@ const {
 const { nextYours } = await import("../overview/turns");
 const {
   name,
+  notes,
   noting,
   project,
   reviewed,
@@ -220,6 +221,48 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     reviewed.value = {};
     judgeKey("changes", ENTRY, r);
     judgeKey("changes", ENTRY, r);
+    noting.value = undefined;
+    await settle();
+    expect(askingVerdict.value).toBeUndefined();
+  });
+
+  test("approved with a must-fix open, GitHub hears nothing, asked or always, and it says so; resolved, the next approval goes", async () => {
+    const note = {
+      id: "n1",
+      session: "s1",
+      created: "2026-12-22T10:00:00Z",
+      entry: ENTRY,
+      at: {},
+      kind: "must-fix" as const,
+      text: "Test the short steep",
+    };
+    for (const ghVerdict of ["ask", "always"] as const) {
+      settings.value = { ...settings.value, ghVerdict };
+      notes.value = [note];
+      judgeKey("approve", ENTRY, r);
+      await settle();
+      expect(verdicts.value[ENTRY]?.kind).toBe("approved");
+      expect(askingVerdict.value).toBeUndefined();
+      expect(posted).toEqual([]);
+      expect(said().at(-1)).toBe(
+        "Approved here, but 1 must-fix is still open: nothing sent to GitHub"
+      );
+      judgeKey("approve", ENTRY, r);
+    }
+    notes.value = [{ ...note, resolved: "2026-12-22T11:00:00Z" }];
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toHaveLength(1);
+    notes.value = [];
+  });
+
+  test("changes asked for, their box gone because another project opened: nothing is asked for that one", async () => {
+    settings.value = { ...settings.value, ghVerdict: "ask" };
+    judgeKey("changes", ENTRY, r);
+    // The other project has a branch of the same name, with a PR of its own
+    name.value = "teapot";
+    graph.value = { at: "teapot", g: G };
+    inside.value = { at: "teapot", graphs: [] };
     noting.value = undefined;
     await settle();
     expect(askingVerdict.value).toBeUndefined();
