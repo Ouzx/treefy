@@ -221,8 +221,8 @@ const Part = ({
 );
 
 /**
- * How the tree docs stand, in a line at the page's foot (`treefy health` has it whole): pressed, the docs it's about, each opening in
- * place. With none, your agent can be asked to set them up.
+ * Whether the root tree reaches every doc, in a line at the page's foot, and the ones two changes write: pressed, the docs it's about,
+ * each opening in place. What a doc names that isn't there is your agent's, by `treefy health`. With no docs, it can be asked for some.
  */
 function Health() {
   const cat = project.value!.catalog;
@@ -245,7 +245,7 @@ function Health() {
   if (!off.length) {
     return (
       <p class="health">
-        <Check size={14} /> The docs are in order.
+        <Check size={14} /> The root tree reaches every doc.
       </p>
     );
   }

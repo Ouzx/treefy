@@ -331,7 +331,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     every list 5 at first, then 10 a page, plain previous and next (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
 │   │     every row on screen has its review read by itself, two at a time, in the order shown; a page shown reads its rows
 │   │     the recent commits folded while something waits on someone (apps/local/app/modules/overview/Overview.tsx#Part)
-│   │     the docs' health one line at its foot, as treefy health has it whole; pressed, the docs it's about, each opening in place (apps/local/app/modules/overview/Overview.tsx#Health, packages/core/src/review/health.ts#factsOf)
+│   │     one quiet line at its foot: that the root tree reaches every doc, or the docs it doesn't and the ones two changes write, pressed, each opening in place; what a doc names that isn't there is their agent's, by treefy health alone (apps/local/app/modules/overview/Overview.tsx#Health, packages/core/src/review/health.ts#factsOf)
 │   │     with no root tree, that line asks your agent to set treefy up as the skill says (apps/local/app/store.ts#SETUP_ASK)
 │   │     with no PR to merge, one column (apps/local/app/modules/overview/MergeOrder.tsx#ordered)
 │   │   ├── The merge order → beside what's next, its title on the same line: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]

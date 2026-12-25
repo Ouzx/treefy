@@ -1332,3 +1332,19 @@ test("each stop of both tours points at a part the page has, and its words fit t
     await expect(page.locator(".tour-card")).toHaveCount(0);
   }
 });
+
+test("Overview's line on the docs says what it looked at: the root tree's reach, not that all is in order", async ({
+  page,
+}) => {
+  await page.route("**/api/project?*", async (r) => {
+    const project = await (await r.fetch()).json();
+    for (const f of project.catalog.flows) {
+      f.variants = f.variants.slice(0, 1);
+    }
+    await r.fulfill({ json: project });
+  });
+  await open(page, "#overview");
+  await expect(page.locator(".health")).toHaveText(
+    "The root tree reaches every doc."
+  );
+});
