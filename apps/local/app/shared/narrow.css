@@ -1,7 +1,4 @@
 @media (max-width: 1180px) {
-  .panes4 {
-    --root-w: 220px;
-  }
   .wizard {
     grid-template-columns: min(var(--side-l, 280px), 50%) minmax(0, 1fr);
   }
@@ -38,39 +35,15 @@
     transform: translateX(24px);
   }
 }
+/* A phone's switch between a page's two sides (Files) */
+.mbar {
+  display: none;
+}
 @media (max-width: 900px) {
   .mbar {
     display: flex;
     padding: 8px 12px;
     border-bottom: 1px solid var(--border);
-  }
-  .panes4,
-  .panes4.noroot,
-  .panes4.withfiles,
-  .panes4.noroot.withfiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .panes4 > * {
-    grid-column: 1 !important;
-  }
-  .panes4 > .splitter,
-  .panes4 > .filespane {
-    display: none;
-  }
-  .panes4[data-mobile="root"] > .flowpane,
-  .panes4[data-mobile="root"] > .chgpane {
-    display: none;
-  }
-  .panes4[data-mobile="flow"] > .rootpane,
-  .panes4[data-mobile="flow"] > .chgpane {
-    display: none;
-  }
-  .panes4[data-mobile="changes"] > .rootpane,
-  .panes4[data-mobile="changes"] > .flowpane {
-    display: none;
-  }
-  .panes4.noroot[data-mobile="root"] > .rootpane {
-    display: block;
   }
   .wizard {
     grid-template-columns: minmax(0, 1fr);
@@ -153,12 +126,6 @@
     display: none;
   }
   /* A pane's head: its title keeps room to read, its tools wrap under it */
-  .phead {
-    flex-wrap: wrap;
-  }
-  .phead .pt {
-    flex-basis: 160px;
-  }
   /* The tour's card goes to the top while the part it points at is low on the screen, as the review session is */
   .tour-card.up {
     top: max(16px, env(safe-area-inset-top, 0px));

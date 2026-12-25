@@ -418,6 +418,8 @@ export const Trash = (p: P) =>
 export const Dot = (p: P) =>
   svg(<circle cx="12" cy="12" r="4" fill="currentColor" stroke="none" />, p);
 export const FoldAll = (p: P) => svg(<path d="m7 4 5 5 5-5M7 20l5-5 5 5" />, p);
+export const UnfoldAll = (p: P) =>
+  svg(<path d="m7 9 5-5 5 5M7 15l5 5 5-5" />, p);
 /** A path's icon from Charmed Icons, as VS Code draws it, at the size asked; its colors follow the theme (the --ci-* variables in styles.css). */
 export const PathIcon = ({
   path,

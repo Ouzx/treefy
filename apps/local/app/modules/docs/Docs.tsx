@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Badge, Empty, Loading } from "../../shared/bits";
 import { CodeHistory } from "../../shared/FileSide";
-import { DetailsToggle, FlowTree } from "../../shared/FlowTree";
+import { FlowTree } from "../../shared/FlowTree";
 import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
@@ -15,7 +15,7 @@ import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
 import { links as linksOf, model } from "../../shared/tree";
 import { ago, plural, toggle } from "../../shared/util";
-import { go, name, project, src, writeNote } from "../../store";
+import { go, name, project, src } from "../../store";
 import type { Commit } from "../../types";
 
 /** A wikilink's doc as a path in the catalog. */
@@ -313,7 +313,6 @@ function Doc({
             <div class="tch">
               <span>Tree</span>
               <span class="spacer" />
-              <DetailsToggle />
               <button
                 type="button"
                 class="btn small ghost"
@@ -344,17 +343,12 @@ function Doc({
               closed={closed}
               sel={hot}
               decor={(id) => ({
-                section: secOf.has(id) ? { changed: false } : undefined,
                 hidden: closed.has(id)
                   ? m.order.filter((x) => x.startsWith(`${id}.`)).length
                   : 0,
               })}
               onPress={showNode}
-              onOpen={showNode}
               onFold={(id) => setClosed((c) => toggle(c, id))}
-              onComment={(id) =>
-                writeNote({ doc: path, node: m.names.get(id) ?? id })
-              }
               onRef={(pl) => void openRef(path, pl)}
               onWiki={(l) => {
                 const to = resolveDoc(cat, l.doc);

@@ -1,139 +1,78 @@
-/* Review: four panels (root tree, flow, changes, files) */
-.panesbox {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.panesbox > .panes4 {
-  flex: 1;
-}
-.mbar {
-  display: none;
-}
-/* Five tracks, each panel's own: the root tree, the flow's tree, the splitter, the code, the files; a panel folded sets its track.
-   The flow's tree is as wide as its widest row's step, name and badges (what a row says after its dot fills what's left, .gsay),
-   at least 260px and never past a third of it and the code, so the code gains the most; its edge dragged, a share of the code's
-   (.manual) */
-.panes4 {
-  --t-root: var(--root-w, 264px);
-  --t-flow: fit-content(
-    max(
-      260px,
-      calc((100% - var(--t-root) - var(--t-split) - var(--t-files)) / 3)
-    )
-  );
-  --t-split: 7px;
-  --t-files: 0px;
+/* Review: the one tree beside the node picked in it (ADR-153); the line between them drags (shared/SideLine.tsx) */
+.onepanes {
   display: grid;
   min-height: 0;
   grid-template-columns:
-    var(--t-root) var(--t-flow) var(--t-split) minmax(300px, 1fr)
-    var(--t-files);
-}
-.panes4.manual {
-  --t-flow: minmax(240px, var(--flow, 0.85fr));
-}
-.panes4:not(.manual, .noflow, .snapping) > .flowpane {
-  min-width: 260px;
-}
-/* Its PR's trees show each node in full, its code under its name: room for a path */
-.panes4:not(.manual, .noflow, .snapping) > .flowpane:has(.saidtrees) {
-  min-width: 360px;
-}
-/* Its rows set its width, not its header's title, which ellipsizes to fit them, nor its words around the tree (flags, sections, a
-   node's opened under it), which wrap to it */
-.flowpane > .phead > .pt,
-.flowpane > :not(.phead, .ftree, :has(> .saidtrees)),
-.saidtrees > p,
-.flowpane .grp > .gx {
-  contain: inline-size;
-}
-.panes4.noroot {
-  --t-root: 0px;
-}
-.panes4.withfiles {
-  --t-files: min(var(--side-w, 260px), 40%);
-}
-/* The flow's tree folded, by Shift+Z or its edge dragged all the way narrow: a strip whose double chevron, centred, opens it again,
-   the code taking the width; its edge stays, to drag it back out to any width. While the edge is dragged past the snap it takes the
-   strip at once (.snapping), easing there and back (.snapmove); a phone shows one pane at a time instead */
-.flowopen {
-  display: none;
+    min(var(--side-l, clamp(280px, 27%, 520px)), 60%)
+    minmax(0, 1fr);
 }
 @media (min-width: 901px) {
-  .panes4.snapmove {
-    transition: grid-template-columns var(--duration-medium)
-      var(--ease-smooth-out);
+  .onepanes > :is(.flowpane, .sideline) {
+    grid-area: 1 / 1;
   }
-  .panes4:is(.noflow, .snapping) {
-    --t-flow: minmax(44px, 0fr);
+  .onepanes > .chgpane {
+    grid-area: 1 / 2;
   }
-  .panes4:is(.noflow, .snapping) > .flowpane > :not(.flowopen) {
+  .totree {
     display: none;
   }
-  .panes4:is(.noflow, .snapping) > .flowpane {
-    display: grid;
-    place-items: center;
-  }
-  .panes4:is(.noflow, .snapping) .flowopen {
-    display: grid;
-    place-items: center;
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--border);
-    border-radius: 50%;
-    background: var(--surface);
-    color: var(--fg-2);
-    animation: flowopen-in var(--duration-medium) var(--ease-smooth-out) both;
-    transition:
-      transform var(--duration-fast) var(--ease-spring),
-      background-color var(--duration-quick) var(--ease-smooth-out),
-      border-color var(--duration-quick) var(--ease-smooth-out),
-      color var(--duration-quick) var(--ease-smooth-out);
-  }
-  .panes4:is(.noflow, .snapping) .flowopen svg {
-    transition: transform var(--duration-fast) var(--ease-spring);
-  }
-  .panes4:is(.noflow, .snapping) .flowopen:hover {
-    background: var(--hover);
-    border-color: var(--border-2);
-    color: var(--fg);
-  }
-  .panes4:is(.noflow, .snapping) .flowopen:hover svg {
-    transform: translateX(2px);
-  }
-  .panes4:is(.noflow, .snapping) .flowopen:active {
-    transform: scale(var(--press));
-    transition-duration: var(--duration-micro);
-  }
 }
-@keyframes flowopen-in {
-  from {
-    opacity: 0;
-    transform: translateX(-8px);
-  }
-}
-.rootpane {
-  grid-column: 1;
+.onepanes > .flowpane {
   border-right: 1px solid var(--border);
   background: var(--bg-2);
+  /* The page holds a row's place itself as the tree unfolds (Panes.tsx) */
+  overflow-anchor: none;
 }
-.flowpane {
-  grid-column: 2;
-}
-.panes4 > .splitter {
-  grid-column: 3;
-}
-.chgpane {
-  grid-column: 4;
-  background: var(--bg-2);
-  --stick: 55px;
-}
-/* Its line over its own border, in its grid area (shared/SideLine.tsx) */
-.filespane,
-.panes4 > .sideline {
-  grid-column: 5;
-  grid-row: 1;
+/* A phone shows one at a time: the tree, then the node pressed in it, with the way back */
+@media (max-width: 900px) {
+  .onepanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .onepanes[data-phone="tree"] > .chgpane,
+  .onepanes[data-phone="read"] > .flowpane {
+    display: none;
+  }
+  /* The header's title has the width, the filter and the progress beside its branches; reading a node, it's one line */
+  .rhead {
+    gap: 6px 12px;
+    padding: 10px 16px;
+  }
+  .rtitle {
+    display: contents;
+  }
+  .rtitle h1 {
+    grid-column: 1 / -1;
+  }
+  .review:has(> .onepanes[data-phone="read"]) .rtitle h1 {
+    grid-column: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .review:has(> .onepanes[data-phone="read"])
+    :is(.rfacts, .pstack, h1 > .faint) {
+    display: none;
+  }
+  .totree {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    background: var(--glass-bg);
+    backdrop-filter: var(--blur);
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .onepanes > .chgpane {
+    --stick: 44px;
+  }
 }
 .filespane {
   border-left: 1px solid var(--border);
@@ -161,64 +100,6 @@
 .filespane .xs > .cnt {
   order: 2;
 }
-.filespane .xs > .dot {
-  order: 1;
-}
-.panes4.noroot > .rootpane {
-  display: none;
-}
-.phead {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 12px 8px 16px;
-  border-bottom: 1px solid var(--border);
-}
-.flowpane .phead {
-  padding-left: 8px;
-}
-.chgpane .phead,
-.filespane .phead {
-  background: color-mix(in srgb, var(--bg-2) 88%, transparent);
-}
-/* A narrow pane's title keeps a few words: its controls go under it rather than squeeze it to a letter */
-.phead {
-  flex-wrap: wrap;
-}
-.phead .pt {
-  min-width: min(9em, 100%);
-  flex: 1;
-}
-.phead .t {
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  font-size: var(--text-base);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.phead .p {
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.phead .r {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex: none;
-  margin-left: auto;
-}
-.iconbtn.on {
-  background: var(--active);
-  color: var(--fg);
-}
 /* A panel's on and off: an edged control in the text's own color, lit in the blue while its panel shows */
 .iconbtn.ptoggle {
   border-color: var(--border-2);
@@ -228,73 +109,6 @@
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
   background: var(--accent-soft-2);
   color: var(--accent);
-}
-.docstate {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-}
-.rtree {
-  padding: 4px 0 24px;
-}
-.rtree .psec {
-  padding: 12px 16px 8px;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-  display: flex;
-  gap: 8px;
-}
-.rtree .psec .n {
-  margin-left: auto;
-  font-variant-numeric: tabular-nums;
-}
-.rtree .grp.quiet .gt {
-  color: var(--fg-3);
-}
-.rtree .grp.touch .gt {
-  color: var(--fg);
-  font-weight: 500;
-}
-.rtree .grp.sel .gt {
-  color: var(--fg);
-}
-.rtree .grp.done .gt {
-  color: var(--fg-2);
-  font-weight: 400;
-}
-.rn {
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-}
-.loosedoc .gt {
-  color: var(--amber) !important;
-}
-.loosehelp {
-  padding: 20px;
-  color: var(--fg-2);
-  font-size: var(--text-base);
-  max-width: 62ch;
-  display: grid;
-  gap: 16px;
-  justify-items: start;
-}
-/* The trees its PR draws, where no doc has a flow for the change: as wide as the pane, each rising in after the one before */
-.loosehelp:has(.saidtrees) {
-  max-width: none;
-  align-content: start;
-  overflow: auto;
-}
-.saidtrees {
-  display: grid;
-  gap: 12px;
-  min-width: 100%;
-}
-.saidtrees .treecard {
-  margin: 0;
-  animation: fade-up var(--duration-fast) var(--ease-smooth-out) backwards;
-  animation-delay: calc(var(--i) * var(--duration-stagger));
 }
 .linkish {
   border: 0;

@@ -26,7 +26,6 @@ type Pane = { scrollTop: number; scrollLeft: number };
 /** The panes whose scroll a step of history keeps, each the first that matches: the page, Review's, Files' file, a doc, the Wizard's. */
 export const PANES = [
   "html",
-  ".rootpane",
   ".flowpane",
   ".chgpane",
   ".filespane",

@@ -17,7 +17,6 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { set } = await import("../../store");
 const { cardsOf, changesFor } = await import("../review/cards");
 const { diffItems, keysOf } = await import("./diff");
 
@@ -57,13 +56,10 @@ describe("Diff's cards: the change file by file, as GitHub's Files changed", () 
     ]);
   });
 
-  test("one card a file, a file with no lines too; one a change when the settings split files by their changes", () => {
-    const cards = () =>
-      cardsOf(diffItems(change)).map(({ its }) => its.map((x) => x.key));
-    expect(cards().map((c) => c.length)).toEqual([1, 2, 1, 1, 1]);
-    set({ split: true });
-    expect(cards().map((c) => c.length)).toEqual([1, 1, 1, 1, 1, 1]);
-    set({ split: false });
+  test("one card a file, a file with no lines too", () => {
+    expect(cardsOf(diffItems(change)).map(({ its }) => its.length)).toEqual([
+      1, 2, 1, 1, 1,
+    ]);
   });
 });
 

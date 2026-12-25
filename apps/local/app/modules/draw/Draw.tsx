@@ -73,7 +73,7 @@ export function Draw() {
   );
 }
 
-/** One tree, every node in full: a node's badge or dot folds it, a press highlights it; its legend's markers are its filters. */
+/** One tree: a node's dot folds it, a press reads it in full; its legend's markers are its filters. */
 function Drawn({ src }: { src: string }) {
   const m = useMemo(() => model(src), [src]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -117,7 +117,6 @@ function Drawn({ src }: { src: string }) {
       )}
       <FlowTree
         tree={m.tree}
-        full
         closed={closed}
         keep={shown && ((id) => shown.has(id))}
         sel={sel}

@@ -32,33 +32,34 @@
     box-shadow: inset 3px 0 0 var(--accent-fill);
   }
 }
-/* R7 More of the file around a change: a quiet row each way, its arrow nudging on hover; the lines it brings fade in */
+/* R7 More of the file around a change: a quiet row where lines are left out, its arrow nudging on hover; the lines it brings fade in */
+.cgap,
 .cmore {
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 100%;
   height: 28px;
-  padding: 0 0 0 32px;
-  border: 0;
-  border-block: 1px dashed var(--border);
   background: var(--bg-2);
   color: var(--fg-3);
   font: 500 var(--text-sm) var(--font-sans);
+}
+.cgap {
+  min-width: 100%;
+  padding-right: 12px;
+}
+.cmore {
+  flex: none;
+  gap: 8px;
+  padding: 0 12px 0 32px;
+  border: 0;
+  background: none;
   text-align: left;
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out);
+  transition: color var(--duration-quick) var(--ease-smooth-out);
 }
-.cmore.up {
-  border-top: 0;
-}
-.cmore.down {
-  border-bottom: 0;
+/* With no words after it, all of the row is its button's */
+.cmore:only-child {
+  flex: 1;
 }
 .cmore:hover {
-  background: var(--accent-soft);
   color: var(--accent);
 }
 .cmore .cma {
@@ -76,49 +77,11 @@
 .cmore:active .cma {
   transform: scale(0.8);
 }
-.cgap {
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  min-width: 100%;
-  height: 28px;
-  padding-right: 12px;
-  border-block: 1px dashed var(--border);
-  background: var(--bg-2);
-  color: var(--fg-3);
-  font: 500 var(--text-sm) var(--font-sans);
-}
-.cgap .cmore {
-  width: auto;
-  min-width: 0;
-  height: 100%;
-  padding: 0 8px;
-  border: 0;
-  background: none;
-}
-.cgap .cmore:first-child {
-  padding-left: 32px;
-}
-.cgap .cmore.both {
-  gap: 8px;
-}
-.cgap .cmore:hover {
-  background: var(--accent-soft);
-}
 .cgap .ctx {
-  margin-left: 8px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.hbar {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 12px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-2);
-  font-size: var(--text-sm);
 }
 .cl.xtra {
   background: color-mix(in srgb, var(--bg-2) 60%, transparent);
@@ -180,12 +143,6 @@
 }
 .nrow:active .nck {
   transform: scale(0.85);
-}
-.nfoot {
-  padding: 8px 12px 4px;
-  font-size: var(--text-sm);
-  border-top: 1px solid var(--border);
-  margin-top: 4px;
 }
 /* Whitespace alone, faded; a moved block reads as GitHub shows it, removed and added */
 .cl.wsq .src {

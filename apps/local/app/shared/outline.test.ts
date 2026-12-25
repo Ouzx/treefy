@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 
 import { factsOf } from "./derive";
 
-// The store the outline reads its settings from sets the page's theme on the document: a stand-in for the browser's
+// The store sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
   documentElement: {
     setAttribute() {},
@@ -70,7 +70,7 @@ test("a catalog with no root doc has no loose doc, as the review flags none: the
   expect([facts.rooted, facts.reached, facts.loose]).toEqual([false, 0, []]);
 });
 
-test("a doc a parent and one of its children both attach sits under the parent, so the last row it draws ends its rails", () => {
+test("a doc a parent and one of its children both attach sits under the parent", () => {
   const cat: Catalog = {
     root: "docs/index.md",
     roots: ["docs/index.md"],
@@ -81,10 +81,10 @@ test("a doc a parent and one of its children both attach sits under the parent, 
       flow("docs/b.md"),
     ],
   };
-  expect(outline(cat).map((r) => [r.path, r.depth, r.rails])).toEqual([
-    ["docs/index.md", 0, ""],
-    ["docs/a.md", 1, "├── "],
-    ["docs/b.md", 1, "└── "],
+  expect(outline(cat).map((r) => [r.path, r.depth])).toEqual([
+    ["docs/index.md", 0],
+    ["docs/a.md", 1],
+    ["docs/b.md", 1],
   ]);
 });
 

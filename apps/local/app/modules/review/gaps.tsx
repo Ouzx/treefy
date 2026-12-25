@@ -275,27 +275,16 @@ function GapRows({
   return (
     <div class="cgaps">
       {rows(o.head)}
-      {left !== 0 &&
-        (g.up && g.down ? (
-          <div class="cgap">
-            <button
-              type="button"
-              class="cmore both"
-              onClick={() => onGrow(ALL, 0)}
-              title="Show the lines between these changes"
-            >
-              <span class="cma">↕</span>
-              {left === undefined ? "More lines" : plural(left, "line")}
-            </button>
-            {context && <span class="ctx mono">{context}</span>}
-          </div>
-        ) : (
+      {left !== 0 && (
+        <div class="cgap">
           <MoreLines
-            dir={g.up ? "up" : "down"}
+            dir={g.up ? (g.down ? "both" : "up") : "down"}
             left={left}
-            onMore={() => (g.up ? onGrow(0, ALL) : onGrow(ALL, 0))}
+            onMore={() => (g.up && !g.down ? onGrow(0, ALL) : onGrow(ALL, 0))}
           />
-        ))}
+          {g.up && context && <span class="ctx mono">{context}</span>}
+        </div>
+      )}
       {rows(o.tail)}
     </div>
   );

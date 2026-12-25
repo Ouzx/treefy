@@ -7,6 +7,7 @@ import type { Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 import { PrMark } from "./PrMark";
 import { prCalled } from "./prs";
+import { tip } from "./Tip";
 import { hue } from "./util";
 
 /** Draws a component again every so often, so a time it tells ("2 minutes ago") keeps up. */
@@ -246,6 +247,31 @@ export const Pill = ({
   );
 };
 
+/** The mark of a must-read node, on its own line alone, never on the nodes under it: a stop sign. */
+export const MustMark = () => (
+  <span
+    class="mustmark"
+    role="img"
+    aria-label="Must read"
+    {...tip("Must read: its doc says a mistake here costs")}
+  >
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.1"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M8.4 2.8h7.2l5.6 5.6v7.2l-5.6 5.6H8.4l-5.6-5.6V8.4z" />
+      <path d="M12 7.6v5.2M12 16.3v.1" />
+    </svg>
+  </span>
+);
+
 /** Spans in their looks: code references and wikilinks are buttons that go where they point. */
 export function Spans({
   spans,
@@ -273,23 +299,20 @@ export function Spans({
           const place = { path: s.path!, line: s.line, symbol: s.symbol };
           const text =
             s.kind === "code" ? <span class="s-code">{s.text}</span> : s.text;
-          return onRef ? (
+          return (
             <button
               key={i}
               type="button"
               class="s-coderef"
               title={`Open ${s.path}${s.symbol ? `#${s.symbol}` : s.line ? `:${s.line}` : ""}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onRef(place);
-              }}
+              // With no one to open it, it says its place, as the prose's do: the page around it opens it (modules/review/Here.tsx)
+              data-path={s.path}
+              data-line={s.line}
+              data-symbol={s.symbol}
+              onClick={onRef && ((e) => (e.stopPropagation(), onRef(place)))}
             >
               {text}
             </button>
-          ) : (
-            <span key={i} class="s-coderef">
-              {text}
-            </span>
           );
         }
         if (s.kind === "wikilink") {
@@ -302,10 +325,14 @@ export function Spans({
               title={`Open ${s.doc}`}
               // Its doc, as the prose's links carry theirs: one into a linked repo opens there (Linked.tsx)
               data-doc={s.doc}
-              onClick={(e) => {
-                e.stopPropagation();
-                onWiki?.({ doc: s.doc, node: s.node });
-              }}
+              data-node={onWiki ? undefined : s.node}
+              onClick={
+                onWiki &&
+                ((e) => (
+                  e.stopPropagation(),
+                  onWiki({ doc: s.doc, node: s.node })
+                ))
+              }
             >
               {words}
             </button>

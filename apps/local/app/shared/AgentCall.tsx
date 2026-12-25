@@ -47,20 +47,34 @@ function keepIn(el: HTMLElement) {
 const peeks = new WeakMap<Element, (on: boolean) => void>();
 
 /**
+ * Your agent's word on a place, where it's one to weigh: a ✗, a ? or a doubt. A place it calls fine to skim shows nothing.
+ */
+export function CallPop({
+  calls = [],
+  doubts = [],
+  ...more
+}: Partial<Parameters<typeof Pop>[0]>) {
+  const weighed = calls.filter((c) => c.call !== "✓");
+  return weighed.length || doubts.length ? (
+    <Pop calls={weighed} doubts={doubts} {...more} />
+  ) : null;
+}
+
+/**
  * Your agent's calls and doubts on a place behind one mark, its own (bits.tsx#CallMark): the one that weighs most's. Hovering it
  * shows them, pressing it opens them until a press outside or Esc closes them, as the browser closes a popover; it is a button, so the
  * keys reach it too. They open from the mark, down and to the right, on a plain surface edged in your agent's color, never tinted by
  * the line under it: each one's mark, whose it is ("Your agent's call: …", "Your agent's doubt") in that color, where it is, its title
  * and its words; each a place a right-click mentions in the review session. `onHover` tells when the pointer or the keys are on it.
  */
-export function CallPop({
-  calls = [],
-  doubts = [],
+function Pop({
+  calls,
+  doubts,
   cls = "",
   onHover,
 }: {
-  calls?: readonly TourStep[];
-  doubts?: readonly Doubted[];
+  calls: readonly TourStep[];
+  doubts: readonly Doubted[];
   cls?: string;
   onHover?: (on: boolean, el: Element) => void;
 }) {
@@ -71,9 +85,8 @@ export function CallPop({
   // Opened by a hover, it goes when the pointer does; pressed, it stays
   const held = useRef(false);
   const timer = useRef(0);
-  // The one that weighs most, in Read first's order: ✗, ?, a doubt, ✓
-  const most = worst(calls.map((c) => c.call));
-  const mark = !most || (most === "✓" && doubts.length) ? DOUBT : most;
+  // The one that weighs most: ✗, ?, a doubt
+  const mark = worst(calls.map((c) => c.call)) ?? DOUBT;
   const show = (pin: boolean) => {
     clearTimeout(timer.current);
     held.current ||= pin;

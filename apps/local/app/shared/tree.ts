@@ -1,4 +1,12 @@
-import { label, markers, nodes, parse, textOf, hueOf } from "@treefy/core";
+import {
+  hueOf,
+  label,
+  markers,
+  mustRead,
+  nodes,
+  parse,
+  textOf,
+} from "@treefy/core";
 import type { Diff, Node, Span, Tree } from "@treefy/core";
 
 /** A node with its id (root index, then child indexes joined by dots), its depth and its children. */
@@ -16,109 +24,9 @@ export const item = (node: Node, id: string, depth: number): Item => ({
   kids: node.children.map((c, i) => item(c, `${id}.${i}`, depth + 1)),
 });
 
-/** One drawn line: its rails, the node it belongs to, its siblings' leader width, and what it is. */
-interface Line {
-  rails: string;
-  it: Item;
-  pad: number;
-  note?: Span[];
-  gap?: true;
-  diff?: Diff;
-}
-
-/** The characters a span list draws: code without its backticks, a wikilink by its words. */
-const drawn = (spans: Span[]): number =>
-  spans.reduce(
-    (n, s) =>
-      n +
-      ("spans" in s
-        ? drawn(s.spans)
-        : s.kind === "wikilink"
-          ? [...(s.display ?? s.doc)].length
-          : [...s.text].length),
-    0
-  );
-
-/** How far a line's text runs before its leader dots. */
-const reach = (spans: Span[]) => {
-  const i = spans.findIndex((s) => s.kind === "leader");
-  return i === -1 ? 0 : drawn(spans.slice(0, i));
-};
-
-/** A line's spans with its leader dots padded so its siblings' descriptions line up, as Tidy pads them. */
-export const lead = (spans: Span[], pad: number) =>
-  spans.map((s): Span =>
-    s.kind === "leader"
-      ? {
-          kind: "leader",
-          text: ` ${".".repeat(Math.max(3, pad - reach(spans) + 3))} `,
-        }
-      : s
-  );
-
-/** The lines a tree draws, closed nodes folded, drawn as Tidy draws them (the mod's layout); `keep` leaves the other nodes out. */
-function layout(
-  roots: Item[],
-  open: (it: Item) => boolean,
-  keep: (it: Item) => boolean = () => true
-): Line[] {
-  const out: Line[] = [];
-  const notes = (it: Item, rail: string) => {
-    for (const n of it.node.notes) {
-      out.push({
-        rails: `${rail}     `,
-        it,
-        pad: 0,
-        note: n.spans,
-        diff: n.diff,
-      });
-    }
-  };
-  const walk = (all: Item[], prefix: string) => {
-    const kids = all.filter(keep);
-    const pad = Math.max(0, ...kids.map((it) => reach(it.node.spans)));
-    kids.forEach((it, i) => {
-      const last = i === kids.length - 1;
-      if (it.node.gap) {
-        out.push({
-          rails: `${prefix}│`,
-          it,
-          pad,
-          gap: true,
-          diff: it.node.gap.diff,
-        });
-      }
-      out.push({
-        rails: prefix + (last ? "└── " : "├── "),
-        it,
-        pad,
-        diff: it.node.diff,
-      });
-      notes(it, prefix + (last ? " " : "│"));
-      if (open(it)) {
-        walk(it.kids, prefix + (last ? "    " : "│   "));
-      }
-    });
-  };
-  roots.filter(keep).forEach((root, i) => {
-    if (i) {
-      out.push({ rails: "", it: root, pad: 0, gap: true });
-    }
-    const bare = !root.node.spans.length;
-    if (!bare) {
-      out.push({ rails: "", it: root, pad: 0, diff: root.node.diff });
-    }
-    notes(root, root.kids.some(keep) && open(root) ? "│" : " ");
-    if (bare || open(root)) {
-      walk(root.kids, "");
-    }
-  });
-  return out;
-}
-
 /**
  * A node and its notes, drawn as one block: where it sits (its depth, the lines of the nodes above that pass it, whether it is the
- * last of its siblings), its line and notes, and the text rails Tidy would draw them with.
+ * last of its siblings), its line and notes.
  */
 export interface Group {
   id: string;
@@ -129,14 +37,11 @@ export interface Group {
   guides: boolean[];
   /** The last of its siblings, where its parent's line ends; undefined for a root. */
   last?: boolean;
-  /** A blank or rails-only line before it, and how that line changed. */
-  gap?: { diff?: Diff; rails: string };
+  /** A blank or rails-only line before it. */
+  gap: boolean;
   diff?: Diff;
   spans: Span[];
-  /** Its line with the leader dots padded to its siblings', as text rails draw it. */
-  lead: Span[];
-  rails: string;
-  notes: { spans: Span[]; diff?: Diff; rails: string }[];
+  notes: { spans: Span[]; diff?: Diff }[];
   /** The hue of the nearest step or option at or above it: its dot's. */
   hue?: string;
   /** Whether it has children, and whether they show. */
@@ -144,62 +49,58 @@ export interface Group {
   open: boolean;
 }
 
-/** What a line's text rails say about where it sits: four characters a column, │ where a line passes, then ├── or └── for its own connector. */
-export function railsOf(rails: string) {
-  const cols = rails.match(/.{4}/g) ?? [];
-  const own = cols.pop();
-  return {
-    guides: cols.map((c) => c[0] === "│"),
-    last: own === undefined ? undefined : own[0] === "└",
-  };
-}
-
 /** A tree as blocks to draw, closed nodes folded and only the nodes `keep` keeps. */
 export function groups(
   tree: Tree,
   closed: ReadonlySet<string> = new Set(),
-  keep?: (id: string) => boolean
+  keep: (id: string) => boolean = () => true
 ): Group[] {
-  const roots = tree.roots.map((n, i) => item(n, `${i}`, 0));
-  const shown = keep && ((it: Item) => keep(it.id));
   const out: Group[] = [];
-  // Each node's hue, its own or the one above it: a node comes after its parent
-  const hues = new Map<string, string | undefined>();
-  let gap: Line | undefined;
-  for (const l of layout(roots, (it) => !closed.has(it.id), shown)) {
-    const last = out.at(-1);
-    if (l.gap) {
-      gap = l;
-    } else if (l.note) {
-      if (last?.id === l.it.id) {
-        last.notes.push({ spans: l.note, diff: l.diff, rails: l.rails });
-      }
-    } else {
-      const { id } = l.it;
-      const hue =
-        hueOf(l.it.node.spans[0]) ??
-        hues.get(id.slice(0, Math.max(0, id.lastIndexOf("."))));
-      hues.set(id, hue);
+  const add = (it: Item, guides: boolean[], last?: boolean, above?: string) => {
+    const { id, node, depth } = it;
+    const kids = it.kids.filter((k) => keep(k.id));
+    const hue = hueOf(node.spans[0]) ?? above;
+    const open = !closed.has(id);
+    // A bare root, a tree whose first line is a branch, draws only what's under it
+    const bare = depth === 0 && !node.spans.length;
+    if (!bare) {
       out.push({
         id,
         ...(hue && { hue }),
-        name: named(l.it.node),
-        depth: l.it.depth,
-        ...railsOf(l.rails),
-        gap: gap && { diff: gap.diff, rails: gap.rails },
-        diff: l.diff,
-        spans: l.it.node.spans,
-        lead: lead(l.it.node.spans, l.pad),
-        rails: l.rails,
-        notes: [],
-        kids: l.it.kids.some((k) => !keep || keep(k.id)),
-        open: !closed.has(l.it.id),
+        name: named(node),
+        depth,
+        guides,
+        last,
+        gap: !!node.gap,
+        diff: node.diff,
+        spans: node.spans,
+        notes: node.notes,
+        kids: kids.length > 0,
+        open,
       });
-      gap = undefined;
     }
-  }
+    if (open || bare) {
+      const below = last === undefined ? guides : [...guides, !last];
+      kids.forEach((k, i) => add(k, below, i === kids.length - 1, hue));
+    }
+  };
+  tree.roots.forEach((n, i) => {
+    if (keep(`${i}`)) {
+      add(item(n, `${i}`, 0), []);
+    }
+  });
   return out;
 }
+
+/** Whether a marker is the one its tree's legend names must read, as the core reads it (packages/core/src/view.ts#mustRead). */
+export const isMust = (mark: string, legend: Record<string, string>) =>
+  legend[mark] !== undefined &&
+  mustRead({
+    legend: { [mark]: legend[mark] },
+    roots: [
+      { spans: [{ kind: "marker", text: mark }], notes: [], children: [] },
+    ],
+  }).size > 0;
 
 /** A node's name: its label, else its whole text. */
 export const named = (n: Node) => label(n) || textOf(n.spans).trim();
@@ -217,9 +118,8 @@ export function model(src: string) {
 }
 export type TreeModel = ReturnType<typeof model>;
 
-/** Whether a node's own line, a note or its gap changed. */
-export const touched = (n: Node) =>
-  !!n.diff || n.notes.some((x) => !!x.diff) || !!n.gap?.diff;
+/** Whether a node's own line or a note of it changed; a blank line before it says nothing. */
+export const touched = (n: Node) => !!n.diff || n.notes.some((x) => !!x.diff);
 
 /** The ids above a node, the root first. */
 export const ancestors = (id: string) => {

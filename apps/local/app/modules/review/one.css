@@ -1,0 +1,406 @@
+/* The one tree (ADR-153): a row a node, its lines and its dot the trees' own (shared/trees.css), its words, and at its end what's to weigh
+   and its check */
+.onetree {
+  --gut: 4px;
+  --tw: 18px;
+  --tl: 12px;
+  /* Whole pixels on screen at any size of the app, so the lines down the levels run on from row to row without a seam */
+  --ln: calc(round(20px * var(--zoom), 1px) / var(--zoom));
+  --pad: calc(round(6px * var(--zoom), 1px) / var(--zoom));
+  --lh: calc(var(--ln) + 2 * var(--pad));
+  --my: calc(var(--lh) / 2);
+  position: relative;
+  padding: 0 0 calc(40 * var(--vh));
+  font: var(--text-base)/var(--ln) var(--font-sans);
+}
+.onerow {
+  z-index: 1;
+  display: flex;
+  align-items: flex-start;
+  width: 100%;
+  min-height: var(--lh);
+  padding: 0 12px 0 calc(var(--gut) + (var(--d) + 1) * var(--tw) + 8px);
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: left;
+  cursor: pointer;
+}
+.onename {
+  flex: 1;
+  min-width: 0;
+  padding: var(--pad) 0;
+  overflow-wrap: anywhere;
+  transition: color var(--duration-quick) var(--ease-smooth-out);
+}
+.oneside {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--lh);
+  padding-left: 8px;
+}
+/* What's reviewed steps back, and what the change leaves alone further, so what's left stands out */
+.onerow.done .onename {
+  color: var(--fg-2);
+}
+.onerow.quiet .onename {
+  color: var(--fg-3);
+}
+.onerow.k-del .onename {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent);
+}
+.onerow:hover .onename {
+  color: var(--fg);
+}
+/* The pick, its ground sliding from the row before (Tree.tsx) */
+.onepill {
+  position: absolute;
+  inset: 0 6px auto;
+  border-radius: var(--radius-s);
+  background: var(--active);
+  opacity: 0;
+}
+.onepill.on {
+  opacity: 1;
+}
+.onepill.slid {
+  transition:
+    transform var(--duration-fast) var(--ease-smooth-out),
+    height var(--duration-fast) var(--ease-smooth-out);
+}
+.onerow.sel .onename {
+  color: var(--fg);
+}
+.onerow.grp::after,
+.onerow.grp.sel::after {
+  box-shadow: none;
+}
+/* The root, held at the top with the fold of all the tree at its end: glass, as the rows go by under it */
+.onerow.top {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  min-height: 44px;
+  align-items: center;
+  padding: 6px 48px 6px 16px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+.onehead {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  padding-right: 8px;
+}
+.onehead > .iconbtn {
+  margin-top: 8px;
+}
+.onehead svg path {
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+.onehead > button:hover svg {
+  scale: 1.12;
+}
+/* A row's fold and its state are one mark: a dot; an arrow where something is folded under it, or the pointer is on its row. Everything
+   left of the words presses it */
+.onetree .tm {
+  --s: 9px;
+}
+.onetree .tm.root {
+  background: var(--bg-2);
+  border-color: var(--fg-3);
+}
+.onerow.k-code {
+  --kind: var(--accent);
+}
+.onerow.k-add {
+  --kind: var(--green);
+}
+.onerow.k-chg {
+  --kind: var(--amber-fill);
+}
+.onerow.k-del {
+  --kind: var(--red);
+}
+.onerow.done {
+  --kind-in: 45%;
+}
+.onetree .tm:is(.code, .add, .chg, .del) {
+  border-color: color-mix(
+    in srgb,
+    var(--kind) var(--kind-in, 100%),
+    var(--bg-2)
+  );
+}
+.onetree .tm:is(.code, .add, .chg) {
+  background: color-mix(in srgb, var(--kind) var(--kind-in, 100%), var(--bg-2));
+}
+.onerow.quiet .tm {
+  border-color: var(--border-2);
+}
+.onerow.done .mustmark {
+  opacity: 0.5;
+}
+.onetree .tm.can::before {
+  content: "";
+  position: absolute;
+  inset: -14px -8px -14px -100vw;
+}
+.onetree :is(.tm.shut, .onerow:hover .tm.can) {
+  --s: 14px;
+  border-color: transparent;
+  background: var(--bg-2);
+  box-shadow: none;
+  color: var(--fg-2);
+}
+.onetree .onerow.sel :is(.tm.shut, .tm.can:hover),
+.onetree .onerow.sel:hover .tm.can {
+  background: var(--active);
+}
+.onetree :is(.tm.shut, .onerow:hover .tm.can) .chev {
+  display: block;
+  width: 12px;
+  height: 12px;
+  color: var(--kind, var(--fg-2));
+}
+.onetree .tm.can:hover {
+  transform: none;
+}
+.onetree .tm.can:hover .chev {
+  color: var(--fg);
+}
+.onerow.same .tm {
+  display: none;
+}
+/* Reviewed, a check is its tick alone: a column of them reads as a margin, not as buttons */
+.onetree .ck.todo {
+  border-color: var(--border-2);
+}
+/* A heading's own, with nothing of its own to read, waits for the pointer until some of what's under it is reviewed */
+.onerow.bare:not(:hover, .sel, :focus-within) .ck.todo {
+  opacity: 0;
+}
+.onetree .ck.done {
+  border-color: transparent;
+  background: none;
+  color: var(--green);
+}
+.onetree .ck.done svg {
+  width: 13px;
+  height: 13px;
+}
+.onerow.flash,
+.onerow.edge {
+  animation: onerow-lit 0.9s ease-out;
+}
+@keyframes onerow-lit {
+  from {
+    background: var(--accent-soft-2);
+  }
+}
+
+/* The node picked, read as a page: its name, its words, its code */
+.oneread {
+  padding: 24px 28px calc(45 * var(--vh));
+}
+.oneread > h2,
+.onepart > h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  max-width: 40em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.oneread > h2 {
+  font-size: var(--text-xl);
+}
+.onepart > h3 {
+  font-size: var(--text-lg);
+}
+:is(.oneread > h2, .onepart > h3).k-del {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent);
+}
+.onesaid {
+  display: inline-block;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  font-weight: 500;
+  letter-spacing: 0;
+  text-decoration: none;
+}
+.onesaid.add {
+  color: var(--green);
+}
+.onesaid.del {
+  color: var(--red);
+}
+.onepart {
+  margin-top: 32px;
+}
+.says {
+  max-width: 46em;
+  margin: 8px 0 0;
+  color: var(--fg);
+  font-size: calc(var(--text-base) + 1px);
+  line-height: 1.6;
+}
+.says :is(p, ul, ol, pre, table, blockquote) {
+  margin: 0 0 8px;
+}
+.says :is(li, p, code) {
+  color: inherit;
+}
+.says ins {
+  padding: 1px 0;
+  border-radius: 3px;
+  background: var(--add-word);
+  text-decoration: none;
+  box-decoration-break: clone;
+}
+.says del {
+  padding: 1px 0;
+  border-radius: 3px;
+  background: var(--del-word);
+  color: var(--fg-2);
+  text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent);
+  box-decoration-break: clone;
+}
+.says del:has(+ ins) {
+  margin-right: 3px;
+}
+.says pre.sd {
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  font: var(--text-md)/20px var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sd .l {
+  display: block;
+}
+.sd .l.add {
+  background: var(--add-bg);
+}
+.sd .l.del {
+  background: var(--del-bg);
+  text-decoration: line-through;
+}
+.says summary {
+  width: max-content;
+  margin: 0 0 8px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  list-style: none;
+  cursor: pointer;
+}
+.says summary:hover {
+  color: var(--accent);
+}
+.says details[open] > summary {
+  display: none;
+}
+.saysof {
+  color: var(--fg-3) !important;
+  font-size: var(--text-md);
+}
+/* A reference is a word like the others, until the pointer or the keys are on it; open, it says which one it was */
+.hereref {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hereref:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+/* The same in a message's own Markdown */
+.md-parts .s-coderef {
+  color: inherit;
+  text-decoration: none;
+}
+.md-parts .s-coderef:is(:hover, [aria-expanded="true"]) {
+  text-decoration: underline;
+}
+.saysof .hereref {
+  color: var(--fg-2);
+}
+.here {
+  max-width: 100%;
+  margin: 6px 0 12px;
+  animation: here var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes here {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-micro)));
+  }
+}
+.here .named-code {
+  max-height: calc(46 * var(--vh));
+  overflow: auto;
+}
+.heredoc {
+  max-height: calc(46 * var(--vh));
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: auto;
+}
+.heredoc .ftree {
+  margin-inline: -8px;
+  padding-bottom: 0;
+}
+.oneread .chglist {
+  padding: 12px 0 0;
+}
+.hid {
+  margin-top: 16px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+}
+/* What comes after it, where its code ends */
+.onenext {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 24px;
+  font-size: var(--text-md);
+}
+@media (max-width: 900px) {
+  .oneread {
+    padding-inline: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .onepill.slid,
+  .rtell svg {
+    transition: none;
+  }
+  .here,
+  .rmsg,
+  .onerow.flash,
+  .onerow.edge {
+    animation: none;
+  }
+}
