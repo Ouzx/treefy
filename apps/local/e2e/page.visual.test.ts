@@ -878,6 +878,36 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
     }
   });
 
+  test("a new file alone brings the switch once you've given a verdict, and not before", async ({
+    page,
+  }) => {
+    const added = () => {
+      const at = join(process.env.TREEFY_E2E_BAKEHOUSE!, "src/ferment.ts");
+      writeFileSync(at, "export const HOURS = 12;\n");
+      return commits({});
+    };
+    await checked(page);
+    let undo = added();
+    try {
+      await again(page);
+      await expect(page.locator(".ccount .num")).toHaveText("25/26");
+      await expect(since(page)).toHaveCount(0);
+      undo();
+      await again(page);
+      await expect(page.locator(".ccount .num")).toHaveText("25/25");
+      await page.keyboard.press("KeyR");
+      await expect(page.locator(".csaid")).toHaveText("Approved");
+      undo = added();
+      await again(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".oneread .chg .fp")).toHaveText([
+        "src/ferment.ts",
+      ]);
+    } finally {
+      undo();
+    }
+  });
+
   test("its state is one for Review, Diff and the Wizard; what you check there stays till you turn it", async ({
     page,
   }) => {

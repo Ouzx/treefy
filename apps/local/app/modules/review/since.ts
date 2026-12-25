@@ -13,10 +13,11 @@ import {
   marks,
   marksFrom,
   name,
+  reviewed,
   route,
   toast,
 } from "../../store";
-import type { Marked } from "../../types";
+import type { Marked, Verdict } from "../../types";
 import { pairAt } from "./one";
 import { wordsNow } from "./prose";
 
@@ -123,17 +124,22 @@ export function movedIn(
 
 /**
  * Whether something you checked has moved since, at the revision `rev`: what you checked reads otherwise now; or, as you last checked its
- * file, a node's words its doc, something of it is gone or the file, read whole then, holds more. What you hadn't read then says nothing.
+ * file, a node's words its doc, something of it is gone or the file, read whole then, holds more. What you hadn't read then says nothing,
+ * till you've `said` something of the change: that was your review of it, so whatever came after counts, a new file alone too.
  */
 export function movedOn(
   u: Units,
   had: ReadonlySet<string>,
   of: Readonly<Record<string, Marked>>,
   moved: ReadonlyMap<string, Marked>,
-  rev: string | undefined
+  rev: string | undefined,
+  said?: Verdict
 ) {
   if (moved.size) {
     return true;
+  }
+  if (said?.rev && rev && !heldAt(said.rev, rev)) {
+    return !u.all.every((k) => had.has(k)) && u.all.some((k) => had.has(k));
   }
   const live = new Set(u.all);
   const by = Map.groupBy(
@@ -298,7 +304,14 @@ export function useSince(
     const was = movedIn(u, at.marks, all);
     return {
       was,
-      there: movedOn(u, at.marks, all, was, whole && revOf(whole)),
+      there: movedOn(
+        u,
+        at.marks,
+        all,
+        was,
+        whole && revOf(whole),
+        reviewed.peek()[id]?.verdict
+      ),
     };
   }, [at?.marks, u, whole]);
   const there = !!at && (!!at.there || !!facts?.there);

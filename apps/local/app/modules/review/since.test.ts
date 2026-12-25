@@ -157,6 +157,22 @@ describe("movedIn and movedOn: what you checked and has moved since", () => {
     expect(movedOn(more, two, after, none, "r3")).toBe(false);
   });
 
+  test("once you've said something of the change, whatever comes after counts: a new file alone, more in one half read; till then neither", () => {
+    const file = of([was.f, changed([[9, ["nine"]]], "src/b.ts").f]);
+    for (const kind of ["approved", "changes"] as const) {
+      const said = { kind, rev: "r1", at: "" };
+      for (const u of [file, more]) {
+        expect(movedOn(u, had, marked, none, "r2")).toBe(false);
+        expect(movedOn(u, had, marked, none, "r2", said)).toBe(true);
+        // At the revision you said it of, nothing came
+        expect(movedOn(u, had, marked, none, "r1", said)).toBe(false);
+      }
+      // Nothing left to read, or nothing read to tell it from: nothing to turn
+      expect(movedOn(of([was.f]), had, marked, none, "r2", said)).toBe(false);
+      expect(movedOn(file, new Set(), {}, none, "r2", said)).toBe(false);
+    }
+  });
+
   test("a hunk you've checked again since it moved says nothing of another like it", () => {
     const like = changed([
       [5, ["five"]],
