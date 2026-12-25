@@ -73,7 +73,7 @@ type Verdict = Awaited<ReturnType<typeof verdictOf>>;
 const place = (c: Check) =>
   c.file
     ? `${c.file}${c.lines ? `:${c.lines[0] === c.lines[1] ? c.lines[0] : c.lines.join("-")}` : ""}${c.nodes.length ? ` (${c.nodes.join(", ")})` : ""}`
-    : c.nodes.join(", ");
+    : `${c.nodes.join(", ")}, its words`;
 const TURN = {
   reviewer: "The reviewer's move",
   agent: "Your move",
@@ -82,13 +82,8 @@ const TURN = {
 
 const inWords = (v: Verdict) => {
   const left = v.checks.filter((c) => !c.done);
-  // A node reworded is two checks, its line before and after, in one place
-  const places = new Set(
-    left.map(
-      (c) =>
-        `- ${place(c)}${c.must ? ", must read" : ""}${c.gone && !left.some((x) => !x.gone && place(x) === place(c)) ? ", removed" : ""}`
-    )
-  );
+  // A node reworded is two checks, its line before and after, in one place: said once, with how many
+  const places = Map.groupBy(left, place);
   const said =
     v.verdict?.kind === "approved" ? "approved" : "asked for changes";
   return `${[
@@ -99,8 +94,11 @@ const inWords = (v: Verdict) => {
     v.seen
       ? `They last looked at ${v.seen.at}${v.seen.holds ? "" : ", and it changed since"}.`
       : "They haven't opened it.",
-    `They checked ${v.checks.length - left.length} of ${plural(v.checks.length, "change")}${left.length ? "; not yet:" : "."}`,
-    ...places,
+    `They checked ${v.checks.length - left.length} of ${plural(v.checks.length, "change")}, as the app counts them${left.length ? "; not yet:" : "."}`,
+    ...[...places].map(
+      ([at, all]) =>
+        `- ${at}${all.length > 1 ? `, ${all.length} changes` : ""}${all.some((c) => c.must) ? ", must read" : ""}${all.every((c) => c.gone) ? ", removed" : ""}`
+    ),
     ...(Object.keys(v.answers).length ? ["Their answers to its flags:"] : []),
     ...Object.entries(v.answers).map(([f, why]) => `- ${f} → ${why}`),
   ].join("\n")}\n`;
@@ -110,7 +108,8 @@ export const verdict: Command = {
   name: "verdict",
   does: "what the reviewer said of a change: approved or not, what they checked, whose move it is",
   use: ["verdict [<change>] [--json]"],
-  more: "Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them.",
+  more: `Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them. A must-read node covers all under it, the ones the change removes too.
+--json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, checks (done, must, gone, file and lines, or with no file the words of its node, nodes by their names), answers (the reviewer's, by the flag's words).`,
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const v = await verdictOf(ctx.dir, rest[0]);

@@ -81,7 +81,7 @@ describe("one node of a tree doc", () => {
     const dir = made();
     expect(
       await say(dir, ["node", "add", "docs/wait.md#Give up", "Alert → a page"])
-    ).toBe("Wrote docs/wait.md; its name is docs/wait.md#Alert.\n");
+    ).toBe("Wrote docs/wait.md.\ndocs/wait.md#Alert\n");
     expect(
       await data(
         dir,
@@ -109,9 +109,7 @@ describe("one node of a tree doc", () => {
         "--label",
         "Pause",
       ])
-    ).toBe(
-      "Wrote docs/wait.md, docs/upload.md; its name is docs/wait.md#Pause.\n"
-    );
+    ).toBe("Wrote docs/wait.md, docs/upload.md.\ndocs/wait.md#Pause\n");
     expect(at(dir, "docs/upload.md")).toContain("see [[docs/wait#Pause]]");
     await say(dir, [
       "node",
@@ -129,12 +127,30 @@ describe("one node of a tree doc", () => {
         "--after",
         "docs/wait.md › Pause",
       ])
-    ).toBe(
-      "Wrote docs/upload.md, docs/wait.md; its name is docs/wait.md#Ship.\n"
-    );
+    ).toBe("Wrote docs/upload.md, docs/wait.md.\ndocs/wait.md#Ship\n");
     expect(at(dir, "docs/wait.md")).toContain("├── Pause\n├── 1. Ship\n");
     expect(at(dir, "docs/wait.md")).toContain("## Ship\n\nNever an empty");
     expect(at(dir, "docs/upload.md")).not.toContain("Ship");
+  });
+
+  test("a line given with no number keeps the node's; what else it leaves out is said, the name last", async () => {
+    const dir = made();
+    await say(
+      dir,
+      ["node", "set", "docs/upload.md#Send it"],
+      "1. ① Send it\n│     once"
+    );
+    expect(
+      await say(dir, [
+        "node",
+        "set",
+        "docs/upload.md#Send it",
+        "Send it → sent",
+      ])
+    ).toBe(
+      "Wrote docs/upload.md; the node had ① and 1 note line, which the new line left out.\ndocs/upload.md#Send it\n"
+    );
+    expect(at(dir, "docs/upload.md")).toContain("├── 1. Send it → sent\n");
   });
 
   test("deleted, its sections said; a link left to it is named with its fix, in whatever doc", async () => {
@@ -234,6 +250,17 @@ describe("a tree doc whole", () => {
   });
 });
 
+test("each doc as data, with the nodes that name a file only when one is asked about", async () => {
+  const dir = made();
+  expect((await data(dir, ["docs"]))[0]).toEqual({
+    path: "docs/index.md",
+    title: "App",
+  });
+  expect(await data(dir, ["docs", "src/upload.ts"])).toMatchObject([
+    { path: "docs/upload.md", nodes: [{ at: "docs/upload.md#Send it" }] },
+  ]);
+});
+
 test("a node's section read, set and deleted; the root's words with no label", async () => {
   const dir = made();
   const name = "docs/upload.md#Send it";
@@ -255,7 +282,7 @@ test("how the docs stand, whatever changed: what can't be reached, what names no
   const dir = made();
   expect(await say(dir, ["health"])).toBe(
     t(
-      "3 tree docs, 9 nodes, 0 code references in 0 files.",
+      "3 tree docs, 9 nodes, 1 code reference in 1 file.",
       "docs/index.md reaches 3 of them.",
       "Every doc can be reached, and every reference holds.",
       ""
@@ -283,6 +310,16 @@ test("how the docs stand, whatever changed: what can't be reached, what names no
     docs: 4,
     unreachable: ["docs/alone.md"],
     broken: [{ kind: "stale", ref: "x.ts#c" }],
+  });
+  // Of the docs in the folder as it is: neither a branch's alone, nor one moved and not committed yet, counted twice
+  fx.git(dir, "checkout", "-q", "wt/one");
+  fx.commit(dir, { "docs/new.md": WAIT });
+  fx.git(dir, "checkout", "-q", "main");
+  expect((await data(dir, ["health"])).docs).toBe(4);
+  await say(dir, ["doc", "move", "docs/alone.md", "docs/far.md"]);
+  expect(await data(dir, ["health"])).toMatchObject({
+    docs: 4,
+    unreachable: ["docs/far.md"],
   });
   expect(await say(fx.repo({ "a.ts": "a\n" }), ["health"])).toContain(
     "No root tree"

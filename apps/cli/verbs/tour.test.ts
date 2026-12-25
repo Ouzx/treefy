@@ -57,10 +57,9 @@ describe("treefy notes and treefy tour", () => {
     const printed = run(["tour"], wt);
     expect(printed).toEqual([
       0,
-      TOUR.replace("docs/job.md ›", "lib/docs/job.md ›").replaceAll(
-        "code: src/",
-        "code: lib/src/"
-      ),
+      TOUR.replace("docs/job.md › ", "lib/docs/job.md#")
+        .replace("docs/index.md › ", "docs/index.md#")
+        .replaceAll("code: src/", "code: lib/src/"),
     ]);
     writeFileSync(file, printed[1]);
     expect(run(["tour", "wt/send", "--write", file], ws)).toEqual([0, ""]);
@@ -193,7 +192,7 @@ describe("treefy notes and treefy tour", () => {
     expect(tour(store, "branch:wt/send")).toBeUndefined();
     expect(run(["prereview"], wt)).toEqual([
       0,
-      PRE.replace("docs/job.md ›", "lib/docs/job.md ›").replace(
+      PRE.replace("docs/job.md › ", "lib/docs/job.md#").replace(
         "code: src/",
         "code: lib/src/"
       ),

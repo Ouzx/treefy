@@ -73,11 +73,10 @@ export function Draw() {
   );
 }
 
-/** One tree, every node in full: a node's badge or dot folds it, a press highlights it; its legend's markers are its filters. */
+/** One tree: a node's dot folds it, a press reads it in full; its legend's markers are its filters. */
 function Drawn({ src }: { src: string }) {
   const m = useMemo(() => model(src), [src]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [sel, setSel] = useState<string>();
   const [marker, setMarker] = useState<string>();
   const title = titleOf(src);
   const { legend, shown } = filtered(m, marker);
@@ -117,16 +116,13 @@ function Drawn({ src }: { src: string }) {
       )}
       <FlowTree
         tree={m.tree}
-        full
         closed={closed}
         keep={shown && ((id) => shown.has(id))}
-        sel={sel}
         decor={(id) => ({
           hidden: closed.has(id)
             ? m.order.filter((x) => x.startsWith(`${id}.`)).length
             : 0,
         })}
-        onPress={(id) => setSel((s) => (s === id ? undefined : id))}
         onFold={(id) => setClosed((c) => toggle(c, id))}
       />
     </section>

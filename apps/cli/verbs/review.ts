@@ -16,7 +16,7 @@ import type { Review } from "@treefy/core";
 import { whereTo } from "@treefy/local/app/modules/settings/linked";
 import { io } from "@treefy/local/shared/io";
 import { dismissedRepos, linkedRepos } from "@treefy/local/shared/links";
-import { doubts, home } from "@treefy/local/shared/notes";
+import { answers, doubts, home } from "@treefy/local/shared/notes";
 
 import { reviewMarkdown } from "../shared/body";
 import { has, misused, read } from "../shared/command";
@@ -25,12 +25,12 @@ import {
   bodiesOf,
   elsewhereOf,
   git,
+  notYet,
   pathIn,
   prsFor,
   targetIn,
   topOf,
 } from "../shared/repo";
-import { answers } from "../shared/store";
 
 /**
  * The repos a review's links lead into that aren't linked to the project, each with the docs those links are in: a link that names
@@ -82,10 +82,12 @@ export async function reviewText(dir: string, word?: string) {
   const { store } = await home(io, root);
   const linked = linkedRepos(store);
   const r = await review(io, root, await targetIn(root, word, dir), linked);
-  return reviewMarkdown(
-    r,
-    git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim(),
-    unlinkedOf(r, root, linked, dismissedRepos(store))
+  return (
+    reviewMarkdown(
+      r,
+      git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim(),
+      unlinkedOf(r, root, linked, dismissedRepos(store))
+    ) + (await notYet(root, "review", r.target, word))
   );
 }
 
@@ -131,9 +133,9 @@ export const reviewCommand: Command = {
     "review [<change>] --body",
     "review [<change>] --comments <folder>",
   ],
-  more: `--body prints a PR's body: ## Flow, ## Flags, each with the answer kept to it (treefy flag set) or given in the PR's body already, and ## Changed files.
+  more: `--body prints a PR's body: ## Flow, ## Flags, each with the answer kept to it (treefy flag set) or given in the PR's body already, and ## Changed files, empty till treefy files fills it once the PR has its url.
 --comments writes what goes past a body's room into the folder, a file for each comment, and prints their paths; none when the body holds it all.
---json gives each flag its id, the must-read nodes the change touches (must), and the repo's catalog of docs and changes with it.
+--json: target, repos, docs (their trees and sections as diffs), files (their hunks), links (the node behind each hunk, by its id in the doc's diff tree), flags, each with its id and answer, must (the must-read nodes touched, by name), and the repo's catalog, variants and flows.
 A PR stacked on another branch is commit:<that branch>..HEAD.`,
   writes: (words) => has(words, "--comments"),
   async run(words, ctx) {

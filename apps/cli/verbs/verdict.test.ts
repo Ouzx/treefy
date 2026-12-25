@@ -35,7 +35,7 @@ describe("what the reviewer said of a change", () => {
         `No verdict yet on ${ENTRY}.`,
         "The reviewer's move: not reviewed yet.",
         "They haven't opened it.",
-        "They checked 0 of 1 change; not yet:",
+        "They checked 0 of 1 change, as the app counts them; not yet:",
         "- lib/src/job.ts:1-3 (lib/docs/job.md#send it)",
         ""
       )
@@ -52,7 +52,7 @@ describe("what the reviewer said of a change", () => {
         `The reviewer approved ${ENTRY} at ${AT}.`,
         "Nobody's move: approved.",
         `They last looked at ${AT}.`,
-        "They checked 1 of 1 change.",
+        "They checked 1 of 1 change, as the app counts them.",
         ""
       )
     );
@@ -64,6 +64,27 @@ describe("what the reviewer said of a change", () => {
       why: "new changes since they looked",
       checks: [{ done: false }],
     });
+  });
+
+  test("a node's words are a check of their own beside its code, so code checked alone never reads as all of it", async () => {
+    const { wt, store } = workspace();
+    await say(wt, ["section", "set", "docs/job.md#send it", "Only full ones."]);
+    await say(wt, ["node", "add", "docs/job.md#", "stop"]);
+    fx.commit(wt, {}, "say so");
+    await say(wt, ["node", "set", "docs/job.md#stop", "stop → at night"]);
+    const [code] = (await data(wt, ["verdict"])).checks;
+    changeReviewed(store, "", {
+      entry: ENTRY,
+      mark: { [code.mark]: { rev: "", at: AT } },
+    });
+    expect(await say(wt, ["verdict"])).toContain(
+      t(
+        "They checked 1 of 3 changes, as the app counts them; not yet:",
+        "- lib/docs/job.md#send it, its words",
+        "- lib/docs/job.md#stop, its words",
+        ""
+      )
+    );
   });
 
   test("a must-fix open is the agent's move", async () => {

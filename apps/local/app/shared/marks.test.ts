@@ -1,3 +1,4 @@
+import { checksOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
@@ -28,6 +29,149 @@ describe("units: what there is to review in a change, as marks", () => {
     expect(u.all).toEqual([key]);
     expect(u.lines.get(key)).toEqual({ file: "src/a.ts", lines });
   });
+});
+
+describe("a node's words are its own to review, whatever its code was checked under", () => {
+  const lines = ["-a", "+b"];
+  const review = (
+    tree: string,
+    sections: Review["docs"][0]["sections"] = []
+  ): Review => ({
+    target: { kind: "branch", name: "x" },
+    repos: [],
+    docs: [
+      {
+        path: "docs/job.md",
+        status: "modified",
+        title: "Job",
+        tree,
+        sections,
+        attach: [],
+      },
+    ],
+    links: [
+      {
+        file: "src/a.ts",
+        hunk: 0,
+        doc: "docs/job.md",
+        node: "0.0",
+        ref: "src/a.ts",
+        by: "path",
+      },
+      {
+        file: "src/a.ts",
+        hunk: 0,
+        doc: "docs/job.md",
+        node: "0.1",
+        ref: "src/a.ts",
+        by: "path",
+      },
+    ],
+    flags: [],
+    files: [
+      {
+        path: "src/a.ts",
+        status: "modified",
+        hunks: [
+          { old: 1, oldLines: 1, new: 1, newLines: 1, context: "", lines },
+        ],
+      },
+    ],
+  });
+  const of = (r: Review) =>
+    units(
+      r,
+      r.docs.map((d) => docView(r, d))
+    );
+
+  test("two nodes of one code change: the reworded one keeps its words' mark beside the code's, the other the code's alone", () => {
+    const r = review(
+      "```diff\n Job\n ├── send → src/a.ts\n+└── retry → twice, then it says so → src/a.ts\n```\n"
+    );
+    const u = of(r);
+    const code = changeMark(r.files[0]!, 0);
+    expect(u.node.get("docs/job.md#0.0")).toEqual([code]);
+    const retry = u.node.get("docs/job.md#0.1")!;
+    expect(retry[0]).toBe(code);
+    expect(retry).toHaveLength(2);
+    expect(u.files.get("docs/job.md")).toEqual([retry[1]]);
+  });
+
+  test("a doc's words that no node holds are read with its first node; a blank line alone is nothing to read", () => {
+    const tree =
+      "```diff\n Job\n ├── send → src/a.ts\n+│\n └── retry → src/a.ts\n```\n";
+    expect(of(review(tree)).files.has("docs/job.md")).toBe(false);
+    const u = of(
+      review(tree, [
+        { heading: "Later", change: "+", lines: ["+Told tomorrow."] },
+      ])
+    );
+    expect(u.node.get("docs/job.md#0")).toHaveLength(1);
+    expect(u.files.get("docs/job.md")).toEqual(u.node.get("docs/job.md#0"));
+  });
+});
+
+test("the page and treefy verdict count the same checks: words and code in one node, two nodes of one change, a node reworded, words no node holds, code no node explains", () => {
+  const hunk = (lines: string[]) => ({
+    old: 1,
+    oldLines: 1,
+    new: 1,
+    newLines: 1,
+    context: "",
+    lines,
+  });
+  const link = (node: string) => ({
+    file: "src/a.ts",
+    hunk: 0,
+    doc: "docs/job.md",
+    node,
+    ref: "src/a.ts",
+    by: "path" as const,
+  });
+  const r: Review = {
+    target: { kind: "branch", name: "x" },
+    repos: [],
+    docs: [
+      {
+        path: "docs/job.md",
+        status: "modified",
+        title: "Job",
+        tree: "```diff\n Job\n ├── send → src/a.ts\n ├── retry → src/a.ts\n │     three times\n-├── wait a minute\n+├── wait → two minutes\n+│\n └── stop\n```\n",
+        sections: [
+          {
+            heading: "send",
+            node: "0.0",
+            change: "~",
+            lines: ["-One.", "+Two."],
+          },
+          { heading: "Later", change: "+", lines: ["+Told tomorrow."] },
+        ],
+        attach: [],
+      },
+    ],
+    links: [link("0.0"), link("0.1")],
+    flags: [],
+    files: [
+      { path: "src/a.ts", status: "modified", hunks: [hunk(["-a", "+b"])] },
+      { path: "src/b.ts", status: "modified", hunks: [hunk(["-c", "+d"])] },
+    ],
+  };
+  const { all } = units(
+    r,
+    r.docs.map((d) => docView(r, d))
+  );
+  // As marks were kept before the core had the rule, so each still counts for what it covered
+  expect(all).toEqual([
+    changeMark(r.files[0]!, 0),
+    changeMark(r.files[1]!, 0),
+    "n:docs/job.md#:mza2vg",
+    "n:docs/job.md#send:c0isb0",
+    "n:docs/job.md#wait a minute:odkl0e",
+    "n:docs/job.md#wait:1y588bq",
+  ]);
+  const checks = checksOf(r, new Set(all.slice(1)));
+  expect(checks.map((c) => c.mark).sort()).toEqual([...all].sort());
+  expect(checks.filter((c) => !c.done).map((c) => c.mark)).toEqual([all[0]]);
 });
 
 describe("files: Review's progress counts files, as the header and GitHub do", () => {
@@ -68,7 +212,7 @@ describe("files: Review's progress counts files, as the header and GitHub do", (
     r.docs.map((d) => docView(r, d))
   );
 
-  test("each changed file with its changes' marks, and a doc with its changes no code backs", () => {
+  test("each changed file with its changes' marks, and a doc with its changed nodes'", () => {
     expect([...u.files.keys()].sort()).toEqual([
       "docs/job.md",
       "src/a.ts",

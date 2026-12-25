@@ -215,6 +215,20 @@ describe("a node changed", () => {
     expect(tree(whole.md).at(-1)).toBe("    └── All of them");
   });
 
+  test("a line given with no number keeps the node's; markers and notes it leaves out are said", () => {
+    const out = setNode(DOC, "Upload job › Send it", {
+      text: "Send it → gone",
+    });
+    expect(tree(out.md)[6]).toBe("├── 2. Send it → gone");
+    expect(out.lost).toEqual(["①", "1 note line"]);
+    expect(
+      tree(setNode(DOC, "Nightly retry", { text: "4. Nightly retry" }).md).at(
+        -2
+      )
+    ).toBe("└── 4. Nightly retry");
+    expect(setNode(DOC, "Nightly retry", { label: "Nights" }).lost).toEqual([]);
+  });
+
   test("a label that isn't words alone, two nodes for one, or a name whose section is another's: refused", () => {
     expect(() => setNode(DOC, "Nightly retry", { label: "a → b" })).toThrow(
       '"a → b" reads as "a"'

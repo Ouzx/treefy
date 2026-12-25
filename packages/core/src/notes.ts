@@ -575,7 +575,7 @@ export async function tourFor(
 export const stepText = (s: TourStep) =>
   [
     `## ${s.call ? `${s.call} ` : ""}${s.title}`,
-    ...(s.at.doc ? [`at: ${docAt(s.at)}`] : []),
+    ...(s.at.doc ? [`at: ${s.at.doc}${s.at.node ? `#${s.at.node}` : ""}`] : []),
     ...(s.at.file ? [`code: ${codeAt(s.at)}`] : []),
     ...(s.text ? ["", s.text] : []),
   ].join("\n");

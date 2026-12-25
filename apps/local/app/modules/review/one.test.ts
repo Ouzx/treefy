@@ -1,0 +1,292 @@
+import { docDiff, treeDoc } from "@treefy/core";
+import type { Attach, Catalog, Flow, Link, Review } from "@treefy/core";
+import { describe, expect, test } from "vitest";
+
+import { docView } from "../../shared/derive";
+import { units } from "../../shared/marks";
+import type { TourStep } from "../../types";
+
+// The store, which the changes read, sets the page's theme on the document: a stand-in for the browser's
+(globalThis as { document?: unknown }).document = {
+  documentElement: {
+    setAttribute() {},
+    removeAttribute() {},
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  },
+};
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
+const { covers, itemsOf, LOOSE, marksOf, oneTree, placeOf, rowsOf, shows } =
+  await import("./one");
+const { linesOf, prose } = await import("./prose");
+type One = ReturnType<typeof oneTree>["root"];
+
+const doc = (title: string, lines: string, more = "") =>
+  `# ${title}\n\n\`\`\`tree\n${lines}\n\`\`\`\n${more}`;
+const INDEX = doc(
+  "shop",
+  [
+    "Legend: ① must read",
+    "shop: sells tea",
+    "├── ① Orders → [[docs/orders]]",
+    "├── Stock → [[docs/stock]]",
+    "├── Staff → [[docs/staff]]",
+    "└── Rent",
+  ].join("\n")
+);
+const STAFF = doc("Staff", "Staff: who works when\n├── Mornings\n└── Nights");
+const STOCK = doc("Stock", "Stock\n└── Counted → once a week");
+const ORDERS = [
+  doc(
+    "Orders",
+    [
+      "Orders: from the basket to the door",
+      "├── Paid → by card (src/pay.ts#pay)",
+      "├── Packed → in a box → src/pack.ts",
+      "├── Sent → by post",
+      "└── Late → a refund",
+    ].join("\n")
+  ),
+  doc(
+    "Orders",
+    [
+      "Orders: from the basket to the door",
+      "├── Paid → by card or by phone (src/pay.ts#pay)",
+      "├── Packed → in a box → src/pack.ts",
+      "├── Sent → by post",
+      "└── Kept → for a week",
+      "    └── Late → a refund, less the post",
+    ].join("\n")
+  ),
+] as const;
+
+const at = (path: string, node: string): Attach => ({ doc: path, node });
+const flow = (path: string, text: string, attach: Attach[] = []): Flow => {
+  const td = treeDoc(text)!;
+  return { path, title: td.title, tree: td.tree, attach, variants: [] };
+};
+const catalog: Catalog = {
+  root: "docs/index.md",
+  roots: ["docs/index.md"],
+  variants: [],
+  flows: [
+    flow("docs/index.md", INDEX, [
+      at("docs/orders.md", "0.0"),
+      at("docs/stock.md", "0.1"),
+      at("docs/staff.md", "0.2"),
+    ]),
+    flow("docs/orders.md", ORDERS[1]),
+    flow("docs/stock.md", STOCK),
+    flow("docs/staff.md", STAFF),
+  ],
+};
+const file = (path: string, lines = ["-a", "+b"]) => ({
+  path,
+  status: "modified" as const,
+  hunks: [{ old: 1, oldLines: 1, new: 1, newLines: 1, context: "", lines }],
+});
+const review: Review = {
+  target: { kind: "branch", name: "x" },
+  repos: [],
+  docs: [
+    {
+      path: "docs/orders.md",
+      title: "Orders",
+      status: "modified",
+      attach: [],
+      ...docDiff(treeDoc(ORDERS[0]), treeDoc(ORDERS[1])),
+    },
+  ],
+  files: [
+    file("src/pay.ts"),
+    file("src/pack.ts"),
+    file("src/log.ts"),
+    file("src/pay.test.ts"),
+  ],
+  links: [],
+  flags: [],
+  needless: [{ file: "src/pay.test.ts", hunks: [0], why: "tests" }],
+};
+const names = new Map(
+  docView(review, review.docs[0]!).m.order.map((id) => {
+    const { names, byId } = docView(review, review.docs[0]!).m;
+    return [`${byId.get(id)!.diff ?? " "}${names.get(id)}`, id] as const;
+  })
+);
+const link = (path: string, name: `${" " | "+" | "-"}${string}`): Link => ({
+  file: path,
+  hunk: 0,
+  doc: "docs/orders.md",
+  node: names.get(name)!,
+  ref: path,
+  by: "path",
+});
+review.links = [
+  link("src/pay.ts", "-Paid"),
+  link("src/pay.ts", "+Paid"),
+  link("src/pack.ts", " Packed"),
+];
+const views = review.docs.map((d) => docView(review, d));
+const u = units(review, views);
+const tree = oneTree(catalog, review, views, u, new Map(), "shop");
+const drawn = (folds = new Map<string, boolean>(), all = false) =>
+  rowsOf(tree.root, folds, all).map(
+    (r) =>
+      `${"  ".repeat(r.depth)}${"same" in r ? `${r.same.length} untouched` : r.one.name}`
+  );
+const named = (name: string) => tree.walk.find((o) => o.name === name)!;
+
+describe("oneTree: every doc in the root tree's place for it", () => {
+  test("what the change touches unfolded, the rest folded, two or more in a row to one line; Everything else last", () => {
+    expect(drawn()).toEqual([
+      "shop",
+      "  Orders",
+      "    Paid",
+      "    Packed",
+      "    Sent",
+      "    Kept",
+      "      Late",
+      "  3 untouched",
+      "  Everything else",
+      "    Code no node explains",
+      "    Tests",
+    ]);
+  });
+
+  test("a fold by hand, a line of untouched nodes opened, and all of it", () => {
+    expect(drawn(new Map([["docs/orders.md#", false]])).slice(1, 3)).toEqual([
+      "  Orders",
+      "  3 untouched",
+    ]);
+    const { key } = rowsOf(tree.root, new Map(), false).find(
+      (r) => "same" in r
+    )!;
+    expect(drawn(new Map([[key, true]])).slice(7, 10)).toEqual([
+      "  Stock",
+      "  Staff",
+      "  Rent",
+    ]);
+    expect(drawn(new Map(), true)).toContain("    Mornings");
+  });
+
+  test("a node the change leaves alone is found and shown, its doc read only then", () => {
+    const o = tree.at("docs/staff.md", "0.1")!;
+    expect(o.name).toBe("Nights");
+    expect(drawn(new Map(shows(o).map((k) => [k, true])))).toContain(
+      "    Nights"
+    );
+  });
+
+  test("a reworded node is one row, moved or not, its line before with it; an added one is new", () => {
+    const facts = (name: string) => {
+      const o = named(name);
+      return [o.kind, !!o.pairs[0]!.was, o.from];
+    };
+    expect(facts("Paid")).toEqual(["chg", true, undefined]);
+    expect(facts("Late")).toEqual(["chg", true, "Orders"]);
+    expect(facts("Kept")).toEqual(["add", false, undefined]);
+    expect(facts("Packed")).toEqual(["code", false, undefined]);
+  });
+
+  test("must read sits on the node that sets it alone", () => {
+    const musts = (o: One): string[] => [
+      ...(o.must ? [o.name] : []),
+      ...o.kids.flatMap(musts),
+    ];
+    expect(musts(tree.root)).toEqual(["Orders"]);
+  });
+
+  test("a doc's node, the doc whole and the node that opens it are one; a place goes there and back", () => {
+    const o = tree.at("docs/orders.md")!;
+    expect(tree.at("docs/orders.md", "0")).toBe(o);
+    expect(tree.at("docs/index.md", "0.0")).toBe(o);
+    const rest = tree.at(LOOSE)!;
+    for (const x of [o, tree.root, rest, ...rest.kids]) {
+      const { doc, node } = placeOf(x);
+      expect(tree.at(doc!, node)).toBe(x);
+    }
+  });
+
+  test("each change is read under the first node that explains it, else in its group of Everything else", () => {
+    const home = (path: string) => tree.home(`${path}\u00000`)?.name;
+    expect(
+      ["src/pay.ts", "src/pack.ts", "src/log.ts", "src/pay.test.ts"].map(home)
+    ).toEqual(["Paid", "Packed", "Code no node explains", "Tests"]);
+    expect(itemsOf(named("Paid"), review).map((x) => x.f.path)).toEqual([
+      "src/pay.ts",
+    ]);
+  });
+
+  test("a check marks what's shown with the row picked: the node; folded, or a heading, all under it", () => {
+    const kept = named("Kept");
+    expect(covers(kept, false)).toEqual([kept]);
+    expect(covers(kept, true).map((o) => o.name)).toEqual(["Kept", "Late"]);
+    expect(new Set(marksOf(covers(tree.root, false)))).toEqual(new Set(u.all));
+  });
+
+  test("your agent's calls each have a row, on what the change leaves alone too: a node, a whole doc; the rest on the tree's first", () => {
+    const call = (title: string, at: TourStep["at"]): TourStep => ({
+      call: "✗",
+      title,
+      text: "",
+      at,
+    });
+    const steps = [
+      call("nights", { doc: "docs/staff.md", node: "Nights" }),
+      call("stock", { doc: "docs/stock.md" }),
+      call("paid", { file: "src/pay.ts" }),
+      call("elsewhere", { file: "src/till.ts" }),
+      call("past it", { file: "src/pack.ts", lines: [40, 42] }),
+      call("gone", { doc: "docs/staff.md", node: "Evenings" }),
+    ];
+    const t = oneTree(catalog, review, views, u, new Map(), "shop", steps);
+    const said = (o: One) => o.said.map((c) => c.title);
+    expect(said(t.root)).toEqual(["elsewhere", "past it", "gone"]);
+    expect(said(t.at("docs/stock.md")!)).toEqual(["stock"]);
+    const nights = t.at("docs/staff.md", "0.1")!;
+    expect(said(nights)).toEqual(["nights"]);
+    // Its row is there with nothing unfolded by hand, and W and S stop at it
+    const rows = rowsOf(t.root, new Map(), false);
+    expect(rows.some((r) => "one" in r && r.one === nights)).toBe(true);
+    expect(t.walk).toContain(nights);
+    // Nothing of it is there to check
+    expect(marksOf(covers(nights, false))).toEqual([]);
+    // One on code the change holds reads on the nodes that explain it (Tree.tsx), not here
+    expect(t.walk.flatMap(said)).not.toContain("paid");
+  });
+
+  test("with no tree docs at all, the change is the tree", () => {
+    const bare = { ...review, docs: [], links: [] };
+    const t = oneTree(
+      { variants: [], flows: [] },
+      bare,
+      [],
+      units(bare, []),
+      new Map([["src/log.ts", "a log line"]]),
+      "shop"
+    );
+    expect(rowsOf(t.root, new Map(), false).map((r) => r.key)).toEqual([
+      "#",
+      LOOSE,
+      `${LOOSE}#Code no node explains`,
+      `${LOOSE}#Needs no node, says your agent`,
+      `${LOOSE}#Tests`,
+    ]);
+  });
+});
+
+describe("prose: what a node says, the change in it marked in place", () => {
+  const read = (name: string) =>
+    prose(linesOf(named(name)), () => undefined)
+      .map((x) => x.html.trim())
+      .join("");
+
+  test("only the words that changed are marked, and the code it points at is left out", () => {
+    expect(read("Paid")).toBe("<p>by card<ins> or by phone</ins></p>");
+    expect(read("Late")).toBe("<p>a refund<ins>, less the post</ins></p>");
+  });
+
+  test("a new node's words are read plain: all of it is new", () => {
+    expect(read("Kept")).toBe("<p>for a week</p>");
+  });
+});

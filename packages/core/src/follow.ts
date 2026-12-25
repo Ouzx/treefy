@@ -96,13 +96,13 @@ export async function changedNode(
 ) {
   const { doc, node } = nodeIn(word);
   const { docs, named } = await shelf(io, top);
-  const { md, names, was, now } = setNode(text(docs, doc), node, change);
+  const { md, names, was, now, lost } = setNode(text(docs, doc), node, change);
   const files = follow(docs, new Map([[doc, md]]), (l) =>
     was && l.node && same(l.node, was) && named(l.doc) === doc
       ? { doc: l.doc, node: now! }
       : undefined
   );
-  return { files, at: `${doc}#${names[0]}` };
+  return { files, at: `${doc}#${names[0]}`, lost };
 }
 
 /** A node moved (`moveNode`) in its doc or to another, its sections and the links to it with it. */

@@ -5,6 +5,7 @@ import { idOf, once, stepIn, stepText } from "@treefy/core";
 import type { Anchor, Tour, TourStep } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
+  dropFile,
   prereview as prereviewOf,
   savePrereview,
   saveTour,
@@ -24,7 +25,6 @@ import {
 } from "../shared/command";
 import type { Command, Ctx } from "../shared/command";
 import { changeAt } from "../shared/repo";
-import { dropFile } from "../shared/store";
 
 /** What a pre-review and a tour are each called, by the command that writes one. */
 const WHAT = { tour: "tour", prereview: "pre-review" } as const;
@@ -233,7 +233,7 @@ async function walked(words: string[], ctx: Ctx, pre: boolean) {
   }
   if (verb === "delete" && step === undefined) {
     const { store, entry } = await savedAt(dir, v.of, pre);
-    dropFile(store, `${kindOf(pre)}s`, entry);
+    dropFile(store, entry, `${kindOf(pre)}s`);
     return `Deleted the ${what} for ${entry}.\n`;
   }
   const beside = [v.before, v.after].filter((x) => x !== undefined).length;
@@ -286,8 +286,9 @@ export const tour = walk(
   code: <file>[:<first>-<last> | #<symbol>]
 
   What to look at and why, in a sentence or two.
-at: and code: are both optional, their paths from the repo's top. Each write is checked against the change; a problem saves nothing.
-A step goes by its title, or its number from 1. get prints what set takes back.`
+at: and code: are both optional, their paths from the repo's top, or the workspace's. Each write is checked against the change; a problem saves nothing.
+A step goes by its title, or its number from 1. get prints what set takes back.
+--json: entry, title, intro, written, and steps, each with title, text, at (doc and node, file with lines or symbol), and in a pre-review call.`
 );
 export const prereview = walk(
   true,

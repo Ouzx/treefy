@@ -1,6 +1,7 @@
 import { effect, signal } from "@preact/signals";
 import { generated } from "@treefy/core";
 import type { FileChange, Review } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { readFile, shown } from "../store";
@@ -9,9 +10,9 @@ import { Menu } from "./Menu";
 import { NOISE, noiseOf } from "./noise";
 import type { Noise } from "./noise";
 import { tip } from "./Tip";
-import { store as kept, plural } from "./util";
+import { store as kept } from "./util";
 
-/** What the changes and files panels hide, the same in both, kept in this browser. */
+/** What Review and Diff hide, the same in both, kept in this browser. */
 export const hidden = signal<Noise[]>(kept.get<Noise[]>("treefy:hide", []));
 effect(() => kept.set("treefy:hide", hidden.value));
 
@@ -77,10 +78,13 @@ export function NoiseMenu({
   counts,
   off,
   what,
+  children,
 }: {
   counts: Record<Noise, number>;
   off: number;
   what: string;
+  /** What else its page picks to show, over what it hides. */
+  children?: ComponentChildren;
 }) {
   const hide = hidden.value;
   return (
@@ -109,6 +113,7 @@ export function NoiseMenu({
     >
       {() => (
         <>
+          {children}
           <div class="mg">Hide</div>
           {NOISE.map(({ kind, label }) => (
             <button
@@ -128,11 +133,6 @@ export function NoiseMenu({
               <span class="faint num">{counts[kind]}</span>
             </button>
           ))}
-          <div class="nfoot faint">
-            {off
-              ? `${plural(off, what.replace(/s$/, ""), what)} hidden here`
-              : `Nothing ${what === "files" ? "listed" : "here"} is hidden`}
-          </div>
         </>
       )}
     </Menu>

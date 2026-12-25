@@ -13,7 +13,6 @@
 @import "./shared/spans.css";
 @import "./shared/pr-mark.css";
 @import "./shared/code.css";
-@import "./modules/review/map-flags.css";
 @import "./modules/files/binary.css";
 @import "./shared/docs-files.css";
 @import "./shared/filetree.css";
@@ -27,6 +26,7 @@
 @import "./modules/help/legend.css";
 @import "./shared/tree-rows.css";
 @import "./modules/review/cards.css";
+@import "./modules/review/one.css";
 @import "./modules/review/files-map.css";
 @import "./modules/session/session.css";
 @import "./modules/settings/settings.css";
@@ -48,8 +48,6 @@
 @import "./shared/side-by-side.css";
 @import "./modules/review/verdict.css";
 @import "./modules/session/kinds.css";
-@import "./modules/review/flag-flash.css";
-@import "./shared/undo.css";
 @import "./modules/session/fix.css";
 @import "./modules/session/images.css";
 @import "./shared/since.css";
@@ -61,10 +59,8 @@
 @import "./modules/help/tour.css";
 @import "./shared/glass.css";
 @import "./shared/calls.css";
-@import "./modules/review/node-notes.css";
 @import "./shared/line-calls.css";
 @import "./shared/glow.css";
-@import "./modules/review/read-first.css";
 @import "./modules/draw/draw.css";
 @import "./modules/help/tours-end.css";
 @import "./modules/settings/linked.css";

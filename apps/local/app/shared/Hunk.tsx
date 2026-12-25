@@ -1,29 +1,19 @@
 import { signal } from "@preact/signals";
 import { priorOf as priorIn, since } from "@treefy/core";
-import type { Doubted, FileChange, Hunk, Since, TourStep } from "@treefy/core";
+import type { Doubted, Hunk, Since, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo } from "preact/hooks";
 
 import {
-  dropNote,
   fromHere,
   marked,
-  name,
-  newSessionId,
-  noteId,
   noteRefs,
   noting,
-  putNote,
-  reread,
-  sessionId,
   sessionOpen,
   settings,
-  src,
-  step,
-  toast,
   writeNote,
 } from "../store";
-import type { Anchor, Marked, Note } from "../types";
+import type { Anchor, Marked } from "../types";
 import { LineCall } from "./AgentCall";
 import { body } from "./derive";
 import { callPins, pinnedRows } from "./first";
@@ -37,13 +27,12 @@ import {
   sideRows,
 } from "./lines";
 import type { Ctx, Sides } from "./lines";
-import { span } from "./marks";
 import type { Units } from "./marks";
 import { respaced } from "./moves";
 import { hidden } from "./NoiseMenu";
 import { resizeDrag } from "./scroll";
 import { tip } from "./Tip";
-import { ago, store as kept, plural, splitPath } from "./util";
+import { ago, store as kept, plural } from "./util";
 import { VList } from "./VList";
 import { wordMarks } from "./words";
 
@@ -76,31 +65,35 @@ export const sideOf = (key: string, h: Hunk) =>
 /** Whether a hunk has lines before the change and after it, so it turns old beside new: an added or deleted file's never does. */
 export const twoSided = (h: Hunk) => h.oldLines > 0 && h.newLines > 0;
 
+const MORE = {
+  up: { sign: "↑", where: "above this change", key: "moreUp" },
+  down: { sign: "↓", where: "below this change", key: "moreDown" },
+  both: { sign: "↕", where: "between these changes", key: "moreDown" },
+} as const;
+
 /**
- * A row that shows what the change left alone above or below a hunk, all of it in one press; gone once it's open. How many are left
- * below is known once the file is read: till then it promises no number.
+ * A row that shows what the change left alone above a hunk, below it or between two, all of it in one press; gone once it's open. How
+ * many are left below is known once the file is read: till then it promises no number.
  */
 export function MoreLines({
   dir,
   left,
   onMore,
 }: {
-  dir: "up" | "down";
+  dir: keyof typeof MORE;
   left?: number;
   onMore: () => void;
 }) {
-  if (left === 0) {
-    return null;
-  }
+  const { sign, where, key } = MORE[dir];
   return (
     <button
       type="button"
       class={`cmore ${dir}`}
       onClick={onMore}
-      title={`Show the file's lines ${dir === "up" ? "above" : "below"} this change`}
+      {...tip(`Show the file's lines ${where}`, key)}
     >
-      <span class="cma">{dir === "up" ? "↑" : "↓"}</span>
-      {left === undefined ? "More lines" : plural(left, "more line")}
+      <span class="cma">{sign}</span>
+      {left === undefined ? "More lines" : plural(left, "line")}
     </button>
   );
 }
@@ -497,104 +490,6 @@ export function dragLines(e: PointerEvent, file: string) {
   light(a, a);
   document.documentElement.classList.add("picking");
   knob.addEventListener("pointermove", move);
-}
-
-const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-
-/**
- * Undoes a hunk of a worktree's file (R5): the server reverses it while the file reads as the review read it, and the agent is told in
- * the session, the hunk quoted; z applies it again and takes the note back.
- */
-export async function revertHunk(entry: string, f: FileChange, h: Hunk) {
-  const s = src.value;
-  if (!s.hunk) {
-    return;
-  }
-  let after: Hunk[];
-  try {
-    after = await s.hunk(name.value, {
-      entry,
-      file: f.path,
-      hunks: f.hunks,
-      hunk: h,
-      reverse: true,
-    });
-  } catch (e) {
-    return toast(`Not undone: ${why(e)}`);
-  }
-  reread(entry);
-  let told: Note | undefined;
-  step(`Undid a change in ${splitPath(f.path).name}`, async () => {
-    await s.hunk!(name.value, {
-      entry,
-      file: f.path,
-      hunks: after,
-      hunk: h,
-      reverse: false,
-    });
-    if (told) {
-      await dropNote(told.id);
-    }
-    reread(entry);
-  });
-  const text = [
-    "I undid this change in the worktree, so these lines read as they did before it:",
-    "",
-    "```diff",
-    ...h.lines,
-    "```",
-    "",
-    "Leave it out unless we talk it over.",
-  ].join("\n");
-  try {
-    told = await putNote({
-      id: noteId(),
-      session: (sessionId.value ??= newSessionId()),
-      entry,
-      at: { file: f.path, lines: span(h) },
-      kind: "fyi",
-      text,
-      created: new Date().toISOString(),
-    });
-  } catch (e) {
-    toast(`Undone, but the agent wasn't told: ${why(e)}`);
-  }
-}
-
-/** Beside a worktree change's check: undo it in the worktree, a press ⌘Z takes back; it turns while the server works. */
-export function UndoHunk({ onUndo }: { onUndo: () => Promise<unknown> }) {
-  const [busy, setBusy] = useState(false);
-  return (
-    <button
-      type="button"
-      class={`ckundo ${busy ? "busy" : ""}`}
-      disabled={busy}
-      {...tip(
-        "Undo this change in the worktree; the agent is told, and undo puts it back"
-      )}
-      aria-label="Undo this change in the worktree"
-      onClick={(e) => {
-        e.stopPropagation();
-        setBusy(true);
-        void onUndo().finally(() => setBusy(false));
-      }}
-    >
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M4 9h11a5 5 0 0 1 0 10H9" />
-        <path d="m8 5-4 4 4 4" />
-      </svg>
-    </button>
-  );
 }
 
 const live = new WeakMap<Units, Set<string>>();

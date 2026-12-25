@@ -72,7 +72,6 @@ export {
   lastReviewed,
   mustNodes,
   mustReads,
-  nodeMark,
   plural,
   priorOf,
   reviewFile,
@@ -88,6 +87,7 @@ export {
   type Since,
   type Turn,
   type Verdict,
+  wordMarks,
 } from "./marks";
 export {
   doubtsIn,
@@ -153,7 +153,7 @@ export {
   type NeedlessKind,
 } from "./review/needless";
 export { gone, unheld } from "./review/gone";
-export { broken, factsOf, type Facts } from "./review/health";
+export { factsOf, type Facts, standing, type Standing } from "./review/health";
 export { LIVE } from "./review/diff-options";
 export {
   branchOf,

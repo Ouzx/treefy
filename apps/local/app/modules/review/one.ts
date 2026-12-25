@@ -1,0 +1,655 @@
+import type { Attach, Catalog, NeedlessKind, Node, Review } from "@treefy/core";
+
+import { docView, needlessOf } from "../../shared/derive";
+import type { DocView } from "../../shared/derive";
+import { codeCalls } from "../../shared/first";
+import type { Units } from "../../shared/marks";
+import { outline } from "../../shared/outline";
+import type { TourStep } from "../../types";
+import { REST, walkOf } from "../wizard/walk";
+import type { Fold } from "../wizard/walk";
+import { changesFor } from "./cards";
+import type { Item } from "./cards";
+import { nameOf } from "./prose";
+
+/** The place of what no node of a tree doc holds, as if it were a doc: the tree's last branch, Everything else. */
+export const LOOSE = "∅";
+
+/** A node of a tree doc: its doc as the review reads it, and its id there. */
+export interface Part {
+  v: DocView;
+  id: string;
+}
+
+/** A node of a doc after the change and before it: both where the change reworded or moved it, one alone where it added, took away or left it. */
+export interface Pair {
+  now?: Part;
+  was?: Part;
+}
+
+/** How a node changed: added, removed, its words changed, or the code it names alone. */
+export type Kind = "add" | "del" | "chg" | "code" | "";
+
+/**
+ * A node of the one tree. It stands for a node of a doc; where a node opens a doc, for both, the doc's root first; for none in
+ * Everything else.
+ */
+export interface One {
+  key: string;
+  /** Its words on its row, with no code, doc or marker in them. */
+  name: string;
+  pairs: readonly Pair[];
+  /** The name of the node it hung under before, where the change moved it. */
+  from?: string;
+  kind: Kind;
+  /** The must-read marker is on its own line. */
+  must: boolean;
+  /** The marks of its own words and code. */
+  own: readonly string[];
+  /** Your agent's ✗ and ? on it, or on its whole doc; on the tree's first node, those on nothing of the change too. */
+  said: readonly TourStep[];
+  /** Whether there's something to review in it or under it, or a call of your agent's to read. */
+  touched: boolean;
+  up?: One;
+  /** What hangs under it, made as it's first asked for: a workspace's untouched docs are read only once unfolded. */
+  readonly kids: readonly One[];
+  /** A group of Everything else: why it's one, and its changes. */
+  group?: Fold;
+}
+
+/** The nodes of docs it stands for. */
+export const partsOf = (o: Pick<One, "pairs">) =>
+  o.pairs.flatMap((p) => [p.now, p.was].filter((x): x is Part => !!x));
+
+/** A doc's node, one the change reworded or moved with its line before, each removed one still in its place. */
+export interface Joined {
+  id: string;
+  n: Node;
+  was?: string;
+  /** The node it hung under before, where the change moved it. */
+  from?: string;
+  kids: Joined[];
+}
+
+/**
+ * A doc's nodes, a node the change reworded or moved as one: its removed line and its added line, by their name, in the same place first,
+ * else the only two of that name in the doc. What still hangs under the removed line goes with it.
+ */
+export function joined(v: DocView): Joined[] {
+  const { m } = v;
+  const upOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf(".")));
+  const removed = m.order.filter((id) => m.byId.get(id)!.diff === "-");
+  const added = m.order.filter((id) => m.byId.get(id)!.diff === "+");
+  const was = new Map<string, string>();
+  const gone = new Map<string, string>();
+  const pair = (near: boolean) => {
+    // A root's name is its whole line: its two lines are one root whatever they say
+    const place = (id: string) =>
+      id.includes(".") ? `${near ? upOf(id) : ""} ${m.names.get(id)}` : "";
+    const news = Map.groupBy(
+      added.filter((id) => !was.has(id)),
+      place
+    );
+    for (const [at, olds] of Map.groupBy(
+      removed.filter((id) => !gone.has(id)),
+      place
+    )) {
+      const to = news.get(at) ?? [];
+      // Far apart, only two of a name are surely one node
+      if (near || (olds.length === 1 && to.length === 1)) {
+        olds.slice(0, to.length).forEach((id, i) => {
+          was.set(to[i]!, id);
+          gone.set(id, to[i]!);
+        });
+      }
+    }
+  };
+  pair(true);
+  pair(false);
+  const left = new Map<string, Joined[]>();
+  const walk = (n: Node, id: string): Joined[] => {
+    const kids = n.children.flatMap((c, i) => walk(c, `${id}.${i}`));
+    const to = gone.get(id);
+    if (to !== undefined) {
+      left.set(to, kids);
+      return [];
+    }
+    const before = was.get(id);
+    const above = before === undefined ? "" : upOf(before);
+    const moved =
+      above && (gone.get(above) ?? above) !== upOf(id) ? above : undefined;
+    return [
+      {
+        id,
+        n,
+        ...(before !== undefined && { was: before }),
+        ...(moved && { from: moved }),
+        kids,
+      },
+    ];
+  };
+  const roots = m.tree.roots.flatMap((n, i) => walk(n, `${i}`));
+  const settle = (list: Joined[]) => {
+    for (const x of list) {
+      x.kids.push(...(left.get(x.id) ?? []));
+      left.delete(x.id);
+      settle(x.kids);
+    }
+  };
+  settle(roots);
+  return roots;
+}
+
+export interface OneTree {
+  root: One;
+  /** The nodes with something of their own to review, or a call on them, in the tree's order: what W and S walk. */
+  walk: readonly One[];
+  /** The node that stands for a doc's node, or for the whole doc; in Everything else, a group by its title. */
+  at: (doc: string, node?: string) => One | undefined;
+  /** The node a change is read under: the first that explains it, else its group of Everything else. */
+  home: (change: string) => One | undefined;
+}
+
+/**
+ * Every tree doc of the workspace as one tree: the root tree, each doc in the place of the node that opens it, then the docs no root
+ * reaches, and last Everything else, the code no node explains and what needs none, grouped as the Wizard's closing step groups them
+ * (modules/wizard/walk.ts#walkOf).
+ */
+export function oneTree(
+  cat: Catalog,
+  review: Review,
+  views: readonly DocView[],
+  u: Units,
+  excused: ReadonlyMap<string, string>,
+  /** What the tree is called where no doc is its root. */
+  title: string,
+  /** Your agent's ✗ and ? on the change (treefy prereview). */
+  calls: readonly TourStep[] = []
+): OneTree {
+  // The docs as the change leaves them: the review's own over the working tree's
+  const mine = new Map(views.map((v) => [v.doc.path, v]));
+  const attachOf = new Map<string, Attach[]>(
+    [...cat.flows, ...review.docs].map((d) => [d.path, d.attach])
+  );
+  const flows = new Map(cat.flows.map((f) => [f.path, f]));
+  const viewOf = (path: string) => {
+    let v = mine.get(path);
+    if (!v) {
+      const f = flows.get(path)!;
+      v = docView(review, { ...f, status: "unchanged", sections: [] });
+      mine.set(path, v);
+    }
+    return v;
+  };
+  const rows = outline({
+    ...cat,
+    flows: [
+      ...cat.flows.map((f) => ({ ...f, attach: attachOf.get(f.path)! })),
+      ...review.docs.flatMap((d) =>
+        flows.has(d.path)
+          ? []
+          : [
+              {
+                path: d.path,
+                title: d.title,
+                tree: d.tree,
+                attach: d.attach,
+                variants: [],
+              },
+            ]
+      ),
+    ],
+  });
+  // Where each doc hangs: the first node of its parent doc that opens it, one the change leaves rather than one it takes away
+  const homes = new Map<string, Part>();
+  const hung = new Map<string, string[]>();
+  const tops: string[] = [];
+  const chain: string[] = [];
+  for (const row of rows) {
+    chain.length = row.depth;
+    const parent = chain.at(-1);
+    chain.push(row.path);
+    if (parent === undefined) {
+      tops.push(row.path);
+      continue;
+    }
+    const v = viewOf(parent);
+    const all = attachOf
+      .get(parent)!
+      .filter((a) => a.doc === row.path && v.m.byId.has(a.node));
+    const at = all.find((a) => v.m.byId.get(a.node)!.diff !== "-") ?? all[0];
+    const id = at?.node ?? v.m.order[0]!;
+    homes.set(row.path, { v, id });
+    const place = `${parent}#${id}`;
+    hung.set(place, [...(hung.get(place) ?? []), row.path]);
+  }
+  // Your agent's calls by the node they're on, or the whole doc
+  const saidAt = Map.groupBy(
+    calls.filter(({ at: { doc, node } }) => {
+      const has = doc !== undefined && (flows.has(doc) || mine.has(doc));
+      return has && (!node || [...viewOf(doc).m.names.values()].includes(node));
+    }),
+    ({ at }) => `${at.doc}#${at.node ?? ""}`
+  );
+  const saidOn = ({ v, id }: Part) =>
+    saidAt.get(`${v.doc.path}#${v.m.names.get(id) ?? id}`) ?? [];
+  // The docs that hold something to review or a call, and those over them
+  const busy = new Set<string>();
+  for (const doc of [
+    ...views.flatMap((v) =>
+      u.doc.get(v.doc.path)?.length ? [v.doc.path] : []
+    ),
+    ...[...saidAt.values()].map(([c]) => c!.at.doc!),
+  ]) {
+    let at: string | undefined = doc;
+    while (at !== undefined && !busy.has(at)) {
+      busy.add(at);
+      at = homes.get(at)?.v.doc.path;
+    }
+  }
+
+  const byPlace = new Map<string, One>();
+  const byDoc = new Map<string, One>();
+  /** A node with its children made as they're first asked for, each told what it hangs under. */
+  const made = (x: Omit<One, "kids">, grow: () => readonly One[]): One => {
+    let kids: readonly One[] | undefined;
+    const one: One = {
+      ...x,
+      get kids() {
+        if (!kids) {
+          kids = grow();
+          for (const k of kids) {
+            k.up = one;
+          }
+        }
+        return kids;
+      },
+    };
+    for (const p of partsOf(x)) {
+      byPlace.set(`${p.v.doc.path}#${p.id}`, one);
+    }
+    return one;
+  };
+  const kindOf = ({ now, was }: Pair): Kind => {
+    if (!now || was) {
+      return now ? "chg" : "del";
+    }
+    const { v, id } = now;
+    return v.m.byId.get(id)!.diff === "+"
+      ? "add"
+      : v.changed.includes(id)
+        ? "chg"
+        : v.links.some((l) => l.node === id)
+          ? "code"
+          : "";
+  };
+  const mustAt = ({ v, id }: Part) =>
+    v.must.has(id) &&
+    !v.must.has(id.slice(0, Math.max(0, id.lastIndexOf("."))));
+  const pairOf = (v: DocView, x: Joined): Pair =>
+    x.n.diff === "-"
+      ? { was: { v, id: x.id } }
+      : {
+          now: { v, id: x.id },
+          ...(x.was !== undefined && { was: { v, id: x.was } }),
+        };
+  const ownOf = (pairs: readonly Pair[]) => [
+    ...new Set(
+      partsOf({ pairs }).flatMap(
+        (p) => u.node.get(`${p.v.doc.path}#${p.id}`) ?? []
+      )
+    ),
+  ];
+  const docsAt = (v: DocView, x: Joined) =>
+    hung.get(`${v.doc.path}#${x.id}`) ?? [];
+  /** Whether a node of a doc, or anything under it, has something to review. */
+  const live = (v: DocView, x: Joined): boolean =>
+    busy.has(v.doc.path) &&
+    (ownOf([pairOf(v, x)]).length > 0 ||
+      partsOf({ pairs: [pairOf(v, x)] }).some((p) => saidOn(p).length > 0) ||
+      docsAt(v, x).some((d) => busy.has(d)) ||
+      x.kids.some((k) => live(v, k)));
+  const node = (v: DocView, x: Joined): One => {
+    const docs = docsAt(v, x);
+    return docs.length === 1
+      ? whole(docs[0]!, { v, x })
+      : made(factsOf([pairOf(v, x)], { x, touched: live(v, x) }), () => [
+          ...x.kids.map((k) => node(v, k)),
+          ...docs.map((d) => whole(d)),
+        ]);
+  };
+  const factsOf = (
+    pairs: Pair[],
+    {
+      x,
+      title: called = "",
+      touched,
+    }: { x?: Joined; title?: string; touched: boolean }
+  ): Omit<One, "kids"> => {
+    const [main, place] = pairs;
+    const said = main ? kindOf(main) : "";
+    const lead = pairs.at(-1);
+    return {
+      key: partsOf({ pairs }).map((p) => `${p.v.doc.path}#${p.id}`)[0]!,
+      // Under the name its place gives it, else its own
+      name:
+        (lead && nameOf(lead.now ?? lead.was!)) ||
+        (main && nameOf(main.now ?? main.was!)) ||
+        called,
+      pairs,
+      ...(x?.from && {
+        from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
+      }),
+      kind:
+        (said === "" || said === "code") && place && kindOf(place)
+          ? "chg"
+          : said,
+      must: partsOf({ pairs }).some(mustAt),
+      own: ownOf(pairs),
+      said: [...new Set(partsOf({ pairs }).flatMap(saidOn))],
+      touched,
+    };
+  };
+  /** A whole doc in the place of the node that opens it, the two one node where its tree has one root; what else hangs there first. */
+  const whole = (path: string, place?: { v: DocView; x: Joined }): One => {
+    const v = viewOf(path);
+    const list = joined(v);
+    const [root] = list.length === 1 ? list : [];
+    const pairs = [
+      ...(root ? [pairOf(v, root)] : []),
+      ...(place ? [pairOf(place.v, place.x)] : []),
+    ];
+    const facts = factsOf(pairs, {
+      title: v.doc.title,
+      touched: busy.has(path) || (!!place && live(place.v, place.x)),
+    });
+    const one = made(
+      {
+        ...facts,
+        key: `${path}#`,
+        said: [...(saidAt.get(`${path}#`) ?? []), ...facts.said],
+      },
+      () => [
+        ...(place?.x.kids.map((k) => node(place.v, k)) ?? []),
+        ...(root ? root.kids : list).map((x) => node(v, x)),
+        ...(root ? docsAt(v, root).map((d) => whole(d)) : []),
+      ]
+    );
+    byDoc.set(path, one);
+    return one;
+  };
+
+  const rest = restOf(review, u, excused);
+  const more = () => [
+    ...tops.slice(1).map((d) => whole(d)),
+    ...(rest
+      ? [made(rest.facts, () => rest.groups.map((g) => made(g, () => [])))]
+      : []),
+  ];
+  // On nothing the change holds: a file it leaves alone, lines past its changes, a node gone since
+  const lost = calls.filter(
+    (c) =>
+      ![...saidAt.values()].some((list) => list.includes(c)) &&
+      !review.files.some(
+        (f) => codeCalls({ steps: [c] }, f.path, f.hunks).length
+      )
+  );
+  const [first] = tops;
+  const main = first === undefined ? undefined : whole(first);
+  const root = made(
+    {
+      ...(main ?? {
+        key: "#",
+        name: title,
+        pairs: [],
+        kind: "" as const,
+        must: false,
+        own: [],
+      }),
+      said: [...(main?.said ?? []), ...lost],
+      touched: true,
+    },
+    () => [...(main?.kids ?? []), ...more()]
+  );
+  if (first !== undefined) {
+    byDoc.set(first, root);
+  }
+
+  const walk: One[] = [];
+  const homeOf = new Map<string, One>();
+  const go = (o: One) => {
+    if (o.own.length || (o.said.length && o !== root)) {
+      walk.push(o);
+      for (const x of itemsOf(o, review)) {
+        if (!homeOf.has(x.key)) {
+          homeOf.set(x.key, o);
+        }
+      }
+    }
+    for (const k of o.kids) {
+      if (k.touched) {
+        go(k);
+      }
+    }
+  };
+  go(root);
+
+  /** Makes a doc's nodes down to its root, from the root tree on. */
+  const reach = (doc: string): One | undefined => {
+    if (!byDoc.has(doc)) {
+      const home = homes.get(doc);
+      if (home) {
+        reach(home.v.doc.path);
+        find(home.v.doc.path, home.id)?.kids;
+      }
+    }
+    return byDoc.get(doc);
+  };
+  const find = (doc: string, id: string): One | undefined => {
+    const place = `${doc}#${id}`;
+    const look = (o: One) => {
+      for (const k of byPlace.has(place) ? [] : o.kids) {
+        if (partsOf(k).some((p) => p.v.doc.path === doc)) {
+          look(k);
+        }
+      }
+    };
+    const from = byPlace.has(place) ? undefined : reach(doc);
+    if (from) {
+      look(from);
+    }
+    return byPlace.get(place);
+  };
+  return {
+    root,
+    walk,
+    at: (doc, id) =>
+      doc
+        ? doc === LOOSE
+          ? id === undefined
+            ? byKey(root, LOOSE)
+            : byKey(root, `${LOOSE}#${id}`)
+          : id === undefined
+            ? reach(doc)
+            : find(doc, id)
+        : root,
+    home: (change) => homeOf.get(change),
+  };
+}
+
+/** Everything else, or a group of it: always at the root's end. */
+const byKey = (root: One, key: string) => {
+  const rest = root.kids.findLast((k) => k.key === LOOSE);
+  return key === LOOSE ? rest : rest?.kids.find((k) => k.key === key);
+};
+
+/** Everything else: a group each for the code that misses its node, what its agent says needs none, and what needs none by rule. */
+function restOf(
+  review: Review,
+  u: Units,
+  excused: ReadonlyMap<string, string>
+) {
+  const items = changesFor("loose", review, undefined, undefined, undefined);
+  if (!items.length) {
+    return undefined;
+  }
+  const keyOf = (x: Item) => u.change.get(x.key);
+  const steps = walkOf({
+    auto: [
+      {
+        title: "",
+        text: "",
+        at: {},
+        items,
+        keys: items.flatMap((x) => keyOf(x) ?? []),
+      },
+    ],
+    needless: needlessOf(review) as ReadonlyMap<string, NeedlessKind>,
+    excused,
+    keyOf,
+  });
+  const branch = {
+    kind: "" as const,
+    must: false,
+    pairs: [],
+    said: [],
+    touched: true,
+  };
+  return {
+    facts: { ...branch, key: LOOSE, name: REST, own: [] },
+    groups: steps
+      .flatMap(
+        (s): Fold[] =>
+          s.folds ?? [
+            {
+              title: s.title,
+              why: s.text,
+              items: s.items,
+              keys: s.keys,
+              files: [],
+            },
+          ]
+      )
+      .map((group) => ({
+        ...branch,
+        key: `${LOOSE}#${group.title}`,
+        name: group.title,
+        own: group.keys,
+        group,
+      })),
+  };
+}
+
+/** The changes a node's own lines explain, before the change and after it, each once, in the order of the files. */
+export function itemsOf(o: One, review: Review): Item[] {
+  if (o.group) {
+    return o.group.items;
+  }
+  const seen = new Set<string>();
+  return partsOf(o).flatMap(({ v, id }) =>
+    changesFor("node", review, v, id, undefined, true).filter(
+      (x) => !seen.has(x.key) && seen.add(x.key)
+    )
+  );
+}
+
+/** What a pick shows and its check marks: the node alone; folded, or with nothing of its own to review, every node under it too. */
+export function covers(o: One, folded: boolean): One[] {
+  const under = (x: One): One[] => [
+    ...(x.own.length ? [x] : []),
+    ...x.kids.flatMap((k) => (k.touched ? under(k) : [])),
+  ];
+  return o.own.length && !folded ? [o] : under(o);
+}
+
+/** Where a node is, as a route names it. */
+export const placeOf = (o: One): { doc?: string; node?: string } => {
+  const [part] = partsOf(o);
+  if (part) {
+    return { doc: part.v.doc.path, node: part.id };
+  }
+  const at = o.key.indexOf("#");
+  return at === -1
+    ? { doc: o.key, node: undefined }
+    : { doc: o.key.slice(0, at), node: o.key.slice(at + 1) || undefined };
+};
+
+/** Marks, each once. */
+export const marksOf = (list: readonly One[]) => [
+  ...new Set(list.flatMap((o) => o.own)),
+];
+
+/** A row of the tree: a node, or the nodes in a row the change leaves alone, folded to one line. */
+export type Row = {
+  key: string;
+  depth: number;
+  /** For each level above: whether a line of a node there passes it. */
+  guides: boolean[];
+  last: boolean;
+} & ({ one: One; open: boolean } | { same: One[] });
+
+/** The fold of a row of nodes the change leaves alone, by its first. */
+const sameKey = (first: One) => `~${first.key}`;
+
+/**
+ * The tree's rows: what the change touches unfolded, the rest folded, two or more in a row to one line; `folds` holds what was folded or
+ * unfolded by hand, `all` unfolds the rest.
+ */
+export function rowsOf(
+  root: One,
+  folds: ReadonlyMap<string, boolean>,
+  all: boolean
+): Row[] {
+  const out: Row[] = [];
+  const add = (o: One, depth: number, guides: boolean[], last: boolean) => {
+    const open =
+      folds.get(o.key) ?? (all || (o.touched && o.kids.some((k) => k.touched)));
+    out.push({ key: o.key, one: o, depth, guides, last, open });
+    if (!open) {
+      return;
+    }
+    const below = depth > 0 ? [...guides, !last] : guides;
+    const { kids } = o;
+    for (let i = 0; i < kids.length;) {
+      let j = i;
+      while (o.touched && j < kids.length && !kids[j]!.touched) {
+        j++;
+      }
+      const same = kids.slice(i, j);
+      if (same.length > 1 && !(folds.get(sameKey(same[0]!)) ?? all)) {
+        out.push({
+          key: sameKey(same[0]!),
+          same,
+          depth: depth + 1,
+          guides: below,
+          last: j === kids.length,
+        });
+        i = j;
+        continue;
+      }
+      const to = Math.max(j, i + 1);
+      for (; i < to; i++) {
+        add(kids[i]!, depth + 1, below, i === kids.length - 1);
+      }
+    }
+  };
+  add(root, 0, [], true);
+  return out;
+}
+
+/** The folds that show a node: each one above it open, and the row of untouched ones it's folded in. */
+export function shows(o: One): string[] {
+  const out: string[] = [];
+  for (let x = o; x.up; x = x.up) {
+    out.push(x.up.key);
+    if (!x.touched && x.up.touched) {
+      const { kids } = x.up;
+      let i = kids.indexOf(x);
+      while (i > 0 && !kids[i - 1]!.touched) {
+        i--;
+      }
+      out.push(sameKey(kids[i]!));
+    }
+  }
+  return out;
+}

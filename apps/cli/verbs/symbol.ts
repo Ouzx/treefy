@@ -18,7 +18,8 @@ async function symbolOf(dir: string, name: string, from?: string, of?: string) {
         };
   const [{ defs }, { hits, cut }] = await Promise.all([
     definitions(io, top, name, from, at),
-    grep(top, { pattern: name, word: true, case: true }, at),
+    // Words that hold the name are no use of it
+    grep(top, { pattern: name, word: true, case: true, paths: [":!*.md"] }, at),
   ]);
   return {
     definitions: defs.map(({ path, lines, text }) => ({ path, lines, text })),
@@ -36,9 +37,9 @@ async function symbolOf(dir: string, name: string, from?: string, of?: string) {
 
 export const symbol: Command = {
   name: "symbol",
-  does: "where a name of code is defined, and every line that uses it",
+  does: "where a name of code is defined, and every line of code that uses it",
   use: ["symbol <name> [--from <file>] [--of <change>] [--json]"],
-  more: "--from puts the definitions nearest that file first. --of reads the code as a change leaves it. --json gives each definition's text too.",
+  more: "In code alone, never Markdown. --from puts the definitions nearest that file first. --of reads the code as a change leaves it.\n--json: definitions (path, lines, text), uses (path, line, text), and cut, true when more lines hold it than are listed.",
   async run(words, ctx) {
     const { values: v, rest } = read(words, {
       from: { type: "string" },

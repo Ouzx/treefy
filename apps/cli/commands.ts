@@ -46,7 +46,8 @@ const SHELL: readonly Command[] = [app, draw, remove];
 /** How the commands go together, over their list. */
 const GRAMMAR = `A plural lists; its singular reads or changes one: get, add, set, move, delete. What get prints, set takes back.
 Every command that reads takes --json. Words to write come last, or on stdin for a - or none.
-A node goes by <doc>#<label>. A <change> is a branch, a worktree's folder, a commit or commit:<from>..<to>; none, the change here.
+A node goes by <doc>#<label>. A <change> is a branch, a worktree's folder, a commit or commit:<from>..<to>; none, the change here:
+the branch's own commits, else what isn't committed yet, which worktree:. always reads.
 Exit 0, done; 1, refused, or something is left; 2, not a way to call it.`;
 
 /** The commands, a line each, those of a shell alone left out for an MCP client. */

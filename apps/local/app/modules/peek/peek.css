@@ -1,212 +1,200 @@
-/* A peek: a name's definition or uses, under the line it was asked from, unfolding as it opens */
-.pk-host {
-  grid-column: 1 / -1;
-  position: sticky;
-  left: 0;
-  width: var(--pk-w, 640px);
-  padding: 8px 8px 12px;
-  background: var(--bg);
-  font: var(--text-md)/1.5 var(--font-sans);
-  white-space: normal;
-  cursor: auto;
-  animation: pk-open var(--duration-fast) var(--ease-smooth-out);
-  transform-origin: top;
-}
-/* In a row of code, a line of its own under the line's code, the peek held at the view's left as the line scrolls sideways */
-:is(.cl, .fl) > .pk-host {
-  flex: 0 0 100%;
-  position: relative;
-  left: auto;
-}
-.cl > .pk-host {
+/* A peek (ADR-157): what a reference names, over the page right where it was pressed, growing out of it; as tall as it needs */
+.pk {
+  --pk-cap: min(560px, calc(64 * var(--vh)));
+  position: fixed;
+  z-index: 85;
+  display: flex;
+  flex-direction: column;
+  width: min(660px, calc(100 * var(--vw) - 16px));
+  max-height: var(--pk-cap);
+  border: 1px solid var(--border-2);
+  border-radius: var(--radius-l);
   background: var(--surface);
+  box-shadow: var(--shadow-3);
+  overflow: hidden;
+  outline: none;
+  animation: pk-in var(--duration-fast) var(--ease-smooth-out);
 }
-:is(.cl, .fl) > .pk-host > .pk {
-  position: sticky;
-  left: 8px;
-  max-width: calc(var(--pk-w, 640px) - 16px);
+.pk.wide {
+  width: min(880px, calc(100 * var(--vw) - 16px));
 }
-.pk-host.out {
-  animation: pk-close var(--duration-quick) var(--ease-smooth-out) forwards;
+.kb .pk:focus-visible {
+  outline: none;
+  animation: pk-in var(--duration-fast) var(--ease-smooth-out);
 }
-@keyframes pk-open {
+.pk.out {
+  animation: pk-out 120ms var(--ease-smooth-out) forwards;
+}
+@keyframes pk-in {
   from {
     opacity: 0;
-    transform: translateY(-6px) scaleY(0.96);
-    clip-path: inset(0 0 60% 0 round 10px);
+    transform: scale(0.94, 0.86);
   }
 }
-@keyframes pk-close {
+@keyframes pk-out {
   to {
     opacity: 0;
-    transform: translateY(-4px) scaleY(0.97);
+    transform: scale(0.97, 0.94);
   }
 }
-.pk {
-  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--border));
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow:
-    0 0 0 3px var(--accent-soft),
-    var(--shadow-2);
-  overflow: hidden;
+/* What it opened at, lit under it: where the eye comes back to */
+::highlight(peeked) {
+  background: var(--accent-soft-2);
 }
-/* Where it is narrow, what it holds goes on to a second row, never cut by the peek's edge */
 .pk-h {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  flex: none;
+  gap: 8px;
   align-items: center;
-  padding: 8px 8px 8px 12px;
+  min-height: 40px;
+  padding: 4px 8px 4px 16px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-2);
-}
-.pk-w {
-  font: 600 var(--text-md) var(--font-mono);
-  color: var(--accent);
-}
-.pk-n {
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-  font-variant-numeric: tabular-nums;
-}
-.pk-by {
-  font-size: var(--text-sm);
   color: var(--fg-3);
-  border: 1px dashed var(--border-2);
-  border-radius: 999px;
-  padding: 0 8px;
-  line-height: 20px;
-  /* A pill on one line, never a two-line box with a pill's corners */
-  white-space: nowrap;
-  cursor: help;
 }
-.pk-wait {
-  padding: 16px;
-  color: var(--fg-3);
-  font-size: var(--text-md);
-  background: linear-gradient(90deg, transparent, var(--hover), transparent) 0
-    0 / 200% 100%;
-  animation: shimmer 1.2s linear infinite;
+.pk-h > .iconbtn:first-child {
+  margin-left: -8px;
 }
-.pk-none {
-  padding: 16px;
-  color: var(--fg-2);
-  font-size: var(--text-md);
+.pk-h > .iconbtn svg {
+  transition: transform var(--duration-fast) var(--ease-spring);
 }
-.pk-none code {
-  font-size: var(--text-sm);
-  background: var(--hover);
-  padding: 1px 4px;
-  border-radius: var(--radius-xs);
+.pk-h > .iconbtn:first-child:hover svg {
+  transform: translateX(-2px);
 }
-.pk-gh .fp {
-  font: 500 var(--text-md) var(--font-mono);
+.pk-h > .iconbtn:last-child:hover svg {
+  transform: translateX(2px);
 }
-.pk-gh .fp .dir {
-  color: var(--fg-3);
-  font-weight: 400;
-}
-.pk-l {
+/* A file by its name, its folder quieter before it and first to give way */
+.pk-f {
   display: flex;
-  min-width: 100%;
-  line-height: var(--row);
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  white-space: nowrap;
 }
-.pk-l > * {
+.pk-f > svg {
   flex: none;
 }
-.pk-l > .ln {
-  width: 52px;
+.pk-f .dir {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.pk-l .ln {
-  color: var(--fg-3);
-  text-align: right;
-  padding-right: 16px;
-  user-select: none;
-  font-variant-numeric: tabular-nums;
+.pk-f .dir + b {
+  margin-left: -8px;
 }
-.pk-l .src {
-  white-space: pre;
-  padding-right: 20px;
+.pk-f b {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--fg);
+  font-weight: 500;
 }
-.pk-more {
-  display: block;
-  margin: 4px 12px 2px 52px;
-  font-size: var(--text-sm);
+.pk-s,
+.pk-w {
+  flex: none;
+  color: var(--fg);
+  font: 500 var(--text-md) var(--font-mono);
 }
-/* Uses as VS Code peeks references: the picked file's uses on the left, the files and their lines on the right; stacked when narrow */
-.pk {
+.pk-s {
+  color: var(--fg-2);
+  font-weight: 400;
+}
+/* What it shows; a step further slides in from the right, a step back from the left */
+.pk-b {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.pk-b.on {
+  animation: pk-step var(--duration-fast) var(--ease-smooth-out);
+}
+.pk-b.back {
+  --from: -16px;
+  animation: pk-step var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes pk-step {
+  from {
+    opacity: 0;
+    transform: translateX(var(--from, 16px));
+  }
+}
+/* Being read, it says nothing till it takes longer than you'd see */
+.pk-wait {
+  min-height: 96px;
+  background: linear-gradient(90deg, transparent, var(--hover), transparent) 0
+    0 / 200% 100%;
+  animation:
+    fade var(--duration-fast) 200ms both,
+    shimmer 1.2s linear infinite;
+}
+.pk-none {
+  padding: 12px 16px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+}
+.pk-img {
+  max-width: 100%;
+  max-height: calc(var(--pk-cap) - 42px);
+  margin: auto;
+  padding: 16px;
+  object-fit: contain;
+}
+/* A name's places, as VS Code peeks references: the picked one's file, the places beside it, under it where it's narrow */
+.pk.wide {
   container-type: inline-size;
 }
 .pk-uses {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(220px, 34%);
-  height: min(340px, calc(46 * var(--vh)));
+  height: min(360px, calc(46 * var(--vh)));
+  min-height: 0;
+}
+.pk-uses.alone {
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
 }
 .pk-prev {
   display: flex;
   flex-direction: column;
   min-height: 0;
 }
+.pk-prev > .pk-f {
+  flex: none;
+  padding: 8px 16px;
+}
 .pk-refs {
   min-height: 0;
+  padding: 0 0 8px;
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--border-2) transparent;
-}
-.pk-prev .pk-gh {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 8px;
-}
-.pk-gh .btn {
-  margin-left: 4px;
-}
-.pk-refs {
   border-left: 1px solid var(--border);
-  background: var(--bg-2);
-  padding: 4px 0 8px;
 }
-/* Each file's uses a group of its own, ruled off from the next */
-.pk-rf + .pk-rf {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--border);
+.pk-rf > .pk-f {
+  position: sticky;
+  top: 0;
+  padding: 8px 12px 4px;
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  font-size: var(--text-sm);
 }
-.pk-rfh,
 .pk-rl {
   display: flex;
   gap: 8px;
   align-items: center;
   width: 100%;
+  padding: 1px 12px 1px 16px;
   border: 0;
   background: none;
-  text-align: left;
-  transition: background var(--duration-quick) var(--ease-smooth-out);
-}
-.pk-rfh {
-  padding: 4px 12px;
-  font-size: var(--text-sm);
-  color: var(--fg);
-}
-.pk-rfh b {
-  font-weight: 600;
-  flex: none;
-}
-.pk-rfh .dir {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-3);
-}
-.pk-rfh.on {
-  color: var(--accent);
-}
-.pk-rl {
-  padding: 1px 12px 1px 32px;
-  font: var(--text-sm)/1.7 var(--font-mono);
   color: var(--fg-2);
+  font: var(--text-sm)/1.7 var(--font-mono);
+  text-align: left;
 }
 .pk-rl .ln {
   flex: none;
@@ -215,17 +203,20 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.pk-rfh:hover,
 .pk-rl:hover {
   background: var(--hover);
 }
 .pk-rl[aria-selected="true"] {
   background: var(--accent-soft);
   color: var(--fg);
-  box-shadow: inset 2px 0 0 var(--accent);
+}
+.pk-t {
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 @container (max-width: 640px) {
-  .pk-uses {
+  .pk-uses:not(.alone) {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 40%);
   }
@@ -234,39 +225,53 @@
     border-top: 1px solid var(--border);
   }
 }
-.pk-gh {
-  display: flex;
+/* A tree doc's node: its words, then the code it names, then what's under it */
+.pk-doc {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
-  align-items: center;
-  padding: 8px 12px 4px;
-  background: var(--surface);
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+  color: var(--fg-2);
+  font-size: var(--text-base);
 }
-.pk-c {
-  margin-left: auto;
-  font-size: var(--text-xs);
-  color: var(--fg-3);
-  background: var(--hover);
-  border-radius: 999px;
-  padding: 0 8px;
-  line-height: 18px;
-  font-variant-numeric: tabular-nums;
-}
-.pk-t {
-  white-space: pre;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.pk-t .wd,
-.pk-t mark {
-  background: var(--amber-soft);
+.pk-doc h3 {
   color: var(--fg);
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--amber-soft);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.pk-doc > p,
+.pk-doc > .prose {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.pk-doc > .prose {
+  margin: 0;
+}
+.pk-code-of {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+.pk-code-of > .s-coderef {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pk-code-of > .s-coderef > span {
+  color: var(--fg-3);
+}
+.pk-doc > .ftree {
+  margin: 0 -16px -8px -12px;
 }
 /* Holding Ctrl or Cmd: the name under the pointer reads as a link */
-:root.pk-ready .fl .src,
-:root.pk-ready .cl .src,
-:root.pk-ready .pk-l .src {
+:root.pk-ready :is(.fl, .cl, .pk-l) .src {
   cursor: pointer;
 }
 ::highlight(treefy-name) {
@@ -274,13 +279,4 @@
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
-}
-/* A peek hangs inside a line of code: that line's colors and gutters stay out of it */
-.pk-host .ln {
-  background: none !important;
-  color: var(--fg-3) !important;
-  cursor: auto;
-}
-.pk-host .pk-l .src {
-  padding: 0 20px 0 0;
 }

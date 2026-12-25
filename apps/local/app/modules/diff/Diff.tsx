@@ -55,7 +55,6 @@ import { plural, store as kept } from "../../shared/util";
 import {
   errors,
   fill,
-  go,
   here,
   loadPrereview,
   loadReview,
@@ -83,7 +82,7 @@ import {
   PrText,
   textInView,
   usePrBodies,
-} from "../review/PrView";
+} from "../review/PrText";
 import {
   AllButton,
   check,
@@ -161,10 +160,6 @@ function Cards({
   // Review's marks: a card's check here marks what Review's does
   const u = useMemo(() => units(review, views), [review, views]);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
-  const names = useMemo(
-    () => new Map(views.map((v) => [v.doc.path, v.m.names])),
-    [views]
-  );
   // A look here is a look at the change, and marks made here remember its revision, as in Review
   useLooked(id, review);
   // A PR's files checked whole here marked Viewed on GitHub
@@ -633,17 +628,11 @@ function Cards({
                   its={its}
                   review={review}
                   u={u}
-                  names={names}
-                  titles={titles}
                   sel={its.some((x) => x.key === sel)}
                   lead={lead}
-                  unexplained={docs}
+                  must
                   onPick={() => pick(its[0]!)}
                   onCheck={() => checkCard(its)}
-                  // A chip to a node that explains it opens that node in Review
-                  onNode={(doc, node) =>
-                    go({ view: "review", mode: "split", entry: id, doc, node })
-                  }
                 />
               ))}
             </div>
@@ -676,7 +665,6 @@ function Cards({
               titles={titles}
               gen={gen}
               current={r.file}
-              unexplained={docs}
               onPick={(path) => {
                 const it = all.find((x) => x.f.path === path);
                 if (it) {

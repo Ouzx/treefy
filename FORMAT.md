@@ -154,7 +154,7 @@ Catalog ... root?, variants, flows
 └── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
 ```
 
-The docs' own state, whatever changed, is `factsOf(catalog)`, their numbers, the ones a root can't reach and the ones changed in more than one place, and `broken(io, root, linked?)`, every reference and section of theirs that names nothing; `treefy health` prints both.
+The docs' own state, whatever changed, is `standing(io, root, linked?)`, what the working trees' docs hold and name, and every reference and section of theirs that names nothing, and `factsOf(catalog)`, the ones a root can't reach and the ones changed in more than one place; `treefy health` prints both.
 
 `docsNaming(io, root, paths)` lists the tree docs the working trees hold, across the repo and its submodules, and given files (paths from the top) only the docs whose nodes name one, with those nodes and references, read as the review reads them; `treefy docs` prints it.
 
@@ -185,7 +185,7 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 
 Each flag has an id (`flagIds`), a short hash of its kind and what it is about, so it stays while a count or a reason changes, and is the same from a workspace's top and in the flag's own repo. An answer an agent keeps to one (`treefy flag set`) is found by that id in the same piece of work, and holds while the flag's words do (`keptAnswers`).
 
-What there is to check in a change is each run of changed lines and each node whose change is in its doc alone, by a mark that follows its words (`checksOf`).
+What there is to check in a change is each run of changed lines and each node whose words changed, its line, its notes or its section, whatever code of it changed too, each by a mark that follows what it says (`checksOf`, `wordMarks`).
 
 ## Model
 

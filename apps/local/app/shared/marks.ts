@@ -1,4 +1,4 @@
-import { changeMark, hash, mustReads, span, textOf } from "@treefy/core";
+import { changeMark, hash, mustReads, span, wordMarks } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
@@ -6,22 +6,11 @@ import type { DocView } from "./derive";
 
 export { changeMark, hash, span };
 
-/** A node's own mark, for a node whose change is in its doc alone: the doc, its name, and what its line, notes and section say. */
-export function nodeMark(v: DocView, id: string) {
-  const n = v.m.byId.get(id)!;
-  const text = [
-    `${n.diff ?? " "}${textOf(n.spans)}`,
-    ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
-    ...(v.sections.get(id)?.lines ?? []),
-  ].join("\n");
-  return `n:${v.doc.path}#${v.m.names.get(id) ?? id}:${hash(text)}`;
-}
-
-/** What there is to review in a change, as marks: each code change, and each node's change in its doc that no code backs. */
+/** What there is to review in a change, as marks: each code change, and each change of a node's words in its doc. */
 export interface Units {
   /** Each code change's mark, by its key (`hk`). */
   change: Map<string, string>;
-  /** The marks a reviewable node stands for, by `doc#id`: its code changes, else its own. */
+  /** The marks a reviewable node stands for, by `doc#id`: its code changes, and its own where its words changed. */
   node: Map<string, string[]>;
   /** Each doc's marks: its nodes', once each. */
   doc: Map<string, string[]>;
@@ -30,7 +19,7 @@ export interface Units {
   all: string[];
   /** Each code change's file and lines, by its mark: what a mark remembers of what it marked. */
   lines: Map<string, { file: string; lines: string[] }>;
-  /** Each changed file's marks, by its path: a code file's changes, a tree doc's changes no code backs. Review's progress counts these. */
+  /** Each changed file's marks, by its path: a code file's changes, a tree doc's changed nodes. Review's progress counts these. */
   files: Map<string, string[]>;
   /** The must-read code changes' marks: each checked by its own check alone (shared/first.ts#bulk). */
   must: Set<string>;
@@ -55,6 +44,8 @@ export function units(r: Review, views: DocView[]): Units {
   const doc = new Map<string, string[]>();
   for (const v of views) {
     const mine = new Set<string>();
+    // Words are read too, whatever other node their code was read and checked under
+    const words = wordMarks(v.doc, v.m.tree);
     for (const id of v.m.order) {
       const keys = [
         ...new Set(
@@ -63,9 +54,9 @@ export function units(r: Review, views: DocView[]): Units {
             .flatMap((l) => change.get(hk(l.file, l.hunk)) ?? [])
         ),
       ];
-      if (!keys.length && v.changed.includes(id)) {
-        keys.push(nodeMark(v, id));
-        put(v.doc.path, keys[0]!);
+      for (const { mark } of words.filter((w) => w.node === id)) {
+        keys.push(mark);
+        put(v.doc.path, mark);
       }
       if (!keys.length) {
         continue;

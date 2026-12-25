@@ -965,6 +965,8 @@ export interface Noting {
   on?: Element | Range;
   /** The lines it was on before shift stretched them: what's written there comes along. */
   was?: Anchor;
+  /** It opens as a must-fix: what Request changes asks for. */
+  must?: true;
 }
 /** The note being written in place, in a small box over the page (modules/session/NoteBox.tsx); one at a time. */
 export const noting = signal<Noting | undefined>(undefined);

@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals";
-import { normal, resolve } from "@treefy/core";
-import type { Node, Review } from "@treefy/core";
+import { normal, resolve, resolveLink } from "@treefy/core";
+import type { Catalog, Node, Review } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
-import { go, name, project, src } from "../store";
-import type { Route } from "../store";
+import { name, project, src } from "../store";
+import type { Side } from "../types";
 import { places } from "./tree";
 
 // The files a doc's code references name: each repo's docs name its files from its own top, or by the end of their path, so every part
@@ -120,44 +120,129 @@ export function fileNamed(doc: string, path: string, review?: Review): string {
 export const codeOf = (doc: string, n: Node, review?: Review) =>
   places(n).map((pl) => ({ ...pl, path: fileNamed(doc, pl.path, review) }));
 
-/** Opens the file a doc's reference names, at its line or symbol; the repo's files read first where they weren't, to find it by. */
+/** The side of a review a reference is read on; none, the working tree. */
+type On = { entry?: string; side?: Side };
+type At = { entry: string; side: Side };
+
+/**
+ * What a peek shows: a name of code, where it's defined or used; a file, at its symbol or line; or a tree doc, at a node by its name.
+ * `at` is the side of a review it's read on, none the working tree.
+ */
+export type Peeked = { at?: At } & (
+  | { word: string; path: string; line?: number; mode: "defs" | "uses" }
+  | { path: string; line?: number; symbol?: string }
+  | { doc: string; node?: string }
+);
+/** The peek open: what it opened at, and what it showed, each step in it a press further, the last the one shown. */
+export interface Peeking {
+  id: number;
+  on?: Element | Range;
+  steps: Peeked[];
+}
+export const peeking = signal<Peeking | undefined>(undefined);
+
+let opened = 0;
+/** What was pressed last, by the pointer or the keys: what a peek opens at when its opener doesn't say. */
+let pressed: Element | undefined;
+if (typeof window !== "undefined") {
+  addEventListener(
+    "click",
+    (e) => {
+      const el = e.target as Element;
+      pressed =
+        el.closest(".s-coderef, .s-wiki, button, a, [role=button]") ?? el;
+    },
+    true
+  );
+}
+
+/**
+ * Opens something right where it was pressed, over the page, which stays as it is (modules/peek/Peek.tsx); pressed in a peek, that
+ * peek goes a step on.
+ */
+export function peek(to: Peeked, on: Element | Range | undefined = pressed) {
+  const open = peeking.peek();
+  const from = on && "closest" in on ? on : on?.startContainer.parentElement;
+  peeking.value =
+    open && from?.closest(".pk")
+      ? { ...open, steps: [...open.steps, to] }
+      : { id: ++opened, on, steps: [to] };
+}
+
+const sideOf = ({ entry, side }: On): { at?: At } =>
+  entry ? { at: { entry, side: side ?? "head" } } : {};
+
+/**
+ * Opens the file a doc's reference names, in place, at its line or symbol, a tree doc as its tree; the repo's files read first where
+ * they weren't, to find it by.
+ */
 export async function openRef(
   doc: string,
   { path, line, symbol }: { path: string; line?: number; symbol?: string },
-  more: Partial<Route> = {},
+  on: On = {},
   review?: Review
 ) {
   const at = name.value;
+  const where = pressed;
   if (!repoFiles()) {
     await readFiles();
   }
   if (name.value === at) {
-    go({
-      view: "files",
-      file: fileNamed(doc, path, review),
-      line,
-      symbol,
-      ...more,
-    });
+    const file = fileNamed(doc, path, review);
+    const cat = project.value?.catalog;
+    const tree = !line && !symbol && cat?.flows.some((f) => f.path === file);
+    peek(
+      {
+        ...(tree ? { doc: file } : { path: file, line, symbol }),
+        ...sideOf(on),
+      },
+      where
+    );
   }
 }
 
-/** The same from prose, where a code reference is an element that carries its place (shared/md.ts); whether the press was on one. */
+/** A wikilink's doc as a path in the catalog. */
+export const resolveDoc = (cat: Catalog, link: string) =>
+  resolveLink(
+    cat.flows.map((f) => f.path),
+    link
+  );
+
+/** Opens the tree doc a wikilink names, in place, at its node; one in a linked repo by its path there. */
+export const openDoc = (
+  { doc, node }: { doc: string; node?: string },
+  on: On = {}
+) =>
+  peek({
+    doc:
+      resolveDoc(project.value!.catalog, doc) ??
+      `${doc.replace(/\.md$/i, "")}.md`,
+    node,
+    ...sideOf(on),
+  });
+
+/** The same from prose, where a reference is an element that carries its place (shared/md.ts); whether the press was on one. */
 export function openRefAt(
   doc: string,
   e: MouseEvent,
-  more?: Partial<Route>,
+  on?: On,
   review?: Review
 ) {
-  const ref = (e.target as HTMLElement).closest<HTMLElement>("[data-path]");
+  const ref = (e.target as HTMLElement).closest<HTMLElement>(
+    "[data-path], [data-doc]"
+  );
   if (ref) {
-    const { path, line, symbol } = ref.dataset;
-    void openRef(
-      doc,
-      { path: path!, line: line ? Number(line) : undefined, symbol },
-      more,
-      review
-    );
+    const { path, line, symbol, doc: link, node } = ref.dataset;
+    if (link) {
+      openDoc({ doc: link, node }, on);
+    } else {
+      void openRef(
+        doc,
+        { path: path!, line: line ? Number(line) : undefined, symbol },
+        on,
+        review
+      );
+    }
   }
   return !!ref;
 }

@@ -73,14 +73,17 @@ apps/cli/commands.ts lists them, runs them and writes their help; each is a `Com
 
 - **A plural lists, its singular reads or changes one**: `get`, `add`, `set`, `move`, `delete`. What `get` prints, `set` takes back.
 - **Reads take `--json`**, and so do the writes, for what they wrote. Words to write come last, or on stdin for a `-` or none.
+- **A reader that has enough ends one quietly**, as `head` does, its exit code its own; a slow one gets all of it (apps/cli/treefy.ts).
 - **Exit 0** is done, 1 refused or something left, 2 no way of calling it, with its help for an answer.
-- **None needs the app running**: they read git, gh and the store, whose files the CLI alone writes are in apps/cli/shared/store.ts, each under its lock.
+- **None needs the app running**: they read git, gh and the store, each write of it under its lock (apps/local/shared/notes.ts).
 
 The ways to call one from before (`doc edit`, `tour --write`, `notes --resolve`, `doubt --drop`, `link --remove`, `task --says`, `order <branch>…`) work as they did.
 
 ## Tree docs, their nodes and sections
 
-apps/cli/verbs/doc.ts: `docs`, `doc`, `nodes`, `node` and `section`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#docAt).
+apps/cli/verbs/doc.ts: `doc`, `nodes`, `node` and `section`; apps/cli/verbs/docs.ts: `docs`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#docAt).
+
+A line set with no number keeps the number the node had, which is its place among the others; a marker or notes the new line leaves out are said, as a lost must-read mark would be found by nobody. The names of the nodes written come last, a line each, for the next command to take.
 
 ## A node's name
 
@@ -96,7 +99,7 @@ packages/core/src/follow.ts gives every file the change writes, and the command 
 
 ## The docs' health
 
-`treefy health` (apps/cli/verbs/health.ts): the docs the root can't reach, the ones two changes write, and every reference and section that names nothing, in any doc. A review says that last only of what its change touched, so what broke before stays unseen there. The numbers and the reach are the core's, for the app's Overview to read too (packages/core/src/review/health.ts, packages/core/src/review/repo.ts#EMPTY).
+`treefy health` (apps/cli/verbs/health.ts): the docs the root can't reach, the ones two changes write, and every reference and section that names nothing, in any doc. A review says that last only of what its change touched, so what broke before stays unseen there. It reads the docs in the folders here, committed or not, and counts a reference in a section as it does one on a line (packages/core/src/review/health.ts#standing, packages/core/src/review/repo.ts#EMPTY). The numbers of a catalog alone, as the app holds one, are packages/core/src/review/health.ts#factsOf.
 
 ## Flags and their answers
 
@@ -110,7 +113,7 @@ The store's own words are in [[docs/notes]]. One note by its id, a reply that le
 
 ## What the reviewer said
 
-`treefy verdict` (apps/cli/verbs/verdict.ts): their verdict and whether it holds, when they looked, each thing to check with whether they did, their own answers, and whose move it is, by the core's rules the app draws them with (packages/core/src/marks.ts#checksOf, packages/core/src/marks.ts#turnOf). A stacked branch is read from its PR's base, as the app reads it, so the marks are of the same changes.
+`treefy verdict` (apps/cli/verbs/verdict.ts): their verdict and whether it holds, when they looked, each thing to check with whether they did, their own answers, and whose move it is, by the core's rules the app draws them with (packages/core/src/marks.ts#checksOf, packages/core/src/marks.ts#wordMarks, packages/core/src/marks.ts#turnOf). A stacked branch is read from its PR's base, as the app reads it, so the marks are of the same changes.
 
 No command sets any of it, on purpose: a check, a verdict and what they have seen are their signature, and an agent that could write one would make the review worth nothing.
 
@@ -120,7 +123,7 @@ No command sets any of it, on purpose: a check, a verdict and what they have see
 
 ## What to do now
 
-`treefy next` (apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115).
+`treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A note its agent replied to and left open waits on the person, and says so.
 
 ## Names of code
 

@@ -290,8 +290,6 @@ describe("the keys, as a game lays them out", () => {
       .join("\n");
     for (const a of [
       "filter",
-      "details",
-      "showFlag",
       "merge",
       "cleanup",
       "checkout",

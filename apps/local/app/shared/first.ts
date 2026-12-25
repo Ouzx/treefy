@@ -60,7 +60,7 @@ const meets = (l: readonly [number, number], h: Hunk) =>
  * its end; with lines, only those that meet one of the changes; a symbol or the file alone, all of them.
  */
 export const codeCalls = (
-  pre: Tour | null | undefined,
+  pre: { steps: readonly TourStep[] } | null | undefined,
   path: string,
   hs?: readonly Hunk[]
 ): TourStep[] =>

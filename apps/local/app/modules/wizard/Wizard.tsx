@@ -48,7 +48,6 @@ import { store as kept } from "../../shared/util";
 import {
   errors,
   fill,
-  go,
   here,
   loadPrereview,
   loadReview,
@@ -593,10 +592,6 @@ function Walk({
   useEffect(() => void reveal(sideRow(), false), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
-  const names = useMemo(
-    () => new Map(views.map((v) => [v.doc.path, v.m.names])),
-    [views]
-  );
   // Where a step is, as a chapter: its flow's title, or its file
   const chapter = (s: Step) =>
     s.group ??
@@ -615,17 +610,11 @@ function Walk({
             its={its}
             review={review}
             u={u}
-            names={names}
-            titles={titles}
-            cur={step?.v}
             sel={its.some((x) => x.key === pick)}
             lead={lead}
-            skip={
+            parts={
               step?.v && node !== undefined
-                ? {
-                    doc: step.v.doc.path,
-                    node: step.v.m.names.get(node) ?? node,
-                  }
+                ? [{ v: step.v, id: node }]
                 : undefined
             }
             onPick={() => setPick(its[0]!.key)}
@@ -640,9 +629,6 @@ function Walk({
                 true
               );
             }}
-            onNode={(doc, n) =>
-              go({ view: "review", mode: "split", entry: id, doc, node: n })
-            }
           />
         ))}
       </div>
@@ -773,18 +759,12 @@ function Walk({
                 id={step.node}
                 has={step.items.length > 0}
                 sel={pick === HEAD}
-                bare
               />
             )}
             {step.parts?.map((x) => (
               <section class="wpart" key={x.node}>
                 <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
-                <NodeCard
-                  v={step.v!}
-                  id={x.node}
-                  has={x.items.length > 0}
-                  bare
-                />
+                <NodeCard v={step.v!} id={x.node} has={x.items.length > 0} />
                 {listed(x.items, x.node)}
               </section>
             ))}
@@ -910,7 +890,6 @@ function Context({
   }, [v]);
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
-    must: v.must.has(x),
     calls: nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
     state: stateOf(u.node.get(`${v.doc.path}#${x}`), m),
     changed: v.changed.includes(x),

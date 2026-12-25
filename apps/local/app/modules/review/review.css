@@ -4,16 +4,16 @@
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
 }
-/* Its two parts, the change's title and facts and the tools beside them, from the top: a long title's second line never sinks
-   the tools */
+/* Its header (ADR-153): the change's name, its branches and the switches beside them; its progress and the filter at the right; under
+   them, the stack it's in and, opened, its PR's message */
 .rhead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 16px;
+  align-items: start;
+  padding: 14px max(20px, env(safe-area-inset-right, 0px)) 12px
+    max(20px, env(safe-area-inset-left, 0px));
   border-bottom: 1px solid var(--border);
-  padding: 12px max(16px, env(safe-area-inset-right, 0px)) 12px
-    max(16px, env(safe-area-inset-left, 0px));
-  display: flex;
-  gap: 16px;
-  align-items: flex-start;
-  flex-wrap: wrap;
   background: var(--bg);
 }
 .rtitle {
@@ -21,54 +21,74 @@
   gap: 4px;
   min-width: 0;
 }
-.rtitle .l1 {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.rtitle h1 {
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
-  font-size: var(--text-lg);
-  min-width: 0;
+  line-height: 24px;
+  overflow-wrap: anywhere;
 }
-.rtitle .l1 .mono {
-  font-weight: 500;
-  letter-spacing: 0;
-  font-size: var(--text-base);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.rtitle h1 > .faint {
+  margin-right: 4px;
 }
-/* A PR's title first, its number quiet before it; its branch after, quieter, the first to give way */
-.rtitle .l1 .rpr {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.rtitle h1 > svg {
+  vertical-align: -0.15em;
 }
-.rtitle .l1 .rbranch {
-  flex: 0 10 auto;
-  font-size: var(--text-sm);
-}
-.rtitle .l2 {
+.rfacts {
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
   align-items: center;
+  min-height: 24px;
   color: var(--fg-2);
   font-size: var(--text-md);
-  flex-wrap: wrap;
 }
-.rtitle .l2 .sha {
-  font-family: var(--font-mono);
-  font-size: var(--text-sm);
+.rfacts:not(:has(*:not(:empty))) {
+  display: none;
+}
+.rfacts > .mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rtell {
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 4px;
   color: var(--fg-2);
-  background: var(--hover);
-  padding: 0 8px;
-  border-radius: var(--radius-xs);
+}
+.rtell svg {
+  transition: rotate var(--duration-fast) var(--ease-spring);
+}
+.rtell[aria-expanded="true"] svg {
+  rotate: 90deg;
+}
+.rhead > :is(.pstack, .rmsg) {
+  grid-column: 1 / -1;
+}
+/* A long message scrolls in its own room, so the change stays under it */
+.rmsg {
+  max-height: calc(44 * var(--vh));
+  margin-bottom: 4px;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-2);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  animation: here var(--duration-fast) var(--ease-smooth-out);
+}
+.rmsg > .prd-body {
+  margin: 0;
+  font-size: var(--text-base);
+}
+.rmsg > .prd-body + .prd-body {
+  margin-top: 24px;
 }
 .progress {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
   font-size: var(--text-md);
   color: var(--fg-2);
 }
@@ -90,11 +110,9 @@
   transition: stroke-dashoffset var(--duration-medium) var(--ease-smooth-out);
 }
 .rhead .tools {
-  margin-left: auto;
   display: flex;
-  gap: 8px;
+  gap: 12px;
   align-items: center;
-  flex-wrap: wrap;
 }
 .pane {
   min-height: 0;
@@ -104,37 +122,13 @@
   scrollbar-width: thin;
   scrollbar-color: var(--border-2) transparent;
 }
-.splitter {
-  cursor: col-resize;
-  position: relative;
-  background: var(--bg);
-  border-left: 1px solid var(--border);
-  touch-action: none;
-}
-.splitter::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 1px;
-  width: 3px;
-  height: 32px;
-  margin-top: -16px;
-  border-radius: 3px;
-  background: var(--border-2);
-  opacity: 0;
-  transition: opacity var(--duration-quick) var(--ease-smooth-out);
-}
-.splitter:hover::after,
-.resizing .splitter::after {
-  opacity: 1;
-}
 .resizing,
 .resizing * {
   cursor: col-resize !important;
   user-select: none;
 }
 
-/* Flow pane */
+/* A line that says what is missing (the Wizard's) */
 .callout {
   margin: 12px 20px 0;
   padding: 8px 12px;
@@ -185,62 +179,4 @@
 }
 button.chip:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 50%, transparent);
-}
-.flagline {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  color: var(--amber);
-  font: var(--text-md)/20px var(--font-sans);
-  padding: 4px 12px;
-  border-radius: var(--radius-s);
-  background: var(--amber-soft);
-}
-.flagline b {
-  font-weight: 600;
-}
-.section {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  margin: 4px 16px 8px 0;
-  overflow: hidden;
-  font: var(--text-base)/1.6 var(--font-sans);
-}
-.section .sh {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-2);
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-}
-.section .sh .seg {
-  margin-left: auto;
-}
-.section .sb {
-  padding: 12px 16px;
-}
-.section pre.sd {
-  margin: 0;
-  font: var(--text-md)/20px var(--font-mono);
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-.sd .l {
-  display: block;
-  padding: 0 8px;
-  border-radius: var(--radius-xs);
-}
-.sd .l.add {
-  background: var(--add-bg);
-  color: var(--fg);
-}
-.sd .l.del {
-  background: var(--del-bg);
-  color: var(--fg-2);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent);
 }

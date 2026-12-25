@@ -55,17 +55,45 @@ export function mustReads(r: Review): Set<string> {
   );
 }
 
-/** A node's own mark, for one whose change is in its doc alone: the doc, its name, and what its line, notes and section say. */
-export function nodeMark(doc: DocChange, id: string, n: Node) {
+/** The mark of a node's words: the doc, its name, and what its line, notes and section say. */
+const nodeMark = (doc: DocChange, id: string, n: Node) => {
   const text = [
     `${n.diff ?? " "}${textOf(n.spans)}`,
     ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
     ...(doc.sections.findLast((s) => s.node === id)?.lines ?? []),
   ].join("\n");
   return `n:${doc.path}#${name(n)}:${hash(text)}`;
+};
+
+/**
+ * Each change of words in a doc, by its mark and the node it's read with: a node whose line, notes or section changed, whatever code its
+ * hunks are checked as; and the sections no node holds, once some of them changed, with the first node. A blank line is nothing to read.
+ */
+export function wordMarks(
+  doc: DocChange,
+  tree = parse(doc.tree)
+): { node: string; mark: string }[] {
+  const loose = doc.sections.filter((s) => !s.node);
+  return nodes(tree).flatMap(([id, n], i) => {
+    const changed =
+      !!n.diff ||
+      n.notes.some((x) => x.diff) ||
+      !!doc.sections.findLast((s) => s.node === id)?.change;
+    return [
+      ...(changed ? [{ node: id, mark: nodeMark(doc, id, n) }] : []),
+      ...(i === 0 && loose.some((s) => s.change)
+        ? [
+            {
+              node: id,
+              mark: `n:${doc.path}#:${hash(loose.flatMap((s) => [s.heading, ...s.lines]).join("\n"))}`,
+            },
+          ]
+        : []),
+    ];
+  });
 }
 
-/** One thing to check in a change: a run of changed lines, or a node whose change is in its doc alone. */
+/** One thing to check in a change: a run of changed lines, or with no `file` a node's words in its doc. */
 export interface Check {
   mark: string;
   done: boolean;
@@ -75,11 +103,11 @@ export interface Check {
   /** The changed file, and the lines there after the change. */
   file?: string;
   lines?: [number, number];
-  /** The nodes that explain it, or the node itself, each `<doc>#<label>`. */
+  /** The nodes that explain it, or the one whose words it is, each `<doc>#<label>`. */
   nodes: string[];
 }
 
-/** What there is to check in a change, in its order, each with whether the reviewer did (`marks`, theirs): the code first, then the nodes no code backs. */
+/** What there is to check in a change, each once and in its order, with whether the reviewer did (`marks`, theirs): each code change, then each change of a doc's words (`wordMarks`). */
 export function checksOf(
   r: Review,
   marks: ReadonlySet<string> = new Set()
@@ -109,31 +137,23 @@ export function checksOf(
       };
     })
   );
-  const linked = new Set(r.links.map((l) => `${l.doc}#${l.node}`));
-  const alone = [...trees.values()].flatMap(({ doc, tree }) => {
+  // Two nodes of one name that say the same have one mark, as one check
+  const words = new Map<string, Check>();
+  for (const { doc, tree } of trees.values()) {
     const read = mustRead(tree);
-    return nodes(tree).flatMap(([id, n]): Check[] => {
-      const changed =
-        !!n.diff ||
-        !!n.gap?.diff ||
-        n.notes.some((x) => x.diff) ||
-        !!doc.sections.findLast((s) => s.node === id)?.change;
-      if (!changed || linked.has(`${doc.path}#${id}`)) {
-        return [];
-      }
-      const mark = nodeMark(doc, id, n);
-      return [
-        {
-          mark,
-          done: marks.has(mark),
-          ...(read.has(id) && { must: true as const }),
-          ...(n.diff === "-" && { gone: true as const }),
-          nodes: [at(doc.path, id)],
-        },
-      ];
-    });
-  });
-  return [...code, ...alone];
+    const byId = new Map(nodes(tree));
+    for (const { node, mark } of wordMarks(doc, tree)) {
+      const was = words.get(mark);
+      words.set(mark, {
+        mark,
+        done: marks.has(mark),
+        ...((read.has(node) || was?.must) && { must: true as const }),
+        ...(byId.get(node)!.diff === "-" && { gone: true as const }),
+        nodes: [...(was?.nodes ?? []), at(doc.path, node)],
+      });
+    }
+  }
+  return [...code, ...words.values()];
 }
 
 /** The must-read nodes a change touches, code or doc, each `<doc>#<label>`. */

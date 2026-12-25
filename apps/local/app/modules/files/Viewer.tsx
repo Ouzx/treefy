@@ -29,7 +29,7 @@ import {
 } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
-import { openRef, openRefAt } from "../../shared/named";
+import { openDoc, openRef, openRefAt } from "../../shared/named";
 import { SideLine } from "../../shared/SideLine";
 import { useText } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
@@ -50,7 +50,6 @@ import {
 } from "../../store";
 import { binaryOf, imageType } from "../../types";
 import type { Blame } from "../../types";
-import { resolveDoc } from "../docs/Docs";
 import { BinaryFile, ImageFile } from "./BinaryFile";
 import { blameOn, filterFiles } from "./Files";
 
@@ -105,7 +104,7 @@ export function Viewer({
           ".fl"
         );
       const [a, b] = [row(r.startContainer), row(r.endContainer)];
-      if (!a || !b || !body$.current?.contains(a) || a.closest(".pk-host")) {
+      if (!a || !b || !body$.current?.contains(a)) {
         return;
       }
       const [x, y] = [
@@ -278,20 +277,6 @@ export function Viewer({
     () => (prose && shown ? parts(shown) : []),
     [prose, shown]
   );
-  // In the prose, a wikilink opens its doc and a code reference its file
-  const onProse = (e: MouseEvent) => {
-    const t = e.target as HTMLElement;
-    const wiki = t.closest<HTMLElement>("[data-doc]");
-    const cat = project.value?.catalog;
-    if (wiki && cat) {
-      const to = resolveDoc(cat, wiki.dataset.doc!);
-      if (to) {
-        go({ view: "docs", doc: to });
-      }
-      return;
-    }
-    openRefAt(path, e);
-  };
   // Brought into view as it's asked for; the file written after that moves nothing
   const went = useRef<{ to: string; at: number }>(undefined);
   useLayoutEffect(() => {
@@ -613,13 +598,9 @@ export function Viewer({
           ref={body$}
           onMouseLeave={() => setHover(undefined)}
           onMouseOver={(e) => {
-            // A peek open under a line is its own code, not that line's
-            const n = (e.target as Element).closest(".pk-host")
-              ? 0
-              : Number(
-                  (e.target as Element).closest<HTMLElement>(".fl")?.dataset
-                    .line
-                );
+            const n = Number(
+              (e.target as Element).closest<HTMLElement>(".fl")?.dataset.line
+            );
             if (n && here.value?.line !== n) {
               here.value = { path, line: n, at };
             }
@@ -726,16 +707,14 @@ export function Viewer({
           ) : bin ? (
             <BinaryFile path={path} size={bin.size} at={at} />
           ) : prose ? (
-            <div
-              class="article prose mdv"
-              onClick={onProse as unknown as (e: Event) => void}
-            >
+            <div class="article prose mdv" onClick={(e) => openRefAt(path, e)}>
               {mdParts.map((p, i) =>
                 "tree" in p ? (
                   <div class="treecard" key={i}>
                     <FlowTree
                       tree={model(p.tree).tree}
                       onRef={(pl) => void openRef(path, pl)}
+                      onWiki={openDoc}
                     />
                   </div>
                 ) : (

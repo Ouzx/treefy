@@ -5,25 +5,26 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Badge, Empty, Loading } from "../../shared/bits";
 import { CodeHistory } from "../../shared/FileSide";
-import { DetailsToggle, FlowTree } from "../../shared/FlowTree";
+import { FlowTree } from "../../shared/FlowTree";
 import { Book, Code, History, Link } from "../../shared/icons";
 import { inField, stepTo, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
-import { codeOf, openRef, openRefAt, useRepoFiles } from "../../shared/named";
+import {
+  codeOf,
+  openDoc,
+  openRef,
+  openRefAt,
+  useRepoFiles,
+} from "../../shared/named";
 import { reveal, still } from "../../shared/scroll";
 import { useText } from "../../shared/text";
 import { tip } from "../../shared/Tip";
 import { links as linksOf, model } from "../../shared/tree";
 import { ago, plural, toggle } from "../../shared/util";
-import { go, name, project, src, writeNote } from "../../store";
+import { go, name, project, src } from "../../store";
 import type { Commit } from "../../types";
 
-/** A wikilink's doc as a path in the catalog. */
-export const resolveDoc = (cat: Catalog, link: string) =>
-  resolveLink(
-    cat.flows.map((f) => f.path),
-    link
-  );
+export { resolveDoc } from "../../shared/named";
 
 /** A tree doc read whole, in the docs atlas's side: its tree, sections, links in, code and history; read when it opens. */
 export function DocPanel({
@@ -238,18 +239,6 @@ function Doc({
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  const onProse = (e: MouseEvent) => {
-    const t = e.target as HTMLElement;
-    const wiki = t.closest<HTMLElement>("[data-doc]");
-    if (wiki) {
-      const to = resolveDoc(cat, wiki.dataset.doc!);
-      if (to) {
-        go({ view: "docs", doc: to });
-      }
-      return;
-    }
-    openRefAt(path, e);
-  };
   if (!doc && !flow) {
     return (
       <Empty icon={<Book />} title="Not a tree doc">
@@ -272,11 +261,7 @@ function Doc({
   return (
     <>
       <div class="scroll" style={{ minHeight: 0 }}>
-        <div
-          class="article"
-          ref={article}
-          onClick={onProse as unknown as (e: Event) => void}
-        >
+        <div class="article" ref={article} onClick={(e) => openRefAt(path, e)}>
           <div class="crumbs">
             {crumbs.map((c, i) => (
               <Fragment key={c.doc}>
@@ -313,7 +298,6 @@ function Doc({
             <div class="tch">
               <span>Tree</span>
               <span class="spacer" />
-              <DetailsToggle />
               <button
                 type="button"
                 class="btn small ghost"
@@ -344,24 +328,14 @@ function Doc({
               closed={closed}
               sel={hot}
               decor={(id) => ({
-                section: secOf.has(id) ? { changed: false } : undefined,
                 hidden: closed.has(id)
                   ? m.order.filter((x) => x.startsWith(`${id}.`)).length
                   : 0,
               })}
               onPress={showNode}
-              onOpen={showNode}
               onFold={(id) => setClosed((c) => toggle(c, id))}
-              onComment={(id) =>
-                writeNote({ doc: path, node: m.names.get(id) ?? id })
-              }
               onRef={(pl) => void openRef(path, pl)}
-              onWiki={(l) => {
-                const to = resolveDoc(cat, l.doc);
-                if (to) {
-                  go({ view: "docs", doc: to });
-                }
-              }}
+              onWiki={openDoc}
             />
           </div>
           <div class="prose">

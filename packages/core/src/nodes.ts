@@ -2,13 +2,14 @@ import { docDiff, label } from "./doc";
 import type { TreeDoc } from "./doc";
 import { docOf, rehead, setSection, setTree } from "./edit";
 import { attached } from "./links";
+import { plural } from "./marks";
 import { parse } from "./parse";
 import type { Diff, Node, Tree } from "./parse";
 import { name, walk } from "./review/refs";
 import { spans, textOf } from "./spans";
 import type { Span } from "./spans";
 import { tidy } from "./tidy";
-import { mustRead, nodes } from "./view";
+import { markers, mustRead, nodes } from "./view";
 
 // One node of a tree doc, named from outside it: read, added, changed, moved and taken out alone, its section with it. A node's id is its
 // place, so it moves as others do; its name is its words, as its section and the links to it have it
@@ -388,16 +389,17 @@ function relabel(n: Node, to: string): Span[] {
 /**
  * A tree doc with one node changed: with `text`, its line and notes, and what's under it only when the text has some; with `label`, its
  * words alone. Its section goes by its new label. `was` and `now`, its label before and after, when it's the one links by that label
- * name.
+ * name; `lost`, its markers and notes the text leaves out.
  */
 export function setNode(
   md: string,
   words: string,
   { text, label: to }: { text?: string; label?: string }
-): Edited & { was?: string; now?: string } {
+): Edited & { was?: string; now?: string; lost: string[] } {
   const { tree, node } = open(md, words);
   const was = label(node);
   const before = firsts(tree);
+  const lost: string[] = [];
   if (text !== undefined) {
     const [one, ...more] = given(text);
     if (more.length) {
@@ -405,7 +407,19 @@ export function setNode(
         `${more.length + 1} nodes given: give one, what's under it drawn as its branches`
       );
     }
-    node.spans = one!.spans;
+    lost.push(
+      ...markers(node).filter((m) => !markers(one!).includes(m)),
+      ...(node.notes.length && !one!.notes.length
+        ? [plural(node.notes.length, "note line")]
+        : [])
+    );
+    // Its number is its place among its siblings, so a line given without one keeps it
+    const number = (x: Node) =>
+      x.spans[0]?.kind === "step" || x.spans[0]?.kind === "option";
+    node.spans =
+      number(node) && !number(one!)
+        ? spans(`${textOf(node.spans.slice(0, 2))}${textOf(one!.spans)}`, true)
+        : one!.spans;
     node.notes = one!.notes;
     if (one!.children.length) {
       node.children = one!.children;
@@ -434,6 +448,7 @@ export function setNode(
   return {
     md: drawn(moved ? rehead(md, was, now) : md, tree),
     names: namesAfter(tree, [node]),
+    lost,
     ...(moved && { was, now }),
   };
 }

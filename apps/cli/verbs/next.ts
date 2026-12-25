@@ -18,6 +18,8 @@ export interface Step {
   kind: "note" | "doubt" | "ready";
   text: string;
   command?: string;
+  /** A note its agent replied to and left open: the person's to answer before the command. */
+  waits?: true;
   /** What a ready line lists under it; a note's images, to open. */
   items?: string[];
 }
@@ -48,6 +50,7 @@ export async function nextOf(dir: string, word?: string) {
     .filter((n) => (n.entry ? own.has(n.entry) : n.session === shown))
     .map((n) => ({
       kind: "note",
+      ...(n.reply && { waits: true as const }),
       text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${firstLine(n)}`,
       command: `treefy note set ${n.id} --resolve --reply "<what you did>"`,
       items: forAgent(store, n).images?.map((path) => `Image to open: ${path}`),
@@ -92,7 +95,7 @@ export const nextText = (entry: string, next: readonly Step[]) =>
     ? `${[
         `Next in ${entry}:`,
         ...next.flatMap((s) => [
-          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy note set") ? `act on it, then ${s.command}` : s.command}` : ""}`,
+          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy note set") ? `${s.waits ? "you replied, so wait for the person's word" : "act on it"}, then ${s.command}` : s.command}` : ""}`,
           ...(s.items ?? []).map((x) => `  - ${x}`),
         ]),
       ].join("\n")}\n`
@@ -102,6 +105,7 @@ export const next: Command = {
   name: "next",
   does: "what to do now: the open notes, the doubts, then what ready lists, each with its command",
   use: ["next [<change>] [--json]"],
+  more: "--json: entry (the change), and next, each step's kind (note, doubt or ready), text, command, items, and waits, true on a note you replied to and left open.",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const { entry, next: steps } = await nextOf(ctx.dir, rest[0]);

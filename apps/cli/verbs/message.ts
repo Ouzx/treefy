@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { idOf } from "@treefy/core";
-import { message as messageIn, saveMessage } from "@treefy/local/shared/notes";
+import {
+  dropFile,
+  message as messageIn,
+  saveMessage,
+} from "@treefy/local/shared/notes";
 
 import {
   changes,
@@ -15,7 +19,6 @@ import {
 } from "../shared/command";
 import type { Command } from "../shared/command";
 import { changeAt } from "../shared/repo";
-import { dropFile } from "../shared/store";
 
 /** The review message a word's change has, refused when it has none. */
 async function savedAt(dir: string, word?: string) {
@@ -76,7 +79,7 @@ export const message: Command = {
         return misused();
       }
       const { store, entry } = await savedAt(ctx.dir, v.of);
-      dropFile(store, "messages", entry);
+      dropFile(store, entry, "messages");
       return `Deleted the review message for ${entry}.\n`;
     }
     if (verb && (given || v.write !== undefined)) {

@@ -72,7 +72,8 @@ async function dirsOf(io: Io, root: string) {
 /**
  * Of these entries (as `idOf` writes them), the ones whose change git no longer has, in the repo at `root` or any of its submodules:
  * a branch none of them has, a worktree none of them lists (a deleted folder git calls prunable is gone), a commit, or either end of
- * a range, none of them holds. An id of any other kind is never gone: a PR is reviewed as its head branch. Git failing in any of them
+ * a range, none of them holds, or, for what was on top of a commit (`commit:<rev>..`, answers.ts#workOf), no checkout is at any more. An
+ * id of any other kind is never gone: a PR is reviewed as its head branch. Git failing in any of them
  * rejects: what it couldn't say is there is not gone, and what's gone is deleted.
  */
 export async function gone(
@@ -99,9 +100,9 @@ export async function gone(
       // A branch only origin has is still reviewed, as origin's copy (ADR-121)
       .map((r) => r.replace(/^refs\/(heads|remotes\/origin)\//, ""))
   );
-  const trees = await all(async (d) =>
-    (await worktrees(io, d)).map((w) => w.path)
-  );
+  const checkouts = (
+    await Promise.all(dirs.map((d) => worktrees(io, d)))
+  ).flat();
   const held = async (rev: string) =>
     (
       await Promise.all(
@@ -115,7 +116,10 @@ export async function gone(
       return !branches.has(rest);
     }
     if (kind === "worktree") {
-      return !trees.has(rest);
+      return !checkouts.some((w) => w.path === rest);
+    }
+    if (kind === "commit" && rest.endsWith("..")) {
+      return !checkouts.some((w) => `${w.head}..` === rest);
     }
     const at = rest.indexOf("..");
     const ends = at === -1 ? [rest] : [rest.slice(0, at), rest.slice(at + 2)];

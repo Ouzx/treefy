@@ -2,7 +2,7 @@ import { basename, join } from "node:path";
 
 import { lineOf, plural, saysOf, submodules, waitsOf } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
-import { changeTaskLine } from "@treefy/local/shared/notes";
+import { changeTaskLine, dropFile } from "@treefy/local/shared/notes";
 import {
   aloneTask,
   branchesOf,
@@ -13,7 +13,6 @@ import {
 import { has, misused, read, show, verbIn } from "../shared/command";
 import type { Command } from "../shared/command";
 import { branchAt, changeAt, sessionHere } from "../shared/repo";
-import { dropFile } from "../shared/store";
 
 /** What `treefy task` changes of a branch's task. */
 export interface TaskSays {
@@ -82,7 +81,7 @@ async function taskHere(
     );
   }
   await here(name);
-  if (drop && !dropFile(store, "lines", `branch:${name}`)) {
+  if (drop && !dropFile(store, `branch:${name}`, "lines")) {
     throw new Error(`nothing is said of ${name}`);
   }
   if (alone) {
@@ -168,7 +167,8 @@ export const task: Command = {
     "task delete [<branch>]",
   ],
   more: `--says is 140 characters at most, in the words of someone who uses it. --after names a branch that merges before it, past what its PRs are stacked on; "none" clears them. --repos, with PRs in several repos, puts the one that merges first, first. What isn't given stays.
-A task is one branch name in every repo: --with makes this branch part of that one's task, --alone a task of its own again. set can be left out.`,
+A task is one branch name in every repo: --with makes this branch part of that one's task, --alone a task of its own again. set can be left out.
+--json: branch, branches (each with its repos), says, after, repos.`,
   writes: (words) =>
     ["set", "delete"].includes(words[0] ?? "") || has(words, ...OPTIONS),
   async run(words, ctx) {

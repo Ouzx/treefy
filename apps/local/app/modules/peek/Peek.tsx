@@ -1,76 +1,46 @@
 import { effect } from "@preact/signals";
-import { render } from "preact";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { Seg } from "../../shared/bits";
-import { escape, paint, useTokens } from "../../shared/highlight";
-import { widest } from "../../shared/Hunk";
-import { External, PathIcon, X } from "../../shared/icons";
-import { controlOf, hit, stepTo, inField, which } from "../../shared/keys";
-import { asWord, wordAt, wordIn } from "../../shared/lit";
-import { pushLayer } from "../../shared/Modal";
+import { Arrow, ArrowLeft } from "../../shared/icons";
+import { controlOf, hit, inField, stepTo, which } from "../../shared/keys";
+import { wordAt, wordIn } from "../../shared/lit";
+import { useLayer } from "../../shared/Modal";
+import { peek, peeking } from "../../shared/named";
+import type { Peeked, Peeking } from "../../shared/named";
+import { scrollPane } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { plural, splitPath } from "../../shared/util";
-import { VList } from "../../shared/VList";
-import type { VApi } from "../../shared/VList";
-import type { Range as Marks } from "../../shared/words";
-import { fileNow, go, name, readFile, route, src } from "../../store";
-import type { Def, Hit, Side } from "../../types";
-import { ScrollMarks } from "./ScrollMarks";
+import { popRoom, zoomOf } from "../../shared/util";
+import { go, route, writeNote } from "../../store";
+import type { Side } from "../../types";
+import { InFile, Named } from "./Code";
+import { InDoc } from "./InDoc";
+import { FileName, noted, Step } from "./Step";
+import type { At, File, Frame, Word } from "./Step";
 
-/** What a peek was asked: a name's definitions or its uses, from a line of a file, in the working tree or on a side of a review. */
-export interface Ask {
-  word: string;
-  path: string;
-  line?: number;
-  at?: { entry: string; side: Side };
-  mode: "defs" | "uses";
-}
-
-let peeked: { box: HTMLElement; ask: Ask; off: () => void } | undefined;
+export { marked } from "./Code";
 
 /** Where a row of code is: its file and line, and the side of the review it's on; a change's removed line is on its base. */
-function placeOf(row: HTMLElement): Omit<Ask, "word" | "mode"> | undefined {
+function placeOf(
+  row: HTMLElement
+): { path: string; line?: number; at?: At } | undefined {
   const line = Number(row.dataset.line) || undefined;
   if (row.classList.contains("pk-l")) {
-    const box = row.closest<HTMLElement>(".pk-code");
-    return box?.dataset.path
-      ? { path: box.dataset.path, line, at: peeked?.ask.at }
+    const path = row.closest<HTMLElement>(".pk-code")?.dataset.path;
+    return path
+      ? { path, line, at: peeking.peek()?.steps.at(-1)?.at }
       : undefined;
   }
-  if (row.classList.contains("fl")) {
-    const body = row.closest<HTMLElement>(".vbody");
-    const file = (JSON.parse(body?.dataset.at ?? "{}") as { file?: string })
-      .file;
-    const entry = body?.dataset.entry;
-    return file
-      ? {
-          path: file,
-          line,
-          at: entry ? { entry, side: body.dataset.side as Side } : undefined,
-        }
-      : undefined;
-  }
-  const file = (
-    JSON.parse(
-      row.closest<HTMLElement>(".chg[data-at]")?.dataset.at ?? "{}"
-    ) as { file?: string }
-  ).file;
-  const entry = route.value.entry;
+  const inFile = row.classList.contains("fl");
+  const box = row.closest<HTMLElement>(inFile ? ".vbody" : ".chg[data-at]");
+  const { file } = JSON.parse(box?.dataset.at ?? "{}") as { file?: string };
+  const entry = inFile ? box?.dataset.entry : route.value.entry;
+  const side = inFile
+    ? (box?.dataset.side as Side)
+    : row.classList.contains("del")
+      ? "base"
+      : "head";
   return file
-    ? {
-        path: file,
-        line,
-        at: entry
-          ? { entry, side: row.classList.contains("del") ? "base" : "head" }
-          : undefined,
-      }
+    ? { path: file, line, at: entry ? { entry, side } : undefined }
     : undefined;
 }
 
@@ -78,61 +48,21 @@ function placeOf(row: HTMLElement): Omit<Ask, "word" | "mode"> | undefined {
 export function peekableAt(x: number, y: number) {
   const w = wordAt(x, y);
   const place = w && placeOf(w.row);
-  return w && place ? { word: w.word, row: w.row, place } : undefined;
+  return w && place ? { word: w.word, range: w.range, place } : undefined;
 }
 
 /** Opens the peek a Ctrl+click on that name opens: where it is defined, or its uses when asked from its definition. */
-export const peekWord = (w: NonNullable<ReturnType<typeof peekableAt>>) =>
-  openPeek(w.row, { word: w.word, mode: "defs", ...w.place });
+export const peekWord = (
+  { word, range, place }: NonNullable<ReturnType<typeof peekableAt>>,
+  mode: Word["mode"] = "defs"
+) => peek({ word, mode, ...place }, range);
 
-/** Closes the peek open, if any, after a short fold. */
-export function closePeek() {
-  const p = peeked;
-  if (!p) {
-    return;
-  }
-  peeked = undefined;
-  p.off();
-  p.box.classList.add("out");
-  setTimeout(() => {
-    render(null, p.box);
-    p.box.remove();
-  }, 140);
-}
-// A move elsewhere closes it: the line it hangs under may be gone
-effect(() => void (route.value, closePeek()));
-
-/** Opens a peek under a row of code, in the row itself, so the view keeps its place; asked inside a peek, that peek shows the new name. */
-function openPeek(row: HTMLElement, ask: Ask) {
-  if (peeked?.box.contains(row)) {
-    peeked.ask = ask;
-    render(
-      <Peek key={`${ask.word}\0${ask.path}\0${ask.mode}`} ask={ask} />,
-      peeked.box
-    );
-    return;
-  }
-  closePeek();
-  const box = document.createElement("div");
-  box.className = "pk-host";
-  // As wide as the code's view, whatever the line's length, and held at its left edge as the line scrolls: a card's, its code's one
-  // scroller (ADR-123)
-  const view =
-    row.closest<HTMLElement>(".cscroll") ??
-    row.closest<HTMLElement>(".lines, .vbody");
-  box.style.setProperty(
-    "--pk-w",
-    `${Math.max(280, view?.clientWidth ?? 640)}px`
-  );
-  row.append(box);
-  // A layer: Esc closes it when it's on top
-  peeked = { box, ask, off: pushLayer({ close: closePeek }) };
-  render(<Peek ask={ask} />, box);
-}
+// A move elsewhere closes it: what it opened at may be gone
+effect(() => void (route.value, (peeking.value = undefined)));
 
 /**
- * Definitions and uses the cheap way, in any code view (Files, a change's lines, a peek): Ctrl or Cmd and a click, or F12, on a
- * name opens a peek under its line with where it is defined; Shift+F12, or Shift with the click, lists its uses; Esc closes it.
+ * The peek (ADR-157), and the keys that ask for one of code: a reference pressed anywhere opens what it names right there
+ * (shared/named.ts#peek); in any code, Ctrl or Cmd and a click, or F12, on a name opens where it is defined, with Shift its uses.
  * Holding Ctrl or Cmd underlines the name under the pointer.
  */
 export function PeekKeys() {
@@ -146,12 +76,12 @@ export function PeekKeys() {
       r ? hl?.set("treefy-name", new Highlight(r)) : hl?.delete("treefy-name");
     const ready = (on: boolean) =>
       document.documentElement.classList.toggle("pk-ready", on);
-    const ask = (w: ReturnType<typeof wordIn>, mode: Ask["mode"]) => {
+    const ask = (w: ReturnType<typeof wordIn>, mode: Word["mode"]) => {
       const place = w && placeOf(w.row);
       if (!w || !place) {
         return false;
       }
-      openPeek(w.row, { word: w.word, mode, ...place });
+      peekWord({ word: w.word, range: w.range, place }, mode);
       return true;
     };
     const move = (e: PointerEvent) => {
@@ -207,483 +137,311 @@ export function PeekKeys() {
       removeEventListener("blur", away);
     };
   }, []);
-  return null;
+  const p = peeking.value;
+  return p ? <Peek key={p.id} p={p} /> : null;
 }
 
-/** A line of text as HTML, with what was searched for marked; its indent left out, and a long one starting a little before its first mark. */
-export function marked(text: string, find: RegExp) {
-  let t = text.trimStart();
-  const i = t.search(find);
-  if (i > 48) {
-    t = `…${t.slice(i - 32)}`;
-  }
-  let out = "";
-  let at = 0;
-  for (const m of t.matchAll(find)) {
-    if (!m[0]) {
-      continue;
-    }
-    out += `${escape(t.slice(at, m.index))}<mark>${escape(m[0])}</mark>`;
-    at = m.index + m[0].length;
-  }
-  return out + escape(t.slice(at));
-}
+/** Where a step's place is on a page of its own: its file in Files, its doc in Docs. */
+const pageOf = (s: Exclude<Peeked, Word>) =>
+  "doc" in s
+    ? { view: "docs" as const, doc: s.doc }
+    : {
+        view: "files" as const,
+        file: s.path,
+        line: s.line,
+        symbol: s.symbol,
+        ...s.at,
+      };
+/** The page's keys, which do nothing under a peek: what's picked there and its marks stay as they are. */
+const UNDER = [
+  "up",
+  "down",
+  "out",
+  "in",
+  "open",
+  "act",
+  "scrollUp",
+  "scrollDown",
+  "scrollLeft",
+  "scrollRight",
+  "pageUp",
+  "pageDown",
+] as const;
+/** The keys that still do what they do anywhere: another page or dialog, the note, undo. */
+const PASS = [
+  "close",
+  "overview",
+  "review",
+  "wizard",
+  "diff",
+  "prs",
+  "files",
+  "docs",
+  "box",
+  "help",
+  "settings",
+  "session",
+  "note",
+  "undo",
+  "redo",
+  "back",
+  "forward",
+  "peek",
+  "uses",
+] as const;
 
-/** Opens a file in Files at a line, on the side of the review the peek was asked from. */
-const openAt = (file: string, line: number, ask: Ask) =>
-  go({
-    view: "files",
-    file,
-    line,
-    symbol: undefined,
-    entry: ask.at?.entry,
-    side: ask.at?.side,
-  });
+/** From what it opened at, and from the window's edges. */
+const GAP = 6;
+const EDGE = 8;
 
-/** A double click on a line opens it there; one with Ctrl or Cmd is two peeks, not a move. */
-const twice = (file: string, line: number, ask: Ask) => (e: MouseEvent) =>
-  e.ctrlKey || e.metaKey ? undefined : openAt(file, line, ask);
-
-/** A name's definitions or its uses, under the line it was asked from: matched by name, as git grep and the core's finder read them. */
-function Peek({ ask }: { ask: Ask }) {
-  const [mode, setMode] = useState(ask.mode);
-  const [defs, setDefs] = useState<{ defs: Def[]; cut: boolean } | string>();
-  const [uses, setUses] = useState<{ hits: Hit[]; cut: boolean } | string>();
-  const [own, setOwn] = useState(false);
-  const s = src.value;
-  const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
-  const serverOnly =
-    "This needs the local server, treefy app: a snapshot page holds no search.";
-  useEffect(() => {
-    if (mode !== "defs" || defs !== undefined) {
-      return;
-    }
-    if (!s.definitions) {
-      return setDefs(serverOnly);
-    }
-    s.definitions(name.value, ask.word, ask.path, ask.at).then(
-      (d) => {
-        // Asked from the line that defines it: where it's used says more
-        if (
-          d.defs.length === 1 &&
-          d.defs[0]!.path === ask.path &&
-          d.defs[0]!.lines[0] === ask.line
-        ) {
-          (setOwn(true), setMode("uses"));
-        }
-        setDefs(d);
-      },
-      (e) => setDefs(why(e))
-    );
-  }, [mode]);
-  useEffect(() => {
-    if (mode !== "uses" || uses !== undefined) {
-      return;
-    }
-    if (!s.grep) {
-      return setUses(serverOnly);
-    }
-    s.grep(
-      name.value,
-      { pattern: ask.word, word: true, case: true },
-      ask.at
-    ).then(setUses, (e) => setUses(why(e)));
-  }, [mode]);
-  const got = mode === "defs" ? defs : uses;
-  const count =
-    typeof got === "object"
-      ? ("defs" in got
-          ? plural(got.defs.length, "definition")
-          : `${plural(got.hits.length, "use")} in ${plural(new Set(got.hits.map((h) => h.path)).size, "file")}`) +
-        (got.cut ? "+" : "")
-      : "";
-  return (
-    <div
-      class="pk"
-      role="dialog"
-      aria-label={`${mode === "defs" ? "Where" : "Uses of"} ${ask.word}`}
-    >
-      <div class="pk-h">
-        <code class="pk-w">{ask.word}</code>
-        <Seg
-          value={mode}
-          onChange={setMode}
-          options={[
-            { value: "defs", label: "Definition" },
-            { value: "uses", label: "Uses" },
-          ]}
-        />
-        <span class="pk-n">
-          {own && mode === "uses" ? "defined on this line; " : ""}
-          {count}
-        </span>
-        <span class="spacer" />
-        <span
-          class="pk-by"
-          title="Found by name with git grep and treefy's symbol finder, not by a language server: a name defined twice shows both, and one made at run time shows none"
-        >
-          matched by name
-        </span>
-        <button
-          type="button"
-          class="iconbtn sm"
-          aria-label="Close"
-          {...tip("Close", "close")}
-          onClick={closePeek}
-        >
-          <X size={14} />
-        </button>
-      </div>
-      {got === undefined ? (
-        <div class="pk-wait">
-          {mode === "defs"
-            ? `Looking for where ${ask.word} is defined…`
-            : `Looking for the uses of ${ask.word}…`}
-        </div>
-      ) : typeof got === "string" ? (
-        <div class="pk-none">{got}</div>
-      ) : "defs" in got ? (
-        got.defs.length ? (
-          // A definition's file whole, its lines lit; several, listed beside it as the uses are
-          <Places
-            places={got.defs.map((d) => ({
-              path: d.path,
-              lines: d.lines,
-              text: d.text.split("\n")[0]!,
-              own: d.text,
-            }))}
-            ask={ask}
-            list={got.defs.length > 1}
-          />
-        ) : (
-          <div class="pk-none">
-            No line of this repo defines <code>{ask.word}</code> by its name: it
-            may come from a package, or be made at run time.{" "}
-            <button
-              type="button"
-              class="linkish"
-              onClick={() => setMode("uses")}
-            >
-              Its uses
-            </button>
-          </div>
-        )
-      ) : got.hits.length ? (
-        <Places
-          places={got.hits.map((h) => ({
-            path: h.path,
-            lines: [h.line, h.line],
-            text: h.text,
-          }))}
-          cut={got.cut}
-          ask={ask}
-          find={asWord(ask.word)}
-          list
-        />
-      ) : (
-        <div class="pk-none">
-          No line uses <code>{ask.word}</code> as a word.
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** A place a peek lists: lines of a file, and the text of the first; a definition's own text, for a file that can't be read. */
-interface Place {
-  path: string;
-  lines: [number, number];
-  text: string;
-  own?: string;
+/** The edges of what a peek opened at: a word's or a reference's last line; undefined once it's drawn no more. */
+function edgesOf(on: Element | Range | undefined) {
+  const r = [...(on?.getClientRects() ?? [])].at(-1);
+  return r?.width
+    ? { left: r.left, top: r.top, bottom: Math.min(r.bottom, r.top + 40) }
+    : undefined;
 }
 
 /**
- * The places found, as VS Code's peek shows references: on the left the picked one's file whole, to scroll anywhere, every place
- * in it lit and marked on its scrollbar, the picked one a third down; with `list`, the files on the right, each with its count and
- * its places, a row picking it and a double click opening it there. A uses' place lights the name in its line.
+ * The card itself: under what was pressed, or over it where there's more room, never on it; as tall as what it shows needs, its own
+ * scroll the rest. A reference in it goes a step on in it, and A or its arrow a step back. Esc or a press outside closes it, and the
+ * page has its keys, its scroll and its pick as they were.
  */
-function Places({
-  places,
-  cut,
-  ask,
-  find,
-  list,
-}: {
-  places: Place[];
-  cut?: boolean;
-  ask: Ask;
-  find?: RegExp;
-  list?: boolean;
-}) {
-  const files = [...Map.groupBy(places, (p) => p.path)];
-  const [pick, setPick] = useState<{ path: string; line: number }>(() => {
-    const own = places.find(
-      (p) => p.path === ask.path && p.lines[0] !== ask.line
-    );
-    const p = own ?? files[0]![1][0]!;
-    return { path: p.path, line: p.lines[0] };
-  });
-  const { dir, name: base } = splitPath(pick.path);
-  const mine = files.find(([p]) => p === pick.path)?.[1] ?? [];
-  const defs = !find;
-  // W and S walk the places listed, Enter opens the one picked in Files, before the page under the peek
-  useEffect(() => {
-    if (!list) {
-      return;
+function Peek({ p }: { p: Peeking }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [out, setOut] = useState(false);
+  const s = p.steps.at(-1)!;
+  // The place picked among a name's: what Open and a note take
+  const [place, setPlace] = useState<File>();
+  const at = "word" in s ? place : s;
+  // A change being read is never left from here
+  const { view } = route.value;
+  const leaves =
+    at && view !== "review" && view !== "wizard" && view !== "diff";
+  // Which way the last step went, for its slide
+  const was = useRef(p.steps.length);
+  const way =
+    p.steps.length === was.current
+      ? ""
+      : p.steps.length > was.current
+        ? "on"
+        : "back";
+  useEffect(() => void (was.current = p.steps.length));
+
+  const close = () => {
+    setOut(true);
+    setTimeout(() => {
+      if (peeking.peek() === p) {
+        peeking.value = undefined;
+      }
+    }, 120);
+  };
+  const back = () => {
+    if (p.steps.length > 1) {
+      peeking.value = { ...p, steps: p.steps.slice(0, -1) };
+    } else {
+      close();
     }
-    const all = files.flatMap(([path, xs]) =>
-      xs.map((x) => ({ path, line: x.lines[0] }))
-    );
+  };
+  const open = () => at && go(pageOf(at));
+  useLayer(!out, close, box);
+
+  useLayoutEffect(() => {
+    const el = box.current!;
+    // What it's about stays lit under it, where your eye comes back to
+    if (p.on && CSS.highlights) {
+      const r = p.on instanceof Range ? p.on : document.createRange();
+      if (p.on instanceof Element) {
+        r.selectNodeContents(p.on);
+      }
+      CSS.highlights.set("peeked", new Highlight(r));
+    }
+    let last = edgesOf(p.on);
+    let over = false;
+    const put = (fresh: boolean) => {
+      const z = zoomOf();
+      last = edgesOf(p.on) ??
+        last ?? {
+          left: innerWidth / 3,
+          top: innerHeight / 4,
+          bottom: innerHeight / 4,
+        };
+      if (fresh) {
+        el.style.maxHeight = "";
+        const it = popRoom(
+          last,
+          last.bottom,
+          el.offsetHeight * z,
+          innerHeight,
+          GAP,
+          EDGE
+        );
+        over = it.at === "over";
+        el.style.maxHeight = `min(var(--pk-cap), ${Math.max(it.room / z, 160)}px)`;
+      }
+      const [w, h] = [el.offsetWidth * z, el.offsetHeight * z];
+      const x = Math.max(EDGE, Math.min(last.left - 12, innerWidth - EDGE - w));
+      const y = Math.max(
+        EDGE,
+        Math.min(
+          over ? last.top - GAP - h : last.bottom + GAP,
+          innerHeight - EDGE - h
+        )
+      );
+      el.style.left = `${x / z}px`;
+      el.style.top = `${y / z}px`;
+      el.style.transformOrigin = `${Math.max(0, last.left - x) / z}px ${over ? "100%" : "0"}`;
+    };
+    put(true);
+    // What it shows grew or a step changed it: placed anew; the page under it scrolled: along with what it's about
+    const grown = new ResizeObserver(() => put(true));
+    grown.observe(el);
+    const scrolled = (e: Event) =>
+      !(e.target instanceof Node && el.contains(e.target)) && put(false);
+    const sized = () => put(true);
+    addEventListener("scroll", scrolled, { capture: true, passive: true });
+    addEventListener("resize", sized);
+    return () => {
+      CSS.highlights?.delete("peeked");
+      grown.disconnect();
+      removeEventListener("scroll", scrolled, { capture: true });
+      removeEventListener("resize", sized);
+    };
+  }, [p.on]);
+  // It has the keys: the control under it keeps no Enter or Space, and closing gives them back (shared/Modal.tsx#useLayer)
+  useLayoutEffect(() => box.current!.focus({ preventScroll: true }), []);
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
-      const k = which(e, [
-        "up",
-        "down",
-        ...(controlOf(e.target, document.documentElement)
-          ? []
-          : (["open"] as const)),
-      ]);
-      if (!k || inField(e) || document.querySelector(".scrim")) {
+      const el = box.current;
+      // What opened over it has its own: a note's box, a dialog, a menu
+      if (
+        !el ||
+        out ||
+        inField(e) ||
+        e.key === "Tab" ||
+        document.querySelector(".scrim, .menu, .mmenu, :popover-open")
+      ) {
+        return;
+      }
+      if (hit(e, "note") && getSelection()?.isCollapsed !== false && at) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return writeNote(noted(at), el);
+      }
+      if (which(e, PASS) || e.ctrlKey || e.metaKey) {
+        return;
+      }
+      e.stopImmediatePropagation();
+      const k = which(e, UNDER);
+      if (
+        !k ||
+        ((k === "open" || k === "act") &&
+          controlOf(e.target, document.documentElement))
+      ) {
         return;
       }
       e.preventDefault();
-      e.stopImmediatePropagation();
-      if (k === "open") {
-        return void openAt(pick.path, pick.line, ask);
-      }
-      const i = all.findIndex(
-        (p) => p.path === pick.path && p.line === pick.line
-      );
-      const to = all[stepTo(all.length, i, k === "down") ?? -1];
-      if (to) {
-        setPick(to);
-        requestAnimationFrame(() =>
-          document
-            .querySelector(".pk-refs [aria-selected=true]")
-            ?.scrollIntoView({ block: "nearest" })
-        );
+      if (k === "out") {
+        back();
+      } else if (k === "open") {
+        if (leaves) {
+          open();
+        }
+      } else if (k !== "act" && k !== "in") {
+        const pane = el.querySelector(".pk-lines, .pk-doc");
+        const dir = /up$/i.test(k)
+          ? "up"
+          : /left$/i.test(k)
+            ? "left"
+            : /right$/i.test(k)
+              ? "right"
+              : "down";
+        // Down a list of places, one after another; else down what's shown
+        if ((k === "up" || k === "down") && "word" in s) {
+          walkPlaces(el, k === "down");
+        } else if (pane) {
+          scrollPane(pane, dir, k === "pageUp" || k === "pageDown", e.repeat);
+        }
       }
     };
     addEventListener("keydown", keys, true);
     return () => removeEventListener("keydown", keys, true);
   });
   return (
-    <div class={`pk-uses ${list ? "" : "alone"}`}>
-      <div class="pk-prev">
-        <div class="pk-gh">
-          <PathIcon path={pick.path} size={13} />
-          <span class="fp">
-            <span class="dir">{dir}</span>
-            {base}
-          </span>
-          <span class="pk-c">{mine.length}</span>
-          <button
-            type="button"
-            class="btn small ghost"
-            title={`Open ${pick.path} in Files${defs ? " at the definition" : ", at this line"}; a double click on a line opens it at that line`}
-            onClick={() =>
-              defs
-                ? go({
-                    view: "files",
-                    file: pick.path,
-                    symbol: ask.word,
-                    line: undefined,
-                    entry: ask.at?.entry,
-                    side: ask.at?.side,
-                  })
-                : openAt(pick.path, pick.line, ask)
-            }
-          >
-            <External size={13} /> Open
-          </button>
-        </div>
-        <FilePane
-          key={pick.path}
-          path={pick.path}
-          places={mine}
-          ask={ask}
-          find={find}
-          lit={pick.line}
-          onLit={(line) => setPick({ path: pick.path, line })}
-        />
-      </div>
-      {list && (
-        <div
-          class="pk-refs"
-          role="listbox"
-          aria-label={defs ? "The definitions" : "The files that use it"}
-        >
-          {files.map(([path, xs]) => (
-            <div class="pk-rf" key={path}>
-              <button
-                type="button"
-                class={`pk-rfh ${path === pick.path ? "on" : ""}`}
-                title={path}
-                onClick={() => setPick({ path, line: xs[0]!.lines[0] })}
-              >
-                <PathIcon path={path} size={13} />
-                <b>{splitPath(path).name}</b>
-                <span class="dir">{splitPath(path).dir}</span>
-                <span class="pk-c">{xs.length}</span>
-              </button>
-              {xs.map((x) => (
-                <button
-                  type="button"
-                  key={x.lines[0]}
-                  role="option"
-                  aria-selected={path === pick.path && x.lines[0] === pick.line}
-                  class="pk-rl"
-                  title={`${path}:${x.lines[0]}: a double click opens it there`}
-                  onClick={() => setPick({ path, line: x.lines[0] })}
-                  onDblClick={twice(path, x.lines[0], ask)}
-                >
-                  <span class="ln">{x.lines[0]}</span>
-                  <span
-                    class="pk-t"
-                    dangerouslySetInnerHTML={{
-                      __html: find
-                        ? marked(x.text.trim(), find)
-                        : escape(x.text.trim()),
-                    }}
-                  />
-                </button>
-              ))}
-            </div>
-          ))}
-          {cut && (
-            <div class="pk-more">
-              More uses than shown here; search the code for the rest.
-            </div>
-          )}
-        </div>
-      )}
+    <div
+      ref={box}
+      class={`pk ${"word" in s ? "wide" : ""} ${out ? "out" : ""}`}
+      role="dialog"
+      aria-label={
+        "word" in s
+          ? `${s.mode === "defs" ? "Where" : "Uses of"} ${s.word}`
+          : "doc" in s
+            ? (s.node ?? s.doc)
+            : (s.symbol ?? s.path)
+      }
+      tabIndex={-1}
+    >
+      <Shown
+        // A step is a view of its own: its folds, its scroll
+        key={`${p.steps.length} ${JSON.stringify(s)}`}
+        s={s}
+        way={way}
+        onPlace={setPlace}
+        lead={
+          p.steps.length > 1 && (
+            <button
+              type="button"
+              class="iconbtn sm"
+              aria-label="Back"
+              {...tip("Back to what it showed before", "out")}
+              onClick={back}
+            >
+              <ArrowLeft size={14} />
+            </button>
+          )
+        }
+        end={
+          leaves && (
+            <button
+              type="button"
+              class="iconbtn sm"
+              aria-label={"doc" in at ? "Open it in Docs" : "Open it in Files"}
+              {...tip(
+                "doc" in at ? "Open it in Docs" : "Open it in Files",
+                "open"
+              )}
+              onClick={open}
+            >
+              <Arrow size={14} />
+            </button>
+          )
+        }
+      />
     </div>
   );
 }
 
-const DBL = "A double click opens the file at this line";
+/** W and S over the places of a name: the next one picked, and in sight. */
+function walkPlaces(el: Element, down: boolean) {
+  const all = [...el.querySelectorAll<HTMLElement>(".pk-rl")];
+  const i = all.findIndex((x) => x.getAttribute("aria-selected") === "true");
+  const to = all[stepTo(all.length, i, down) ?? -1];
+  to?.click();
+  to?.scrollIntoView({ block: "nearest" });
+}
 
-/** Where a name stands in a line, as marks. */
-const marksOf = (text: string, find: RegExp): Marks[] =>
-  [...text.matchAll(find)].map((m) => [m.index, m.index + m[0].length]);
-
-/**
- * A file whole in a peek, drawn near the view only, highlighted as Files colors it: its places' lines lit, the name lit in them,
- * the place picked (`lit`) a third down; each place marked on the scrollbar, a press there scrolling to it and picking it. Each line
- * a further Ctrl+click or F12 reads from, and a double click opens in Files. A file that can't be read shows a definition's own text.
- */
-function FilePane({
-  path,
-  places,
-  ask,
-  find,
-  lit,
-  onLit,
-}: {
-  path: string;
-  places: Place[];
-  ask: Ask;
-  find?: RegExp;
-  lit: number;
-  onLit: (line: number) => void;
-}) {
-  // What was read before shows at once, and what the file holds now takes its place: the places' lines were found in that
-  const [text, setText] = useState(() => fileNow(path, ask.at));
-  useEffect(() => {
-    void readFile(path, ask.at, true).then(setText, () => setText(undefined));
-  }, [path]);
-  const code = typeof text === "string" ? text.replace(/\n$/, "") : "";
-  // The file as Files colors it, so either colors it for both
-  const toks = useTokens(path, code, lit);
-  const lines = useMemo(
-    () => (typeof text === "string" ? code.split("\n") : undefined),
-    [code]
-  );
-  const at = useMemo(() => {
-    const on = new Set<number>();
-    for (const p of places) {
-      for (let n = p.lines[0]; n <= p.lines[1]; n++) {
-        on.add(n);
-      }
-    }
-    return on;
-  }, [places]);
-  const width = useMemo(
-    () => ({ "--vn": String(lines ? widest(lines) : 0) }),
-    [lines]
-  );
-  const api = useRef<VApi>(undefined);
-  useLayoutEffect(
-    () => void (lines && api.current?.show(lit - 1, "third")),
-    [lit, !!lines]
-  );
-  if (!lines) {
-    const own = places.find((p) => p.own)?.own;
-    return text === null ? (
-      <div class="pk-wait">Reading {splitPath(path).name}…</div>
-    ) : own ? (
-      // The definition's own lines, as the finder read them
-      <div
-        class="pk-file pk-code"
-        data-path={path}
-        data-at={JSON.stringify({ file: path })}
-      >
-        <div class="pk-lines">
-          {own.split("\n").map((l, k) => (
-            <div key={k} class="pk-l hit" data-line={places[0]!.lines[0] + k}>
-              <span class="ln">{places[0]!.lines[0] + k}</span>
-              <span class="src">{l}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-    ) : (
-      <div class="pk-none">{path} can't be read here.</div>
-    );
-  }
-  const row = (k: number) => {
-    const n = k + 1;
-    const on = at.has(n);
-    const t = lines[k]!;
-    return (
-      <div
-        class={`pk-l ${on ? "hit" : ""} ${n === lit ? "lit" : ""} ${path === ask.path && n === ask.line ? "here" : ""}`}
-        data-line={n}
-        title={DBL}
-        onDblClick={twice(path, n, ask)}
-      >
-        <span class="ln">{n}</span>
-        <span
-          class="src"
-          dangerouslySetInnerHTML={{
-            __html: paint(
-              toks[k] ?? [{ text: t }],
-              on && find ? marksOf(t, find) : []
-            ),
-          }}
-        />
-      </div>
-    );
-  };
-  return (
-    <div
-      class="pk-file pk-code"
-      data-path={path}
-      data-at={JSON.stringify({ file: path })}
-    >
-      <VList
-        own
-        api={api}
-        count={lines.length}
-        row={row}
-        cls="pk-lines"
-        style={width}
-      />
-      <ScrollMarks
-        total={lines.length}
-        marks={places.map((p) => p.lines)}
-        lit={lit}
-        onGo={(n) => (onLit(n), api.current?.show(n - 1, "third"))}
-      />
-    </div>
+function Shown({
+  s,
+  onPlace,
+  ...frame
+}: Frame & { s: Peeked; onPlace: (p: File) => void }) {
+  return "word" in s ? (
+    <Named s={s} onPlace={onPlace} {...frame} />
+  ) : "doc" in s ? (
+    <InDoc s={s} {...frame} />
+  ) : (
+    <Step title={<FileName path={s.path} symbol={s.symbol} />} {...frame}>
+      <InFile s={s} />
+    </Step>
   );
 }

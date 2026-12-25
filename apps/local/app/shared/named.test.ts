@@ -14,7 +14,8 @@ import type { Project } from "../types";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const store = await import("../store");
-const { fileNamed, openRef, repoFiles } = await import("./named");
+const { fileNamed, openDoc, openRef, peeking, repoFiles } =
+  await import("./named");
 
 /** A workspace of two repos, `app` and `web`, whose server lists these files. */
 const open = (files: string[], inner: string[] | null = ["app", "web"]) => {
@@ -112,19 +113,49 @@ describe("fileNamed: the file a doc's reference names, by its path from the work
   });
 });
 
-test("openRef opens the file a reference names, the repo's files read first, at its line or symbol", async () => {
-  open(["app/src/queue/job-queue.ts"]);
-  await openRef(
-    "app/docs/job-run.md",
-    { path: "job-queue.ts", symbol: "run" },
-    { entry: "branch:wt/x", side: "head" }
-  );
-  const { view, file, symbol, entry, side } = store.route.value;
-  expect({ view, file, symbol, entry, side }).toEqual({
-    view: "files",
-    file: "app/src/queue/job-queue.ts",
-    symbol: "run",
-    entry: "branch:wt/x",
-    side: "head",
+describe("a reference opens in place, the page where it was", () => {
+  const ON = { entry: "branch:wt/x", side: "head" } as const;
+  const shown = () => peeking.value?.steps;
+  /** A workspace whose catalog holds these tree docs. */
+  const docs = (...paths: string[]) => {
+    store.project.value = {
+      ...store.project.value,
+      catalog: { flows: paths.map((path) => ({ path })) },
+    } as unknown as Project;
+  };
+  afterEach(() => void (peeking.value = undefined));
+
+  test("the file it names, the repo's files read first, at its line or symbol, on the review's side", async () => {
+    open(["app/src/queue/job-queue.ts"]);
+    const was = store.route.value;
+    await openRef(
+      "app/docs/job-run.md",
+      { path: "job-queue.ts", symbol: "run" },
+      ON
+    );
+    expect(shown()).toEqual([
+      { path: "app/src/queue/job-queue.ts", symbol: "run", at: ON },
+    ]);
+    expect(store.route.value).toBe(was);
+  });
+
+  test("a tree doc named as a file is shown as its tree, but for a line of it", async () => {
+    open(["docs/brew.md"], null);
+    docs("docs/brew.md");
+    await openRef("docs/index.md", { path: "docs/brew.md" });
+    expect(shown()).toEqual([{ doc: "docs/brew.md" }]);
+    await openRef("docs/index.md", { path: "docs/brew.md", line: 3 });
+    expect(shown()).toEqual([{ path: "docs/brew.md", line: 3 }]);
+  });
+
+  test("a link: the doc it names, at its node; one of a linked repo by its path there", () => {
+    open([]);
+    docs("app/docs/brew.md");
+    openDoc({ doc: "docs/brew", node: "steep" }, ON);
+    expect(shown()).toEqual([
+      { doc: "app/docs/brew.md", node: "steep", at: ON },
+    ]);
+    openDoc({ doc: "teapot/docs/lid" });
+    expect(shown()).toEqual([{ doc: "teapot/docs/lid.md" }]);
   });
 });

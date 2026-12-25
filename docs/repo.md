@@ -53,7 +53,7 @@ The app's files that other docs name by symbol only, whole, for a change outside
 - `apps/local/app/shared/Crumbs.tsx`
 - `apps/local/app/shared/FileSide.tsx`
 - `apps/local/app/modules/perf/Perf.tsx`
-- `apps/local/app/shared/outline.tsx`
+- `apps/local/app/shared/outline.ts`
 - `apps/local/app/shared/where.ts`
 - `apps/local/modules/app/assets.ts`
 - `apps/local/build.ts`

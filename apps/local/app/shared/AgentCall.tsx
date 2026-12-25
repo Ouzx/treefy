@@ -4,18 +4,24 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./calls";
 import { callPlace, worst } from "./first";
 import { render as md } from "./md";
-import { inView, plural, popRoom, zoomOf } from "./util";
+import { inView, plural, popRoom, splitPath, zoomOf } from "./util";
 
 /** Where lines are: "line 4" or "lines 4–9". */
 const onLines = ([a, b]: readonly [number, number]) =>
   a === b ? `line ${a}` : `lines ${a}–${b}`;
 
-/** Where a call is, in a few words: its lines, its symbol, its whole file, or its node. */
-const whereOf = (at: TourStep["at"]) =>
-  at.lines
-    ? onLines(at.lines)
-    : at.symbol ||
-      (at.file ? "the whole file" : at.node ? `the node ${at.node}` : "");
+/** Where a call is, in a few words: its lines, its symbol, its whole file, or its node; `away` from its file, the file's name first. */
+const whereOf = (at: TourStep["at"], away: boolean) => {
+  const name = splitPath(at.file ?? at.doc ?? "").name;
+  const place = at.lines ? onLines(at.lines) : at.symbol;
+  return at.file
+    ? away
+      ? [name, place].filter(Boolean).join(", ")
+      : place || "the whole file"
+    : at.node
+      ? `the node ${at.node}`
+      : name;
+};
 
 /**
  * What a mark opens (`el`, right after its mark), kept inside the window: on the side with room for it (shared/util.ts#popRoom), no
@@ -47,21 +53,38 @@ function keepIn(el: HTMLElement) {
 const peeks = new WeakMap<Element, (on: boolean) => void>();
 
 /**
+ * Your agent's word on a place, where it's one to weigh: a ✗, a ? or a doubt. A place it calls fine to skim shows nothing.
+ */
+export function CallPop({
+  calls = [],
+  doubts = [],
+  ...more
+}: Partial<Parameters<typeof Pop>[0]>) {
+  const weighed = calls.filter((c) => c.call !== "✓");
+  return weighed.length || doubts.length ? (
+    <Pop calls={weighed} doubts={doubts} {...more} />
+  ) : null;
+}
+
+/**
  * Your agent's calls and doubts on a place behind one mark, its own (bits.tsx#CallMark): the one that weighs most's. Hovering it
  * shows them, pressing it opens them until a press outside or Esc closes them, as the browser closes a popover; it is a button, so the
  * keys reach it too. They open from the mark, down and to the right, on a plain surface edged in your agent's color, never tinted by
  * the line under it: each one's mark, whose it is ("Your agent's call: …", "Your agent's doubt") in that color, where it is, its title
  * and its words; each a place a right-click mentions in the review session. `onHover` tells when the pointer or the keys are on it.
  */
-export function CallPop({
-  calls = [],
-  doubts = [],
+function Pop({
+  calls,
+  doubts,
   cls = "",
+  away = false,
   onHover,
 }: {
-  calls?: readonly TourStep[];
-  doubts?: readonly Doubted[];
+  calls: readonly TourStep[];
+  doubts: readonly Doubted[];
   cls?: string;
+  /** Not on the file's card, so a call on code names its file: in a tree. */
+  away?: boolean;
   onHover?: (on: boolean, el: Element) => void;
 }) {
   const id = useId().replaceAll(":", "");
@@ -71,9 +94,8 @@ export function CallPop({
   // Opened by a hover, it goes when the pointer does; pressed, it stays
   const held = useRef(false);
   const timer = useRef(0);
-  // The one that weighs most, in Read first's order: ✗, ?, a doubt, ✓
-  const most = worst(calls.map((c) => c.call));
-  const mark = !most || (most === "✓" && doubts.length) ? DOUBT : most;
+  // The one that weighs most: ✗, ?, a doubt
+  const mark = worst(calls.map((c) => c.call)) ?? DOUBT;
   const show = (pin: boolean) => {
     clearTimeout(timer.current);
     held.current ||= pin;
@@ -191,7 +213,7 @@ export function CallPop({
             <div>
               <div class="cpop-at">
                 Your agent's call: {CALL_WORDS[c.call!][0]}
-                {whereOf(c.at) ? ` · ${whereOf(c.at)}` : ""}
+                {whereOf(c.at, away) ? ` · ${whereOf(c.at, away)}` : ""}
               </div>
               <b>{c.title}</b>
               {c.text && (
