@@ -31,7 +31,7 @@ import { excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey } from "../../shared/Tip";
-import { zoomOf } from "../../shared/util";
+import { store as places, zoomOf } from "../../shared/util";
 import {
   fill,
   here,
@@ -81,29 +81,25 @@ import { useAltWheel, wheelStop } from "./wheel";
 /** How long a scroll rests before the address says what's read, in milliseconds: a step a scroll would be more than the browser takes. */
 const REST = 160;
 
-/** Where a change's page was left: what was picked, the revision read, and the place on the page. */
+/** Where a change's page was left: what was picked, by its address and by its name, the revision read, and the place on the page. */
 interface Left {
   pick: Pick<Route, "doc" | "node" | "file" | "hunk">;
+  key: string;
   rev: string;
   spot: Spot;
 }
-const LEFT = "treefy:read:";
-/** Where each change's page was left, for as long as the tab is open: there again as you come back to it, or reload. */
+const LEFT = "treefy:read";
+/** How many changes' places are kept, the ones left last. */
+const KEPT = 80;
+/** Where each change's page was left, in this browser: there again as you come back to it, in an hour or in a week. */
 const left = {
-  get(key: string): Left | undefined {
-    try {
-      return JSON.parse(sessionStorage.getItem(LEFT + key) ?? "null");
-    } catch {
-      return undefined;
-    }
-  },
-  set(key: string, at: Left) {
-    try {
-      sessionStorage.setItem(LEFT + key, JSON.stringify(at));
-    } catch {
-      // No storage: it opens at the node read
-    }
-  },
+  all: () => places.get<[string, Left][]>(LEFT, []),
+  get: (change: string) => left.all().find(([c]) => c === change)?.[1],
+  set: (change: string, at: Left) =>
+    places.set(
+      LEFT,
+      [...left.all().filter(([c]) => c !== change), [change, at]].slice(-KEPT)
+    ),
 };
 const pickIn = ({ doc, node, file, hunk }: Route) => ({
   doc,
@@ -158,15 +154,21 @@ export function Panes({
     undefined
   );
   const again = stood.current !== undefined && stood.current.tree !== tree;
-  // It opens where you left it: at the pick the address has, or, with none, while nothing came since
+  // It opens where you left it, unless the address names another place; the first time, at its top
   const kept = `${name.value} ${at.entry} ${at.commits ?? ""}`;
+  const rev = useMemo(() => revOf(review), [review]);
   const [open] = useState(() => {
     const was = left.get(kept);
-    const same =
-      at.doc === undefined
-        ? was?.rev === revOf(review)
-        : JSON.stringify(was?.pick) === JSON.stringify(pickIn(at));
-    return same ? was : undefined;
+    if (!was || at.doc !== undefined) {
+      return JSON.stringify(was?.pick) === JSON.stringify(pickIn(at))
+        ? was
+        : undefined;
+    }
+    // Its agent has moved it since: the node by its name, wherever that is now
+    const o = was.rev === rev ? undefined : walk.find((x) => x.key === was.key);
+    return was.rev === rev
+      ? was
+      : o && { ...was, pick: { ...pickIn({} as Route), ...placeOf(o) } };
   });
   const r = useMemo(
     () =>
@@ -178,7 +180,7 @@ export function Panes({
   const unread = (o: One) => o.own.some((k) => !marks.value.has(k));
 
   // The node picked: the one a scroll of yours reads, till the address has it; else the address's, or the one its change is read under;
-  // opened with neither, the first with something left to review
+  // opened with neither, the first
   const [eye, setEye] = useState<{
     at: Route;
     tree: OneTree;
@@ -194,11 +196,7 @@ export function Panes({
   const asked = r.doc === undefined ? undefined : tree.at(r.doc, r.node);
   const pick =
     reads?.pick ??
-    ((change && tree.home(change)) ||
-      asked ||
-      walk.find(unread) ||
-      walk[0] ||
-      tree.root);
+    ((change && tree.home(change)) || asked || walk[0] || tree.root);
   useEffect(() => {
     if (!asked && !again) {
       fill(placeOf(pick));
@@ -420,7 +418,7 @@ export function Panes({
   keep.current = () => {
     const spot = api.current?.spot();
     if (spot) {
-      left.set(kept, { pick: pickIn(r), rev: revOf(review), spot });
+      left.set(kept, { pick: pickIn(r), key: pick.key, rev, spot });
     }
   };
   useLayoutEffect(() => {
