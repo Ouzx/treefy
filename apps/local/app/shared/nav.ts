@@ -28,7 +28,6 @@ export const PANES = [
   "html",
   ".flowpane",
   ".chgpane",
-  ".filespane",
   ".split2 > .side .body",
   ".vbody",
   ".docpanel",

@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -34,16 +34,17 @@ test.beforeEach(() => {
 
 test.afterEach(() => writeFileSync(brew(), was));
 
-for (const [where, hash] of [
-  ["Docs", "#docs?doc=docs%2Fbrew.md"],
-  ["Files", "#files?file=docs%2Fbrew.md"],
+// Docs says a reference by its symbol and a link by its doc's title, as Review does; Files as the file has them
+for (const [where, hash, code, link] of [
+  ["Docs", "#docs?doc=docs%2Fbrew.md", "steep", "Telling you it's ready"],
+  ["Files", "#files?file=docs%2Fbrew.md", "src/timer.ts#steep", "docs/notify"],
 ] as const) {
   test(`${where}: a code reference opens in place at its symbol, and Esc gives the page back as it was`, async ({
     page,
   }) => {
     await open(page, hash);
-    const ref = page.locator(".prose .s-coderef", {
-      hasText: "timer.ts#steep",
+    const ref = page.locator(".prose :is(.s-coderef, .hereref)", {
+      hasText: new RegExp(`^${code}$`),
     });
     await ref.scrollIntoViewIfNeeded();
     const before = await page$(page);
@@ -75,12 +76,16 @@ for (const [where, hash] of [
   }) => {
     await open(page, hash);
     const before = await page$(page);
-    await page.locator(".prose .s-wiki", { hasText: /^docs\/notify$/ }).click();
+    await page
+      .locator(".prose :is(.s-wiki, .hereref)", {
+        hasText: new RegExp(`^${link}$`),
+      })
+      .click();
     await expect(head(page)).toHaveText("Telling you it's ready");
     await expect(card(page)).toContainText("a chime and a note on the screen");
     await card(page).locator(".grp", { hasText: "a chime" }).click();
     await expect(card(page).locator("h3")).toHaveText("a chime");
-    await card(page).locator(".pk-code-of button").click();
+    await card(page).locator("button.hereref").click();
     await expect(head(page)).toHaveText("src/notify.tschime");
     await page.keyboard.press("a");
     await expect(card(page).locator("h3")).toHaveText("a chime");
@@ -92,6 +97,34 @@ for (const [where, hash] of [
     expect((await page$(page)).at).toBe(before.at);
   });
 }
+
+test("Overview: a doc its line on the docs names opens in place, and Esc gives the page back as it was", async ({
+  page,
+}) => {
+  const loose = join(tea(), "docs/cups.md");
+  writeFileSync(
+    loose,
+    "# The cups\n\n```tree\nThe cups: washed by hand\n└── the blue one ... never lent\n```\n"
+  );
+  try {
+    await open(page, "#overview");
+    await page.locator(".health summary").click();
+    const doc = page.locator(".health button", { hasText: "The cups" });
+    const before = await page$(page);
+    await doc.click();
+    await expect(head(page)).toHaveText("The cups");
+    await expect(card(page)).toContainText("washed by hand");
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    expect({ ...(await page$(page)), focus: "" }).toEqual({
+      ...before,
+      focus: "",
+    });
+    await expect(doc).toBeVisible();
+  } finally {
+    rmSync(loose);
+  }
+});
 
 test("a link to a node opens at that node; a symbol that's gone says so over its file", async ({
   page,
@@ -142,6 +175,33 @@ test("a name in code: its definition by Ctrl and a click, its uses, W and S down
   await expect(card(page)).toHaveCount(0);
   await expect(page).toHaveURL(/#files\?file=[^&]+&line=\d+/);
 });
+
+for (const [where, hash] of [
+  ["Review", "#review?entry=branch%3Awt%2Fsteep-alarm"],
+  ["the Wizard", "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=0"],
+  ["Diff", "#diff?entry=branch%3Awt%2Fsteep-alarm"],
+] as const) {
+  test(`${where}: a name in a change's code opens in place by Ctrl and a click, no way off the page in it; Esc gives the page back`, async ({
+    page,
+  }) => {
+    await open(page, hash);
+    const name = page
+      .locator(".chg .cl .src span", { hasText: /^(steep|SOON)$/ })
+      .first();
+    await name.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const { at, scrolls } = await page$(page);
+    await name.click({ modifiers: ["Control"] });
+    await expect(page.locator(".pk-l.hit").first()).toBeVisible();
+    await expect(
+      card(page).getByRole("button", { name: /^Open it in/ })
+    ).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    const now = await page$(page);
+    expect([now.at, now.scrolls]).toEqual([at, scrolls]);
+  });
+}
 
 test("F in a peek notes what it shows; the note's box closes before it", async ({
   page,

@@ -10,15 +10,12 @@ import {
   summary,
 } from "./types";
 import type {
-  About,
   Commit,
-  Lanes,
   Linked,
   Note,
   Placed,
   PrGraph,
   Recorded,
-  PrLink,
   Project,
   Review,
   ReviewChange,
@@ -532,8 +529,6 @@ export function api(key?: string): Source {
         headers: { "content-type": "application/json" },
         body: "{}",
       }),
-    lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
-    about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
     setRecorded: (on) =>
@@ -563,23 +558,6 @@ export function api(key?: string): Source {
           body: JSON.stringify(input),
         }
       ),
-    links: (name) => json<PrLink[]>(`/api/links?${of(name)}`),
-    async saveLink(name, link) {
-      await ok(
-        await fetch(`/api/links?${of(name)}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(link),
-        })
-      );
-    },
-    async deleteLink(name, from, to) {
-      await ok(
-        await fetch(`/api/links?${of(name)}&from=${enc(from)}&to=${enc(to)}`, {
-          method: "DELETE",
-        })
-      );
-    },
     picks: (name, entry) =>
       json<{ base: string; commits: Commit[] }>(
         `/api/picks?${of(name)}&entry=${enc(entry)}`
@@ -742,24 +720,5 @@ export function snapshot(s: Snapshot): Source {
         source: "local",
         prs: [],
       },
-    links: async (name) =>
-      JSON.parse(read(`treefy:links:${name}`) ?? "[]") as PrLink[],
-    async saveLink(name, l) {
-      const all = JSON.parse(read(`treefy:links:${name}`) ?? "[]") as PrLink[];
-      write(
-        `treefy:links:${name}`,
-        JSON.stringify([
-          ...all.filter((x) => x.from !== l.from || x.to !== l.to),
-          l,
-        ])
-      );
-    },
-    async deleteLink(name, from, to) {
-      const all = JSON.parse(read(`treefy:links:${name}`) ?? "[]") as PrLink[];
-      write(
-        `treefy:links:${name}`,
-        JSON.stringify(all.filter((x) => x.from !== from || x.to !== to))
-      );
-    },
   };
 }

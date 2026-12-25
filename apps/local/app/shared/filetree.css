@@ -4,19 +4,15 @@
   padding: 0 0 24px;
   font-size: var(--text-base);
 }
+/* Its fold on the first row's right end, where a folder shows nothing, held there as the files scroll */
 .xbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   display: flex;
   justify-content: flex-end;
-  align-items: center;
-  gap: 2px;
-  padding: 0 8px 2px;
-}
-/* A panel's slim title, on the row of its fold (Review's and Diff's files) */
-.xbar .xtitle {
-  margin-right: auto;
-  padding: 6px 8px;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
+  height: 0;
+  padding: 0 8px;
 }
 .xbar .iconbtn {
   width: 28px;
@@ -61,9 +57,6 @@
 .xr.dir {
   color: var(--fg);
 }
-.xr.done .xn {
-  color: var(--fg-3);
-}
 .xchev {
   flex: none;
   color: var(--fg-3);
@@ -87,18 +80,6 @@
   font-size: var(--text-sm);
   color: var(--fg-3);
 }
-.gst {
-  width: 12px;
-  text-align: center;
-  font: 600 var(--text-xs)/1 var(--font-mono);
-  color: var(--amber);
-}
-.gst.added {
-  color: var(--green);
-}
-.gst.deleted {
-  color: var(--red);
-}
 .viewer {
   min-height: 0;
   display: flex;
@@ -111,15 +92,6 @@
   padding: 16px 20px;
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
-}
-.vhead .fp {
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  font-weight: 500;
-}
-.vhead .fp .dir {
-  color: var(--fg-3);
-  font-weight: 400;
 }
 .vbody {
   flex: 1;

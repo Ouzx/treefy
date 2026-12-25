@@ -1,44 +1,61 @@
+import type { Catalog, Review } from "@treefy/core";
 import { expect, test } from "vitest";
 
-import { lineOf, spread } from "./stars";
+import { lighting, sky } from "./stars";
 
-const star = (x: number, y: number, r = 20, root = false) => ({
-  x,
-  y,
-  r,
-  root,
-});
-const near = (all: ReturnType<typeof star>[]) =>
-  Math.min(
-    ...all.flatMap((a, i) =>
-      all.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r)
-    )
+const cat = {
+  root: "docs/index.md",
+  flows: [
+    {
+      attach: [{ doc: "docs/brew.md", node: "brewing" }],
+      path: "docs/index.md",
+      title: "tea",
+      tree: "tea\n├── brewing → [[docs/brew]]\n└── telling → a chime",
+    },
+    {
+      attach: [],
+      path: "docs/brew.md",
+      title: "Brewing",
+      tree: "Brewing\n└── steep ← see [[docs/notify]], [[docs/notify]]",
+    },
+    {
+      attach: [],
+      path: "docs/notify.md",
+      title: "Telling",
+      tree: "Telling ← see [[docs/brew]]",
+    },
+  ],
+} as unknown as Catalog;
+
+test("each doc a star as big as its tree, a dot a node; a link beyond what it attaches drawn once for its two docs", () => {
+  const { stars, cross, attach } = sky(cat, lighting());
+  expect([...stars].map(([p, s]) => [p, s.dots.length])).toEqual([
+    ["docs/index.md", 3],
+    ["docs/brew.md", 2],
+    ["docs/notify.md", 1],
+  ]);
+  expect(stars.get("docs/index.md")!.r).toBeGreaterThan(
+    stars.get("docs/brew.md")!.r
   );
-
-test("docs over each other are moved apart, room for their dots between them; the root stays in the middle", () => {
-  const all = [
-    star(0, 0, 30, true),
-    // A ring too full for its docs, two of them in one place
-    ...Array.from({ length: 24 }, (_, i) =>
-      star(
-        Math.cos((i / 24) * Math.PI * 2) * 210,
-        Math.sin((i / 24) * Math.PI * 2) * 210,
-        26
-      )
-    ),
-    star(210, 0, 26),
-  ];
-  expect(near(all)).toBeLessThan(0);
-  spread(all);
-  expect(near(all)).toBeGreaterThan(30);
-  expect(all[0]).toMatchObject({ x: 0, y: 0 });
+  expect(attach.get("docs/index.md")).toEqual(["docs/brew.md"]);
+  expect(cross).toEqual([{ from: "docs/brew.md", to: "docs/notify.md" }]);
 });
 
-test("docs with room stay where they are; an edge follows its docs", () => {
-  const all = [star(0, 0, 30, true), star(210, 0)];
-  spread(all);
-  expect(all[1]).toMatchObject({ x: 210, y: 0 });
-  expect(lineOf({ from: "a", to: "b" }, all[0]!, all[1]!)).toBe(
-    "M0,0 Q86.1,0 210,0"
-  );
+test("a change lights the docs it changed, and each node's dot by its part in it", () => {
+  const lit = lighting({
+    docs: [
+      {
+        path: "docs/brew.md",
+        status: "modified",
+        tree: "```diff\n Brewing\n-├── pour\n+└── steep\n```",
+      },
+      { path: "docs/index.md", status: "unchanged", tree: "tea" },
+    ],
+  } as unknown as Review);
+  expect([...lit.changed]).toEqual(["docs/brew.md"]);
+  expect(sky(cat, lit).stars.get("docs/brew.md")!.dots).toEqual([
+    undefined,
+    "del",
+    "add",
+  ]);
 });

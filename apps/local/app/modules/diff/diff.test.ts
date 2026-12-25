@@ -45,7 +45,7 @@ const change = {
 } as unknown as Review;
 
 describe("Diff's cards: the change file by file, as GitHub's Files changed", () => {
-  test("every change, its files in the order the file list shows them, folders first, each file's changes in order", () => {
+  test("every change, its files as a file tree lists them, folders first, each file's changes in order", () => {
     expect(diffItems(change).map((x) => [x.f.path, x.i])).toEqual([
       ["src/meta/x.json", 0],
       ["src/a.ts", 0],

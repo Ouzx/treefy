@@ -6,7 +6,7 @@ import {
   useState,
 } from "preact/hooks";
 
-import { guess, settled, simulate, step, track } from "../../shared/graph";
+import { guess, track } from "../../shared/graph";
 import type {
   Font,
   GEdge,
@@ -15,7 +15,6 @@ import type {
   Measure,
   Plan,
   Shape,
-  Sim,
 } from "../../shared/graph";
 
 /** The atlas's fonts, as its stylesheet sets them, and their letter spacing per character. */
@@ -24,7 +23,6 @@ const FONTS: Record<Font, [string, number]> = {
   strong: ["700 12px Geist, ui-sans-serif, system-ui, sans-serif", -0.12],
   sub: ['10.5px "Geist Mono", ui-monospace, monospace', 0],
   label: ["600 11px Geist, ui-sans-serif, system-ui, sans-serif", 0.44],
-  hub: ['600 11.5px "Geist Mono", ui-monospace, monospace', 0],
 };
 const widths = new Map<string, number>();
 let pen: CanvasRenderingContext2D | null | undefined;
@@ -55,46 +53,22 @@ export const calm = () =>
 type Pt = { x: number; y: number };
 const f1 = (v: number) => Math.round(v * 10) / 10;
 
-/**
- * A line between two places as a shape draws it: what hangs from what straight, a hub's spokes too, cards on one row edge to edge,
- * the rest bent away from the straight line, so lines that share ends don't hide each other; an arrow stops at the marker it points to.
- */
-function edgePath(shape: Shape, e: GEdge, a: Pt, b: Pt, card: Plan["card"]) {
-  const straight =
-    e.kind === "base" ||
-    ((e.kind === "stack" || e.kind === "tree") && shape !== "islands");
-  if (shape === "lanes" && straight && Math.abs(a.y - b.y) < 1) {
-    const s = Math.sign(b.x - a.x) || 1;
-    return `M ${f1(a.x + (s * card.w) / 2)} ${f1(a.y)} L ${f1(b.x - (s * card.w) / 2)} ${f1(b.y)}`;
+/** A line between two docs: what hangs from what straight, a cross-link bent away from it, so lines that share ends don't hide each other. */
+function edgePath(e: GEdge, a: Pt, b: Pt) {
+  const [from, to] = [`M ${f1(a.x)} ${f1(a.y)}`, `${f1(b.x)} ${f1(b.y)}`];
+  if (e.kind !== "cross") {
+    return `${from} L ${to}`;
   }
-  const cut =
-    e.kind === "stack" || e.kind === "link"
-      ? shape === "lanes"
-        ? card.h / 2 + 2
-        : 11
-      : 0;
-  const to = (from: Pt) => {
-    const d = Math.hypot(b.x - from.x, b.y - from.y) || 1;
-    return `${f1(b.x - ((b.x - from.x) / d) * cut)} ${f1(b.y - ((b.y - from.y) / d) * cut)}`;
-  };
-  if (straight) {
-    return `M ${f1(a.x)} ${f1(a.y)} L ${to(a)}`;
-  }
-  const c = {
-    x: (a.x + b.x) / 2 - (b.y - a.y) * 0.18,
-    y: (a.y + b.y) / 2 + (b.x - a.x) * 0.18,
-  };
-  return `M ${f1(a.x)} ${f1(a.y)} Q ${f1(c.x)} ${f1(c.y)} ${to(c)}`;
+  const x = (a.x + b.x) / 2 - (b.y - a.y) * 0.18;
+  const y = (a.y + b.y) / 2 + (b.x - a.x) * 0.18;
+  return `${from} Q ${f1(x)} ${f1(y)} ${to}`;
 }
 
 /**
- * A node's marker: a doc's part in a change; a PR's state as the shape and fill in a ring of its line's color, and what it carries:
- * a red ring when it conflicts, its checks' glyph, an amber mark when its parent moved on. Each mark pops in as it comes.
+ * A PR's marker: its state as the shape and fill in a ring of its line's color, and what it carries: a red ring when it conflicts, its
+ * checks while they fail or run, an amber mark when its parent moved on. Each mark pops in as it comes.
  */
-export function Marker({ n, docs }: { n: GNode; docs: boolean }) {
-  if (docs) {
-    return <rect class="gm-doc" x={-6} y={-6} width={12} height={12} rx={3} />;
-  }
+export function Marker({ n }: { n: GNode }) {
   const m = n.marks ?? {};
   return (
     <>
@@ -189,9 +163,6 @@ interface Motion {
   raf: number;
   /** Each node on its way from where it was to where the shape puts it. */
   tween?: { from: Map<string, Pt>; to: Map<string, Pt>; t0: number };
-  /** The force shape, running while it's warm; its bodies in `ids`' order. */
-  sim?: Sim;
-  ids: string[];
   /** A node pressed, and whether it has moved enough to be dragged. */
   drag?: {
     id: string;
@@ -206,9 +177,9 @@ interface Motion {
 }
 
 /**
- * A graph as a shape lays it out: its ground (trunks and lines, lanes, islands, rings), the lines between nodes, and the nodes, as
- * markers, stars, cards or hubs, with their names. Nodes move: from shape to shape, in the force shape's simulation, and under the
- * pointer, a dragged one pinned where it's dropped, in every shape. Metro's lines and joins follow their stations as they move.
+ * A graph as a shape lays it out: its ground (trunks and lines, rings), the lines between nodes, and the nodes, PRs as markers and docs
+ * as stars, with their names. Nodes move: to their places as those change, and under the pointer, a dragged one pinned where it's
+ * dropped. Metro's lines and joins follow their stations as they move.
  * Hovering a node lights it, its neighbors and the lines between them. Pressing a node picks it; pressing it twice opens it. Their
  * places are written straight to the page each frame, from `live`, which the atlas reads to center on one.
  */
@@ -240,7 +211,7 @@ export function GraphDraw({
   live: Map<string, Pt>;
   /** A point on the page, in the graph's own units. */
   toWorld: (x: number, y: number) => Pt;
-  /** Where nodes were dropped in this shape: a drop adds one, and the plan keeps them. */
+  /** Where nodes were dropped: a drop adds one, and the plan keeps them. */
   pins: Map<string, Pt>;
   /** Whether a PR changed since you looked at it: its name bold. */
   news?: (id: string) => boolean;
@@ -251,19 +222,11 @@ export function GraphDraw({
   onHover?: (id?: string, e?: PointerEvent) => void;
 }) {
   const root = useRef<SVGGElement>(null);
-  const m = useRef<Motion>({ raf: 0, ids: [], dragged: false }).current;
+  const m = useRef<Motion>({ raf: 0, dragged: false }).current;
   // oxlint-disable-next-line eslint/no-unused-vars -- set in the pointer handlers below, inside comma expressions oxlint misses
   const [hover, setHover] = useState<string>();
-  // In metro, a stack and what hangs from what are the lines themselves
-  const drawn = useMemo(
-    () =>
-      edges.filter(
-        (e) => !(shape === "metro" && (e.kind === "stack" || e.kind === "tree"))
-      ),
-    [edges, shape]
-  );
-  const now = useRef({ drawn, shape, p });
-  now.current = { drawn, shape, p };
+  // In metro, a stack is the lines themselves
+  const drawn = useMemo(() => edges.filter((e) => e.kind !== "stack"), [edges]);
   const els = useRef<{
     nodes: [string, Element][];
     edges: [GEdge, Element][];
@@ -271,7 +234,6 @@ export function GraphDraw({
   }>({ nodes: [], edges: [], tracks: [] });
 
   const paint = () => {
-    const { shape, p } = now.current;
     for (const [id, el] of els.current.nodes) {
       const q = live.get(id);
       if (q) {
@@ -281,7 +243,7 @@ export function GraphDraw({
     for (const [e, el] of els.current.edges) {
       const [a, b] = [live.get(e.from), live.get(e.to)];
       if (a && b) {
-        el.setAttribute("d", edgePath(shape, e, a, b, p.card));
+        el.setAttribute("d", edgePath(e, a, b));
       }
     }
     // Metro's lines through where their stations are now
@@ -310,17 +272,6 @@ export function GraphDraw({
       } else {
         m.tween = undefined;
       }
-    }
-    const s = m.sim;
-    if (s && !m.tween && !settled(s)) {
-      step(s);
-      m.ids.forEach((id, i) => {
-        const [q, b] = [live.get(id), s.bodies[i]!];
-        if (q) {
-          [q.x, q.y] = [b.x, b.y];
-        }
-      });
-      busy = true;
     }
     paint();
     if (busy) {
@@ -354,27 +305,10 @@ export function GraphDraw({
       }
     }
     m.tween = undefined;
-    m.ids = nodes.map((n) => n.id);
-    m.sim =
-      shape === "force" ? simulate(nodes, edges, to, p.labels) : undefined;
-    for (const [i, id] of m.ids.entries()) {
-      const pin = m.sim && pins.get(id);
-      if (pin) {
-        Object.assign(m.sim!.bodies[i]!, { fx: pin.x, fy: pin.y });
-      }
-    }
     if (calm() || !from.size) {
       for (const [id, q] of to) {
         Object.assign(live.get(id)!, q);
       }
-      if (m.sim) {
-        while (!settled(m.sim)) {
-          step(m.sim);
-        }
-      }
-      m.sim?.bodies.forEach((b, i) =>
-        Object.assign(live.get(m.ids[i]!)!, { x: b.x, y: b.y })
-      );
       return;
     }
     m.tween = { from, to, t0: performance.now() };
@@ -433,15 +367,6 @@ export function GraphDraw({
       return;
     }
     const [x, y] = [w.x - d.dx, w.y - d.dy];
-    const i = m.ids.indexOf(d.id);
-    const b = m.sim?.bodies[i];
-    if (m.sim && b) {
-      Object.assign(b, { x, y, fx: x, fy: y });
-      // Its neighbors follow through the links while it's held
-      if (!calm()) {
-        m.sim.target = 0.3;
-      }
-    }
     Object.assign(q, { x, y });
     paint();
     kick();
@@ -458,20 +383,9 @@ export function GraphDraw({
     if (!q) {
       return;
     }
-    // It stays where it's dropped, in every shape
+    // It stays where it's dropped
     pins.set(d.id, { x: q.x, y: q.y });
     onPins();
-    if (m.sim) {
-      m.sim.target = 0;
-      if (calm()) {
-        while (!settled(m.sim)) {
-          step(m.sim);
-        }
-        m.sim.bodies.forEach((b, i) =>
-          Object.assign(live.get(m.ids[i]!)!, { x: b.x, y: b.y })
-        );
-      }
-    }
     paint();
     kick();
   };
@@ -489,66 +403,20 @@ export function GraphDraw({
   const at = hover && p.pos.has(hover) ? hover : undefined;
   const bright = at ? new Set([at, ...(around.get(at) ?? [])]) : near;
   const lead = at ?? (near ? sel : undefined);
-  const look =
-    shape === "lanes"
-      ? "card"
-      : docs && (shape === "radial" || shape === "force")
-        ? "star"
-        : "dot";
   // What a node is, for the review session to mention
   const at$ = (id: string) => JSON.stringify(docs ? { doc: id } : { pr: id });
-  const { w, h } = p.card;
-  // Each node's line color: a metro line and join take their station's, a stack and a spoke the PR's they lead to
+  // Each node's line color: a metro line and join take their station's
   const hueOf = useMemo(
     () => new Map(nodes.map((n) => [n.id, n.hue])),
     [nodes]
   );
   return (
-    <g ref={root} class={`graph ${shape} ${look}s ${at ? "hovering" : ""}`}>
+    <g ref={root} class={`graph ${shape} ${at ? "hovering" : ""}`}>
       <g class="g-ground" key={shape}>
         {p.ground.map((g, i) => {
-          if (g.kind === "lane") {
-            return (
-              <g key={i}>
-                <rect
-                  class="g-lane"
-                  x={g.x}
-                  y={g.y}
-                  width={g.w}
-                  height={g.h}
-                  rx={14}
-                />
-                <text class="g-label" x={g.lx} y={g.ly}>
-                  {g.label}
-                </text>
-              </g>
-            );
-          }
-          if (g.kind === "island") {
-            return (
-              <g key={i}>
-                <circle class="g-island" cx={g.cx} cy={g.cy} r={g.r} />
-                <text class="g-label" x={g.lx} y={g.ly} text-anchor="middle">
-                  {g.label}
-                </text>
-              </g>
-            );
-          }
           if (g.kind === "ring") {
             return (
-              <g key={i}>
-                <circle
-                  class={`g-ring ${g.label ? "core" : ""}`}
-                  cx={g.cx}
-                  cy={g.cy}
-                  r={g.r}
-                />
-                {g.label && (
-                  <text class="g-label" x={0} y={4} text-anchor="middle">
-                    {g.label}
-                  </text>
-                )}
-              </g>
+              <circle key={i} class="g-ring" cx={g.cx} cy={g.cy} r={g.r} />
             );
           }
           const hue = g.kind === "trunk" ? undefined : hueOf.get(g.at!);
@@ -573,20 +441,11 @@ export function GraphDraw({
         {drawn.map((e, i) => {
           const on = bright?.has(e.from) && bright.has(e.to);
           const hot = lead && (e.from === lead || e.to === lead) && on;
-          const hue =
-            e.kind === "stack" || e.kind === "base"
-              ? hueOf.get(e.to)
-              : undefined;
           return (
             <path
               key={`${e.kind}:${e.from}>${e.to}`}
-              class={`g-edge ${e.kind} ${e.lit ? "lit" : ""} ${hue === undefined ? "" : "hued"} ${hot ? "hot" : bright && !on ? "dim" : ""}`}
-              style={{ "--i": Math.min(i, 40), ...tint(hue) }}
-              marker-end={
-                e.kind === "stack" || e.kind === "link"
-                  ? "url(#g-arrow)"
-                  : undefined
-              }
+              class={`g-edge ${e.kind} ${e.lit ? "lit" : ""} ${hot ? "hot" : bright && !on ? "dim" : ""}`}
+              style={{ "--i": Math.min(i, 40) }}
             />
           );
         })}
@@ -597,16 +456,14 @@ export function GraphDraw({
           if (!l) {
             return null;
           }
-          const lk = n.state === "hub" ? "hub" : look;
-          const cls = `a-doc g-node ${lk} ${docs ? "doc" : "pr"} ${n.state} ${sel === n.id ? "sel" : ""} ${at === n.id ? "hot" : ""} ${bright && !bright.has(n.id) ? "dim" : ""}`;
-          const [bw, bh] = [l.box.x1 - l.box.x0, l.box.y1 - l.box.y0];
+          const cls = `a-doc g-node ${docs ? "doc" : "pr"} ${n.state} ${sel === n.id ? "sel" : ""} ${at === n.id ? "hot" : ""} ${bright && !bright.has(n.id) ? "dim" : ""}`;
           return (
             <g
               key={n.id}
               data-id={n.id}
               class={cls}
               style={tint(n.hue)}
-              data-at={lk === "hub" ? undefined : at$(n.id)}
+              data-at={at$(n.id)}
               onPointerDown={(e) => press(e as unknown as PointerEvent, n.id)}
               onPointerMove={(e) =>
                 m.drag
@@ -633,95 +490,30 @@ export function GraphDraw({
               }}
               onDblClick={() => m.dragged || onOpen(n.id)}
             >
-              {!docs && (
-                <title>
-                  {lk === "hub"
-                    ? `${n.label}: the branch the PRs around it merge into`
-                    : `${n.label}${n.sub ? `\n${n.sub}` : ""}`}
-                </title>
+              {!docs && <title>{n.label}</title>}
+              {pins.has(n.id) && (
+                <circle class="g-pin" r={docs ? (n.r ?? 16) + 19 : 15} />
               )}
-              {pins.has(n.id) &&
-                (lk === "card" || lk === "hub" ? (
-                  // Around its box: a card's, or a hub's pill
-                  <rect
-                    class="g-pin"
-                    x={l.box.x0 - 5}
-                    y={l.box.y0 - 5}
-                    width={bw + 10}
-                    height={bh + 10}
-                    rx={lk === "card" ? 14 : bh / 2 + 5}
-                  />
-                ) : (
-                  <circle
-                    class="g-pin"
-                    r={lk === "star" ? (n.r ?? 16) + 19 : 15}
-                  />
-                ))}
-              {sel === n.id && lk === "dot" && !docs && (
-                <circle class="g-halo" r={15} />
-              )}
-              <g class="g-pop" key={lk} style={{ "--i": Math.min(i, 30) }}>
-                {lk === "hub" ? (
-                  // A branch: its name in a pill, apart from the PRs around it
-                  <g class="g-mk">
-                    <rect
-                      class="g-hub"
-                      x={l.box.x0}
-                      y={l.box.y0}
-                      width={bw}
-                      height={bh}
-                      rx={bh / 2}
-                    />
-                    <text class="g-hubname" x={0} y={l.y} text-anchor="middle">
-                      {l.name}
-                    </text>
-                  </g>
-                ) : lk === "card" ? (
-                  <>
-                    <rect
-                      class="g-card"
-                      x={-w / 2}
-                      y={-h / 2}
-                      width={w}
-                      height={h}
-                      rx={10}
-                    />
-                    {n.hue !== undefined && (
-                      <rect
-                        class="g-stripe"
-                        x={-w / 2 + 4}
-                        y={-h / 2 + 12}
-                        width={3}
-                        height={h - 24}
-                        rx={1.5}
-                      />
-                    )}
-                    <g transform={`translate(${-w / 2 + 19} ${-h / 2 + 20})`}>
-                      <g class="g-mk">
-                        <Marker n={n} docs={docs} />
-                      </g>
-                    </g>
-                  </>
-                ) : lk === "star" ? (
+              {sel === n.id && !docs && <circle class="g-halo" r={15} />}
+              <g class="g-pop" style={{ "--i": Math.min(i, 30) }}>
+                {docs ? (
                   <Star n={n} />
                 ) : (
                   <>
                     <circle class="g-hit" r={14} />
                     <g class="g-mk">
-                      <Marker n={n} docs={docs} />
+                      <Marker n={n} />
                     </g>
                   </>
                 )}
-                {lk !== "hub" && (
-                  <text
-                    class={`g-name ${news?.(n.id) ? "news" : ""}`}
-                    x={l.x}
-                    y={l.y}
-                    text-anchor={l.anchor}
-                  >
-                    {l.name}
-                  </text>
-                )}
+                <text
+                  class={`g-name ${news?.(n.id) ? "news" : ""}`}
+                  x={l.x}
+                  y={l.y}
+                  text-anchor={l.anchor}
+                >
+                  {l.name}
+                </text>
                 {l.sub && (
                   <text class="g-sub" x={l.x} y={l.sy} text-anchor={l.anchor}>
                     {l.sub}
@@ -735,20 +527,3 @@ export function GraphDraw({
     </g>
   );
 }
-
-/** The arrowhead a stack and a link end in. */
-export const ArrowDef = () => (
-  <defs>
-    <marker
-      id="g-arrow"
-      viewBox="0 0 10 10"
-      refX="9"
-      refY="5"
-      markerWidth="7"
-      markerHeight="7"
-      orient="auto-start-reverse"
-    >
-      <path d="M 0 0 L 10 5 L 0 10 z" class="g-arrowhead" />
-    </marker>
-  </defs>
-);

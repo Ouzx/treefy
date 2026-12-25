@@ -245,27 +245,12 @@
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.pk-doc > p,
-.pk-doc > .prose {
-  max-width: 68ch;
-  overflow-wrap: anywhere;
-}
-.pk-doc > .prose {
+.pk-doc > .says {
   margin: 0;
+  font-size: var(--text-base);
 }
-.pk-code-of {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 4px;
-}
-.pk-code-of > .s-coderef {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-}
-.pk-code-of > .s-coderef > span {
-  color: var(--fg-3);
+.pk-doc > .says > :last-child > :last-child {
+  margin-bottom: 0;
 }
 .pk-doc > .ftree {
   margin: 0 -16px -8px -12px;

@@ -1,4 +1,4 @@
-/* Code search in Files' sidebar: the files or the search, a query with GitHub's syntax, hits by file or by node, each group folding */
+/* Code search in Files' sidebar: the files or the search, a query with GitHub's syntax, hits by file, each file folding */
 .sx-mode {
   padding: 12px 16px 0;
 }
@@ -19,6 +19,7 @@
   justify-self: start;
 }
 .sx-hint {
+  padding: 12px 16px;
   font-size: var(--text-sm);
   line-height: 1.6;
 }
@@ -30,12 +31,8 @@
   border-radius: var(--radius-xs);
 }
 .sx-sum {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
   font-size: var(--text-sm);
-  color: var(--fg-2);
+  color: var(--fg-3);
   animation: fade var(--duration-quick) var(--ease-smooth-out);
 }
 .sx-body {

@@ -62,46 +62,15 @@
     opacity: 0;
   }
 }
-.ptag {
-  display: inline-flex;
-  align-items: center;
-  height: 16px;
-  margin-left: 4px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font: 500 var(--text-xs) var(--font-sans);
-  animation: pr-pop var(--duration-medium) var(--ease-bounce);
-}
-.ptag.conflicts {
-  background: var(--red-soft);
-  color: var(--red);
-}
-.ptag.behind {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
 .pfail {
   display: inline-flex;
   align-items: center;
   gap: 4px;
   color: var(--red);
 }
-a.pfail {
-  color: var(--red);
-  text-decoration-color: color-mix(in srgb, var(--red) 35%, transparent);
-  transition: text-decoration-color var(--duration-quick) var(--ease-smooth-out);
-}
-a.pfail:hover {
-  text-decoration-color: var(--red);
-}
 /* Conflicts before the PR: the files, in red, sliding in */
 .pclash {
   animation: pr-rise var(--duration-medium) var(--ease-smooth-out);
-}
-.pclash .chip {
-  background: var(--red-soft);
-  color: var(--red);
-  font: var(--text-sm)/20px var(--font-mono);
 }
 @keyframes pr-rise {
   from {
@@ -284,14 +253,9 @@ a.pfail:hover {
 /* Restack and clean up: amber for a stack whose parent moved on, a broom for merged branches still here */
 .pheadacts {
   display: flex;
+  margin-left: -12px;
   gap: 8px;
   flex-wrap: wrap;
-}
-/* When the repo last synced with its remote, quietly at the row's end (ADR-117) */
-.psynced {
-  align-self: center;
-  margin-left: auto;
-  font-size: var(--text-sm);
 }
 .prow.prestack {
   gap: 8px;
@@ -328,9 +292,6 @@ a.pfail:hover {
 }
 .btn.pclean:hover svg {
   transform: rotate(-14deg);
-}
-.pstk .ptag {
-  margin-left: 0;
 }
 /* A PR in a worktree: blue, as branches here are */
 .btn.pworktree {
@@ -394,7 +355,6 @@ a.pfail:hover {
 }
 @media (prefers-reduced-motion: reduce) {
   .pchk,
-  .ptag,
   .pchk.pending::after,
   .pclash,
   .pstk.on,

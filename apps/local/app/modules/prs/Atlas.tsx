@@ -7,36 +7,16 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Badge, EntryIcon } from "../../shared/bits";
-import { hubbed, plan, SHAPES } from "../../shared/graph";
-import type { Shape } from "../../shared/graph";
-import {
-  Fit,
-  Minus,
-  Plus,
-  PullRequest,
-  Search,
-  UpDown,
-  X,
-} from "../../shared/icons";
+import { plan } from "../../shared/graph";
+import { Fit, Minus, Plus, Search } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { controlOf, which as keyOf, stepTo, inField } from "../../shared/keys";
-import { Menu } from "../../shared/Menu";
-import { codeOf } from "../../shared/named";
 import { outline } from "../../shared/outline";
-import {
-  allPrs,
-  filesOf,
-  graphs,
-  isWorkspace,
-  openIn,
-  repoName,
-} from "../../shared/prs";
+import { allPrs, graphs } from "../../shared/prs";
 import { reveal } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
-import { model } from "../../shared/tree";
-import { fuzzy, store as kept, plural, zoomOf } from "../../shared/util";
+import { fuzzy, store as kept, zoomOf } from "../../shared/util";
 import {
   fill,
   go,
@@ -47,34 +27,22 @@ import {
   project,
   reviews,
   route,
-  src,
   toast,
 } from "../../store";
 import type { Route } from "../../store";
-import type { Pr, PrLink } from "../../types";
 import { DocPanel } from "../docs/Docs";
-import { ArrowDef, calm, GraphDraw, measure, remeasure } from "../graph/Graph";
+import { calm, GraphDraw, measure, remeasure } from "../graph/Graph";
 import { docsGraph, prsGraph } from "../graph/graphs";
 import { AtlasEmpty } from "./AtlasEmpty";
 import { DocTip } from "./DocTip";
-import { GraphLegend } from "./GraphLegend";
-import {
-  isNews,
-  openFirst,
-  PrSide,
-  readPrs,
-  shownStates,
-  STATES,
-  sync,
-} from "./Prs";
-import { ShapePicker } from "./ShapePicker";
-import { layout, lighting } from "./stars";
+import { isNews, isPast, openFirst, PrSide, readPrs, sync } from "./Prs";
+import { lighting, sky } from "./stars";
 
 /**
- * An atlas page: the tree docs' (a doc picked is read in its side), or the PRs'; drawn in the shape picked for it, panned and zoomed,
- * the view gliding to a node picked and toward the pointer on the wheel.
+ * An atlas page: the tree docs around their root (a doc picked is read in its side), or the PRs as a subway's lines; panned and zoomed,
+ * the view gliding to a node picked and toward the pointer on the wheel. On a phone, its side alone.
  */
-export function Atlas({ kind }: { kind: "docs" | "prs" }) {
+export function Atlas({ kind: which }: { kind: "docs" | "prs" }) {
   const p = project.value!;
   const cat = p.catalog;
   const r = route.value;
@@ -89,20 +57,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   const [focus, setFocus] = useState<string | undefined>();
   const [q, setQ] = useState("");
   const lit = useMemo(() => lighting(review), [review]);
-  const geo = useMemo(() => layout(cat, lit), [cat, lit]);
+  const geo = useMemo(() => sky(cat, lit), [cat, lit]);
   const rows = useMemo(() => outline(cat), [cat]);
 
-  // Which atlas, the docs' or the PRs', and the shape each is drawn in, kept in this browser
-  const which = kind;
-  const [shapes, setShapes] = useState(() => ({
-    docs: kept.get<Shape>("treefy:shape:docs", "radial"),
-    prs: kept.get<Shape>("treefy:shape:prs", "metro"),
-  }));
-  const shape = shapes[which];
-  const pickShape = (to: Shape) => (
-    setShapes((x) => ({ ...x, [which]: to })),
-    kept.set(`treefy:shape:${which}`, to)
-  );
+  const shape = which === "docs" ? "radial" : "metro";
   // The PRs, read once the PR atlas opens, and again when asked. The map is one repo's (ADR-142): the picked PR's, else the one its
   // name in the side was pressed for, else the first the side lists
   const all = graphs.value;
@@ -117,103 +75,58 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     setRepo(to),
     onMap !== to && r.pr && patch({ pr: undefined })
   );
-  const [links, setLinks] = useState<PrLink[]>([]);
-  const [states, setStates] = useState(shownStates);
-  const [connecting, setConnecting] = useState<string>();
+  // The merged and closed ones, left out till asked for, or while one is picked
+  const [past, setPast] = useState(false);
+  const showPast = past || (!!own && isPast(own));
   const loadPrs = (again = false) =>
-    void Promise.all([readPrs(again), src.value.links(name.value)]).then(
-      ([, l]) => setLinks(l),
-      (e: unknown) =>
-        toast(
-          `The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`
-        )
+    void readPrs(again).catch((e: unknown) =>
+      toast(
+        `The PRs weren't read: ${e instanceof Error ? e.message : String(e)}`
+      )
     );
   useEffect(() => {
     if (which === "prs") {
       loadPrs();
     }
   }, [which]);
-  // Each file's flows, from the code their nodes name: where a PR's files sit
-  const flowsByFile = useMemo(() => {
-    const out = new Map<string, { path: string; title: string }[]>();
-    for (const f of cat.flows) {
-      for (const [, n] of model(f.tree).byId) {
-        for (const pl of codeOf(f.path, n)) {
-          const list = out.get(pl.path) ?? [];
-          if (!list.some((x) => x.path === f.path)) {
-            out.set(pl.path, [...list, { path: f.path, title: f.title }]);
-          }
-        }
-      }
-    }
-    return out;
-  }, [cat]);
-  const flowsOf = (pr: Pr) => [
-    ...new Map(
-      filesOf(pr)
-        .flatMap((f) => flowsByFile.get(f) ?? [])
-        .map((x) => [x.path, x])
-    ).values(),
-  ];
   const lead = useMemo(
     () => new Set([...leads(geo.attach, lit.changed), ...lit.changed]),
     [geo, lit]
   );
   const graph = useMemo(() => {
     if (which === "prs") {
-      return prsGraph(
-        {
-          base: prs?.base ?? "",
-          source: prs?.source ?? "local",
-          prs: (prs?.prs ?? []).filter((x) => states.has(x.state)),
-        },
-        links,
-        (f) => flowsByFile.get(mapped ? `${mapped}/${f}` : f)?.[0]?.title
-      );
+      return prsGraph({
+        base: prs?.base ?? "",
+        source: prs?.source ?? "local",
+        prs: (prs?.prs ?? []).filter((x) => showPast || !isPast(x)),
+      });
     }
-    const g = docsGraph(
-      rows,
-      lit.changed,
-      lead,
-      geo.edges.filter((e) => e.cross)
-    );
+    const g = docsGraph(rows, lit.changed, lead, geo.cross);
     // Each doc a star as big as its tree, a dot for each of its nodes
     for (const n of g.nodes) {
       const s = geo.stars.get(n.id);
       if (s) {
-        Object.assign(n, { r: s.r, dots: s.dots.map((d) => d.tone) });
+        Object.assign(n, s);
       }
     }
     return g;
-  }, [which, prs, mapped, links, states, flowsByFile, rows, lit, lead, geo]);
-  // In radial, force and islands, each branch the PRs merge into is a hub they gather around
-  const shown = useMemo(
-    () => hubbed(shape, graph.nodes, graph.edges),
-    [shape, graph]
-  );
-  // Where you dropped nodes, each atlas and shape its own, kept in this browser by project: the next plan keeps them, Unpin lets them go
+  }, [which, prs, showPast, rows, lit, lead, geo]);
+  // Where you dropped nodes, each atlas its own, kept in this browser by project: the next plan keeps them, Unpin lets them go
   const pinKey = `treefy:pins:${which}:${name.value}${mapped ? `:${mapped}` : ""}`;
-  const pinsBy = useMemo(
+  const pins = useMemo(
     () =>
       new Map(
         Object.entries(
           kept.get<Record<string, Record<string, { x: number; y: number }>>>(
             pinKey,
             {}
-          )
-        ).map(([s, all]) => [s, new Map(Object.entries(all))])
+          )[shape] ?? {}
+        )
       ),
     [pinKey]
   );
   const keepPins = () =>
-    kept.set(
-      pinKey,
-      Object.fromEntries(
-        [...pinsBy].map(([s, all]) => [s, Object.fromEntries(all)])
-      )
-    );
-  const pinsOf = (s: Shape) =>
-    pinsBy.get(s) ?? pinsBy.set(s, new Map()).get(s)!;
+    kept.set(pinKey, { [shape]: Object.fromEntries(pins) });
   const [, setPinned] = useState(0);
   const [unpinned, setUnpinned] = useState(0);
   // Labels are measured in the atlas's fonts: again once they've loaded
@@ -223,25 +136,24 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     []
   );
   const gp = useMemo(
-    () => plan(shape, shown.nodes, shown.edges, measure, pinsOf(shape)),
-    [shape, shown, fonts, unpinned, pinsBy]
+    () => plan(shape, graph.nodes, measure, pins),
+    [shape, graph, fonts, unpinned, pins]
   );
   const box = gp.box;
-  const sky = which === "docs" && (shape === "radial" || shape === "force");
-  // A node picked keeps its stack or its tree, what it names and what names it, its hub and its links bright; a hub its PRs
+  // A node picked keeps its stack or its tree, and the docs it links to, bright
   const near = useMemo(() => {
     const at = which === "prs" ? (r.pr ?? focus) : focus;
     if (!at) {
       return undefined;
     }
     const keep = new Set([at]);
-    for (const e of shown.edges) {
+    for (const e of graph.edges) {
       if (e.from === at || e.to === at) {
         keep.add(e.from).add(e.to);
       }
     }
     return keep;
-  }, [which, r.pr, focus, shown]);
+  }, [which, r.pr, focus, graph]);
   const picked = which === "prs" ? r.pr : r.doc;
   // A pick glides the view to it only when you just made it, in the atlas or its side: not on load, back or forward, or from elsewhere
   const asked = useRef({ how: "", t: 0 });
@@ -252,24 +164,9 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     if (which === "docs") {
       return (setFocus(id), patch({ doc: id, node: undefined }));
     }
-    // A hub lights its PRs, the view's own pick: the PR picked lets go for it
-    if (id.startsWith("hub:")) {
-      return void (setFocus(id), r.pr && patch({ pr: undefined }));
-    }
     return pickPr(id);
   };
-  /** Picks a PR; while a link is drawn, that's its other end, one of another repo too. */
-  const pickPr = (id: string) => {
-    if (connecting && connecting !== id) {
-      return void src.value
-        .saveLink(name.value, { from: connecting, to: id })
-        .then(() => (setConnecting(undefined), loadPrs()))
-        .catch((e: unknown) =>
-          toast(e instanceof Error ? e.message : String(e))
-        );
-    }
-    return patch({ pr: id });
-  };
+  const pickPr = (id: string) => patch({ pr: id });
   /** Lets the pick go; a step back brings it again. */
   const drop = () => {
     setFocus(undefined);
@@ -432,11 +329,12 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     here.read = () => document.querySelector(".docpanel");
     return () => void (here.read = undefined);
   }, [reading]);
-  // Esc lets the pick go, or the link being drawn, once no layer over the page took it first (shared/Modal.tsx#useLayer). W and S walk the
-  // side's list, the map gliding to each; D or Enter goes in, the doc read or the PR reviewed, and A comes out, the doc closed or the
-  // PR let go. The camera's keys: the arrows move around, as they scroll elsewhere, Q and E change the shape, = and - zoom, Space fits
-  // it all, as a game's camera re-centers. A doc open has the arrows, and W and S walk its nodes (modules/docs/Docs.tsx#DocPanel)
-  useEffect(() => {
+  // Esc lets the pick go, once no layer over the page took it first (shared/Modal.tsx#useLayer). W and S walk the side's list, the map
+  // gliding to each; D or Enter goes in, the doc read or the PR reviewed, and A comes out, the doc closed or the PR let go. The
+  // camera's keys: the arrows move around, as they scroll elsewhere, = and - zoom, Space fits it all, as a game's camera re-centers. A
+  // doc open has the arrows, and W and S walk its nodes (modules/docs/Docs.tsx#DocPanel).
+  // Attached before the paint: a key right behind another acts on what that one picked
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
@@ -455,8 +353,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
               "scrollLeft",
               "scrollRight",
             ] as const)),
-        "prevTab",
-        "nextTab",
         "zoomIn",
         "zoomOut",
         "act",
@@ -467,7 +363,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       }
       // Enter on a control is the control's
       const control = !!(e.target as HTMLElement).closest?.("button, a");
-      // A PR's actions: the picked card's button, else the side's own (Read again, Clean up); D reviews it, as Enter does
+      // A PR's actions: the picked card's button, else the side's own, Clean up; D reviews it, as Enter does
       if (
         which === "prs" &&
         (k === "in" || (PR_KEYS as readonly string[]).includes(k))
@@ -491,9 +387,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
         return;
       }
       if (k === "close" || k === "out") {
-        if (connecting) {
-          setConnecting(undefined);
-        } else if (k === "out" && reading) {
+        if (k === "out" && reading) {
           patch({ doc: undefined, node: undefined });
         } else if (picked || focus) {
           drop();
@@ -529,13 +423,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             ),
             false
           )
-        );
-      } else if (k === "prevTab" || k === "nextTab") {
-        const i = SHAPES.findIndex((x) => x.value === shape);
-        pickShape(
-          SHAPES[
-            (i + (k === "nextTab" ? 1 : SHAPES.length - 1)) % SHAPES.length
-          ]!.value
         );
       } else if (k === "zoomIn" || k === "zoomOut") {
         zoom(k === "zoomIn" ? 1.25 : 0.8);
@@ -586,7 +473,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
     moved: boolean;
     z: number;
   } | null>(null);
-  const pins = pinsOf(shape);
   const unpin = () => (pins.clear(), keepPins(), setUnpinned((n) => n + 1));
   const tip = useRef<((path?: string, e?: PointerEvent) => void) | undefined>(
     undefined
@@ -601,13 +487,11 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   const shownRows = q.trim()
     ? rows.filter((x) => fuzzy(q, `${x.title} ${x.path}`))
     : rows;
-  const changed = [...lit.changed];
-  // Nothing to draw: no tree docs, or no PRs and no branches of their own; or every PR in a state the side hides
+  // Nothing to draw: no tree docs, or no PRs and no branches of their own
   const none =
     which === "docs"
       ? !cat.flows.length
       : all.length > 0 && !allPrs.value.length;
-  const hidden = which === "prs" && !!prs?.prs.length && empty;
   // A PR that changed since you looked: its name bold, until you pick it
   const prById = useMemo(
     () => new Map((prs?.prs ?? []).map((x) => [x.id, x])),
@@ -642,11 +526,10 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           );
         }}
         onPointerDown={(e) => {
-          // A press on a node or a control is theirs: only the background pans
+          // A press on a node or a control is theirs: only the background pans; one that closed what floats over the page did that alone
           if (
-            (e.target as Element).closest(
-              ".a-doc, .atlas-float, .atlas-tools, button, input, select"
-            )
+            e.defaultPrevented ||
+            (e.target as Element).closest(".a-doc, .atlas-tools, button")
           ) {
             return;
           }
@@ -680,9 +563,9 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           draw();
         }}
         onPointerUp={(e) => {
-          // A press on the background lets the pick go, or the link being drawn
+          // A press on the background lets the pick go
           if (pan.current && !pan.current.moved) {
-            connecting ? setConnecting(undefined) : drop();
+            drop();
           }
           pan.current = null;
           e.currentTarget.classList.remove("dragging");
@@ -701,7 +584,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
               : "The tree docs of this project"
           }
         >
-          <ArrowDef />
           <g
             ref={vp}
             transform={`translate(${cam.current.x} ${cam.current.y}) scale(${cam.current.k})`}
@@ -710,8 +592,8 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
               key={`${which}:${mapped}`}
               shape={shape}
               plan={gp}
-              nodes={shown.nodes}
-              edges={shown.edges}
+              nodes={graph.nodes}
+              edges={graph.edges}
               docs={which === "docs"}
               sel={which === "prs" ? (r.pr ?? focus) : (r.doc ?? focus)}
               near={near}
@@ -729,69 +611,13 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
           </g>
         </svg>
 
-        {which === "docs" && (
-          <DocTip api={tip} stage={stage} cat={cat} lit={lit} review={review} />
-        )}
+        {which === "docs" && <DocTip api={tip} stage={stage} cat={cat} />}
         {none && (
           <AtlasEmpty
             kind={which}
             g={prs}
             reload={() => void sync(name.value, "asked").then(() => loadPrs())}
           />
-        )}
-        {hidden && (
-          <div class="atlas-empty">
-            <div class="atlas-empty-card">
-              <h3>None in the states shown</h3>
-              <p class="muted">
-                Every PR {isWorkspace() ? `of ${repoName(mapped)}` : "here"} is
-                in a state the side hides. Turn one on there, or show them all.
-              </p>
-              <button
-                type="button"
-                class="btn small"
-                onClick={() => (
-                  kept.set("treefy:pr-states", STATES),
-                  setStates(new Set(STATES))
-                )}
-              >
-                Show every state
-              </button>
-            </div>
-          </div>
-        )}
-        {which === "prs" && !none && isWorkspace() && (
-          <div class="atlas-repo">
-            <Menu
-              name="repo"
-              label="Switch the repo on the map"
-              trigger={() => (
-                <button type="button" class="btn small">
-                  <span key={mapped} class="nm">
-                    {repoName(mapped)}
-                  </span>
-                  <UpDown size={13} class="chev" />
-                </button>
-              )}
-            >
-              {(close) =>
-                openFirst(all).map((g) => (
-                  <button
-                    key={g.repo ?? ""}
-                    type="button"
-                    class={`mi ${(g.repo ?? "") === mapped ? "on" : ""}`}
-                    onClick={() => (close(), showRepo(g.repo ?? ""))}
-                  >
-                    <PullRequest size={14} />
-                    <span>{repoName(g.repo)}</span>
-                    <span class="faint num">
-                      {g.prs.filter((x) => states.has(x.state)).length}
-                    </span>
-                  </button>
-                ))
-              }
-            </Menu>
-          </div>
         )}
         <div class={`atlas-tools ${empty ? "away" : ""}`}>
           <button
@@ -816,16 +642,17 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             type="button"
             class="btn small"
             onClick={() => fit()}
+            aria-label="Fit the whole map in view"
             {...keyTip("Fit the whole map in view", "act")}
           >
-            <Fit size={14} /> Fit
+            <Fit size={14} />
           </button>
           {pins.size > 0 && (
             <button
               type="button"
               class="btn small atlas-unpin"
               onClick={unpin}
-              title="Let every node you dropped in this shape go back to its place"
+              title="Let every node you dropped go back to its place"
             >
               <svg
                 width="14"
@@ -847,50 +674,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             </button>
           )}
         </div>
-        <div class={`atlas-float ${empty ? "away" : ""}`}>
-          <ShapePicker value={shape} onChange={pickShape} />
-          {sky ? (
-            <div class="legend" key="sky" aria-label="Legend">
-              <span>
-                <svg width="22" height="10" aria-hidden="true">
-                  <path d="M1 5h20" class="a-edge lit" />
-                </svg>
-                path to a change
-              </span>
-              <span>
-                <svg width="22" height="10" aria-hidden="true">
-                  <path d="M1 5h20" class="a-edge cross" />
-                </svg>
-                cross-link
-              </span>
-              <span>
-                <span class="dot green" /> added <span class="dot red" />{" "}
-                removed <span class="dot amber" /> flagged
-              </span>
-              <span>
-                <svg width="14" height="14" aria-hidden="true">
-                  <circle
-                    cx="7"
-                    cy="7"
-                    r="5.5"
-                    fill="none"
-                    stroke="var(--red)"
-                    stroke-dasharray="3 3"
-                  />
-                </svg>
-                the root can't reach it
-              </span>
-            </div>
-          ) : (
-            <GraphLegend
-              key={which}
-              prs={which === "prs"}
-              hubs={
-                shape === "radial" || shape === "force" || shape === "islands"
-              }
-            />
-          )}
-        </div>
       </div>
       {/* Its line, where W and S walk the side: Shift and the side arrows move it too */}
       <SideLine name={which === "prs" ? "prs" : r.doc ? "doc" : "docs"} keys />
@@ -901,28 +684,15 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
             node={r.node}
             onBack={() => patch({ doc: undefined, node: undefined })}
           />
-          <button
-            type="button"
-            class="iconbtn sm atlas-close"
-            {...keyTip("Close the doc", "close")}
-            aria-label="Close the doc"
-            onClick={() => patch({ doc: undefined, node: undefined })}
-          >
-            <X size={14} />
-          </button>
         </aside>
       ) : which === "prs" ? (
         <aside class="atlas-side" {...side}>
           <PrSide
             map={mapped}
             setMap={showRepo}
-            links={links}
             sel={r.pr}
-            states={states}
-            setStates={setStates}
-            flowsOf={flowsOf}
-            connecting={connecting}
-            setConnecting={setConnecting}
+            past={showPast}
+            setPast={setPast}
             pick={pickPr}
             reload={loadPrs}
           />
@@ -930,66 +700,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
       ) : (
         <aside class="atlas-side" {...side}>
           <div class="head">
-            <div>
-              <div style={{ fontWeight: 600, letterSpacing: "-0.02em" }}>
-                Atlas
-              </div>
-              <div class="muted" style={{ fontSize: "var(--text-md)" }}>
-                {plural(cat.flows.length, "tree doc")} around{" "}
-                {cat.root ? (
-                  <span class="mono">{cat.root}</span>
-                ) : (
-                  "no root tree"
-                )}
-              </div>
-            </div>
-            <label
-              class="muted"
-              style={{
-                fontSize: "var(--text-sm)",
-                display: "grid",
-                gap: "8px",
-              }}
-            >
-              Light up a change
-              <select
-                class="input"
-                value={entry ?? ""}
-                onChange={(e) =>
-                  patch({ entry: e.currentTarget.value || undefined })
-                }
-              >
-                <option value="">No change</option>
-                {p.entries.map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.label}
-                    {e.subject ? ` · ${e.subject.slice(0, 48)}` : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {review && (
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                <Badge tone="amber">
-                  {plural(changed.length, "flow")} changed
-                </Badge>
-                {openIn(entry!, review).length ? (
-                  <Badge tone="red">
-                    {plural(openIn(entry!, review).length, "open flag")}
-                  </Badge>
-                ) : (
-                  <Badge tone="green">no open flag</Badge>
-                )}
-                <button
-                  type="button"
-                  class="btn small"
-                  onClick={() => go({ view: "review", entry })}
-                >
-                  <EntryIcon entry={p.entries.find((x) => x.id === entry)} />{" "}
-                  Review it
-                </button>
-              </div>
-            )}
             <div style={{ position: "relative" }}>
               <span
                 style={{
@@ -1018,6 +728,7 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
                   type="button"
                   key={x.path}
                   data-at={JSON.stringify({ doc: x.path })}
+                  title={x.path}
                   class={`flowitem ${focus === x.path ? "focus" : ""}`}
                   onMouseEnter={() => setFocus(x.path)}
                   onClick={() => (
@@ -1025,25 +736,12 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
                     setFocus(x.path),
                     patch({ doc: x.path, node: undefined })
                   )}
-                  style={{ paddingLeft: `${8 + x.depth * 14}px` }}
+                  style={{ paddingLeft: `${16 + x.depth * 14}px` }}
                 >
-                  <span
-                    class={`dot ${lit.changed.has(x.path) ? "amber" : x.loose ? "red" : ""}`}
-                  />
-                  <span style={{ minWidth: 0 }}>
-                    <span class="nm" style={{ display: "block" }}>
-                      {x.title}
-                    </span>
-                    <span class="pth" style={{ display: "block" }}>
-                      {x.path}
-                    </span>
-                  </span>
-                  <span
-                    class="faint num"
-                    style={{ fontSize: "var(--text-sm)" }}
-                  >
-                    {geo.stars.get(x.path)?.nodes ?? 0}
-                  </span>
+                  <span class="nm">{x.title}</span>
+                  {lit.changed.has(x.path) && (
+                    <span class="dot amber" title="Changed in this change" />
+                  )}
                 </button>
               ))}
             </div>
@@ -1062,6 +760,4 @@ const PR_KEYS = [
   "checkout",
   "restack",
   "github",
-  "link",
-  "reread",
 ] as const;

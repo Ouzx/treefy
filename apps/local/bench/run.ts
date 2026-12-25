@@ -253,8 +253,6 @@ const ASKS: [string, string][] = [
   ["review, a commit", of("harbor", "review?entry=commit:HEAD")],
   ["PRs of the repo", of("crane", "prs?again=1")],
   ["PRs of every repo", of("harbor", "prs?inside=1")],
-  ["lanes", of("crane", "lanes")],
-  ["about", of("harbor", "about")],
   ["tasks", of("harbor", "tasks")],
   ["marks", of("harbor", "marks")],
   ["sessions", of("harbor", "sessions")],

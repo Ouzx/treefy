@@ -19,7 +19,6 @@ import {
   Diff as DiffIcon,
   External,
   FileIcon,
-  PanelRight,
 } from "../../shared/icons";
 import {
   controlOf,
@@ -48,7 +47,6 @@ import {
   revealCard,
   unreveal,
 } from "../../shared/scroll";
-import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
 import {
@@ -70,11 +68,9 @@ import {
 } from "../../store";
 import type { Entry, Pr } from "../../types";
 import { findOpen } from "../find/FindBar";
-import { InitNow } from "../overview/Overview";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
-import { FilesPane } from "../review/FilesPane";
 import {
   descriptionOf,
   PrText,
@@ -137,7 +133,7 @@ export function DiffView() {
   return <Cards key={id} id={id} review={review} entry={entryIn(p, id)} />;
 }
 
-/** The change's cards, a file each, beside its files' list; the keys walk the cards as they walk Review's changes. */
+/** The change's cards, a file each; the keys walk them as they walk Review's changes. */
 function Cards({
   id,
   review,
@@ -186,11 +182,6 @@ function Cards({
   const selItem = items.find((x) => x.key === sel);
   const cardOf = (it: Item) =>
     cards.find((c) => c.its.includes(it))?.its ?? [it];
-  // The files' list beside the cards: on at first, kept as you leave it
-  const [showFiles, setShowFiles] = useState(() =>
-    kept.get("treefy:diff-files", true)
-  );
-  useEffect(() => kept.set("treefy:diff-files", showFiles), [showFiles]);
   const pane = useRef<HTMLElement>(null);
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
@@ -302,7 +293,7 @@ function Cards({
   };
   useAltWheel(pane, jump);
   // F, anywhere, adds the card picked to the review session, with none its PR's message while it's in view; the arrows scroll the cards
-  useEffect(() => {
+  useLayoutEffect(() => {
     here.note = () => {
       const h =
         selItem && selItem.i >= 0 ? selItem.f.hunks[selItem.i] : undefined;
@@ -319,8 +310,9 @@ function Cards({
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
   // goes on, Ctrl and Space unmarks it, Shift and Space folds it; Enter twice marks every change listed, Backspace twice unmarks
-  // them; Alt and W or S goes a change on or back, with Shift opens more of the file, V old beside new, Shift and Q what moved since your review
-  useEffect(() => {
+  // them; Alt and W or S goes a change on or back, with Shift opens more of the file, V old beside new, Shift and Q what moved since your review.
+  // Attached before the paint: a key right behind another acts on what that one picked
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || covered()) {
         return;
@@ -340,7 +332,6 @@ function Cards({
         "split",
         "space",
         "filter",
-        "rightPanel",
         "approve",
         "changes",
         "github",
@@ -457,16 +448,12 @@ function Cards({
       } else if (k === "approve" || k === "changes") {
         // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
         judgeKey(k, id, review);
-      } else {
-        setShowFiles(!showFiles);
       }
     };
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
   const repo = repoShown(review);
-  // A repo with tree docs: no flows here, but the chips to the nodes that explain a change; with none, a line offers to set them up
-  const docs = p.catalog.flows.length > 0;
   return (
     <div class="review">
       {/* One slim bar: the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on
@@ -495,7 +482,6 @@ function Cards({
           <span class="dfacts">
             <span class="plus">+{st.added}</span>{" "}
             <span class="minus">−{st.removed}</span>
-            <span>{plural(byFile.size, "file")}</span>
           </span>
           <span
             class="progress"
@@ -526,18 +512,6 @@ function Cards({
                 }
               />
             )}
-            {/* Its PR on GitHub, in a new tab: Shift and G, as in Review */}
-            {pr?.url && (
-              <button
-                type="button"
-                class="btn small ghost square"
-                aria-label="Open its PR in a new tab"
-                {...tip("Open its PR on GitHub in a new tab", "github")}
-                onClick={() => openPr(pr.url)}
-              >
-                <External size={14} />
-              </button>
-            )}
             <NoiseMenu
               counts={tally(
                 all.map((it) => [
@@ -550,25 +524,10 @@ function Cards({
               off={all.length - items.length}
               what="changes"
             />
-            <button
-              type="button"
-              class="iconbtn ptoggle"
-              onClick={() => setShowFiles(!showFiles)}
-              aria-pressed={showFiles}
-              aria-label="The changed files' list"
-              {...tip(
-                showFiles
-                  ? "The changed files' list is on: hide it"
-                  : "Show the changed files' list",
-                "rightPanel"
-              )}
-            >
-              <PanelRight />
-            </button>
           </span>
         </div>
       </ZenHead>
-      <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
+      <div class="diffpanes">
         <section class="pane chgpane" ref={pane} aria-label="The changes">
           {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}
           {src.value.prBody &&
@@ -587,13 +546,6 @@ function Cards({
                 }}
               />
             ))}
-          {!docs && (
-            <div class="ncunder faint nodocs">
-              No tree docs here yet, so the changes read file by file. Set
-              treefy up, and Review reads them by their flows.
-              <InitNow />
-            </div>
-          )}
           {cards.length ? (
             <div class="chglist">
               {cards.map(({ its, lead }) => (
@@ -635,24 +587,6 @@ function Cards({
             </Empty>
           )}
         </section>
-        {showFiles && <SideLine name="files" keys />}
-        {showFiles && (
-          <aside class="pane filespane" aria-label="Changed files">
-            <FilesPane
-              review={review}
-              u={u}
-              titles={titles}
-              gen={gen}
-              current={r.file}
-              onPick={(path) => {
-                const it = all.find((x) => x.f.path === path);
-                if (it) {
-                  pick(it);
-                }
-              }}
-            />
-          </aside>
-        )}
       </div>
     </div>
   );
@@ -699,6 +633,18 @@ function PrMessage({
         <span class="dmsg-ref mono">
           {pr.head} → {pr.base}
         </span>
+        {pr.url && (
+          <button
+            type="button"
+            class="iconbtn sm"
+            aria-label="Open its PR in a new tab"
+            {...tip("Open its PR on GitHub in a new tab", "github")}
+            // In a summary, whose press folds the message
+            onClick={(e) => (e.preventDefault(), openPr(pr.url))}
+          >
+            <External size={14} />
+          </button>
+        )}
       </summary>
       <div class="dmsg-body article prose mdv" data-at={descriptionOf(pr)}>
         <PrText text={text} entry={entry} repo={pr.repo} />

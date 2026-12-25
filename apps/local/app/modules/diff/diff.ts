@@ -6,12 +6,12 @@ import type { Units } from "../../shared/marks";
 import { changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 
-/** Paths in the order the file list shows them: each folder's folders first, then its files, as VS Code's explorer. */
+/** Paths as a file tree lists them: each folder's folders first, then its files, as VS Code's explorer. */
 const listed = (d: Dir): string[] => [...d.dirs.flatMap(listed), ...d.files];
 
 /**
- * Every change of a review, its files in the order the file list shows them, so the keys walk the cards as the list reads, each
- * file's changes in its order. The code alone: the tree docs it edits are its flows, Review's.
+ * Every change of a review, its files as a file tree lists them, so what sits together is read together, each file's changes in its
+ * order. The code alone: the tree docs it edits are its flows, Review's.
  */
 export function diffItems(r: Review): Item[] {
   const at = new Map(

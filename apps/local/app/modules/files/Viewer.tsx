@@ -15,18 +15,10 @@ import { outlineOf } from "../../shared/box";
 import { Crumbs } from "../../shared/Crumbs";
 import { body } from "../../shared/derive";
 import { CodeHistory, Outline } from "../../shared/FileSide";
-import type { Naming } from "../../shared/FileSide";
 import { FlowTree } from "../../shared/FlowTree";
 import { paint, useTokens } from "../../shared/highlight";
 import { dragLines, widest } from "../../shared/Hunk";
-import {
-  Book,
-  Code,
-  External,
-  FileIcon,
-  History,
-  PanelRight,
-} from "../../shared/icons";
+import { External, FileIcon, History, PanelRight } from "../../shared/icons";
 import { inField, which } from "../../shared/keys";
 import { parts } from "../../shared/md";
 import { openDoc, openRef, openRefAt } from "../../shared/named";
@@ -34,7 +26,7 @@ import { SideLine } from "../../shared/SideLine";
 import { useText } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
-import { ago, store as kept, plural } from "../../shared/util";
+import { ago, store as kept } from "../../shared/util";
 import { VList } from "../../shared/VList";
 import type { VApi } from "../../shared/VList";
 import { here, openInEditor, openOnGitHub } from "../../shared/where";
@@ -55,7 +47,6 @@ import { blameOn, filterFiles } from "./Files";
 
 export function Viewer({
   path,
-  names,
   line,
   to,
   symbol,
@@ -63,7 +54,6 @@ export function Viewer({
   onFile,
 }: {
   path: string;
-  names: Naming[];
   line?: number;
   to?: number;
   symbol?: string;
@@ -77,7 +67,6 @@ export function Viewer({
     r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined;
   // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
   const text = useText(path, at);
-  const [hover, setHover] = useState<number | undefined>();
   // What shows beside the file, its outline or its history, kept in this browser
   const [panel, setPanel] = useState<{
     open: boolean;
@@ -159,7 +148,7 @@ export function Viewer({
     step?.path,
     step ? undefined : text,
   ]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || document.querySelector(".scrim, :popover-open")) {
         return;
@@ -192,28 +181,6 @@ export function Viewer({
     () => (bin ? "" : (shown ?? "")).replace(/\n$/, "").split("\n"),
     [shown]
   );
-  const cover = useMemo(() => {
-    const byLine = new Map<number, Naming[]>();
-    const whole: Naming[] = [];
-    if (!text || step) {
-      return { byLine, whole };
-    }
-    for (const n of names) {
-      const span = n.symbol
-        ? symbolLines(text, n.symbol)
-        : n.line
-          ? ([n.line, n.line] as [number, number])
-          : undefined;
-      if (!span) {
-        whole.push(n);
-        continue;
-      }
-      for (let i = span[0]; i <= span[1]; i++) {
-        byLine.set(i, [...(byLine.get(i) ?? []), n]);
-      }
-    }
-    return { byLine, whole };
-  }, [text, names, step]);
   // The lines the change touches, on the file after it: its own side, or the working tree when the change is what's uncommitted there
   const after = at
     ? at.side === "head"
@@ -253,7 +220,7 @@ export function Viewer({
     (shown ?? "").replace(/\n$/, ""),
     aim?.[0]
   );
-  // A line's HTML, kept by its tokens (shared/highlight.ts#paint): hovering a line renders the file again
+  // A line's HTML, kept by its tokens (shared/highlight.ts#paint): a line hovered in the blame renders the file again
   const html = (k: number) => paint(toks[k] ?? [{ text: lines[k] ?? "" }]);
   const list = useRef<VApi>(undefined);
   // A Markdown file reads as it renders, its trees drawn as trees; Source, a line or symbol aimed at, or the blame shows its lines
@@ -314,17 +281,6 @@ export function Viewer({
   };
   useEffect(() => () => clearTimeout(lateBy.current), []);
   const toLine = (n: number) => list.current?.show(n - 1, "top");
-  const tip = hover === undefined ? undefined : cover.byLine.get(hover);
-  // The groups of lines one set of nodes covers, numbered: a hover lights its group by a rule, not by drawing every line again
-  const groups = useMemo(() => {
-    const out = new Map<Naming[], number>();
-    for (const c of cover.byLine.values()) {
-      if (!out.has(c)) {
-        out.set(c, out.size);
-      }
-    }
-    return out;
-  }, [cover]);
   // A line number, pressed or dragged over, refers to those lines in the review session
   const pick = (e: PointerEvent) => dragLines(e, path);
   // A blamed line's commit opens its review, with its flows; what isn't committed yet, the working tree's
@@ -356,16 +312,14 @@ export function Viewer({
   const row = useMemo(
     () => (k: number) => {
       const n = k + 1;
-      const c = cover.byLine.get(n);
       const b = bl?.lines[n - 1];
       const who = b && bl!.commits[b.rev];
       const first = b && bl!.lines[n - 2]?.rev !== b.rev;
       return (
         <div
           data-line={n}
-          data-cov={c ? groups.get(c) : undefined}
           data-rev={b?.rev}
-          class={`fl ${bl ? "blamed" : ""} ${c ? "covered" : ""} ${touched.has(n) ? "changed" : ""} ${aim && n >= aim[0] && n <= aim[1] ? "target" : ""}`}
+          class={`fl ${bl ? "blamed" : ""} ${touched.has(n) ? "changed" : ""} ${aim && n >= aim[0] && n <= aim[1] ? "target" : ""}`}
         >
           {bl && (
             <span
@@ -417,12 +371,11 @@ export function Viewer({
           >
             {n}
           </span>
-          <span class="cov" />
           <span class="src" dangerouslySetInnerHTML={{ __html: html(k) }} />
         </div>
       );
     },
-    [lines, toks, cover, groups, touched, aim, path, bl, ages]
+    [lines, toks, touched, aim, path, bl, ages]
   );
   return (
     <section class="viewer">
@@ -452,25 +405,7 @@ export function Viewer({
             {at.side === "head" ? "after the change" : "before the change"}
           </Badge>
         )}
-        {!at && <Badge>working tree</Badge>}
-        <Badge tone="blue">named by {plural(names.length, "node")}</Badge>
         <span class="spacer" />
-        {change && (
-          <button
-            type="button"
-            class="btn small"
-            onClick={() =>
-              go({
-                view: "review",
-                entry: r.entry,
-                file: change.path,
-                hunk: change.hunks.length ? 0 : -1,
-              })
-            }
-          >
-            <Code size={14} /> Show in the review
-          </button>
-        )}
         {!src.value.snapshot && project.value?.root && (
           <button
             type="button"
@@ -526,11 +461,8 @@ export function Viewer({
           <PanelRight size={15} />
         </button>
       </div>
-      {/* A row only for what stays: the blame before a commit, the blame's word, or the nodes over the whole file; a hovered line's
-          nodes in it then, else floating over the code, so nothing moves under the pointer */}
-      {(step ||
-        (typeof blamed === "string" && blameOn.value) ||
-        cover.whole.length > 0) && (
+      {/* A row only while the blame has something to say: that it's the one before a commit, or why there's none */}
+      {(step || (typeof blamed === "string" && blameOn.value)) && (
         <div class={`covtip ${step ? "bl-past" : ""}`}>
           {step ? (
             <>
@@ -558,34 +490,8 @@ export function Viewer({
                 Back to now
               </button>
             </>
-          ) : typeof blamed === "string" && blameOn.value ? (
-            <span class="faint">{blamed}</span>
-          ) : tip?.length ? (
-            tip.map((n) => (
-              <button
-                type="button"
-                key={`${n.doc}#${n.id}`}
-                class="chip link"
-                onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
-                title={n.title}
-              >
-                <Book size={11} /> {n.node}
-              </button>
-            ))
           ) : (
-            <>
-              <span>The whole file:</span>
-              {cover.whole.map((n) => (
-                <button
-                  type="button"
-                  key={`${n.doc}#${n.id}`}
-                  class="chip"
-                  onClick={() => go({ view: "docs", doc: n.doc, node: n.id })}
-                >
-                  {n.node}
-                </button>
-              ))}
-            </>
+            <span class="faint">{blamed as string}</span>
           )}
         </div>
       )}
@@ -596,16 +502,12 @@ export function Viewer({
           data-entry={at?.entry}
           data-side={at?.side}
           ref={body$}
-          onMouseLeave={() => setHover(undefined)}
           onMouseOver={(e) => {
             const n = Number(
               (e.target as Element).closest<HTMLElement>(".fl")?.dataset.line
             );
             if (n && here.value?.line !== n) {
               here.value = { path, line: n, at };
-            }
-            if (n && n !== hover && cover.byLine.has(n)) {
-              setHover(n);
             }
             // Over the blame, the lines of the same commit around it light together
             const rev = (e.target as Element).closest<HTMLElement>(".bl")
@@ -615,24 +517,6 @@ export function Viewer({
             }
           }}
         >
-          {tip && (
-            <style>{`.vbody .fl[data-cov="${groups.get(tip)}"] { background: var(--accent-soft); }`}</style>
-          )}
-          {/* With no row above, a hovered line's nodes float over the code's top right, held there as it scrolls */}
-          {!step &&
-            !(typeof blamed === "string" && blameOn.value) &&
-            !cover.whole.length &&
-            !!tip?.length && (
-              <div class="covfloat-at">
-                <div class="covfloat" aria-hidden="true">
-                  {tip.map((n) => (
-                    <span key={`${n.doc}#${n.id}`} class="chip link">
-                      <Book size={11} /> {n.node}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
           {run && (
             <style>{`.vbody .fl[data-rev="${run}"] > .bl { background: var(--hover); color: var(--fg-2); }`}</style>
           )}
@@ -661,7 +545,6 @@ export function Viewer({
                           }
                         >
                           <span class="ln">{s.line}</span>
-                          <span class="cov" />
                           <span
                             class="src"
                             dangerouslySetInnerHTML={{
@@ -755,7 +638,6 @@ export function Viewer({
                 {(t) => (
                   <Outline
                     outline={outline}
-                    names={names}
                     touched={touched}
                     inView={aroundOf(outline, t).at(-1)}
                     onSymbol={(s) =>
@@ -767,7 +649,6 @@ export function Viewer({
                         line: undefined,
                       })
                     }
-                    onNode={(n) => go({ view: "docs", doc: n.doc, node: n.id })}
                   />
                 )}
               </AtTop>

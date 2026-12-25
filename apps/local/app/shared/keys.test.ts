@@ -254,8 +254,6 @@ describe("the keys, as a game lays them out", () => {
       "checkout",
       "restack",
       "github",
-      "link",
-      "reread",
       "newSession",
       "copyNotes",
       "note",

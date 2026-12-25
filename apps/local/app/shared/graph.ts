@@ -8,18 +8,14 @@ export interface GNode {
   state: string;
   /** What it hangs from: a doc's parent in the root tree, the PR it's stacked on. */
   parent?: string;
-  /** The branch it merges into: a trunk, in metro and radial. */
+  /** The branch it merges into: its trunk. */
   base?: string;
   /** When it began, in ms; nodes with none keep their order. */
   time?: number;
-  /** The row it rides in, in lanes. */
-  lane: string;
-  /** The island it sits on, in islands. */
-  group: string;
-  /** A doc drawn as a star, in radial and force: its disc's radius, and a dot for each node of its tree, with that node's part in a change. */
+  /** A doc's star: its disc's radius, and a dot for each node of its tree, with that node's part in a change. */
   r?: number;
   dots?: (string | undefined)[];
-  /** A PR's line color, one of `LINES`: its ring, its lines and its card's edge (`hues`). */
+  /** A PR's line color, one of `LINES`: its ring and its lines (`hues`). */
   hue?: number;
   /** What a PR's marker carries beside its state: its checks, a conflict, a parent that moved on. A PR's name is measured bold. */
   marks?: {
@@ -29,27 +25,21 @@ export interface GNode {
   };
 }
 
-/** A line between two nodes: what hangs from what, a stack, a mention, a link you drew, a cross-link, a PR into its branch's hub. */
+/** A line between two nodes: what hangs from what, a stack, a cross-link. */
 export interface GEdge {
   from: string;
   to: string;
-  kind: "tree" | "stack" | "mention" | "link" | "cross" | "base";
+  kind: "tree" | "stack" | "cross";
   /** On the way to a change. */
   lit?: boolean;
 }
 
-export type Shape = "radial" | "metro" | "lanes" | "islands" | "force";
-export const SHAPES: { value: Shape; label: string }[] = [
-  { value: "radial", label: "Radial" },
-  { value: "metro", label: "Metro" },
-  { value: "lanes", label: "Lanes" },
-  { value: "islands", label: "Islands" },
-  { value: "force", label: "Force" },
-];
+/** How an atlas is laid out: the docs around their root, the PRs as a subway's lines along the branches they merge into. */
+export type Shape = "radial" | "metro";
 
-/** Something a shape draws under its nodes: a trunk or a line in metro, a lane, an island, a ring. */
+/** Something a shape draws under its nodes: a trunk or a line in metro, a ring in radial. */
 export interface Ground {
-  kind: "trunk" | "line" | "join" | "lane" | "island" | "ring";
+  kind: "trunk" | "line" | "join" | "ring";
   d?: string;
   label?: string;
   lx?: number;
@@ -107,22 +97,20 @@ export interface Label {
 }
 
 export interface Plan {
-  /** Each node's place: a marker's center, or a card's in lanes. */
+  /** Each node's place: its marker's center. */
   pos: Map<string, Pt>;
   labels: Map<string, Label>;
   ground: Ground[];
   box: Box;
-  /** A card's size, in lanes. */
-  card: { w: number; h: number };
 }
 
-/** Which text a width is of: a node's name, a PR's (bold), its second line (mono), a ground's label (small capitals), a hub's (mono). */
-export type Font = "name" | "strong" | "sub" | "label" | "hub";
+/** Which text a width is of: a node's name, a PR's (bold), its second line (mono), a ground's label (small capitals). */
+export type Font = "name" | "strong" | "sub" | "label";
 /** How wide a text draws, in px. */
 export type Measure = (text: string, font: Font) => number;
 /** A width guessed from the characters alone, where nothing can measure one: the tests. */
 export const guess: Measure = (t, font) =>
-  t.length * { name: 6.6, strong: 7, sub: 6.3, label: 7.8, hub: 7.3 }[font];
+  t.length * { name: 6.6, strong: 7, sub: 6.3, label: 7.8 }[font];
 
 /** How many line colors there are: the palette's, in an order whose neighbors stay apart (the stylesheet's --line-0…6). */
 export const LINES = 7;
@@ -162,48 +150,6 @@ export function hues(nodes: GNode[]) {
   return out;
 }
 
-/**
- * The branches PRs merge into as nodes of their own, in radial, force and islands: a hub for each base, and a line from it to each
- * PR on it not stacked on another shown, which hangs from it; in islands each island its own. Metro's trunks are those branches
- * already, and lanes have none.
- */
-export function hubbed(
-  shape: Shape,
-  nodes: GNode[],
-  edges: GEdge[]
-): { nodes: GNode[]; edges: GEdge[] } {
-  if (shape === "metro" || shape === "lanes") {
-    return { nodes, edges };
-  }
-  const ids = new Set(nodes.map((n) => n.id));
-  const hubs = new Map<string, GNode>();
-  const spokes: GEdge[] = [];
-  const out = nodes.map((n) => {
-    if (n.base === undefined || (n.parent !== undefined && ids.has(n.parent))) {
-      return n;
-    }
-    const id =
-      shape === "islands" ? `hub:${n.base}@${n.group}` : `hub:${n.base}`;
-    const h = hubs.get(id);
-    // First among its PRs, so the order by time holds
-    if (!h) {
-      hubs.set(id, {
-        id,
-        label: n.base,
-        state: "hub",
-        lane: n.lane,
-        group: n.group,
-        ...(n.time !== undefined && { time: n.time }),
-      });
-    } else if (h.time !== undefined && n.time !== undefined) {
-      h.time = Math.min(h.time, n.time);
-    }
-    spokes.push({ from: id, to: n.id, kind: "base" });
-    return { ...n, parent: id };
-  });
-  return { nodes: [...hubs.values(), ...out], edges: [...spokes, ...edges] };
-}
-
 /** A text cut to a width, an ellipsis at its end; whole when it fits. */
 export function fit(text: string, w: number, font: Font, measure: Measure) {
   if (measure(text, font) <= w) {
@@ -221,9 +167,8 @@ export function fit(text: string, w: number, font: Font, measure: Measure) {
   return `${text.slice(0, lo).trimEnd()}…`;
 }
 
-const CARD = { w: 236, h: 64 };
 /** How wide a label may grow in each shape before it's cut. */
-const WIDE = { radial: 180, metro: 220, islands: 160, force: 150 };
+const WIDE = { radial: 180, metro: 220 };
 /** Whether two boxes come closer than a few px. */
 const meets = (a: Box, b: Box, gap = 6) =>
   a.x0 < b.x1 + gap &&
@@ -243,28 +188,12 @@ const clear = (boxes: Box[], placed: Box[]) =>
       !placed.some((o) => meets(b, o)) &&
       !boxes.some((o, j) => j > i && meets(b, o))
   );
-/** How far a node's marker reaches from its place: a hub's pill about, a star with its ring of dots, a PR's ring with its marks, else a dot. */
-const reach = (n: GNode) =>
-  n.state === "hub" ? 22 : n.r ? n.r + 16 : n.marks ? 12 : 9;
-
-/** A hub's label: its branch's name inside its pill, which is its box. */
-function pill(n: GNode, measure: Measure): Label {
-  const name = fit(n.label, 160, "hub", measure);
-  const w = measure(name, "hub") + 22;
-  return {
-    name,
-    sub: "",
-    anchor: "middle",
-    x: 0,
-    y: 4,
-    sy: 4,
-    box: { x0: -w / 2, y0: -12, x1: w / 2, y1: 12 },
-  };
-}
+/** How far a node's marker reaches from its place: a star with its ring of dots, a PR's ring with its marks, else a dot. */
+const reach = (n: GNode) => (n.r ? n.r + 16 : n.marks ? 12 : 9);
 
 /**
  * A node's label: its name from (x, y) and its second line from (x, sy), by `anchor`, each cut to `w`; its box holds the marker too.
- * A PR's name is measured bold, so it fits when it's news; a hub's is its pill.
+ * A PR's name is measured bold, so it fits when it's news.
  */
 function label(
   n: GNode,
@@ -275,9 +204,6 @@ function label(
   w: number,
   measure: Measure
 ): Label {
-  if (n.state === "hub") {
-    return pill(n, measure);
-  }
   const font = n.marks ? "strong" : "name";
   const name = fit(n.label, w, font, measure);
   const sub = n.sub ? fit(n.sub, w, "sub", measure) : "";
@@ -682,142 +608,10 @@ function metro(nodes: GNode[], measure: Measure): Laid {
   return { pos, labels, ground };
 }
 
-/** Lanes: a row of cards for each lane, in time or in order, one card after another; a card's name and second line cut to it. */
-function lanes(nodes: GNode[], measure: Measure): Laid {
-  const { before } = shapeOf(nodes);
-  const { w, h } = CARD;
-  const pos = new Map<string, Pt>();
-  const labels = new Map<string, Label>();
-  const ground: Ground[] = [];
-  const LH = h + 48;
-  const LABEL = 132;
-  [...Map.groupBy(nodes, (n) => n.lane)].forEach(([name, list], i) => {
-    const y = i * LH;
-    list.sort(before).forEach((n, j) => {
-      pos.set(n.id, { x: LABEL + j * (w + 28) + w / 2, y });
-      // After its marker, both lines within the card
-      labels.set(n.id, {
-        ...label(
-          n,
-          "start",
-          -w / 2 + 34,
-          -h / 2 + 25,
-          -h / 2 + 45,
-          w - 42,
-          measure
-        ),
-        box: { x0: -w / 2, y0: -h / 2, x1: w / 2, y1: h / 2 },
-      });
-    });
-    ground.push({
-      kind: "lane",
-      label: fit(name, LABEL - 30, "label", measure),
-      x: -16,
-      y: y - h / 2 - 14,
-      w: LABEL + list.length * (w + 28) + 4,
-      h: h + 28,
-      lx: 0,
-      ly: y + 4,
-    });
-  });
-  return { pos, labels, ground };
-}
-
 /**
- * Islands: each group an island, its nodes around its middle, each label away from it, as close in as the labels allow; its name
- * above them all; its hubs side by side in its middle, inside the ring. The islands in rows, each as wide as what it holds.
- */
-function islands(nodes: GNode[], measure: Measure): Laid {
-  const { before } = shapeOf(nodes);
-  const pos = new Map<string, Pt>();
-  const labels = new Map<string, Label>();
-  const ground: Ground[] = [];
-  const isles = [...Map.groupBy(nodes, (n) => n.group)].map(([name, all]) => {
-    const hubs = all.filter((n) => n.state === "hub");
-    const list = all.filter((n) => n.state !== "hub").sort(before);
-    const hls = hubs.map((h) => pill(h, measure));
-    const span = hls.reduce((s, l) => s + l.box.x1 - l.box.x0 + 14, -14);
-    let hx = -span / 2;
-    const at = hls.map((l) => {
-      const x = hx - l.box.x0;
-      hx += l.box.x1 - l.box.x0 + 14;
-      return { x, y: 0 };
-    });
-    const placed = hls.map((l, j) => shift(l.box, at[j]!.x, 0));
-    const angle = (j: number) =>
-      list.length === 1
-        ? Math.PI / 2
-        : (j / list.length) * 2 * Math.PI - Math.PI / 2;
-    const ls = list.map((n, j) => outward(n, angle(j), WIDE.islands, measure));
-    const boxes = (r: number) =>
-      list.map((_, j) =>
-        shift(ls[j]!.box, Math.cos(angle(j)) * r, Math.sin(angle(j)) * r)
-      );
-    let ring = list.length === 1 && !hubs.length ? 0 : 36;
-    for (let k = 0; ring && k < 500 && !clear(boxes(ring), placed); k++) {
-      ring += 6;
-    }
-    const r = Math.max(ring + 28, span / 2 + 16);
-    const bs = [...boxes(ring), ...placed];
-    const title = fit(name, 240, "label", measure);
-    const top = Math.min(-r, ...bs.map((b) => b.y0)) - 10;
-    const half = measure(title, "label") / 2;
-    const ext = {
-      x0: Math.min(-r, -half, ...bs.map((b) => b.x0)),
-      y0: top - 12,
-      x1: Math.max(r, half, ...bs.map((b) => b.x1)),
-      y1: Math.max(r, ...bs.map((b) => b.y1)),
-    };
-    return { title, list, ls, ring, r, angle, top, ext, hubs, hls, at };
-  });
-  const width = Math.max(
-    560,
-    Math.sqrt(
-      isles.reduce(
-        (s, i) => s + (i.ext.x1 - i.ext.x0) * (i.ext.y1 - i.ext.y0),
-        0
-      )
-    ) * 1.5
-  );
-  let [x, y, row] = [0, 0, 0];
-  for (const i of isles) {
-    const [w, h] = [i.ext.x1 - i.ext.x0, i.ext.y1 - i.ext.y0];
-    if (x > 0 && x + w > width) {
-      [x, y, row] = [0, y + row + 48, 0];
-    }
-    const [cx, cy] = [x - i.ext.x0, y - i.ext.y0];
-    ground.push({
-      kind: "island",
-      label: i.title,
-      cx,
-      cy,
-      r: i.r,
-      lx: cx,
-      ly: cy + i.top,
-    });
-    i.list.forEach((n, j) => {
-      pos.set(n.id, {
-        x: cx + Math.cos(i.angle(j)) * i.ring,
-        y: cy + Math.sin(i.angle(j)) * i.ring,
-      });
-      labels.set(n.id, i.ls[j]!);
-    });
-    i.hubs.forEach(
-      (h, j) => (
-        pos.set(h.id, { x: cx + i.at[j]!.x, y: cy }),
-        labels.set(h.id, i.hls[j]!)
-      )
-    );
-    [x, row] = [x + w + 56, Math.max(row, h)];
-  }
-  return { pos, labels, ground };
-}
-
-/**
- * Radial: the one root that holds the rest in the middle, the roots it can't reach on a ring of their own outside; a lone hub in the
- * middle, several on the first ring; else the bases in the middle, named, and their roots on the first ring. What hangs from each
- * further out, within its share of the circle. Each label points away from the middle, and each ring sits as close in as its labels
- * allow, clear of each other and of all inside it.
+ * Radial: the one root that holds the rest in the middle, the roots it can't reach on a ring of their own outside; with none that does,
+ * the roots on the first ring round an empty middle. What hangs from each further out, within its share of the circle. Each label
+ * points away from the middle, and each ring sits as close in as its labels allow, clear of each other and of all inside it.
  */
 function radial(nodes: GNode[], measure: Measure): Laid {
   const { kids, roots } = shapeOf(nodes);
@@ -840,14 +634,10 @@ function radial(nodes: GNode[], measure: Measure): Laid {
       from += s;
     }
   };
-  // What the first ring keeps clear of: the root in the middle, or the core
+  // What the first ring keeps clear of: the root in the middle, or the room for one
   const placed: Box[] = [];
   const [hub, ...rest] = roots;
-  if (
-    hub &&
-    !hub.base &&
-    (!rest.length || (hub.state !== "hub" && kids.has(hub.id)))
-  ) {
+  if (hub && (!rest.length || kids.has(hub.id))) {
     const l = label(
       hub,
       "middle",
@@ -865,22 +655,8 @@ function radial(nodes: GNode[], measure: Measure): Laid {
       spread(rest, rings.length || 1, 0, 2 * Math.PI);
     }
   } else {
-    // The hubs name their branches themselves: no core
-    if (!roots.every((r) => r.state === "hub")) {
-      const bases = [
-        ...new Set(roots.map((r) => r.base).filter((b): b is string => !!b)),
-      ].join(" · ");
-      const name = bases && fit(bases, 180, "label", measure);
-      const r = Math.max(26, (name ? measure(name, "label") : 0) / 2 + 12);
-      ground.push({
-        kind: "ring",
-        cx: 0,
-        cy: 0,
-        r,
-        ...(name && { label: name }),
-      });
-      placed.push({ x0: -r - 4, y0: -r - 4, x1: r + 4, y1: r + 4 });
-    }
+    ground.push({ kind: "ring", cx: 0, cy: 0, r: 26 });
+    placed.push({ x0: -30, y0: -30, x1: 30, y1: 30 });
     spread(roots, 1, 0, 2 * Math.PI);
   }
   let R = 0;
@@ -909,231 +685,6 @@ function radial(nodes: GNode[], measure: Measure): Laid {
   return { pos, labels, ground };
 }
 
-/** A node of the force shape: where it is, how fast it moves, where it's held if it is, the box it keeps clear, and how hard it pushes. */
-export interface Body extends Pt {
-  vx: number;
-  vy: number;
-  fx?: number;
-  fy?: number;
-  box: Box;
-  /** A hub pushes harder, so hubs part and each gathers its own PRs: 1 when not said. */
-  k?: number;
-}
-/**
- * The force shape running: its bodies, its links (two bodies, a strength and a length), and its heat, cooling toward `target`; the
- * room boxes keep between them, a few px unless said.
- */
-export interface Sim {
-  bodies: Body[];
-  links: [number, number, number, number][];
-  alpha: number;
-  target: number;
-  gap?: number;
-}
-const F = {
-  length: 110,
-  charge: 300,
-  center: 0.1,
-  friction: 0.4,
-  decay: 0.035,
-  floor: 0.005,
-  gap: 4,
-};
-
-/** One tick of the force shape: links pull toward their length, every pair pushes apart and out of each other's boxes, the middle pulls. */
-export function step(s: Sim) {
-  const { bodies: b, alpha } = s;
-  const gap = s.gap ?? F.gap;
-  for (const [i, j, k, length] of s.links) {
-    const p = b[i]!;
-    const q = b[j]!;
-    const dx = q.x + q.vx - p.x - p.vx;
-    const dy = q.y + q.vy - p.y - p.vy;
-    const d = Math.hypot(dx, dy) || 1;
-    const f = ((d - length) / d) * alpha * k * 0.5;
-    q.vx -= dx * f;
-    q.vy -= dy * f;
-    p.vx += dx * f;
-    p.vy += dy * f;
-  }
-  // Plain loops and sums: this runs for every pair, every frame
-  for (let i = 0; i < b.length; i++) {
-    const p = b[i]!;
-    for (let j = i + 1; j < b.length; j++) {
-      const q = b[j]!;
-      let dx = q.x - p.x;
-      let dy = q.y - p.y;
-      // Two on one spot part along a direction of their own
-      if (!dx && !dy) {
-        ((dx = ((i * 7 + j * 13) % 11) - 5 || 1),
-          (dy = ((i * 11 + j * 3) % 7) - 3 || 1));
-      }
-      const w =
-        (F.charge * alpha * (p.k ?? 1) * (q.k ?? 1)) /
-        Math.max(dx * dx + dy * dy, 400);
-      p.vx -= dx * w;
-      p.vy -= dy * w;
-      q.vx += dx * w;
-      q.vy += dy * w;
-      // Boxes kept a few px apart, so two that rest against each other don't touch
-      const ox =
-        Math.min(p.x + p.box.x1, q.x + q.box.x1) -
-        Math.max(p.x + p.box.x0, q.x + q.box.x0) +
-        gap;
-      if (ox <= 0) {
-        continue;
-      }
-      const oy =
-        Math.min(p.y + p.box.y1, q.y + q.box.y1) -
-        Math.max(p.y + p.box.y0, q.y + q.box.y0) +
-        gap;
-      if (oy <= 0) {
-        continue;
-      }
-      if (ox < oy) {
-        const m = ox * 0.25 * (dx < 0 ? -1 : 1);
-        p.vx -= m;
-        q.vx += m;
-      } else {
-        const m = oy * 0.25 * (dy < 0 ? -1 : 1);
-        p.vy -= m;
-        q.vy += m;
-      }
-    }
-  }
-  for (const p of b) {
-    if (p.fx !== undefined) {
-      p.x = p.fx;
-      p.y = p.fy!;
-      p.vx = p.vy = 0;
-      continue;
-    }
-    p.vx = (p.vx - p.x * F.center * alpha) * (1 - F.friction);
-    p.vy = (p.vy - p.y * F.center * alpha) * (1 - F.friction);
-    p.x += p.vx;
-    p.y += p.vy;
-  }
-  s.alpha += (s.target - s.alpha) * F.decay;
-}
-
-/** Whether any two bodies' boxes meet. */
-function tangled(b: Body[]) {
-  for (let i = 0; i < b.length; i++) {
-    for (let j = i + 1; j < b.length; j++) {
-      const [p, q] = [b[i]!, b[j]!];
-      if (
-        p.x + p.box.x0 < q.x + q.box.x1 &&
-        q.x + q.box.x0 < p.x + p.box.x1 &&
-        p.y + p.box.y0 < q.y + q.box.y1 &&
-        q.y + q.box.y0 < p.y + p.box.y1
-      ) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-/** Whether the force shape has cooled, and nothing keeps it warm: it stops. */
-export const settled = (s: Sim) => s.alpha < F.floor && s.target < F.floor;
-
-/** The force shape over a graph's nodes where `at` has them, each keeping its label's box clear; a hub's links each pull less. */
-export function simulate(
-  nodes: GNode[],
-  edges: GEdge[],
-  at: Map<string, Pt>,
-  labels: Map<string, Label>,
-  alpha = 0
-): Sim {
-  const index = new Map(nodes.map((n, i) => [n.id, i]));
-  const pairs = new Map<string, [number, number]>();
-  const degree = nodes.map(() => 0);
-  for (const e of edges) {
-    const [a, b] = [index.get(e.from), index.get(e.to)];
-    if (
-      a === undefined ||
-      b === undefined ||
-      a === b ||
-      pairs.has(`${Math.min(a, b)} ${Math.max(a, b)}`)
-    ) {
-      continue;
-    }
-    pairs.set(`${Math.min(a, b)} ${Math.max(a, b)}`, [a, b]);
-    degree[a]!++;
-    degree[b]!++;
-  }
-  return {
-    bodies: nodes.map((n) => ({
-      ...at.get(n.id)!,
-      vx: 0,
-      vy: 0,
-      box: labels.get(n.id)!.box,
-      ...(n.state === "hub" && { k: 4 }),
-    })),
-    // Big markers, stars, keep their links longer, by how far each reaches past a dot
-    links: [...pairs.values()].map(([a, b]) => [
-      a,
-      b,
-      1 / Math.min(degree[a]!, degree[b]!),
-      F.length + reach(nodes[a]!) + reach(nodes[b]!) - 18,
-    ]),
-    alpha,
-    target: 0,
-  };
-}
-
-/**
- * Force: from a sunflower, every node its own place, to where the links, the pushing and the pull to the middle settle; a node
- * pinned held at its pin the while, so the rest settle around it.
- */
-function force(
-  nodes: GNode[],
-  edges: GEdge[],
-  measure: Measure,
-  pins?: ReadonlyMap<string, Pt>
-): Laid {
-  const labels = new Map(
-    nodes.map((n) => [
-      n.id,
-      label(n, "middle", 0, reach(n) + 15, reach(n) + 28, WIDE.force, measure),
-    ])
-  );
-  const seed = new Map(
-    nodes.map((n, i) => [
-      n.id,
-      pins?.get(n.id) ?? {
-        x: 30 * Math.sqrt(i + 0.5) * Math.cos(i * 2.39996),
-        y: 30 * Math.sqrt(i + 0.5) * Math.sin(i * 2.39996),
-      },
-    ])
-  );
-  const s = simulate(nodes, edges, seed, labels, 1);
-  nodes.forEach((n, i) => {
-    const q = pins?.get(n.id);
-    if (q) {
-      Object.assign(s.bodies[i]!, { fx: q.x, fy: q.y });
-    }
-  });
-  while (!settled(s)) {
-    step(s);
-  }
-  // Cooled, a crowd round a busy hub can still hold names over each other: the boxes alone push on, every pull off, asking more room
-  // than they keep, so the crowd spreads, until none meet
-  Object.assign(s, { alpha: 0, gap: 12 });
-  for (let k = 0; k < 600 && tangled(s.bodies); k += 20) {
-    for (let i = 0; i < 20; i++) {
-      step(s);
-    }
-  }
-  return {
-    pos: new Map(
-      nodes.map((n, i) => [n.id, { x: s.bodies[i]!.x, y: s.bodies[i]!.y }])
-    ),
-    labels,
-    ground: [],
-  };
-}
-
 /**
  * Where a shape puts a graph's nodes and their labels, what it draws under them, and the box they fill. A node pinned, dropped
  * there by hand, stays at its pin; metro's lines are drawn through where their stations end up.
@@ -1141,14 +692,10 @@ function force(
 export function plan(
   shape: Shape,
   nodes: GNode[],
-  edges: GEdge[],
   measure: Measure = guess,
   pins?: ReadonlyMap<string, Pt>
 ): Plan {
-  const { pos, labels, ground } =
-    shape === "force"
-      ? force(nodes, edges, measure, pins)
-      : { metro, lanes, islands, radial }[shape](nodes, measure);
+  const { pos, labels, ground } = { metro, radial }[shape](nodes, measure);
   for (const [id, q] of pins ?? []) {
     if (pos.has(id)) {
       pos.set(id, { x: q.x, y: q.y });
@@ -1174,8 +721,7 @@ export function plan(
     }
     if (g.lx !== undefined && g.label) {
       const w = measure(g.label, "label");
-      const x0 = g.kind === "island" ? g.lx - w / 2 : g.lx;
-      boxes.push({ x0, y0: g.ly! - 12, x1: x0 + w, y1: g.ly! + 4 });
+      boxes.push({ x0: g.lx, y0: g.ly! - 12, x1: g.lx + w, y1: g.ly! + 4 });
     }
   }
   const box = boxes.length
@@ -1186,5 +732,5 @@ export function plan(
         y1: Math.max(...boxes.map((b) => b.y1)) + 40,
       }
     : { x0: -200, y0: -200, x1: 200, y1: 200 };
-  return { pos, labels, ground, box, card: CARD };
+  return { pos, labels, ground, box };
 }

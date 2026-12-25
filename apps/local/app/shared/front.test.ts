@@ -20,7 +20,7 @@ test("every endless motion holds still in a window that isn't in front, but what
         .filter(([, , rule]) => !BUSY.test(/animation:[^;]*/.exec(rule!)![0]))
         .map(([, name]) => name!.trim())
     );
-  expect(endless.length).toBeGreaterThan(8);
+  expect(endless.length).toBeGreaterThan(5);
   expect(endless.filter((name) => !still.includes(`.away ${name}`))).toEqual(
     []
   );

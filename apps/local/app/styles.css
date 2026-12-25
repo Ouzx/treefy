@@ -34,7 +34,6 @@
 @import "./shared/icons.css";
 @import "./shared/hunks.css";
 @import "./modules/perf/perf.css";
-@import "./modules/files/unnamed.css";
 @import "./modules/peek/peek.css";
 @import "./modules/palette/palette.css";
 @import "./modules/files/open.css";
@@ -54,7 +53,6 @@
 @import "./modules/prs/prs.css";
 @import "./modules/overview/inbox.css";
 @import "./modules/overview/merge-order.css";
-@import "./modules/prs/lanes.css";
 @import "./modules/help/tour.css";
 @import "./shared/glass.css";
 @import "./shared/calls.css";

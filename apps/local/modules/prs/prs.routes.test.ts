@@ -4,23 +4,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test, vi } from "vitest";
 
-import type {
-  Lane,
-  Lanes,
-  Pr,
-  PrGraph,
-  Project,
-  Synced,
-} from "../../app/types";
+import type { Pr, PrGraph, Project, Synced } from "../../app/types";
 import { start, PR, fixture } from "../../shared/fixture";
-import { io } from "../../shared/io";
 import { fetchRemote } from "../repos/sync";
-import { lanes } from "./lanes";
 import type { Gh } from "./prs";
 
-describe("notes and tours", () => {
-  test("/api/prs: the PRs gh lists and the branches with none; /api/links: the connections drawn between them, JSON only", async () => {
-    const { send, json } = await start(fixture(), {
+describe("the PRs of a repo", () => {
+  test("/api/prs: the PRs gh lists and the branches with none", async () => {
+    const { json } = await start(fixture(), {
       gh: async () => JSON.stringify([PR]),
     });
     const g = await json("/api/prs");
@@ -29,39 +20,6 @@ describe("notes and tours", () => {
       g.source,
       g.prs.map((p: { id: string; entry?: string }) => [p.id, p.entry]),
     ]).toEqual(["main", "github", [["pr:7", "branch:wt/send"]]]);
-    expect(await json("/api/links")).toEqual([]);
-    const post = (body: string, type = "application/json") =>
-      send("POST", "/api/links", body, { "content-type": type });
-    expect([
-      (
-        await post(
-          JSON.stringify({ from: "pr:7", to: "branch:x", note: "same rules" })
-        )
-      ).status,
-    ]).toEqual([200]);
-    expect(
-      (await post(JSON.stringify({ from: "pr:7", to: "pr:8" }), "text/plain"))
-        .status
-    ).toBe(415);
-    for (const bad of [
-      "{}",
-      '{"from":"pr:7"}',
-      '{"from":"pr:7","to":"x:1"}',
-      '{"from":"pr:7","to":"pr:7"}',
-      '{"from":"pr:7","to":"pr:8","more":1}',
-      `{"from":"pr:7","to":"pr:8","note":"${"x".repeat(501)}"}`,
-    ]) {
-      expect([bad, (await post(bad)).status]).toEqual([bad, 400]);
-    }
-    expect(await json("/api/links")).toEqual([
-      { from: "pr:7", to: "branch:x", note: "same rules" },
-    ]);
-    expect(
-      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
-    ).toBe(204);
-    expect(
-      (await send("DELETE", "/api/links?from=pr%3A7&to=branch%3Ax")).status
-    ).toBe(404);
   });
 
   test("/api/prs: read ahead when the server starts; then the graph kept answers, read again behind it once a minute old, or at once with again=1", async () => {
@@ -942,81 +900,7 @@ describe("acting on PRs", () => {
   });
 });
 
-describe("where work stands", () => {
-  /** A lane's facts but its tip. */
-  const facts = ({ tip: _, name: __, ...rest }: Lane) => rest;
-
-  test("GET /api/lanes: where each branch left the base, how far ahead and behind, the branch it was built on, and its worktree; kept like the others", async () => {
-    const dir = repo({ "src/a.ts": "a\n" });
-    const base = git(dir, "rev-parse", "HEAD").trim();
-    git(dir, "checkout", "-qb", "a");
-    commit(dir, { "src/a.ts": "a1\n" }, "a1");
-    commit(dir, { "src/a.ts": "a2\n" }, "a2");
-    git(dir, "checkout", "-qb", "b");
-    commit(dir, { "src/b.ts": "b1\n" }, "b1");
-    git(dir, "checkout", "-q", "main");
-    // A branch merged into main: main moves on, the others fall one behind
-    branch(dir, "done", { "src/d.ts": "d\n" });
-    git(dir, "merge", "-q", "--ff-only", "done");
-    const main = git(dir, "rev-parse", "main").trim();
-    // A branch with no history in common with main has no place on its graph
-    git(dir, "checkout", "-q", "--orphan", "alone");
-    commit(dir, { "src/x.ts": "x\n" }, "alone");
-    git(dir, "checkout", "-q", "main");
-    const wt = `${scratch()}/wt-b`;
-    git(dir, "worktree", "add", "-q", wt, "b");
-    const { get, json } = await start(dir);
-    const l = (await json("/api/lanes")) as Lanes;
-    expect([l.base, l.commits.map((c) => c.rev), l.more]).toEqual([
-      "main",
-      [main, base],
-      0,
-    ]);
-    const by = Object.fromEntries(l.lanes.map((x) => [x.name, x]));
-    expect(Object.keys(by).sort()).toEqual(["a", "b", "done"]);
-    expect(facts(by.a!)).toEqual({ fork: base, at: 1, ahead: 2, behind: 1 });
-    expect(facts(by.b!)).toEqual({
-      fork: base,
-      at: 1,
-      ahead: 3,
-      behind: 1,
-      on: "a",
-      own: 1,
-      worktree: wt,
-    });
-    expect(facts(by.done!)).toEqual({ fork: main, at: 0, ahead: 0, behind: 0 });
-    expect([by.b!.tip.subject, by.b!.tip.rev]).toEqual([
-      "b1",
-      git(dir, "rev-parse", "b").trim(),
-    ]);
-    // The next ask answers from the copy kept, and the one built behind it says what moved since
-    commit(wt, { "src/b.ts": "b2\n" }, "b2");
-    const kept = await get("/api/lanes");
-    expect(
-      ((await kept.json()) as Lanes).lanes.find((x) => x.name === "b")?.ahead
-    ).toBe(3);
-    const fresh = (await (
-      await get(
-        `/api/lanes?after=${encodeURIComponent(kept.headers.get("x-treefy-kept")!)}`
-      )
-    ).json()) as Lanes;
-    expect(fresh.lanes.find((x) => x.name === "b")?.ahead).toBe(4);
-  });
-
-  test("the lanes are bounded: the branches with the newest commits, and how many more there are", async () => {
-    const dir = repo({ "src/a.ts": "a\n" });
-    try {
-      for (const [i, name] of ["x", "y", "z"].entries()) {
-        process.env.GIT_COMMITTER_DATE = `2026-11-2${i}T10:00:00Z`;
-        branch(dir, name, { [`src/${name}.ts`]: `${name}\n` });
-      }
-    } finally {
-      delete process.env.GIT_COMMITTER_DATE;
-    }
-    const l = await lanes(io, dir, 2);
-    expect([l.lanes.map((x) => x.name), l.more]).toEqual([["z", "y"], 1]);
-  });
-
+describe("a workspace's PRs", () => {
   test("GET /api/prs?inside=1: a graph for each repo inside, its ids naming it, kept until a sync; GET /api/pr reads one's description there", async () => {
     const ws = repo({ "README.md": "ws\n" });
     for (const name of ["app", "web"]) {

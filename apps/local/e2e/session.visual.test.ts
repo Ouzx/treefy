@@ -554,8 +554,10 @@ test.describe("the session's tab at the window's left edge", () => {
       await page.mouse.move(700, 450);
       await expect.poll(() => shown(page)).toBeLessThan(7);
       await tab(page).evaluate((el) => {
-        const all = [...document.querySelectorAll("button")];
-        all[all.indexOf(el as HTMLButtonElement) - 1]!.focus();
+        const all = [
+          ...document.querySelectorAll<HTMLElement>("button, summary"),
+        ].filter((x) => x.checkVisibility());
+        all[all.indexOf(el as HTMLElement) - 1]!.focus();
       });
       await page.keyboard.press("Tab");
       await expect(tab(page)).toBeFocused();

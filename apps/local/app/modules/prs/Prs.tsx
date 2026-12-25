@@ -1,23 +1,19 @@
 import { batch, effect, signal, untracked } from "@preact/signals";
-import { idWords } from "@treefy/core";
 import { Fragment } from "preact";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
-import { Badge, useEvery } from "../../shared/bits";
 import { docView } from "../../shared/derive";
 import {
-  Branch,
   Check,
   Code,
   External,
-  Link,
   MergeIcon,
-  Message,
   Search,
   X,
 } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { units } from "../../shared/marks";
+import { peek } from "../../shared/named";
 import { PrMark } from "../../shared/PrMark";
 import {
   allPrs,
@@ -44,11 +40,10 @@ import {
   project,
   reviews,
   src,
-  toast,
   writeNote,
   reviewed as yourReview,
 } from "../../store";
-import type { Checks, Pr, PrGraph, PrLink, Synced } from "../../types";
+import type { Checks, Pr, PrGraph, Synced } from "../../types";
 import {
   askCheckout,
   askCleanup,
@@ -62,48 +57,28 @@ import {
 import { rereads, syncDue } from "./sync";
 import type { Why } from "./sync";
 
-export const STATES: Pr["state"][] = [
-  "open",
-  "draft",
-  "local",
-  "merged",
-  "closed",
-];
-export const WORD: Record<Pr["state"], string> = {
-  open: "open",
+const STATES: Pr["state"][] = ["open", "draft", "local", "merged", "closed"];
+/** What a PR's mark says by its color alone, in words, where that's worth a word. */
+const WORD: Partial<Record<Pr["state"], string>> = {
   draft: "draft",
-  local: "branch, no PR",
+  local: "no PR yet",
   merged: "merged",
   closed: "closed",
 };
-const TONE: Record<
-  Pr["state"],
-  "green" | "blue" | "purple" | "red" | undefined
-> = {
-  open: "green",
-  draft: undefined,
-  local: "blue",
-  merged: "purple",
-  closed: "red",
-};
+/** Whether a PR is behind you: merged, or closed without it. */
+export const isPast = (p: Pr) => p.state === "merged" || p.state === "closed";
 
-const branches = (n: number) => `${n} ${n === 1 ? "branch" : "branches"}`;
-
-/** Which PR states the atlas shows, kept in this browser. */
-export const shownStates = () =>
-  new Set(kept.get<Pr["state"][]>("treefy:pr-states", STATES));
-
-/** What GitHub says of merging a PR, and of its reviews, as a badge's words and tone. */
+/** What GitHub says of merging a PR, and of its reviews, in words, and their tone. */
 const MERGE: Record<NonNullable<Pr["merge"]>, [string, string]> = {
-  conflicts: ["conflicts", "red"],
-  behind: ["behind", "amber"],
-  blocked: ["blocked", "outline"],
-  ready: ["ready to merge", "green"],
+  conflicts: ["conflicts", "bad"],
+  behind: ["behind", "wait"],
+  blocked: ["blocked", ""],
+  ready: ["ready to merge", ""],
 };
 const REVIEW: Record<NonNullable<Pr["review"]>, [string, string]> = {
-  approved: ["approved", "green"],
-  changes: ["changes requested", "red"],
-  required: ["review required", "amber"],
+  approved: ["approved", ""],
+  changes: ["changes requested", "bad"],
+  required: ["review required", ""],
 };
 
 /** A PR's checks as one glyph: a tick when all pass, a cross when one fails, a pulsing dot while one runs. */
@@ -173,32 +148,24 @@ export const openFirst = (all: readonly PrGraph[]) => {
 };
 
 /**
- * The PR atlas's side: where its PRs come from, which states show, the list to find one in, in a workspace under each repo's name,
- * which puts that repo on the map (`map`, ADR-142), and the one picked: its stack, what it names and what names it, the links you
- * drew, the flows it touches, and what to do with it.
+ * The PR atlas's side: the list to find one in, in a workspace under each repo's name, which puts that repo on the map (`map`,
+ * ADR-142), the merged and closed ones once asked for; and the one picked: how it stands, its stack, and what to do with it.
  */
 export function PrSide({
   map,
   setMap,
-  links,
   sel,
-  states,
-  setStates,
-  flowsOf,
-  connecting,
-  setConnecting,
+  past,
+  setPast,
   pick,
   reload,
 }: {
   map?: string;
   setMap: (repo: string) => void;
-  links: PrLink[];
   sel?: string;
-  states: ReadonlySet<Pr["state"]>;
-  setStates: (s: Set<Pr["state"]>) => void;
-  flowsOf: (pr: Pr) => { path: string; title: string }[];
-  connecting?: string;
-  setConnecting: (id?: string) => void;
+  /** Whether the merged and closed ones show. */
+  past: boolean;
+  setPast: (on: boolean) => void;
   pick: (id: string) => void;
   reload: (again?: boolean) => void;
 }) {
@@ -218,7 +185,7 @@ export function PrSide({
   const entry = pr && reviewOf(pr);
   useEffect(() => (entry ? showReview(entry) : undefined), [entry]);
   // F adds the PR picked to the review session
-  useEffect(() => {
+  useLayoutEffect(() => {
     here.note = pr && (() => writeNote({ pr: pr.id }));
     return () => void (here.note = undefined);
   }, [pr?.id]);
@@ -243,7 +210,6 @@ export function PrSide({
     return <div class="prside muted">Reading the PRs…</div>;
   }
   const many = isWorkspace();
-  const byId = new Map(all.map((p) => [p.id, p]));
   const merged = new Set(
     all.filter(leftOver).map((p) => `${p.repo ?? ""}\n${p.head}`)
   ).size;
@@ -260,20 +226,12 @@ export function PrSide({
       .project(at, (p) => name.value === at && (project.value = p))
       .then((p) => name.value === at && (project.value = p));
   };
-  const flip = (s: Pr["state"]) => {
-    const n = new Set(states);
-    if (!n.delete(s)) {
-      n.add(s);
-    }
-    kept.set("treefy:pr-states", [...n]);
-    setStates(n);
-  };
   const lists = openFirst(graphs.value).map((x) => ({
     repo: x.repo ?? "",
     prs: x.prs
       .filter(
         (p) =>
-          states.has(p.state) &&
+          (past || !isPast(p) || !!q.trim()) &&
           (!q.trim() ||
             fuzzy(
               q,
@@ -286,58 +244,27 @@ export function PrSide({
           Date.parse(b.created) - Date.parse(a.created)
       ),
   }));
-  // Another by its words, with its repo's name where that's another too
-  const word = (id: string) => {
-    const p = byId.get(id);
-    return p
-      ? p.number
-        ? `${p.repo === pr?.repo ? `#${p.number}` : refOf(p, true)} ${p.title}`
-        : p.head
-      : idWords(id);
-  };
-  const unlink = (l: PrLink) =>
-    src.value
-      .deleteLink(name.value, l.from, l.to)
-      .then(() => reload())
-      .catch((e: unknown) => toast(e instanceof Error ? e.message : String(e)));
+  /** Another of its stack, by its words. */
+  const word = (p: Pr) => (p.number ? `#${p.number} ${p.title}` : p.head);
+  const stack = (says: string, all: readonly Pr[]) =>
+    all.length > 0 && (
+      <div class="prow">
+        <span class="faint">{says}</span>
+        {all.map((p) => (
+          <button
+            type="button"
+            key={p.id}
+            class="pword"
+            onClick={() => pick(p.id)}
+          >
+            {word(p)}
+          </button>
+        ))}
+      </div>
+    );
   return (
     <div class="prside">
       <div class="head">
-        <div>
-          <div style={{ fontWeight: 600, letterSpacing: "-0.02em" }}>
-            PR atlas
-          </div>
-          <div class="muted" style={{ fontSize: "var(--text-md)" }}>
-            {plural(all.filter((p) => p.number).length, "PR")} from{" "}
-            {graphs.value.some((x) => x.source === "github")
-              ? "GitHub"
-              : "no GitHub here"}
-            , {branches(all.filter((p) => !p.number).length)} with none,{" "}
-            {many ? (
-              `in ${graphs.value.length} repos`
-            ) : (
-              <>
-                into <span class="mono">{graphs.value[0]!.base}</span>
-              </>
-            )}
-          </div>
-        </div>
-        <div class="pstates" role="group" aria-label="The states to show">
-          {STATES.map((s) => (
-            <button
-              type="button"
-              key={s}
-              class={`pstate ${s} ${states.has(s) ? "on" : ""}`}
-              aria-pressed={states.has(s)}
-              onClick={() => flip(s)}
-            >
-              <span class="pdot" /> {s === "local" ? "no PR yet" : s}{" "}
-              <span class="faint num">
-                {all.filter((p) => p.state === s).length}
-              </span>
-            </button>
-          ))}
-        </div>
         <div style={{ position: "relative" }}>
           <span
             style={{
@@ -362,13 +289,10 @@ export function PrSide({
           <button
             type="button"
             class="btn small ghost"
-            onClick={() => void sync(name.value, "asked")}
-            {...tip(
-              "Fetch the remote's branches, and read the PRs from GitHub again",
-              "reread"
-            )}
+            aria-pressed={past}
+            onClick={() => setPast(!past)}
           >
-            Read again
+            {past ? "Hide" : "Show"} merged and closed
           </button>
           {src.value.act && merged > 0 && (
             <button
@@ -380,24 +304,11 @@ export function PrSide({
                 "cleanup"
               )}
             >
-              <Broom /> Clean up <span class="num faint">{merged}</span>
+              <Broom /> Clean up
             </button>
           )}
-          <SyncedLine />
         </div>
       </div>
-      {connecting && (
-        <div class="pconnect">
-          Press the PR to connect <b>{word(connecting)}</b> to.
-          <button
-            type="button"
-            class="btn small ghost"
-            onClick={() => setConnecting(undefined)}
-          >
-            Cancel
-          </button>
-        </div>
-      )}
       {pr && g && (
         <div class="pcard" data-at={JSON.stringify({ pr: pr.id })}>
           <div class="pct">
@@ -417,12 +328,22 @@ export function PrSide({
             </button>
           </div>
           <div class="pmeta">
-            <Badge tone={TONE[pr.state]}>{WORD[pr.state]}</Badge>
-            {pr.review && (pr.state === "open" || pr.state === "draft") && (
-              <Badge tone={REVIEW[pr.review][1]}>{REVIEW[pr.review][0]}</Badge>
-            )}
-            {pr.merge && (pr.state === "open" || pr.state === "draft") && (
-              <Badge tone={MERGE[pr.merge][1]}>{MERGE[pr.merge][0]}</Badge>
+            {[
+              [WORD[pr.state], ""],
+              ...(isPast(pr)
+                ? []
+                : [
+                    pr.review ? REVIEW[pr.review] : [],
+                    pr.merge ? MERGE[pr.merge] : [],
+                  ]),
+            ].flatMap(([says, tone]) =>
+              says
+                ? [
+                    <span key={says} class={`psay ${tone}`}>
+                      {says}
+                    </span>,
+                  ]
+                : []
             )}
             <span class="mono">
               {pr.base} ← {pr.head}
@@ -447,7 +368,7 @@ export function PrSide({
                 f.url ? (
                   <a
                     key={i}
-                    class="linkish pfail"
+                    class="pword pfail"
                     href={f.url}
                     target="_blank"
                     rel="noreferrer noopener"
@@ -473,7 +394,7 @@ export function PrSide({
                 {other ? (
                   <button
                     type="button"
-                    class="linkish"
+                    class="pword mono"
                     onClick={() => pick(other.id)}
                   >
                     {c.with}
@@ -483,9 +404,19 @@ export function PrSide({
                 )}
                 <span class="faint">in</span>
                 {c.files.slice(0, 6).map((f) => (
-                  <span key={f} class="chip mono">
+                  <button
+                    type="button"
+                    key={f}
+                    class="pword mono"
+                    onClick={() =>
+                      peek({
+                        path: pr.repo ? `${pr.repo}/${f}` : f,
+                        ...(entry && { at: { entry, side: "head" } }),
+                      })
+                    }
+                  >
                     {f}
-                  </span>
+                  </button>
                 ))}
                 {c.files.length > 6 && (
                   <span class="faint">and {c.files.length - 6} more</span>
@@ -507,102 +438,13 @@ export function PrSide({
               {plural(pr.files.length, "file")}
             </span>
           </div>
-          {flowsOf(pr).length > 0 && (
-            <div class="prow">
-              <span class="faint">Flows</span>
-              {flowsOf(pr).map((f) => (
-                <button
-                  type="button"
-                  key={f.path}
-                  class="chip link"
-                  onClick={() => go({ view: "docs", doc: f.path })}
-                >
-                  {f.title}
-                </button>
-              ))}
-            </div>
+          {stack(
+            "Stacked on",
+            g.prs.filter((p) => p.id === pr.parent)
           )}
-          {pr.parent && (
-            <div class="prow">
-              <span class="faint">Stacked on</span>
-              <button
-                type="button"
-                class="linkish"
-                onClick={() => pick(pr.parent!)}
-              >
-                {word(pr.parent)}
-              </button>
-            </div>
-          )}
-          {g.prs.some((p) => p.parent === pr.id) && (
-            <div class="prow">
-              <span class="faint">Under it</span>
-              {g.prs
-                .filter((p) => p.parent === pr.id)
-                .map((p) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    class="linkish"
-                    onClick={() => pick(p.id)}
-                  >
-                    {word(p.id)}
-                  </button>
-                ))}
-            </div>
-          )}
-          {(pr.mentions.length > 0 ||
-            g.prs.some((p) => p.mentions.includes(pr.id))) && (
-            <div class="prow">
-              <span class="faint">Names</span>
-              {[
-                ...new Set([
-                  ...pr.mentions,
-                  ...g.prs
-                    .filter((p) => p.mentions.includes(pr.id))
-                    .map((p) => p.id),
-                ]),
-              ].map((m) => (
-                <button
-                  type="button"
-                  key={m}
-                  class="linkish"
-                  onClick={() => pick(m)}
-                >
-                  {word(m)}
-                </button>
-              ))}
-            </div>
-          )}
-          {links.some((l) => l.from === pr.id || l.to === pr.id) && (
-            <div class="prow">
-              <span class="faint">Your links</span>
-              {links
-                .filter((l) => l.from === pr.id || l.to === pr.id)
-                .map((l) => {
-                  const other = l.from === pr.id ? l.to : l.from;
-                  return (
-                    <span key={`${l.from}>${l.to}`} class="plink">
-                      <button
-                        type="button"
-                        class="linkish"
-                        onClick={() => pick(other)}
-                      >
-                        {word(other)}
-                      </button>
-                      <button
-                        type="button"
-                        class="iconbtn sm"
-                        title="Remove the link"
-                        aria-label="Remove the link"
-                        onClick={() => void unlink(l)}
-                      >
-                        <X size={12} />
-                      </button>
-                    </span>
-                  );
-                })}
-            </div>
+          {stack(
+            "On it",
+            g.prs.filter((p) => p.parent === pr.id)
           )}
           {pr.restack && (
             <div class="prow prestack">
@@ -720,22 +562,6 @@ export function PrSide({
                 <External size={14} /> GitHub
               </a>
             )}
-            <button
-              type="button"
-              class="btn small ghost"
-              onClick={() => writeNote({ pr: pr.id })}
-              {...tip("Add it to the review session", "note")}
-            >
-              <Message size={14} /> Note
-            </button>
-            <button
-              type="button"
-              class="btn small ghost"
-              onClick={() => setConnecting(pr.id)}
-              {...tip("Draw a link from it to another PR", "link")}
-            >
-              <Link size={14} /> Link to…
-            </button>
           </div>
         </div>
       )}
@@ -755,8 +581,7 @@ export function PrSide({
                       : `Show ${repoName(repo)} on the map`
                   }
                 >
-                  <b>{repoName(repo)}</b>
-                  <span class="faint num">{prs.length}</span>
+                  {repoName(repo)}
                 </button>
               )}
               {prs.map((p) => (
@@ -770,38 +595,39 @@ export function PrSide({
                 >
                   <PrMark prs={[p]} />
                   <span class="pbody">
-                    {/* A branch with no PR yet by its name, said so; a PR by its number and title, its branch beneath */}
+                    {/* A branch with no PR yet by its name, said so; a PR by its number and title, and under it only what holds it */}
                     <span class="nm">
                       {p.number ? `#${p.number} ` : ""}
                       {p.state === "local" ? p.head : p.title}
                     </span>
                     <span class="pth">
-                      {p.parent ? <Branch size={11} /> : null}{" "}
-                      {p.state === "local" ? `no PR yet · ${p.title}` : p.head}
-                      {p.author ? ` · ${p.author}` : ""}
-                      {p.conflicts ? (
+                      {[
+                        p.parent && `on ${p.base}`,
+                        p.state === "local" ? "no PR yet" : p.author,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      {(p.conflicts || p.merge === "conflicts") && (
                         <span
-                          class="ptag conflicts"
+                          class="psay bad"
                           title={p.conflicts
-                            .map((c) => `${c.with}: ${c.files.join(", ")}`)
+                            ?.map((c) => `${c.with}: ${c.files.join(", ")}`)
                             .join("\n")}
                         >
-                          {p.conflicts.length > 1
-                            ? `${p.conflicts.length} conflicts`
-                            : `conflicts with ${p.conflicts[0]!.with}`}
+                          {p.conflicts
+                            ? `conflicts with ${p.conflicts[0]!.with}${p.conflicts.length > 1 ? ` and ${p.conflicts.length - 1} more` : ""}`
+                            : "conflicts"}
                         </span>
-                      ) : (
-                        p.merge === "conflicts" && (
-                          <span class="ptag conflicts">conflicts</span>
-                        )
                       )}
                       {p.merge === "behind" && (
-                        <span class="ptag behind">behind</span>
+                        <span class="psay wait">behind</span>
                       )}
-                      {p.restack && <span class="ptag behind">restack</span>}
+                      {p.restack && <span class="psay wait">restack</span>}
                     </span>
                   </span>
-                  <CheckDot c={p.checks} />
+                  {p.checks?.state !== "pass" && !isPast(p) && (
+                    <CheckDot c={p.checks} />
+                  )}
                 </button>
               ))}
             </Fragment>
@@ -815,7 +641,7 @@ export function PrSide({
             {all.length
               ? q.trim()
                 ? `Nothing matches “${q.trim()}”.`
-                : "None in the states shown."
+                : "Nothing is open."
               : "No PRs, and no branches with work of their own."}
           </p>
         )}
@@ -871,9 +697,9 @@ const asked = new Map<string, number>();
 
 /**
  * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again, or answers
- * its last sync again while that is under SYNC_EVERY old, but on Read again; then the page reads them and the project when the sync
+ * its last sync again while that is under SYNC_EVERY old, but when you ask by Refresh; then the page reads them and the project when the sync
  * moved any of the remote's branches here, so the change switcher and the PR lists show what landed. The next is due counted from
- * the sync's own time. A failure is said where the time is, once, never as a toast. A snapshot has no remote: Read again reads its
+ * the sync's own time. A failure is said where the time is, once, never as a toast. A snapshot has no remote: Refresh reads its
  * PRs again.
  */
 export async function sync(at: string, why: Why) {
@@ -926,29 +752,4 @@ export function keepSynced() {
     document.visibilityState === "visible" && void sync(name.peek(), "front");
   document.addEventListener("visibilitychange", front);
   addEventListener("focus", front);
-}
-
-/** When the project open last synced with its remote, quietly, beside Read again: syncing, a minute ago, or that it couldn't, and why. */
-function SyncedLine() {
-  // Said again as time passes, so its "ago" keeps up
-  useEvery(30_000);
-  const s = synced.value[name.value];
-  if (syncing.value.has(name.value)) {
-    return <span class="psynced faint">Syncing…</span>;
-  }
-  if (!s?.remote) {
-    return null;
-  }
-  return s.error ? (
-    <span class="psynced faint" title={`Not fetched: ${s.error}`}>
-      {s.failed ? `Synced but ${s.failed.join(", ")}` : "Not synced"}
-    </span>
-  ) : (
-    <span
-      class="psynced faint"
-      title="The remote's branches fetched, and the PRs read again: by itself every five minutes, or by Read again"
-    >
-      Synced {ago(s.at)}
-    </span>
-  );
 }

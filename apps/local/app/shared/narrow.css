@@ -8,32 +8,6 @@
   .grid-2 > .sideline {
     display: none;
   }
-  .atlas-wrap {
-    grid-template-columns: 1fr;
-  }
-  .atlas-side,
-  .atlas-wrap > .sideline {
-    display: none;
-  }
-  /* A doc being read or a PR picked: its panel over the map, from the right, the whole width on a phone */
-  .atlas-wrap.reading {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .atlas-wrap.side-open > .atlas-side {
-    display: flex;
-    position: absolute;
-    inset: 0 0 0 auto;
-    z-index: 5;
-    width: min(480px, 100%);
-    box-shadow: var(--shadow-3);
-    animation: side-in var(--duration-medium) var(--ease-smooth-out);
-  }
-}
-@keyframes side-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
 }
 /* A phone's switch between a page's two sides (Files) */
 .mbar {
@@ -92,18 +66,8 @@
   .krow > .kbds {
     margin-left: auto;
   }
-  .entry {
-    grid-template-columns: 28px minmax(0, 1fr);
-  }
-  .entry .meta {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
   .article {
     padding: 24px 16px 80px;
-  }
-  .hero h1 {
-    font-size: var(--text-2xl);
   }
 }
 /* A phone: the top bar keeps the switchers, the box and Settings; Refresh and Help wait in the box */
