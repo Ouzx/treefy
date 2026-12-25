@@ -52,19 +52,25 @@ export function useNear(card: RefObject<Element | null>) {
  * for a file the change modified, none for one that became a link, whose one hunk is all there is; one that can't be read is said
  * only when asked for. Read before you ask either way, so its lines take their colors from the file whole on each side, its side
  * before the change rebuilt from it (ADR-123): as the card first draws with the whole file, else once it's `near` the view
- * (ADR-150), so a change of 150 files reads the ones you come to.
+ * (ADR-150), so a change of 150 files reads the ones you come to. Read since your last check (since.ts), a file is the review's `of` with
+ * other changes, and the same text.
  */
-export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
+export function useGaps(
+  f: FileChange,
+  ix: readonly number[],
+  near: boolean,
+  of = f
+) {
   const whole = settings.value.lines === "whole";
   const [asks, setAsks] = useState<Record<string, [number, number]>>({});
   // The file as read, for where the change's hunks were then: once they move (one undone here, the agent's edit), it's read again
-  const now = f.hunks
+  const now = of.hunks
     .map((h) => `${h.old},${h.oldLines},${h.new},${h.newLines}`)
     .join(" ");
   const [got, setGot] = useState<
     { of: string; text: string[] | null } | undefined
   >(() => {
-    const text = lines.get(f)?.text;
+    const text = lines.get(of)?.text;
     return text === undefined ? undefined : { of: now, text };
   });
   const text = got?.of === now ? got.text : undefined;
@@ -92,7 +98,7 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
     return base && { base: base.join("\n"), head: text.join("\n"), at };
   }, [could, first, text, f]);
   const read = (asked = true) => {
-    let kept = lines.get(f);
+    let kept = lines.get(of);
     if (!kept) {
       const entry = shown.value;
       const k: Read = {
@@ -105,7 +111,7 @@ export function useGaps(f: FileChange, ix: readonly number[], near: boolean) {
             (k.text = t === undefined ? null : t.replace(/\n$/, "").split("\n"))
         ),
       };
-      lines.set(f, (kept = k));
+      lines.set(of, (kept = k));
     }
     void kept.read.then((text) => {
       if (text === null && asked) {

@@ -341,28 +341,32 @@ export function turnOf({
   return out("yours", "waiting on your review");
 }
 
-/** A line of a hunk compared then and now: the same, gone since, or new since; `base` when it's a line around the change, which moves only with the base (a rebase). */
-export interface Since {
-  kind: "same" | "gone" | "new";
-  line: string;
-  base: boolean;
-}
-
 /**
- * What changed in a hunk since you reviewed it: its lines then and now, compared line by line, marks included, each line the same,
- * gone or new. A line around the change (' ') that differs came with the base, as a rebase brings it; the rest are the change's own.
+ * A hunk as a diff from what it was when you checked it: from its lines then and now, the lines of the file that came since (`+`), those
+ * gone since (`-`) and those as you left them. Both are diffs from the change's base, so a line is in the file at either time unless its
+ * hunk takes it away; one only the hunk's lines around it have, or no longer have, is the file's own at both.
  */
-export const since = (
+export function movedSince(
   then: readonly string[],
   now: readonly string[]
-): Since[] =>
-  merge(then, now, (a, b) => a === b).map((s) =>
-    s.op === " "
-      ? { kind: "same", line: s.b, base: false }
-      : s.op === "-"
-        ? { kind: "gone", line: s.a, base: s.a[0] === " " }
-        : { kind: "new", line: s.b, base: s.b[0] === " " }
-  );
+): string[] {
+  const lines = (list: readonly string[]) => list.filter((l) => l[0] !== "\\");
+  return merge(
+    lines(then),
+    lines(now),
+    (a, b) => a.slice(1) === b.slice(1)
+  ).flatMap(({ a, b }) => {
+    // Past what the hunk holds now, only a line of its own that's gone says something
+    if (b === undefined) {
+      return a[0] === "+" ? [`-${a.slice(1)}`] : [];
+    }
+    const [was, is] = [
+      a === undefined ? b[0] !== "+" : a[0] !== "-",
+      b[0] !== "-",
+    ];
+    return was || is ? [`${was ? (is ? " " : "-") : "+"}${b.slice(1)}`] : [];
+  });
+}
 
 /**
  * The lines each hunk reviewed shares with a hunk now, by its mark, then by the hunk's lines: a check elsewhere keeps both, so the
@@ -408,24 +412,4 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
     }
   }
   return best?.r;
-}
-
-/**
- * The earlier version of a hunk you reviewed, when its lines changed since: of the marks in its file that mark no hunk of the change
- * now (`live`), the one whose lines share most of its own. Undefined when there is none.
- */
-export function priorOf(
-  live: ReadonlySet<string>,
-  marked: Record<string, Marked>,
-  file: string,
-  lines: string[]
-): Marked | undefined {
-  const was = Object.entries(marked).flatMap(([k, m]) =>
-    m.file === file && m.lines && !live.has(k)
-      ? [m as Marked & { lines: string[] }]
-      : []
-  );
-  const last = was.length ? lastReviewed(lines, was) : undefined;
-  // The same lines still, as of a file only made executable since: nothing moved in them
-  return last && last.lines.join("\n") === lines.join("\n") ? undefined : last;
 }

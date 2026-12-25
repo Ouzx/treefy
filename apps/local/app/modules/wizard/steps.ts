@@ -11,6 +11,7 @@ import type { Item } from "../review/cards";
 import { joined } from "../review/one";
 import type { Joined } from "../review/one";
 import { short } from "../review/Review";
+import type { News } from "../review/since";
 import type { Fold } from "./walk";
 
 /** One stop of a walk through a change: the words for it, the node it is about, the changes to read, and the marks that review it. */
@@ -83,12 +84,82 @@ export const turnOf = (steps: readonly Step[], i: number) => {
   const id = stepId(steps[i]!);
   return `${steps.slice(0, i).filter((s) => stepId(s) === id).length}${id}`;
 };
-/** Where the step read is in the walk made again: the same one, else one on its place, as a tour just written has its own titles; else `at`. */
-export function stayedOn(steps: readonly Step[], was: Step, at: number) {
+/**
+ * Where the step read is in the walk made again: the same one, else one on its place, as a tour just written has its own titles; else the
+ * nearest to it in the walk it was in, `from`, that's still there; else `at`.
+ */
+export function stayedOn(
+  steps: readonly Step[],
+  was: Step,
+  at: number,
+  from: readonly Step[] = []
+) {
   const place = JSON.stringify(was.at);
-  const same = steps.findIndex((s) => stepId(s) === stepId(was));
+  const find = (id: string) => steps.findIndex((s) => stepId(s) === id);
+  const same = find(stepId(was));
   const near = steps.findIndex((s) => JSON.stringify(s.at) === place);
-  return same === -1 ? (near === -1 ? at : near) : same;
+  if (same !== -1 || near !== -1) {
+    return same === -1 ? near : same;
+  }
+  const i = from.indexOf(was);
+  const beside = [
+    ...from.slice(i + 1),
+    ...from.slice(0, Math.max(0, i)).reverse(),
+  ];
+  return beside.map((s) => find(stepId(s))).find((k) => k !== -1) ?? at;
+}
+
+/**
+ * The walk since your last check: a step whose every change is old to you is out, as is one with nothing to mark that you had read
+ * (`had`); one with some of it old holds the rest.
+ */
+export function stepsSince(
+  steps: readonly Step[],
+  news: News,
+  u: Units,
+  had: (s: Step) => boolean
+): Step[] {
+  const fresh = (k: string) => !news.old.has(k);
+  const items = (list: readonly Item[]) =>
+    list.filter((x) => fresh(u.change.get(x.key) ?? ""));
+  return steps.flatMap((s) => {
+    const keys = s.keys.filter(fresh);
+    if (s.keys.length ? !keys.length : had(s)) {
+      return [];
+    }
+    if (keys.length === s.keys.length) {
+      return [s];
+    }
+    const { parts, folds } = s;
+    return [
+      {
+        ...s,
+        keys,
+        items: items(s.items),
+        ...(parts && {
+          parts: parts
+            .filter((p) => marksOf(s.v!, p.node, u)?.some(fresh))
+            .map((p) => ({ ...p, items: items(p.items) })),
+        }),
+        ...(folds && {
+          folds: folds.flatMap((f) => {
+            const its = items(f.items);
+            const of = new Set(its.map((x) => x.f.path));
+            return its.length
+              ? [
+                  {
+                    ...f,
+                    items: its,
+                    keys: f.keys.filter(fresh),
+                    files: f.files.filter((x) => of.has(x.path)),
+                  },
+                ]
+              : [];
+          }),
+        }),
+      },
+    ];
+  });
 }
 
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */

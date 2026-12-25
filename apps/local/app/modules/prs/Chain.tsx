@@ -70,7 +70,16 @@ const Stop = ({ p }: { p: Pr }) => (
  * each a press away; it alone lit and by its title, so neither its name nor its branches are said twice (ADR-159). One not stacked is
  * the same with two stops. More than two on a side go behind their number but the nearest, and on a phone all of them do.
  */
-export function Chain({ entry, review }: { entry?: Entry; review: Review }) {
+export function Chain({
+  entry,
+  review,
+  tight,
+}: {
+  entry?: Entry;
+  review: Review;
+  /** In a narrow place: its name, and the rest behind their number. */
+  tight?: boolean;
+}) {
   const all = graphs.value;
   const none = !all.length;
   useEffect(() => {
@@ -95,7 +104,10 @@ export function Chain({ entry, review }: { entry?: Entry; review: Review }) {
   const kind = entry?.target.kind;
   const sep = <ChevronRight size={12} class="chn-sep" />;
   return (
-    <nav class="chain" aria-label="The change, and the stack it's in">
+    <nav
+      class={`chain ${tight ? "tight" : ""}`}
+      aria-label="The change, and the stack it's in"
+    >
       {at !== -1 && (
         <>
           <span class="chn-base mono" title="What it goes into">

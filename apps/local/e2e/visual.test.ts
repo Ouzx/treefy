@@ -4097,7 +4097,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   expect(await state()).toMatchObject({ on: false, bytes: 0 });
 });
 
-/** The review of a long file's one change, as if you had read an earlier version of it: its card offers what moved since. */
+/** The review of a long file's one change, as if you had checked an earlier version of it: what moved since is what's new. */
 async function readBefore(page: Page) {
   const line = (n: number, by = `+ ${n}`) =>
     `export const step${n} = (n: number) => n ${by};`;
@@ -4128,15 +4128,26 @@ async function readBefore(page: Page) {
 }
 
 for (const width of [1440, 390]) {
-  test(`${width}px: the toggle of what moved since your review and the code stay clear of the minimap's strip`, async ({
+  test(`${width}px: what moved since your check alone, by the header's switch, the code clear of the minimap's strip`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
     await readBefore(page);
     await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
-    await page
-      .locator(".sincetoggle button", { hasText: "Whole" })
-      .click({ timeout: 5000 });
+    const since = page.getByRole("button", { name: "Since your last check" });
+    await expect(since).toHaveAttribute("aria-pressed", "true");
+    const card = page.locator(".chg").first();
+    await expect(card.locator(".cl.add .src")).toHaveCount(1);
+    await expect(card.locator(".cl.del .src")).toHaveText([
+      "export const step200 = (n: number) => n * 9;",
+    ]);
+    await expect(card.locator(".ch")).toContainText("since your check");
+    expect(await overflow(page)).toEqual([]);
+    await since.click();
+    await expect(since).toHaveAttribute("aria-pressed", "false");
+    await expect(card.locator(".cl.del .src")).not.toHaveText([
+      "export const step200 = (n: number) => n * 9;",
+    ]);
     await page.locator(".minimap.on").waitFor();
     await page.waitForTimeout(300);
     const at = await page.evaluate(() => {
@@ -4145,12 +4156,10 @@ for (const width of [1440, 390]) {
       return {
         strip: of(".minimap .mm").width,
         left: of(".minimap .mmview").left,
-        toggle: of(".sincetoggle").right,
         code: of(".minimap ~ .cscroll").right,
       };
     });
     expect(at.strip).toBe(14);
-    expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
     expect(at.code).toBeLessThanOrEqual(at.left);
     expect(await overflow(page)).toEqual([]);
   });

@@ -13,6 +13,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
+import { changeMark } from "@treefy/core";
+import type { Review, Reviewed } from "@treefy/core";
+
+import { tidy } from "../app/types";
+import { saveReviewed } from "../shared/notes";
 import { large, SIZES } from "./large";
 import { costs, hidden, keyed, opened, pressed, scrolled, timed } from "./page";
 import { workspace } from "./workspace";
@@ -157,6 +162,7 @@ async function serve(app: string, w: Workspace, counting = false) {
       }
       return {
         ms: performance.now() - t,
+        body: new TextDecoder().decode(body),
         kb: body.byteLength / 1024,
         tag: r.headers.get("x-treefy-kept"),
       };
@@ -546,6 +552,27 @@ async function look(app: string, w: Workspace, runs: number) {
 /** What shows that a view has drawn what it opens on, in this version and the ones before: a node's words, code, or that there is none. */
 const DRAWN =
   ".chgpane :is(.says, .chg .cl, .empty-state), .wcard :is(.says, .chg)";
+/** Your review of all of a change's code but one hunk in ten, which its agent has added a line to since you checked it. */
+function readBut(r: Review) {
+  const at = new Date(Date.now() - 3_600_000).toISOString();
+  const marks: string[] = [];
+  const marked: Reviewed["marked"] = {};
+  const hunks = r.files.flatMap((f) => f.hunks.map((h, i) => ({ f, h, i })));
+  for (const [n, { f, h, i }] of hunks.entries()) {
+    const now = n % 10 > 0;
+    const k = now ? changeMark(f, i) : `c:${f.path}:was`;
+    const last = h.lines.findLastIndex((l) => l[0] === "+");
+    marks.push(k);
+    marked[k] = {
+      rev: "r1",
+      at,
+      file: f.path,
+      lines: now ? h.lines : h.lines.toSpliced(last, 1),
+    };
+  }
+  return tidy({ marks, marked, answers: {} });
+}
+
 /**
  * A change bigger than any one reads at once, each size in turn: how long a view takes to open on it, and what a key, a fold of the
  * whole tree, a scroll and a letter of a note take there. Each view in a browser of its own, with nothing of it reviewed yet.
@@ -557,8 +584,10 @@ async function big(app: string, w: Workspace, runs: number) {
   }
   const s = await serve(app, { ...w, top });
   await s.ask("/api/project?project=attic");
+  const reviews = new Map<string, Review>();
   for (const name of Object.keys(SIZES)) {
-    await s.ask(`/api/review?project=attic&entry=branch:wt/${name}`);
+    const url = `/api/review?project=attic&entry=branch:wt/${name}`;
+    reviews.set(name, JSON.parse((await s.ask(url)).body) as Review);
   }
   await s.rest(2500);
   for (let i = 0; i < runs; i++) {
@@ -645,6 +674,24 @@ async function big(app: string, w: Workspace, runs: number) {
             "a letter of a note",
             () => keyed(page, "KeyE", 30, 60),
             30
+          );
+        }
+        // Most of it read before and a tenth of that moved since: the header's switch, turned to all of the change and back
+        const store = join(top, ".git", "treefy");
+        const toggle = page.locator(".csince");
+        saveReviewed(store, "", () => ({
+          [`branch:wt/${name}`]: readBut(reviews.get(name)!),
+        }));
+        await page.goto(s.link);
+        await page.locator(".ix-main").first().waitFor();
+        await sleep(1500);
+        await timed(page, view === "wizard" ? `${at}&step=0` : at, DRAWN);
+        await sleep(1500);
+        for (const what of (await toggle.count())
+          ? ["all of it again", "since your last check"]
+          : []) {
+          await did(`${view} turned to ${what}`, () =>
+            pressed(page, ".csince")
           );
         }
         if (errors.length) {

@@ -214,7 +214,7 @@ The keys are laid out as a game's, the left hand on W A S D and the right on the
 | `Shift` `Enter`, `Shift` `Backspace` | The next node or step, the one before; past a flow's end, into the next flow |
 | `Enter`, `Esc` | Open a row on Overview and PRs; back out, closing the top layer first |
 | `Alt` `W`, `Alt` `S` | The change before or the next; with `Shift`, more of the file above or below what you read, the view staying where it is |
-| `Shift` `Space`, `Shift` `Q` | Fold the card picked; a file changed since your review, what moved or the whole |
+| `Shift` `Space`, `Shift` `Q` | Fold the card picked; what's new since your last check, or all of the change |
 | `Alt` `Q`, `Alt` `E` | In Review, the flow before or after |
 | `Shift` `←` `→` | The page's main line left or right: between Review's tree and the code, beside the Wizard's steps, Files' list or a map |
 | `F`, `T` or `F4` | A note on what you picked, written right there; the review session with every note, `F4` from its text box too |

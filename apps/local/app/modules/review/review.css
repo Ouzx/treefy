@@ -101,7 +101,20 @@
 .rmsg > .prd-body + .prd-body {
   margin-top: 24px;
 }
+@media (max-width: 1100px) {
+  .csince .wide {
+    display: none;
+  }
+}
+/* Its sign alone where the header has no room for words */
+.csince > svg {
+  display: none;
+}
 @media (max-width: 560px) {
+  .chead .csince > svg {
+    display: block;
+  }
+  .chead .csince > .word,
   .csaid,
   .chead .ring {
     display: none;

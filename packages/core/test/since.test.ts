@@ -1,6 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 
-import { lastReviewed, priorOf, since } from "../src";
+import { lastReviewed, movedSince } from "../src";
 import { merge } from "../src/diff";
 
 // The line diff, counted: an earlier mark is compared with a hunk once
@@ -13,25 +13,42 @@ vi.mock(import("../src/diff"), async (real) => {
   };
 });
 
-describe("since: what changed in a hunk since you reviewed it", () => {
-  test("a line diff of its lines then and now: the same, gone and new; a line only around the change that differs moved with the base", () => {
-    const then = [" a", "-b", "+B", " c"];
-    const now = [" a2", "-b", "+B2", "+X", " c"];
-    expect(since(then, now)).toEqual([
-      { kind: "gone", line: " a", base: true },
-      { kind: "new", line: " a2", base: true },
-      { kind: "same", line: "-b", base: false },
-      { kind: "gone", line: "+B", base: false },
-      { kind: "new", line: "+B2", base: false },
-      { kind: "new", line: "+X", base: false },
-      { kind: "same", line: " c", base: false },
-    ]);
+describe("movedSince: a hunk as a diff from what it was when you checked it", () => {
+  test("a line that came since is added, one you read that's gone is removed, the rest are as you left them", () => {
+    expect(
+      movedSince(
+        [" a", "-old", "+one", "+two", " z"],
+        [" a", "-old", "+one", "+2", "+three", " z"]
+      )
+    ).toEqual([" a", " one", "-two", "+2", "+three", " z"]);
   });
 
-  test("nothing changed: every line the same", () => {
+  test("a line the change takes away only now is removed, one it no longer takes away is back", () => {
     expect(
-      since(["+a", "+b"], ["+a", "+b"]).every((r) => r.kind === "same")
-    ).toBe(true);
+      movedSince([" a", " b", "-c", " d"], [" a", "-b", " c", " d"])
+    ).toEqual([" a", "-b", "+c", " d"]);
+  });
+
+  test("a hunk grown past what you read: the lines around it now are the file's, what it changes there is new", () => {
+    expect(
+      movedSince([" a", "+b", " c"], [" a", "+b", " c", "-d", "+e", " f"])
+    ).toEqual([" a", " b", " c", "-d", "+e", " f"]);
+    // And one that shrank says nothing of the lines it no longer holds
+    expect(
+      movedSince([" a", "+b", " c", " d"], [" a", "+b", "+x", " c"])
+    ).toEqual([" a", " b", "+x", " c"]);
+  });
+
+  test("only lines around it moved, as a rebase brings them: nothing of its own did", () => {
+    expect(
+      movedSince([" a", "-b", "+c", " d"], [" other", "-b", "+c", " d"])
+    ).toEqual([" other", " c", " d"]);
+  });
+
+  test("a file's last line without its newline is no line", () => {
+    expect(
+      movedSince(["+a", "\\ No newline at end of file"], ["+a", "+b"])
+    ).toEqual([" a", "+b"]);
   });
 });
 
@@ -60,17 +77,6 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
     expect(lastReviewed(now, [few, half])).toBe(half);
   });
 
-  test("a hunk whose lines are all as you reviewed them has nothing since, though its mark is another, as its file was made executable", () => {
-    const lines = ["-a", "+b"];
-    const marked = {
-      "c:a.sh:x": { file: "a.sh", lines, rev: "r1", at: at(9) },
-    };
-    expect(priorOf(new Set(), marked, "a.sh", [...lines])).toBeUndefined();
-    expect(priorOf(new Set(), marked, "a.sh", ["-a", "+b", "+c"])).toBe(
-      marked["c:a.sh:x"]
-    );
-  });
-
   test("each mark is compared with a hunk's lines once: a check elsewhere, which keeps both, diffs neither again", () => {
     const now = ["+one", "+two", "+three", "+four"];
     const a = {
@@ -86,11 +92,9 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
       at: at(10),
     };
     vi.mocked(merge).mockClear();
-    expect(priorOf(new Set(), { a, b }, "f.ts", now)).toBe(b);
+    expect(lastReviewed(now, [a, b])).toBe(b);
     expect(merge).toHaveBeenCalledTimes(2);
-    // A check elsewhere: a new record of the marks, these two in it as they were
-    const other = { file: "g.ts", lines: ["+x"], rev: "r3", at: at(11) };
-    expect(priorOf(new Set(), { a, b, other }, "f.ts", now)).toBe(b);
+    // A check elsewhere asks again, of the same two
     expect(lastReviewed(now, [a, b])).toBe(b);
     expect(merge).toHaveBeenCalledTimes(2);
     // Another hunk's lines, or a mark made since, are compared

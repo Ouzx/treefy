@@ -37,6 +37,9 @@
   content-visibility: auto;
   contain-intrinsic-height: auto calc(var(--n) * var(--lh));
 }
+.onerows.wait {
+  height: calc(var(--n) * var(--lh));
+}
 /* Its words wrap at the pane's edge, but for the room of what's at their end (Tree.tsx, --s) */
 .onename {
   flex: 0 1 auto;

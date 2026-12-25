@@ -5,20 +5,12 @@ import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { MustMark, Seg, useFold } from "../../shared/bits";
-import { body } from "../../shared/derive";
+import { MustMark, useFold } from "../../shared/bits";
+import { body, hk } from "../../shared/derive";
 import { codeCalls, placeCalls } from "../../shared/first";
 import { CheckButton } from "../../shared/FlowTree";
 import { Guard } from "../../shared/Guard";
-import {
-  marksOn,
-  priorOf,
-  sideOf,
-  sides,
-  SinceLines,
-  Split,
-  twoSided,
-} from "../../shared/Hunk";
+import { sideOf, sides, Split, twoSided } from "../../shared/Hunk";
 import type { Focus } from "../../shared/Hunk";
 import { Alert, Columns, PathIcon } from "../../shared/icons";
 import { between, columns, indentOf } from "../../shared/lines";
@@ -27,13 +19,15 @@ import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { splitPath } from "../../shared/util";
+import { ago, splitPath } from "../../shared/util";
 import { active, marks, prereviews, settings } from "../../store";
 import type { Item } from "./cards";
 import { LeftOut, useGaps, useNear } from "./gaps";
 import { Lines } from "./Lines";
 import type { Part } from "./one";
 import { doubtsOf } from "./Review";
+import { fileSince } from "./since";
+import type { News } from "./since";
 
 /** A change picked by a press on its own card: it is in view already, so picking it moves nothing. Any key lets go of it. */
 let quietPick = false;
@@ -88,12 +82,14 @@ export function ChangeCard(p: Parameters<typeof Card>[0]) {
 
 /**
  * A file's changes in one card, with what it takes to read and check them: its path, whether the file is new, gone or moved, its lines
- * added and removed, old beside new, your agent's word on its code, its check; folded to its header once reviewed.
+ * added and removed, old beside new, your agent's word on its code, its check; folded to its header once reviewed. With `news`, what's
+ * new to you in it alone: what moved since you checked it, a change you never checked whole.
  */
 function Card({
   its: group,
   review,
   u,
+  news,
   sel,
   lead = true,
   must = false,
@@ -104,6 +100,7 @@ function Card({
   its: Item[];
   review: Review;
   u: Units;
+  news?: News;
   sel: boolean;
   /** The file's first card in its list: the calls on the whole file read on it. */
   lead?: boolean;
@@ -120,29 +117,53 @@ function Card({
     [group.map((x) => x.key).join(","), group[0]!.f]
   );
   const { f } = its[0]!;
-  const parts = useMemo(
-    () => its.flatMap((it) => (it.i >= 0 ? [{ it, h: f.hunks[it.i]! }] : [])),
-    [its]
+  // The file as its card reads it, and where each of its changes is in that: more than one where only parts of it moved since your check
+  const read = useMemo(
+    () =>
+      news
+        ? fileSince(
+            f,
+            news,
+            (i) => u.change.get(hk(f.path, i)),
+            its.map((x) => x.i)
+          )
+        : undefined,
+    [f, its, news, u]
   );
+  const parts = useMemo(
+    () =>
+      its.flatMap((it) =>
+        it.i < 0
+          ? []
+          : (read?.at.get(it.i) ?? [it.i]).map((at) => ({
+              it,
+              at,
+              h: (read?.f ?? f).hunks[at]!,
+            }))
+      ),
+    [its, read]
+  );
+  /** Whether it reads otherwise than in the change: line numbers before it are the file's as you left it. */
+  const since = !!read && read.f !== f;
+  const then = its
+    .map((x) => news?.was.get(u.change.get(x.key) ?? ""))
+    .find(Boolean);
   const hs = useMemo(() => parts.map((p) => p.h), [parts]);
   // One change: a note on it names its lines
-  const h = its.length === 1 ? hs[0] : undefined;
+  const h = its.length === 1 ? f.hunks[its[0]!.i] : undefined;
   const keys = its.map((x) => u.change.get(x.key) ?? "");
   // Its own marks alone draw it again: a change read to its end has hundreds of cards
   const { value: done } = useMemo(
     () => computed(() => keys.every((k) => marks.value.has(k))),
     [keys.join(",")]
   );
-  const { value: remembered } = useMemo(
-    () => computed(() => Object.keys(marksOn(f.path)).join(",")),
-    [f.path]
-  );
-  const ix = its.map((x) => x.i);
+  const ix = parts.map((p) => p.at);
   // Each the same while what it's read from is, so the lines drawn from them keep their rows (Lines.tsx)
   const all = doubtsOf(review);
   const doubted = useMemo(
-    () => all.filter((d) => d.file === f.path && ix.includes(d.hunk)),
-    [all, f.path, ix.join(",")]
+    () =>
+      all.filter((d) => d.file === f.path && its.some((x) => x.i === d.hunk)),
+    [all, f.path, its]
   );
   // Each call once: the file's on its first card, one on lines at them
   const pre = prereviews.value.get(active.value ?? "");
@@ -162,7 +183,13 @@ function Card({
       parts.map((p, k) => ({
         h: p.h,
         calls: placed.at[k],
-        doubts: doubted.filter((d) => d.hunk === p.it.i),
+        // One on lines as you left them is on none of what's shown of its change
+        doubts: doubted.filter(
+          (d) =>
+            d.hunk === p.it.i &&
+            (!since ||
+              (d.lines[0] < p.h.new + p.h.newLines && d.lines[1] >= p.h.new))
+        ),
       })),
     [parts, placed, doubted]
   );
@@ -198,22 +225,18 @@ function Card({
             ? ""
             : f.status;
   // Its mode once, on the card whose check holds it (packages/core/src/marks.ts#changeMark)
-  const status = [kind, its[0]!.i <= 0 && modeSaid(f)]
+  const status = [
+    then ? `since your check, ${ago(then.at)}` : kind,
+    its[0]!.i <= 0 && modeSaid(f),
+  ]
     .filter(Boolean)
     .join(", ");
   const at =
-    parts.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
+    its.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane
   const side = parts.some((p) => sideOf(p.it.key, p.h));
   const sides2 = parts.some((p) => twoSided(p.h));
-  // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
-  const prior = useMemo(
-    () => (done ? [] : hs.map((x) => priorOf(u, f.path, x.lines))),
-    [done, hs, u, remembered]
-  );
-  // Whole at first; what moved since your review a press away (Shift and Q flips the card picked)
-  const [whole, setWhole] = useState(true);
-  const gaps = useGaps(f, ix, useNear(card));
+  const gaps = useGaps(read?.f ?? f, ix, useNear(card), f);
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out: deep code reads at the left
   const { tabWidth } = settings.value;
   const cut = useMemo(
@@ -230,14 +253,10 @@ function Card({
   // A call or a doubt on lines pins to them as the agent's mark in their numbers' room, which the card widens for it
   const pins = doubted.length > 0 || placed.at.some((x) => x.length > 0);
   // Each call and doubt once, its mark beside what it's about: one on lines at their numbers while they're drawn; the file's, and
-  // those on lines folded away or read as what moved since your review, behind the header's mark
-  const lined = (k: number) => drawn.shown && !(prior[k] && !whole);
-  const headCalls = [
-    ...top,
-    ...placed.at.flatMap((x, k) => (lined(k) ? [] : x)),
-  ];
+  // those on lines folded away or not shown, behind the header's mark
+  const headCalls = [...top, ...(drawn.shown ? [] : placed.at.flat())];
   const headDoubts = doubted.filter(
-    (d) => !lined(parts.findIndex((p) => p.it.i === d.hunk))
+    (d) => !(drawn.shown && mapParts.some((p) => p.doubts.includes(d)))
   );
   const agent = (headCalls.length > 0 || headDoubts.length > 0) && (
     <CallPop calls={headCalls} doubts={headDoubts} />
@@ -287,7 +306,9 @@ function Card({
           <span>{base}</span>
         </span>
         {must && keys.some((k) => u.must.has(k)) && <MustMark />}
-        {status && <span class={`where ${f.status}`}>{status}</span>}
+        {status && (
+          <span class={`where ${then ? "" : f.status}`}>{status}</span>
+        )}
         <span class="spacer" />
         {hs.length > 0 && (
           <span class="num counts">
@@ -330,7 +351,7 @@ function Card({
         >
           <CheckButton
             state={done ? "done" : "todo"}
-            label={parts.length > 1 ? "this file's changes" : "this change"}
+            label={its.length > 1 ? "this file's changes" : "this change"}
             onClick={onCheck}
           />
         </span>
@@ -350,25 +371,9 @@ function Card({
                 every={settings.value.minimap === "on"}
               />
             )}
-            {/* Since your review or the whole, floating at the card's top right under its header as you read down it */}
-            {prior.some(Boolean) && (
-              <div class="sincefloat">
-                <span class="sincetoggle" onClick={(e) => e.stopPropagation()}>
-                  <Seg
-                    value={whole ? "whole" : "since"}
-                    onChange={(v) => setWhole(v === "whole")}
-                    options={[
-                      { value: "since", label: "Since your review" },
-                      { value: "whole", label: "Whole" },
-                    ]}
-                  />
-                </span>
-              </div>
-            )}
             {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}
             <div class={`cscroll ${side ? "split" : ""}`}>
-              {parts.map(({ it, h: x }, k) => {
-                const then = prior[k];
+              {parts.map(({ it, at, h: x }, k) => {
                 // The lines the node it's read under names: lit, their numbers saying what it names
                 const link = review.links.find(
                   (l) =>
@@ -380,7 +385,10 @@ function Card({
                     )
                 );
                 const focus: Focus | undefined =
-                  link?.lines && reaches(x, link.lines)
+                  // By the lines before the change, none are named in what moved since
+                  link?.lines &&
+                  !(since && link.lines.side === "-") &&
+                  reaches(x, link.lines)
                     ? {
                         ...link.lines,
                         title: `This node names these lines, by ${link.ref}`,
@@ -388,7 +396,7 @@ function Card({
                     : undefined;
                 const own = mapParts[k]!.doubts;
                 return (
-                  <Fragment key={it.key}>
+                  <Fragment key={at}>
                     {gaps.at(
                       k,
                       side,
@@ -397,7 +405,9 @@ function Card({
                       between(ix, k).length > 0 && (
                         <LeftOut
                           f={f}
-                          hs={between(ix, k).map((i) => f.hunks[i]!)}
+                          hs={between(ix, k).map(
+                            (i) => (read?.f ?? f).hunks[i]!
+                          )}
                           side={side}
                           sides={gaps.sides}
                         />
@@ -405,9 +415,7 @@ function Card({
                     )}
                     {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
                     <div data-hunk={it.key} class="hpart">
-                      {then && !whole ? (
-                        <SinceLines then={then} now={x.lines} />
-                      ) : side ? (
+                      {side ? (
                         <Split
                           path={f.path}
                           h={x}

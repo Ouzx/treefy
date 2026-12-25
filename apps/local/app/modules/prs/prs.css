@@ -156,7 +156,8 @@
   letter-spacing: -0.01em;
 }
 .chn-says {
-  flex: 0 100 auto;
+  /* What room the name leaves it */
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -178,6 +179,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg-2);
+}
+/* In a narrow place, the Wizard's side, its name and a menu of the rest */
+.chain.tight > :is(.chn-base, .chn-sep, .chn-l, .chn-more:not(.narrow)),
+.chain.tight .chn-says {
+  display: none;
+}
+.chain.tight > .chn-more.narrow {
+  display: inline-flex;
 }
 @media (max-width: 1100px) {
   .chn-says {

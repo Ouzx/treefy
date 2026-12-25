@@ -6,41 +6,36 @@ import { docView } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { paint, useTokens } from "../../shared/highlight";
 import { PathIcon } from "../../shared/icons";
+import type { Units } from "../../shared/marks";
 import { fileNamed, openRefAt, repoFiles } from "../../shared/named";
 import { useText } from "../../shared/text";
 import { plural, splitPath } from "../../shared/util";
 import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
-import { joined } from "./one";
-import type { Joined, One, Pair } from "./one";
+import { hadOf, pairAt } from "./one";
+import type { One } from "./one";
 import { linesOf, prose, refsOf, short } from "./prose";
+import type { News } from "./since";
 
-/** What a node says: the doc's nodes it stands for, and how it changed. */
-type Says = Pick<One, "key" | "kind" | "pairs">;
+/** What a node says: the doc's nodes it stands for, how it changed, and what its words are to you since your last check. */
+type Says = Pick<One, "key" | "kind" | "pairs" | "had">;
 
 /** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
-function saysOf(v: DocView, id: string): Says {
-  const find = (list: readonly Joined[]): Joined | undefined => {
-    for (const x of list) {
-      const got = x.id === id || x.was === id ? x : find(x.kids);
-      if (got) {
-        return got;
-      }
-    }
-    return undefined;
-  };
-  const x = find(joined(v));
-  const diff = v.m.byId.get(id)?.diff;
-  const pair: Pair =
-    x?.was === undefined
-      ? diff === "-"
-        ? { was: { v, id } }
-        : { now: { v, id } }
-      : { now: { v, id: x.id }, was: { v, id: x.was } };
+function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
+  const pair = pairAt(v, id);
+  const had = pair && hadOf(pair, u, news);
   return {
     key: `${v.doc.path}#${id}`,
-    kind: pair.was ? (pair.now ? "chg" : "del") : diff === "+" ? "add" : "",
-    pairs: v.m.byId.has(id) ? [pair] : [],
+    kind:
+      had || (pair?.was && pair.now)
+        ? "chg"
+        : pair?.was
+          ? "del"
+          : v.m.byId.get(id)?.diff === "+"
+            ? "add"
+            : "",
+    pairs: pair ? [pair] : [],
+    ...(had && { had: [had] }),
   };
 }
 
@@ -180,16 +175,20 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
 export function NodeCard({
   v,
   id,
+  u,
+  news,
   has,
   sel,
 }: {
   v: DocView;
   id: string;
+  u: Units;
+  news?: News;
   has: boolean;
   /** What the keys act on: no change of it is picked. */
   sel?: boolean;
 }) {
-  const says = useMemo(() => saysOf(v, id), [v, id]);
+  const says = useMemo(() => saysOf(v, id, u, news), [v, id, u, news]);
   return (
     <div
       class={`nodecard ${sel ? "sel" : ""}`}

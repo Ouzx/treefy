@@ -19,6 +19,7 @@ import type { Fold } from "../wizard/walk";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { nameOf } from "./prose";
+import type { News } from "./since";
 
 /** The place of what no node of a tree doc holds, as if it were a doc: the tree's last branch, Everything else. */
 export const LOOSE = "∅";
@@ -62,6 +63,8 @@ export interface One {
   /** Whether there's something to review in it or under it, or a call of your agent's to read. */
   touched: boolean;
   up?: One;
+  /** What each of its pairs' words are to you, while the pages hold what's new to you alone. */
+  had?: readonly Had[];
   /** What hangs under it, made as it's first asked for: a workspace's untouched docs are read only once unfolded. */
   readonly kids: readonly One[];
   /** A group of Everything else: why it's one, and its changes. */
@@ -165,6 +168,57 @@ export function joined(v: DocView): Joined[] {
   return roots;
 }
 
+const pairsBy = new WeakMap<DocView, ReadonlyMap<string, Pair>>();
+/** A node of a doc by any of its ids, before the change or after it, the two together. */
+export function pairAt(v: DocView, id: string): Pair | undefined {
+  let pairs = pairsBy.get(v);
+  if (!pairs) {
+    const all = new Map<string, Pair>();
+    const walk = (list: readonly Joined[]) => {
+      for (const x of list) {
+        const pair = pairOf(v, x);
+        all.set(x.id, pair);
+        if (x.was !== undefined) {
+          all.set(x.was, pair);
+        }
+        walk(x.kids);
+      }
+    };
+    walk(joined(v));
+    pairs = all;
+    pairsBy.set(v, pairs);
+  }
+  return pairs.get(id);
+}
+const pairOf = (v: DocView, x: Joined): Pair =>
+  x.n.diff === "-"
+    ? { was: { v, id: x.id } }
+    : {
+        now: { v, id: x.id },
+        ...(x.was !== undefined && { was: { v, id: x.was } }),
+      };
+
+/**
+ * What a node's words are to you since you last checked them: `true` where they're as you left them, their lines then where they moved,
+ * nothing where the change has none of them or you never checked them.
+ */
+export type Had = true | readonly string[] | undefined;
+export function hadOf(pair: Pair, u: Units, news: News | undefined): Had {
+  if (!news) {
+    return undefined;
+  }
+  const keys = [pair.now, pair.was].flatMap(
+    (p) =>
+      (p && u.node.get(`${p.v.doc.path}#${p.id}`))?.filter((k) =>
+        u.words.has(k)
+      ) ?? []
+  );
+  return (
+    (keys.length > 0 && keys.every((k) => news.old.has(k))) ||
+    keys.map((k) => news.was.get(k)?.lines).find(Boolean)
+  );
+}
+
 const namesBy = new WeakMap<DocView, ReadonlyMap<string, string>>();
 /** A node of a doc by its name, a removed one apart from one of that name now: its id is only its place, which moves. */
 function keyOf({ v, id }: Part) {
@@ -203,8 +257,24 @@ export function oneTree(
   /** What the tree is called where no doc is its root. */
   title: string,
   /** Your agent's ✗ and ? on the change (treefy prereview). */
-  calls: readonly TourStep[] = []
+  calls: readonly TourStep[] = [],
+  /** What's new to you alone (since.ts): what's old is as what the change leaves alone. */
+  news?: News
 ): OneTree {
+  const isNew = (k: string) => !news?.old.has(k);
+  if (news) {
+    // What it says of what you've read and nobody touched since, you've read too
+    calls = calls.filter(({ at: { doc, node } }) => {
+      const v = views.find((x) => x.doc.path === doc);
+      const keys =
+        v && node
+          ? [...v.m.names].flatMap(([id, n]) =>
+              n === node ? (u.node.get(`${doc}#${id}`) ?? []) : []
+            )
+          : (u.doc.get(doc ?? "") ?? []);
+      return !keys.length || keys.some(isNew);
+    });
+  }
   // The docs as the change leaves them: the review's own over the working tree's
   const mine = new Map(views.map((v) => [v.doc.path, v]));
   const attachOf = new Map<string, Attach[]>(
@@ -280,7 +350,7 @@ export function oneTree(
   const busy = new Set<string>();
   for (const doc of [
     ...views.flatMap((v) =>
-      u.doc.get(v.doc.path)?.length ? [v.doc.path] : []
+      u.doc.get(v.doc.path)?.some(isNew) ? [v.doc.path] : []
     ),
     ...[...saidAt.values()].map(([c]) => c!.at.doc!),
   ]) {
@@ -329,17 +399,10 @@ export function oneTree(
   const mustAt = ({ v, id }: Part) =>
     v.must.has(id) &&
     !v.must.has(id.slice(0, Math.max(0, id.lastIndexOf("."))));
-  const pairOf = (v: DocView, x: Joined): Pair =>
-    x.n.diff === "-"
-      ? { was: { v, id: x.id } }
-      : {
-          now: { v, id: x.id },
-          ...(x.was !== undefined && { was: { v, id: x.was } }),
-        };
   const ownOf = (pairs: readonly Pair[]) => [
     ...new Set(
       partsOf({ pairs }).flatMap(
-        (p) => u.node.get(`${p.v.doc.path}#${p.id}`) ?? []
+        (p) => u.node.get(`${p.v.doc.path}#${p.id}`)?.filter(isNew) ?? []
       )
     ),
   ];
@@ -370,8 +433,24 @@ export function oneTree(
     }: { x?: Joined; title?: string; touched: boolean }
   ): Omit<One, "kids"> => {
     const [main, place] = pairs;
-    const said = main ? kindOf(main) : "";
     const lead = pairs.at(-1);
+    const own = ownOf(pairs);
+    const had = news && pairs.map((p) => hadOf(p, u, news));
+    // Since your last check its words may be as you left them, or changed from what you read, though they're new to the change
+    const read = had?.some(Boolean);
+    const kinds = pairs.map((p, i): Kind => {
+      const kind = kindOf(p);
+      return !own.length && news
+        ? ""
+        : had?.[i] === true
+          ? p.now?.v.links.has(p.now.id)
+            ? "code"
+            : ""
+          : had?.[i]
+            ? "chg"
+            : kind;
+    });
+    const said = main ? kinds[0]! : "";
     return {
       key: partsOf({ pairs }).map(keyOf)[0]!,
       // Under the name its place gives it, else its own
@@ -380,16 +459,16 @@ export function oneTree(
         (main && nameOf(main.now ?? main.was!)) ||
         called,
       pairs,
-      ...(x?.from && {
-        from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
-      }),
-      ...(x?.turned && { turned: true as const }),
+      ...(read && { had }),
+      ...(!read &&
+        x?.from && {
+          from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
+        }),
+      ...(!read && x?.turned && { turned: true as const }),
       kind:
-        (said === "" || said === "code") && place && kindOf(place)
-          ? "chg"
-          : said,
+        (said === "" || said === "code") && place && kinds[1] ? "chg" : said,
       must: partsOf({ pairs }).some(mustAt),
-      own: ownOf(pairs),
+      own,
       said: [...new Set(partsOf({ pairs }).flatMap(saidOn))],
       touched,
     };
@@ -423,7 +502,7 @@ export function oneTree(
     return one;
   };
 
-  const rest = restOf(review, u, excused);
+  const rest = restOf(review, u, excused, isNew);
   const more = () => [
     ...tops.slice(1).map((d) => whole(d)),
     ...(rest
@@ -521,11 +600,32 @@ export function oneTree(
   };
 }
 
-/** A node in the change read again: the one of its name in its doc, wherever that is now. */
-export function sameIn(tree: OneTree, o: One): One | undefined {
-  const { doc } = placeOf(o);
+/** The node next to one in a walk of its tree, after it or before, from one the walk leaves out too: a heading, one the change leaves alone. */
+export function beside(
+  walk: readonly One[],
+  from: One,
+  down: boolean
+): One | undefined {
+  const i = walk.indexOf(from);
+  if (i !== -1) {
+    return walk[i + (down ? 1 : -1)];
+  }
+  const way = (o: One): number[] =>
+    o.up ? [...way(o.up), o.up.kids.indexOf(o)] : [];
+  const at = way(from);
+  const after = (o: One) => {
+    const to = way(o);
+    const k = to.findIndex((x, j) => x !== at[j]);
+    return k !== -1 && (at[k] === undefined || to[k]! > at[k]);
+  };
+  return down ? walk.find(after) : walk.findLast((o) => !after(o));
+}
+
+/** A node in the change read again, by its key: the one of its name in its doc, wherever that is now. */
+export function sameIn(tree: OneTree, key: string): One | undefined {
+  const doc = key.slice(0, key.indexOf("#"));
   const look = (x: One): One | undefined => {
-    if (x.key === o.key) {
+    if (x.key === key) {
       return x;
     }
     for (const k of x.kids) {
@@ -536,7 +636,7 @@ export function sameIn(tree: OneTree, o: One): One | undefined {
     }
     return undefined;
   };
-  const top = doc === undefined ? undefined : tree.at(doc);
+  const top = tree.at(key === LOOSE || doc === LOOSE ? LOOSE : doc);
   return top && look(top);
 }
 
@@ -550,13 +650,16 @@ const byKey = (root: One, key: string) => {
 function restOf(
   review: Review,
   u: Units,
-  excused: ReadonlyMap<string, string>
+  excused: ReadonlyMap<string, string>,
+  isNew: (mark: string) => boolean
 ) {
-  const items = changesFor("loose", review);
+  const keyOf = (x: Item) => u.change.get(x.key);
+  const items = changesFor("loose", review).filter((x) =>
+    isNew(keyOf(x) ?? "")
+  );
   if (!items.length) {
     return undefined;
   }
-  const keyOf = (x: Item) => u.change.get(x.key);
   const steps = walkOf({
     auto: [
       {
@@ -769,7 +872,9 @@ export function pageOf(
   rows: readonly Row[],
   review: Review,
   asked: ReadonlySet<string>,
-  shown: (it: Item) => boolean
+  shown: (it: Item) => boolean,
+  /** What's as you left it when you checked it: there only on a node asked for. */
+  old: (it: Item) => boolean = () => false
 ): Piece[] {
   const home = new Map<string, One>();
   const out: Piece[] = [];
@@ -836,7 +941,10 @@ export function pageOf(
     if (!heads(o)) {
       headings();
     }
-    const all = o.own.length ? itemsOf(o, review) : [];
+    const all =
+      o.own.length || asked.has(o.key)
+        ? itemsOf(o, review).filter((x) => !old(x) || !o.own.length)
+        : [];
     const mine = all.filter((x) => !home.has(x.key));
     const under = new Set(all.flatMap((x) => home.get(x.key) ?? []));
     for (const x of mine) {

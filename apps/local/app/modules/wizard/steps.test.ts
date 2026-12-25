@@ -16,7 +16,8 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { autoTour, fromTour, stayedOn, turnOf } = await import("./steps");
+const { autoTour, fromTour, stayedOn, stepsSince, turnOf } =
+  await import("./steps");
 
 const file = (path: string): FileChange => ({
   path,
@@ -138,4 +139,53 @@ test("the step read is the same one in the walk made again: by what it is, else 
   const twice = [step("Look"), step("Look")];
   expect(turnOf(twice, 0)).not.toBe(turnOf(twice, 1));
   expect(turnOf([step("Kept", "Kept"), ...twice], 2)).toBe(turnOf(twice, 1));
+});
+
+test("since your last check: a step you had done or read is out, one with some of it old holds the rest; the step read gives way to the nearest", () => {
+  const item = (path: string) => ({ key: path, f: { path }, i: 0 }) as never;
+  const u = { change: new Map(["a", "b", "c"].map((k) => [k, k])) } as never;
+  const step = (title: string, keys: string[], more = {}) =>
+    ({
+      title,
+      text: "",
+      at: { file: title },
+      keys,
+      items: keys.map(item),
+      ...more,
+    }) as never;
+  const all = [
+    step("read", []),
+    step("done", ["a"]),
+    step("some", ["a", "b"]),
+    step("rest", ["a", "c"], {
+      items: [],
+      folds: [
+        {
+          title: "Tests",
+          items: [item("a")],
+          keys: ["a"],
+          files: [{ path: "a" }],
+        },
+        {
+          title: "Docs",
+          items: [item("c")],
+          keys: ["c"],
+          files: [{ path: "c" }],
+        },
+      ],
+    }),
+  ] as Parameters<typeof stepsSince>[0];
+  const now = stepsSince(
+    all,
+    { old: new Set(["a"]), was: new Map() },
+    u,
+    (s) => s.title === "read"
+  );
+  expect(now.map((s) => [s.title, s.keys, s.items.length])).toEqual([
+    ["some", ["b"], 1],
+    ["rest", ["c"], 0],
+  ]);
+  expect(now[1]!.folds!.map((f) => f.title)).toEqual(["Docs"]);
+  expect(stayedOn(now, all[1]!, 1, all)).toBe(0);
+  expect(stayedOn(all, now[1]!, 1, now)).toBe(3);
 });

@@ -1,24 +1,7 @@
-/* Since your review or the whole: no row of its own, it floats at the card's top right, held under the card's header as you read
-   down a long card, gone with the card */
-.sincefloat {
-  position: sticky;
-  top: calc(var(--stick, 0px) + var(--ch) + 8px);
-  z-index: 2;
-  height: 0;
-  display: flex;
-  justify-content: flex-end;
-  pointer-events: none;
-}
-.sincetoggle {
-  margin: 6px 12px 0 0;
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-2);
-  pointer-events: auto;
-  transition: margin-right var(--duration-fast) var(--ease-smooth-out);
-}
-/* Clear of the card's minimap, whatever its size, 3 px from the card's edge and as far from the toggle as the frame over it needs */
-.minimap.on ~ .sincefloat > .sincetoggle {
-  margin-right: calc(var(--mmw) + 13px);
+/* Since your last check, or all of it: lit while the pages hold only what's new to you, as the commits picked are */
+.csince.on {
+  color: var(--accent);
+  background: var(--accent-soft);
 }
 .sheet.interdiff {
   width: min(760px, 100%);

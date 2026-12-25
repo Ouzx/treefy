@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { escapeRegExp } from "@treefy/core";
+import { changeMark, escapeRegExp } from "@treefy/core";
 import type { Anchor, Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
@@ -41,6 +41,7 @@ import {
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
+import { wholeFor } from "../review/since";
 import {
   cursorTo,
   find,
@@ -512,7 +513,7 @@ const cardIn = (view: string, file: string, key: string) => {
 /**
  * Brings lines `i` to `j` of a change into view where a view draws it, once drawn: its card unfolded when reviewed, the first line's row
  * brought where asked by the list that draws it (shared/VList.tsx), however far off it is; then the rows drawn of those lines, and whether
- * they're old beside new. With no lines, or read as what moved since your review, the card alone. Undefined when a newer walk began.
+ * they're old beside new. With no lines, the card alone. Undefined when a newer walk began.
  */
 async function linesIn(
   view: string,
@@ -570,6 +571,14 @@ async function linesIn(
   return { card, rows, split };
 }
 
+/** A change to be read whole, though the page holds what's new to you alone: its lines are counted in all of it. */
+const allOf = (review: Review, file: string, hunk: number) => {
+  const f = review.files.find((x) => x.path === file);
+  if (f) {
+    wholeFor(changeMark(f, hunk));
+  }
+};
+
 /** Lights a view's lines a moment, each side of them old beside new. */
 const flashRows = (rows: HTMLElement[]) => {
   for (const row of rows) {
@@ -601,6 +610,9 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
     });
   } else if (s.kind === "code") {
     pickChange(review, s.file, s.hunk);
+  }
+  if (s.kind === "code") {
+    allOf(review, s.file, s.hunk);
   }
   await drawn();
   if (me !== walking) {
@@ -634,7 +646,6 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   }
   const row = got.rows[0];
   if (!row) {
-    // Read as what moved since your review: the change itself, lit
     return flash(got.card);
   }
   const el = got.split ? row.children[s.sign === "-" ? 0 : 1] : row;
@@ -674,6 +685,7 @@ export async function showFile(file: string, lines?: [number, number]) {
   } else {
     pickChange(review!, file, hunk);
   }
+  allOf(review!, file, hunk);
   await drawn();
   const pane = walk ? ".wmain" : ".chgpane";
   walk?.open(hk(file, hunk));
