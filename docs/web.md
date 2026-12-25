@@ -359,6 +359,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a why that only says what its section's title does left out: not reviewed yet, approved with its checks passing, merged (apps/local/app/shared/inbox.ts#echoes)
 │   │   │     W and S walk the rows shown
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
+│   │   │     sorted by one function, which G reads too (apps/local/app/modules/overview/turns.ts#sorting)
 │   │   │     ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; merged lately: while its branch is here, else a week
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read in its repo, unless GitHub approved it (apps/local/app/shared/prs.ts#headsOf)
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (apps/local/app/shared/inbox.ts#WRITING)
@@ -402,6 +403,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a node the change reworded or moved is one row, by its name, its line before the change with it (apps/local/app/modules/review/one.ts#joined)
 │   │   │     last, Everything else: code no node explains, then what needs none, grouped as the Wizard's closing step groups it (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/review/one.ts#LOOSE)
 │   │   │     a check marks what's read beside the tree with the row picked: the node; folded, or a heading with nothing of its own, all under it (apps/local/app/modules/review/one.ts#covers)
+│   │   │     a node's last card marks its reworded words too, as they're read over it; Space again, or its foot's button, goes on to the next with something left, named there; with none left, it names the verdict's keys (ADR-156, apps/local/app/modules/review/Panes.tsx, apps/local/app/modules/review/Review.tsx#allRead)
 │   │   │     a workspace's untouched docs are read as they're unfolded; a row that says what it said isn't drawn again, so W and S answer at once in a tree of 1,600 rows
 │   │   │     the change read again, as an agent commits, leaves the pick, the tree and what you read where they were
 │   │   ├── The node picked → its name, what it says and its section as one text, then its code → apps/local/app/modules/review/Panes.tsx#Panes, apps/local/app/modules/review/NodeCard.tsx#NodeWords
@@ -492,7 +494,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
 │   │   │     a branch's rounds: Shift+C diffs the revision you last marked at with now, again the one before, and on round; no chips (apps/local/app/modules/review/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
-│   │   │     its bar in Diff's header, icons alone, and in Review's once all is read; R and ⇧R in both (apps/local/app/modules/diff/Diff.tsx)
+│   │   │     its bar in Diff's header, icons alone, and in Review's once all is read; at the Wizard's end, in words; R and ⇧R in all three; approved with a must-fix open, it says so (apps/local/app/modules/diff/Diff.tsx)
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens a note's box on what's picked, a must-fix (apps/local/app/store.ts#Noting); each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     on a PR's change, sent to GitHub as your review, the setting Send my verdict to GitHub: ask each time (the default), always, never (apps/local/app/modules/review/github.ts#onGitHub)
 │   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first, not the app's own asks to your agent; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
@@ -500,11 +502,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a file whose every change is checked marked Viewed on GitHub, unmarked as one is unchecked; a setting, on by default; nobody is told (apps/local/app/modules/review/Verdict.tsx#useViewed, apps/local/app/modules/review/github.ts)
 │   │   │     each on the PR of the repo it's in (ADR-142)
 │   │   │     at the head reviewed, a post at a time, a failure said once; the branch's whole files, so none while commits of it are picked; from where they stood when last told, so an undo in another view unmarks too (apps/local/app/modules/review/Verdict.tsx#tellViewed)
-│   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview sorts by it (apps/local/app/modules/review/Verdict.tsx#turnIn)
-│   │   │     a commit already in the integration branch no one's: done, already in it, unless changes were asked for or it was approved (apps/local/app/shared/inbox.ts#turnFor, apps/local/app/modules/review/Verdict.tsx#turnIn)
+│   │   │     yours when it changed or the agent answered since you looked, the agent's while a must-fix is open; Overview sorts by it (apps/local/app/modules/overview/turns.ts#sorting)
 │   │   │     a revision is a branch's head commits, or a hash of what a worktree changed, the same from a workspace and from the repo in it (packages/core/src/marks.ts#revOf); when you looked, kept as you leave, both in your review (apps/local/app/modules/review/Verdict.tsx#useLooked)
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
-│   │   │     G, anywhere, opens the next branch or worktree whose turn is yours, none the inbox leaves out as no longer anyone's; found by the copies kept, else by reading each anew (apps/local/app/modules/review/Verdict.tsx#nextYours, apps/local/modules/review/review.routes.ts#reviewRoutes)
+│   │   │     G, anywhere, opens the next of Overview's Your turn, in its order and by its sorting, so never one that waits on your agent; found by the copies kept, else by reading each anew (apps/local/app/modules/overview/turns.ts#nextYours, apps/local/modules/review/review.routes.ts#reviewRoutes)
 │   │   │     and the rest of its file (apps/local/app/modules/review/Verdict.tsx)
 │   │   └── Its commits → a branch's, all, one, or a range with shift, picked by C; the tree of those, the marks, verdict and turn the branch's → apps/local/app/modules/review/Commits.tsx#Commits
 │   │         (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
@@ -517,6 +518,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its bar held at the bottom of the screen, its counter and its arrows the only ones; a step picked shows at once (apps/local/app/modules/wizard/wizard.css)
 │   │     W and S walk the steps, D goes into the step's changes and A back out, attached before the paint, so a key right behind another acts on the step that one went to; the arrows scroll the step; F adds it to the session
 │   │     Mark reviewed, next, Space on a step, Enter twice and its circle mark everything in it, its must-read changes too, as you read it whole; Check all, over many steps, leaves those (ADR-156, apps/local/app/modules/wizard/Wizard.tsx#Walk)
+│   │     at its last step, one skipped before it comes next; with all of it reviewed, the verdict is beside its button, in words, R and ⇧R anywhere in it (apps/local/app/modules/review/Verdict.tsx#VerdictBar)
+│   │     a step's place is said over it only where two in a row share it, never its own name again
 │   │     a node the change reworded is one step and one row, with the marks of its words before and after and of the code either names; a tour's step that names it finds it as the change leaves it (apps/local/app/modules/wizard/steps.ts#wasOf, apps/local/app/modules/wizard/steps.ts#marksOf, apps/local/app/modules/wizard/steps.ts#fromTour)
 │   │     another node of the step's flow pressed says what it says right under the tree, till it's pressed again; nothing on the page leads to another (apps/local/app/modules/wizard/Wizard.tsx#Context)
 │   │     a group's line folds it all along, its edges too, and its right end is its check; it never moves under a press (apps/local/app/modules/wizard/folds.css)

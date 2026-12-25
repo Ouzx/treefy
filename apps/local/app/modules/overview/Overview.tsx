@@ -1,43 +1,24 @@
-import type { Review } from "@treefy/core";
-import { factsOf, revOf } from "@treefy/core";
+import { factsOf } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
-import { docView } from "../../shared/derive";
 import { Check, ChevronRight, Info, Sparkles } from "../../shared/icons";
-import { groupOf, rowsOf, sortOf } from "../../shared/inbox";
-import type { Row, Section, Sorted } from "../../shared/inbox";
+import { groupOf, rowsOf } from "../../shared/inbox";
+import type { Section } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
-import { units } from "../../shared/marks";
 import { walk } from "../../shared/Modal";
 import { fileNamed, peek, useRepoFiles } from "../../shared/named";
-import {
-  allPrs,
-  graphOf,
-  graphs,
-  headsOf,
-  prsHere,
-  remotes,
-} from "../../shared/prs";
+import { allPrs, graphs, prsHere, remotes } from "../../shared/prs";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey } from "../../shared/Tip";
 import { paced, plural } from "../../shared/util";
-import {
-  changes,
-  loadReview,
-  marksIn,
-  notes,
-  project,
-  reviews,
-  SETUP_ASK,
-} from "../../store";
-import type { Pr } from "../../types";
-import { isNews, readPrs } from "../prs/Prs";
-import { seen, verdicts } from "../review/Verdict";
+import { changes, loadReview, project, reviews, SETUP_ASK } from "../../store";
+import { readPrs } from "../prs/Prs";
 import { AskButton } from "../session/Ask";
 import { CommitRow, InboxRow } from "./InboxRow";
 import { MergeOrder, ordered } from "./MergeOrder";
 import { pageOf, Pager } from "./pager";
+import { sorting } from "./turns";
 
 /** Your agent asked to set treefy up here, as the skill says. */
 const InitNow = () => (
@@ -67,26 +48,6 @@ export const SECTION: Record<Section, { title: string; about: string }> = {
     about: "merged; a branch still here offers to clean up",
   },
 };
-
-/** A row of the inbox, sorted: its section, why, next action, and the date it sorts by. */
-export type Sorting = Row & { sorted: Sorted; date?: string };
-
-/** Every change of a review marked reviewed here: its marks read once per review. */
-const all = new WeakMap<Review, string[]>();
-function markedAll(entry: string, r: Review) {
-  let keys = all.get(r);
-  if (!keys) {
-    all.set(
-      r,
-      (keys = units(
-        r,
-        r.docs.map((d) => docView(r, d))
-      ).all)
-    );
-  }
-  const mine = marksIn(entry);
-  return keys.length > 0 && keys.every((k) => mine.has(k));
-}
 
 /** The inbox's reads of the PRs, as the server tells changes. */
 const again = paced(() => void readPrs().catch(() => {}), 3000);
@@ -165,50 +126,7 @@ export function Overview() {
     [p.entries, allPrs.value, remotes.value, by]
   );
   const groups = groupOf(
-    changed.flatMap((row): Sorting[] => {
-      const { entry, prs } = row;
-      const id = entry?.id;
-      const r = id ? reviews.value.get(id) : undefined;
-      const sorted = sortOf(
-        {
-          kind: entry ? (entry.target.kind as "branch" | "worktree") : "pr",
-          prs,
-          ...(entry?.date && { date: entry.date }),
-          ...(row.dirty && { dirty: true }),
-          ...(entry?.stale && { stale: entry.stale }),
-          ...(id && {
-            rev: r && revOf(r),
-            heads: headsOf(r),
-            notes: notes.value.filter((n) => n.entry === id),
-            seen: seen.value[id],
-            verdict: verdicts.value[id],
-            marked: !!r && markedAll(id, r),
-          }),
-          ...(!entry && { news: prs.some(isNews) }),
-          into: prs.some((x) => {
-            const g = graphOf(x);
-            return (
-              x.head === g?.base || !!g?.prs.some((q) => q.base === x.head)
-            );
-          }),
-        },
-        now
-      );
-      if (!sorted) {
-        return [];
-      }
-      // The newest of what each of its PRs says
-      const last = (of: (x: Pr) => string | undefined) =>
-        prs
-          .flatMap((x) => of(x) ?? [])
-          .sort()
-          .at(-1);
-      const date =
-        sorted.section === "merged"
-          ? last((x) => x.closed)
-          : (entry?.date ?? last((x) => x.updated) ?? last((x) => x.created));
-      return [{ ...row, sorted, ...(date && { date }) }];
-    })
+    changed.flatMap((row) => sorting(row, reviews.value, now) ?? [])
   );
 
   const commits = p.entries.filter((e) => e.target.kind === "commit");

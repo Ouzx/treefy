@@ -252,20 +252,6 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
   };
 }
 
-/**
- * Whose turn a change is, as the app says it: turnOf's; but a commit already in the integration branch with nothing asked of it,
- * no changes requested and no approval, is done, no one's to review. One with changes asked for or approved keeps that state.
- */
-export function turnFor(
-  e: Pick<Entry, "integrated"> | undefined,
-  x: Parameters<typeof turnOf>[0]
-) {
-  const t = turnOf(x);
-  return e?.integrated && !t.state
-    ? { turn: "done" as const, why: `already in ${e.integrated}` }
-    : t;
-}
-
 /** A row of the inbox: a branch or worktree here, or a branch origin has a PR for, with its PRs; or PRs with no row, by the first one's id. */
 export interface Row {
   id: string;

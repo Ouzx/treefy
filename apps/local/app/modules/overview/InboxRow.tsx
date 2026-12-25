@@ -31,7 +31,7 @@ import type { Entry, Pr } from "../../types";
 import { askCheckout, askCleanup, askMerge } from "../prs/actions";
 import { PrRef } from "../prs/PrRef";
 import { CheckDot, readPrs } from "../prs/Prs";
-import type { Sorting } from "./Overview";
+import type { Sorting } from "./turns";
 
 /** A row's review read ahead once the pointer rests on it (S2), so pressing it opens on what's loaded. */
 export const ahead = (entry?: string) =>

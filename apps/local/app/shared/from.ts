@@ -97,7 +97,14 @@ export function fromRoute(
   const node = named && nodeWords(named);
   const picks = {
     overview: [],
-    review: [r.mode === "pr" && "PR", node ?? (r.doc && docWords(r.doc))],
+    // The code no flow holds is a doc of its own there, whose nodes go by their names (modules/review/one.ts#LOOSE)
+    review: [
+      r.mode === "pr" && "PR",
+      node ??
+        (r.doc === "∅"
+          ? (r.node ?? "Everything else")
+          : r.doc && docWords(r.doc)),
+    ],
     wizard: [`step ${(r.step ?? 0) + 1}`],
     files: [],
     docs: [r.doc && docWords(r.doc), node],

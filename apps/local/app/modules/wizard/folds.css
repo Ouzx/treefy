@@ -1,6 +1,7 @@
 /* The Wizard's closing step: a line a group of what needs no reading of its own; open, its reasons and its changes under it */
 .wfolds {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .wfold {
@@ -142,6 +143,16 @@
 .wpart > .chglist {
   margin: 0;
   padding: 0;
+}
+/* A phone: why it needs no reading goes under its name, whole */
+@media (max-width: 560px) {
+  .wfold-b {
+    flex-wrap: wrap;
+  }
+  .wfold-b > .faint {
+    flex: 1 1 100%;
+    white-space: normal;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .wfold-in {

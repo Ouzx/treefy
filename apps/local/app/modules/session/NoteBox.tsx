@@ -176,7 +176,14 @@ function Box({ n }: { n: Noting }) {
         ? s.getRangeAt(0).cloneRange()
         : undefined;
     const quoted = n.at.quote ? words.current : undefined;
-    const on = n.on ?? quoted ?? press ?? pickedFor(n.at);
+    // By its key on nothing with a place of its own, as code no node explains: at what the page reads, by its heading
+    const on =
+      n.on ??
+      quoted ??
+      press ??
+      pickedFor(n.at) ??
+      document.querySelector(".oneread > h2, .wcard > h2") ??
+      undefined;
     const lit = n.on instanceof Range ? n.on : quoted;
     if (lit) {
       CSS.highlights?.set("noted", new Highlight(lit));

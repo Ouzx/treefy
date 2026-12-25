@@ -71,13 +71,14 @@ import { FindBar, findKey } from "../find/FindBar";
 import { Help } from "../help/Help";
 import { Tour, TourOffer } from "../help/Tour";
 import { Overview } from "../overview/Overview";
+import { nextYours } from "../overview/turns";
 import { Palette } from "../palette/Palette";
 import { PeekKeys } from "../peek/Peek";
 import { Confirm } from "../prs/actions";
 import { Atlas } from "../prs/Atlas";
 import { sync, synced, syncing } from "../prs/Prs";
 import { ReviewView } from "../review/Review";
-import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
+import { askingVerdict, GitHubVerdict } from "../review/Verdict";
 import { Mention, notePicked } from "../session/Mention";
 import { nextNote, SessionDock } from "../session/Session";
 import { SettingsButton, SettingsDialog } from "../settings/Settings";
@@ -600,7 +601,9 @@ export function Shell() {
       <div class="toasts" aria-live="polite">
         {toasts.value.map((t) => (
           <div key={t.id} class={`toast ${t.out ? "out" : ""}`}>
-            <Keyed text={t.text} />
+            <span>
+              <Keyed text={t.text} />
+            </span>
           </div>
         ))}
       </div>

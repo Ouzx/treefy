@@ -360,6 +360,13 @@ export const said = (on: boolean) =>
       : "Not reviewed yet: nothing to unmark"
   );
 
+/** Once all of a change is reviewed, what's left is the verdict: its keys, as its buttons are small in the header. */
+export const allRead = () =>
+  toast(
+    "All of it is reviewed: [[approve]] approves it, [[changes]] asks for changes",
+    "edge"
+  );
+
 /** Each doc's title, from the catalog and the review. */
 export const titlesOf = (cat: Catalog, r: Review) =>
   new Map([

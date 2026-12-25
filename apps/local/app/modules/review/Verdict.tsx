@@ -5,34 +5,21 @@ import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Check, External, Message } from "../../shared/icons";
-import { benched, rowsOf, turnFor } from "../../shared/inbox";
 import { Modal } from "../../shared/Modal";
-import {
-  allPrs,
-  graph,
-  headsOf,
-  inside,
-  prsHere,
-  remotes,
-  repoName,
-} from "../../shared/prs";
+import { graph, headsOf, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { used } from "../../shared/used";
-import { store as kept } from "../../shared/util";
+import { plural, store as kept } from "../../shared/util";
 import {
   changeReview,
   marks,
-  go,
   here,
-  loadReview,
   name,
   nextKind,
   notes,
   noting,
-  project,
   reviewed,
   reviews,
-  route,
   settings,
   src,
   toast,
@@ -344,18 +331,6 @@ export const seen = computed<Readonly<Record<string, Seen>>>(() =>
   )
 );
 
-/** A change's state and whose turn it is now: no one's for a commit already in the integration branch. */
-export const turnIn = (entry: string, r: Review) =>
-  turnFor(
-    project.value?.entries.find((e) => e.id === entry),
-    {
-      rev: revOf(r),
-      notes: notes.value.filter((n) => n.entry === entry),
-      seen: seen.value[entry],
-      verdict: verdicts.value[entry],
-    }
-  );
-
 /** Lets go of a verdict that waits for its must-fix to be written before its PR hears of it. */
 let forget = () => {};
 
@@ -393,9 +368,14 @@ export function judge(
   } else {
     void onPr(entry, kind, r);
   }
+  const must = notes.value.filter(
+    (n) => n.entry === entry && n.kind === "must-fix" && !n.resolved
+  ).length;
   toast(
     kind === "approved"
-      ? "Approved: nothing waits on the agent; [[approve]] takes it back"
+      ? must
+        ? `Approved, but ${plural(must, "must-fix is", "must-fixes are")} still open`
+        : "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
         ? "Changes requested: write each must-fix where it is"
         : "Verdict taken back"
@@ -445,61 +425,25 @@ export function useLooked(entry: string, r: Review | undefined) {
 }
 
 /**
- * Opens the next branch or worktree whose turn is yours, after the one open, each review read first if it wasn't; else says none is.
- * A branch that is no longer anyone's turn is skipped where the inbox leaves it out (benched).
+ * The review's verdict: Approve and Request changes, each with its key, each pressed again to take it back. Icons alone beside other
+ * controls; in words where they're what's next, as at the Wizard's end.
  */
-export async function nextYours() {
-  const entries = project.value?.entries ?? [];
-  // Those origin alone has a PR for too, as the inbox lists them
-  const by = prsHere();
-  const away = remotes.value.filter((e) => by.has(e.id));
-  const rows = new Map(
-    rowsOf(entries, allPrs.value, away).map((r) => [r.id, r])
-  );
-  const list = [...entries, ...away].filter(
-    (e) =>
-      e.target.kind !== "commit" &&
-      !benched({
-        stale: e.stale,
-        prs: rows.get(e.id)?.prs,
-        dirty: rows.get(e.id)?.dirty,
-      })
-  );
-  const at = list.findIndex((e) => e.id === route.value.entry);
-  const rest = [...list.slice(at + 1), ...list.slice(0, Math.max(0, at))];
-  const find = async (again: boolean) => {
-    const read = await Promise.all(
-      rest.map((e) =>
-        (again
-          ? src.value.review(name.value, e.id, undefined, true)
-          : loadReview(e.id)
-        ).catch(() => undefined)
-      )
-    );
-    return rest.flatMap((e, i) => {
-      const turn = read[i] && turnIn(e.id, read[i]);
-      return turn?.turn === "yours" ? [{ e, why: turn.why }] : [];
-    })[0];
-  };
-  // By the copies kept; one its agent moved since shows only in a new read, so none waits only once each is read anew
-  const mine = (await find(false)) ?? (await find(true));
-  if (!mine) {
-    return toast("No other change waits on you");
-  }
-  go({ view: "review", entry: mine.e.id });
-  toast(`Your turn: ${mine.e.label}, ${mine.why}`);
-}
-
-/** The review's verdict: its turn, and Approve and Request changes, each with its key, each pressed again to take it back. */
-export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
+export function VerdictBar({
+  entry,
+  r,
+  words = false,
+}: {
+  entry: string;
+  r: Review;
+  words?: boolean;
+}) {
   const v = verdicts.value[entry];
   const approved = v?.kind === "approved" && heldAt(v.rev, revOf(r));
   return (
     <span class="verdict">
-      {/* Icons alone, their names for a screen reader, their state in the tooltip (round 17) */}
       <button
         type="button"
-        class={`btn small square vbtn ok ${approved ? "on" : ""}`}
+        class={`btn ${words ? (v ? "" : "primary") : "small square"} vbtn ok ${approved ? "on" : ""}`}
         aria-label="Approve"
         aria-pressed={approved}
         {...tip(
@@ -509,10 +453,11 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         onClick={() => judgeKey("approve", entry, r)}
       >
         <Check size={14} />
+        {words && (approved ? " Approved" : " Approve")}
       </button>
       <button
         type="button"
-        class={`btn small square vbtn ask ${v?.kind === "changes" ? "on" : ""}`}
+        class={`btn ${words ? "" : "small square"} vbtn ask ${v?.kind === "changes" ? "on" : ""}`}
         aria-label="Request changes"
         aria-pressed={v?.kind === "changes"}
         {...tip(
@@ -524,6 +469,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         onClick={() => judgeKey("changes", entry, r)}
       >
         <Message size={14} />
+        {words && " Request changes"}
       </button>
     </span>
   );

@@ -1,14 +1,25 @@
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test as base } from "@playwright/test";
 
 import { serve } from "./setup";
 
 /**
  * A check with its worker's own sample and server, so the workers run side by side and what one marks, notes or syncs never shows in
- * another's. A worker started again after a failure gets fresh ones.
+ * another's, nor what it marked or noted in a later one of its own: a card marked long before was folded, its strip never drawn, whichever
+ * order the workers took them in. A worker started again after a failure gets fresh ones.
  */
 export const test = base.extend<object, { served: undefined }>({
   // And nothing a check does on its page breaks the policy the server sends with it (server.ts, POLICY)
   page: async ({ page }, check) => {
+    const store = join(
+      process.env.TREEFY_E2E_TEAPOT!,
+      "../tea-timer/.git/treefy"
+    );
+    for (const kept of ["review.json", "sessions"]) {
+      rmSync(join(store, kept), { force: true, recursive: true });
+    }
     const broken: string[] = [];
     await page.exposeFunction("brokePolicy", (what: string) =>
       broken.push(what)

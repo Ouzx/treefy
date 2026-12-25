@@ -22,12 +22,12 @@ import type { Pr, PrGraph, Project, Source } from "../../types";
 const {
   askingVerdict,
   judgeKey,
-  nextYours,
   sendVerdict,
   tellViewed,
   VerdictBar,
   verdicts,
 } = await import("./Verdict");
+const { nextYours } = await import("../overview/turns");
 const {
   name,
   noting,

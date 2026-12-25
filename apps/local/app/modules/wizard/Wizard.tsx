@@ -83,7 +83,7 @@ import {
   titlesOf,
   what,
 } from "../review/Review";
-import { useViewed } from "../review/Verdict";
+import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
@@ -179,8 +179,9 @@ function Walk({
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
-  // A PR's files checked whole here marked Viewed on GitHub
+  // A PR's files checked whole here marked Viewed on GitHub; read here, it's looked at, as in Review
   useViewed(entry?.id, u.files);
+  useLooked(id, review);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const rank = useMemo(
     () => new Map(docRows(p.catalog, review).map((x, i) => [x.path, i])),
@@ -229,11 +230,16 @@ function Walk({
           step.v.m.names.get(step.node) ?? step.node
         )
       : [];
+  // As the marks are now, not as they were drawn: a step just marked is done
   const doneAt = (k: number) => {
     const s = steps[k]!;
-    return s.keys.length ? s.keys.every((x) => m.has(x)) : seen.has(stepId(s));
+    return s.keys.length
+      ? s.keys.every((x) => marks.value.has(x))
+      : seenAt(seenKey).has(stepId(s));
   };
   const done = steps.filter((_, k) => doneAt(k)).length;
+  /** At its last step with all of it reviewed. */
+  const over = i === steps.length - 1 && done === steps.length;
   // All it may do at once done: a step with only must-read changes left waits for their own checks
   const allDone =
     done > 0 &&
@@ -297,10 +303,18 @@ function Walk({
       to(i + 1);
     }
   };
+  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next
   const finish = () => {
-    if (step) {
-      markStep(i, true);
+    if (!step) {
+      return;
+    }
+    markStep(i, true);
+    const skipped = steps.findIndex((_, k) => !doneAt(k));
+    if (i < steps.length - 1) {
       next();
+    } else if (skipped !== -1) {
+      to(skipped);
+      toast(`Back to step ${skipped + 1}, which you skipped`, "edge");
     }
   };
   // F, anywhere, adds the step to the review session
@@ -381,6 +395,13 @@ function Walk({
       }
     }
   }, [pick]);
+  /** The words of a step's node are read over its code, so the check of its last card marks them too, as Review's does. */
+  const wordsWith = (keys: readonly string[]) => {
+    const code = stops.flatMap(keysOf);
+    return code.every((k) => keys.includes(k) || marks.value.has(k))
+      ? (step?.keys ?? []).filter((k) => !code.includes(k))
+      : [];
+  };
   // A card's check, as Review's: on to the step's next one left; at the step's last, it says so
   const checkCard = (c: Stop, on: boolean) => {
     const keys = keysOf(c);
@@ -391,7 +412,14 @@ function Walk({
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
-    check(keys, on, u, titles, "code", true);
+    check(
+      [...keys, ...(on ? wordsWith(keys) : [])],
+      on,
+      u,
+      titles,
+      "code",
+      true
+    );
     if (!on) {
       return;
     }
@@ -406,7 +434,7 @@ function Walk({
       setPick(next.key);
     } else {
       toast(
-        `Every change of this step is reviewed: ${keyName("nextNode")} goes to the next step`,
+        `All of this step is reviewed: ${keyName("act")} again goes on`,
         "edge"
       );
     }
@@ -447,6 +475,13 @@ function Walk({
         return;
       }
       const control = controlOf(e.target, document.documentElement);
+      // The verdict, as in Review and Diff: the walk's end needs no other page
+      const v = !e.repeat && which(e, ["approve", "changes"]);
+      if (v) {
+        e.preventDefault();
+        judgeKey(v, id, review);
+        return;
+      }
       const k = which(e, [
         "up",
         "down",
@@ -576,7 +611,11 @@ function Walk({
       } else {
         // Space, or Ctrl and Space, on the card picked, else on the step: Space alone only marks
         const on = k !== "uncheck";
-        if (card) {
+        // All of the step reviewed already, Space goes on into the next; held down, it doesn't
+        if (card && on && !e.repeat && step?.keys.length && doneAt(i)) {
+          into.current = true;
+          finish();
+        } else if (card) {
           checkCard(card, on);
         } else if (on) {
           finish();
@@ -604,6 +643,16 @@ function Walk({
       : s.at.file
         ? (s.at.file.split("/").pop() ?? s.at.file)
         : "The whole change");
+  // Said over the steps it holds, two or more in a row: over one alone it would only say where that is, which the step does. A flow's own
+  // step is named by its flow, and breaks no row
+  const chapters = steps.map((s) => (chapter(s) === s.title ? "" : chapter(s)));
+  const heads = chapters.map(
+    (x, k) =>
+      x &&
+      x !== chapters.slice(0, k).findLast(Boolean) &&
+      x === chapters.slice(k + 1).find(Boolean) &&
+      x
+  );
   // A list of changes as cards, `node` the one they're read under
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
@@ -627,9 +676,10 @@ function Walk({
             onPick={() => setPick(its[0]!.key)}
             onCheck={() => {
               const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
+              const on = !keys.every((k) => marks.value.has(k));
               check(
-                keys,
-                !keys.every((k) => marks.value.has(k)),
+                [...keys, ...(on ? wordsWith(keys) : [])],
+                on,
                 u,
                 titles,
                 "code",
@@ -693,12 +743,10 @@ function Walk({
         </div>
         <ol class="wlist" ref={list}>
           {steps.map((s, k) => {
-            const head = chapter(s);
+            const head = heads[k];
             return (
               <Fragment key={k}>
-                {head !== (k ? chapter(steps[k - 1]!) : "") && (
-                  <li class="wgrp">{head}</li>
-                )}
+                {head && <li class="wgrp">{head}</li>}
                 <li class="wli">
                   {/* Its circle is its check: pressed, the step done or not again, wherever you are */}
                   <button
@@ -834,9 +882,11 @@ function Walk({
                 Skip
               </button>
             )}
+            {/* All of it reviewed, the verdict is next: beside the button that got you here, never under the pointer in its place */}
+            {over && <VerdictBar entry={id} r={review} words />}
             <button
               type="button"
-              class="btn primary"
+              class={`btn ${over ? "ghost" : "primary"}`}
               onClick={finish}
               {...tip(
                 "Mark it reviewed and go on",

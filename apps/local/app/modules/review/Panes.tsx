@@ -60,7 +60,15 @@ import {
   shows,
 } from "./one";
 import type { One } from "./one";
-import { check, flipSince, hunkIn, openMore, said, titlesOf } from "./Review";
+import {
+  allRead,
+  check,
+  flipSince,
+  hunkIn,
+  openMore,
+  said,
+  titlesOf,
+} from "./Review";
 import { folded, Tree } from "./Tree";
 import { useAltWheel, wheelStop } from "./wheel";
 
@@ -182,7 +190,6 @@ export function Panes({
   const items = cards.flat();
   const item = items.find((x) => x.key === change);
   const cardOf = (it: Item) => cards.find((c) => c.includes(it)) ?? [it];
-  const next = walk[walk.indexOf(pick) + 1];
 
   const panes = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
@@ -291,11 +298,14 @@ export function Panes({
     }
   }, [pick]);
   /** The next node with something left to review, from one on and around; none once all is. */
-  const goOn = (from: One) => {
+  const onward = (from: One, but: readonly string[] = []) => {
     const i = walk.indexOf(from);
-    const to = [...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i))].find(
-      left
+    return [...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i))].find((o) =>
+      o.own.some((k) => !marks.value.has(k) && !but.includes(k))
     );
+  };
+  const goOn = (from: One) => {
+    const to = onward(from);
     if (to) {
       pickNode(to);
     }
@@ -315,6 +325,22 @@ export function Panes({
     check(keys, on, u, titles, o.group ? "code" : "tree", true);
     return on;
   };
+  /**
+   * The words of the nodes shown whose code is all read once `keys` are: they're read over it, so its last card marks them too, or a node
+   * read whole a card at a time would stay open for words no card checks.
+   */
+  const wordsWith = (keys: readonly string[]) =>
+    wide.value
+      ? []
+      : covers(pick, shut(pick)).flatMap((o) => {
+          const code = itemsOf(o, review).flatMap(
+            (x) => u.change.get(x.key) ?? []
+          );
+          return code.length &&
+            code.every((k) => keys.includes(k) || marks.value.has(k))
+            ? o.own.filter((k) => !code.includes(k))
+            : [];
+        });
   const checkCard = (it: Item, to?: boolean) => {
     const card = cardOf(it);
     const keys = card.flatMap((x) => u.change.get(x.key) ?? []);
@@ -323,7 +349,14 @@ export function Panes({
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
-    check(keys, on, u, titles, "code", true);
+    check(
+      [...keys, ...(on ? wordsWith(keys) : [])],
+      on,
+      u,
+      titles,
+      "code",
+      true
+    );
     if (!on) {
       return;
     }
@@ -338,10 +371,14 @@ export function Panes({
       }
       pickChange(to2);
     } else if (!wide.value) {
-      toast(
-        `Every change here is reviewed: ${keyName("nextNode")} goes to the next node`,
-        "edge"
-      );
+      if (walk.some(left)) {
+        toast(
+          `All of this node is reviewed: ${keyName("act")} again goes on`,
+          "edge"
+        );
+      } else {
+        allRead();
+      }
     }
   };
 
@@ -359,11 +396,17 @@ export function Panes({
             : { file: item.f.path, lines: span(h) }
         );
       } else {
+        // Code no node explains is its file, where it's one
+        const files = [...new Set(items.map((x) => x.f.path))];
         writeNote(
-          part && {
-            doc: part.v.doc.path,
-            node: part.v.m.names.get(part.id) ?? part.id,
-          }
+          part
+            ? {
+                doc: part.v.doc.path,
+                node: part.v.m.names.get(part.id) ?? part.id,
+              }
+            : files.length === 1
+              ? { file: files[0]! }
+              : undefined
         );
       }
     };
@@ -526,13 +569,33 @@ export function Panes({
         if (reveal(el, false)) {
           flash(el);
         }
-        if (at) {
+        // On, among its changes when you were among these; all of it read, what's left is the verdict
+        const on = () => {
+          if (walk.some(left)) {
+            into.current = !!at;
+            goOn(pick);
+          } else {
+            allRead();
+          }
+        };
+        const keys = at
+          ? items.map((x) => u.change.get(x.key) ?? "")
+          : marksOf(covers(pick, shut(pick)));
+        // All of it reviewed already, Space goes on to the next with something left; held down, it doesn't
+        if (
+          k === "act" &&
+          !e.repeat &&
+          !wide.value &&
+          keys.every((x) => marks.value.has(x))
+        ) {
+          on();
+        } else if (at) {
           if (!item) {
             pickChange(at);
           }
           checkCard(at, k === "act");
         } else if (checkNode(pick, k === "act")) {
-          goOn(pick);
+          on();
         }
       } else if (k === "markNode" || k === "unmarkNode") {
         // Twice, the node and all under it, from the tree or among its changes. Once, it says so
@@ -618,6 +681,8 @@ export function Panes({
   };
   const mine = marksOf(covers(pick, shut(pick)));
   const done = mine.length > 0 && mine.every((k) => m.has(k));
+  // Where its button leads: the next with something left once this one is read
+  const next = onward(pick, mine);
   const lit = partsOf(pick);
   const alone = reads.length === 1 && (reads[0]!.o === pick || wide.value);
   const cardsIn = ({ o, items: list, off }: Read) => (
@@ -745,16 +810,16 @@ export function Panes({
                 type="button"
                 class={`btn ${done ? "ghost" : "primary"}`}
                 {...tip(
-                  done ? "On to the next node" : "Mark this reviewed and go on",
-                  done ? "nextNode" : "act"
+                  done
+                    ? "On to the next with something left"
+                    : "Mark this reviewed and go on",
+                  "act"
                 )}
                 onClick={() => {
-                  if (done) {
-                    step(true, false);
-                  } else {
+                  if (!done) {
                     checkNode(pick, true);
-                    goOn(pick);
                   }
+                  goOn(pick);
                 }}
               >
                 {!done && <Check size={14} />}

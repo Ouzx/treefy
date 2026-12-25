@@ -648,6 +648,84 @@ test.describe("the box keeps you on the page you read a change on", () => {
   }
 });
 
+test.describe("a change read by Space alone, to its verdict", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  const read = (page: Page) =>
+    page.locator(".progress .num, .wprog .num").first();
+
+  test("Review: a node's last card marks its reworded words too, Space again goes on, and at the end the verdict is named", async ({
+    page,
+  }) => {
+    await open(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`);
+    await expect(page.locator(".onerow.sel")).toContainText("steep");
+    await page.keyboard.press("KeyD");
+    await page.keyboard.press("Space");
+    await page.keyboard.press("Space");
+    // Nothing of it left open, for all that its words changed as well
+    await expect(page.locator(".onerow.sel .ck")).toHaveClass(/done/);
+    await expect(page.locator(".toast").last()).toContainText(/again goes on/);
+    await page.keyboard.press("Space");
+    await expect(page.locator(".onerow.sel")).not.toContainText("steep");
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(80);
+    }
+    await expect(read(page)).toHaveText("5/5");
+    await expect(page.locator(".toast").last()).toContainText(/approves it/);
+    await page.keyboard.press("KeyR");
+    await expect(page.locator(".vbtn.ok")).toHaveClass(/on/);
+  });
+
+  test("the Wizard: from its first step to its verdict, on its own foot; an open must-fix is named as it's approved", async ({
+    page,
+  }) => {
+    // A step skipped on the way is where the last one leads
+    await open(page, `#wizard?entry=${steep}&step=0`);
+    await page.keyboard.press("KeyS");
+    await page.keyboard.press("KeyD");
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(80);
+    }
+    await expect(read(page)).toHaveText("5/5");
+    const foot = page.locator(".wnav");
+    await expect(foot.getByRole("button", { name: "Approve" })).toHaveText(
+      /Approve/
+    );
+    await foot.getByRole("button", { name: "Request changes" }).click();
+    await page.keyboard.type("Test the short steep");
+    await page.keyboard.press("Enter");
+    await expect(foot.locator(".vbtn.ask")).toHaveClass(/on/);
+    await page.waitForTimeout(400);
+    await page.keyboard.press("KeyR");
+    await expect(page.locator(".toast").last()).toContainText(
+      /but 1 must-fix is still open/
+    );
+    await expect(page).toHaveURL(/#wizard/);
+  });
+
+  test("a note on code no node explains opens by it, not in the middle of nowhere, and says where it was", async ({
+    page,
+  }) => {
+    await open(
+      page,
+      `#review?entry=${steep}&doc=${encodeURIComponent("\u2205")}&node=Code%20no%20node%20explains`
+    );
+    await page.keyboard.press("KeyF");
+    const head = (await page.locator(".oneread > h2").boundingBox())!;
+    const at = (await page.locator("textarea:focus").boundingBox())!;
+    expect(at.y - (head.y + head.height)).toBeLessThan(140);
+    await page.keyboard.type("Where is it used?");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("textarea:focus")).toHaveCount(0);
+    await page.keyboard.press("F4");
+    await expect(page.locator(".dockl")).toContainText(
+      "Review › Code no node explains"
+    );
+  });
+});
+
 test("each stop of both tours points at a part the page has, and its words fit the card", async ({
   page,
 }) => {
