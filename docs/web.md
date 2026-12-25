@@ -382,7 +382,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── Its header → the change's name and its branches, the stack, its PR's message, the filter, and the page's one count (apps/local/app/modules/review/review.css)
 │   │   │     its PR's numbers and title, else the branch's name; a commit by itself goes by what it says; then the branches, and which commits of it are read
 │   │   │     the count in files: a file is reviewed once every change in it is marked, a tree doc once every node of it whose words changed is (apps/local/app/shared/marks.ts#filesDone)
-│   │   │     all of them reviewed, or a verdict given, Approve and Request changes come up beside it (apps/local/app/modules/review/Verdict.tsx#VerdictBar)
+│   │   │     all of them reviewed, Approve and Request changes come after the last node, in words; beside the count, as icons, only a verdict given before, or with nothing in it to check (apps/local/app/modules/review/Verdict.tsx#VerdictBar)
 │   │   │     a stacked branch's stack, from the bottom up; in a workspace, the longest of its repos' (apps/local/app/modules/prs/PrStack.tsx#PrStack, apps/local/app/shared/prs.ts#stackOf)
 │   │   │     its message folded at first, but where no flow explains the change; Shift and P or its button turns it, kept in this browser; a long one scrolls in its own room (apps/local/app/modules/review/PrText.tsx#Message)
 │   │   │     the message its agent saved for this review, in place of its PR's description; PRs in several repos, each repo's (ADR-130, ADR-136, apps/local/app/modules/review/PrText.tsx#useMessage)
@@ -405,7 +405,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a check marks what's read beside the tree with the row picked: the node; folded, or a heading with nothing of its own, all under it (apps/local/app/modules/review/one.ts#covers)
 │   │   │     a node's last card marks its reworded words too, as they're read over it; Space again, or its foot's button, goes on to the next with something left, named there; with none left, it names the verdict's keys (ADR-156, apps/local/app/modules/review/Panes.tsx, apps/local/app/modules/review/Review.tsx#allRead)
 │   │   │     a workspace's untouched docs are read as they're unfolded; a row that says what it said isn't drawn again, so W and S answer at once in a tree of 1,600 rows
-│   │   │     the change read again, as an agent commits, leaves the pick, the tree and what you read where they were
+│   │   │     the change read again, as an agent commits, leaves the pick, the tree and what you read where they were: a row is its doc and its name, never its number (apps/local/app/modules/review/one.ts#sameIn)
 │   │   ├── The node picked → its name, what it says and its section as one text, then its code → apps/local/app/modules/review/Panes.tsx#Panes, apps/local/app/modules/review/NodeCard.tsx#NodeWords
 │   │   │     the words the change added and took away marked in place, word by word; a new node's read plain, and said new (apps/local/app/modules/review/prose.ts#linesOf, apps/local/app/modules/review/prose.ts#prose)
 │   │   │     what no word of it says is said too: a marker put on or taken off, by the legend's name for it, first; other code named, last; moved among the nodes beside it, by its name (apps/local/app/modules/review/one.ts#joined)
@@ -498,7 +498,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each earlier mark compared with a hunk once, kept by the mark and the hunk's lines, so a check elsewhere diffs neither again
 │   │   │     a branch's rounds: Shift+C diffs the revision you last marked at with now, again the one before, and on round; no chips (apps/local/app/modules/review/Rounds.tsx#Rounds)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
-│   │   │     its bar in Diff's header, icons alone, and in Review's once all is read; at the Wizard's end, in words; R and ⇧R in all three; approved with a must-fix open, it says so (apps/local/app/modules/diff/Diff.tsx)
+│   │   │     its bar in Diff's header, icons alone; where the reading ends in Review and the Wizard, in words; R and ⇧R in all three; approved with a must-fix open, it stays here, off GitHub, and says so (apps/local/app/modules/diff/Diff.tsx)
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens a note's box on what's picked, a must-fix (apps/local/app/store.ts#Noting); each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     on a PR's change, sent to GitHub as your review, the setting Send my verdict to GitHub: ask each time (the default), always, never (apps/local/app/modules/review/github.ts#onGitHub)
 │   │   │     asking shows what will be posted, under your name, Request changes' words from the session's open notes on it, must-fixes first, not the app's own asks to your agent; Esc posts nothing (apps/local/app/modules/review/Verdict.tsx#GitHubVerdict, apps/local/app/modules/review/github.ts#wordsOf)
@@ -532,7 +532,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a step with nothing to mark is done once read, remembered by its title and place, so another a fresh tour or pre-review puts there isn't read (apps/local/app/modules/wizard/steps.ts#stepId)
 │   │     what it left out keeps a step only with a ✗, a ?, a doubt, a must-read change or a node's changed words in it, read in their flow's step; the rest is in the last step, so the Wizard done is the change reviewed (apps/local/app/shared/first.ts#leftOut)
 │   │     a step's changes as the changes pane shows them, a file's in a row one card; the calls on its node behind your agent's mark by its title, not said again on its code
-│   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
+│   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests; why is its chapter's to say, over two steps or more that share one
 │   │     (apps/local/app/modules/wizard/steps.ts#autoTour, apps/local/app/shared/weigh.ts#weigh, apps/local/app/shared/weigh.ts#byWeight)
 │   ├── Find in the page → Ctrl or ⌘ and F on Review, the Wizard and Diff: the words in what the page holds, its code drawn only near the view, from the data read already → apps/local/app/modules/find/FindBar.tsx#FindBar, apps/local/app/modules/find/find.ts#find
 │   │     a bar on glass at the top right, its field picked as it draws; pressed in it, or Esc, it closes; pressed elsewhere while open, its field again (apps/local/app/modules/find/FindBar.tsx#findKey)
@@ -698,7 +698,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     PRs in several repos, a card each, the first as you left it, the others folded to their titles till you press one, read then (ADR-136, apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     Shift and P folds it or opens it, as its header does; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)
-│   │     the verdict's buttons in its bar, the app's only ones since Review's header lost them, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
+│   │     the verdict's buttons in its bar, always there, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │     the keys as Review's changes side takes them: W and S a card at a time, Alt and the wheel or W and S a change at a time, Space, Enter twice the whole list, V, Shift and Q, F; its legend Review's (apps/local/app/shared/keys.ts#HELP, apps/local/app/modules/help/places.ts#placeOf)
 │   │     no flows here, and no word on what docs name: Review reads a change by them
 │   │     and the rest of its files (apps/local/app/modules/diff/Diff.tsx, apps/local/app/modules/diff/diff.css)
