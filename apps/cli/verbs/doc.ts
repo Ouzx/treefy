@@ -2,10 +2,13 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  realpathSync,
+  renameSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 
 import {
   addNode,
@@ -16,6 +19,7 @@ import {
   movedNode,
   newDoc,
   nodeIn,
+  own,
   plural,
   readNode,
   readNodes,
@@ -30,6 +34,8 @@ import {
 } from "@treefy/core";
 import type { Files, Flag, Spot } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
+import { linkedRepos } from "@treefy/local/shared/links";
+import { hold, home } from "@treefy/local/shared/notes";
 
 import {
   changes,
@@ -43,9 +49,11 @@ import type { Command } from "../shared/command";
 import {
   docAt,
   fromTop,
+  git,
   inRepo,
-  linkedAt,
+  newAt,
   nodeAt,
+  pathIn,
   there,
   topOf,
 } from "../shared/repo";
@@ -83,9 +91,45 @@ const linksInto = (f: Flag, docs: readonly string[]) => {
 };
 
 /**
+ * Writes a change's files whole or none of them: each beside its place first, then all put there, and only then what goes is deleted,
+ * so a doc that can't be written where it moves stays where it was. A link the repo holds stays one, the file it leads to written.
+ */
+function save(top: string, files: Files) {
+  const ready: [string, string][] = [];
+  try {
+    for (const [file, text] of files) {
+      if (text === undefined) {
+        continue;
+      }
+      const path = join(top, file);
+      mkdirSync(dirname(path), { recursive: true });
+      const at = existsSync(path) ? realpathSync(path) : path;
+      const temp = `${at}.${process.pid}.tmp`;
+      ready.push([temp, at]);
+      writeFileSync(temp, text, { mode: modeOf(at) });
+    }
+    for (const [temp, at] of ready) {
+      renameSync(temp, at);
+    }
+  } finally {
+    for (const [temp] of ready) {
+      rmSync(temp, { force: true });
+    }
+  }
+  for (const [file, text] of files) {
+    if (text === undefined) {
+      rmSync(join(top, file));
+    }
+  }
+}
+const modeOf = (path: string) =>
+  statSync(path, { throwIfNoEntry: false })?.mode;
+
+/**
  * Changes tree docs in the repo that holds the one at `path`, as `make` has it from that repo's top and the doc's path there; a problem
- * refuses, writing nothing. Then the flags the review raises on them, and on the links into them, each with its fix: as treefy review
- * reads the uncommitted change of the repo or worktree that holds them, run there, so a worktree under a workspace is read as its own.
+ * refuses, writing nothing. Two agents changing docs of one folder take turns, so neither writes over what the other did. Then the flags
+ * the review raises on them, and on the links into them, each with its fix: as the uncommitted change of the repo or worktree that holds
+ * them, in its workspace, whose other repos may link into them.
  */
 async function write(
   dir: string,
@@ -95,43 +139,47 @@ async function write(
   const root = topOf(dir);
   let top: string;
   let done: Change;
+  let free = () => {};
   try {
     if (!inRepo(root, path)) {
       throw new Error(`outside the repo at ${root}`);
     }
     top = topOf(there(dirname(path)));
+    // In the folder's own git folder, so nothing shows in the repo
+    free = hold(
+      join(
+        git("-C", top, "rev-parse", "--absolute-git-dir").trim(),
+        "treefy-docs"
+      )
+    );
     done = await make(top, fromTop(top, path));
     for (const file of done.files.keys()) {
       if (!inRepo(top, join(top, file))) {
         throw new Error(`${file} is outside the repo at ${top}`);
       }
     }
+    save(top, done.files);
   } catch (e) {
     throw new Error(
       `${fromTop(root, path)}: ${e instanceof Error ? e.message : e}`,
       { cause: e }
     );
+  } finally {
+    free();
   }
-  const [wrote, deleted]: string[][] = [[], []];
-  for (const [file, text] of done.files) {
-    const at = join(top, file);
-    if (text === undefined) {
-      rmSync(at);
-      deleted!.push(file);
-    } else {
-      mkdirSync(dirname(at), { recursive: true });
-      writeFileSync(at, text);
-      wrote!.push(file);
-    }
-  }
+  const about = [...done.files.keys()];
+  const wrote = about.filter((f) => done.files.get(f) !== undefined);
+  const said = (file: string) => fromTop(root, join(top, file));
+  const around = await home(io, top);
+  const inner = await pathIn(around.root, top);
   const r = await review(
     io,
-    top,
+    around.root,
     { kind: "worktree", path: top },
-    await linkedAt(top)
+    linkedRepos(around.store)
   );
-  const about = [...wrote!, ...deleted!];
-  const said = (file: string) => fromTop(root, join(top, file));
+  /** Whether a doc is one of this repo's, not another's in the workspace. */
+  const mine = (doc: string) => !inner || doc.startsWith(`${inner}/`);
   return {
     ...(done.sections && { sections: done.sections }),
     ...(done.lost?.length && { lost: done.lost }),
@@ -141,16 +189,24 @@ async function write(
         return `${said(at.doc)}#${at.node}`;
       }),
     }),
-    wrote: wrote!.map(said),
-    deleted: deleted!.map(said),
+    wrote: wrote.map(said),
+    deleted: about.filter((f) => !wrote.includes(f)).map(said),
     flags: r.flags
       .filter(
         (f): f is Fixable =>
           f.kind in FIX &&
           "doc" in f &&
-          (wrote!.includes(f.doc) || linksInto(f, about))
+          ((mine(f.doc) && wrote.includes(own(f.doc, inner))) ||
+            linksInto(f, about))
       )
-      .map((f) => ({ text: f.text, fix: FIX[f.kind] })),
+      .map((f) =>
+        mine(f.doc)
+          ? { text: own(f.text, inner), fix: FIX[f.kind] }
+          : {
+              text: f.text,
+              fix: `${FIX[f.kind]}${root === around.root ? "" : `, run in ${around.root}`}`,
+            }
+      ),
   };
 }
 
@@ -308,14 +364,16 @@ move and delete change every [[link]] to the doc in this repo's docs. doc edit i
         () => `${d.doc.tree}\n`
       );
     }
-    const typed = resolve(ctx.dir, at);
     if ((verb === "add" || verb === "move") && !more) {
       return misused();
     }
     if (verb === "delete" && more) {
       return misused();
     }
-    const path = verb === "add" ? typed : await docAt(ctx.dir, at);
+    const path =
+      verb === "add" ? await newAt(ctx.dir, at) : await docAt(ctx.dir, at);
+    const to =
+      verb === "move" && (await newAt(ctx.dir, more!, { word: at, path }));
     const done =
       verb === "add"
         ? await docOf(
@@ -324,14 +382,9 @@ move and delete change every [[link]] to the doc in this repo's docs. doc edit i
             { title: more, tree: await wordsOf(ctx, extra) },
             true
           )
-        : verb === "move"
+        : to
           ? await write(ctx.dir, path, async (top, from) => ({
-              files: await movedDoc(
-                io,
-                top,
-                from,
-                fromTop(top, resolve(ctx.dir, more!))
-              ),
+              files: await movedDoc(io, top, from, fromTop(top, to)),
             }))
           : verb === "delete"
             ? await write(ctx.dir, path, async (top, from) => ({

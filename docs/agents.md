@@ -81,7 +81,7 @@ The ways to call one from before (`doc edit`, `tour --write`, `notes --resolve`,
 
 ## Tree docs, their nodes and sections
 
-apps/cli/verbs/doc.ts: `doc`, `nodes`, `node` and `section`; apps/cli/verbs/docs.ts: `docs`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#docAt).
+apps/cli/verbs/doc.ts: `doc`, `nodes`, `node` and `section`; apps/cli/verbs/docs.ts: `docs`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#docAt); a new one's from the first of those, or, moved, from the one its old path was read from (apps/cli/shared/repo.ts#newAt).
 
 A line set with no number keeps the number the node had, which is its place among the others; a marker or notes the new line leaves out are said, as a lost must-read mark would be found by nobody. The names of the nodes written come last, a line each, for the next command to take.
 
@@ -95,7 +95,10 @@ packages/core/src/follow.ts gives every file the change writes, and the command 
 
 ## A write is checked
 
-`docOf` (apps/cli/verbs/doc.ts#docOf) and the others refuse these, nothing written: no tree or two, a diff tree, words for a label no node has, a name that would take another node's section, a path outside the repo by its real path (apps/cli/shared/repo.ts#inRepo). Then the review's stale, orphan and unreachable flags on the docs it wrote and on the links into them, each with its fix, read in the uncommitted change of the repo or worktree that holds them. None of those refuses: a flow can come before its code (ADR-106).
+`docOf` (apps/cli/verbs/doc.ts#docOf) and the others refuse these, nothing written: no tree or two, a diff tree, words for a label no node has, a name that would take another node's section, a path outside the repo by its real path (apps/cli/shared/repo.ts#inRepo). Then the review's stale, orphan and unreachable flags on the docs it wrote and on the links into them, each with its fix, read in the uncommitted change of the repo or worktree that holds them; a link from another repo of the workspace is said with the folder to run in. None of those refuses: a flow can come before its code (ADR-106).
+
+- **All of it or none** (apps/cli/verbs/doc.ts#save): the files are written beside their places, put there together, and what goes is deleted last. So a doc that can't be written where it moves is still where it was.
+- **One at a time in a folder** (apps/local/shared/notes.ts#hold): agents working in one checkout take turns, from the read to the write, by a lock in its git folder. Before it, half of a dozen nodes added at once were lost.
 
 ## The docs' health
 

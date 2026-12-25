@@ -39,7 +39,10 @@ export const misused = (why = ""): never => {
   throw new Misused(why);
 };
 
-/** A command's words read: its options, `--json` always one, and the rest, at most `most` of them. A value may start with a dash. */
+/** Words that start with a dash, as a list does (`- one`), are no option: none has a space before its `=`. */
+const DASHED = /^-[^\s=]*\s/;
+
+/** A command's words read: its options, `--json` always one, and the rest, at most `most` of them. A value may start with a dash, and so may words. */
 export function read<const T extends ParseArgsOptionsConfig>(
   words: readonly string[],
   options: T,
@@ -47,12 +50,13 @@ export function read<const T extends ParseArgsOptionsConfig>(
 ) {
   const takes = (w?: string) =>
     w?.startsWith("--") && options[w.slice(2)]?.type === "string";
+  // Told apart from options by a mark in front, which no argument can hold
   const args = words.flatMap((w, i) =>
     takes(words[i - 1])
       ? []
       : takes(w) && i + 1 < words.length
         ? [`${w}=${words[i + 1]}`]
-        : [w]
+        : [DASHED.test(w) ? `\0${w}` : w]
   );
   const parsed = () =>
     parseArgs({
@@ -68,11 +72,11 @@ export function read<const T extends ParseArgsOptionsConfig>(
   } catch (e) {
     return misused((e as Error).message);
   }
-  const { values, positionals } = found;
-  if (positionals.length > most) {
-    throw new Error(`too many words: ${positionals.slice(most).join(" ")}`);
+  const rest = found.positionals.map((w) => w.replace("\0", ""));
+  if (rest.length > most) {
+    return misused(`too many words: ${rest.slice(most).join(" ")}`);
   }
-  return { values, rest: positionals };
+  return { values: found.values, rest };
 }
 
 /** The first word when it's one of these, and the words after it; else none, and them all. */

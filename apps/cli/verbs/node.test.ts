@@ -1,10 +1,13 @@
-import { existsSync, readFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { promisify } from "node:util";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { describe, expect, test } from "vitest";
 
-import { data, say } from "../shared/workspace";
+import { CLI } from "../shared/fixture";
+import { data, say, workspace } from "../shared/workspace";
 
 const UPLOAD = t(
   "# Uploads",
@@ -192,6 +195,84 @@ describe("one node of a tree doc", () => {
       await refused("nodes", "src/upload.ts")
     ).toThrow("src/upload.ts: not a tree doc: treefy docs lists them");
     expect(fx.git(dir, "status", "--porcelain")).toBe("");
+  });
+});
+
+describe("a write that loses nothing", () => {
+  test("a doc that can't be written where it moves stays where it is, its links as they were", async () => {
+    const dir = made();
+    mkdirSync(`${dir}/docs/far.md`);
+    await expect(
+      say(dir, ["doc", "move", "docs/wait.md", "docs/far.md"])
+    ).rejects.toThrow(/EISDIR|ENOTEMPTY|EPERM/);
+    expect(at(dir, "docs/wait.md")).toBe(WAIT);
+    expect(fx.git(dir, "status", "--porcelain")).toBe("");
+    expect(readdirSync(`${dir}/docs`).sort()).toEqual([
+      "far.md",
+      "index.md",
+      "upload.md",
+      "wait.md",
+    ]);
+  });
+
+  test("two agents writing one doc at once: each finds what the other wrote", async () => {
+    const dir = made();
+    const names = Array.from({ length: 6 }, (_, i) => `Pause ${i}`);
+    await Promise.all(
+      names.map((n) =>
+        promisify(execFile)(
+          "bun",
+          [CLI, "node", "add", "docs/wait.md#Hold on", n],
+          { cwd: dir }
+        )
+      )
+    );
+    const all = await say(dir, ["nodes", "docs/wait.md"]);
+    expect(names.filter((n) => !all.includes(`#${n}\n`))).toEqual([]);
+  });
+
+  test("a doc moved from a folder inside goes where its new path says as its old one was read", async () => {
+    const dir = made();
+    const src = `${dir}/src`;
+    await say(src, ["doc", "move", "docs/wait.md", "docs/jobs/wait.md"]);
+    expect(at(dir, "docs/jobs/wait.md")).toBe(WAIT);
+    // One typed from that folder is from there
+    await say(src, ["doc", "move", "../docs/jobs/wait.md", "wait.md"]);
+    expect(at(dir, "src/wait.md")).toBe(WAIT);
+  });
+
+  test("in a workspace's repo, a doc by its path from the workspace; the links another repo has into it are said, with where to run", async () => {
+    const { ws, wt } = workspace();
+    const line =
+      "- docs/index.md › uploads: [[lib/docs/job]]: no tree doc lib/docs/job → point it at what exists, or drop it";
+    expect(
+      await say(wt, ["doc", "move", "lib/docs/job.md", "lib/docs/jobs/send.md"])
+    ).toBe(
+      `Deleted docs/job.md; wrote docs/jobs/send.md, docs/index.md; the review flags them, each with its fix:\n${line}, run in ${ws}\n`
+    );
+    expect(at(wt, "docs/jobs/send.md")).toContain("# Uploads");
+    await say(wt, ["doc", "add", "lib/docs/new.md", "New", "New\n└── a"]);
+    expect(existsSync(`${wt}/docs/new.md`)).toBe(true);
+    // From the workspace's top its own doc is at hand
+    expect(
+      await say(ws, ["doc", "move", "lib/docs/job.md", "lib/docs/send.md"])
+    ).toContain(`${line}\n`);
+  });
+
+  test("words may start with a dash, as a list does; an option there is none of is no word", async () => {
+    const dir = made();
+    const list = "- one\n- two";
+    await say(dir, ["section", "set", "docs/wait.md#Hold on", list]);
+    expect(await say(dir, ["section", "get", "docs/wait.md#Hold on"])).toBe(
+      `${list}\n`
+    );
+    await say(dir, ["node", "add", "docs/wait.md#", "-1 → none left"]);
+    expect(await say(dir, ["node", "get", "docs/wait.md#-1"])).toBe(
+      "-1 → none left\n"
+    );
+    await expect(
+      say(dir, ["section", "set", "docs/wait.md#Hold on", "--nope", "a b"])
+    ).rejects.toThrow("Unknown option '--nope'");
   });
 });
 

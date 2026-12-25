@@ -105,9 +105,10 @@ describe("treefy notes and treefy tour", () => {
         "treefy: no session s9: treefy notes --sessions lists them\n",
       ]);
     }
+    // No way of calling it, so its help is with it
     expect(run(["notes", "main"], ws)).toEqual([
-      1,
-      "treefy: too many words: main\n",
+      2,
+      expect.stringMatching(/^too many words: main\nusage: treefy notes /),
     ]);
   });
 
@@ -295,7 +296,7 @@ describe("treefy notes and treefy tour", () => {
     // A reply left unquoted would be cut short: the words past it are refused
     expect(
       run(["notes", "--resolve", "n-2", "--reply", "made", "it"], wt)
-    ).toEqual([1, "treefy: too many words: it\n"]);
+    ).toEqual([2, expect.stringMatching(/^too many words: it\nusage: /)]);
     expect(notes(store, "s1")[1]!.resolved).toBeUndefined();
     // A reply may start with a dash
     expect(

@@ -123,6 +123,37 @@ export async function docAt(dir: string, path: string) {
   return inner && path.startsWith(`${inner}/`) && existsSync(own) ? own : typed;
 }
 
+/**
+ * Where a new doc goes by its path as a command takes it: from the folder it runs in, or as the workspace names it, which a folder here
+ * of that name takes first. One that takes another's place goes from where that one's path was read (`from`: its word, and its file).
+ */
+export async function newAt(
+  dir: string,
+  path: string,
+  from?: { word: string; path: string }
+) {
+  const typed = resolve(dir, path);
+  const top = topOf(dir);
+  if (from) {
+    const its = fromTop(top, from.path);
+    if (resolve(dir, from.word) === from.path || !from.word.endsWith(its)) {
+      return typed;
+    }
+    // From the top, or the workspace's: what its word has before the path from the top
+    const before = from.word.slice(0, -its.length);
+    return resolve(
+      top,
+      path.startsWith(before) ? path.slice(before.length) : path
+    );
+  }
+  const inner = await pathIn((await home(io, dir)).root, top);
+  return inner &&
+    path.startsWith(`${inner}/`) &&
+    !existsSync(resolve(dir, inner))
+    ? resolve(top, path.slice(inner.length + 1))
+    : typed;
+}
+
 /** A node from its name, `<doc>#<label>`: its doc's file, and the label. */
 export async function nodeAt(dir: string, word: string) {
   const { doc, node } = nodeIn(word);

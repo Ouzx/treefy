@@ -145,7 +145,7 @@ function oneSection(text: string) {
  * (`oneSection`). Two sections under the label are read as one, so the first takes the words and the others go. No label: the root's
  * words, between the tree and the first section.
  */
-export function setSection(md: string, name: string, words: string) {
+export function setSection(md: string, name: string, words: string): string {
   const doc = docOf(md);
   const key = (s: string) => s.replaceAll(/\s+/g, " ").trim();
   const want = key(name);

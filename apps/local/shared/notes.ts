@@ -122,14 +122,11 @@ const WAIT = 10_000;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 
 /**
- * Runs `change`, a read, change and write of a file, while no other process changes it: the app's server, treefy notes and treefy mcp
- * each write the store's files whole. It holds `<path>.lock`, made only where none is; a writer waits for it in steps of a few
- * milliseconds, and takes over one older than STALE, whose writer died: one waiter at a time, holding `<path>.stale.lock` and
- * looking at its age again there, so a second never removes the lock the first then made. In one process the calls are
- * synchronous, so they never meet.
+ * Holds `<path>.lock`, made only where none is, and gives what lets it go: a writer waits for it in steps of a few milliseconds, and
+ * takes over one older than STALE, whose writer died: one waiter at a time, holding `<path>.stale.lock` and looking at its age again
+ * there, so a second never removes the lock the first then made.
  */
-export function locked<T>(path: string, change: () => T): T {
-  writable(path);
+export function hold(path: string) {
   const lock = `${path}.lock`;
   const taking = `${path}.stale.lock`;
   mkdirSync(dirname(path), { recursive: true });
@@ -173,10 +170,20 @@ export function locked<T>(path: string, change: () => T): T {
     }
     Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
   }
+  return () => rmSync(lock, { force: true });
+}
+
+/**
+ * Runs `change`, a read, change and write of a file, while no other process changes it (`hold`): the app's server, treefy notes and
+ * treefy mcp each write the store's files whole. In one process the calls are synchronous, so they never meet.
+ */
+export function locked<T>(path: string, change: () => T): T {
+  writable(path);
+  const free = hold(path);
   try {
     return change();
   } finally {
-    rmSync(lock, { force: true });
+    free();
   }
 }
 
