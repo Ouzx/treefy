@@ -102,7 +102,25 @@ describe("the lines a part's words start: a statement, or a block to where its n
     expect(at("")).toEqual([]);
   });
 
-  test("a do's end is its own while, and Python's elif another block", () => {
+  test("a comment that says the words is no place of theirs, unless they are the comment's own", () => {
+    const text = t(
+      "// then release(batch) frees the slots",
+      "await release(batch);",
+      "# if (a) stop"
+    );
+    expect(partLines(text, "release(batch)", [1, 3])).toEqual([[2, 2]]);
+    expect(partLines(text, "if (a)", [1, 3])).toEqual([]);
+    expect(partLines(text, "// then release", [1, 3])).toEqual([[1, 1]]);
+  });
+
+  test("a do's end is its own while, an object's its own closer, whatever follows it there, and Python's elif another block", () => {
+    expect(
+      partLines(
+        "const MOST = {\n  a: 1,\n} as const;\nc();",
+        "const MOST",
+        [1, 4]
+      )
+    ).toEqual([[1, 3]]);
     expect(
       partLines("do {\n  a();\n} while (b);\nc();", "do {", [1, 4])
     ).toEqual([[1, 3]]);
