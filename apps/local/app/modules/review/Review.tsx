@@ -45,7 +45,7 @@ import { LOOSE } from "./one";
 import { Panes } from "./Panes";
 import { Message, useMessage } from "./PrText";
 import { Rounds } from "./Rounds";
-import { remember, startAfresh, useSince } from "./since";
+import { afresh, remember, useSince } from "./since";
 import {
   judgeKey,
   useLooked,
@@ -313,10 +313,9 @@ export function checkAll(
   const seen = new Set(shown);
   if (left.length && !left.some((k) => seen.has(k))) {
     toast(`${plural(left.length, "change")} left, hidden by the filter`);
-  } else if (
-    check(off ? everyMark(u) : shown, !off, u, titles, "code") &&
-    off
-  ) {
+  } else if (!off) {
+    check(shown, true, u, titles, "code");
+  } else if (check(everyMark(u), false, u, titles, "code", false, afresh())) {
     startedOver();
   }
 }
@@ -325,10 +324,8 @@ export const everyMark = (u: Units) =>
   route.value.commits ? u.all : [...new Set([...u.all, ...marks.value])];
 
 /** Said once everything is unchecked at once, as it's much to lose by a slip. */
-export const startedOver = () => {
-  startAfresh();
+export const startedOver = () =>
   toast("Nothing is marked reviewed any more: [[undo]] takes that back");
-};
 
 /** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
 export const said = (on: boolean) =>

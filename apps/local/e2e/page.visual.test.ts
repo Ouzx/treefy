@@ -884,6 +884,16 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
         timeout: 20_000,
       });
       expect(await names(page)).toEqual(before);
+      // Taken back, it's all as it was, the switch too
+      await page.keyboard.press("Shift+KeyQ");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "Uncheck all" }).click();
+      await rest(page);
+      await expect(since(page)).toHaveCount(0);
+      await page.keyboard.press("Control+KeyZ");
+      await rest(page);
+      await expect(page.locator(".ccount .num")).toHaveText("24/25");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
       await page.getByRole("button", { name: "Uncheck all" }).click();
       await rest(page);
       await expect(page.locator(".ccount .num")).toHaveText("0/25");

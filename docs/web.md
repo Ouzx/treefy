@@ -565,7 +565,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     at once on 1,500 files: what's in view first, the rest of a long list a few a frame (apps/local/app/shared/grow.tsx#Grow)
 │   │   │     on as you come to the change; what moves while you read turns nothing, the switch comes off
 │   │   │     a line the find goes to, a note's place or an address in what's out of it has all of the change back (apps/local/app/modules/review/since.ts#wholeFor)
-│   │   │     Uncheck all forgets what the marks remembered too, so a review started again is of all of it (apps/local/app/modules/review/Review.tsx#everyMark)
+│   │   │     Uncheck all forgets what the marks remembered too, so a review started again is of all of it; undone, it's as you came to it, the switch too (apps/local/app/modules/review/Review.tsx#everyMark, apps/local/app/modules/review/since.ts#afresh)
 │   │   ├── Its verdict and turn → changes requested while a must-fix is open, approved when you say so; whose turn, and why → apps/local/app/modules/review/Verdict.tsx#VerdictBar, packages/core/src/marks.ts#turnOf
 │   │   │     its bar in Diff's header, icons alone; where the reading ends in Review and the Wizard, in words; R and ⇧R in all three; approved with a must-fix open, it stays here, off GitHub, and says so (apps/local/app/modules/diff/Diff.tsx)
 │   │   │     R approves it at its revision, ⇧R asks for changes and opens a note's box on what's picked, a must-fix (apps/local/app/store.ts#Noting); each pressed again takes it back (apps/local/app/modules/review/Verdict.tsx#judge, apps/local/app/modules/review/Verdict.tsx#judgeKey)

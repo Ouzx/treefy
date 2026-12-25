@@ -93,7 +93,14 @@ import {
   startedOver,
   titlesOf,
 } from "../review/Review";
-import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
+import {
+  afresh,
+  flipSince,
+  startAt,
+  TURN,
+  useSince,
+  useStill,
+} from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -326,6 +333,7 @@ function Walk({
   // Every step done, or, once all are, none, at once, as one step undo takes back: their changes, and the steps with nothing to mark
   const checkSteps = (on: boolean) => {
     const was = seen;
+    const over = on ? undefined : afresh();
     const now = new Set(
       on
         ? [...seen, ...steps.filter((s) => !s.keys.length).map(stepId)]
@@ -338,7 +346,10 @@ function Walk({
       titles,
       "code",
       false,
-      (did) => keepSeen(seenKey, did ? now : was)
+      (did) => {
+        keepSeen(seenKey, did ? now : was);
+        over?.(did);
+      }
     );
     if (did && !on) {
       startedOver();

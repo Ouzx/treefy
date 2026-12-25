@@ -214,12 +214,16 @@ export function wholeFor(mark: string) {
     came.value = { ...came.value, on: false };
   }
 }
-/** Every mark taken off to start again: nothing is old or new to you any more. */
-export const startAfresh = () => {
-  const { of } = came.value ?? {};
-  came.value =
-    of === undefined ? undefined : { of, marks: new Set(), on: false };
-};
+/** For every mark taken off to start again (`did`): nothing is old or new to you any more. Taken back, it's all as you came to it. */
+export function afresh() {
+  const was = came.peek();
+  return (did: boolean) => {
+    // Taken back on another change's pages, those stay as they are
+    if (was && came.peek()?.of === was.of) {
+      came.value = did ? { of: was.of, marks: new Set(), on: false } : was;
+    }
+  };
+}
 
 const YOURS = ["keydown", "wheel", "pointerdown"] as const;
 
