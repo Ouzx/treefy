@@ -106,42 +106,11 @@
 .s-marker[data-h="6"] {
   --mk: #7b8798;
 }
-/* An HTTP method, a small sign in a color of its own, its word always in it, so it reads without the color; and the path beside it in the
-   code's type, its parameters told apart by a color and a dotted line */
-.s-method {
-  --m: var(--fg-2);
-  display: inline-block;
-  padding: 0 0.4em;
-  border-radius: var(--radius-xs);
-  background: color-mix(in srgb, var(--m) 8%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 34%, transparent);
-  color: var(--m);
-  font: 600 0.78em/1.5 var(--font-mono);
-  letter-spacing: 0.02em;
-  vertical-align: 0.08em;
+/* In Review's tree a chip is its value alone, as it holds few signs */
+.onetree .s-chip {
+  padding: 0;
+  border: 0;
 }
-.s-method[data-is="GET"] {
-  --m: var(--accent);
-}
-.s-method[data-is="POST"] {
-  --m: var(--green);
-}
-.s-method[data-is="PUT"] {
-  --m: var(--amber);
-}
-.s-method[data-is="PATCH"] {
-  --m: var(--purple);
-}
-.s-method[data-is="DELETE"] {
-  --m: var(--red);
-}
-.s-route {
-  font-family: var(--font-mono);
-  font-size: 0.94em;
-  overflow-wrap: anywhere;
-}
-.s-param {
-  color: var(--teal);
-  text-decoration: underline dotted 1px;
-  text-underline-offset: 0.25em;
+.onetree .s-chip::before {
+  content: none;
 }

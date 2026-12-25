@@ -830,7 +830,9 @@ The app: review a change by its flows, from the local server in a window of its 
 │         each sets every color token and the code's roles as light-dark(), measured to the tokens' contrast, green adding and red deleting in each (apps/local/app/shared/palettes.test.ts, apps/local/app/shared/palettes.fixture.ts)
 │         picked in Settings or by the box's Switch color theme, the page cross-fading to it, at once with less motion (apps/local/app/store.ts#pickColors, apps/local/app/store.ts#cycleColors)
 │         a changed row tinted quietly, a tree's and the code's alike, the sign and the edge carrying its color, so a file or a flow added whole isn't a wall of green
-│         an HTTP method a small sign in a color of its own, its word in it, and the path beside it in the code's type, its parameters told apart, in a tree's rows, in titles and in words, a changed word in it still marked (ADR-163, apps/local/app/shared/bits.tsx#Words, apps/local/app/shared/routes.ts, apps/local/app/shared/routes.ts#routed, apps/local/app/shared/spans.css)
+│         a chip, a word its writer said the kind of: its value in a thin gray frame, a sign for the kind before it, in a tree's rows, in titles and in words (ADR-165, apps/local/app/shared/bits.tsx#Words, packages/look/marks.css)
+│         an HTTP one by its method's small sign and its path; a chip changed in part is both, whole, a method changed in its route (apps/local/app/shared/chips.ts, apps/local/app/shared/chips.ts#chipped)
+│         the one under the pointer lights its like and its word in the code (apps/local/app/shared/lit.ts#lightChips)
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)
 │         the review session in the app's own blue, a quiet emphasis: its tab, its header, the button that sends, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
 │         a switch between two or more is a line of words high, 26 px, and pressed from 6 px past its edge too (ADR-160, apps/local/app/shared/bits.tsx#Seg)

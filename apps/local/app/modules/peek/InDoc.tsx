@@ -2,6 +2,7 @@ import { docDiff, namesOf, nodes, treeDoc } from "@treefy/core";
 import type { Review, TreeDoc } from "@treefy/core";
 import { useMemo, useState } from "preact/hooks";
 
+import { Words } from "../../shared/bits";
 import { docView } from "../../shared/derive";
 import { FlowTree } from "../../shared/FlowTree";
 import { Book } from "../../shared/icons";
@@ -114,7 +115,11 @@ export function InDoc({ s, ...frame }: Frame & { s: Doc }) {
         data-at={JSON.stringify(noted(s))}
         onClick={(e) => openRefAt(s.doc, e, on)}
       >
-        {said?.name && <h3>{said.name}</h3>}
+        {said?.name && (
+          <h3>
+            <Words text={said.name} />
+          </h3>
+        )}
         {said && (said.text.length > 0 || said.refs.length > 0) && (
           <div class="says prose">
             {said.text.map(({ html, more }, i) =>

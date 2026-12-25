@@ -1,0 +1,165 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { open, overflow } from "./open";
+import { test } from "./test";
+
+/** Chips (ADR-165), on a function a state goes through, a case a node. */
+const CODE = (more = "") => `export function advance(order: Order, to: string) {
+  if (order.state === "PACKED" && to === "ON_DELIVERY") {
+    return save(order, "ON_DELIVERY");
+  }
+${more}  if (order.state === "DELIVERED") {
+    throw new HttpError(${more ? 410 : 409});
+  }
+  return save(order, to);
+}
+`;
+const DOC = (more = "") => `# Orders
+
+\`\`\`tree
+Orders: how an order gets to the door
+└── http#"PATCH /orders/{id}/state" ... one state at a time, for role#ORDERS_WRITE
+    ├── state#PACKED to state#ON_DELIVERY → event#order.shipped
+${more}    ├── From state#DELIVERED → http#${more ? 410 : 409}
+    └── Left there for a week → job#nightly-chase asks the van
+\`\`\`
+
+## http#"PATCH /orders/{id}/state"
+
+\`src/orders.ts#advance\` moves it. In state#ON_DELIVERY it waits for the van, tag#"no way back" but by hand.
+`;
+
+/** The repo, made once a worker, served beside the sample. */
+async function serveDepot(page: Page) {
+  const at = join(process.env.TREEFY_E2E_TEAPOT!, "../depot");
+  if (!existsSync(at)) {
+    const git = (...args: string[]) =>
+      execFileSync("git", [
+        "-C",
+        at,
+        "-c",
+        "user.name=Sam Lee",
+        "-c",
+        "user.email=sam@example.com",
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ]);
+    const put = (code: string, doc: string, subject: string) => {
+      writeFileSync(join(at, "src/orders.ts"), code);
+      writeFileSync(join(at, "docs/index.md"), doc);
+      git("add", "-A");
+      git("commit", "-qm", subject);
+    };
+    mkdirSync(join(at, "src"), { recursive: true });
+    mkdirSync(join(at, "docs"));
+    git("init", "-q", "-b", "main");
+    put(CODE(), DOC(), "feat: orders on their way");
+    git("checkout", "-q", "-b", "wt/returns");
+    put(
+      CODE(
+        '  if (order.state === "ON_DELIVERY" && order.tries > 2) {\n    return save(order, "RETURNED");\n  }\n'
+      ),
+      DOC("    ├── state#ON_DELIVERY, three tries → state#RETURNED\n"),
+      "feat: an order comes back"
+    );
+  }
+  const link = new URL(process.env.TREEFY_E2E_URL!);
+  await page.request.post(`${link.origin}/api/projects`, {
+    data: { path: at },
+    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
+  });
+}
+const REVIEW = "#review?entry=branch%3Awt%2Freturns";
+/** The words lit now by the chip under the pointer, in order. */
+const lit = (page: Page) =>
+  page.evaluate(() =>
+    [...((CSS.highlights.get("chip") ?? []) as Iterable<Range>)].map((r) =>
+      r.toString()
+    )
+  );
+
+test("the chip under the pointer lights its like in the tree, the words and the code, no other, and nothing once it's off; a chip copies and is found as written", async ({
+  page,
+}) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await serveDepot(page);
+  await open(page, REVIEW, "dark", "depot", undefined, false, {
+    lines: "around",
+  });
+  expect(await lit(page)).toEqual([]);
+  const state = page.locator('.chgpane .s-chip[data-v="ON_DELIVERY"]');
+  await state.first().hover();
+  const all = await lit(page);
+  expect(new Set(all)).toEqual(new Set(["ON_DELIVERY"]));
+  // Each chip of it, in the tree beside the page too, and each time the code says it
+  const chips = await page.locator('.s-chip[data-v="ON_DELIVERY"]').count();
+  const inCode = await page
+    .locator(".chgpane .cl .src", { hasText: "ON_DELIVERY" })
+    .count();
+  expect(chips).toBeGreaterThan(3);
+  expect(inCode).toBeGreaterThan(0);
+  expect(all.length).toBeGreaterThanOrEqual(chips + inCode);
+  await page.mouse.move(5, 5);
+  expect(await lit(page)).toEqual([]);
+  // Plain inline, each and its signs: an inline block may go undrawn in a name's box that ends in an ellipsis
+  const boxes = await page.evaluate(() =>
+    [...document.querySelectorAll(".s-chip, .s-chip *")].flatMap((x) => [
+      getComputedStyle(x).display,
+      getComputedStyle(x, "::before").display,
+    ])
+  );
+  expect(new Set(boxes)).toEqual(new Set(["inline"]));
+  // In the tree at the left its value alone, on a row as high as any other
+  const rows = page.locator(".onetree .onerow:not(.top)");
+  const high = await rows.evaluateAll((x) =>
+    x.map((r) => r.getBoundingClientRect().height)
+  );
+  expect(new Set(high).size).toBe(1);
+  await expect(page.locator(".onetree .s-chip").first()).toHaveCSS(
+    "border-top-width",
+    "0px"
+  );
+  // Copied, it's what its doc says
+  const words = page.locator(".chgpane .says", {
+    hasText: "waits for the van",
+  });
+  await words.evaluate((el) => getSelection()!.selectAllChildren(el));
+  await page.keyboard.press("Control+c");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied).toContain(
+    'In state#ON_DELIVERY it waits for the van, tag#"no way back" but by hand.'
+  );
+  // The page's find has it by its value, and as it's written
+  await page.keyboard.press("Control+f");
+  for (const typed of ["ON_DELIVERY", "state#ON_DELIVERY"]) {
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type(typed);
+    await expect(page.locator(".fd-q")).toHaveValue(typed);
+    await expect(page.locator(".fd-n")).toHaveText(/[1-9]/);
+  }
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`${theme}: a state through a function's cases, each kind in one quiet look, a value that changed as both`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await serveDepot(page);
+    await open(page, REVIEW, theme, "depot", undefined, true, {
+      lines: "around",
+    });
+    const both = page.locator('.chgpane .s-chip[data-is="http"]:not(.s-http)');
+    await expect(both).toHaveText(["http#409", "http#410"]);
+    await expect(both.locator("del, ins")).toHaveCount(4);
+    expect(await overflow(page)).toEqual([]);
+    await expect(page).toHaveScreenshot(`chips-review-${theme}.png`);
+  });
+}

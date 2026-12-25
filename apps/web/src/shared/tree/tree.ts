@@ -1,4 +1,4 @@
-import { lines, mustRead, parse, textOf } from "@treefy/core";
+import { chipOf, lines, mustRead, parse, textOf } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
 /** Your agent's call on a place, as a pre-review makes it: ✗ wrong, ? worth a look, ✓ fine to skim (CallMark.astro). */
@@ -160,4 +160,32 @@ export const rows = (src: string): Row[] => {
     row.kids = (out[i + 1]?.depth ?? -1) > row.depth;
   }
   return out;
+};
+
+const escape = (text: string) =>
+  text.replaceAll(
+    /[&<>"]/gu,
+    (sign) =>
+      ({ '"': "&quot;", "&": "&amp;", "<": "&lt;", ">": "&gt;" })[sign] ?? sign
+  );
+const PARTS = { gap: "s-as", method: "s-method", param: "s-param", path: "" };
+/**
+ * A chip as HTML, as the app draws it (apps/local/app/shared/chips.ts), by the sheet both share (packages/look/marks.css): in one string, as
+ * a line break between its elements would show as a space in it.
+ */
+export const chipHtml = (text: string) => {
+  const { is, lead, parts, says, tail } = chipOf(text);
+  const part = (words: string, name = "", more = "") =>
+    name && words.trim()
+      ? `<span class="${name}"${more}>${escape(words)}</span>`
+      : escape(words);
+  const value = parts.map((x) =>
+    part(
+      x.text,
+      x.is && PARTS[x.is],
+      x.is === "method" ? ` data-is="${x.text}"` : ""
+    )
+  );
+  const route = parts.some((x) => x.is) ? " s-http" : "";
+  return `<span class="s-chip${route}" data-is="${is}" title="${escape(says)}">${part(lead, "s-as")}${value.join("")}${part(tail, "s-as")}</span>`;
 };

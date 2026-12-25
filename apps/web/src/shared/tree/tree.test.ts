@@ -1,7 +1,7 @@
 import { textOf } from "@treefy/core";
 import { describe, expect, it } from "vitest";
 
-import { rows } from "./tree.ts";
+import { chipHtml, rows } from "./tree.ts";
 
 const tree = `
 Upload a batch: back up the new photos
@@ -98,5 +98,16 @@ describe(rows, () => {
       true,
       true,
     ]);
+  });
+});
+
+describe(chipHtml, () => {
+  it("draws a chip by its value, its kind out of sight, and a route by its method and path", () => {
+    expect(chipHtml("state#NEW")).toBe(
+      '<span class="s-chip" data-is="state" title="State"><span class="s-as">state#</span>NEW</span>'
+    );
+    expect(chipHtml('http#"GET|POST /a/<id>"')).toBe(
+      '<span class="s-chip s-http" data-is="http" title="HTTP"><span class="s-as">http#&quot;</span><span class="s-method" data-is="GET">GET</span><span class="s-as">|</span><span class="s-method" data-is="POST">POST</span> /a/<span class="s-param">&lt;id&gt;</span><span class="s-as">&quot;</span></span>'
+    );
   });
 });

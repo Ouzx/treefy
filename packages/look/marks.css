@@ -1,0 +1,100 @@
+/*
+ * The chips a writer names in a tree's line or its words (packages/core/src/spans.ts), drawn the same in the app and on the site. In em, so
+ * each reads in a title as in a row.
+ */
+/* A chip: a word its writer said the kind of. One quiet look for all, as green, red and amber say what a change did: the value in the
+   code's type, in a thin frame, a sign for its kind before it; the kind itself is in the tooltip, and in the text one copies */
+.s-chip {
+  padding: 0.05em 0.35em 0.05em 0.3em;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  /* The code's type sits lower on its line than the words': with no height of its own, no line of a tree is taller for it */
+  line-height: 1;
+  overflow-wrap: anywhere;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+/* Its sign, and a method's, plain inline, a box by its padding: Chromium may leave an inline block undrawn where a name's box ends in an
+   ellipsis and changes by part of a pixel */
+.s-chip::before {
+  content: "";
+  padding-left: 0.85em;
+  margin-right: 0.3em;
+  background: var(--fg-3);
+  mask: var(--sign) center / 0.85em no-repeat;
+}
+/* A route: its method a small sign, the one color a chip has, none that says added, removed or changed, and its word in it, so it reads
+   without; what takes away is solid, what only reads gray. Its path beside it, the parameters underlined */
+.s-chip.s-http {
+  padding: 0;
+  border: 0;
+}
+.s-chip.s-http::before {
+  content: none;
+}
+.s-method {
+  --m: var(--fg-2);
+  padding: 0.05em 0.4em;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--m) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 34%, transparent);
+  color: var(--m);
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.s-method[data-is="POST"] {
+  --m: var(--accent);
+}
+.s-method[data-is="PUT"] {
+  --m: var(--teal);
+}
+.s-method[data-is="PATCH"] {
+  --m: var(--purple);
+}
+.s-method[data-is="DELETE"] {
+  background: var(--fg-2);
+  box-shadow: none;
+  color: var(--bg);
+}
+.s-as + .s-method:not(:nth-child(2)),
+.s-method + .s-method {
+  margin-left: 0.25em;
+}
+.s-param {
+  text-decoration: underline dotted 1px var(--fg-3);
+  text-underline-offset: 0.25em;
+}
+/* As written, for a copy and a screen reader, and in no one's way: no height of its own either, which would make its line taller */
+.s-as {
+  font-size: 0;
+  line-height: 0;
+}
+.s-chip[data-is="state"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5 20.5 12 12 20.5 3.5 12z'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="http"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 5v6a4 4 0 0 1-4 4H4M9 10l-5 5 5 5'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="event"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 3 5 14h6l-1 7 8-11h-6z'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="table"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v14H4zM4 10h16M10 10v9'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="role"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='15' r='4.5'/%3E%3Cpath d='M11.5 11.5 20 3M16 7l3 3'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="env"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7h9M19 7h1M4 17h1M11 17h9'/%3E%3Ccircle cx='16' cy='7' r='2.6'/%3E%3Ccircle cx='8' cy='17' r='2.6'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="job"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 7.5V12l3 2'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="tag"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h8l8.5 8.5-8 8L4 12z'/%3E%3Cpath d='M8.5 8.5h.01'/%3E%3C/svg%3E");
+}

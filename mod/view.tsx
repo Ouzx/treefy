@@ -7,11 +7,11 @@ import type {
 
 import {
   changed,
+  chipOf,
   count,
   hueOf,
   markers,
   parse,
-  routeParts,
   titleOf,
 } from "../packages/core/src";
 import type { Diff, Node, Span } from "../packages/core/src";
@@ -143,15 +143,14 @@ export const HUES = [
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
-/** An HTTP method's hue, one a method, its word always there; a path's parameters in one of their own. */
+/** Drawn with a picture before it: a reference, or a chip. */
+const pictured = (r: Run) => r.kind === "chip" || isGh(r);
+/** An HTTP method's hue, one a method, none that says added, removed or changed: what only reads gray, what takes away in the ink itself. */
 const METHOD: Record<string, string> = {
-  GET: "#4f86e0",
-  POST: GREEN,
-  PUT: AMBER,
+  POST: "#4f86e0",
+  PUT: "#22998c",
   PATCH: "#9b6bd6",
-  DELETE: RED,
 };
-const PARAM = "#22998c";
 /** The press under a row's words: figure spaces, more than the widest row holds, clipped by the row. */
 const SPAN = "\u2007".repeat(160);
 
@@ -256,28 +255,6 @@ const runs = (
 ): Run[] =>
   spans.flatMap((s): Run[] => {
     const l = { ...look, ...table[s.kind] };
-    if (s.kind === "method") {
-      const hue = METHOD[s.text] ?? "#7b8798";
-      const sign: Look = { mono: true, weight: "semibold", color: hue };
-      return [
-        {
-          text: s.text,
-          look: { ...l, ...sign, dimColor: false },
-          kind: s.kind,
-        },
-      ];
-    }
-    if (s.kind === "route") {
-      return routeParts(s.text).map(({ text, param }) => ({
-        text,
-        look: {
-          ...l,
-          mono: true,
-          ...(param && { color: PARAM, dimColor: false }),
-        },
-        kind: s.kind,
-      }));
-    }
     return "spans" in s
       ? runs(s.spans, table, l)
       : [{ text: s.text, look: l, kind: s.kind }];
@@ -574,6 +551,23 @@ const GH_ICON: Record<string, string> = {
   branch: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11.2 8"/>`,
   repo: `<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20M9 2v7l2.5-2L14 9V2"/>`,
 };
+/** A chip's sign, by its kind, as the app and the site draw it (packages/look/marks.css), in the host's ink. */
+const CHIP_ICON: Record<string, string> = {
+  state: `<path d="M12 3.5 20.5 12 12 20.5 3.5 12z"/>`,
+  http: `<path d="M20 5v6a4 4 0 0 1-4 4H4M9 10l-5 5 5 5"/>`,
+  event: `<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>`,
+  table: `<path d="M4 5h16v14H4zM4 10h16M10 10v9"/>`,
+  role: `<circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 20 3M16 7l3 3"/>`,
+  env: `<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>`,
+  job: `<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`,
+  tag: `<path d="M4 4h8l8.5 8.5-8 8L4 12z"/><path d="M8.5 8.5h.01"/>`,
+};
+const chipSvg = (kind: string, size: number) =>
+  picture(
+    size,
+    size,
+    `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-opacity=".6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${CHIP_ICON[kind]}</svg>`
+  );
 const ghSvg = (kind: string, size: number) =>
   picture(
     size,
@@ -625,15 +619,19 @@ export function view(
       </Text>
     ));
   /**
-   * A row's words in one Text; with a pull request, branch or repo in them, each word an item that wraps as words do, a
+   * A row's words in one Text; with a pull request, branch, repo or chip in them, each word an item that wraps as words do, a
    * space apart, and the reference its icon and its name in their hue, no chip under them.
    */
   const prose = (list: Run[], look: Look = {}) => {
-    if (!list.some(isGh)) {
+    if (!list.some(pictured)) {
       return <Text {...look}>{texts(list)}</Text>;
     }
     const words: Run[][] = [[]];
     for (const r of list) {
+      if (r.kind === "chip") {
+        words.at(-1)!.push({ ...r, look: { ...look, ...r.look } });
+        continue;
+      }
       for (const w of r.text.split(/(\s+)/)) {
         if (/^\s+$/.test(w)) {
           words.push([]);
@@ -643,6 +641,39 @@ export function view(
       }
     }
     const piece = (r: Run) => {
+      if (r.kind === "chip") {
+        const { is, parts, says } = chipOf(r.text);
+        const size = r.look.size === "footnote" ? 11 : 12;
+        const look = { ...r.look, dimColor: false, mono: true };
+        // What parts two methods is a space here
+        const words = parts.map((p) => (
+          <Text
+            {...look}
+            {...(p.is === "method" && {
+              color:
+                METHOD[p.text] ?? (p.text === "DELETE" ? undefined : "#7b8798"),
+              weight: "semibold" as const,
+            })}
+            {...(p.is === "param" && { italic: true })}
+          >
+            {p.is === "gap" ? " " : p.text}
+          </Text>
+        ));
+        // A route's method is its sign
+        return parts.some((p) => p.is) ? (
+          <Text>{words}</Text>
+        ) : (
+          <Box flexDirection="row" alignItems="center" columnGap={0.25}>
+            <Svg
+              source={chipSvg(is, size)}
+              alt={says}
+              width={size}
+              height={size}
+            />
+            {words}
+          </Box>
+        );
+      }
       const [, kind = "", name = ""] = isGh(r) ? GH.exec(r.text)! : [];
       if (!kind) {
         return <Text {...r.look}>{r.text}</Text>;
@@ -692,7 +723,7 @@ export function view(
         {words
           .filter((w) => w.length)
           .map((w) =>
-            w.some(isGh) ? (
+            w.some(pictured) ? (
               <Box flexDirection="row" alignItems="center">
                 {w.map(piece)}
               </Box>

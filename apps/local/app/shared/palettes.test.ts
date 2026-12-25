@@ -97,8 +97,8 @@ describe("color themes: each palette, light and dark, at the contrast the tokens
             4.5
           );
         }
-        // An HTTP method's sign: its color on 8% of itself (shared/spans.css), on each ground its row or its words lie on
-        for (const c of ["fg-2", "accent", "green", "amber", "purple", "red"]) {
+        // An HTTP method's sign: its color on 8% of itself (packages/look/marks.css), on each ground its row or its words lie on
+        for (const c of ["fg-2", "accent", "teal", "purple"]) {
           for (const g of ["bg", "bg-2", "surface"]) {
             const sign = over([...t[c]!.slice(0, 3), 0.08] as Rgba, t[g]!);
             expect(
@@ -107,6 +107,7 @@ describe("color themes: each palette, light and dark, at the contrast the tokens
             ).toBeGreaterThanOrEqual(4.5);
           }
         }
+        expect(ratio(t.bg!, t["fg-2"]!)).toBeGreaterThanOrEqual(4.5);
         // A divider seen, at about 1.4:1 to the page; a control's edge at 2:1
         expect(ratio(t.border!, t.bg!)).toBeGreaterThanOrEqual(1.25);
         expect(ratio(t["border-2"]!, t.bg!)).toBeGreaterThanOrEqual(2);

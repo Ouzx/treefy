@@ -204,7 +204,14 @@ export type {
 } from "./review/types";
 export { review } from "./review";
 export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
-export { routeParts, spans, textOf, type Place, type Span } from "./spans";
+export {
+  chipOf,
+  spans,
+  textOf,
+  type ChipPart,
+  type Place,
+  type Span,
+} from "./spans";
 export { partLines, symbolLines, symbols, type Definition } from "./symbols";
 export { tidy } from "./tidy";
 export {

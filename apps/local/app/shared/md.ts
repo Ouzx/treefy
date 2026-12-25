@@ -2,8 +2,8 @@ import { isTree } from "@treefy/core";
 import { Marked } from "marked";
 import type { Token, Tokens, TokensList } from "marked";
 
+import { chipped, pieces } from "./chips";
 import { escape, seen } from "./highlight";
-import { routed } from "./routes";
 
 /** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */
 const safeHref = (href: string) =>
@@ -100,6 +100,19 @@ function marked(pr: boolean) {
   const md = new Marked({ gfm: true });
   md.use({
     extensions: [
+      // A chip's value is as written: no star, bracket or line in it is Markdown's
+      {
+        name: "chip",
+        level: "inline",
+        start: (src: string) => /[a-z]+#[^\s"]|[a-z]+#"/.exec(src)?.index,
+        tokenizer(src: string) {
+          const [first] = /^[a-z]+#/.test(src)
+            ? pieces(src.split("\n", 1)[0]!)
+            : [];
+          return first?.chip ? { type: "chip", raw: first.text } : undefined;
+        },
+        renderer: (t: Tokens.Generic) => escape(t.raw),
+      },
       {
         name: "wikilink",
         level: "inline",
@@ -177,7 +190,7 @@ function orPlain<T>(draw: () => T, src: string, plain: (html: string) => T) {
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
   orPlain(
-    () => seen(routed(md.parse(src, { async: false }) as string)),
+    () => seen(chipped(md.parse(src, { async: false }) as string)),
     src,
     (html) => html
   );
@@ -192,7 +205,7 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
   const flush = () => {
     if (run.length) {
       out.push({
-        html: seen(routed(m.parser(Object.assign(run, { links: all.links })))),
+        html: seen(chipped(m.parser(Object.assign(run, { links: all.links })))),
       });
     }
     run = [];

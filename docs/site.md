@@ -23,7 +23,7 @@ The site's parts: the layout, the header and footer, the look, the theme, the tr
 ├── 6. A tree drawn on the server → written in the treefy format, read by treefy's own core, drawn with lines and dots, steps and options as badges, a must-read node and a node's flag as chips, or as text with the rails the doc holds
 │   ├── The rows → each node's depth, its rails and its spans → apps/web/src/shared/tree/tree.ts#rows
 │   ├── The tree → classes for depth and column, not inline styles, which the hashed CSP refuses → apps/web/src/shared/tree/Tree.astro
-│   ├── The spans → marks color, words stay → apps/web/src/shared/tree/Spans.astro
+│   ├── The spans → marks color, words stay; methods, paths and chips by the sheet the app shares → apps/web/src/shared/tree/Spans.astro, packages/look/marks.css
 │   ├── Folding → a press on a node with children, or Enter or Space, eases them shut, its dot ringed → apps/web/src/shared/tree/fold.ts#toggle
 │   ├── Your agent's mark → a pre-review's call on a node, beside its check: a dashed square with your agent's spark, in its call's colour (✓ your agent's orchid, ? amber, ✗ red), the call its glyph too, as the app draws it → apps/web/src/shared/tree/CallMark.astro
 │   └── Keys → a tree is one tab stop: the arrows move between rows, and fold and unfold them → apps/web/src/shared/tree/keys.ts

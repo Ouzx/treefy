@@ -17,9 +17,8 @@ export type Span =
         | "step"
         | "option"
         | "leader"
-        /** An HTTP method before a path, and a path on a server, its parameters in it (`routeParts`). */
-        | "method"
-        | "route";
+        /** A word its writer says the kind of, `state#ON_DELIVERY` (`chipOf`). */
+        | "chip";
       text: string;
     }
   | ({ kind: "code"; text: string } & Partial<Place>)
@@ -40,34 +39,17 @@ const EXT = String.raw`\.[A-Za-z]\w*`;
 const AT = String.raw`${EXT}(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`;
 /** A whole file: a path that holds a / and ends in an extension. */
 const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`;
-/** A letter or a digit of any language, for what people name in their own. */
-const LETTER = String.raw`\p{L}\p{M}\p{N}_`;
-const METHOD = "(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)";
-/** Where a method may start: not in a word or a path, but right after another's slash, as `GET/POST`. */
-const START = String.raw`(?<![${LETTER}.-])(?<!(?<!${METHOD})\/)`;
-/** What stands between two methods of one path: a bar, a comma, a slash or a word. */
-const BETWEEN = String.raw`(?:\s*[│|,/]\s*|\s+(?:(?:or|and)\s+)?)`;
-/** A path's parameter: `:id`, `{id}`, `[id]`, `[[...rest]]`, `<id>`, or a star for the rest of it. */
-const PARAM = String.raw`:[\p{L}_][${LETTER}]*|\{[^{}\s/]+\}|\[\[\.{3}[^[\]\s/]+\]\]|\[[^[\]\s/]+\]|<[^<>\s/]+>|\*+`;
-/** A path after its first slash, no sign that ends a sentence at its end; what's asked of it after a `?`. */
-const PATH = String.raw`(?:(?:[${LETTER}.~%@+$-]|${PARAM}|\/)*(?:[${LETTER}~%$]|${PARAM}|\/))(?:\?[\w.%-]+=(?:[${LETTER}.~%&=-]|${PARAM})*(?:[${LETTER}%]|${PARAM}))?`;
-/** Folders of a computer, no server's paths. */
-const FOLDER =
-  "(?:bin|boot|dev|etc|home|lib|mnt|opt|private|proc|root|run|srv|sys|tmp|usr|var|Users)";
-/**
- * A method only where a path follows it, past other methods of the same, of which there are six; a path after one, whatever it ends in; and one alone, which
- * starts with a word or a parameter: a star there is a comment's, a digit a number's.
- */
-const HTTP = String.raw`(?<method>${START}${METHOD}(?=(?:${BETWEEN}${METHOD}){0,6}\s+\/(?!\s+${METHOD}\b|\/)))`;
-const ASKED = String.raw`(?<asked>(?<=${START}${METHOD}\s{1,8})\/(?!\/|\s+${METHOD}\b)(?:${PATH})?)`;
-const ALONE = String.raw`(?<route>(?<![^\s(,;│→←])\/(?!${FOLDER}(?![${LETTER}-]))(?=[\p{L}_:{[<])${PATH})`;
+/** What a chip may be: its writer names one of these, and nothing here guesses it. */
+const KINDS = "http|state|event|table|role|env|job|tag";
+/** A kind, `#` and a value: up to the next space, a bracket or the signs that end a sentence; or anything in double quotes. */
+const CHIP = String.raw`(?<chip>(?<![\w./#-])(?:${KINDS})#(?:"[^"\n]+"|[^\s"()\x60]*[^\s"()\x60.,;:!?…'’]))`;
 // Whitespace runs are matched from their start only, so a long run costs one pass.
 // A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
-  String.raw`(?<code>\x60[^\x60]+\x60)|(?<part>(?<![\w\x60])#\x60[^\x60\n]+\x60)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|${HTTP}|${ASKED}|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|${ALONE}|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
-  "gu"
+  String.raw`(?<code>\`[^\`]+\`)|(?<part>(?<![\w\`])#\`[^\`\n]+\`)|${CHIP}|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
+    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+  "g"
 );
 /** In backticks the whole span is the reference, so its path may hold any character. */
 const WHOLE_REF = new RegExp(
@@ -139,8 +121,6 @@ function tokens(text: string): Span[] {
         text: code,
         ...(WHOLE_REF.test(code) ? target(code) : {}),
       });
-    } else if (kind === "asked") {
-      out.push({ kind: "route", text: value });
     } else if (kind === "part") {
       out.push({ kind, text: value, words: value.slice(2, -1) });
     } else if (kind === "coderef") {
@@ -236,9 +216,122 @@ export const textOf = (list: Span[]): string =>
     )
     .join("");
 
-/** A path in pieces: its words, and its parameters, told from them. */
-export const routeParts = (path: string): { text: string; param: boolean }[] =>
-  path
-    .split(new RegExp(`(${PARAM})`, "u"))
-    .map((text, i) => ({ text, param: i % 2 === 1 }))
-    .filter((p) => p.text);
+/** The answers of HTTP that a chip says in words. */
+const ANSWERS: Record<string, string> = {
+  100: "Continue",
+  101: "Switching Protocols",
+  103: "Early Hints",
+  200: "OK",
+  201: "Created",
+  202: "Accepted",
+  204: "No Content",
+  206: "Partial Content",
+  301: "Moved Permanently",
+  302: "Found",
+  303: "See Other",
+  304: "Not Modified",
+  307: "Temporary Redirect",
+  308: "Permanent Redirect",
+  400: "Bad Request",
+  401: "Unauthorized",
+  402: "Payment Required",
+  403: "Forbidden",
+  404: "Not Found",
+  405: "Method Not Allowed",
+  406: "Not Acceptable",
+  408: "Request Timeout",
+  409: "Conflict",
+  410: "Gone",
+  411: "Length Required",
+  412: "Precondition Failed",
+  413: "Content Too Large",
+  414: "URI Too Long",
+  415: "Unsupported Media Type",
+  416: "Range Not Satisfiable",
+  418: "I'm a teapot",
+  421: "Misdirected Request",
+  422: "Unprocessable Content",
+  423: "Locked",
+  424: "Failed Dependency",
+  425: "Too Early",
+  426: "Upgrade Required",
+  428: "Precondition Required",
+  429: "Too Many Requests",
+  431: "Request Header Fields Too Large",
+  451: "Unavailable For Legal Reasons",
+  500: "Internal Server Error",
+  501: "Not Implemented",
+  502: "Bad Gateway",
+  503: "Service Unavailable",
+  504: "Gateway Timeout",
+  507: "Insufficient Storage",
+};
+const SAYS: Record<string, string> = {
+  http: "HTTP",
+  state: "State",
+  event: "Event",
+  table: "Table",
+  role: "Role",
+  env: "Setting",
+  job: "Job",
+  tag: "Tag",
+};
+
+/** A stretch of a chip's value: a method, what parts one from the next, a path's words or a parameter in it; else the value whole. */
+export interface ChipPart {
+  text: string;
+  is?: "method" | "gap" | "path" | "param";
+}
+const METHOD = "(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)";
+/** Methods, a path, or both; a path is all from its first slash on. */
+const ROUTE = new RegExp(
+  String.raw`^(?:(${METHOD}(?:(?:\s*[|,/]\s*|\s+)${METHOD})*)(?:(\s+)(?=\/)|$))?(\/.*)?$`
+);
+/** A path's parameter: `:id` after a slash, `{id}`, `[id]`, `[[...rest]]`, `<id>`, or a star for the rest of it. */
+const PARAM =
+  /((?<=\/):[\p{L}\p{N}_]+|\{[^{}]+\}|\[\[[^[\]]+\]\]|\[[^[\]]+\]|<[^<>]+>|\*+)/u;
+/** An HTTP chip's value in pieces, none lost; whole where it's neither a method nor a path, never half of it. */
+function routeOf(value: string): ChipPart[] {
+  const [, methods = "", gap = "", path = ""] = ROUTE.exec(value) ?? [];
+  const parts: ChipPart[] = [
+    ...methods
+      .split(new RegExp(`(${METHOD})`))
+      .map((text, i): ChipPart => ({ text, is: i % 2 ? "method" : "gap" })),
+    { text: gap, is: "gap" as const },
+    ...path
+      .split(PARAM)
+      .map((text, i): ChipPart => ({ text, is: i % 2 ? "param" : "path" })),
+  ].filter((p) => p.text);
+  return parts.length ? parts : [{ text: value }];
+}
+
+/**
+ * A chip read: its kind, its value and that in pieces, what is written round it and isn't shown, what it is in words, for its tooltip, and
+ * the word the code has for it.
+ */
+export function chipOf(text: string) {
+  const i = text.indexOf("#");
+  const is = text.slice(0, i);
+  const quote = text[i + 1] === '"' ? '"' : "";
+  const value = text.slice(i + 1 + quote.length, text.length - quote.length);
+  const parts = is === "http" ? routeOf(value) : [{ text: value }];
+  const answer = is === "http" && ANSWERS[value];
+  const column = is === "table" ? value.lastIndexOf(".") : -1;
+  return {
+    is,
+    lead: `${is}#${quote}`,
+    value,
+    tail: quote,
+    parts,
+    says: answer
+      ? `${value} ${answer}`
+      : column > 0
+        ? `Column of ${value.slice(0, column)}`
+        : SAYS[is]!,
+    word:
+      parts
+        .filter((p) => p.is === "path" || p.is === "param")
+        .map((p) => p.text)
+        .join("") || value,
+  };
+}

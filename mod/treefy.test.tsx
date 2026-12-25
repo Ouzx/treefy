@@ -480,11 +480,11 @@ test("a code reference is a quiet mono chip: its folder dim, its file, its line 
   }
 });
 
-test("an HTTP method is a word in a hue of its own, its path in mono beside it, the path's parameters told apart", async ($) => {
+test("an HTTP chip is its method in a hue of its own and its path in mono, the parameters told apart; plain words stay words", async ($) => {
   const tree = t(
     "Root",
-    "├── PATCH /orders/{id} → saved",
-    "└── DELETE the old ones"
+    '├── http#"PATCH /orders/{id}" → saved',
+    "└── DELETE /orders by hand"
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
@@ -495,12 +495,32 @@ test("an HTTP method is a word in a hue of its own, its path in mono beside it, 
       mono: true,
     });
     expect(await look(/^\/orders\/$/)).toMatchObject({ mono: true });
-    expect(await look(/^\{id\}$/)).toMatchObject({
-      color: "#22998c",
-      mono: true,
-    });
-    // One alone is a word
+    expect(await look(/^\{id\}$/)).toMatchObject({ italic: true, mono: true });
     expect(await look(/^DELETE$/)).toBeUndefined();
+    await ui.unmount();
+  }
+});
+
+test("a chip is its value in mono, a picture of its kind before it that says what it is; a kind there is none of stays words", async ($) => {
+  const tree = t(
+    "Root",
+    "├── paid → state#ON_DELIVERY, or http#404",
+    '└── color#red and tag#"two words"'
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    for (const value of ["ON_DELIVERY", "404", "two words"]) {
+      expect(
+        (await ui.find({ type: "Text", text: new RegExp(`^${value}$`) }))
+          ?.props,
+        value
+      ).toMatchObject({ mono: true });
+    }
+    const alts = (await ui.findAll({ type: "Svg" })).map((p) => p.props.alt);
+    expect(alts).toEqual(
+      expect.arrayContaining(["State", "404 Not Found", "Tag"])
+    );
+    expect(await ui.find({ type: "Text", text: /^color#red$/ })).toBeDefined();
     await ui.unmount();
   }
 });

@@ -11,7 +11,7 @@ import { watchTime } from "./modules/time/clock";
 import { appWindow, browserKey } from "./shared/appwin";
 import { watchFront } from "./shared/front";
 import { color, warm } from "./shared/highlight";
-import { lightSelections } from "./shared/lit";
+import { lightChips, lightSelections } from "./shared/lit";
 import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
 import type { Spots } from "./shared/nav";
 import { wake } from "./shared/sound";
@@ -265,6 +265,7 @@ void (async () => {
   watchRing(document);
   // A selection in code lights its other places on screen
   lightSelections();
+  lightChips();
   // The chime's way out wakes as a press starts, so the chime a click brings rings on it
   for (const type of ["pointerdown", "keydown"]) {
     document.addEventListener(type, () => settings.value.sound && wake(), true);

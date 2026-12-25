@@ -1,9 +1,9 @@
 import { markers, merge } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
+import { DEL, DEL_, INS, INS_ } from "../../shared/chips";
 import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
-import { DEL, DEL_, INS, INS_ } from "../../shared/routes";
 import type { One, Pair, Part } from "./one";
 
 /** A code place a node names, as its reference writes it. */
