@@ -566,6 +566,14 @@ export const prereview = (store: string, entry: string): Tour | undefined =>
 export const savePrereview = (store: string, t: Tour) =>
   put(tourFile(store, t.entry, "prereviews"), t);
 
+/** Changes the tour an entry has, or its pre-review, from the one its file holds then: agents of a workspace's repos each add their steps to one. */
+export const changeTour = (
+  store: string,
+  entry: string,
+  kind: "tours" | "prereviews",
+  change: (own?: Tour) => Tour
+) => edit<Tour>(tourFile(store, entry, kind), change)!;
+
 /** The review message an agent saved for an entry, if any: kept as a tour is, a file each (round 17). */
 export const message = (
   store: string,

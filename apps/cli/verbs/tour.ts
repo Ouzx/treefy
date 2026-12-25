@@ -5,6 +5,7 @@ import { idOf, once, stepIn, stepText } from "@treefy/core";
 import type { Anchor, Tour, TourStep } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
+  changeTour,
   dropFile,
   prereview as prereviewOf,
   savePrereview,
@@ -31,18 +32,22 @@ const WHAT = { tour: "tour", prereview: "pre-review" } as const;
 type Kind = keyof typeof WHAT;
 const kindOf = (pre: boolean): Kind => (pre ? "prereview" : "tour");
 
-/** The tour or pre-review a word's change has, refused when it has none. */
-async function savedAt(dir: string, word: string | undefined, pre: boolean) {
-  const at = await changeAt(dir, word);
-  const entry = idOf(at.target);
+/** A change's tour, or its pre-review, refused when it has none. */
+function there(saved: Tour | undefined, entry: string, pre: boolean) {
   const kind = kindOf(pre);
-  const saved = (pre ? prereviewOf : savedTour)(at.store, entry);
   if (!saved) {
     throw new Error(
       `no ${WHAT[kind]} for ${entry}: write one with treefy ${kind} set, the ${WHAT[kind]} on stdin`
     );
   }
-  return { ...at, entry, saved };
+  return saved;
+}
+/** The tour or pre-review a word's change has. */
+async function savedAt(dir: string, word: string | undefined, pre: boolean) {
+  const at = await changeAt(dir, word);
+  const entry = idOf(at.target);
+  const saved = (pre ? prereviewOf : savedTour)(at.store, entry);
+  return { ...at, entry, saved: there(saved, entry, pre) };
 }
 
 /** The tour a word's change has, or its pre-review (`pre`), as Markdown; given Markdown, that one checked and saved instead. */
@@ -113,7 +118,7 @@ async function stepsOf(
   word: string | undefined,
   pre: boolean
 ) {
-  const { root, store, target, saved } = await savedAt(dir, word, pre);
+  const { root, store, target, entry } = await savedAt(dir, word, pre);
   const kept = once(io);
   let given: TourStep[] = [];
   if (md !== undefined) {
@@ -126,32 +131,36 @@ async function stepsOf(
   if (verb === "set" && given.length !== 1) {
     throw new Error(`${given.length} steps given: give one`);
   }
-  const steps = [...saved.steps];
-  const at = step === undefined ? -1 : stepIn(saved, step);
-  const one = steps[at];
-  const beside = before ?? after;
-  const mate = beside === undefined ? undefined : steps[stepIn(saved, beside)];
-  if (verb === "set") {
-    steps[at] = given[0]!;
-  } else {
-    if (one) {
-      steps.splice(at, 1);
+  // From the one its file holds then, as another agent may have added its steps while these were checked
+  const next = changeTour(store, entry, `${kindOf(pre)}s`, (now) => {
+    const saved = there(now, entry, pre);
+    const steps = [...saved.steps];
+    const at = step === undefined ? -1 : stepIn(saved, step);
+    const one = steps[at];
+    const beside = before ?? after;
+    const mate =
+      beside === undefined ? undefined : steps[stepIn(saved, beside)];
+    if (verb === "set") {
+      steps[at] = given[0]!;
+    } else {
+      if (one) {
+        steps.splice(at, 1);
+      }
+      if (mate && mate === one) {
+        throw new Error("a step can't go beside itself");
+      }
+      const to = mate
+        ? steps.indexOf(mate) + (before === undefined ? 1 : 0)
+        : steps.length;
+      steps.splice(to, 0, ...(verb === "move" ? [one!] : given));
     }
-    if (mate && mate === one) {
-      throw new Error("a step can't go beside itself");
+    if (!steps.length) {
+      throw new Error(
+        `the last step stays: treefy ${kindOf(pre)} delete with no step deletes the whole`
+      );
     }
-    const to = mate
-      ? steps.indexOf(mate) + (before === undefined ? 1 : 0)
-      : steps.length;
-    steps.splice(to, 0, ...(verb === "move" ? [one!] : given));
-  }
-  if (!steps.length) {
-    throw new Error(
-      `the last step stays: treefy ${kindOf(pre)} delete with no step deletes the whole`
-    );
-  }
-  const next: Tour = { ...saved, steps, written: new Date().toISOString() };
-  (pre ? savePrereview : saveTour)(store, next);
+    return { ...saved, steps, written: new Date().toISOString() };
+  });
   // The others as they stand: one that names nothing any more is its writer's to put right
   const lost = await tourFor(kept, root, target, tourText(next), pre).then(
     () => "",

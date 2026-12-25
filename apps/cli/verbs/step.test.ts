@@ -1,8 +1,12 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import { prereview, saveTour, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
+import { CLI } from "../shared/fixture";
 import { data, PRE, say, TOUR, workspace } from "../shared/workspace";
 
 const ENTRY = "branch:wt/send";
@@ -68,6 +72,19 @@ describe("one step of a tour", () => {
     await expect(say(wt, ["tour", "delete"])).rejects.toThrow(
       "write one with treefy tour set"
     );
+  });
+
+  test("two agents adding steps at once, each of its own repo: none is lost", async () => {
+    const { wt, titles } = await walked();
+    const names = Array.from({ length: 6 }, (_, i) => `Step ${i}`);
+    await Promise.all(
+      names.map((n) =>
+        promisify(execFile)("bun", [CLI, "tour", "add", `## ${n}\n\nWords.`], {
+          cwd: wt,
+        })
+      )
+    );
+    expect(titles().slice(3).sort()).toEqual(names);
   });
 
   test("only the step given is checked: another that names nothing now is said, and stops nothing", async () => {

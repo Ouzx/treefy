@@ -11,7 +11,7 @@ import {
   review,
   workOf,
 } from "@treefy/core";
-import type { Flag } from "@treefy/core";
+import type { Answer, Flag } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { answers, changeAnswers, reviewed } from "@treefy/local/shared/notes";
@@ -114,12 +114,16 @@ export async function answerFlag(
   if (!flag) {
     throw new Error(`no flag ${id} in ${of}: treefy flags lists them`);
   }
-  const others = answers(store).filter((a) => a.of !== of || a.id !== id);
+  const others = (all: Answer[]) =>
+    all.filter((a) => a.of !== of || a.id !== id);
   if (why === undefined) {
-    if (others.length === answers(store).length) {
-      throw new Error(`no answer is kept to ${flag.text}`);
-    }
-    changeAnswers(store, () => others);
+    changeAnswers(store, (all) => {
+      const left = others(all);
+      if (left.length === all.length) {
+        throw new Error(`no answer is kept to ${flag.text}`);
+      }
+      return left;
+    });
     return { id, ...flag } as Flagged;
   }
   // One line, as a PR body answers each on its own
@@ -129,7 +133,7 @@ export async function answerFlag(
     throw new Error(`${flag.text}: ${flaw}`);
   }
   changeAnswers(store, (all) => [
-    ...all.filter((a) => a.of !== of || a.id !== id),
+    ...others(all),
     answerTo(r, flag, of, words, at),
   ]);
   return { id, ...flag, answer: words, by: "agent" } as Flagged;
