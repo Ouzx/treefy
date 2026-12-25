@@ -1296,6 +1296,43 @@ body::before {
 .s-ref {
   color: var(--fg-2);
 }
+/* An HTTP method, a small sign in a color of its own, and the path beside it, its parameters told apart, as the app draws them */
+.s-method {
+  --m: var(--fg-2);
+  display: inline-block;
+  padding: 0 0.4em;
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--m) 8%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--m) 34%, transparent);
+  color: var(--m);
+  font: 600 0.78em/1.5 var(--font-mono);
+  vertical-align: 0.08em;
+}
+.s-method[data-is="GET"] {
+  --m: var(--accent);
+}
+.s-method[data-is="POST"] {
+  --m: var(--green);
+}
+.s-method[data-is="PUT"] {
+  --m: var(--amber);
+}
+.s-method[data-is="PATCH"] {
+  --m: var(--purple);
+}
+.s-method[data-is="DELETE"] {
+  --m: var(--red);
+}
+.s-route {
+  font-family: var(--font-mono);
+  font-size: 0.94em;
+  overflow-wrap: anywhere;
+}
+.s-param {
+  color: var(--teal);
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.25em;
+}
 .s-code {
   background: var(--hover);
   border-radius: var(--radius-xs);

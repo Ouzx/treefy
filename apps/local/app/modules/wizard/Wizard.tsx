@@ -11,7 +11,7 @@ import {
 } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { Empty, Loading, useSlide } from "../../shared/bits";
+import { Empty, Loading, useSlide, Words } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
 import { follow } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
@@ -835,7 +835,9 @@ function Walk({
                     <span class="wn">
                       {doneAt(k) ? <Check size={11} /> : k + 1}
                     </span>
-                    <span class="wt">{s.title}</span>
+                    <span class="wt">
+                      <Words text={s.title} />
+                    </span>
                     {s.call && s.call !== "✓" && <CallMark call={s.call} />}
                   </button>
                 </li>
@@ -849,7 +851,7 @@ function Walk({
         {step ? (
           <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
-              {step.title}
+              <Words text={step.title} />
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
               {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
             </h2>
@@ -896,7 +898,9 @@ function Walk({
                 {(a, b) =>
                   step.parts!.slice(a, b).map((x) => (
                     <section class="wpart" key={x.node}>
-                      <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
+                      <h3>
+                        <Words text={step.v!.m.names.get(x.node) ?? x.node} />
+                      </h3>
                       <NodeCard
                         v={step.v!}
                         id={x.node}

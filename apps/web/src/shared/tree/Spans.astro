@@ -1,4 +1,5 @@
 ---
+import { routeParts } from "@treefy/core";
 import type { Span } from "@treefy/core";
 
 /** A line's spans in their looks, as the app's Spans draws them (apps/local/app/shared/bits.tsx#Spans): marks color, words stay. */
@@ -16,6 +17,16 @@ const { spans } = Astro.props;
   ) : s.kind === "wikilink" ? (
     <span class="s-wiki">
       {s.display ?? (s.node ? `${s.doc} › ${s.node}` : s.doc)}
+    </span>
+  ) : s.kind === "method" ? (
+    <span class="s-method" data-is={s.text}>
+      {s.text}
+    </span>
+  ) : s.kind === "route" ? (
+    <span class="s-route">
+      {routeParts(s.text).map(({ text, param }) =>
+        param ? <span class="s-param">{text}</span> : text
+      )}
     </span>
   ) : s.kind === "text" ? (
     s.text

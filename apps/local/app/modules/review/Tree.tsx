@@ -3,7 +3,7 @@ import type { RefObject, VNode } from "preact";
 import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { MustMark } from "../../shared/bits";
+import { MustMark, Words } from "../../shared/bits";
 import { codeCalls } from "../../shared/first";
 import { CheckButton, Guides } from "../../shared/FlowTree";
 import { useGrow } from "../../shared/grow";
@@ -282,7 +282,7 @@ function Line({
       }
     >
       <span class="onename" data-words>
-        {o.name}
+        <Words text={o.name} />
       </span>
       <span class="oneside">
         {o.must && <MustMark />}

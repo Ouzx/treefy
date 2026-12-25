@@ -480,6 +480,31 @@ test("a code reference is a quiet mono chip: its folder dim, its file, its line 
   }
 });
 
+test("an HTTP method is a word in a hue of its own, its path in mono beside it, the path's parameters told apart", async ($) => {
+  const tree = t(
+    "Root",
+    "├── PATCH /orders/{id} → saved",
+    "└── DELETE the old ones"
+  );
+  for (const surface of SURFACES) {
+    const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
+    const look = async (text: RegExp) =>
+      (await ui.find({ type: "Text", text }))?.props;
+    expect(await look(/^PATCH$/)).toMatchObject({
+      color: "#9b6bd6",
+      mono: true,
+    });
+    expect(await look(/^\/orders\/$/)).toMatchObject({ mono: true });
+    expect(await look(/^\{id\}$/)).toMatchObject({
+      color: "#22998c",
+      mono: true,
+    });
+    // One alone is a word
+    expect(await look(/^DELETE$/)).toBeUndefined();
+    await ui.unmount();
+  }
+});
+
 test("notes draw under their node, quieter, each a row of its own", async ($) => {
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(SMALL)), surface });

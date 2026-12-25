@@ -1,4 +1,4 @@
-import { hueOf } from "@treefy/core";
+import { hueOf, routeParts } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -7,6 +7,7 @@ import type { Entry } from "../types";
 import { Branch, Commit, Worktree } from "./icons";
 import { PrMark } from "./PrMark";
 import { prCalled } from "./prs";
+import { pieces } from "./routes";
 import { tip } from "./Tip";
 import { hue } from "./util";
 
@@ -272,6 +273,41 @@ export const MustMark = () => (
   </span>
 );
 
+/** A path on a server, its parameters told apart. */
+const Route = ({ path }: { path: string }) => (
+  <span class="s-route">
+    {routeParts(path).map(({ text, param }, i) =>
+      param ? (
+        <span key={i} class="s-param">
+          {text}
+        </span>
+      ) : (
+        text
+      )
+    )}
+  </span>
+);
+/** An HTTP method as a small sign, its color one of its own (shared/spans.css). */
+const Method = ({ name }: { name: string }) => (
+  <span class="s-method" data-is={name}>
+    {name}
+  </span>
+);
+/** Words with the HTTP methods and the paths in them drawn for what they are, as a title's (shared/routes.ts draws them in HTML). */
+export const Words = ({ text }: { text: string }) => (
+  <>
+    {pieces(text).map((p, i) =>
+      p.is === "method" ? (
+        <Method key={i} name={p.text} />
+      ) : p.is ? (
+        <Route key={i} path={p.text} />
+      ) : (
+        p.text
+      )
+    )}
+  </>
+);
+
 /** Spans in their looks: code references and wikilinks are buttons that go where they point. */
 export function Spans({
   spans,
@@ -291,6 +327,12 @@ export function Spans({
               <Spans spans={s.spans} onRef={onRef} onWiki={onWiki} />
             </span>
           );
+        }
+        if (s.kind === "route") {
+          return <Route key={i} path={s.text} />;
+        }
+        if (s.kind === "method") {
+          return <Method key={i} name={s.text} />;
         }
         if (s.kind === "marker") {
           return <Pill key={i} mark={s.text} />;
