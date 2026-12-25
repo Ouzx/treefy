@@ -765,6 +765,8 @@ export const revNow = signal("");
 // The Source's reads and writes, one after another, so each change lands in the order made; and how many changes were made here
 let turn: Promise<unknown> = Promise.resolve();
 let made = 0;
+/** The review as the Source last had it, by entry: what a change it didn't take goes back to. */
+let held: Readonly<Record<string, Reviewed>> = {};
 /** Reads the project's review again: as it opens, and as the file changes. A read a change here overtook is dropped, the change's own news bringing the next. */
 export function loadMarks() {
   const at = name.value;
@@ -775,7 +777,11 @@ export function loadMarks() {
   turn = turn
     .then(async () => {
       const all = await src.value.reviewed(at);
-      if (name.value !== at || made !== before) {
+      if (name.value !== at) {
+        return;
+      }
+      held = all;
+      if (made !== before) {
         return;
       }
       // An entry read the same as shown stays as it was, so nothing redraws for it
@@ -796,25 +802,38 @@ effect(() => {
   }
   marksOf = name.value;
   reviewed.value = {};
+  held = {};
   loadMarks();
 });
 
-/** Changes an entry's review, the one on screen unless named: here at once, then in the Source; refused there, it says so and reads it again. */
+/**
+ * Changes an entry's review, the one on screen unless named: here at once, then in the Source; refused there, it says so, and shows what
+ * the Source has, never as read what it won't have read, with no server left to ask too.
+ */
 export function changeReview(
   c: Omit<ReviewChange, "entry">,
   entry = active.value ?? ""
 ) {
   const at = name.value;
   const change = { entry, ...c };
-  made++;
+  const mine = ++made;
   reviewed.value = {
     ...reviewed.value,
     [entry]: applied(reviewed.value[entry], change),
   };
   turn = turn
     .then(() => src.value.saveReview(at, change))
+    .then((now) => {
+      if (name.value === at) {
+        held = { ...held, ...now };
+      }
+    })
     .catch((e: unknown) => {
       toast(`Not saved: ${e instanceof Error ? e.message : String(e)}`);
+      if (name.value === at && made === mine) {
+        const { [entry]: _, ...rest } = reviewed.value;
+        reviewed.value = held[entry] ? { ...rest, [entry]: held[entry] } : rest;
+      }
       loadMarks();
     });
 }

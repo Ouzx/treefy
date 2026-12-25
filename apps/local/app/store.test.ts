@@ -265,6 +265,37 @@ test("your review shows at once, and goes to the Source in order; a read a chang
   expect(asked).toContain("branch:open");
 });
 
+test("with the server gone, what you mark is not shown as read: each refused goes back to what it last had", async () => {
+  file = {
+    "branch:open": { marks: ["m1"], marked: {}, answers: {} },
+  };
+  store.loadMarks();
+  await sleep(10);
+  const { reviewed, saveReview } = store.src.value;
+  store.mark(["m2"], true);
+  await sleep(10);
+  const gone = () => Promise.reject(new Error("Failed to fetch"));
+  Object.assign(store.src.value, { reviewed: gone, saveReview: gone });
+  store.mark(["m3"], true);
+  store.mark(["m4"], true);
+  store.mark(["m1"], false);
+  expect([...store.marks.value]).toEqual(["m2", "m3", "m4"]);
+  await sleep(10);
+  expect([...store.marks.value]).toEqual(["m1", "m2"]);
+  expect(store.toasts.value.at(-1)?.text).toBe("Not saved: Failed to fetch");
+  // One refused alone, the next taken: what the server has shows, its news too
+  let once = true;
+  Object.assign(store.src.value, {
+    reviewed,
+    saveReview: (n: string, c: ReviewChange) =>
+      once ? ((once = false), gone()) : saveReview(n, c),
+  });
+  store.mark(["m5"], true);
+  store.mark(["m6"], true);
+  await sleep(10);
+  expect([...store.marks.value]).toEqual(["m1", "m2", "m6"]);
+});
+
 test("an ask is a note in the session shown, whose window stays shut: Initialize treefy now's, to set treefy up as the skill says, else ask you to install it", async () => {
   const notes: { text: string; session: string }[] = [];
   // The server's session: the note saved, then read back
