@@ -1014,6 +1014,31 @@ test.describe("words that read as they're meant", () => {
     );
   });
 
+  test("what an undo took back is said in the page's words: a node, or how many changes", async ({
+    page,
+  }) => {
+    const said = page.locator(".toast").last();
+    for (const [keys, words] of [
+      [["Space"], "Undone: Marked a node reviewed"],
+      [["KeyD", "Space"], "Undone: Marked 1 change reviewed"],
+      [
+        ["Space", "KeyW", "Control+Space"],
+        "Undone: Marked a node not reviewed",
+      ],
+    ] as const) {
+      await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`);
+      await expect(page.locator(".onerow.sel .ck")).toHaveClass(/todo/);
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.press("Control+KeyZ");
+      await expect(said).toHaveText(words);
+      // Kept, both halves of it, before the page is opened again
+      await page.waitForTimeout(400);
+    }
+  });
+
   test("a word longer than its line goes on under it, in a doc, a card over the page and a node's words, on a phone and a laptop", async ({
     page,
   }) => {

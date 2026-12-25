@@ -286,7 +286,7 @@ export function check(
     : flow
       ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
       : fresh.length || !held
-        ? `${on ? "Marked" : "Unmarked"} ${plural(fresh.length, kind === "code" ? "change" : "mark")} reviewed`
+        ? `Marked ${kind === "code" ? plural(fresh.length, "change") : "a node"} ${on ? "" : "not "}reviewed`
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
   if (fresh.length || also) {
