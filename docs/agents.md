@@ -95,6 +95,8 @@ What finds a node by its label alone, a section's heading, a tour's step or a no
 
 packages/core/src/follow.ts gives every file the change writes, and the command writes them. A label that changes takes its section's heading and the links by it along, in every doc of the repo, in trees and in words, never in code. A node moved, to another doc too, takes all under it and their sections. A doc that moves is named by its new path; one deleted leaves no arrow to it, and a link among other words stays, flagged, for its writer to reword. The docs of a submodule are that repo's to change.
 
+Two nodes may have one name, and a link finds the first of them. So a node added, moved or renamed that would come before the one a link names, or go by a name that is another's first, is refused with the doc that links to it (packages/core/src/follow.ts#apart).
+
 ## A write is checked
 
 `docOf` (apps/cli/verbs/doc.ts#docOf) and the others refuse these, nothing written: no tree or two, a diff tree, words for a label no node has, a name that would take another node's section, a path outside the repo by its real path (apps/cli/shared/repo.ts#inRepo). Then the review's stale, orphan and unreachable flags on the docs it wrote and on the links into them, each with its fix, read in the uncommitted change of the repo or worktree that holds them; a link from another repo of the workspace is said with the folder to run in. None of those refuses: a flow can come before its code (ADR-106).

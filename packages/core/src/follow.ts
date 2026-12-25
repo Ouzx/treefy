@@ -3,7 +3,7 @@ import { relink, unlink } from "./edit";
 import type { Relink } from "./edit";
 import type { Io } from "./git";
 import { resolveLink } from "./links";
-import { deleteNode, moveNode, nodeIn, setNode } from "./nodes";
+import { addNode, deleteNode, moveNode, nodeIn, setNode } from "./nodes";
 import type { Spot } from "./nodes";
 import { docPaths, selfOf } from "./review/repo";
 
@@ -89,6 +89,47 @@ export async function deletedDoc(io: Io, top: string, path: string) {
   return files;
 }
 
+/** Refuses a change after which a link by one of these labels, into this doc, would name another node than it does: two of one name, and a link finds the first. */
+function apart(
+  { docs, named }: Awaited<ReturnType<typeof shelf>>,
+  doc: string,
+  labels: readonly string[]
+) {
+  for (const [path, md] of labels.length ? docs : []) {
+    relink(md, (l) => {
+      const label = l.node?.replaceAll(/\s+/g, " ").trim();
+      if (label && labels.includes(label) && named(l.doc) === doc) {
+        throw new Error(
+          `${path} links to "${label}", and would name another node of that name: name one apart`
+        );
+      }
+      return undefined;
+    });
+  }
+}
+
+/** Nodes added to a doc (`addNode`), and their names. */
+export async function addedNode(
+  io: Io,
+  top: string,
+  spot: Spot,
+  given: string
+) {
+  const [[where, word]] = Object.entries(spot) as [[string, string]];
+  const { doc, node } = nodeIn(word);
+  const all = await shelf(io, top);
+  const { md, names, other } = addNode(
+    text(all.docs, doc),
+    { [where]: node } as Spot,
+    given
+  );
+  apart(all, doc, other);
+  return {
+    files: new Map([[doc, md]]) as Files,
+    names: names.map((n) => `${doc}#${n}`),
+  };
+}
+
 /** A node changed (`setNode`), and the links by its old label naming its new one. */
 export async function changedNode(
   io: Io,
@@ -97,8 +138,14 @@ export async function changedNode(
   change: { text?: string; label?: string }
 ) {
   const { doc, node } = nodeIn(word);
-  const { docs, named } = await shelf(io, top);
-  const { md, names, was, now, lost } = setNode(text(docs, doc), node, change);
+  const all = await shelf(io, top);
+  const { docs, named } = all;
+  const { md, names, was, now, lost, other } = setNode(
+    text(docs, doc),
+    node,
+    change
+  );
+  apart(all, doc, other);
   const files = follow(docs, new Map([[doc, md]]), (l) =>
     was && l.node && same(l.node, was) && named(l.doc) === doc
       ? { doc: l.doc, node: now! }
@@ -112,7 +159,8 @@ export async function movedNode(io: Io, top: string, word: string, to: Spot) {
   const from = nodeIn(word);
   const [[where, target]] = Object.entries(to) as [[string, string]];
   const into = nodeIn(target);
-  const { docs, named } = await shelf(io, top);
+  const all = await shelf(io, top);
+  const { docs, named } = all;
   const across = into.doc !== from.doc;
   const done = moveNode(
     text(docs, from.doc),
@@ -120,6 +168,8 @@ export async function movedNode(io: Io, top: string, word: string, to: Spot) {
     { [where]: into.node } as Spot,
     across ? text(docs, into.doc) : undefined
   );
+  apart(all, into.doc, done.other);
+  apart(all, from.doc, done.both);
   const files: Files = new Map([
     [from.doc, done.md],
     ...(done.to === undefined ? [] : [[into.doc, done.to] as const]),

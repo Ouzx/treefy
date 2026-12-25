@@ -11,7 +11,7 @@ import {
 import { dirname, join } from "node:path";
 
 import {
-  addNode,
+  addedNode,
   changedNode,
   deletedDoc,
   deletedNode,
@@ -432,7 +432,7 @@ async function spotAt(
   return {
     path,
     spot: (doc) => {
-      const at = doc ? `${doc}#${node}` : node;
+      const at = `${doc}#${node}`;
       return v.before === undefined
         ? v.after === undefined
           ? { under: at }
@@ -484,12 +484,10 @@ get --json: at (its name), label, line, notes, section, code (what its line and 
       const [under, text] = beside ? [undefined, rest[0]] : rest;
       const { path, spot } = await spotAt(ctx.dir, v, under);
       const given = await wordsOf(ctx, text);
-      const done = await write(ctx.dir, path, (top, at) => {
-        const { md, names } = addNode(existing(top, at), spot(""), given);
-        return {
-          files: new Map([[at, md]]),
-          nodes: names.map((n) => `${at}#${n}`),
-        };
+      const done = await write(ctx.dir, path, async (top, at) => {
+        existing(top, at);
+        const { files, names } = await addedNode(io, top, spot(at), given);
+        return { files, nodes: names };
       });
       return show(v.json, done, () => inWords(done));
     }

@@ -69,6 +69,8 @@ describe("treefy's help", () => {
       2,
       true,
     ]);
+    const out = fx.scratch();
+    expect(run(["docs"], out)).toEqual([1, `treefy: no git repo at ${out}\n`]);
     expect(run(["doc", "get", "docs/a.md"], dir)).toEqual([
       1,
       "treefy: docs/a.md: no such file: treefy docs lists the tree docs\n",

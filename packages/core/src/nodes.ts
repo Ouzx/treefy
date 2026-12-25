@@ -322,7 +322,7 @@ function drawn(md: string, tree: Tree) {
   return setTree(md, tidy(tree));
 }
 
-/** Puts nodes in a doc's tree; refused where one would come before a node of its label whose section it would be taken for, as a heading names the first. */
+/** Puts nodes in a doc's tree; refused where one would come before a node of its label whose section it would be taken for, as a heading names the first. Gives the labels that name another node now, for the links by them. */
 function placed(md: string, tree: Tree, put: () => void) {
   const before = firsts(tree);
   put();
@@ -336,6 +336,7 @@ function placed(md: string, tree: Tree, put: () => void) {
       `another node is named "${taken.heading}" and has a section, which would be taken for this one's: name this one apart`
     );
   }
+  return [...before].flatMap(([l, n]) => (after.get(l) === n ? [] : [l]));
 }
 
 /** The names some nodes have in a doc's tree, by the node's words and place: read back from what was written. */
@@ -346,10 +347,11 @@ function namesAfter(tree: Tree, of: readonly Node[]) {
   );
 }
 
-/** What a change to a doc's nodes leaves: the doc, and the names of the nodes it was about. */
+/** What a change to a doc's nodes leaves: the doc, the names of the nodes it was about, and the labels by which a link would find another node than it did (`other`). */
 export interface Edited {
   md: string;
   names: string[];
+  other: string[];
 }
 
 /** A tree doc with these nodes added in one place. */
@@ -357,8 +359,8 @@ export function addNode(md: string, spot: Spot, text: string): Edited {
   const tree = parse(docOf(md).tree);
   const added = given(text);
   const { put } = spotIn(tree, spot);
-  placed(md, tree, () => put(added));
-  return { md: drawn(md, tree), names: namesAfter(tree, added) };
+  const other = placed(md, tree, () => put(added));
+  return { md: drawn(md, tree), names: namesAfter(tree, added), other };
 }
 
 const mark = (s: Span) =>
@@ -452,9 +454,12 @@ export function setNode(
       `another node is named "${now}", and a section is found by its node's name: name this one apart`
     );
   }
+  // Two of its new label: the first of them is what links by it find, its own by the old label too
+  const two = before.has(now) && before.get(now) !== node;
   return {
     md: drawn(next, tree),
     names: namesAfter(tree, [node]),
+    other: two ? (after.get(now) === node ? [now] : moved ? [was] : []) : [],
     lost,
     ...(moved && { was, now }),
   };
@@ -531,7 +536,8 @@ const mustIn = (tree: Tree, node: Node) =>
 
 /**
  * A node moved with all under it and their sections, in its doc or to another (`to`, that doc's text): both docs after, its name there,
- * and the labels links by its old doc name. What its markers mean goes along; `lost`, that it was must-read by a node it's no more under.
+ * and the labels links by its old doc name. What its markers mean goes along; `lost`, that it was must-read by a node it's no more under. `other`, the labels by which a link into
+ * the doc it goes to would find another node than it did; `both`, the ones it takes along that this doc had already.
  */
 export function moveNode(
   md: string,
@@ -544,6 +550,8 @@ export function moveNode(
   name: string;
   labels: string[];
   lost: string[];
+  other: string[];
+  both: string[];
 } {
   const { tree, node, under, labels, kept, cut } = taken(md, words);
   const there = to === undefined ? tree : parse(docOf(to).tree);
@@ -560,7 +568,8 @@ export function moveNode(
     );
   }
   named(tree, there, under);
-  placed(to ?? md, there, () => {
+  const theirs = firsts(there);
+  const other = placed(to ?? md, there, () => {
     cut();
     place.put([node]);
   });
@@ -573,6 +582,8 @@ export function moveNode(
       name: name!,
       labels: [],
       lost,
+      other,
+      both: [],
     };
   }
   return {
@@ -581,5 +592,7 @@ export function moveNode(
     name: name!,
     labels,
     lost,
+    other,
+    both: labels.filter((l) => theirs.has(l)),
   };
 }

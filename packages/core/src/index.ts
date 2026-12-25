@@ -37,6 +37,7 @@ export {
 } from "./doc";
 export { newDoc, setLegend, setSection, setTitle, setTree } from "./edit";
 export {
+  addedNode,
   changedNode,
   deletedDoc,
   deletedNode,

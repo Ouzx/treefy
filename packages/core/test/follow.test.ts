@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  addedNode,
   changedNode,
   deletedDoc,
   deletedNode,
   movedDoc,
   movedNode,
 } from "../src";
+import type { Spot } from "../src";
 import { io, repo, t } from "./fixture";
 
 const RETRY = t(
@@ -80,6 +82,69 @@ describe("links follow what they name", () => {
     await expect(
       changedNode(io, dir, "docs/retry.md#Wait a minute", { label: "a [b]" })
     ).rejects.toThrow('no link can name "a [b]"');
+  });
+
+  test("a link never comes to name another node: one that would come before the node it names, or take its name, is refused", async () => {
+    const at = "docs/retry.md";
+    const why = 'docs/upload.md links to "Wait a minute"';
+    // With no section, whose heading would refuse some of these first
+    const bare = repo({ ...files, [at]: RETRY.split("\n## ")[0]! });
+    const add = (spot: Spot) => addedNode(io, bare, spot, "Wait a minute");
+    await expect(add({ before: `${at}#Wait a minute` })).rejects.toThrow(why);
+    expect((await add({ before: `${at}#Try again` })).names).toEqual([
+      `${at}#Retry job › Wait a minute:2`,
+    ]);
+    const twice = (label: string) =>
+      changedNode(io, bare, `${at}#${label}`, { label: "Wait a minute" });
+    // A later node of the name leaves the link where it was
+    expect((await twice("Try again")).files.size).toBe(1);
+    await expect(twice("")).rejects.toThrow(why);
+    // Renamed to an earlier one's, its own links would go to that one
+    await expect(
+      changedNode(io, bare, `${at}#Wait a minute`, { label: "Retry job" })
+    ).rejects.toThrow(why);
+    await expect(
+      movedNode(
+        io,
+        repo({
+          ...files,
+          [at]: RETRY.split("\n## ")[0]!,
+          "docs/late.md": t(
+            "# Late",
+            "",
+            "```tree",
+            "Late",
+            "└── Wait a minute",
+            "```",
+            ""
+          ),
+        }),
+        `${at}#Wait a minute`,
+        { under: "docs/late.md#" }
+      )
+    ).rejects.toThrow(why);
+  });
+
+  test("a node that goes to a doc with one of its name there, no link by it: that one's links stay", async () => {
+    const dir = repo({
+      ...files,
+      "docs/jobs.md": t(
+        "# Jobs",
+        "",
+        "```tree",
+        "Jobs",
+        "├── Try again",
+        "└── Wait a minute",
+        "```",
+        ""
+      ),
+      "docs/upload.md": UPLOAD.replaceAll("retry#Wait", "jobs#Wait"),
+      "docs/retry.md": RETRY.split("\n## ")[0]!,
+    });
+    const { at } = await movedNode(io, dir, "docs/retry.md#Wait a minute", {
+      under: "docs/jobs.md#",
+    });
+    expect(at).toBe("docs/jobs.md#Jobs › Wait a minute:2");
   });
 
   test("a doc's new path is in every link to it; one that names it still by the end of its path stays", async () => {

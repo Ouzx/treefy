@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -34,9 +34,22 @@ export function leaveHook() {
   }
 }
 
-/** The repo's top folder around a folder. */
-export const topOf = (dir: string) =>
-  git("-C", dir, "rev-parse", "--show-toplevel").trim();
+/** The repo's top folder around a folder; what git says of none, in one line. */
+export function topOf(dir: string) {
+  const ran = spawnSync("git", ["-C", dir, "rev-parse", "--show-toplevel"], {
+    encoding: "utf-8",
+  });
+  const said = ran.stderr ?? "";
+  if (ran.status === 0) {
+    process.stderr.write(said);
+    return ran.stdout.trim();
+  }
+  throw new Error(
+    /not a git repository|cannot change to/.test(said)
+      ? `no git repo at ${resolve(dir)}`
+      : said.trim() || String(ran.error)
+  );
+}
 
 /** The branch a folder has checked out, if any. */
 export const branchAt = (dir: string) =>
