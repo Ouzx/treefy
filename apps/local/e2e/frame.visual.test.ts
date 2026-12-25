@@ -604,6 +604,33 @@ test.describe("the Wizard keeps you in it", () => {
     expect(page.url()).toBe(at);
   });
 
+  test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({
+    page,
+  }) => {
+    await go(page, `#wizard?entry=${steep}&step=0`);
+    const wizard = page.locator(".wizard");
+    await page.keyboard.press("KeyD");
+    await expect(wizard).toHaveAttribute("data-keys", "change");
+    await page.keyboard.press("Escape");
+    await expect(wizard).toHaveAttribute("data-keys", "node");
+    // The key its row's tooltip names, on the card in view
+    await go(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    const more = page.locator(".wmain .chg").first().locator(".cmore.up");
+    await expect(more).toHaveCount(1);
+    await page.keyboard.press("Alt+Shift+KeyW");
+    await expect(more).toHaveCount(0);
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(80);
+    }
+    await expect(page.locator(".wprog .num")).toHaveText("2/2");
+    await expect(
+      page.locator(".toast", { hasText: "approves it" })
+    ).toHaveCount(0);
+    await page.keyboard.press("Space");
+    await expect(page.locator(".toast").last()).toContainText(/approves it/);
+  });
+
   test("a key right behind another acts on the step that one went to", async ({
     page,
   }) => {

@@ -74,6 +74,8 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { NamedCode, NodeCard } from "../review/NodeCard";
 import {
   AllButton,
+  allRead,
+  cardInView,
   check,
   docRows,
   doubtsOf,
@@ -329,11 +331,13 @@ function Walk({
       to(i + 1);
     }
   };
-  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next
+  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next, its keys said to a
+  // press that had nothing left to mark
   const finish = () => {
     if (!step) {
       return;
     }
+    const was = over;
     markStep(i, true);
     const skipped = steps.findIndex((_, k) => !doneAt(k));
     if (i < steps.length - 1) {
@@ -341,6 +345,8 @@ function Walk({
     } else if (skipped !== -1) {
       to(skipped);
       toast(`Back to step ${skipped + 1}, which you skipped`, "edge");
+    } else if (was) {
+      allRead();
     }
   };
   // F, anywhere, adds the step to the review session
@@ -513,6 +519,7 @@ function Walk({
         "down",
         "out",
         "in",
+        ...(pick === undefined ? [] : (["close"] as const)),
         "uncheck",
         "fold",
         "sinceWhole",
@@ -585,7 +592,7 @@ function Walk({
             stops.find((x) => x.key === left.current.get(i))?.key ?? HEAD
           );
         }
-      } else if (k === "out") {
+      } else if (k === "out" || k === "close") {
         if (pick !== undefined) {
           left.current.set(i, pick);
           setPick(undefined);
@@ -626,7 +633,11 @@ function Walk({
       } else if (k === "sinceWhole") {
         flipSince(cardEl(pick));
       } else if (k === "moreUp" || k === "moreDown") {
-        openMore(cardEl(pick), main.current, k === "moreUp");
+        openMore(
+          cardEl(pick) ?? cardInView(main.current),
+          main.current,
+          k === "moreUp"
+        );
       } else if (k === "jumpUp" || k === "jumpDown") {
         jump(k === "jumpDown");
       } else if (k === "fold") {

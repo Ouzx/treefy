@@ -66,6 +66,7 @@ import {
 import type { One, OneTree } from "./one";
 import {
   allRead,
+  cardInView,
   check,
   flipSince,
   hunkIn,
@@ -439,14 +440,7 @@ export function Panes({
   });
   // The card heading the pane: the change the keys start from when none is picked
   const inView = () => {
-    const box = read.current;
-    if (!box) {
-      return;
-    }
-    const top = box.getBoundingClientRect().top;
-    const card = [...box.querySelectorAll<HTMLElement>(".chg[data-hunk]")].find(
-      (c) => c.getBoundingClientRect().bottom > top + 1
-    );
+    const card = cardInView(read.current);
     return card && items.find((x) => x.key === card.dataset.hunk);
   };
   // At the first change or the last: what's picked blinks, and it says where to go from there; before the first, the node's words again

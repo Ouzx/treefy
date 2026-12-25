@@ -182,6 +182,14 @@ export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
     (e) => e.dataset.hunk === key
   );
 
+/** The card heading a pane, by its top: the one the keys start from when none is picked. */
+export const cardInView = (pane: Element | null | undefined) => {
+  const top = pane?.getBoundingClientRect().top ?? 0;
+  return [
+    ...(pane?.querySelectorAll<HTMLElement>(".chg[data-hunk]") ?? []),
+  ].find((c) => c.getBoundingClientRect().bottom > top + 1);
+};
+
 export const what = (r: Review) =>
   r.target.kind === "branch"
     ? `the branch ${r.target.name}`
