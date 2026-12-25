@@ -177,7 +177,7 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
       run(["doc", "add", "docs/job.md", "Uploads"], dir, "Jobs\n└── a\n")
     ).toEqual([
       1,
-      "treefy: docs/job.md: already there: treefy doc edit rewrites its tree\n",
+      "treefy: docs/job.md: already there: treefy doc set rewrites its tree\n",
     ]);
     expect(read(dir, "docs/job.md")).toBe(JOB_DOC);
     expect(

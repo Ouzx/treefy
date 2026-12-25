@@ -1,14 +1,18 @@
 import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 import { blocks, diff, isTree, parse, tidy } from "@treefy/core";
 
+import { misused } from "../shared/command";
+import type { Command } from "../shared/command";
 import { git } from "../shared/repo";
 
 /** The trees a file holds, tidied: each fenced block that holds one, as CommonMark cuts them, or the whole file when it has no fence. */
-export const trees = (path: string) => {
-  const text = existsSync(path)
-    ? readFileSync(path, "utf-8")
-    : git("show", "--end-of-options", path); // a path, or <rev>:<path>
+export const trees = (path: string, dir = ".") => {
+  const file = resolve(dir, path);
+  const text = existsSync(file)
+    ? readFileSync(file, "utf-8")
+    : git("-C", dir, "show", "--end-of-options", path); // a path, or <rev>:<path>
   const fenced = blocks(text).flatMap((block) =>
     block.code === undefined ? [] : [block.code]
   );
@@ -37,3 +41,16 @@ export function compare(before: string[], after: string[]) {
     .map(([a, b]) => diff(parse(a ?? ""), parse(b ?? "")))
     .join("\n");
 }
+
+export const diffCommand: Command = {
+  name: "diff",
+  does: "how a tree changed, as a diff tree: two files, or two versions of one",
+  use: ["diff <before> <after>"],
+  more: "Each is a file, or <rev>:<path>.",
+  async run(words, ctx) {
+    const [before, after] = words;
+    return before && after && words.length === 2
+      ? compare(trees(before, ctx.dir), trees(after, ctx.dir))
+      : misused();
+  },
+};

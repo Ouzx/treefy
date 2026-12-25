@@ -8,7 +8,7 @@ describe("treefy message: the review message an agent saves for its reviewer (ro
     const { ws, wt, store } = workspace();
     expect(run(["message"], wt)).toEqual([
       1,
-      "treefy: no review message for branch:wt/send: write one with treefy message --write -, the message on stdin, or --write <message.md>\n",
+      "treefy: no review message for branch:wt/send: write one with treefy message set, the message on stdin\n",
     ]);
     const text =
       "Read **the job's guard** first: an empty batch now stops there.\n\nThe rest only follows from it.\n";

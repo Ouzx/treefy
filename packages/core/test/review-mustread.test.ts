@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 
-import { review, changeMark, docsNaming, mustReads } from "../src";
+import {
+  changeMark,
+  checksOf,
+  docsNaming,
+  mustNodes,
+  mustReads,
+  review,
+} from "../src";
 import { branch, io, repo, t } from "./fixture";
 
 /** The repo the test is on; wt reviews one of its branches. */
@@ -41,11 +48,79 @@ describe("must read: the changes a must-read node explains", () => {
     ).toEqual([
       {
         id: "0.0",
+        at: "docs/pay.md#charge the card",
         label: "charge the card",
         refs: ["src/pay.ts#charge"],
         must: true,
       },
-      { id: "0.1", label: "log it", refs: ["src/log.ts#log"] },
+      {
+        id: "0.1",
+        at: "docs/pay.md#log it",
+        label: "log it",
+        refs: ["src/log.ts#log"],
+      },
+    ]);
+    // What there is to check, each with the nodes that explain it, and what the reviewer checked
+    const [charge, log] = checksOf(r, new Set([changeMark(pay, 0)]));
+    expect([charge, log]).toEqual([
+      expect.objectContaining({
+        file: "src/log.ts",
+        done: false,
+        lines: [1, 3],
+        nodes: ["docs/pay.md#log it"],
+      }),
+      {
+        mark: changeMark(pay, 0),
+        done: true,
+        must: true,
+        file: "src/pay.ts",
+        lines: [1, 3],
+        nodes: ["docs/pay.md#charge the card"],
+      },
+    ]);
+    expect(mustNodes(r)).toEqual(["docs/pay.md#charge the card"]);
+  });
+
+  test("a node whose change is in its doc alone is a check of its own, named as the doc reads after it", async () => {
+    const doc = (step: string, words: string) =>
+      t(
+        "# Pay",
+        "",
+        "```tree",
+        "Legend: ① must read",
+        "Pay",
+        "├── ① charge the card",
+        `└── ${step}`,
+        "```",
+        "",
+        "## charge the card",
+        "",
+        words,
+        ""
+      );
+    dir = repo({ "docs/pay.md": doc("log it → a line", "Once.") });
+    branch(dir, "wt/words", {
+      "docs/pay.md": doc("log it → a line a day", "Twice at most."),
+    });
+    const r = await wt("wt/words");
+    expect(checksOf(r)).toEqual([
+      {
+        mark: expect.stringMatching(/^n:docs\/pay\.md#charge the card:/),
+        done: false,
+        must: true,
+        nodes: ["docs/pay.md#charge the card"],
+      },
+      {
+        mark: expect.stringMatching(/^n:docs\/pay\.md#log it:/),
+        done: false,
+        gone: true,
+        nodes: ["docs/pay.md#log it"],
+      },
+      {
+        mark: expect.stringMatching(/^n:docs\/pay\.md#log it:/),
+        done: false,
+        nodes: ["docs/pay.md#log it"],
+      },
     ]);
   });
 });

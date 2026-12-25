@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 import { LIMIT, parse, plural, tidy } from "@treefy/core";
 
+import { misused } from "../shared/command";
+import type { Command } from "../shared/command";
 import { git } from "../shared/repo";
 
 /**
@@ -11,9 +13,11 @@ import { git } from "../shared/repo";
  * its name linking to its first hunk on the diff page at <url> (GitHub anchors a file at diff-<sha256 of its path>). In `room`
  * characters: with no links where they'd take more, and where the names alone would, each folder with its files counted.
  */
-export function files(base: string, url: string, room = Infinity) {
+export function files(base: string, url: string, room = Infinity, dir = ".") {
   const changes = (...opts: string[]) =>
     git(
+      "-C",
+      dir,
       "-c",
       "core.quotePath=false",
       "diff-tree",
@@ -119,3 +123,23 @@ export function into(body: string, treeIn: (room: number) => string) {
   }
   writeFileSync(body, out);
 }
+
+export const filesCommand: Command = {
+  name: "files",
+  does: "the changed files as a tree of links, put under a PR body's ## Changed files",
+  use: ["files <base> <the PR's url>/files [<body.md>]"],
+  more: "With no body, prints it. A tree too big for the body goes in with its folders alone.",
+  writes: (words) => words.length > 2,
+  async run(words, ctx) {
+    // No option among them: a base that starts with a dash is a revision
+    const [base, url, body] = words;
+    if (!base || !url || words.length > 3) {
+      return misused();
+    }
+    if (!body) {
+      return files(base, url, Infinity, ctx.dir);
+    }
+    into(resolve(ctx.dir, body), (room) => files(base, url, room, ctx.dir));
+    return "";
+  },
+};

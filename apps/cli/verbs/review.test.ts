@@ -8,7 +8,7 @@ import { io } from "@treefy/local/shared/io";
 import { describe, expect, test, vi } from "vitest";
 
 import { CLI, treefy } from "../shared/fixture";
-import { workspace } from "../shared/workspace";
+import { data, say, workspace } from "../shared/workspace";
 
 describe("treefy review", () => {
   const job =
@@ -361,4 +361,28 @@ describe("treefy review", () => {
       expect(treefy(["check", "/dev/null", word], ws)).toBe("");
     }
   });
+});
+
+test("treefy review says which nodes behind a change are must-read, in words and as data", async () => {
+  const doc = t(
+    "# Pay",
+    "",
+    "```tree",
+    "Legend: ① must read",
+    "Pay",
+    "├── ① charge → src/pay.ts",
+    "└── log → src/log.ts",
+    "```",
+    ""
+  );
+  const dir = fx.repo({
+    "docs/pay.md": doc,
+    "src/pay.ts": "a\n",
+    "src/log.ts": "a\n",
+  });
+  fx.write(dir, { "src/pay.ts": "b\n", "src/log.ts": "b\n" });
+  const said = await say(dir, ["review"]);
+  expect(said).toContain("→ docs/pay.md › charge (src/pay.ts), must read\n");
+  expect(said).toContain("→ docs/pay.md › log (src/log.ts)\n");
+  expect((await data(dir, ["review"])).must).toEqual(["docs/pay.md#charge"]);
 });

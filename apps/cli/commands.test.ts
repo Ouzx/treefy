@@ -1,0 +1,181 @@
+import { readFileSync, writeFileSync } from "node:fs";
+
+import * as fx from "@treefy/core/test/fixture";
+import { t } from "@treefy/core/test/shape";
+import { describe, expect, test } from "vitest";
+
+import { help, list, writes } from "./commands";
+import { Misused } from "./shared/command";
+import { data, PRE, run, say, TOUR, workspace } from "./shared/workspace";
+
+/** Every command, as treefy --help lists it. */
+const NAMES = [...list().matchAll(/^ {2}treefy (\w+) /gm)].map((m) => m[1]!);
+
+describe("treefy's help", () => {
+  test("a line a command, on stdout; a command's own help says each way to call it", async () => {
+    const [code, all] = run(["--help"], ".");
+    expect([code, all]).toEqual([0, help()]);
+    expect(NAMES).toHaveLength(33);
+    expect(all.split("\n").every((l) => l.length <= 130)).toBe(true);
+    for (const name of NAMES) {
+      const own = await say(".", [name, "--help"]);
+      expect(own).toMatch(new RegExp(`^usage: treefy ${name}`));
+      expect(await say(".", ["help", name])).toBe(own);
+    }
+  });
+
+  test("no command, or none by that name, is misuse: exit 2, saying where the commands are", () => {
+    const [none, all] = run([], ".");
+    // The plugin finds treefy draw in it (mod/register.tsx)
+    expect([none, all.includes("treefy draw")]).toEqual([2, true]);
+    expect(run(["nope"], ".")).toEqual([
+      2,
+      "no command nope: treefy --help lists them\n",
+    ]);
+  });
+
+  test("a call none of a command's ways fits says them, and exits 2; one refused says why, and exits 1", async () => {
+    const dir = fx.repo({ "a.ts": "a\n" });
+    for (const words of [
+      ["doc"],
+      ["doc", "get"],
+      ["node", "get", "docs/a.md"],
+      ["node", "add", "docs/a.md#x", "--before", "docs/a.md#y", "--after", "z"],
+      ["section", "set", "#x"],
+      ["flag", "set"],
+      ["note", "nope"],
+      ["tour", "move", "1"],
+      ["pr", "get"],
+      ["symbol"],
+      ["verdict", "--nope"],
+      ["order", "set"],
+      ["task", "set"],
+    ]) {
+      await expect(say(dir, words)).rejects.toThrow(Misused);
+    }
+    const [code, why] = run(["verdict", "--nope"], dir);
+    expect([code, why.includes("usage: treefy verdict [<change>]")]).toEqual([
+      2,
+      true,
+    ]);
+    expect(run(["doc", "get", "docs/a.md"], dir)).toEqual([
+      1,
+      "treefy: docs/a.md: no such file: treefy docs lists the tree docs\n",
+    ]);
+  });
+});
+
+test("which calls change something, so a client asks before them: never one that reads, nor a command's help", () => {
+  const all = [
+    ["docs", "a.ts"],
+    ["doc", "get", "a.md"],
+    ["nodes", "a.md"],
+    ["tour"],
+    ["tour", "wt/x"],
+    ["tour", "get", "2"],
+    ["notes", "--all"],
+    ["doubt"],
+    ["doubt", "get", "x"],
+    ["task", "wt/x"],
+    ["order"],
+    ["link"],
+    ["review", "--body"],
+    ["verdict"],
+    ["clean"],
+    ["node", "--help"],
+    ["nope"],
+  ].filter(writes);
+  expect(all).toEqual([]);
+  const some = [
+    ["doc", "edit", "a.md"],
+    ["node", "move", "a.md#x"],
+    ["section", "delete", "a.md#x"],
+    ["tour", "--write", "-"],
+    ["notes", "--resolve", "x"],
+    ["doubt", "a.ts:1", "why"],
+    ["doubt", "--drop", "x"],
+    ["task", "--says", "x"],
+    ["task", "delete"],
+    ["order", "wt/x"],
+    ["link", "a", "../a"],
+    ["review", "--comments", "out"],
+    ["files", "main", "url", "body.md"],
+    ["clean", "--yes"],
+    ["init"],
+  ];
+  expect(some.filter((w) => !writes(w))).toEqual([]);
+});
+
+test("every command that reads says it in words, and with --json as data", async () => {
+  const { wt } = workspace();
+  fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
+  await say(wt, ["tour", "set"], TOUR);
+  await say(wt, ["prereview", "set"], PRE);
+  await say(wt, ["message", "set", "Read the guard first."]);
+  await say(wt, ["task", "set", "--says", "Empty batches stay."]);
+  await say(wt, ["section", "set", "docs/job.md#send it", "Only full ones."]);
+  fx.commit(wt, {}, "say why");
+  const note = await data(wt, ["note", "add", "Why?", "--at", "src/job.ts"]);
+  const doubt = await data(wt, ["doubt", "add", "src/job.ts:2", "One?"]);
+  const [flag] = await data(wt, ["flags"]);
+  const reads = [
+    ["docs"],
+    ["docs", "src/job.ts"],
+    ["doc", "get", "docs/job.md"],
+    ["nodes", "docs/job.md"],
+    ["node", "get", "docs/job.md#send it"],
+    ["section", "get", "docs/job.md#send it"],
+    ["health"],
+    ["link"],
+    ["next"],
+    ["review"],
+    ["review", "wt/send"],
+    ["flags"],
+    ["flag", "get", flag.id],
+    ["doubts"],
+    ["doubt", "get", doubt.id],
+    ["symbol", "send"],
+    ["verdict"],
+    ["notes"],
+    ["notes", "--all"],
+    ["notes", "--sessions"],
+    ["notes", "--mine"],
+    ["note", "get", note.id],
+    ["tour"],
+    ["tour", "get", "1"],
+    ["prereview"],
+    ["message"],
+    ["task"],
+    ["clean"],
+  ];
+  for (const words of reads) {
+    expect([words, writes(words)]).toEqual([words, false]);
+    expect((await say(wt, words)).length).toBeGreaterThan(1);
+    expect([words, typeof (await data(wt, words))]).toEqual([words, "object"]);
+  }
+  // Something left is exit 1, its data all the same
+  const left = await say(wt, ["ready", "--json"]);
+  expect(JSON.parse(left.replace(/^\[1\] /, ""))).toMatchObject({
+    entry: "branch:wt/send",
+    left: [
+      { items: [`${flag.id} scripts/job.ts: 1 hunk no node explains`] },
+      { text: "1 place the pre-review calls ✗" },
+      { items: [`${note.id}: Why?`] },
+    ],
+  });
+});
+
+test("the files a PR changes and a tree that changed, in the folder the command runs in", async () => {
+  const dir = fx.repo({ "a.ts": "a\n", "a.md": "A\n└── b\n" });
+  fx.git(dir, "checkout", "-qb", "wt/x");
+  fx.commit(dir, { "a.ts": "b\n", "a.md": "A\n└── c\n" });
+  const url = "https://example.test/pull/1/files";
+  const tree = await say(dir, ["files", "main", url]);
+  expect(tree).toContain("+1 −1");
+  const body = `${fx.scratch()}/body.md`;
+  writeFileSync(body, "Why.\n\n## Changed files\n\nBye.\n");
+  expect(await say(dir, ["files", "main", url, body])).toBe("");
+  expect(readFileSync(body, "utf-8")).toContain(tree.trimEnd());
+  const changed = t("```diff", " A", "-└── b", "+└── c", "```", "");
+  expect(await say(dir, ["diff", "main:a.md", "a.md"])).toBe(changed);
+});

@@ -21,7 +21,7 @@ Upload job outcome
 | No branch, indented | A note: a continuation of the deepest open node whose text starts at or left of the note's first character. A note left of every node's text belongs to the root. |
 | Blank, or only `│` | A gap before the next node. A gap followed by a note, a new tree or the end is dropped. |
 | Starts at the left edge | A new tree; the line is its root. Branches before any root line hang on a bare root with no text. |
-| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice, on one line or on two, keeps both names. `Legend:` followed by anything else is an ordinary root. A marker the legend names `must read` (or `must-read`, any case) marks must-read nodes: each whose line or notes carry it, and every node under them (`mustRead`); a review shows their changes first and checks them one at a time (`mustReads`). |
+| `Legend:` at the left edge, then a marker | Names the markers: `Legend: ① shipped · ② in review`. Each marker outside parentheses starts an entry; trailing `·` `;` `,` `\|` are separators; a marker named twice, on one line or on two, keeps both names. `Legend:` followed by anything else is an ordinary root. A marker the legend names `must read` (or `must-read`, any case) marks must-read nodes: each whose line or notes carry it, and every node under them (`mustRead`); a review shows their changes first and checks them one at a time (`mustReads`). It goes on the highest node that needs it, never again on a node under that one. |
 | Tabs, no-break spaces, fence lines | Tabs read as 4 spaces and no-break spaces as spaces; fence lines are skipped; trailing spaces don't count. |
 | `+`, `-` or a space before each line, inside a `diff` fence | An added, removed or unchanged line; the rest parses as usual, within its own version (see Diff trees). |
 
@@ -92,14 +92,21 @@ A tree doc is a Markdown file whose first block after its title is a tree (`tree
 
 ```tree
 Upload job: send each batch before its window closes
-├── 1. pick the batch → src/upload.ts#nextBatch
-└── 2. send it → src/upload.ts#send ← see [[retry rules]]
+├── 1. Pick the batch ... the oldest first
+└── 2. Send it ... up to five at once
+    └── Failed → [[docs/retry]]
 ```
 
-## send it
+## Pick the batch
 
-Up to 5 uploads at once; a failure retries by the rules in the other doc.
+From the fast pool, else the slow one: `src/upload.ts#nextBatch`.
+
+## Send it
+
+`src/upload.ts#send` returns before the upload when the batch is empty.
 ````
+
+A tree is what a person reads first, so its lines hold words alone: a title short and plain, what the node does in one short sentence after it. The code and the docs a node points at go in its section, where the review finds them as it does on a line; a doc written before this rule reads as it did. One link stays on the line or its notes: the `[[doc]]` that attaches a tree under the node (Attaching, below), as `[[docs/retry]]` here. A section says what the title doesn't, never the title again.
 
 | Part | Rule |
 | --- | --- |
@@ -108,7 +115,8 @@ Up to 5 uploads at once; a failure retries by the rules in the other doc.
 | Section | Each `## ` heading after the tree opens a section, up to the next one; deeper headings and fenced blocks stay in it. Its heading names a node by the node's label. |
 | Root's words | Words between the tree and the first section belong to the root: a section with the heading `''`. |
 | Label | A node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides, spaces collapsed (`label`): `1. send it ... up to 5 → done` is `send it`. A heading names the first node, top to bottom, with its label. |
-| Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). |
+| Node id | The root's index, then each child's index, joined by dots: `0.1.2` (`nodes`). It is the node's place, so it moves as others do. |
+| Node name | `<doc>#<label>`, how a node is named from outside its doc, by a command, a tour or a link; `<doc> › <label>`, as treefy prints it, reads the same. Where two nodes have a label, the ones above tell them apart, `docs/upload.md#Retry › Send it`, and `:1`, `:2` in the tree's order where nothing does (`namesOf`, `idNamed`). A link and a heading name the first node with the label. |
 | Wikilink | `[[path]]` names a tree doc by its path from the repo or workspace root, `.md` left out, as Obsidian writes it; else the one doc whose path ends with it (`resolveLink`). `[[path#label]]` names a node in it; `\|` gives the words to show (`\\|` in a Markdown table). |
 | Another repo | A link that names no doc here, whose first folder is the name of a repo linked to the project (`treefy link`), names a doc in that repo: the rest of its path, read the same way from that repo's top (`repoOf`). `[[billing/docs/pay]]` is `docs/pay.md` in the repo linked as `billing`. Such a link attaches nothing: a viewer opens that repo's doc instead. In a branch's review, or a worktree's on a branch, that repo is read in its worktree with the branch checked out, when it has one, else in its linked folder. A link whose first folder is a name the repo itself goes by (its top folder's, or the project's) is a doc here, that folder dropped: `[[shop/docs/pay]]` in shop is `docs/pay.md` (`resolveLink`); it attaches as any link here does, never goes to a repo linked by that name, and never asks to link it. The links are kept per project, out of its repo, and given to the review as data. |
 | Attaching | A node whose own text, its line or its notes, holds a wikilink attaches that tree, or the one node after `#`: viewers open it in place under the node (`attached`). A link in a cross-link, after `←`, stays a plain link and attaches nothing. A tree already open higher up the same path shows as a plain link, so loops end. |
@@ -146,6 +154,8 @@ Catalog ... root?, variants, flows
 └── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
 ```
 
+The docs' own state, whatever changed, is `factsOf(catalog)`, their numbers, the ones a root can't reach and the ones changed in more than one place, and `broken(io, root, linked?)`, every reference and section of theirs that names nothing; `treefy health` prints both.
+
 `docsNaming(io, root, paths)` lists the tree docs the working trees hold, across the repo and its submodules, and given files (paths from the top) only the docs whose nodes name one, with those nodes and references, read as the review reads them; `treefy docs` prints it.
 
 `status` is `added`, `deleted`, `modified` or `renamed` (`from` holds the old path), and for a doc also `unchanged`. A renamed doc is read at its new path alone, and its references before the change from its old folder. `patch` reads `git diff` output; a hunk's lines are counted from its header, so a line that reads like a header is content.
@@ -167,11 +177,15 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 | Kind | Flagged when | About |
 | --- | --- | --- |
 | `unexplained` | A hunk of a code file links to no node. Tests (a `test`, `tests`, `__tests__`, `__snapshots__` or `spec` folder, `App.Tests/` too; a name with `test` or `spec` before its extension after a `.`, `_` or `-`, as `job.test.ts`, `job_test.go` or `job-spec.js`; or a name that starts with `test_`, as `test_job.py`; in any case), Markdown, `.gitmodules` and a submodule's pointer (a change whose lines are all `Subproject commit`) need none; nor do stylesheets, generated files (a lockfile, or marked `linguist-generated` in `.gitattributes`), a hunk of import lines alone, or a manifest's hunk that only moves versions. Those are listed apart, each file's hunks with why (`needless`: `tests`, `docs`, `submodules`, `styles`, `generated`, `imports`, `versions`). A file with no hunks counts whole. In a file a must-read node names, `must` is set and no answer in a PR body closes the flag. | `file`, `hunks`, `must` |
-| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
+| `unbacked` | A node added, removed or changed (its line, a note or its section) has no link to it or below it, nor, where nothing below it names code, to the nearest node above that does. Navigation needs none: a node that names no code, nor anything below it, and attaches other trees. Nor does a node whose links alone changed, on its line, a note or in its section, as when what they name got another name. A node reworded, a removed node and the added one that took its place, is one change, said on its new words. Below a flagged node, nothing more is. | `doc`, `node` |
 | `stale` | A reference after the change names a file, symbol, line, tree doc or node that isn't there; in a doc the change touched, or, in one it left alone, naming a file or tree doc it touched, where it held before the change. A link into a linked repo is checked in that repo's working tree; a repo not linked, or a folder that is gone, holds no doc. | `doc`, `node`, `ref` |
 | `orphan` | A section after the change names no node. | `doc`, `heading` |
 | `unreachable` | The root doc (`index.md`, else `docs/index.md`) can't reach a tree doc after the change: one the change touched, or one the root reached before it. The workspace is the repos reviewed, as they are after the change, and the other initialized repos as their working trees hold them. Without a root doc, none. | `doc` |
 | `overlap` | Another worktree changes a tree doc this change touches: on its branch since its base, or not committed yet. A worktree whose head holds the change's own head (its branch, or one stacked on it) is not another, nor one git can't read. | `doc`, `worktree`, `branch` |
+
+Each flag has an id (`flagIds`), a short hash of its kind and what it is about, so it stays while a count or a reason changes, and is the same from a workspace's top and in the flag's own repo. An answer an agent keeps to one (`treefy flag set`) is found by that id in the same piece of work, and holds while the flag's words do (`keptAnswers`).
+
+What there is to check in a change is each run of changed lines and each node whose change is in its doc alone, by a mark that follows its words (`checksOf`).
 
 ## Model
 

@@ -1,9 +1,13 @@
 import { merge } from "./diff";
 import type { FileChange, Hunk } from "./git";
+import { namesOf } from "./nodes";
 import type { ReviewNote } from "./notes";
 import { parse } from "./parse";
-import type { Review } from "./review/types";
-import { mustRead } from "./view";
+import type { Node } from "./parse";
+import { name } from "./review/refs";
+import type { DocChange, Review } from "./review/types";
+import { textOf } from "./spans";
+import { mustRead, nodes } from "./view";
 
 // Your review of each entry as every part reads it: the server and the app write it (apps/local/shared/notes.ts), the mod reads
 // it; this is what they share, with no file access of its own
@@ -50,6 +54,101 @@ export function mustReads(r: Review): Set<string> {
       .map((l) => changeMark(files.get(l.file)!, l.hunk))
   );
 }
+
+/** A node's own mark, for one whose change is in its doc alone: the doc, its name, and what its line, notes and section say. */
+export function nodeMark(doc: DocChange, id: string, n: Node) {
+  const text = [
+    `${n.diff ?? " "}${textOf(n.spans)}`,
+    ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
+    ...(doc.sections.findLast((s) => s.node === id)?.lines ?? []),
+  ].join("\n");
+  return `n:${doc.path}#${name(n)}:${hash(text)}`;
+}
+
+/** One thing to check in a change: a run of changed lines, or a node whose change is in its doc alone. */
+export interface Check {
+  mark: string;
+  done: boolean;
+  must?: true;
+  /** A node the change removes, by the name it had. */
+  gone?: true;
+  /** The changed file, and the lines there after the change. */
+  file?: string;
+  lines?: [number, number];
+  /** The nodes that explain it, or the node itself, each `<doc>#<label>`. */
+  nodes: string[];
+}
+
+/** What there is to check in a change, in its order, each with whether the reviewer did (`marks`, theirs): the code first, then the nodes no code backs. */
+export function checksOf(
+  r: Review,
+  marks: ReadonlySet<string> = new Set()
+): Check[] {
+  const trees = new Map(
+    r.docs.map((d) => {
+      const tree = parse(d.tree);
+      return [d.path, { doc: d, tree, names: namesOf(tree) }];
+    })
+  );
+  const at = (doc: string, id: string) =>
+    `${doc}#${trees.get(doc)?.names.get(id) ?? id}`;
+  const must = mustReads(r);
+  const code = r.files.flatMap((f) =>
+    (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i): Check => {
+      const mark = changeMark(f, i);
+      const lines = span(f.hunks[i]);
+      return {
+        mark,
+        done: marks.has(mark),
+        ...(must.has(mark) && { must: true as const }),
+        file: f.path,
+        ...(lines && { lines }),
+        nodes: r.links
+          .filter((l) => l.file === f.path && l.hunk === i)
+          .map((l) => at(l.doc, l.node)),
+      };
+    })
+  );
+  const linked = new Set(r.links.map((l) => `${l.doc}#${l.node}`));
+  const alone = [...trees.values()].flatMap(({ doc, tree }) => {
+    const read = mustRead(tree);
+    return nodes(tree).flatMap(([id, n]): Check[] => {
+      const changed =
+        !!n.diff ||
+        !!n.gap?.diff ||
+        n.notes.some((x) => x.diff) ||
+        !!doc.sections.findLast((s) => s.node === id)?.change;
+      if (!changed || linked.has(`${doc.path}#${id}`)) {
+        return [];
+      }
+      const mark = nodeMark(doc, id, n);
+      return [
+        {
+          mark,
+          done: marks.has(mark),
+          ...(read.has(id) && { must: true as const }),
+          ...(n.diff === "-" && { gone: true as const }),
+          nodes: [at(doc.path, id)],
+        },
+      ];
+    });
+  });
+  return [...code, ...alone];
+}
+
+/** The must-read nodes a change touches, code or doc, each `<doc>#<label>`. */
+export const mustNodes = (r: Review) => {
+  const must = new Set(
+    r.docs.flatMap((d) => {
+      const tree = parse(d.tree);
+      const names = namesOf(tree);
+      return [...mustRead(tree)].map((id) => `${d.path}#${names.get(id)}`);
+    })
+  );
+  return [
+    ...new Set(checksOf(r).flatMap((c) => c.nodes.filter((n) => must.has(n)))),
+  ];
+};
 
 /** The lines a hunk spans after the change, for notes and tours; a removal is where it was. */
 export const span = (h: Hunk | undefined): [number, number] | undefined =>

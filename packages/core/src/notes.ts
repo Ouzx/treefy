@@ -2,6 +2,7 @@ import { label } from "./doc";
 import { blocks } from "./fences";
 import type { FileChange, Io } from "./git";
 import { plural } from "./marks";
+import { nodeIn } from "./nodes";
 import { parse } from "./parse";
 import { idWords } from "./pr-id";
 import { review } from "./review";
@@ -309,13 +310,13 @@ export const placeText = (a: Anchor) =>
 
 /**
  * A note as an agent reads it: its id and what it asks (a must-fix, a question, an FYI, a BTW), its change and places, the words quoted
- * there, its own indented under it, each image's path to open, and a suggestion as a diff.
+ * there, its own indented under it, each image's path to open, a suggestion as a diff, and the reply it has, resolved or not yet.
  */
 export const noteText = (n: ReviewNote) => {
   const places = [n.at, ...(n.refs ?? [])];
-  const said = (on: boolean) =>
+  const where = (on: boolean) =>
     places.flatMap((a) => (!!a.text === on && placeText(a)) || []).join(", ");
-  const [at, on] = [said(false), said(true)];
+  const [at, on] = [where(false), where(true)];
   const quotes = places.flatMap((a) =>
     a.quote ? a.quote.split("\n").map((l) => `  > ${l}`.trimEnd()) : []
   );
@@ -329,6 +330,11 @@ export const noteText = (n: ReviewNote) => {
         "  ```",
       ]
     : [];
+  const said = n.resolved
+    ? `Resolved ${n.resolved}${n.reply ? `: ${n.reply}` : ""}`
+    : n.reply
+      ? `Replied, still open: ${n.reply}`
+      : "";
   return [
     `- ${n.id}${kind}${n.entry ? ` on ${n.entry}` : ""}${at ? `, at ${at}` : ""}${on ? `, on ${on}` : ""}`,
     ...quotes,
@@ -337,6 +343,7 @@ export const noteText = (n: ReviewNote) => {
       : []),
     ...(n.images ?? []).map((path) => `  Image to open: ${path}`),
     ...fix,
+    ...(said ? said.split("\n").map((l) => `  ${l}`.trimEnd()) : []),
   ]
     .join("\n")
     .trimEnd();
@@ -352,7 +359,7 @@ export const ID = /^[A-Za-z0-9_-]{1,64}$/;
 export function listing(
   list: { session: Session; file: string; notes: ReviewNote[] }[],
   active: string | undefined,
-  how = 'treefy notes --resolve <id> --reply "<what you did>"'
+  how = 'treefy note set <id> --resolve --reply "<what you did>"'
 ) {
   const parts = list.map(({ session: s, file, notes }) => {
     const open = notes.filter((n) => !n.resolved);
@@ -505,17 +512,7 @@ export async function tourFor(
       }
       seen.add(key);
       if (key === "at") {
-        const split = value.indexOf(" › ");
-        const [path, node] =
-          split === -1
-            ? [value, ""]
-            : [
-                value.slice(0, split),
-                value
-                  .slice(split + 3)
-                  .replaceAll(/\s+/g, " ")
-                  .trim(),
-              ];
+        const { doc: path, node } = nodeIn(value);
         const doc = pick(labels.keys(), path);
         if (typeof doc !== "string") {
           fault(
@@ -574,14 +571,31 @@ export async function tourFor(
   };
 }
 
+/** A step as the Markdown `tourFor` reads. */
+export const stepText = (s: TourStep) =>
+  [
+    `## ${s.call ? `${s.call} ` : ""}${s.title}`,
+    ...(s.at.doc ? [`at: ${docAt(s.at)}`] : []),
+    ...(s.at.file ? [`code: ${codeAt(s.at)}`] : []),
+    ...(s.text ? ["", s.text] : []),
+  ].join("\n");
+
 /** A tour as the Markdown `tourFor` reads, each path from the home's root: to edit and write again. */
-export function tourText(t: Tour) {
-  const step = (s: TourStep) =>
-    [
-      `## ${s.call ? `${s.call} ` : ""}${s.title}`,
-      ...(s.at.doc ? [`at: ${docAt(s.at)}`] : []),
-      ...(s.at.file ? [`code: ${codeAt(s.at)}`] : []),
-      ...(s.text ? ["", s.text] : []),
-    ].join("\n");
-  return `${[`# ${t.title}`, ...(t.intro ? [t.intro] : []), ...t.steps.map(step)].join("\n\n")}\n`;
+export const tourText = (t: Tour) =>
+  `${[`# ${t.title}`, ...(t.intro ? [t.intro] : []), ...t.steps.map(stepText)].join("\n\n")}\n`;
+
+/** A step's place in a tour, from 0, by its title, or its number from 1; none, or several, is refused, saying what there is. */
+export function stepIn(t: Pick<Tour, "steps">, word: string): number {
+  const want = word.replace(/^[✓?✗]\s+/, "").trim();
+  const hits = t.steps.flatMap((s, i) => (s.title === want ? [i] : []));
+  const at = hits.length ? hits : /^\d+$/.test(want) ? [Number(want) - 1] : [];
+  if (at.length === 1 && t.steps[at[0]!]) {
+    return at[0]!;
+  }
+  const list = t.steps.map((s, i) => `${i + 1}. ${s.title}`).join(", ");
+  throw new Error(
+    hits.length
+      ? `${hits.length} steps are titled "${want}", so give its number: ${list}`
+      : `no step "${want}": they are ${list}`
+  );
 }

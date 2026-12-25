@@ -130,7 +130,7 @@ async function refused($: EngineInterface, edited: string, written?: string) {
       treeDoc((await $.fs.read(file).catch(() => undefined)) ?? "")) &&
     (await usesTreefy($, file))
   ) {
-    return `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>; or treefy's MCP tools doc and section.`;
+    return `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>, one node alone with treefy node (treefy node --help); or the same through treefy's MCP tools.`;
   }
   // The store is a folder named treefy: a path that lands in none is never in it, and asks git nothing
   const real = await landing($, file);

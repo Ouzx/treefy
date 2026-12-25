@@ -4,6 +4,7 @@ import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
+import { textOf } from "../spans";
 import { symbolLines } from "../symbols";
 import { mustRead } from "../view";
 import type { Loaded } from "./load";
@@ -20,7 +21,7 @@ import {
   worktrees,
   z,
 } from "./repo";
-import type { Flag, Link } from "./types";
+import type { DocChange, Flag, Link } from "./types";
 import type { Far, Shelved, Workspace } from "./workspace";
 
 export const plural = (n: number, word: string) =>
@@ -153,10 +154,33 @@ function twins(all: [string, Node][]) {
   return out;
 }
 
+/** Words with each link by its place alone: the same before and after what the links name got another name. */
+const linkless = (lines: readonly string[]) =>
+  lines.join("\n").replaceAll(/\[\[[^[\]\n]+\]\]/g, "[[]]");
+/** Whether a node's change is of its links alone, as when a doc or a node they name was renamed: `was`, a reworded one's old line, else itself; `ids`, both. */
+function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
+  const notes = [...new Set([...n.notes, ...was.notes])];
+  const said = (side: Diff) =>
+    linkless(
+      [
+        side === "+" ? n.spans : was.spans,
+        ...notes.flatMap((x) => (x.diff === side ? [x.spans] : [])),
+      ].map(textOf)
+    );
+  return (
+    said("+") === said("-") &&
+    doc.sections.every(({ node, change, lines }) => {
+      const side = (d: Diff) =>
+        linkless(lines.flatMap((l) => (l[0] === d ? [l.slice(1)] : [])));
+      return !ids.includes(node ?? "") || !change || side("+") === side("-");
+    })
+  );
+}
+
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
- * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none. A node reworded
- * is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
+ * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a change of a
+ * node's links alone, as what they name gets another name. A node reworded is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
  */
 export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   const flags: Flag[] = [];
@@ -185,7 +209,16 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       if (!n.diff && !n.notes.some((x) => x.diff) && !section) {
         continue;
       }
-      if (backed(id) || (twin.has(id) && backed(twin.get(id)!))) {
+      const other = twin.get(id);
+      if (backed(id) || (other !== undefined && backed(other))) {
+        continue;
+      }
+      const old = other === undefined ? n : byId.get(other)!;
+      const [now, was] = n.diff === "-" ? [old, n] : [n, old];
+      if (
+        (other !== undefined || !n.diff) &&
+        linksAlone(now, was, doc, other === undefined ? [id] : [id, other])
+      ) {
         continue;
       }
       quiet.add(id);
