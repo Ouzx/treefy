@@ -51,21 +51,21 @@ import { paced, plural } from "../../shared/util";
 import {
   changes,
   go,
-  initTreefy,
   loadReview,
   marksIn,
   name,
   notes,
   project,
   reviews,
+  SETUP_ASK,
   src,
-  toast,
 } from "../../store";
 import type { About, Lanes, Pr } from "../../types";
 import { LaneGraph } from "../prs/Lanes";
 import { MiniAtlas } from "../prs/MiniAtlas";
 import { isNews, readPrs } from "../prs/Prs";
 import { seen, verdicts } from "../review/Verdict";
+import { AskButton } from "../session/Ask";
 import { goLink, linked, needLink } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Around } from "./Around";
@@ -73,24 +73,16 @@ import { EntryRow, InboxRow } from "./InboxRow";
 import { MergeOrder } from "./MergeOrder";
 import { pageOf, Pager } from "./pager";
 
-/** Initialize treefy now: a note asks your agent to set treefy up here, as the skill says; Overview's health and Diff offer it. */
-export function InitNow() {
-  return (
-    <button
-      type="button"
-      class="btn small init-now"
-      onClick={() =>
-        void initTreefy().catch((e: unknown) =>
-          toast(
-            `The note wasn't saved: ${e instanceof Error ? e.message : String(e)}`
-          )
-        )
-      }
-    >
-      <Sparkles size={14} /> Initialize treefy now
-    </button>
-  );
-}
+/** Initialize treefy now: your agent asked to set treefy up here, as the skill says; Overview's health and Diff offer it. */
+export const InitNow = () => (
+  <AskButton
+    ask={SETUP_ASK}
+    cls="btn small init-now"
+    icon={<Sparkles size={14} />}
+  >
+    Initialize treefy now
+  </AskButton>
+);
 
 /** Each section's name, and what sorts a change into it; the legend says them too (modules/help/Legend.tsx). */
 export const SECTION: Record<Section, { title: string; about: string }> = {

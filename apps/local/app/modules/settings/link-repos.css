@@ -161,13 +161,6 @@
   gap: 6px 10px;
   margin-top: 6px;
 }
-/* The composer's places: where its chips were added, else where it's written */
-.lk-carry {
-  align-items: center;
-}
-.lk-carry > .faint {
-  font-size: var(--text-sm);
-}
 @keyframes lk-pop {
   from {
     opacity: 0;

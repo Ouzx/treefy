@@ -19,6 +19,7 @@ import type {
   Doubt,
   Marked,
   Note,
+  NoteFrom,
   NoteKind,
   Project,
   ReviewChange,
@@ -205,6 +206,8 @@ export interface Settings {
   squeeze: boolean;
   /** Each button's key small on it, as its tooltip says it (ADR-141). */
   showKeys: boolean;
+  /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
+  sessionTab: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -237,6 +240,7 @@ export const DEFAULTS: Settings = {
   autoZen: true,
   squeeze: false,
   showKeys: false,
+  sessionTab: true,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
 export const minimapOf = (
@@ -625,6 +629,7 @@ export async function open(projectName: string) {
     noteRefs.value = next?.refs ?? [];
     nextKind.value = next?.kind;
     editing.value = next?.edits;
+    noting.value = undefined;
     notesOf = "";
     notes.value = [];
     sessionId.value = undefined;
@@ -934,7 +939,8 @@ export const noteRefs = signal<Anchor[]>([]);
 export const nextKind = signal<NoteKind | undefined>(undefined);
 /** The sent note the composer edits back as a draft, its words and places as they were; sent again, it keeps its id. */
 export const editing = signal<Note | undefined>(undefined);
-const placeKey = (a: Anchor) =>
+/** A place as one word: the same place, wherever it was added. */
+export const placeKey = (a: Anchor) =>
   JSON.stringify([
     a.doc,
     a.node,
@@ -989,18 +995,41 @@ export const here: {
   read?: () => Element | null | undefined;
 } = {};
 
-/** Opens the session's window; a place given joins the next note's chips, once. */
-export function writeNote(at?: Anchor) {
-  if (
-    at &&
-    (placeText(at) || at.quote) &&
+/** A note written in place: the place, the change it's on and where in the app, as they were when its box opened. */
+export interface Noting {
+  id: number;
+  at: Anchor;
+  entry?: string;
+  from?: NoteFrom;
+  /** What the box opens beside, where its opener knows; else what was pressed, or what the keys picked. */
+  on?: Element | Range;
+  /** The lines it was on before shift stretched them: what's written there comes along. */
+  was?: Anchor;
+}
+/** The note being written in place, in a small box over the page (modules/session/NoteBox.tsx); one at a time. */
+export const noting = signal<Noting | undefined>(undefined);
+
+/** Writes a note on a place, right there; while the session's window is open, the place joins the note written in it, once. */
+export function writeNote(at: Anchor = {}, on?: Element | Range, was?: Anchor) {
+  const placed = !!(placeText(at) || at.quote);
+  // Where it was added, to go back there from the note
+  const from = at.from ?? fromHere(at);
+  const its = placed && from ? { ...at, from } : at;
+  if (!sessionOpen.value) {
+    noting.value = {
+      id: ++next,
+      at: its,
+      entry: route.value.entry,
+      from: fromHere(),
+      on,
+      was,
+    };
+  } else if (
+    placed &&
     !noteRefs.value.some((x) => placeKey(x) === placeKey(at))
   ) {
-    // Where it was added, to go back there from the note
-    const from = at.from ?? fromHere(at);
-    noteRefs.value = [...noteRefs.value, from ? { ...at, from } : at];
+    noteRefs.value = [...noteRefs.value, its];
   }
-  sessionOpen.value = true;
 }
 
 /** The app's tour on screen, by its name, and its step from 0: a note written during it goes back there. Tour.tsx keeps it. */
@@ -1018,35 +1047,37 @@ export function fromHere(at?: Anchor) {
   return fromRoute(r, { ...trees, tour: tourHere.value }, at);
 }
 
-/** Asks your agent something in the session shown, as a note of its own, and shows it: the app's AI buttons go through here. */
-export async function askAgent(
+/** Asks your agent something in the session shown, as a note of its own: the app's ask buttons go through here (modules/session/Ask.tsx). */
+export function askAgent(
   text: string,
   at: Anchor = {},
   kind?: NoteKind,
   /** The change it's on. */
   entry = route.value.entry
 ) {
-  const session = (sessionId.value ??= newSessionId());
   const from = fromHere(at);
-  await putNote({
-    id: noteId(),
-    session,
+  return addNote({
     ...(entry && { entry }),
     at,
     ...(kind && { kind }),
     text,
-    created: new Date().toISOString(),
     ...(from && { from }),
   });
-  sessionOpen.value = true;
 }
 
-/** A repo with no root tree: your agent asked to set treefy up in it, as the treefy skill says, or to have you install treefy first. */
-export const initTreefy = () =>
-  askAgent(
-    "Set treefy up in this repo, as the treefy skill's “Setting treefy up in a repo” says: the few flows that change most as tree docs under docs/, the root tree docs/index.md attaching them, then `treefy review` until no flag is left but the ones to answer. " +
-      "If you don't have the treefy skill or the treefy command, ask me to install treefy first: `curl -fsSL https://treefy.ouzx.me/install.sh | sh` on Linux and macOS, `irm https://treefy.ouzx.me/install.ps1 | iex` in PowerShell on Windows."
-  );
+/** A repo with no root tree: what your agent is asked, to set treefy up in it as the treefy skill says, or to have you install treefy first. */
+export const SETUP_ASK =
+  "Set treefy up in this repo, as the treefy skill's “Setting treefy up in a repo” says: the few flows that change most as tree docs under docs/, the root tree docs/index.md attaching them, then `treefy review` until no flag is left but the ones to answer. " +
+  "If you don't have the treefy skill or the treefy command, ask me to install treefy first: `curl -fsSL https://treefy.ouzx.me/install.sh | sh` on Linux and macOS, `irm https://treefy.ouzx.me/install.ps1 | iex` in PowerShell on Windows.";
+
+/** Keeps a new note in the session shown, which starts with it when there is none yet. */
+export const addNote = (n: Omit<Note, "id" | "session" | "created">) =>
+  putNote({
+    id: noteId(),
+    session: (sessionId.value ??= newSessionId()),
+    created: new Date().toISOString(),
+    ...n,
+  });
 
 /** Saves a note in the session shown, which becomes the agent's too if it wasn't yet. */
 export async function putNote(note: Note) {

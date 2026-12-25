@@ -47,7 +47,6 @@ import { tip } from "../../shared/Tip";
 import { ancestors } from "../../shared/tree";
 import { store as kept } from "../../shared/util";
 import {
-  askAgent,
   errors,
   fill,
   go,
@@ -75,7 +74,6 @@ import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { NamedCode, NodeCard } from "../review/NodeCard";
-import { askPrereview } from "../review/ReadFirst";
 import {
   AllButton,
   check,
@@ -90,6 +88,7 @@ import {
 } from "../review/Review";
 import { useViewed } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
+import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
@@ -107,6 +106,8 @@ interface Stop {
 
 const ASK =
   "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.";
+const PRE_ASK =
+  "Have a fresh agent, one that didn't write this change, pre-review it as the treefy skill says: it reads the change and writes `treefy prereview --write <prereview.md>`, each step's title headed ✓ (skim it), ? (look at it) or ✗ (wrong), with `at:` or `code:` naming its place and why.";
 
 export function Wizard() {
   const p = project.value!;
@@ -628,12 +629,6 @@ function Walk({
       : s.at.file
         ? (s.at.file.split("/").pop() ?? s.at.file)
         : "The whole change");
-  const ask = () =>
-    void askAgent(ASK).catch((e: unknown) =>
-      toast(
-        `The ask wasn't saved: ${e instanceof Error ? e.message : String(e)}`
-      )
-    );
   // A list of changes as cards, `node` the one they're read under
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
@@ -703,18 +698,14 @@ function Walk({
               what wants a look: the pre-review's ✗ and ?, doubts and must-read
               changes. Then a step for each flow, and one last step with
               everything that needs no reading of its own.
-              <button type="button" class="btn small" onClick={ask}>
-                <Message size={13} /> Ask for a tour
-              </button>
+              <AskButton ask={ASK}>Ask for a tour</AskButton>
             </div>
           )}
           {pre === null && (
             <div class="wnone">
               No pre-review yet: a fresh agent's call on each place, ✗ wrong, ?
               worth a look, ✓ fine to skim, so the risky parts come first.
-              <button type="button" class="btn small" onClick={askPrereview}>
-                <Message size={13} /> Ask for a pre-review
-              </button>
+              <AskButton ask={PRE_ASK}>Ask for a pre-review</AskButton>
             </div>
           )}
           <div class="wprog">

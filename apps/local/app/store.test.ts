@@ -265,7 +265,7 @@ test("your review shows at once, and goes to the Source in order; a read a chang
   expect(asked).toContain("branch:open");
 });
 
-test("Initialize treefy now leaves your agent a note in the session shown: set treefy up as the skill says, else ask you to install it", async () => {
+test("an ask is a note in the session shown, whose window stays shut: Initialize treefy now's, to set treefy up as the skill says, else ask you to install it", async () => {
   const notes: { text: string; session: string }[] = [];
   // The server's session: the note saved, then read back
   Object.assign(store.src.value, {
@@ -278,7 +278,7 @@ test("Initialize treefy now leaves your agent a note in the session shown: set t
     notes: async () => notes,
   });
   store.sessionOpen.value = false;
-  await store.initTreefy();
+  await store.askAgent(store.SETUP_ASK);
   expect(notes).toHaveLength(1);
   expect(notes[0]!.text).toContain("“Setting treefy up in a repo”");
   expect(notes[0]!.text).toContain(
@@ -287,11 +287,37 @@ test("Initialize treefy now leaves your agent a note in the session shown: set t
   expect(notes[0]!.text).toContain(
     "irm https://treefy.ouzx.me/install.ps1 | iex"
   );
-  // You see it was added: the session opens on it
   expect([store.sessionOpen.value, store.notes.value.at(-1)?.text]).toEqual([
-    true,
+    false,
     notes[0]!.text,
   ]);
+});
+
+test("a place to note opens a box there, the window shut; with the window open it joins the note written in it, once; another project closes the box", async () => {
+  const { noteRefs, noting, replace, sessionOpen, writeNote } = store;
+  replace({ view: "files", entry: "branch:open", file: "src/a.ts" });
+  const at = { file: "src/a.ts", lines: [3, 5] as [number, number] };
+  writeNote(at);
+  expect([sessionOpen.value, noteRefs.value]).toEqual([false, []]);
+  // The change it's on and where it was written, as the box opened, whatever page shows as it's sent
+  expect(noting.value).toMatchObject({ at, entry: "branch:open" });
+  expect(noting.value!.at.from?.label).toContain("a.ts");
+  const first = noting.value!.id;
+  writeNote();
+  expect(noting.value).toMatchObject({ at: {} });
+  expect(noting.value!.id).not.toBe(first);
+  sessionOpen.value = true;
+  writeNote(at);
+  writeNote(at);
+  expect(noteRefs.value).toMatchObject([at]);
+  noteRefs.value = [];
+  sessionOpen.value = false;
+  void store.open("third").catch(() => {});
+  expect(noting.value).toBeUndefined();
+});
+
+test("the session's tab shows unless its setting is off", () => {
+  expect(store.DEFAULTS.sessionTab).toBe(true);
 });
 
 test("a project read that another open overtook is dropped: the tour's sample stays, whatever the first read brings late", async () => {
