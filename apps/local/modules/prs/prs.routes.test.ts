@@ -9,6 +9,12 @@ import { start, PR, fixture } from "../../shared/fixture";
 import { fetchRemote } from "../repos/sync";
 import type { Gh } from "./prs";
 
+/** What gh says of PR 7 as an action on it is sent, but for its head. */
+const HEAD = {
+  id: "PR_kwDOnode7",
+  url: "https://github.example/o/shop/pull/7",
+};
+
 describe("the PRs of a repo", () => {
   test("/api/prs: the PRs gh lists and the branches with none", async () => {
     const { json } = await start(fixture(), {
@@ -374,7 +380,7 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
           throw new Error("HTTP 502");
         }
         return args[1] === "view"
-          ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: "a".repeat(40) })
+          ? JSON.stringify({ ...HEAD, headRefOid: "a".repeat(40) })
           : args[1] === "list" && cwd === `${ws}/app`
             ? JSON.stringify([PR])
             : "[]";
@@ -575,12 +581,12 @@ describe("acting on PRs", () => {
     expect(asked).toHaveLength(1);
   });
 
-  test("POST /api/prs/review sends your verdict on a PR: gh pr review --approve, or --request-changes with your words; gh's refusal in its words", async () => {
+  test("POST /api/prs/review sends your verdict on a PR, Approve or Request changes with your words, on the commit you reviewed, whatever is pushed meanwhile; GitHub's refusal in gh's words", async () => {
     const dir = fixture();
     let fails = false;
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
       args[1] === "view"
-        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: SHA })
+        ? JSON.stringify({ ...HEAD, headRefOid: SHA })
         : fails
           ? new Error("GraphQL: Can not approve your own pull request")
           : ""
@@ -600,20 +606,27 @@ describe("acting on PRs", () => {
     });
     expect(changes.status).toBe(200);
     // GitHub's head read fresh before each, then the review
-    const view = ["pr", "view", "7", "--json", "id,headRefOid"];
+    const view = ["pr", "view", "7", "--json", "id,headRefOid,url"];
+    const said = (...fields: string[]) => [
+      "api",
+      "graphql",
+      "--hostname",
+      "github.example",
+      ...[
+        expect.stringMatching(
+          /^query=mutation.*addPullRequestReview\(input: \{pullRequestId: \$id, commitOID: \$sha,/
+        ),
+        "id=PR_kwDOnode7",
+        `sha=${SHA}`,
+        ...fields,
+      ].flatMap((f) => ["-f", f]),
+    ];
     expect(asked.map((a) => [a.args, a.cwd])).toEqual([
       [view, dir],
-      [["pr", "review", "7", "--approve"], dir],
+      [said("event=APPROVE"), dir],
       [view, dir],
       [
-        [
-          "pr",
-          "review",
-          "7",
-          "--request-changes",
-          "--body",
-          "Retry three times, not twice.",
-        ],
+        said("event=REQUEST_CHANGES", "body=Retry three times, not twice."),
         dir,
       ],
     ]);
@@ -648,9 +661,7 @@ describe("acting on PRs", () => {
     // The PRs were read at SHA; GitHub's head moved since, as a push from another machine moves it
     const moved = "c".repeat(40);
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
-      args[1] === "view"
-        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: moved })
-        : ""
+      args[1] === "view" ? JSON.stringify({ ...HEAD, headRefOid: moved }) : ""
     );
     const { send } = await start(dir, { gh });
     for (const [path, body] of [
@@ -682,7 +693,7 @@ describe("acting on PRs", () => {
     const dir = fixture();
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
       args[1] === "view"
-        ? JSON.stringify({ id: "PR_kwDOnode7", headRefOid: SHA })
+        ? JSON.stringify({ ...HEAD, headRefOid: SHA })
         : '{"data":{}}'
     );
     const { send } = await start(dir, { gh });
@@ -707,12 +718,14 @@ describe("acting on PRs", () => {
       "view",
       "7",
       "--json",
-      "id,headRefOid",
+      "id,headRefOid,url",
     ]);
     const mutations = asked.filter((a) => a.args[1] === "graphql");
     expect(mutations[0]!.args).toEqual([
       "api",
       "graphql",
+      "--hostname",
+      "github.example",
       "-f",
       expect.stringMatching(/^query=mutation.*markFileAsViewed\(input/),
       "-f",
@@ -720,7 +733,7 @@ describe("acting on PRs", () => {
       "-f",
       "path=src/job.ts",
     ]);
-    expect(mutations[1]!.args[3]).toMatch(/unmarkFileAsViewed\(input/);
+    expect(mutations[1]!.args[5]).toMatch(/unmarkFileAsViewed\(input/);
     for (const bad of [
       { number: 7, path: "../x", viewed: true, sha: SHA },
       { number: 7, path: "src/job.ts", sha: SHA },
@@ -977,7 +990,7 @@ describe("a workspace's PRs", () => {
             cwd === `${ws}/web` ? [{ ...PR, headRefOid: tip }] : []
           );
         }
-        return JSON.stringify({ id: "x", headRefOid: tip });
+        return JSON.stringify({ ...HEAD, headRefOid: tip });
       },
     });
     const approve = (at: string) =>
@@ -988,9 +1001,9 @@ describe("a workspace's PRs", () => {
         { "content-type": "application/json" }
       );
     expect((await approve("web")).status).toBe(200);
-    expect(calls.filter((c) => c[2] === "review")).toEqual([
-      [`${ws}/web`, "pr", "review", "7", "--approve"],
-    ]);
+    expect(
+      calls.filter((c) => c[2] === "graphql").map((c) => [c[0], c.at(-1)])
+    ).toEqual([[`${ws}/web`, "event=APPROVE"]]);
     // The workspace itself has no such PR
     expect((await approve("")).status).toBe(404);
     for (const at of ["../elsewhere", "web/", "/etc"]) {
