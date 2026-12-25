@@ -319,6 +319,22 @@ function drawn(md: string, tree: Tree) {
   return setTree(md, tidy(tree));
 }
 
+/** Puts nodes in a doc's tree; refused where one would come before a node of its label whose section it would be taken for, as a heading names the first. */
+function placed(md: string, tree: Tree, put: () => void) {
+  const before = firsts(tree);
+  put();
+  const after = firsts(tree);
+  const taken = docOf(md).sections.find(({ heading }) => {
+    const was = before.get(key(heading));
+    return was && after.get(key(heading)) !== was;
+  });
+  if (taken) {
+    throw new Error(
+      `another node is named "${taken.heading}" and has a section, which would be taken for this one's: name this one apart`
+    );
+  }
+}
+
 /** The names some nodes have in a doc's tree, by the node's words and place: read back from what was written. */
 function namesAfter(tree: Tree, of: readonly Node[]) {
   const names = namesOf(tree);
@@ -337,7 +353,8 @@ export interface Edited {
 export function addNode(md: string, spot: Spot, text: string): Edited {
   const tree = parse(docOf(md).tree);
   const added = given(text);
-  spotIn(tree, spot).put(added);
+  const { put } = spotIn(tree, spot);
+  placed(md, tree, () => put(added));
   return { md: drawn(md, tree), names: namesAfter(tree, added) };
 }
 
@@ -494,8 +511,10 @@ export function moveNode(
       `the doc it goes to has a node named "${clash}" already, whose section it would be taken for: rename one first, with treefy node set --label`
     );
   }
-  cut();
-  place.put([node]);
+  placed(to ?? md, there, () => {
+    cut();
+    place.put([node]);
+  });
   const [name] = namesAfter(there, [node]);
   if (to === undefined) {
     return {

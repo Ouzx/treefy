@@ -160,6 +160,18 @@ describe("a node added", () => {
     expect(md.split("```\n")[1]).toBe(DOC.split("```\n")[1]);
   });
 
+  test("one named as another whose section it would take, by coming before it: refused; after it, fine", () => {
+    expect(() => addNode(DOC, { before: "Slow tier" }, "Slow tier")).toThrow(
+      'another node is named "Slow tier" and has a section'
+    );
+    expect(
+      addNode(DOC, { after: "Slow tier" }, "Slow tier → later").names
+    ).toEqual(["Upload job › Pick the batch › Slow tier:2"]);
+    expect(() =>
+      moveNode(DOC, "Nightly retry › Send it", { before: "Pick the batch" })
+    ).toThrow('another node is named "Send it"');
+  });
+
   test("no words, a diff tree, a legend, or beside the root: refused", () => {
     const at = { under: "" };
     expect(() => addNode(DOC, at, " \n")).toThrow("no node given");

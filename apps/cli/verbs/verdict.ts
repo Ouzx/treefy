@@ -8,7 +8,7 @@ import {
   turnOf,
 } from "@treefy/core";
 import type { Check } from "@treefy/core";
-import { basesOf } from "@treefy/local/modules/prs/prs";
+import { basesOf, gh } from "@treefy/local/modules/prs/prs";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { active, notes, reviewed } from "@treefy/local/shared/notes";
@@ -16,6 +16,9 @@ import { active, notes, reviewed } from "@treefy/local/shared/notes";
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
 import { changeAt } from "../shared/repo";
+
+/** How long GitHub has to say what a branch's PR merges into, in ms: none in time reads it from the integration branch. */
+const WAIT = 3000;
 
 /**
  * What the person who reviews a change said of it: their verdict, when they last looked, each thing to check with whether they did, their
@@ -30,7 +33,12 @@ export async function verdictOf(dir: string, word?: string) {
     io,
     root,
     target.kind === "branch"
-      ? { ...target, bases: await basesOf(io, root, target.name) }
+      ? {
+          ...target,
+          bases: await basesOf(io, root, target.name, (args, cwd) =>
+            gh(args, cwd, WAIT)
+          ),
+        }
       : target,
     linkedRepos(store)
   );

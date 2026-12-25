@@ -237,22 +237,17 @@ export const prsOf = (
     ])
   );
 
-/** The open PRs of a change's branch, each by its repo's path in the review: a branch's in every repo of it, a stacked one's in its own. */
+/** The open PRs of the branch a change is of (`of`, its piece of work), each by its repo's path in the review. */
 export const prsFor = (
   top: string,
-  { repos, target }: Pick<Review, "repos" | "target">,
+  { repos }: Pick<Review, "repos">,
   of: string
 ) =>
-  target.kind === "branch"
-    ? prsOf(top, repos, target.name)
-    : new Map([
-        [
-          "",
-          of.startsWith("branch:")
-            ? prOf(top, of.slice("branch:".length))
-            : undefined,
-        ],
-      ]);
+  prsOf(
+    top,
+    repos,
+    of.startsWith("branch:") ? of.slice("branch:".length) : undefined
+  );
 /** What those PRs' bodies say, by repo. */
 export const bodiesOf = (
   prs: ReadonlyMap<string, { body: string } | undefined>

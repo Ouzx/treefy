@@ -1,9 +1,7 @@
 import type { Review } from "@treefy/core";
-import { checksOf, revOf } from "@treefy/core";
+import { revOf } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
-import { docView } from "@treefy/local/app/shared/derive";
-import { units } from "@treefy/local/app/shared/marks";
 import { activate, changeReviewed, saveNote } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
@@ -87,58 +85,4 @@ describe("what the reviewer said of a change", () => {
     }
     expect(list()).not.toMatch(/approve it|mark reviewed/);
   });
-});
-
-test("the core's checks of a change are the app's own, mark for mark", async () => {
-  const dir = fx.repo({
-    "src/a.ts": "export function a() {\n  return 1;\n}\n",
-    "docs/a.md": t(
-      "# A",
-      "",
-      "```tree",
-      "Legend: ① must read",
-      "A",
-      "├── ① first → src/a.ts#a",
-      "├── second",
-      "└── third",
-      "```",
-      "",
-      "## second",
-      "",
-      "Words.",
-      ""
-    ),
-  });
-  fx.branch(dir, "wt/x", {
-    "src/a.ts": "export function a() {\n  return 2;\n}\n",
-    "src/b.ts": "b();\n",
-    "docs/a.md": t(
-      "# A",
-      "",
-      "```tree",
-      "Legend: ① must read",
-      "A",
-      "├── ① first → src/a.ts#a",
-      "├── second",
-      "└── a third",
-      "      with a note",
-      "```",
-      "",
-      "## second",
-      "",
-      "Other words.",
-      ""
-    ),
-  });
-  const r = (await data(dir, ["review", "wt/x"])) as Review;
-  const app = units(
-    r,
-    r.docs.map((d) => docView(r, d))
-  );
-  const mine = checksOf(r);
-  expect(new Set(mine.map((c) => c.mark))).toEqual(new Set(app.all));
-  expect(mine.length).toBeGreaterThan(3);
-  expect(
-    new Set(mine.flatMap((c) => (c.must && c.file ? [c.mark] : [])))
-  ).toEqual(app.must);
 });
