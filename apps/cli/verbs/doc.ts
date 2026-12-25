@@ -1,3 +1,4 @@
+import { isUtf8 } from "node:buffer";
 import {
   existsSync,
   mkdirSync,
@@ -94,9 +95,18 @@ const linksInto = (f: Flag, docs: readonly string[]) => {
 /**
  * Writes a change's files whole or none of them: each beside its place first, then all put there, and only then what goes is deleted,
  * so a doc that can't be written where it moves stays where it was. A link the repo holds stays one, the file it leads to written.
- * Nothing once its turn, by the lock of this path, has passed to another.
+ * Nothing once its turn, by the lock of this path, has passed to another, nor over a file that isn't UTF-8, whose other words were
+ * read as signs that stand for none.
  */
 function save(top: string, files: Files, turn: string) {
+  for (const file of files.keys()) {
+    const path = join(top, file);
+    if (existsSync(path) && !isUtf8(readFileSync(path))) {
+      throw new Error(
+        `${file} is not UTF-8, so writing it would lose words: save it as UTF-8 first`
+      );
+    }
+  }
   const ready: [string, string][] = [];
   try {
     for (const [file, text] of files) {

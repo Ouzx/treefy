@@ -221,6 +221,30 @@ describe("a write that loses nothing", () => {
     ]);
   });
 
+  test("a doc that isn't UTF-8 is written by none, itself or for a link in it: its other words would be lost", async () => {
+    const dir = made();
+    const latin = Buffer.concat([
+      Buffer.from(at(dir, "docs/upload.md")),
+      Buffer.from([0xfe, 0xfd, 0x0a]),
+    ]);
+    writeFileSync(`${dir}/docs/upload.md`, latin);
+    for (const words of [
+      ["node", "set", "docs/upload.md#Send it", "--label", "Ship it"],
+      // The doc links to this one
+      ["node", "set", "docs/wait.md#Hold on", "--label", "Wait on"],
+      ["doc", "move", "docs/upload.md", "docs/up.md"],
+    ]) {
+      await expect(say(dir, words)).rejects.toThrow(
+        "docs/upload.md is not UTF-8, so writing it would lose words: save it as UTF-8 first"
+      );
+    }
+    expect(readFileSync(`${dir}/docs/upload.md`).equals(latin)).toBe(true);
+    expect([at(dir, "docs/wait.md"), existsSync(`${dir}/docs/up.md`)]).toEqual([
+      WAIT,
+      false,
+    ]);
+  });
+
   test("two agents writing one doc at once: each finds what the other wrote", async () => {
     const dir = made();
     const names = Array.from({ length: 6 }, (_, i) => `Pause ${i}`);
