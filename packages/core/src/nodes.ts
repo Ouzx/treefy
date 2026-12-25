@@ -1,0 +1,513 @@
+import { docDiff, label } from "./doc";
+import type { TreeDoc } from "./doc";
+import { docOf, rehead, setSection, setTree } from "./edit";
+import { attached } from "./links";
+import { parse } from "./parse";
+import type { Diff, Node, Tree } from "./parse";
+import { name, walk } from "./review/refs";
+import { spans, textOf } from "./spans";
+import type { Span } from "./spans";
+import { tidy } from "./tidy";
+import { mustRead, nodes } from "./view";
+
+// One node of a tree doc, named from outside it: read, added, changed, moved and taken out alone, its section with it. A node's id is its
+// place, so it moves as others do; its name is its words, as its section and the links to it have it
+
+/** Between the labels of a name that says where its node is, and between a doc and its node where treefy prints them. */
+const SEP = " › ";
+const key = (s: string) => s.replaceAll(/\s+/g, " ").trim();
+
+/** A doc and a node of it from one word: `<doc>#<label>`, or `<doc> › <label>` as treefy prints it; no label, the root. */
+export function nodeIn(word: string): { doc: string; node: string } {
+  const cut = /#| › /.exec(word);
+  return cut
+    ? {
+        doc: word.slice(0, cut.index).trim(),
+        node: key(word.slice(cut.index + cut[0].length)),
+      }
+    : { doc: word.trim(), node: "" };
+}
+
+/** Each node's words from the root down to it, joined, by its id: what a name is the end of; of a diff tree, one version's alone. */
+function pathsOf(tree: Tree, skip?: Diff) {
+  const out = new Map<string, string>();
+  for (const [id, n] of nodes(tree)) {
+    if (skip && n.diff === skip) {
+      continue;
+    }
+    const up = out.get(id.slice(0, Math.max(0, id.lastIndexOf("."))));
+    out.set(id, up ? `${up}${SEP}${name(n)}` : name(n));
+  }
+  return out;
+}
+const ends = (path: string, words: string) =>
+  path === words || path.endsWith(`${SEP}${words}`);
+
+/**
+ * Each node's name in its tree, by its id: its label; where another has that too, with as many of the ones above it as tell them apart
+ * (`retry › send it`); and `:1`, `:2` in the tree's order where nothing does. A node with no label goes by its whole line. In a diff
+ * tree each goes by its name in the version after, a removed one by the one before.
+ */
+export function namesOf(tree: Tree): Map<string, string> {
+  const all = nodes(tree);
+  if (!all.some(([, n]) => n.diff)) {
+    return namesIn(tree);
+  }
+  const [now, was] = [namesIn(tree, "-"), namesIn(tree, "+")];
+  return new Map(
+    all.map(([id, n]) => [id, (n.diff === "-" ? was : now).get(id)!])
+  );
+}
+function namesIn(tree: Tree, skip?: Diff): Map<string, string> {
+  const paths = pathsOf(tree, skip);
+  const all = [...paths.values()];
+  // How many nodes each end of a path fits, counted once
+  const fits = new Map<string, number>();
+  const tails = (path: string) => {
+    const parts = path.split(SEP);
+    return parts.map((_, i) => parts.slice(parts.length - 1 - i).join(SEP));
+  };
+  for (const path of all) {
+    for (const t of tails(path)) {
+      fits.set(t, (fits.get(t) ?? 0) + 1);
+    }
+  }
+  const seen = new Map<string, number>();
+  return new Map(
+    [...paths].map(([id, path]) => {
+      const short = tails(path).find((t) => fits.get(t) === 1);
+      const nth = (seen.get(path) ?? 0) + 1;
+      seen.set(path, nth);
+      return [id, short ?? `${path}:${nth}`];
+    })
+  );
+}
+
+/** The id of the node a name means in a tree; none, or several, is refused, saying how to name one. No name: the root. */
+export function idNamed(tree: Tree, words: string): string {
+  const want = key(words);
+  if (!want) {
+    return "0";
+  }
+  const paths = [...pathsOf(tree)];
+  const found = (w: string) => paths.filter(([, p]) => ends(p, w));
+  const hits = found(want);
+  if (hits.length === 1) {
+    return hits[0]![0];
+  }
+  if (!hits.length) {
+    const [, base, n] = /^(.+):(\d+)$/.exec(want) ?? [];
+    const nth = base && found(base)[Number(n) - 1];
+    if (nth) {
+      return nth[0];
+    }
+    throw new Error(`no node "${want}" in its tree: treefy nodes lists them`);
+  }
+  const names = namesOf(tree);
+  throw new Error(
+    `${hits.length} nodes are named "${want}", so say which: ${hits
+      .map(([id]) => `"${names.get(id)}"`)
+      .join(", ")}`
+  );
+}
+
+/** A node as an agent reads it alone. */
+export interface NodeRead {
+  /** Its name, as every command takes it: `<doc>#<label>`. */
+  at: string;
+  label: string;
+  /** Its line as written, without its rails; and its notes. */
+  line: string;
+  notes: string[];
+  must?: true;
+  /** Its section's words. */
+  section?: string;
+  /** The code its line, notes and section name. */
+  code: string[];
+  /** The tree docs it attaches. */
+  attach: string[];
+  /** The node it's under, and the ones right under it, by their names. */
+  under?: string;
+  kids: string[];
+}
+
+/** Every node of a tree doc, top to bottom, as an agent reads each. */
+export function readNodes(path: string, md: string): NodeRead[] {
+  const doc = docOf(md);
+  const tree = parse(doc.tree);
+  const names = namesOf(tree);
+  const at = (id: string) => `${path}#${names.get(id)}`;
+  const must = mustRead(tree);
+  const { refs } = walk({
+    path,
+    status: "unchanged",
+    title: doc.title,
+    ...docDiff(doc, doc),
+    attach: [],
+  });
+  const said = sections(doc, tree);
+  return nodes(tree).map(([id, n]) => {
+    const up = id.slice(0, Math.max(0, id.lastIndexOf(".")));
+    const section = said.get(n);
+    return {
+      at: at(id),
+      label: label(n),
+      line: textOf(n.spans),
+      notes: n.notes.map((x) => textOf(x.spans)),
+      ...(must.has(id) && { must: true as const }),
+      ...(section && { section }),
+      code: [
+        ...new Set(refs.get(id)!.flatMap((r) => (r.path ? [r.text] : []))),
+      ],
+      attach: [...new Set(attached(n).map((l) => l.doc))],
+      ...(up && { under: at(up) }),
+      kids: n.children.map((_, i) => at(`${id}.${i}`)),
+    };
+  });
+}
+
+/** A node and what's under it as a tree of its own, its line the root: what `setNode` and `addNode` take. */
+export function nodeTree(md: string, words: string) {
+  const { node } = open(md, words);
+  return tidy({ legend: {}, roots: [{ ...node, gap: undefined }] });
+}
+
+/** One node as an agent reads it, by its name, with its tree (`nodeTree`). */
+export function readNode(path: string, md: string, words: string) {
+  const tree = parse(docOf(md).tree);
+  const id = idNamed(tree, words);
+  const i = nodes(tree).findIndex(([x]) => x === id);
+  return { ...readNodes(path, md)[i]!, tree: nodeTree(md, words) };
+}
+
+/** A node's section, or with no name the root's words between the tree and the first section; "" with none. */
+export function sectionIn(md: string, words: string) {
+  const doc = docOf(md);
+  if (!key(words)) {
+    return doc.sections.find((s) => !s.heading)?.body ?? "";
+  }
+  const tree = parse(doc.tree);
+  const node = new Map(nodes(tree)).get(idNamed(tree, words))!;
+  return sections(doc, tree).get(node) ?? "";
+}
+
+/**
+ * The heading a node's section has: its label. A name that is a label alone is the first node's with it, as a heading's is; one that says
+ * where its node is, that node's, refused when another has its label before it, as the heading would be that one's.
+ */
+export function sectionLabel(md: string, words: string) {
+  const tree = parse(docOf(md).tree);
+  const want = key(words);
+  const first = firsts(tree);
+  let id: string;
+  if (!want || first.has(want)) {
+    return want;
+  }
+  try {
+    id = idNamed(tree, want);
+  } catch {
+    // Named by nothing in the tree: an old section's heading, to take away
+    return want;
+  }
+  const node = new Map(nodes(tree)).get(id)!;
+  if (first.get(label(node)) !== node) {
+    throw new Error(
+      `a section is found by its node's name, and "${label(node)}" is another node's first: name this one apart, with treefy node set --label`
+    );
+  }
+  return label(node);
+}
+
+/** The section each node has: a heading names the first node, top to bottom, with its label; the root's words are its own. */
+function sections(doc: TreeDoc, tree: Tree) {
+  const out = new Map<Node, string>();
+  const first = firsts(tree);
+  for (const { heading, body } of doc.sections) {
+    const n = heading ? first.get(key(heading)) : tree.roots[0];
+    // A root with a section headed by its label as well keeps both
+    if (n) {
+      out.set(n, [out.get(n), body].filter(Boolean).join("\n\n"));
+    }
+  }
+  return out;
+}
+/** The first node with each label. */
+function firsts(tree: Tree) {
+  const out = new Map<string, Node>();
+  for (const [, n] of nodes(tree)) {
+    if (label(n) && !out.has(label(n))) {
+      out.set(label(n), n);
+    }
+  }
+  return out;
+}
+
+/** A tree doc's tree, and the node a name means in it with the list it's in. */
+function open(md: string, words: string) {
+  const doc = docOf(md);
+  const tree = parse(doc.tree);
+  const id = idNamed(tree, words);
+  const byId = new Map(nodes(tree));
+  const up = byId.get(id.slice(0, Math.max(0, id.lastIndexOf("."))));
+  return { tree, node: byId.get(id)!, list: up?.children ?? tree.roots, up };
+}
+
+/** The nodes a text writes: a line each, or trees whose first lines they are, fenced or not. */
+function given(text: string): Node[] {
+  const lines = text
+    .replace(/^(?:[ \t]*(?:\r\n?|\n))+/, "")
+    .trimEnd()
+    .split(/\r\n?|\n/);
+  const pad = /^[ \t]*/.exec(lines[0]!)![0];
+  const tree = parse(
+    lines.map((l) => (l.startsWith(pad) ? l.slice(pad.length) : l)).join("\n")
+  );
+  const all = nodes(tree).map(([, n]) => n);
+  if (all.some((n) => n.diff || n.notes.some((x) => x.diff))) {
+    throw new Error("a diff tree given: write the node as it should read");
+  }
+  if (Object.keys(tree.legend).length) {
+    throw new Error(
+      "a legend is the whole tree's: set it with treefy doc set <path> --legend"
+    );
+  }
+  const out = tree.roots.flatMap((r) =>
+    r.spans.length ? [r] : r.children.map((n) => ({ ...n, gap: undefined }))
+  );
+  if (!out.length) {
+    throw new Error("no node given: a node is a line of words");
+  }
+  return out;
+}
+
+/** Where a node goes: last under one, or right before or after one beside it. */
+export type Spot = { under: string } | { before: string } | { after: string };
+
+/** The list a spot is in and its place there, found when asked, so a node taken out meanwhile doesn't shift it. */
+function spotIn(tree: Tree, spot: Spot) {
+  const byId = new Map(nodes(tree));
+  const id = idNamed(tree, Object.values(spot)[0]!);
+  const node = byId.get(id)!;
+  if ("under" in spot) {
+    return { node, put: (n: Node[]) => void node.children.push(...n) };
+  }
+  const up = byId.get(id.slice(0, Math.max(0, id.lastIndexOf("."))));
+  if (!up) {
+    throw new Error("the root is the whole tree: put the node under it");
+  }
+  return {
+    node,
+    put: (n: Node[]) => {
+      const at = up.children.indexOf(node);
+      if ("before" in spot && node.gap) {
+        // The blank line stays before the group the node now starts
+        n[0]!.gap = node.gap;
+        delete node.gap;
+      }
+      up.children.splice("before" in spot ? at : at + 1, 0, ...n);
+    },
+  };
+}
+
+/** The doc with this tree in place of its own; one with no node left under its root is refused. */
+function drawn(md: string, tree: Tree) {
+  if (!tree.roots.some((r) => r.children.length)) {
+    throw new Error(
+      "a tree doc keeps a node under its root: delete the doc instead, with treefy doc delete"
+    );
+  }
+  return setTree(md, tidy(tree));
+}
+
+/** The names some nodes have in a doc's tree, by the node's words and place: read back from what was written. */
+function namesAfter(tree: Tree, of: readonly Node[]) {
+  const names = namesOf(tree);
+  return nodes(tree).flatMap(([id, n]) =>
+    of.includes(n) ? [names.get(id)!] : []
+  );
+}
+
+/** What a change to a doc's nodes leaves: the doc, and the names of the nodes it was about. */
+export interface Edited {
+  md: string;
+  names: string[];
+}
+
+/** A tree doc with these nodes added in one place. */
+export function addNode(md: string, spot: Spot, text: string): Edited {
+  const tree = parse(docOf(md).tree);
+  const added = given(text);
+  spotIn(tree, spot).put(added);
+  return { md: drawn(md, tree), names: namesAfter(tree, added) };
+}
+
+const mark = (s: Span) =>
+  s.kind === "step" ||
+  s.kind === "option" ||
+  s.kind === "marker" ||
+  s.kind === "aside";
+const blank = (s: Span) => s.kind === "text" && !s.text.trim();
+
+/** A node's line with other words for its label: its number, markers, asides and all that comes after its words stay. */
+function relabel(n: Node, to: string): Span[] {
+  const all = n.spans.flatMap((s) => (s.kind === "label" ? s.spans : [s]));
+  const cut = all.findIndex(
+    (s) => s.kind === "leader" || s.kind === "arrow" || s.kind === "xref"
+  );
+  const head = cut === -1 ? all : all.slice(0, cut);
+  const from = head.findIndex((s) => !(mark(s) || blank(s)));
+  const start = from === -1 ? head.length : from;
+  const asides = head.slice(start).filter(mark);
+  const line = [
+    textOf(head.slice(0, start)).trimEnd(),
+    to,
+    ...asides.map((s) => textOf([s])),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return spans(line + (cut === -1 ? "" : textOf(all.slice(cut))), true);
+}
+
+/**
+ * A tree doc with one node changed: with `text`, its line and notes, and what's under it only when the text has some; with `label`, its
+ * words alone. Its section goes by its new label. `was` and `now`, its label before and after, when it's the one links by that label
+ * name.
+ */
+export function setNode(
+  md: string,
+  words: string,
+  { text, label: to }: { text?: string; label?: string }
+): Edited & { was?: string; now?: string } {
+  const { tree, node } = open(md, words);
+  const was = label(node);
+  const before = firsts(tree);
+  if (text !== undefined) {
+    const [one, ...more] = given(text);
+    if (more.length) {
+      throw new Error(
+        `${more.length + 1} nodes given: give one, what's under it drawn as its branches`
+      );
+    }
+    node.spans = one!.spans;
+    node.notes = one!.notes;
+    if (one!.children.length) {
+      node.children = one!.children;
+    }
+  }
+  if (to !== undefined) {
+    node.spans = relabel(node, key(to));
+    if (!key(to) || label(node) !== key(to)) {
+      throw new Error(
+        `"${key(to)}" reads as "${label(node)}": a label is words alone, with no number, arrow, dots or parentheses`
+      );
+    }
+  }
+  const now = label(node);
+  const moved = before.get(was) === node && was !== now && !!now;
+  const other = before.get(now);
+  if (
+    moved &&
+    other &&
+    docOf(md).sections.some((s) => [was, now].includes(key(s.heading)))
+  ) {
+    throw new Error(
+      `another node is named "${now}", and a section is found by its node's name: name this one apart`
+    );
+  }
+  return {
+    md: drawn(moved ? rehead(md, was, now) : md, tree),
+    names: namesAfter(tree, [node]),
+    ...(moved && { was, now }),
+  };
+}
+
+/** A node taken out of its tree with all under it, and the sections it takes along, by their labels. */
+function taken(md: string, words: string) {
+  const { tree, node, list, up } = open(md, words);
+  if (!up) {
+    throw new Error("the root is the whole tree: it can't move or go alone");
+  }
+  const under = new Set(nodes({ legend: {}, roots: [node] }).map(([, n]) => n));
+  const said = sections(docOf(md), tree);
+  const first = firsts(tree);
+  const labels = [...first].flatMap(([l, n]) => (under.has(n) ? [l] : []));
+  const kept = labels.flatMap((l): [string, string][] => {
+    const body = said.get(first.get(l)!);
+    return body ? [[l, body]] : [];
+  });
+  const next = list[list.indexOf(node) + 1];
+  if (next && (node.gap || list[0] === node)) {
+    // The blank line before a group stays with it when its first node goes; one after the list's first node goes with that
+    next.gap = node.gap;
+  }
+  delete node.gap;
+  return {
+    tree,
+    node,
+    under,
+    labels,
+    kept,
+    cut: () => void list.splice(list.indexOf(node), 1),
+  };
+}
+
+const without = (md: string, kept: readonly [string, string][]) =>
+  kept.reduce((text, [l]) => setSection(text, l, ""), md);
+const withThem = (md: string, kept: readonly [string, string][]) =>
+  kept.reduce((text, [l, body]) => setSection(text, l, body), md);
+
+/** A tree doc without a node, all under it, and their sections; `labels`, what links can name no more. */
+export function deleteNode(
+  md: string,
+  words: string
+): { md: string; labels: string[]; sections: string[] } {
+  const { tree, labels, kept, cut } = taken(md, words);
+  cut();
+  // One of the same label further down now goes by it, so a section is taken out before the tree says so
+  return {
+    md: drawn(without(md, kept), tree),
+    labels,
+    sections: kept.map(([l]) => l),
+  };
+}
+
+/**
+ * A node moved with all under it and their sections, in its doc or to another (`to`, that doc's text): both docs after, its name there,
+ * and the labels links by its old doc name.
+ */
+export function moveNode(
+  md: string,
+  words: string,
+  spot: Spot,
+  to?: string
+): { md: string; to?: string; name: string; labels: string[] } {
+  const { tree, node, under, labels, kept, cut } = taken(md, words);
+  const there = to === undefined ? tree : parse(docOf(to).tree);
+  const place = spotIn(there, spot);
+  if (under.has(place.node)) {
+    throw new Error("a node can't move under itself");
+  }
+  const clash =
+    to !== undefined && kept.find(([l]) => firsts(there).has(l))?.[0];
+  if (clash) {
+    throw new Error(
+      `the doc it goes to has a node named "${clash}" already, whose section it would be taken for: rename one first, with treefy node set --label`
+    );
+  }
+  cut();
+  place.put([node]);
+  const [name] = namesAfter(there, [node]);
+  if (to === undefined) {
+    return {
+      md: withThem(drawn(without(md, kept), tree), kept),
+      name: name!,
+      labels: [],
+    };
+  }
+  return {
+    md: drawn(without(md, kept), tree),
+    to: withThem(drawn(to, there), kept),
+    name: name!,
+    labels,
+  };
+}

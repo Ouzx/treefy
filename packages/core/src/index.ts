@@ -1,4 +1,12 @@
 export {
+  type Answer,
+  answerFlaw,
+  answerTo,
+  flagIds,
+  keptAnswers,
+  workOf,
+} from "./answers";
+export {
   answered,
   answerLines,
   type Bodies,
@@ -26,7 +34,15 @@ export {
   type SectionChange,
   type TreeDoc,
 } from "./doc";
-export { newDoc, setSection, setTitle, setTree } from "./edit";
+export { newDoc, setLegend, setSection, setTitle, setTree } from "./edit";
+export {
+  changedNode,
+  deletedDoc,
+  deletedNode,
+  type Files,
+  movedDoc,
+  movedNode,
+} from "./follow";
 export {
   home,
   patch,
@@ -50,9 +66,13 @@ export {
 export { normal, resolve } from "./review/paths";
 export {
   changeMark,
+  type Check,
+  checksOf,
   hash,
   lastReviewed,
+  mustNodes,
   mustReads,
+  nodeMark,
   plural,
   priorOf,
   reviewFile,
@@ -79,6 +99,8 @@ export {
   noteText,
   placeText,
   kindWord,
+  stepIn,
+  stepText,
   summary,
   tourFor,
   tourText,
@@ -108,6 +130,20 @@ export {
   type Tree,
 } from "./parse";
 export { idIn, idWords } from "./pr-id";
+export {
+  addNode,
+  deleteNode,
+  moveNode,
+  namesOf,
+  nodeIn,
+  type NodeRead,
+  readNode,
+  readNodes,
+  sectionIn,
+  sectionLabel,
+  setNode,
+  type Spot,
+} from "./nodes";
 export { catalog, crumbs, docsNaming } from "./review/catalog";
 export {
   generated,
@@ -117,6 +153,7 @@ export {
   type NeedlessKind,
 } from "./review/needless";
 export { gone, unheld } from "./review/gone";
+export { broken, factsOf, type Facts } from "./review/health";
 export { LIVE } from "./review/diff-options";
 export {
   branchOf,

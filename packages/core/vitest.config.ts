@@ -8,7 +8,7 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       reporter: ["text-summary"],
-      thresholds: { statements: 89, branches: 80, functions: 87, lines: 89 },
+      thresholds: { statements: 94, branches: 87, functions: 92, lines: 94 },
     },
     maxWorkers: 4,
     setupFiles: ["./test/clean.ts"],

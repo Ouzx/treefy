@@ -45,11 +45,19 @@ const flow = (d: DocChange, level: string, q = (x: string) => x) => [
 export const flows = (r: Review, level: string, q = (x: string) => x) =>
   r.docs.flatMap((d) => flow(d, level, q));
 
-/** The flags, one a line: a PR body answers each after an arrow. */
-export const flagged = (r: Review, q = (x: string) => x) => [
+/** The flags, one a line: a PR body answers each after an arrow, with the answers kept so far (`said`, by the flag's words). */
+export const flagged = (
+  r: Review,
+  q = (x: string) => x,
+  said: Readonly<Record<string, string>> = {}
+) => [
   "## Flags",
   "",
-  ...(r.flags.length ? r.flags.map((f) => `- ${q(f.text)}`) : ["None."]),
+  ...(r.flags.length
+    ? r.flags.map(
+        (f) => `- ${q(f.text)}${said[f.text] ? ` → ${q(said[f.text]!)}` : ""}`
+      )
+    : ["None."]),
   "",
 ];
 
@@ -79,18 +87,23 @@ export const CONTINUED = "## Flow, continued";
  * stays within half GitHub's limit, the other half the room for what its author adds: why, the answers, the changed files. The docs
  * past it go in comments headed `CONTINUED`, as many as fit each, a doc never cut, and the body names them. A doc of a repo whose own
  * PR shows it (`elsewhere`, the repo's path to that PR's URL: a workspace's PR, the others of its branch) is left to that PR, a line
- * linking it in its place.
+ * linking it in its place. Each flag has the answer its agent gave it (`said`, by the flag's words).
  */
 export const parts = (
   r: Review,
   doubts: Doubted[] = [],
-  elsewhere: Readonly<Record<string, string>> = {}
+  elsewhere: Readonly<Record<string, string>> = {},
+  said: Readonly<Record<string, string>> = {}
 ) => {
   const away = Object.entries(elsewhere);
   const docs = r.docs
     .filter((d) => !away.some(([path]) => d.path.startsWith(`${path}/`)))
     .map((d) => ({ path: d.path, lines: flow(d, "###", quiet) }));
-  const rest = [...flagged(r, quiet), ...doubted(doubts), "## Changed files"];
+  const rest = [
+    ...flagged(r, quiet, said),
+    ...doubted(doubts),
+    "## Changed files",
+  ];
   const size = (lines: string[]) => lines.join("\n").length;
   // The comments the docs past the body's first n continue in: as many as fit each, under its heading's room
   const comments = (n: number) =>

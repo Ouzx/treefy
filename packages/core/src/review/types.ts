@@ -117,6 +117,12 @@ export interface Catalog {
 export interface Naming {
   path: string;
   title: string;
-  /** Each node that names a given file, its references that do, and whether it's must-read (`mustRead`). */
-  nodes: { id: string; label: string; refs: string[]; must?: true }[];
+  /** Each node that names a given file: its name as every command takes it (`<doc>#<label>`), its references that do, and whether it's must-read (`mustRead`). */
+  nodes: {
+    id: string;
+    at: string;
+    label: string;
+    refs: string[];
+    must?: true;
+  }[];
 }

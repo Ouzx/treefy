@@ -223,3 +223,56 @@ describe("flags: what a machine can tell before anyone reads", () => {
     expect(flags(await wt("wt/nav"))).toEqual([]);
   });
 });
+
+test("a node whose links alone changed needs no code behind it: what they name got another name; one whose words changed too does", async () => {
+  const night = (line: string, words: string) =>
+    t(
+      "# Nights",
+      "",
+      "```tree",
+      "Each night",
+      `├── ${line}`,
+      "│     once more, no more",
+      "└── sleep",
+      "```",
+      "",
+      "## sleep",
+      "",
+      words,
+      ""
+    );
+  const dir = repo({
+    "docs/job.md": doc(...NODES),
+    "src/job.ts": JOB,
+    "docs/night.md": night(
+      "send again ← see [[docs/job#send it]]",
+      "As [[docs/job#send it]] has it."
+    ),
+  });
+  const renamed = NODES.map((l) => l.replace("send it", "ship it"));
+  const read = async (name: string, line: string, words: string) => {
+    branch(dir, name, {
+      "docs/job.md": doc(...renamed),
+      "docs/night.md": night(line, words),
+    });
+    const r = await review(io, dir, { kind: "branch", name });
+    return flags(r, "unbacked").filter((f) => f.startsWith("docs/night.md"));
+  };
+  expect(
+    await read(
+      "wt/links",
+      "send again ← see [[docs/job#ship it]]",
+      "As [[docs/job#ship it]] has it."
+    )
+  ).toEqual([]);
+  expect(
+    await read(
+      "wt/words",
+      "send twice ← see [[docs/job#ship it]]",
+      "As [[docs/job#ship it]] says."
+    )
+  ).toEqual([
+    "docs/night.md › send twice: changed, with no code change behind it",
+    "docs/night.md › sleep: changed, with no code change behind it",
+  ]);
+});

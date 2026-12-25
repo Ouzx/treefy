@@ -967,15 +967,37 @@ test("the tree docs that name given files, across the repo and its submodules, a
       path: "docs/job.md",
       title: "Uploads",
       nodes: [
-        { id: "0", label: "Upload job", refs: ["src/job.ts"] },
-        { id: "0.0", label: "pick the batch", refs: ["src/job.ts#pick"] },
-        { id: "0.1", label: "send it", refs: ["src/job.ts#send"] },
+        {
+          id: "0",
+          at: "docs/job.md#Upload job",
+          label: "Upload job",
+          refs: ["src/job.ts"],
+        },
+        {
+          id: "0.0",
+          at: "docs/job.md#pick the batch",
+          label: "pick the batch",
+          refs: ["src/job.ts#pick"],
+        },
+        {
+          id: "0.1",
+          at: "docs/job.md#send it",
+          label: "send it",
+          refs: ["src/job.ts#send"],
+        },
       ],
     },
     {
       path: "lib/docs/lib.md",
       title: "Lib",
-      nodes: [{ id: "0.0", label: "load", refs: ["lib.ts#load"] }],
+      nodes: [
+        {
+          id: "0.0",
+          at: "lib/docs/lib.md#load",
+          label: "load",
+          refs: ["lib.ts#load"],
+        },
+      ],
     },
   ]);
   expect((await docsNaming(io, dir, [])).map((d) => [d.path, d.nodes])).toEqual(
