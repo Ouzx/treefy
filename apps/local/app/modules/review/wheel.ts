@@ -72,10 +72,11 @@ export function wheelStop(
         : [];
     })
   );
+  // The first of a change drawn twice is where it's read, and picked: an algorithm's card further on shows it too (one.ts#Piece)
   const els = new Map(
-    [...box.querySelectorAll<HTMLElement>(".chg[data-hunk], .hpart")].map(
-      (e) => [e.dataset.hunk, e]
-    )
+    [...box.querySelectorAll<HTMLElement>(".chg[data-hunk], .hpart")]
+      .map((e) => [e.dataset.hunk, e] as const)
+      .reverse()
   );
   // Each change of an open card a stop, a folded card's changes one
   const stops = cards.flatMap((its) => {

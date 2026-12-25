@@ -51,6 +51,7 @@ export function Algo({
   o,
   cases,
   items,
+  code,
   review,
   u,
   news,
@@ -61,8 +62,9 @@ export function Algo({
 }: {
   o: One;
   cases: readonly Case[];
-  /** The changes in it: its function's, and its cases'. */
+  /** The changes read in it, its function's and its cases', and all its cards show: those read before it too (one.ts#Piece). */
   items: readonly Item[];
+  code: readonly Item[];
   review: Review;
   u: Units;
   news?: News;
@@ -88,10 +90,13 @@ export function Algo({
       })),
     [o, review, listed]
   );
-  const files = useMemo(
-    () => [...Map.groupBy(items, (x) => x.f.path)],
-    [items]
-  );
+  // Its functions first, each in its file's card, or by itself where the change leaves that file alone; then what else its nodes name
+  const files = useMemo(() => {
+    const its = Map.groupBy(code, (x) => x.f.path);
+    return [...new Set([...fns.map((f) => f.path), ...its.keys()])].map(
+      (path) => [path, its.get(path) ?? []] as const
+    );
+  }, [code, fns]);
   // Its code stays open till all of it is read, by the cases too
   const { value: unread } = useMemo(
     () =>
@@ -102,12 +107,12 @@ export function Algo({
   );
   // The case the pointer is on, in the words or, by its line, in the code
   const [over, setOver] = useState<{ o: One; code: boolean }>();
-  const code = useRef<HTMLDivElement>(null);
+  const side = useRef<HTMLDivElement>(null);
   const at =
     (over && !over.code && linesAt(over.o).length > 0 && over.o) || pick;
   const lines = at ? linesAt(at) : [];
   useLayoutEffect(() => {
-    const box = code.current;
+    const box = side.current;
     if (!box || !lines.length) {
       return;
     }
@@ -129,7 +134,7 @@ export function Algo({
       drawn.disconnect();
       rows().forEach((el) => el.classList.remove("mine"));
     };
-  }, [at, items, news]);
+  }, [at, code, news]);
   /** The case of the line something is on. */
   const caseAt = (e: Event) => {
     const el = (e.target as Element).closest<HTMLElement>(".cl[data-pos]");
@@ -207,7 +212,7 @@ export function Algo({
         </div>
         <div
           class="algoc"
-          ref={code}
+          ref={side}
           onPointerOver={(e) => {
             const c = caseAt(e);
             setOver((was) => (was?.o === c ? was : c && { o: c, code: true }));
@@ -225,32 +230,33 @@ export function Algo({
             }
           }}
         >
-          {files.map(([path, its], i) => (
-            <div key={path} class="algof" data-file={path}>
-              <ChangeCard
-                its={its}
-                review={review}
-                u={u}
-                news={news}
-                sel={its.some((x) => x.key === change)}
-                lead
-                stays={unread}
-                parts={partsOf(o)}
-                fns={fns.flatMap((f) =>
-                  f.path === path || (i === 0 && fns.length === 1)
-                    ? [f.symbol]
-                    : []
+          {files.map(([path, its]) => {
+            const here = fns.filter((f) => f.path === path);
+            const own = items.find((x) => x.f.path === path);
+            return (
+              <div key={path} class="algof" data-file={path}>
+                {its[0] ? (
+                  <ChangeCard
+                    its={its}
+                    review={review}
+                    u={u}
+                    news={news}
+                    sel={its.some((x) => x.key === change)}
+                    lead
+                    stays={unread}
+                    parts={partsOf(o)}
+                    fns={here.map((f) => f.symbol)}
+                    as={own?.key}
+                    // One read before it is picked there: here, its node is
+                    onPick={() => acts.pick(o, own)}
+                    onCheck={() => acts.checkCard(its[0]!)}
+                  />
+                ) : (
+                  here.map((f) => <NamedCode key={f.symbol} place={f} whole />)
                 )}
-                onPick={() => acts.pick(o, its[0])}
-                onCheck={() => acts.checkCard(its[0]!)}
-              />
-            </div>
-          ))}
-          {!files.length && fns[0] && (
-            <div class="algof" data-file={fns[0].path}>
-              <NamedCode place={fns[0]} whole />
-            </div>
-          )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>

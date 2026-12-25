@@ -238,7 +238,11 @@ export function Page({
               list.map((o) => o.key)
             ),
             p.cases.map((c) => c.away),
-            [p.cases.length && p.items.map((x) => x.key), inIt?.key, on],
+            [
+              p.cases.length &&
+                [p.items, p.code].map((l) => l.map((x) => x.key)),
+            ],
+            [inIt?.key, on],
           ]
     );
     if (known?.sig === sig && known.sel === sel && known.b.p.o === p.o) {
@@ -267,6 +271,7 @@ export function Page({
             o={p.o}
             cases={p.cases}
             items={p.items}
+            code={p.code}
             review={review}
             u={u}
             news={news}
@@ -674,7 +679,7 @@ function Node({
   asked: boolean;
   acts: RefObject<PageActs>;
 }) {
-  const { o, level, over, bare, items, off, under, away } = p;
+  const { o, level, over, bare, code, off, under, away } = p;
   const Title = level === "flow" ? "h2" : "h3";
   const [part] = partsOf(o);
   return (
@@ -720,7 +725,7 @@ function Node({
         (o.group ? (
           <GroupWords group={o.group} />
         ) : (
-          <NodeWords says={o} has={items.length + off + under.length > 0} />
+          <NodeWords says={o} has={code.length + off + under.length > 0} />
         ))}
       {under.length > 0 && (
         <p class="onehint">

@@ -63,6 +63,7 @@ import {
   rowsOf,
   sameIn,
   shows,
+  wayRead,
 } from "./one";
 import type { One, OneTree } from "./one";
 import { Page } from "./Page";
@@ -152,7 +153,7 @@ export function Panes({
     [p.catalog, review, views, u, excused, calls, news]
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
-  const { walk } = tree;
+  const { order: walk } = tree;
   const api = useRef<PageApi>(null);
 
   // The change read again, as its agent commits, may have put a node or a change before the ones you're on: those stay the ones you're on
@@ -297,8 +298,9 @@ export function Panes({
     (x) => x.o === pick || x.cases.some((c) => c.o === pick)
   );
   const item = mine?.items.find((x) => x.key === change);
-  const cardOf = (it: Item, of = mine?.items ?? []) =>
-    cardsOf(of).find((c) => c.its.includes(it))?.its ?? [it];
+  // By its key: a card drawn before the page last changed holds its own copies
+  const cardOf = (it: Item, of = mine?.code ?? []) =>
+    cardsOf(of).find((c) => c.its.some((x) => x.key === it.key))?.its ?? [it];
   const marked = useMemo(() => covers(pick, shut(pick)), [pick, rows]);
 
   const panes = useRef<HTMLDivElement>(null);
@@ -618,7 +620,7 @@ export function Panes({
   };
   useAltWheel(read, jump);
   const step = (down: boolean) => {
-    const to = beside(walk, pick, down);
+    const to = beside(walk, pick, down, wayRead);
     if (to) {
       pickNode(to);
     } else if (down) {
@@ -903,7 +905,7 @@ export function Panes({
             goTo: (o) => pickNode(o),
             check: (o) => void checkNode(o),
             checkCard: (o, it) =>
-              void checkCard(o, cardOf(it, page.find((x) => x.o === o)?.items)),
+              void checkCard(o, cardOf(it, page.find((x) => x.o === o)?.code)),
             unfold: (o) => acts.fold(o.key, true),
           }}
           onRead={(o, it) => {
@@ -948,8 +950,8 @@ interface Stood {
 }
 
 /** The node nearest to one that's old to you now, for it to give way to: the next that isn't, else the one before. */
-const nearest = ({ walk }: OneTree, from: One) =>
-  beside(walk, from, true) ?? beside(walk, from, false);
+const nearest = ({ order }: OneTree, from: One) =>
+  beside(order, from, true, wayRead) ?? beside(order, from, false, wayRead);
 /** Whether a node is out of what's new to you: nothing of its own to read, and nothing said of it. */
 const isOld = (o: One) => !o.own.length && !o.said.length;
 

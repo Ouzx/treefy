@@ -921,9 +921,103 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
     // Its code checked alone, it stays till its cases are read
     await page.keyboard.press("Control+KeyZ");
     await rest(page);
+    // Every change of its card, whatever the tree unfolded since it was drawn
+    await page.locator(".flowpane .onerow.same").first().click();
+    await rest(page);
     await algo.locator(".ch .ck").click();
     await rest(page);
+    await expect(algo.locator(".chg")).toHaveClass(/done/);
     await expect(src.first()).toBeVisible();
+  });
+
+  test("its function is there though its nodes' changes are in another file, its changes lit though a node before it has them; and S never goes back up the page", async ({
+    page,
+  }) => {
+    await read(page);
+    const made = (path: string, turn: (text: string) => string) => {
+      const at = join(process.env.TREEFY_E2E_BAKEHOUSE!, path);
+      writeFileSync(at, turn(readFileSync(at, "utf-8")));
+    };
+    try {
+      git("checkout", "-q", "-B", "wt/till-apart", "main");
+      made("docs/till.md", (t) =>
+        t
+          .replace("by their size", "by their weight → src/till/count.ts#count")
+          .replace("weighed, not measured", "weighed twice")
+          .replace("goes to the cat", "goes to the dog")
+          .replace("kept apart", "kept apart, in a tin")
+          .replace(
+            "│   └── short → the rider is asked, kindly\n│       └── still short → the baker pays",
+            [
+              "│   ├── short → asked, once → src/till/people.ts#ask",
+              "│   │     it says so in src/till/tin.ts",
+              "│   │   ├── the rider → up to what's in the bag",
+              "│   │   └── anyone else → has nothing",
+              "│   └── nothing left → the baker pays",
+            ].join("\n")
+          )
+      );
+      made("src/till/count.ts", (t) =>
+        t.replace("let sum = 0;", "let sum = 1;")
+      );
+      writeFileSync(
+        join(process.env.TREEFY_E2E_BAKEHOUSE!, "src/till/tin.ts"),
+        "export const TIN = 1;\n"
+      );
+      git("add", "-A");
+      git("commit", "-qam", "feat: the till, weighed");
+      git("checkout", "-q", "main");
+      await page.goto(
+        `${new URL(process.env.TREEFY_E2E_URL!).origin}/?project=bakehouse#review?entry=branch%3Awt%2Ftill-apart`
+      );
+      await page.reload();
+      await page.locator(".algoc .cl").first().waitFor();
+      await rest(page);
+      // Its change is the coins', before it: here too, and checked in either
+      const [counted, short] = [0, 1].map((i) => page.locator(".algo").nth(i));
+      await expect(
+        page.locator(".blk.code .cl.add", { hasText: "let sum = 1;" })
+      ).toHaveCount(1);
+      await expect(
+        counted!.locator(".cl.add", { hasText: "let sum = 1;" })
+      ).toHaveCount(1);
+      await expect(counted!.locator(".onehint")).toHaveCount(0);
+      // Its function first, unchanged, then what its words name
+      await expect(short!.locator(".algoc .fp")).toHaveText([
+        "src/till/people.ts",
+        "src/till/tin.ts",
+      ]);
+      const names: (string | undefined)[] = [];
+      let last = -1;
+      for (;;) {
+        const { row: name, top } = await stands(page);
+        if (names.at(-1) === name) {
+          break;
+        }
+        names.push(name);
+        expect(top, name).toBeGreaterThanOrEqual(last);
+        last = top;
+        await page.keyboard.press("KeyS");
+        await rest(page, 500);
+      }
+      expect(names).toEqual([
+        "coins",
+        "counted",
+        "a coin bent",
+        "from abroad",
+        "nothing left",
+        "short",
+        "the rider",
+        "anyone else",
+        "still short",
+      ]);
+      await counted!.locator(".ch .ck").click();
+      await rest(page);
+      await expect(page.locator(".blk.code .chg").first()).toHaveClass(/done/);
+    } finally {
+      git("checkout", "-q", "main");
+      git("branch", "-qD", "wt/till-apart");
+    }
   });
 
   for (const [view, width] of [

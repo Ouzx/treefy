@@ -79,6 +79,23 @@ describe("algosOf: a function's node and the nodes under it that are its cases",
     ]);
   });
 
+  test("half of them its cases, it's one; and a case that only says where more is, after ←, is a case still", () => {
+    const paid = [
+      "paid: at the door → src/pay.ts#pay",
+      "├── the price → by weight → src/price.ts#price",
+      "└── short → the rider lends it",
+    ];
+    expect(read(paid)).toEqual([["paid: at the door: pay", "short"]]);
+    expect(
+      read([
+        ...paid.slice(0, 2),
+        "├── by card → waits for the bank ← see [[docs/bank]]",
+        "├── short → the rider lends it",
+        "└── a cake → [[docs/cake]]",
+      ])
+    ).toEqual([["paid: at the door: pay", "by card", "short"]]);
+  });
+
   test("more cases than anyone reads as one: each a node by itself", () => {
     const many = (n: number) => [
       "Codes → src/codes.ts#codes",
