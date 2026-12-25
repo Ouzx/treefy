@@ -30,8 +30,8 @@ import type { Snapshot } from "../../types";
 
 /** The tour's step on screen, while it runs. */
 export const touring = signal<number | undefined>(undefined);
-/** The help dialog's tab, the legend's (first), the keys' or the tours'; and the tour the Tours tab shows, by its place among the tours. */
-export const helpTab = signal<"legend" | "keys" | "tours">("legend");
+/** The help dialog's tab, and the tour its Tours tab shows, by its place among the tours. */
+export const helpTab = signal<"start" | "keys" | "legend" | "tours">("start");
 export const tourTab = signal(0);
 /** The help dialog on its Tours tab, at a tour: from the box, a tour's end and its card. */
 export function openTours(tour = tourTab.value) {
@@ -251,20 +251,6 @@ export function Tour() {
           <p>
             <Keyed text={stop.text} />
           </p>
-          {last && (
-            // Set as it's pressed, so the keys show on the page around the card at once (ADR-141)
-            <div class="tour-ask" role="group" aria-labelledby="tour-ask">
-              <span id="tour-ask">Show the keys on the buttons?</span>
-              <Seg
-                value={settings.value.showKeys ? "yes" : "no"}
-                onChange={(v) => set({ showKeys: v === "yes" })}
-                options={[
-                  { value: "yes", label: "Yes" },
-                  { value: "no", label: "No" },
-                ]}
-              />
-            </div>
-          )}
           {tried && (
             <p class="tour-ack" role="status">
               <Check size={12} /> That's <Keys k={tried} />: it works here as

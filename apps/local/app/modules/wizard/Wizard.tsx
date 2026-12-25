@@ -11,7 +11,7 @@ import {
 } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { Empty, EntryIcon, Loading, Ring, useSlide } from "../../shared/bits";
+import { Empty, Loading, Ring, useSlide } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
 import { docView, hk, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
@@ -30,7 +30,6 @@ import {
 import {
   controlOf,
   keyName,
-  spaceDoes,
   stepTo,
   twice,
   inField,
@@ -39,7 +38,7 @@ import {
 import { stateOf, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
-import { covered } from "../../shared/Modal";
+import { covered, useLayer } from "../../shared/Modal";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -63,7 +62,6 @@ import {
   revNow,
   route,
   sessionOpen,
-  settings,
   toast,
   tours,
   writeNote,
@@ -104,6 +102,7 @@ interface Stop {
   fold?: Fold;
 }
 
+/** What it asks your agent for where a walk has none. */
 const ASK =
   "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: one step per node or change worth reading, in flow order, each saying why it is there and what to check.";
 const PRE_ASK =
@@ -256,17 +255,22 @@ function Walk({
     }
     keepSeen(seenKey, n);
   };
-  const see = (k: number) => seeing(k, true);
-  /** A step's check, pressed or keyed: done or not, its changes marked or unmarked; one with none, read or not. */
-  const flipStep = (k: number, on = !doneAt(k)) => {
+  /**
+   * A step done, or not again: everything in it marked, its must-read changes too, as you read it whole; one with nothing to mark, read
+   * or not. Whether it wasn't so already.
+   */
+  const markStep = (k: number, on: boolean) => {
     const s = steps[k]!;
     if (!s.keys.length) {
-      return seeing(k, on);
+      seeing(k, on);
+      return true;
     }
     const has = (x: string) => marks.value.has(x);
-    if (on ? !s.keys.every(has) : s.keys.some(has)) {
-      check(s.keys, on, u, titles, s.v ? "tree" : "code");
+    if (on ? s.keys.every(has) : !s.keys.some(has)) {
+      return false;
     }
+    check(s.keys, on, u, titles, s.v ? "tree" : "code", true);
+    return true;
   };
   // Every step done, or, once all are, none, at once, as one step undo takes back: their changes, and the steps with nothing to mark
   const checkSteps = (on: boolean) => {
@@ -288,20 +292,17 @@ function Walk({
   };
   const next = () => {
     if (step && !step.keys.length) {
-      see(i);
+      seeing(i, true);
     }
     if (i < steps.length - 1) {
       to(i + 1);
     }
   };
   const finish = () => {
-    if (!step) {
-      return;
+    if (step) {
+      markStep(i, true);
+      next();
     }
-    if (step.keys.length && !step.keys.every((x) => marks.value.has(x))) {
-      check(step.keys, true, u, titles, step.v ? "tree" : "code");
-    }
-    next();
   };
   // F, anywhere, adds the step to the review session
   useEffect(() => {
@@ -379,18 +380,17 @@ function Walk({
     }
   }, [pick]);
   // A card's check, as Review's: on to the step's next one left; at the step's last, it says so
-  const checkCard = (c: Stop, to?: boolean) => {
+  const checkCard = (c: Stop, on: boolean) => {
     const keys = keysOf(c);
     const has = (x: string) => marks.value.has(x);
     if (!keys.length) {
       return;
     }
-    const on = to ?? !keys.every(has);
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
     check(keys, on, u, titles, "code", true);
-    if (!on || !settings.value.advance) {
+    if (!on) {
       return;
     }
     const at = stops.indexOf(c);
@@ -435,9 +435,8 @@ function Walk({
   // The keys walk the tour as Review walks a flow: W and S the steps, D into the step's changes where you left them, W and S there a
   // card at a time, never past the step's ends, A back out. Space marks what's picked: a step, and on to the next; a card, and on to
   // the step's next one left; Ctrl and Space unmarks it, Shift and Space folds a card. Enter twice marks the whole step, Backspace twice
-  // unmarks it; Shift and Enter goes on to the next step, Shift and Backspace back, in its changes when you were in them. With Double
-  // Space on, one Space only waits: a second soon after marks, or unmarks, and alone it says so
-  const space = useRef<{ what: string; at: number }>(undefined);
+  // unmarks it; Shift and Enter goes on to the next step, Shift and Backspace back, in its changes when you were in them
+  const first = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -466,8 +465,8 @@ function Walk({
       if (!k) {
         return;
       }
-      const last = space.current;
-      space.current = undefined;
+      const last = first.current;
+      first.current = undefined;
       clearTimeout(lone.current);
       const atHead = pick === HEAD;
       const row = () => sideRow();
@@ -534,7 +533,7 @@ function Walk({
         } else {
           // As the Skip button: a step with nothing to mark counts as read
           if (down && step && !step.keys.length) {
-            see(i);
+            seeing(i, true);
           }
           into.current = !!card || atHead;
           to(j);
@@ -543,7 +542,7 @@ function Walk({
         const on = k === "markNode";
         const what = `${k}:${i}`;
         if (e.repeat || !twice(last, what, e.timeStamp)) {
-          space.current = { what, at: e.timeStamp };
+          first.current = { what, at: e.timeStamp };
           lone.current = setTimeout(
             () =>
               toast(
@@ -551,16 +550,10 @@ function Walk({
               ),
             450
           );
-        } else if (step?.keys.length) {
-          const has = (x: string) => marks.value.has(x);
-          if (on ? step.keys.every(has) : !step.keys.some(has)) {
-            said(on);
-          } else {
-            check(step.keys, on, u, titles, step.v ? "tree" : "code");
-          }
-          flash(row());
         } else {
-          seeing(i, on);
+          if (step && !markStep(i, on)) {
+            said(on);
+          }
           flash(row());
         }
       } else if (k === "sinceWhole") {
@@ -578,31 +571,14 @@ function Walk({
           requestAnimationFrame(() => reveal(el, false, true));
         }
       } else {
-        // Space, or Ctrl and Space, on the card picked, else on the step
-        const what = card ? card.key : `${i}`;
-        const does =
-          k === "uncheck"
-            ? "unmark"
-            : spaceDoes(
-                settings.value.doubleSpace,
-                !e.repeat && twice(last, what, e.timeStamp)
-              );
-        if (does === "wait") {
-          space.current = { what, at: e.timeStamp };
-          lone.current = setTimeout(
-            () =>
-              toast(
-                `Double Space is on: Space twice marks the ${card ? "change" : "step"} reviewed, or unmarks it`
-              ),
-            450
-          );
-        } else if (card) {
-          checkCard(card, does === "turn" ? undefined : does === "mark");
-        } else if (does === "unmark" || (does === "turn" && doneAt(i))) {
-          // Ctrl and Space unmarks a step, as a second Space does one reviewed, one read with nothing to mark too; Space alone only marks
-          flipStep(i, false);
-        } else {
+        // Space, or Ctrl and Space, on the card picked, else on the step: Space alone only marks
+        const on = k !== "uncheck";
+        if (card) {
+          checkCard(card, on);
+        } else if (on) {
           finish();
+        } else if (step) {
+          markStep(i, false);
         }
       }
       e.preventDefault();
@@ -677,41 +653,41 @@ function Walk({
         <div class="whead">
           <div class={tour ? "wk agt" : "wk"}>
             <Wand size={14} />{" "}
-            {tour
-              ? "A tour from your agent"
-              : "A walk through the changed nodes"}
+            {tour ? "Your agent's tour" : "The changed nodes, in turn"}
           </div>
           <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
-          <div class="wfor">
-            <EntryIcon entry={entry} size={13} />{" "}
-            <span class="mono">{entry?.label ?? what(review)}</span>
-          </div>
           {tour?.intro && (
             <div
               class="prose small"
               dangerouslySetInnerHTML={{ __html: md(tour.intro) }}
             />
           )}
-          {!tour && (
-            <div class="wnone">
-              No agent wrote a tour for this change yet, so this one starts with
-              what wants a look: the pre-review's ✗ and ?, doubts and must-read
-              changes. Then a step for each flow, and one last step with
-              everything that needs no reading of its own.
-              <AskButton ask={ASK}>Ask for a tour</AskButton>
-            </div>
-          )}
-          {pre === null && (
-            <div class="wnone">
-              No pre-review yet: a fresh agent's call on each place, ✗ wrong, ?
-              worth a look, ✓ fine to skim, so the risky parts come first.
-              <AskButton ask={PRE_ASK}>Ask for a pre-review</AskButton>
+          {(!tour || pre === null) && (
+            <div class="wasks">
+              {!tour && (
+                <AskButton
+                  ask={ASK}
+                  cls="btn small ghost"
+                  says="Your agent picks what to read, in which order, and says why"
+                >
+                  Ask for a tour
+                </AskButton>
+              )}
+              {pre === null && (
+                <AskButton
+                  ask={PRE_ASK}
+                  cls="btn small ghost"
+                  says="A fresh agent calls each place: ✗ wrong, ? worth a look, ✓ fine to skim"
+                >
+                  Ask for a pre-review
+                </AskButton>
+              )}
             </div>
           )}
           <div class="wprog">
             <Ring done={done} total={steps.length} />
-            <span class="num">
-              {done}/{steps.length} steps done
+            <span class="num" {...tip("Steps done")}>
+              {done}/{steps.length}
             </span>
             {steps.length > 1 && (
               <AllButton
@@ -741,7 +717,7 @@ function Walk({
                         ? "Done: press to mark it not done"
                         : "Mark it done"
                     }
-                    onClick={() => flipStep(k)}
+                    onClick={() => markStep(k, !doneAt(k))}
                   />
                   <button
                     type="button"
@@ -765,38 +741,6 @@ function Walk({
       <main class="wmain" ref={main}>
         {step ? (
           <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
-            <div class="wmeta">
-              Step {i + 1} of {steps.length}
-              {chapter(step) && ` · ${chapter(step)}`}
-              {doneAt(i) && (
-                <span class="wdone">
-                  <Check size={12} /> done
-                </span>
-              )}
-              {/* The steps at the top too, beside where you are */}
-              <span class="wtop">
-                <button
-                  type="button"
-                  class="iconbtn sm"
-                  disabled={i === 0}
-                  onClick={() => to(i - 1)}
-                  {...tip("Previous step", "prevNode")}
-                  aria-label="Previous step"
-                >
-                  <ArrowLeft size={14} />
-                </button>
-                <button
-                  type="button"
-                  class="iconbtn sm"
-                  disabled={i === steps.length - 1}
-                  onClick={() => to(i + 1)}
-                  {...tip("Next step", "nextNode")}
-                  aria-label="Next step"
-                >
-                  <Arrow size={14} />
-                </button>
-              </span>
-            </div>
             <h2>
               {step.title}
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
@@ -821,15 +765,6 @@ function Walk({
                 v={step.v}
                 ids={step.parts?.map((x) => x.node) ?? [step.node!]}
                 u={u}
-                onOpen={(n) =>
-                  go({
-                    view: "review",
-                    mode: "split",
-                    entry: id,
-                    doc: step.v!.doc.path,
-                    node: n,
-                  })
-                }
               />
             )}
             {step.v && step.node !== undefined && (
@@ -940,19 +875,22 @@ function Walk({
   );
 }
 
-/** A step's nodes in their flow: one with the nodes above it and its children, several with the nodes above them, as the flow draws them. */
+/**
+ * A step's nodes in their flow: one with the nodes above it and its children, several with the nodes above them, as the flow draws them.
+ * Another node pressed says what it says right there, under the tree; pressed again, or Esc, it's gone, and the step where it was.
+ */
 function Context({
   v,
   ids: shown,
   u,
-  onOpen,
 }: {
   v: DocView;
   ids: string[];
   u: Units;
-  onOpen: (id: string) => void;
 }) {
   const m = marks.value;
+  const [look, setLook] = useState<string>();
+  useLayer(look !== undefined, () => setLook(undefined));
   const keep = useMemo(() => {
     const ids = new Set(shown.flatMap((id) => [...ancestors(id), id]));
     const id = shown.length === 1 ? shown[0] : undefined;
@@ -988,11 +926,18 @@ function Context({
         tree={v.m.tree}
         doc={v.doc.path}
         keep={(x) => keep.has(x)}
-        sel={shown.length === 1 ? shown[0] : undefined}
+        sel={look ?? (shown.length === 1 ? shown[0] : undefined)}
         decor={decor}
-        onPress={onOpen}
+        onPress={(x) =>
+          setLook(x === look || shown.includes(x) ? undefined : x)
+        }
         dense
       />
+      {look !== undefined && (
+        <div class="wlook" key={look}>
+          <NodeCard v={v} id={look} has={false} />
+        </div>
+      )}
     </div>
   );
 }

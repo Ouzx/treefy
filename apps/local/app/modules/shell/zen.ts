@@ -1,10 +1,10 @@
 import { signal } from "@preact/signals";
 
-import { takesText } from "../../shared/keys";
+import { KEYS, matches, takesText } from "../../shared/keys";
 import { sliding } from "../../shared/scroll";
 import { zoomOf } from "../../shared/util";
 
-/** How far a run down a page's main area goes before auto zen folds the bars away, and a run up before it brings them back, in pixels. */
+/** How far a run down a page's main area goes before the bars fold away, and a run up before they're back, in pixels. */
 export const DOWN = 48;
 export const UP = 12;
 
@@ -16,16 +16,22 @@ export interface Run {
 }
 
 /**
- * Auto zen's rule (ADR-120): a page's main area scrolled to `top`, from where it last stood (`last`), gives whether the bars are
- * folded away. At the top they show, however it got there. Otherwise only a scroll an input made (`user`) turns them, and never
- * while a field takes what you type: a run of DOWN down folds them, a run of UP up brings them back. A pane moved by as much as its
- * page's `height` changed is the browser holding your place as cards above it are measured: no scroll of yours.
+ * Auto zen's rule (ADR-120, ADR-156): a page's main area scrolled to `top`, from where it last stood (`last`), gives whether the bars
+ * are folded away. A run of DOWN down that an input made (`user`) folds them; a run of UP up, or the top, brings them back, by a scroll
+ * of your own alone (`hand`): a step or a node that opens at its top, or a key that walks back a change, leaves the frame as it is.
+ * Never while a field takes what you type. A pane moved by as much as its page's `height` changed is the browser holding your place as
+ * cards above it are measured: no scroll of yours.
  */
 export function zenStep(
   zen: boolean,
   last: Run,
   top: number,
-  { user, typing, height }: { user: boolean; typing: boolean; height?: number }
+  {
+    user,
+    hand,
+    typing,
+    height,
+  }: { user: boolean; hand: boolean; typing: boolean; height?: number }
 ): { zen: boolean; at: Run } {
   const dy = top - last.top;
   const grew = (height ?? 0) - (last.height ?? height ?? 0);
@@ -37,13 +43,13 @@ export function zenStep(
         ? last.run + dy
         : dy;
   const at: Run = { top, run, ...(height !== undefined && { height }) };
-  if (top <= 0) {
-    return { zen: false, at };
-  }
-  if (!user || typing || held) {
+  if (typing || held) {
     return { zen, at };
   }
-  return { zen: run >= DOWN ? true : run <= -UP ? false : zen, at };
+  if (top <= 0 || run <= -UP) {
+    return { zen: zen && !hand, at };
+  }
+  return { zen: zen || (user && run >= DOWN), at };
 }
 
 /** The top bar and the tabs folded away: by its key, the box, or auto zen; never kept past a reload. */
@@ -53,20 +59,24 @@ export const zen = signal(false);
 export const msOf = (v: string) =>
   Number(v.trim().replace(/m?s$/, "")) * (v.trim().endsWith("ms") ? 1 : 1000);
 
-/** The motion tokens the bars slide by. */
+/**
+ * The motion tokens the bars slide by. A slide holds its first place too (fill): it starts at the time of the frame it's made in, which
+ * the frame that first draws it may be a hair before, and with nothing held there that one frame showed the page where the slide ends.
+ */
 const motionOf = () => {
   const css = getComputedStyle(document.documentElement);
   return {
     duration: msOf(css.getPropertyValue("--duration-fast")),
     easing: css.getPropertyValue("--ease-smooth-out"),
+    fill: "both" as const,
   };
 };
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * A view's header when slim, in zen (ADR-135) or with Squeeze more (ADR-141), the root's data-zen, which modules/review/zen-head.css
- * reads: `slim`, its one line; `peek`, the whole header laid over what you read, under the pointer or the keys; `back`, the same as
- * the bars come back.
+ * A view's header once you've scrolled (ADR-135, ADR-156), the root's data-zen, which modules/review/zen-head.css reads: `slim`, its
+ * one line, in zen or out of it; `peek`, the whole header laid over what you read, under the pointer or the keys; `back`, the same as it
+ * comes back in its own room, at the top.
  */
 type Head = "slim" | "peek" | "back";
 /** The bars held over what a pane shows, which a head moves: a pane's own, and each card's. */
@@ -97,27 +107,24 @@ function headTo(to: Head | undefined) {
     .filter(({ by }) => Math.abs(by) > 0.5);
   const motion = motionOf();
   for (const { el, by } of moved) {
-    el.animate([{ transform: `translateY(${by}px)` }, {}], motion);
+    el.animate([{ transform: `translateY(${by}px)` }, {}], {
+      ...motion,
+      fill: "backwards",
+    });
   }
 }
 
-/**
- * With Squeeze more, whether you scrolled back up and the view's header is whole for it, till you scroll down again (ADR-149): what
- * was `risen`, turned as auto zen turns the bars, by a run of yours of UP up or DOWN down.
- */
-export const riseStep = (
-  risen: boolean,
-  { top, run }: Run,
-  { user, typing }: { user: boolean; typing: boolean }
-) =>
-  !user || typing
-    ? risen
-    : run <= -UP || (run < 0 && top <= 0)
-      ? true
-      : run >= DOWN
-        ? false
-        : risen;
-let risen = false;
+/** A page's main scrolling area, what you read: Review's and Diff's cards, the Wizard's, a file in Files, a doc in Docs. */
+const MAIN = ".chgpane, .vbody, .wmain, .docpanel";
+const atTop = () =>
+  [...document.querySelectorAll(MAIN)].every((pane) => pane.scrollTop <= 0);
+/** How much a view's header gives what's under it as it slims, in the page's pixels; none where it's a line already. */
+const cutOf = (head: Element | null | undefined) =>
+  head
+    ? (head.querySelector(".zfull")!.getBoundingClientRect().height -
+        head.getBoundingClientRect().height) /
+      zoomOf()
+    : 0;
 
 /** The slide under way: its animations, the bars', the page's and the find bar's. */
 let moves: Animation[] = [];
@@ -135,20 +142,20 @@ const letGo = () => {
  * Folds the bars away (`on`) or brings them back (ADR-120), on the compositor: the bars, the page and the find bar move by a
  * transform, and the page is laid out once, at one end, never each frame. Folding, the layout is set at once and they slide up from
  * where they stood; coming back, they slide down over the folded layout, then it is set. A pane near its foot, which the taller page
- * would scroll back at once, is held where it stood and scrolls back with the slide. With less motion asked for, at once. The view's
- * header is cut to its line meanwhile (headTo), what's under it sliding that much further; with `squeeze`, it's a line already.
+ * would scroll back at once (folded by its key: a scroll never folds them there), is held where it stood and scrolls back with the
+ * slide. With less motion asked for, at once. The view's header is cut to its line meanwhile (headTo), what's under it sliding that much
+ * further, and is whole again only as they come back at the pane's top.
  */
-export function slide(on: boolean, squeeze: boolean) {
+export function slide(on: boolean) {
   const root = document.documentElement;
-  // Whole as you scrolled up, a squeezed header goes and comes as one that isn't
-  const squeezed = squeeze && !risen;
-  if (on) {
-    risen = false;
-  }
+  // Whole on one end of the slide: as it folds, unless it was slim already; as it comes back, at the pane's top
+  const whole = on
+    ? root.dataset.zen === undefined || root.dataset.zen === "back"
+    : atTop();
   // How far the bars and the page slide: the bars' height (topbar.css)
   const BARS =
     document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0;
-  const rest = on || squeezed ? "slim" : undefined;
+  const rest = whole && !on ? undefined : "slim";
   const was = root.classList.contains("zen");
   const moved = [
     ...document.querySelectorAll<HTMLElement>(".topbar, .topbar + main, .fd"),
@@ -196,12 +203,7 @@ export function slide(on: boolean, squeeze: boolean) {
   // What's under a slim header goes as much further as the header was cut by
   const head = main.querySelector(".zhead");
   const under = head?.nextElementSibling as HTMLElement | null | undefined;
-  const cut =
-    !squeezed && head && under
-      ? (head.querySelector(".zfull")!.getBoundingClientRect().height -
-          head.getBoundingClientRect().height) /
-        zoomOf()
-      : 0;
+  const cut = whole && under ? cutOf(head) : 0;
   // The motion tokens', a slide cut short taking its share of the time
   const motion = motionOf();
   motion.duration *= Math.abs(to - at) / BARS;
@@ -211,7 +213,7 @@ export function slide(on: boolean, squeeze: boolean) {
         { transform: `translateY(${(at / BARS) * by}px)` },
         { transform: `translateY(${(to / BARS) * by}px)` },
       ],
-      { ...motion, fill: "forwards" }
+      motion
     );
   const mine = moved.map((el) => go(el, BARS));
   if (cut) {
@@ -259,75 +261,70 @@ export function slide(on: boolean, squeeze: boolean) {
     moves = [];
     letGo();
     sliding.value = undefined;
+    // Scrolled on to the top while they came back
+    if (!on && rest && atTop()) {
+      headBack();
+    }
   };
 }
 
-/**
- * The view's header alone, whole (`up`) or its slim line again, with Squeeze more: what's under it slides down as far as it needs, and
- * back, as with the bars (slide). Whether there's one.
- */
-function rise(up: boolean) {
+/** The view's header alone, whole again at its pane's top: what's under it slides down as far as it needs, as with the bars (slide). */
+function headBack() {
   const head = document.querySelector(".zhead");
   const under = head?.nextElementSibling as HTMLElement | null | undefined;
-  if (!head || !under) {
-    return false;
-  }
-  risen = up;
   for (const m of moves) {
     m.cancel();
   }
-  headTo(up ? "back" : "slim");
-  const cut =
-    (head.querySelector(".zfull")!.getBoundingClientRect().height -
-      head.getBoundingClientRect().height) /
-    zoomOf();
+  headTo("back");
+  const cut = under ? cutOf(head) : 0;
   if (still() || cut <= 0) {
-    headTo(up ? undefined : "slim");
-    return true;
+    return headTo(undefined);
   }
   const motion = motionOf();
-  const [from, to] = up ? [0, cut] : [cut, 0];
-  const move = under.animate(
-    [
-      { transform: `translateY(${from}px)` },
-      { transform: `translateY(${to}px)` },
-    ],
-    { ...motion, fill: "forwards" }
+  const move = under!.animate(
+    [{ transform: "none" }, { transform: `translateY(${cut}px)` }],
+    motion
   );
   moves = [move];
   sliding.value = {
-    page: [under],
-    from,
-    to,
+    page: [under!],
+    from: 0,
+    to: cut,
     ms: motion.duration,
     easing: motion.easing,
   };
   move.onfinish = () => {
-    if (up) {
-      headTo(undefined);
-    }
+    headTo(undefined);
     move.cancel();
     moves = [];
     sliding.value = undefined;
   };
-  return true;
 }
 
-/** A new page, or the setting turned: a squeezed header starts slim, whatever the page before had scrolled to. */
-export function settle(squeeze: boolean) {
-  if (risen) {
-    risen = false;
-    if (squeeze && !zen.value) {
-      headTo("slim");
-    }
+/** Another page, or another change on it: with its bars, its header whole, whatever the one before had scrolled to. */
+export function settle() {
+  if (zen.value) {
+    zen.value = false;
+  } else {
+    headTo(undefined);
   }
 }
 
-/** A page's main scrolling area, what you read: Review's and Diff's cards, the Wizard's, a file in Files, a doc in Docs. */
-const MAIN = ".chgpane, .vbody, .wmain, .docpanel, .qu-main";
-
 /** How long after a wheel, a key, a touch or a drag a scroll still counts as yours, a smooth scroll's length. */
 const LATE = 800;
+
+/** The keys that scroll a pane, the app's and the browser's own; what they scroll is scrolled by hand. */
+const SCROLLS = [
+  ...KEYS.scrollUp,
+  ...KEYS.pageUp,
+  "PageUp",
+  "Home",
+  ...KEYS.scrollDown,
+  ...KEYS.pageDown,
+  "PageDown",
+  "End",
+];
+const UPS = SCROLLS.slice(0, SCROLLS.indexOf("Home") + 1);
 
 /** How long a header brought back stays once the pointer or the keys leave it, so a slip off its edge doesn't close it. */
 const LINGER = 200;
@@ -335,58 +332,112 @@ const LINGER = 200;
 /** How long the pointer rests on a slim header out of zen before it opens: one on its way to the bars over it goes past. */
 const PASS = 120;
 
-/** How near a pane's foot a header stays whole, in pixels: more than any gives back as it slims. */
-const FOOT = 160;
-
 /** How long the bars take to slide, with a margin: the token's 250 ms. */
 const SLIDE = 400;
 
 /**
- * Auto zen on the page, while `on()` (its setting): each scroll of a main area through zenStep. Either way, the pointer at the
- * window's top edge, or the focus moving into the bars, brings them back. A slim header, in zen or out, comes back whole over what you
- * read while the pointer or the keys' focus is in it, and slims again once they leave (ADR-135). With Squeeze more, a scroll up brings
- * it back whole too, room made for it, till a scroll down (ADR-149). Gives the way to stop it.
+ * Auto zen on the page: each scroll of a main area through zenStep. The pointer at the window's top edge, the focus moving into the
+ * bars, or a scroll up at a pane's top brings them back too. A slim header comes back whole over what you read while the pointer or the
+ * keys' focus is in it, and slims again once they leave (ADR-135). Gives the way to stop it.
  */
-export function watchZen(on: () => boolean) {
+export function watchZen() {
   const root = document.documentElement;
   const runs = new WeakMap<Element, Run>();
   let input = Number.NEGATIVE_INFINITY;
-  const user = () => void (input = performance.now());
+  let hand = Number.NEGATIVE_INFINITY;
+  // A press or a key of another kind: what scrolls from now on is its doing, however short after a wheel
+  const user = () => (
+    (input = performance.now()),
+    (hand = Number.NEGATIVE_INFINITY)
+  );
+  const mine = () => void (input = hand = performance.now());
   // While the bars slide, a pane near its foot scrolls back with them (slide), and the page's height changes at one end: no turn then
   let still = 0;
   const unsee = zen.subscribe(() => void (still = performance.now() + SLIDE));
-  // Each main area's place kept as it scrolls, the setting on or off; one never scrolled is at its top, where every one starts
+  // Each main area's place kept as it scrolls; one never scrolled is at its top, where every one starts
   const scroll = (e: Event) => {
     const el = e.target;
     if (!(el instanceof Element) || !el.matches(MAIN)) {
       return;
     }
-    const by = {
-      user: performance.now() - input < LATE && performance.now() >= still,
-      typing: takesText(document.activeElement),
-    };
+    const now = performance.now();
     const r = zenStep(
       zen.value,
       runs.get(el) ?? { top: 0, run: 0 },
       el.scrollTop,
-      { ...by, height: el.scrollHeight }
+      {
+        user: now - input < LATE && now >= still,
+        hand: now - hand < LATE && now >= still,
+        typing: takesText(document.activeElement),
+        height: el.scrollHeight,
+      }
     );
     runs.set(el, r.at);
-    const up = root.classList.contains("squeeze") && riseStep(risen, r.at, by);
-    if (on() && zen.value !== r.zen) {
-      // Coming back, a squeezed header comes whole with the bars
-      if (!r.zen) {
-        risen = up;
-      }
+    if (r.zen && !zen.value) {
+      // Only where more is left to scroll than the fold gives the pane: else the taller page would scroll it back up, one that then fits
+      // whole all the way to its top, and the bars would come and go under your hand
+      const tall = (css: string) =>
+        document.querySelector<HTMLElement>(css)?.offsetHeight ?? 0;
+      const gives = tall(".topbar") + (root.dataset.zen ? 0 : tall(".zhead"));
+      zen.value = el.scrollHeight - el.clientHeight - el.scrollTop > gives;
+    } else if (zen.value !== r.zen) {
       zen.value = r.zen;
-    } else if (
-      up !== risen &&
-      !zen.value &&
-      // Near the pane's foot, the room a slim header gives back would scroll it: it stays whole there
-      (up || el.scrollHeight - el.clientHeight - el.scrollTop > FOOT) &&
-      rise(up)
+    } else if (el.scrollTop <= 0) {
+      back(now - hand < LATE && now >= still);
+    }
+  };
+  /** The frame whole again at the pane's top: the bars, or, with them there, the header alone. */
+  const back = (by: boolean) => {
+    if (!by || !atTop()) {
+      return;
+    }
+    if (zen.value) {
+      zen.value = false;
+    } else if (root.dataset.zen === "slim" && !moves.length) {
+      headBack();
+    }
+  };
+  // A pane at its top scrolls no further up, and tells of no scroll: the wheel, the key or the finger that asks for more brings the
+  // frame back
+  const more = (at: EventTarget | null) => {
+    const inner = at instanceof Element ? at : null;
+    for (let x = inner; x && !x.matches(MAIN); x = x.parentElement) {
+      if (x.scrollTop > 0) {
+        return;
+      }
+    }
+    back(!inner || inner === document.body || !!inner.closest(MAIN));
+  };
+  const wheel = (e: WheelEvent) => {
+    mine();
+    if (e.deltaY < 0) {
+      more(e.target);
+    }
+  };
+  const key = (e: KeyboardEvent) => {
+    if (
+      SCROLLS.some((c) => matches(e, c)) &&
+      !takesText(e.target) &&
+      !document.querySelector(".scrim")
     ) {
-      still = performance.now() + SLIDE;
+      mine();
+      if (UPS.some((c) => matches(e, c))) {
+        more(document.body);
+      }
+    } else {
+      user();
+    }
+  };
+  let from = 0;
+  const touch = (e: TouchEvent) => {
+    const y = e.touches[0]?.clientY ?? 0;
+    if (e.type === "touchstart") {
+      from = y;
+    } else {
+      mine();
+      if (y - from > UP) {
+        more(e.target);
+      }
     }
   };
   // The pointer or the focus at `el`: in what `opens` a slim header, it opens, the keys' at once; out of it and the panes' bars, it
@@ -431,7 +482,7 @@ export function watchZen(on: () => boolean) {
   };
   const move = (e: PointerEvent) => {
     if (e.buttons) {
-      user();
+      mine();
     } else {
       peek(e.target);
     }
@@ -460,9 +511,11 @@ export function watchZen(on: () => boolean) {
   const stop = new AbortController();
   const opts = { capture: true, passive: true, signal: stop.signal };
   document.addEventListener("scroll", scroll, opts);
-  for (const t of ["wheel", "touchmove", "keydown", "pointerdown"]) {
-    document.addEventListener(t, user, opts);
-  }
+  document.addEventListener("wheel", wheel, opts);
+  document.addEventListener("keydown", key, opts);
+  document.addEventListener("pointerdown", user, opts);
+  document.addEventListener("touchstart", touch, opts);
+  document.addEventListener("touchmove", touch, opts);
   document.addEventListener("pointermove", move, opts);
   document.addEventListener("keydown", tab, opts);
   // Tab into the bars brings them back, so a focused control is never out of sight

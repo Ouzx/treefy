@@ -55,12 +55,15 @@ export function Folds({
                 <span class="num">{plural(f.files.length, "file")}</span>
                 <span class="faint">{f.why}</span>
               </button>
-              <CheckButton
-                state={stateOf(f.keys, m) ?? "todo"}
-                share={shareOf(f.keys, m)}
-                label={f.title.toLowerCase()}
-                onClick={() => onCheck(f)}
-              />
+              {/* Its check's end of the line checks it too, so a press just off the circle isn't a miss */}
+              <span class="wfold-c" onClick={() => onCheck(f)}>
+                <CheckButton
+                  state={stateOf(f.keys, m) ?? "todo"}
+                  share={shareOf(f.keys, m)}
+                  label={f.title.toLowerCase()}
+                  onClick={() => onCheck(f)}
+                />
+              </span>
             </div>
             {on && (
               <div class="wfold-in">

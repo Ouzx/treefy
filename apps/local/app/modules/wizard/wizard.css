@@ -12,6 +12,7 @@
 .whead {
   padding: 20px 20px 16px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   border-bottom: 1px solid var(--border);
 }
@@ -28,34 +29,21 @@
   color: var(--agent);
 }
 .whead h1 {
+  overflow-wrap: anywhere;
   font-size: var(--text-xl);
   letter-spacing: -0.03em;
   line-height: 1.25;
 }
-.wfor {
+/* What your agent can still be asked for: a tour, a pre-review, a quiet button each */
+.wasks {
   display: flex;
-  gap: 8px;
-  align-items: center;
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-  min-width: 0;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-inline: -10px;
 }
-.wfor .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wnone {
-  font-size: var(--text-md);
-  color: var(--fg-2);
-  background: var(--surface);
-  border: 1px dashed var(--border-2);
-  border-radius: var(--radius);
-  padding: 12px;
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  line-height: 1.5;
+.wasks .btn {
+  height: 26px;
+  padding-inline: 10px;
 }
 .wprog {
   display: flex;
@@ -174,26 +162,6 @@
   flex: 1;
   align-content: start;
 }
-.wmeta {
-  font-size: var(--text-md);
-  color: var(--fg-3);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.wtop {
-  margin-left: auto;
-  display: inline-flex;
-  gap: 2px;
-}
-.wdone {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  color: var(--green);
-  font-weight: 500;
-}
 .wcard h2 {
   font-size: var(--text-2xl);
   letter-spacing: -0.035em;
@@ -251,6 +219,25 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 12px 32px;
+  padding: 5px 32px;
   border-top: 1px solid var(--border);
+}
+.wnav .btn {
+  height: 28px;
+}
+/* A node of the flow pressed: what it says, right under the tree it's in, until it's pressed again */
+.wlook {
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-2);
+  animation: wlook var(--duration-fast) var(--ease-smooth-out);
+}
+.wlook > .nodecard {
+  margin: 0;
+}
+@keyframes wlook {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-1 * var(--distance-micro)));
+  }
 }

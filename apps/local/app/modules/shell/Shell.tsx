@@ -13,17 +13,12 @@ import {
   Diff,
   Folder,
   Logo,
-  Monitor,
-  Moon,
-  Mute,
   Orbit,
   Pulse,
   Question,
   Refresh,
   Search,
-  Sun,
   UpDown,
-  Volume,
   Wand,
 } from "../../shared/icons";
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
@@ -45,7 +40,6 @@ import { ago } from "../../shared/util";
 import { openInEditor } from "../../shared/where";
 import {
   boxQuery,
-  cycleTheme,
   failure,
   go,
   helpOpen,
@@ -75,7 +69,6 @@ import { Draw, pasted } from "../draw/Draw";
 import { Files } from "../files/Files";
 import { FindBar, findKey } from "../find/FindBar";
 import { Help } from "../help/Help";
-import { LegendButton } from "../help/Legend";
 import { Tour, TourOffer } from "../help/Tour";
 import { Overview } from "../overview/Overview";
 import { Palette } from "../palette/Palette";
@@ -83,7 +76,6 @@ import { PeekKeys } from "../peek/Peek";
 import { Confirm } from "../prs/actions";
 import { Atlas } from "../prs/Atlas";
 import { sync, synced, syncing } from "../prs/Prs";
-import { TurnBell } from "../prs/TurnBell";
 import { ReviewView } from "../review/Review";
 import { askingVerdict, GitHubVerdict, nextYours } from "../review/Verdict";
 import { Mention, notePicked } from "../session/Mention";
@@ -163,12 +155,6 @@ export const goView = (view: View) => go(viewTo(view));
 /** Where a tab, its key or the box goes for a view (viewOn). */
 export const viewTo = (view: View) =>
   viewOn(view, project.value?.entries ?? [], prsHere(), route.value.entry);
-
-/** The chime muted, or ringing again, from the top bar, the box or its key. */
-export function flipMute() {
-  set({ sound: !settings.value.sound });
-  toast(settings.value.sound ? "The chime rings again" : "The chime is muted");
-}
 
 /** The keys that open something over the page. */
 const OVER: ReadonlySet<Action> = new Set([
@@ -282,9 +268,6 @@ export function Shell() {
               "nextNote",
               "note",
               "yours",
-              "theme",
-              "center",
-              "mute",
               "refresh",
               "editor",
               "details",
@@ -336,8 +319,6 @@ export function Shell() {
         }
       } else if (a === "yours") {
         void nextYours();
-      } else if (a === "theme") {
-        cycleTheme();
       } else if (a === "details") {
         set({ details: !settings.value.details });
       } else if (a === "wholeFile") {
@@ -348,10 +329,6 @@ export function Shell() {
             ? "Whole file: every card's file whole, its changes in it"
             : "Around the changes: a row opens the lines between them"
         );
-      } else if (a === "center") {
-        set({ centered: !settings.value.centered });
-      } else if (a === "mute") {
-        flipMute();
       } else if (a === "refresh") {
         void sync(name.value, "asked");
       } else if (a === "editor") {
@@ -451,16 +428,11 @@ export function Shell() {
     };
   }, []);
 
-  // Zen mode (ADR-120): the bars folded away as auto zen or the key says; a new page, or auto zen turned off, opens with them
-  useEffect(() => watchZen(() => settings.value.autoZen), []);
-  const { autoZen: auto, squeeze } = settings.value;
-  // The view's header a line in zen, and with Squeeze more all the time (ADR-141): before the paint, so a page never opens with it whole
-  useLayoutEffect(() => {
-    settle(squeeze);
-    return zen.subscribe((on) => slide(on, squeeze));
-  }, [squeeze]);
-  useEffect(() => void (zen.value = false), [r.view, auto]);
-  useLayoutEffect(() => settle(squeeze), [r.view]);
+  // The frame folds away as you scroll down and comes back as you scroll up (ADR-120, ADR-156); another page or another change opens
+  // with it whole, before the paint
+  useEffect(() => watchZen(), []);
+  useLayoutEffect(() => zen.subscribe(slide), []);
+  useLayoutEffect(() => settle(), [r.view, r.entry]);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;
@@ -550,17 +522,13 @@ export function Shell() {
             <Keys chord="Mod+K" />
           </button>
           {src.value.sync && <SyncButton />}
-          <TurnBell />
-          <MuteButton />
-          <ThemeButton />
           <SettingsButton />
-          {p && <LegendButton />}
           <button
             type="button"
             class="iconbtn roomy"
             onClick={() => (helpOpen.value = true)}
-            aria-label="Keyboard shortcuts"
-            {...tip("Keyboard shortcuts and tours", "help")}
+            aria-label="Help"
+            {...tip("Help: the keys, the marks, a tour", "help")}
           >
             <Question />
           </button>
@@ -665,23 +633,6 @@ function Page({ view }: { view: View }) {
   return <Overview />;
 }
 
-function ThemeButton() {
-  const t = settings.value.theme;
-  const next = t === "system" ? "light" : t === "light" ? "dark" : "system";
-  return (
-    <button
-      type="button"
-      class="iconbtn roomy"
-      onClick={cycleTheme}
-      aria-label={`Theme: ${t}. Switch to ${next}`}
-      {...tip(`Theme: ${t}; switch to ${next}`, "theme")}
-    >
-      {t === "system" ? <Monitor /> : t === "light" ? <Sun /> : <Moon />}
-    </button>
-  );
-}
-
-/** The chime, muted or ringing, beside the theme. */
 /**
  * Refresh, from any page: every repo fetched and the PRs read again (modules/prs/Prs.tsx#sync), no file of yours touched. It turns
  * while one runs, by itself every five minutes too, ticks as it's over, and says when the last was, or which repo couldn't be
@@ -721,25 +672,6 @@ function SyncButton() {
       )}
     >
       {over && !busy && !failed ? <Check /> : <Refresh />}
-    </button>
-  );
-}
-
-function MuteButton() {
-  const on = settings.value.sound;
-  return (
-    <button
-      type="button"
-      class="iconbtn roomy"
-      onClick={flipMute}
-      aria-pressed={!on}
-      aria-label={on ? "Mute the chime" : "Unmute the chime"}
-      {...tip(
-        on ? "Mute the chime" : "The chime is muted; let it ring",
-        "mute"
-      )}
-    >
-      {on ? <Volume /> : <Mute />}
     </button>
   );
 }

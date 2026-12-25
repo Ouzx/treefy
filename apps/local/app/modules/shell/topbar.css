@@ -5,19 +5,6 @@
   z-index: 40;
   border-bottom: 1px solid var(--border);
 }
-/* A bar's glass sits behind it, not on it: an element with a backdrop filter would hold the blur of the menus it opens to what's inside it */
-.topbar::before,
-.docpanel .dph::before,
-.covtip::before,
-.phead::before,
-.wnav::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--glass-bg);
-  backdrop-filter: var(--blur);
-}
 .bar {
   height: var(--bar);
   display: flex;
@@ -29,12 +16,6 @@
 /* Refresh turns while a sync runs, to the end of its turn, and carries a dot while a repo couldn't be fetched */
 .syncb {
   position: relative;
-}
-.syncb svg {
-  transition: transform var(--duration-medium) var(--ease-smooth-out);
-}
-.syncb:hover:not(.busy) svg {
-  transform: rotate(45deg);
 }
 .syncb.busy svg {
   animation: spin 0.9s linear infinite;
@@ -48,14 +29,6 @@
   height: 7px;
   border-radius: 50%;
   background: var(--amber);
-}
-@media (prefers-reduced-motion: reduce) {
-  .syncb svg {
-    transition: none;
-  }
-  .syncb:hover:not(.busy) svg {
-    transform: none;
-  }
 }
 .brand {
   display: inline-flex;

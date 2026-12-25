@@ -12,33 +12,66 @@
 .wfold:hover {
   border-color: var(--border-2);
 }
+/* What the keys act on: a card's own ring */
 .wfold.sel {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
+/* Its line, two zones that meet, each over its own share of the edge too: all of it folds, but its right end, which is its check's */
 .wfold-h {
+  --in: calc(var(--radius) - 1px);
+  position: relative;
+  /* Over what comes in under it as it opens */
+  z-index: 1;
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-right: 12px;
+}
+.wfold-h > * {
+  position: relative;
+  min-height: 44px;
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
+}
+.wfold-h > ::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
 }
 .wfold-b {
   flex: 1;
   min-width: 0;
-  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 8px 4px 8px 12px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--in) 0 0 var(--in);
   background: none;
   color: var(--fg);
   font-size: var(--text-base);
   text-align: left;
 }
+.wfold-c {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0 12px;
+  border-radius: 0 var(--in) var(--in) 0;
+  cursor: pointer;
+}
+.wfold-b:hover {
+  background: var(--hover);
+}
 .wfold-b:active {
-  transform: scale(var(--scale-small));
+  background: var(--active);
+}
+.wfold-c > .ck {
+  z-index: 1;
+}
+.wfold-c:hover > .ck:not(.done) {
+  border-color: var(--green);
+}
+.wfold.open > .wfold-h > :is(.wfold-b, .wfold-c) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .wfold-b > * {
   flex: none;
@@ -63,7 +96,7 @@
   rotate: 90deg;
 }
 .wfold-in {
-  padding: 0 12px 12px;
+  padding: 4px 12px 12px;
   display: grid;
   gap: 12px;
   animation: wfold-in var(--duration-fast) var(--ease-smooth-out);

@@ -24,9 +24,6 @@ export const KEYS = {
   nextNote: ["Shift+T"],
   note: ["F"],
   yours: ["G"],
-  theme: ["L"],
-  center: ["Shift+L"],
-  mute: ["M"],
   // Every repo fetched and the PRs read again, from any page; R alone is a change's Approve, and the PRs page's own Read again
   refresh: ["Alt+R"],
   back: ["Alt+ArrowLeft"],
@@ -99,7 +96,6 @@ export const KEYS = {
   stackUp: ["PageUp"],
   stackDown: ["PageDown"],
   readFirst: ["N"],
-  legend: ["H"],
   rounds: ["Shift+C"],
   showFlag: ["Shift+Enter"],
   // A PR's actions, on the PR side and on Overview's rows
@@ -162,21 +158,6 @@ export const TWICE: ReadonlySet<Action> = new Set([
   "unmarkNode",
   "switchPr",
 ]);
-
-/** The long names as signs, on every keyboard, where a key has a button's corner to fit in. */
-const SIGNS: Record<string, string> = {
-  Shift: "⇧",
-  Enter: "↵",
-  Return: "↵",
-  Backspace: "⌫",
-};
-
-/** An action's first key as it fits on a button: its signs close to what follows them, ×2 on one pressed twice: ⇧G, Alt T, ⌘K, ↵×2. */
-export const cap = (a: Action, mac = isMac()) =>
-  caps(KEYS[a][0], mac)
-    .map((c) => SIGNS[c] ?? c)
-    .join(" ")
-    .replaceAll(/([⇧⌘⌥⌃]) /g, "$1") + (TWICE.has(a) ? "×2" : "");
 
 /** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
 const parts = (chord: string) => {
@@ -344,13 +325,55 @@ export const keyed = (text: string): (string | { key: Action })[] =>
     .filter((s) => s !== "");
 
 /**
- * The keys' dialog: each place's keys, a row each, the actions on it drawn in its order. A place holds the keys that work there,
- * beside the ones that work anywhere; what the moving keys do there is its row's words.
+ * Help's keys: each place's, a row each, the actions on it drawn in its order. What a review takes comes first, in the order you do it;
+ * a key that does the same on several pages is said once, for them all.
  */
 export const HELP: [
   place: string,
   rows: [label: string, actions: Action[]][],
 ][] = [
+  [
+    "A review",
+    [
+      ["Up, down: nodes, steps, changes", ["up", "down"]],
+      ["Into the code, back out", ["in", "out"]],
+      ["Reviewed, and on to the next", ["act"]],
+      ["Not reviewed after all", ["uncheck"]],
+      ["Twice: the whole node or step", ["markNode"]],
+      ["Twice: none of it", ["unmarkNode"]],
+      ["The next node or step, or back", ["nextNode", "prevNode"]],
+      ["Scroll what you read", ["scrollUp", "scrollDown"]],
+      ["The next change in the code, or back", ["jumpDown", "jumpUp"]],
+      ["More of the file, above or below", ["moreUp", "moreDown"]],
+      ["Fold it, or open it", ["fold"]],
+      ["A note on it, to your agent", ["note"]],
+      ["Approve, or ask for changes", ["approve", "changes"]],
+    ],
+  ],
+  [
+    "More in a review",
+    [
+      ["Change to change by the wheel", ["jump"]],
+      ["Old beside new, or in one", ["split"]],
+      ["The whole file, or its changes", ["wholeFile"]],
+      ["What moved since your review", ["sinceWhole"]],
+      ["Whitespace-only changes, shown or not", ["space"]],
+      ["Hide what's reviewed, tests, generated", ["filter"]],
+      ["The flow before, or the next", ["prevFlow", "nextFlow"]],
+      ["Pick the commits to review", ["commits"]],
+      ["Your last round, against now", ["rounds"]],
+      ["What the PR says", ["description"]],
+      ["The PR on GitHub, in a new tab", ["github"]],
+      ["The files' list, in Diff", ["rightPanel"]],
+      // Until Review is one tree (ADR-153)
+      ["Flows, Map, Flags", ["prevTab", "nextTab"]],
+      ["Every node in full, or each on one line", ["details"]],
+      ["The next thing to read first", ["readFirst"]],
+      ["The root tree's panel, the flow's tree", ["leftPanel", "treePanel"]],
+      ["The branch above or below in its stack", ["stackUp", "stackDown"]],
+    ],
+  ],
+  ["Review's flags", [["Show where a flag is", ["showFlag"]]]],
   [
     "Anywhere",
     [
@@ -358,316 +381,77 @@ export const HELP: [
         "Overview, Review, Wizard, Diff, PRs, Files, Docs",
         ["overview", "review", "wizard", "diff", "prs", "files", "docs"],
       ],
-      ["The box: anything a few keys away", ["box"]],
-      [
-        "Twice: the box at prs:, to switch to a PR; three times, at projects:",
-        ["switchPr"],
-      ],
-      ["Talk to your agent: open or fold the review session", ["session"]],
-      ["Add what you picked to the review session", ["note"]],
-      ["The next open note in the session", ["nextNote"]],
-      ["The next change whose turn is yours", ["yours"]],
-      [
-        "Close what's on top; else leave the field you type in, or back out",
-        ["close"],
-      ],
-      [
-        "Scroll the right side, what you read, whatever side the keys are on: Review's changes, the Wizard's cards, Diff's cards; a dialog or a menu too",
-        ["scrollUp", "scrollDown"],
-      ],
-      ["The same, a page at a time", ["pageUp", "pageDown"]],
+      ["Find anything: a change, a file, a command", ["box"]],
+      ["Twice: switch to a PR; three times, to a project", ["switchPr"]],
+      ["Find in the page; in Files, in all the code", ["searchCode"]],
+      ["The next change that waits for you", ["yours"]],
+      ["Your notes to your agent, open or shut", ["session"]],
+      ["The next open note", ["nextNote"]],
+      ["Undo the last thing you did, or do it again", ["undo", "redo"]],
+      ["Back or forward", ["back", "forward"]],
+      ["Scroll a page at a time", ["pageUp", "pageDown"]],
       ["Scroll the code sideways", ["scrollLeft", "scrollRight"]],
-      ["Back or forward, as the mouse's side buttons", ["back", "forward"]],
-      ["Undo the last mark, resolve, delete or git action", ["undo"]],
-      ["Redo what undo took back", ["redo"]],
+      ["The line between two sides, left or right", ["narrower", "wider"]],
+      ["Zen: the bars away, or back", ["zen"]],
+      ["Fetch every repo, and read the PRs again", ["refresh"]],
+      ["VS Code, at the line you're on", ["editor"]],
       ["Settings", ["settings"]],
-      ["Theme: system, light or dark", ["theme"]],
-      ["Mute the chime, or let it ring", ["mute"]],
-      ["Refresh: fetch every repo, and read the PRs again", ["refresh"]],
-      ["Center the content, or let it fill the pane", ["center"]],
-      ["Every node in full, or each on one line", ["details"]],
-      [
-        "A card's whole file, or only the lines around its changes",
-        ["wholeFile"],
-      ],
-      [
-        "Zen mode: fold the top bar and the tabs away, or bring them back",
-        ["zen"],
-      ],
-      ["Open VS Code at the line you're on", ["editor"]],
-      [
-        "Find in the page, every match on screen lit: the review's flows and code, the Wizard's steps, Diff's code; elsewhere, search the code",
-        ["searchCode"],
-      ],
-      ["These keys", ["help"]],
-      [
-        "The legend: what the page's marks and colors mean; pressed again, it closes",
-        ["legend"],
-      ],
-      [
-        "In the review session: start a new one; copy its open notes",
-        ["newSession", "copyNotes"],
-      ],
-    ],
-  ],
-  [
-    "Review",
-    [
-      ["Flows, Map, Flags", ["prevTab", "nextTab"]],
-      [
-        "Up or down the list at hand: nodes, or the node's changes once in them, never past its last",
-        ["up", "down"],
-      ],
-      [
-        "Over the changes: the next change or the one before, a notch each, into the next file or the one before as one runs out",
-        ["jump", "jumpUp", "jumpDown"],
-      ],
-      [
-        "Out to the tree, at the node you're on; or into its changes, where you left them",
-        ["out", "in"],
-      ],
-      ["Mark what you picked reviewed; it never unmarks", ["act"]],
-      ["Fold or unfold what you picked, its mark kept", ["fold"]],
-      ["Mark what you picked not reviewed", ["uncheck"]],
-      [
-        "With Double Space on in the settings: twice marks what you picked, or unmarks it; once does neither",
-        ["act"],
-      ],
-      [
-        "Twice: the whole node reviewed, from the tree or its changes",
-        ["markNode"],
-      ],
-      ["Twice: the whole node not reviewed", ["unmarkNode"]],
-      [
-        "The next node, or the one before, in its changes when you were in them; past a flow's end, the next flow",
-        ["nextNode", "prevNode"],
-      ],
-      [
-        "The next thing to read first: a ✗ or ? call, a doubt, a must-read change",
-        ["readFirst"],
-      ],
-      ["The flow before or after", ["prevFlow", "nextFlow"]],
-      [
-        "The file picked: what moved since your review, or the whole",
-        ["sinceWhole"],
-      ],
-      [
-        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
-        ["moreUp", "moreDown"],
-      ],
-      [
-        "The line between the tree and the code left or right",
-        ["narrower", "wider"],
-      ],
-      ["The root tree's panel, the files' panel", ["leftPanel", "rightPanel"]],
-      ["The flow's tree beside the code, folded or back", ["treePanel"]],
-      ["The change picked old beside new, or back", ["split"]],
-      ["Hide or show whitespace-only changes", ["space"]],
-      ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
-      ["Pick the commits to review", ["commits"]],
-      ["Your last round of it, then the one before, against now", ["rounds"]],
-      ["Approve the change, or take it back", ["approve"]],
-      ["Open its PR on GitHub", ["github"]],
-      [
-        "Its PR's description: its view, or back to the view before",
-        ["description"],
-      ],
-      ["Request changes: a must-fix to write; or take it back", ["changes"]],
-      ["The branch above or below in its stack", ["stackUp", "stackDown"]],
-    ],
-  ],
-  [
-    "Review's Flags",
-    [
-      ["The flag before, or the next with no answer", ["up", "down"]],
-      ["Show where the flag at hand is", ["showFlag"]],
-    ],
-  ],
-  [
-    "Review's Map and its PR",
-    [
-      ["Up or down the map's rows, or the PR's files", ["up", "down"]],
-      [
-        "Along a row of the map, a file at a time; or open the PR's file",
-        ["out", "in"],
-      ],
-      ["Review the changes a number counts; open the file", ["open"]],
-    ],
-  ],
-  [
-    "Wizard",
-    [
-      [
-        "Up or down the steps; once in a step's changes, a card at a time, never past its ends",
-        ["up", "down"],
-      ],
-      [
-        "Out to the steps; or into the step's changes, where you left them",
-        ["out", "in"],
-      ],
-      [
-        "Over the step's changes: the next one or the one before, a notch each",
-        ["jump", "jumpUp", "jumpDown"],
-      ],
-      [
-        "Mark what you picked reviewed: a step, and on to the next; a card, and on to the step's next one",
-        ["act"],
-      ],
-      ["Fold or unfold the card picked", ["fold"]],
-      [
-        "The card picked: what moved since your review, or the whole",
-        ["sinceWhole"],
-      ],
-      [
-        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
-        ["moreUp", "moreDown"],
-      ],
-      ["Mark what you picked not reviewed", ["uncheck"]],
-      [
-        "With Double Space on in the settings: twice marks what you picked, or unmarks it; once does neither",
-        ["act"],
-      ],
-      ["Twice: the whole step reviewed", ["markNode"]],
-      ["Twice: the whole step not reviewed", ["unmarkNode"]],
-      [
-        "The next step, or the one before, in its changes when you were in them",
-        ["nextNode", "prevNode"],
-      ],
-      ["The line beside the steps left or right", ["narrower", "wider"]],
-    ],
-  ],
-  [
-    "Files",
-    [
-      ["Up or down the files; in the search, its hits", ["up", "down"]],
-      ["Fold a folder, or open it; open a file", ["out", "in"]],
-      ["The files, or the search", ["prevTab", "nextTab"]],
-      ["Filter the files", ["filter"]],
-      ["The outline and history panel", ["rightPanel"]],
-      ["Blame: who last changed each line", ["blame"]],
-      ["Where a name is defined, under its line", ["peek"]],
-      ["Where it's used", ["uses"]],
-      ["In a peek: up or down its places", ["up", "down"]],
-      ["In a peek: open the place picked", ["open"]],
-      [
-        "In the outline or the history, once pressed: up or down it, back to the files, or open",
-        ["up", "down", "out", "in"],
-      ],
-      [
-        "The line beside the files left or right; the outline's, once pressed in it",
-        ["narrower", "wider"],
-      ],
-    ],
-  ],
-  ["The change picker", [["The recent commits, folded or open", ["commits"]]]],
-  [
-    "The project switcher",
-    [
-      [
-        "The project focused up or down among its siblings, its submodules with it",
-        ["moveUp", "moveDown"],
-      ],
+      ["This help", ["help"]],
+      ["Close what's on top", ["close"]],
     ],
   ],
   [
     "Overview",
     [
-      ["Up or down the rows, then the recent commits", ["up", "down"]],
-      ["Review the row", ["in", "open"]],
+      ["Up or down the rows; into the review", ["up", "down", "in"]],
       [
-        "The row's merge when ready, clean up, review in a worktree",
+        "Merge when ready, clean up, try it in a worktree",
         ["merge", "cleanup", "checkout"],
       ],
-      ["The line between the columns left or right", ["narrower", "wider"]],
+      ["In the project switcher: move a project", ["moveUp", "moveDown"]],
+    ],
+  ],
+  [
+    "Files",
+    [
+      ["Up or down the files; into one, or out", ["up", "down", "in", "out"]],
+      ["The files, or the search", ["prevTab", "nextTab"]],
+      ["Filter the files", ["filter"]],
+      ["The outline and the history", ["rightPanel"]],
+      ["Who last changed each line", ["blame"]],
+      ["What a name is, in place; or where it's used", ["peek", "uses"]],
     ],
   ],
   [
     "PRs and Docs",
     [
+      ["Up or down the list; into one, or out", ["up", "down", "in", "out"]],
       [
-        "Up or down the list beside the map, the map gliding to each; in a doc, its sections",
-        ["up", "down"],
-      ],
-      [
-        "Out or in: let the PR go, or review it; close the doc, or read it",
-        ["out", "in"],
-      ],
-      [
-        "Move around the map; with a doc open, scroll it",
+        "Around the map",
         ["scrollUp", "scrollLeft", "scrollDown", "scrollRight"],
       ],
-      ["The shape before or after", ["prevTab", "nextTab"]],
-      ["The line beside the map left or right", ["narrower", "wider"]],
-      ["Zoom in or out", ["zoomIn", "zoomOut"]],
-      ["Fit the whole map in view", ["act"]],
-      ["Review the PR picked; read the doc picked", ["open"]],
+      ["Closer, or further; the whole map", ["zoomIn", "zoomOut", "act"]],
+      ["The map's shape", ["prevTab", "nextTab"]],
+      ["Review the PR, or read the doc", ["open"]],
       [
-        "Its merge when ready, clean up, review in a worktree, restack",
+        "Merge when ready, clean up, try it in a worktree, restack",
         ["merge", "cleanup", "checkout", "restack"],
       ],
-      ["Open it on GitHub; link it to another PR", ["github", "link"]],
+      ["The PR on GitHub; link it to another", ["github", "link"]],
       ["Read the PRs again", ["reread"]],
     ],
   ],
   [
-    "Diff",
+    "Dialogs, menus and your notes",
     [
       [
-        "Up or down the cards, never past the first or the last",
-        ["up", "down"],
+        "The tabs, by number, or one along",
+        ["overview", "review", "prevTab", "nextTab"],
       ],
-      [
-        "Over the cards: the next change or the one before, a notch each, into the next card or the one before as one runs out",
-        ["jump", "jumpUp", "jumpDown"],
-      ],
-      [
-        "Mark the card picked reviewed, and on to the next one left; it never unmarks",
-        ["act"],
-      ],
-      ["Fold or unfold the card picked, its mark kept", ["fold"]],
-      ["Mark the card picked not reviewed", ["uncheck"]],
-      ["Twice: every change listed reviewed", ["markNode"]],
-      ["Twice: every change listed not reviewed", ["unmarkNode"]],
-      [
-        "The card picked: what moved since your review, or the whole",
-        ["sinceWhole"],
-      ],
-      [
-        "More of the file above or below what you read: the whole gap nearest it, the view staying where it is",
-        ["moreUp", "moreDown"],
-      ],
-      ["The card picked old beside new, or back", ["split"]],
-      ["Hide or show whitespace-only changes", ["space"]],
-      ["Hide the noise: reviewed, tests, generated, deleted", ["filter"]],
-      ["The files' list", ["rightPanel"]],
-      ["The line beside the files' list left or right", ["narrower", "wider"]],
-      ["Approve the change, or take it back", ["approve"]],
-      ["Request changes: a must-fix to write; or take it back", ["changes"]],
-      ["Open its PR on GitHub, in a new tab", ["github"]],
-      ["Show or hide its PR's message", ["description"]],
-    ],
-  ],
-  [
-    "Dialogs and menus",
-    [
-      [
-        "Their tabs by number, as the views': Settings', Help's",
-        ["overview", "review", "wizard"],
-      ],
-      [
-        "The tabs inside the tab open: the legend's pages, the tours; with none, the dialog's tabs",
-        ["prevTab", "nextTab"],
-      ],
-      ["Up or down a dialog's rows, a menu's items", ["up", "down"]],
-      [
-        "Along the row picked: its options, a switch off or on, a slider",
-        ["out", "in"],
-      ],
+      ["Up or down the rows; along the row", ["up", "down", "out", "in"]],
       ["Press what you picked", ["act", "open"]],
-      [
-        "Settings and Help open in their search: type at once; back to it from their rows",
-        ["box"],
-      ],
+      ["Back to the search", ["box"]],
+      ["Notes: a new session; copy the open ones", ["newSession", "copyNotes"]],
     ],
   ],
 ];

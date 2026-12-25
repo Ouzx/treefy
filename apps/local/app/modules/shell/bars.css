@@ -1,0 +1,64 @@
+/* The bars held over or beside what you read, as low as their controls let them be (ADR-156), no action hidden: what each part's own
+   sheet leaves to this one, beside the heights they share (shared/base.css). Review's and Diff's headers; a pane's bar, a card's */
+.dbar {
+  min-height: 36px;
+  padding-block: 3px;
+}
+.phead {
+  min-height: 40px;
+  padding-block: 3px;
+}
+/* Its words beside its title where they fit whole; else on a line under it that the title's own height cuts off */
+.phead .pt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  height: 1.5em;
+  overflow: hidden;
+}
+.phead .t {
+  max-width: 100%;
+}
+.panes4 > .chgpane {
+  --stick: 39px;
+}
+.ch {
+  padding-block: 4px;
+}
+.chz,
+.chz.end {
+  margin-block: -4px;
+  padding-block: 4px;
+}
+/* Files: the file's row, the list's head, and the outline's; the PRs' and Docs' sides */
+.vhead {
+  padding-block: 4px;
+}
+.covtip {
+  min-height: 28px;
+  padding-block: 2px;
+}
+.sx-mode {
+  padding-top: 6px;
+}
+.side .sh {
+  gap: 0;
+  padding-block: 6px;
+}
+.side .sh > .muted {
+  display: none;
+}
+.vside-h {
+  padding-block: 6px 4px;
+}
+:is(.sx-mode, .vside-h) .seg button {
+  height: 24px;
+}
+:is(.prside, .atlas-side) .head {
+  gap: 6px;
+  padding-block: 8px;
+}
+.docpanel .dph {
+  padding-block: 2px;
+}

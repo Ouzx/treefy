@@ -5,14 +5,7 @@ import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
 import { used } from "./shared/used";
-import {
-  codeSize,
-  MINIMAP_WIDE,
-  paced,
-  rowOf,
-  sizeOf,
-  store as kept,
-} from "./shared/util";
+import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -162,17 +155,11 @@ export interface Settings {
   wrap: boolean;
   /** The code's font size, in pixels. */
   code: number;
-  /** The space between lines, a multiple of the usual: trees, code, the files' rows and text. */
-  space: number;
-  /** How far a tree's level steps in, a multiple of the usual: flows, the root tree and the file trees. */
-  indent: number;
   /**
    * The whole app's size, as the browser's zoom would make it: 1 is 100%; auto by the screen's width. A new name for the size kept
    * before, which was 100% unless picked, so every browser starts on auto.
    */
   scale: number | "auto";
-  /** Code, changes, the Wizard and trees in a column of readable width in the middle, not the pane's whole width. */
-  centered: boolean;
   /** The app's tour was offered once: taken, or turned down. */
   toured: boolean;
   /** A tab's width in code, in spaces. */
@@ -189,23 +176,12 @@ export interface Settings {
   lines: "around" | "whole";
   /** A thin map at a card's right edge, its changes and your agent's marks, the view's place, a press going there: on a long card, every card, or none. */
   minimap: "auto" | "on" | "off";
-  /** How wide it is (shared/util.ts#MINIMAP_WIDE). */
-  minimapSize: keyof typeof MINIMAP_WIDE;
   /** A PR's verdict given here sent to GitHub as your review: asked each time, always, or never (ADR-113). */
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
   /** Review's read-first row under its header; N goes to the next one to read first either way (ADR-116). */
   readFirst: boolean;
-  /** Auto zen: the top bar and the tabs slide away as you scroll down what you read, and back as you scroll up (ADR-120). */
-  autoZen: boolean;
-  /**
-   * Squeeze more: the bars held over what you read slim out of zen as in it, and slimmer in both, a hover or the keys bringing a
-   * header back whole (ADR-141).
-   */
-  squeeze: boolean;
-  /** Each button's key small on it, as its tooltip says it (ADR-141). */
-  showKeys: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
   sessionTab: boolean;
 }
@@ -223,23 +199,16 @@ export const DEFAULTS: Settings = {
   check: "right",
   wrap: false,
   code: 13,
-  space: 1.3,
-  indent: 1.25,
   scale: "auto",
-  centered: false,
   toured: false,
   tabWidth: 4,
   dedent: true,
   doubleSpace: false,
   lines: "around",
   minimap: "auto",
-  minimapSize: "m",
   ghVerdict: "ask",
   ghViewed: true,
   readFirst: false,
-  autoZen: true,
-  squeeze: false,
-  showKeys: false,
   sessionTab: true,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
@@ -280,7 +249,6 @@ if (typeof window !== "undefined") {
 export const rowHeight = computed(() =>
   rowOf(
     settings.value.code,
-    settings.value.space,
     typeof screen === "undefined"
       ? 1
       : sizeOf(settings.value.scale, screen.width),
@@ -305,18 +273,12 @@ effect(() => {
     root.setAttribute("data-colors", s.colors);
   }
   root.style.setProperty("--code-size", `${s.code}px`);
-  root.style.setProperty("--space", String(s.space));
-  root.style.setProperty("--indent", String(s.indent));
   root.style.setProperty("--tab", String(s.tabWidth));
-  root.style.setProperty("--mmw", `${MINIMAP_WIDE[s.minimapSize]}px`);
   const size = sizeOf(s.scale, screen.width);
   root.style.zoom = size === 1 ? "" : String(size);
   root.style.setProperty("--zoom", String(size));
   root.style.setProperty("--row", `${rowHeight.value}px`);
-  root.classList.toggle("centered", s.centered);
   root.classList.toggle("wrap-code", s.wrap);
-  root.classList.toggle("show-keys", s.showKeys);
-  root.classList.toggle("squeeze", s.squeeze);
 });
 export const cycleTheme = () =>
   set({
@@ -927,8 +889,6 @@ export const marksIn = (entry: string): ReadonlySet<string> =>
  * and where the next note points. The session the app shows is the one `treefy notes` reads, so an agent picks up where you are.
  */
 export const notes = signal<Note[]>([]);
-/** The notes you resolved on this page yourself, by id: no answer of your agent's to tell you of (modules/prs/TurnBell.tsx). */
-export const resolvedHere = new Set<string>();
 export const sessionId = signal<string | undefined>(undefined);
 export const sessionList = signal<Session[]>([]);
 export const sessionOpen = signal(kept.get("treefy:session-open", false));

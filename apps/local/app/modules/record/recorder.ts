@@ -7,7 +7,7 @@ import { hearUsed, used } from "../../shared/used";
 import { name, reviews, route, src, toast, version } from "../../store";
 import type { Route } from "../../store";
 import type { Recorded, Used, UsedLine } from "../../types";
-import { idOf, nameOf, placeOf, Spent } from "./names";
+import { idOf, nameOf, Spent, thrown } from "./names";
 
 /** Whether treefy records how you use it, and where, as the server says; none till it's asked, nor on a snapshot page. */
 export const recorded = signal<Recorded | undefined>(undefined);
@@ -121,14 +121,10 @@ function start(send: (events: UsedLine[]) => Promise<void>) {
     }
   };
   const failed = (e: ErrorEvent | PromiseRejectionEvent) => {
-    const why: unknown = "reason" in e ? e.reason : e.error;
-    const place = placeOf(why instanceof Error ? why.stack : undefined);
-    const name = why instanceof Error ? why.name : "Error";
-    used({
-      t: "error",
-      name: /^[A-Z][A-Za-z]{0,40}$/.test(name) ? name : "Error",
-      ...(place && { place }),
-    });
+    const threw = thrown("reason" in e ? e.reason : e.error);
+    if (threw) {
+      used({ t: "error", ...threw });
+    }
   };
   const gone = new AbortController();
   const hear = { capture: true, passive: true, signal: gone.signal };

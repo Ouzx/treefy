@@ -232,6 +232,29 @@ export async function serve() {
   git("add", "-A");
   git("commit", "-qm", "chore: the old docs to the archive");
   process.env.TREEFY_E2E_MOVED = String(git("rev-parse", "HEAD")).trim();
+  // A must-read node, its code changed: what the Wizard marks with its step, and a check of many leaves
+  git("checkout", "-q", "--detach", "main");
+  writeFileSync(
+    brew,
+    readFileSync(brew, "utf-8")
+      .replace("```tree\n", "```tree\nLegend: ① must read\n")
+      .replace("3. steep", "3. ① steep")
+      .replace(
+        "src/timer.ts#steep\n",
+        "src/timer.ts#steep, src/notify.ts#notify\n"
+      )
+  );
+  git("commit", "-qam", "docs: steeping is a must-read");
+  for (const [file, was, is] of [
+    ["src/timer.ts", "seconds * 1000", "seconds * 999"],
+    ["src/notify.ts", "is ready`)", "is ready!`)"],
+    ["src/teas.ts", "const TEAS", "const POTS = 2;\nconst TEAS"],
+  ] as const) {
+    const at = join(repo, file);
+    writeFileSync(at, readFileSync(at, "utf-8").replace(was, is));
+  }
+  git("commit", "-qam", "fix: the timer a touch early");
+  process.env.TREEFY_E2E_MUST = String(git("rev-parse", "HEAD")).trim();
   git("checkout", "-q", "wt/big");
   // A workspace for Overview and the project switcher: harbor-root with its submodules harbor-api, a repo with a history (three
   // people's commits on fixed days, made from an upstream that is no GitHub's, so gh reaches nothing) and harbor-web; and teapot

@@ -485,7 +485,7 @@ export function SettingsDialog() {
   );
 }
 
-/** The app as this browser keeps it: the look, reading code, the review's behaviour, the sound. */
+/** The app as this browser keeps it: the look, the code, your agent, GitHub, the sound. */
 function SystemTab() {
   const s = settings.value;
   const picked = COLORS.find((c) => c.id === s.colors) ?? COLORS[0];
@@ -506,10 +506,7 @@ function SystemTab() {
           ]}
         />
       </Row>
-      <Row
-        label="Colors"
-        hint={`${picked.name}, ${picked.idea}; the theme picks its light or dark.`}
-      >
+      <Row label="Colors" hint={`${picked.name}, ${picked.idea}`}>
         <span class="swpick">
           <Seg
             value={s.colors}
@@ -530,10 +527,7 @@ function SystemTab() {
           />
         </span>
       </Row>
-      <Row
-        label="Size"
-        hint="The whole app, as the browser's zoom makes it; auto by the screen's width."
-      >
+      <Row label="Size" hint="Of everything; auto goes by your screen.">
         <Seg
           value={String(s.scale)}
           onChange={(v) => set({ scale: v === "auto" ? "auto" : Number(v) })}
@@ -548,114 +542,25 @@ function SystemTab() {
           )}
         />
       </Row>
+      <h4>Code</h4>
       <Row
-        label="Center the content"
+        label="Lines around a change"
         hint={
-          <Keyed text="Code, changes, the Wizard and trees in a column of readable width; off, they use the pane's whole width. [[center]] anywhere." />
+          <Keyed text="The nearest, a row opening the rest, or the whole file. [[wholeFile]] switches them." />
         }
-      >
-        {on("centered", "Center the content")}
-      </Row>
-      <Row
-        label="Auto zen"
-        hint={
-          <Keyed text="The top bar and the tabs slide away as you scroll down what you read; a small scroll up, the pointer at the window's top or the top of the page brings them back. [[zen]] folds them anywhere." />
-        }
-      >
-        {on("autoZen", "Auto zen")}
-      </Row>
-      <Row
-        label="Squeeze more"
-        hint="The headers and bars held over what you read slim, as zen slims them, and a little more; a small scroll up, or the pointer or the keys on a header, brings it back whole."
-      >
-        {on("squeeze", "Squeeze more")}
-      </Row>
-      <Row
-        label="Show shortcuts"
-        hint={
-          <Keyed text="Each button's key small on it, as its tooltip says it; on a card or a row, the picked one's. [[help]] lists them all." />
-        }
-      >
-        {on("showKeys", "Show shortcuts")}
-      </Row>
-      <Row
-        label="Session tab"
-        hint={
-          <Keyed text="At the window's left edge, with how many of your notes are open. Off, [[session]] opens the session." />
-        }
-      >
-        {on("sessionTab", "Session tab")}
-      </Row>
-      <Row
-        label="Line height"
-        hint="The space between lines: in trees, code, the files and text."
-      >
-        <span class="vol">
-          <input
-            type="range"
-            min={0.8}
-            max={1.5}
-            step={0.05}
-            value={s.space}
-            aria-label="Line height"
-            onInput={(e) => set({ space: Number(e.currentTarget.value) })}
-          />
-          <span class="num faint">{s.space.toFixed(2)}×</span>
-        </span>
-      </Row>
-      <Row
-        label="Trees"
-        hint="Lines and dots, or the text rails the docs hold."
-      >
-        <Seg
-          value={s.tree}
-          onChange={(tree) => set({ tree })}
-          options={[
-            { value: "modern", label: "Modern" },
-            { value: "classic", label: "Text" },
-          ]}
-        />
-      </Row>
-      <Row
-        label="Every node in full"
-        hint="Off: each node on one line, its name first; the one you pick opens in full."
-      >
-        {on("details", "Every node in full")}
-      </Row>
-      <Row
-        label="Tree indent"
-        hint="How far each level of a tree steps in: flows, the root tree and the file trees."
-      >
-        <span class="vol">
-          <input
-            type="range"
-            min={1}
-            max={2}
-            step={0.05}
-            value={s.indent}
-            aria-label="Tree indent"
-            onInput={(e) => set({ indent: Number(e.currentTarget.value) })}
-          />
-          <span class="num faint">{s.indent.toFixed(2)}×</span>
-        </span>
-      </Row>
-      <h4>Reading code</h4>
-      <Row
-        label="Unchanged lines"
-        hint="Only the lines around the changes, a row opening the rest, or the whole file after the change, its changes in it. Alt and V switch them."
       >
         <Seg
           value={s.lines}
           onChange={(lines) => set({ lines })}
           options={[
-            { value: "around", label: "Around the changes" },
+            { value: "around", label: "The nearest" },
             { value: "whole", label: "Whole file" },
           ]}
         />
       </Row>
       <Row
         label="Minimap"
-        hint="A thin map at a file's right edge: its changes, your agent's marks and where you read; a press goes there. Auto, on a long file only."
+        hint="A file's changes at its right edge, a press going there; auto, on a long file."
       >
         <Seg
           value={s.minimap}
@@ -667,19 +572,7 @@ function SystemTab() {
           ]}
         />
       </Row>
-      <Row label="Minimap size" hint="How wide the map is.">
-        <Seg
-          value={s.minimapSize}
-          onChange={(minimapSize) => set({ minimapSize })}
-          options={[
-            { value: "s", label: "S" },
-            { value: "m", label: "M" },
-            { value: "l", label: "L" },
-            { value: "xl", label: "XL" },
-          ]}
-        />
-      </Row>
-      <Row label="Code size">
+      <Row label="Text size">
         <Seg
           value={String(s.code)}
           onChange={(v) => set({ code: Number(v) })}
@@ -689,74 +582,27 @@ function SystemTab() {
           }))}
         />
       </Row>
-      <Row label="Tab width" hint="How many spaces a tab takes in code.">
+      <Row label="Tab width" hint="In spaces.">
         <Seg
           value={String(s.tabWidth)}
           onChange={(v) => set({ tabWidth: Number(v) as Settings["tabWidth"] })}
           options={["2", "4", "8"].map((v) => ({ value: v, label: v }))}
         />
       </Row>
-      <Row label="Wrap long lines of code">
-        {on("wrap", "Wrap long lines of code")}
-      </Row>
+      <Row label="Wrap long lines">{on("wrap", "Wrap long lines")}</Row>
+      <h4>Your agent</h4>
       <Row
-        label="Leave out the indentation every shown line shares"
-        hint="Deep code reads from the left edge."
-      >
-        {on("dedent", "Leave out the indentation every shown line shares")}
-      </Row>
-      <h4>Review</h4>
-      <Row
-        label="Go on after a check"
-        hint="To the next change, then the next node and flow with something left."
-      >
-        {on("advance", "Go on after a check")}
-      </Row>
-      <Row
-        label="Double Space"
+        label="Session tab"
         hint={
-          <Keyed text="[[act]] twice marks what you picked reviewed, or unmarks it; once does neither, so no slip marks a thing. [[uncheck]] always unmarks." />
+          <Keyed text="At the window's left edge, with how many of your notes are open. Off, [[session]] opens them." />
         }
       >
-        {on("doubleSpace", "Double Space")}
-      </Row>
-      <Row
-        label="Fold reviewed changes"
-        hint="A reviewed change shows as one line until you open it."
-      >
-        {on("fold", "Fold reviewed changes")}
-      </Row>
-      <Row
-        label="Split a file by its changes"
-        hint="Each change of a file a card of its own, checked on its own; off, a file's changes in a row read as one card."
-      >
-        {on("split", "Split a file by its changes")}
-      </Row>
-      <Row
-        label="Read first"
-        hint={
-          <Keyed text="A row under Review's header: your agent's calls, its doubts and the must-read changes to read before the rest. Off, [[readFirst]] still goes to the next one." />
-        }
-      >
-        {on("readFirst", "Read first")}
-      </Row>
-      <Row
-        label="A change's check"
-        hint="Where it sits in the change's header: at its right end, where GitHub puts Viewed, or at its left, before the file."
-      >
-        <Seg
-          value={s.check}
-          onChange={(check) => set({ check })}
-          options={[
-            { value: "left", label: "Left" },
-            { value: "right", label: "Right" },
-          ]}
-        />
+        {on("sessionTab", "Session tab")}
       </Row>
       <h4>GitHub</h4>
       <Row
         label="Send my verdict to GitHub"
-        hint="A PR's Approve or Request changes, posted as your review under your name: asked each time, always, or never."
+        hint="Your approval, or the changes you ask for, as your review there."
       >
         <Seg
           value={s.ghVerdict}
@@ -770,14 +616,14 @@ function SystemTab() {
       </Row>
       <Row
         label="Mark files Viewed on GitHub"
-        hint="A PR's file whose every change you checked is marked Viewed there, and unmarked when you uncheck one. Viewed is yours alone: nobody is told."
+        hint="A file whose every change you checked. Viewed is yours alone: nobody is told."
       >
         {on("ghViewed", "Mark files Viewed on GitHub")}
       </Row>
       <h4>Sound</h4>
       <Row
         label="Chime when you check"
-        hint="A glass bell for a code change, a wooden knock for a node or a flow; brighter when a flow, or the whole change, is done."
+        hint="Glass for code, wood for a node; brighter as a flow or the whole change is done."
       >
         <span class="vol">
           {s.sound && (
@@ -808,30 +654,6 @@ function SystemTab() {
           {on("sound", "Chime when you check")}
         </span>
       </Row>
-      {s.sound && (
-        <Row
-          label="Chime when you uncheck"
-          hint="Two knocks falling as a check comes off; a longer fall as the whole change does."
-        >
-          <span class="vol">
-            {s.unsound && (
-              <button
-                type="button"
-                class="iconbtn"
-                title="Play them: one unchecked, then all"
-                aria-label="Play the uncheck chimes"
-                onClick={() => (
-                  chime("undo", s.volume),
-                  setTimeout(() => chime("undoAll", s.volume), 600)
-                )}
-              >
-                <Volume />
-              </button>
-            )}
-            {on("unsound", "Chime when you uncheck")}
-          </span>
-        </Row>
-      )}
       <Recording />
       <h4>Start over</h4>
       <Row label="Settings" hint="Every setting here as it came.">
@@ -865,11 +687,9 @@ function Recording() {
           label="Record how I use treefy"
           hint={
             <>
-              Writes what you press, where you go and for how long, how big each
-              change is and what your review of it came to; never a name, a path
-              or a word you type. It goes to{" "}
-              <span class="mono rec-path">{r.path}</span> and stays on this
-              computer: nothing is sent.
+              What you press, where you go and for how long; never a name, a
+              path or a word you type. It stays on this computer, in{" "}
+              <span class="mono rec-path">{r.path}</span>.
             </>
           }
         >

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import type { Anchor } from "../../types";
-import { IDLE, idOf, nameOf, notedOn, placeOf, Spent } from "./names";
+import { IDLE, idOf, nameOf, notedOn, Spent, thrown } from "./names";
 
 const el = (classes = "", keys?: string, tag = "button") => ({
   tag,
@@ -77,12 +77,25 @@ test("time spent on a page: each stretch between two signs of you, but the ones 
   expect(t.take(9000 + IDLE + 9501)).toBe(500);
 });
 
-test("a page error's place is in the built page, its file, line and column, never its words", () => {
-  expect(
-    placeOf(
-      "TypeError: no order src/pay.ts:3:1\n    at pay (http://127.0.0.1:8733/assets/index-Bx_9.js:12:3456)\n    at x (http://127.0.0.1:8733/assets/other.js:1:2)"
-    )
-  ).toBe("index-Bx_9.js:12:3456");
-  expect(placeOf("Error: x")).toBeUndefined();
-  expect(placeOf(undefined)).toBeUndefined();
+test("a page error is told by its kind and its place in the built page, never its words", () => {
+  const broke = new TypeError("no order src/pay.ts:3:1");
+  // As the server serves its files: beside the page
+  broke.stack =
+    "TypeError: no order src/pay.ts:3:1\n    at pay (http://127.0.0.1:8733/index-Bx_9.js:12:3456)\n    at x (http://127.0.0.1:8733/other.js:1:2)";
+  expect(thrown(broke)).toEqual({
+    name: "TypeError",
+    place: "index-Bx_9.js:12:3456",
+  });
+  broke.stack = "at pay (http://127.0.0.1:8733/assets/index-Bx_9.js:1:2)";
+  expect(thrown(broke)?.place).toBe("index-Bx_9.js:1:2");
+  broke.stack = "Error: x";
+  broke.name = "no order";
+  expect(thrown(broke)).toEqual({ name: "Error" });
+  expect(thrown("a word thrown")).toEqual({ name: "Error" });
+});
+
+test("a notice of the browser's, which brings no error, is none: a resize told a frame late, as a card folds after its check", () => {
+  // What Chromium's event holds for "ResizeObserver loop completed with undelivered notifications."
+  expect(thrown(null)).toBeUndefined();
+  expect(thrown(undefined)).toBeUndefined();
 });

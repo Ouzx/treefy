@@ -236,6 +236,10 @@
   row-gap: 6px;
   max-width: 60%;
 }
+.krow > :first-child {
+  flex: 1 1 40%;
+  min-width: 40%;
+}
 .sheet {
   position: fixed;
   top: 0;

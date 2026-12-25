@@ -62,8 +62,6 @@ const SOUNDS = {
     gap: 0.075,
     dur: 1,
   },
-  // Your turn: a doorbell's two notes, falling
-  turn: { partials: GLASS, notes: [1318.51, 1046.5], gap: 0.16, dur: 1.4 },
 };
 
 /**

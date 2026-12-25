@@ -102,6 +102,24 @@ export class Spent {
   }
 }
 
-/** Where an error was thrown, in the built page: the first of its stack's places in it. */
-export const placeOf = (stack: string | undefined) =>
-  /\/assets\/([\w-]+(?:\.[\w-]+)*\.js:\d+:\d+)/.exec(stack ?? "")?.[1];
+/**
+ * What was thrown, by its kind and where in the built page: the first of its stack's places in it. None where nothing was: the browser
+ * tells a page's own errors and its notices by one event, and a notice, as that a resize was told a frame late ("ResizeObserver loop
+ * completed with undelivered notifications", after a check folds a card), brings no error.
+ */
+export function thrown(why: unknown) {
+  if (why === undefined || why === null) {
+    return undefined;
+  }
+  const { name, stack } =
+    why instanceof Error ? why : { name: "Error", stack: undefined };
+  // As the server serves them, beside the page, or from a folder of their own
+  const place =
+    /https?:\/\/[^/\s]+\/(?:[\w-]+\/)*([\w-]+(?:\.[\w-]+)*\.js:\d+:\d+)/.exec(
+      stack ?? ""
+    )?.[1];
+  return {
+    name: /^[A-Z][A-Za-z]{0,40}$/.test(name) ? name : "Error",
+    ...(place && { place }),
+  };
+}

@@ -12,10 +12,61 @@
   background: var(--glass);
   backdrop-filter: var(--blur);
 }
+/* The same on what's stuck while the page goes by under it (ADR-156): the app's bars, a pane's, a card's, the Wizard's foot. It sits
+   behind the bar, not on it: an element with a backdrop filter would hold the blur of the menus it opens to what's inside it */
+.topbar::before,
+.docpanel .dph::before,
+.covtip::before,
+.phead::before,
+.wnav::before,
+:root[data-zen="peek"] .zfull::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--glass-bg);
+  backdrop-filter: var(--blur);
+}
+/* A slim header whole again lies over the code: its line gone, its own ground the glass */
+:root[data-zen="peek"] .zfull {
+  isolation: isolate;
+}
+:root[data-zen="peek"] .zfull > * {
+  background: none;
+}
+:root[data-zen="peek"] .zline {
+  visibility: hidden;
+}
+/* A card's bar only while it's stuck, so of a page of cards one blurs at most two; a browser that can't tell keeps it solid */
+@supports (container-type: scroll-state) {
+  .chg > .ch {
+    container-type: scroll-state;
+    background: var(--glass-bar);
+  }
+  .chg.done > .ch {
+    background: color-mix(in srgb, var(--green) 9%, var(--glass-bar));
+  }
+  .chg > .ch::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  @container scroll-state(stuck: top) {
+    .chg > .ch::before {
+      backdrop-filter: var(--blur);
+    }
+  }
+}
+:root {
+  --glass-bar: color-mix(in srgb, var(--bg-2) 80%, transparent);
+}
 @media (prefers-reduced-transparency: reduce) {
   :root {
     --glass: var(--surface);
     --glass-bg: var(--bg);
+    --glass-bar: var(--bg-2);
     --blur: none;
   }
   .scrim {

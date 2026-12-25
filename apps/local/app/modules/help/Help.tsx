@@ -3,14 +3,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Tabs } from "../../shared/bits";
 import { holds, typedIn } from "../../shared/found";
-import { Question } from "../../shared/icons";
+import { Book, Question } from "../../shared/icons";
 import { caps, findKeys, HELP } from "../../shared/keys";
 import { light, literal } from "../../shared/lit";
 import { Modal } from "../../shared/Modal";
 import { SearchField } from "../../shared/SearchField";
-import { Keyed, Keys } from "../../shared/Tip";
+import { Keys } from "../../shared/Tip";
 import { helpOpen } from "../../store";
-import { legendFound, LegendTab } from "./Legend";
+import { Basics, legendFound, LegendTab } from "./Legend";
 import { canTour, helpTab, startAt, toursFound, ToursTab } from "./Tour";
 
 /** The box's prefixes, which narrow what it finds, as written in it. */
@@ -24,14 +24,13 @@ const BOX: [string, string][] = [
 ];
 
 /**
- * `?`: the legend, first, at the page you're on; the keys; and the tours where the app can take one, each a tab. It opens on the
- * legend unless asked for the tours (openTours), in its search, which goes over all three: type at once, and what's found shows in
- * the tabs' place.
+ * `?`: what helps you start, a review's keys beside the marks it meets; every key; the legend; and the tours where the app can take
+ * one, each a tab. It opens in its search, which goes over them all: type at once, and what's found shows in the tabs' place.
  */
 export function Help() {
-  const tab = canTour() || helpTab.value !== "tours" ? helpTab.value : "legend";
-  // Closed however it closes, it opens on the legend next time
-  useEffect(() => () => void (helpTab.value = "legend"), []);
+  const tab = canTour() || helpTab.value !== "tours" ? helpTab.value : "start";
+  // Closed however it closes, it opens on the start next time
+  useEffect(() => () => void (helpTab.value = "start"), []);
   const [q, setQ] = useState("");
   const typed = typedIn(q);
   return (
@@ -51,8 +50,9 @@ export function Help() {
           helpTab.value = t;
         }}
         options={[
+          { value: "start", label: "Start" },
+          { value: "keys", label: "Keys" },
           { value: "legend", label: "Legend" },
-          { value: "keys", label: "Shortcuts" },
           ...(canTour() ? [{ value: "tours" as const, label: "Tours" }] : []),
         ]}
       />
@@ -62,8 +62,10 @@ export function Help() {
         <ToursTab />
       ) : tab === "keys" ? (
         <KeysTab />
-      ) : (
+      ) : tab === "legend" ? (
         <LegendTab />
+      ) : (
+        <StartTab />
       )}
     </Modal>
   );
@@ -173,13 +175,32 @@ function Found({ q, typed }: { q: string; typed: readonly string[] }) {
   );
 }
 
-/** Every key, place by place, the ones that move the same way everywhere first. */
+/** A review in a dozen keys, in the order you need them, and the marks you meet on the way; then a tour of it. */
+const StartTab = () => (
+  <div class="mb hstart">
+    <section>
+      <h4>{HELP[0]![0]}, by its keys</h4>
+      {HELP[0]![1].map(([label, keys]) => (
+        <KeyRow key={label} label={label}>
+          <Keys k={keys} brief />
+        </KeyRow>
+      ))}
+    </section>
+    <section>
+      <h4>The marks you meet</h4>
+      <Basics />
+      {canTour() && (
+        <button type="button" class="btn small" onClick={() => startAt(0, 0)}>
+          <Book size={14} /> Take the tour
+        </button>
+      )}
+    </section>
+  </div>
+);
+
+/** Every key, place by place, a review's first. */
 const KeysTab = () => (
   <div class="mb">
-    <p class="kmotions">
-      <strong>Tree motions</strong>{" "}
-      <Keyed text="go the same way on every page and in every dialog: [[up]] [[down]] the list at hand, [[out]] [[in]] out and in, [[prevTab]] [[nextTab]] the tabs, [[act]] marks, [[scrollUp]] and [[scrollDown]] scroll the right side, what you read. Pressed twice, [[markNode]] marks a whole node and [[unmarkNode]] unmarks it; [[nextNode]] and [[prevNode]] go on or back, marking nothing." />
-    </p>
     <KeyRows of={HELP} />
     <BoxRows of={BOX} />
   </div>

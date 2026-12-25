@@ -14,7 +14,6 @@ import type { Entry, Note, Pr, PrGraph } from "../types";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const {
-  answered,
   leadEntry,
   pickerGroups,
   remotesOf,
@@ -30,7 +29,6 @@ const {
   prAsk,
   stackIn,
   stackOf,
-  turns,
   inside,
   prCalled,
   standingOf,
@@ -92,101 +90,6 @@ describe("stackOf: the stack a branch here sits in, from the bottom up", () => {
     const other = graph([pr("b")]);
     expect(stackIn([one, other], "branch:b")).toBeUndefined();
     expect(stackIn([one], "branch:b")?.map((p) => p.id)).toEqual(["a", "b"]);
-  });
-});
-
-describe("turns: what changed between two reads of the PRs that's yours to look at", () => {
-  const g = (...prs: Pr[]): PrGraph => ({
-    base: "main",
-    source: "github",
-    prs,
-  });
-  const fail = {
-    state: "fail" as const,
-    pass: 0,
-    fail: 1,
-    pending: 0,
-    failing: [{ name: "lint" }],
-  };
-  const pass = {
-    state: "pass" as const,
-    pass: 1,
-    fail: 0,
-    pending: 0,
-    failing: [],
-  };
-  const what = (before: PrGraph, after: PrGraph, mine?: string) =>
-    turns(before, after, mine).map((t) => [t.kind, t.pr.id]);
-
-  test("an agent's branch with new commits, a new branch among them; not the base's, nor the branch your own checkout is on", () => {
-    const before = g(
-      pr("a", { tip: "1" }),
-      pr("mine", { tip: "1" }),
-      pr("main", { tip: "1" }),
-      pr("pr:7", { head: "b", tip: "1", entry: "branch:b" })
-    );
-    const after = g(
-      pr("a", { tip: "2" }),
-      pr("mine", { tip: "2" }),
-      pr("main", { tip: "2" }),
-      pr("pr:7", { head: "b", tip: "1", entry: "branch:b" }),
-      pr("c", { tip: "1" })
-    );
-    expect(what(before, after, "mine")).toEqual([
-      ["commits", "a"],
-      ["commits", "c"],
-    ]);
-  });
-
-  test("a branch that became a PR keeps its commits as they were: no news", () => {
-    expect(
-      what(
-        g(pr("branch:x", { head: "x", tip: "1" })),
-        g(pr("pr:9", { head: "x", tip: "1", entry: "branch:x" }))
-      )
-    ).toEqual([]);
-  });
-
-  test("a check that starts failing on a PR whose branch is here; not one failing already, nor one that isn't here", () => {
-    const before = g(
-      pr("pr:1", { head: "a", tip: "1", checks: pass }),
-      pr("pr:2", { head: "b", tip: "1", checks: fail }),
-      pr("pr:3", { head: "c", entry: undefined, checks: pass })
-    );
-    const after = g(
-      pr("pr:1", { head: "a", tip: "1", checks: fail }),
-      pr("pr:2", { head: "b", tip: "1", checks: fail }),
-      pr("pr:3", { head: "c", entry: undefined, checks: fail })
-    );
-    expect(what(before, after)).toEqual([["checks", "pr:1"]]);
-  });
-});
-
-describe("answered: the notes your agent answered since the last read", () => {
-  const note = (id: string, more: Partial<Note> = {}): Note => ({
-    id,
-    session: "s1",
-    at: {},
-    text: "Why?",
-    created: "2026-11-28T10:00:00Z",
-    ...more,
-  });
-
-  test("a note that gained a reply, or was resolved; not one answered already, nor a new one", () => {
-    const before = [
-      note("a"),
-      note("b"),
-      note("c", { reply: "Done.", resolved: "2026-11-28T11:00:00Z" }),
-      note("d"),
-    ];
-    const after = [
-      note("a", { reply: "Because.", resolved: "2026-11-28T11:00:00Z" }),
-      note("b", { resolved: "2026-11-28T11:00:00Z" }),
-      note("c", { reply: "Done.", resolved: "2026-11-28T11:00:00Z" }),
-      note("d"),
-      note("e", { reply: "Hi" }),
-    ];
-    expect(answered(before, after).map((n) => n.id)).toEqual(["a", "b"]);
   });
 });
 

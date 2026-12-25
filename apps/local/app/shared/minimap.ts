@@ -116,19 +116,14 @@ export function matchMarks(
 }
 
 /**
- * Where each kind of mark sits across a strip `wide` px wide, its left and its width: the changes down its left, a selection's matches
- * beside them, your agent's marks down its right, a pixel between them where there's room.
+ * Where each kind of mark sits across the strip, its left and its width, the strip 14 px wide (--mmw, shared/base.css): the changes down
+ * its left, a selection's matches beside them, your agent's marks down its right, a pixel between them.
  */
-export function lanes(wide: number) {
-  const edit = Math.round(wide * 0.36);
-  const agent = Math.max(3, Math.round(wide * 0.3));
-  const gap = wide < 12 ? 0 : 1;
-  return {
-    edit: [0, edit],
-    sel: [edit + gap, wide - edit - agent - 2 * gap],
-    agent: [wide - agent, agent],
-  } satisfies Record<string, [left: number, wide: number]>;
-}
+export const LANES = {
+  edit: [0, 5],
+  sel: [6, 3],
+  agent: [10, 4],
+} satisfies Record<string, [left: number, wide: number]>;
 
 /**
  * How long a strip shows, its top `top` px down a pane whose part in sight is `foot` px high, on a card body `height` px high: down

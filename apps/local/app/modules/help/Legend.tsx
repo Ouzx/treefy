@@ -1,24 +1,13 @@
 import { STEP_HUES } from "@treefy/core";
 import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 
 import { Badge, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
-import { KIND_ORDER, KINDS } from "../../shared/derive";
 import { DOTS } from "../../shared/FlowTree";
 import { holds, wordsOf } from "../../shared/found";
-import {
-  Alert,
-  Check,
-  Flag,
-  Info,
-  Message,
-  PrIcon,
-  Wand,
-} from "../../shared/icons";
-import { hit, inField } from "../../shared/keys";
-import { Keys, tip } from "../../shared/Tip";
+import { Check, Message, PrIcon, Wand } from "../../shared/icons";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
 import { SECTION } from "../overview/Overview";
@@ -37,7 +26,52 @@ const dot = (k: string, children?: ComponentChildren) => (
   <span class={`tm ${k}`}>{children}</span>
 );
 
-/** Yours against your agent's, the chips of a tree, the flags: what reads the same on every page. */
+/** A must-read node's mark, wherever it's drawn. */
+const must = row(
+  <Badge tone="red">must read</Badge>,
+  "Must read: its doc says a mistake here costs"
+);
+
+/** What a review meets first: Help's Start, beside its keys. */
+export const Basics = () => (
+  <div class="lgd">
+    {row(
+      <>
+        <span class="ck todo" />
+        <span class="ck part" />
+        <span class="ck done">
+          <Check size={10} />
+        </span>
+      </>,
+      "Your review: not yet, partly, done. Round, and yours to press"
+    )}
+    {row(
+      <>
+        <CallMark call="✗" />
+        <CallMark call="?" />
+      </>,
+      "Your agent's: wrong, worth a look. Its words on hover"
+    )}
+    {row(<CallMark call={DOUBT} />, "Your agent wasn't sure here")}
+    {must}
+    {row(
+      <>
+        {dot("add")}
+        {dot("chg")}
+        {dot("del")}
+      </>,
+      "A node added, reworded, removed"
+    )}
+    {row(dot("code"), "Its words as they were, its code changed")}
+    {row(<Badge tone="amber">changed</Badge>, "Changed since your review")}
+    {row(
+      <span class="dkl agt" />,
+      "Lines your agent has a word on: hover their numbers"
+    )}
+  </div>
+);
+
+/** Yours against your agent's, a tree's words, the branches and the PRs: what reads the same on every page. */
 function Everywhere() {
   return (
     <>
@@ -63,46 +97,30 @@ function Everywhere() {
         </div>
       </div>
       <p class="dknote">
-        Round and solid is your review: press it to mark it. Your agent's marks
-        are a dashed square with its orchid spark, which nothing else in treefy
-        has: fine to skim and unsure in orchid, worth a look amber, wrong red
-        and solid, the glyph saying the call too. A call to weigh, never your
-        review. Hover one to read it, press it to keep it open.
+        Round is yours: press it to mark it. Dashed, with a spark, is your
+        agent's: a call to weigh, never your review. Hover one to read it, press
+        it to keep it open.
       </p>
       {row(
         <span class="dkl agt" />,
-        "Code your agent's calls or doubts are on: its dashed edge down their lines, its mark at the first; hover their numbers to light them all and read it"
+        "Lines your agent has a word on: hover their numbers to read it"
       )}
       <h4>In a tree</h4>
-      {row(
-        <span class="chip sec">§</span>,
-        "Its section: press to read it under the node"
-      )}
-      {row(
-        <span class="chip flag">
-          <Flag size={11} /> 1
-        </span>,
-        "Its flags: what treefy asks about it"
-      )}
-      {row(<span class="chip link">2</span>, "The code changes it explains")}
+      {must}
       {row(
         <span class="cm has">
           <Message size={13} />
           <span>1</span>
         </span>,
-        "Open notes in your review session"
+        "Your open notes on it"
       )}
+      {row(<Pill mark="①" />, "A mark its doc explains: its name on hover")}
       {row(
-        <Pill mark="①" />,
-        "A marker its doc's legend names: its name on hover"
-      )}
-      {row(
-        <span class="s-coderef">code</span>,
-        "Code a node names: press to open it"
-      )}
-      {row(
-        <span class="s-wiki">doc</span>,
-        "Another tree doc: press to read it"
+        <>
+          <span class="s-coderef">code</span>
+          <span class="s-wiki">doc</span>
+        </>,
+        "What it names: press to read it right there"
       )}
       <h4>A branch in the change switcher</h4>
       {row(<span class="dkn">local</span>, "Here only: not on origin")}
@@ -113,15 +131,6 @@ function Everywhere() {
       {row(
         <span class="dkn">both ↑2 ↓1</span>,
         "Here and on origin: 2 commits ahead of origin's, 1 behind; both alone, the same"
-      )}
-      <h4>Flags: what treefy asks about a change</h4>
-      {KIND_ORDER.map((k) =>
-        row(
-          <Badge tone={KINDS[k].tone}>1</Badge>,
-          <>
-            <b>{KINDS[k].title}</b>: {KINDS[k].about}
-          </>
-        )
       )}
       <h4>A PR, wherever it's named</h4>
       {(
@@ -145,70 +154,34 @@ function Everywhere() {
   );
 }
 
-/** A flow's dots, the root tree's, the lines and the cards. */
+/** A node's dot, the lines and the cards. */
 function ReviewPart() {
   return (
     <>
       <h4>A node's dot</h4>
-      {row(dot("root"), DOTS.root)}
+      {row(dot("add"), DOTS.add)}
+      {row(dot("chg"), DOTS.chg)}
+      {row(dot("del"), DOTS.del)}
+      {row(dot("code"), DOTS.code)}
       {row(dot(""), DOTS.none)}
       {row(
         <span class="modern" style={{ "--o": STEP_HUES[1] }}>
           <span class="s-step">2</span>
           {dot("")}
         </span>,
-        "A step's number, or an option's letter, and the dots of what's under it, in its own color"
+        "A step's number, or an option's letter, and what's under it, in its own color"
       )}
-      {row(dot("code"), DOTS.code)}
-      {row(dot("chg"), DOTS.chg)}
-      {row(dot("add"), DOTS.add)}
-      {row(dot("del"), DOTS.del)}
-      {row(dot("done", <Check size={9} />), DOTS.done)}
-      {row(dot("shut"), "Its children folded: press the dot to unfold them")}
-      <h4>In the root tree</h4>
-      {row(dot("chg"), "The doc changed")}
-      {row(dot("code"), "Same doc, but code its nodes name changed")}
-      {row(dot("lit"), DOTS.lit)}
-      {row(dot("warn"), DOTS.warn)}
       <h4>Lines</h4>
-      {row(<span class="dkl add" />, "Added in this change")}
-      {row(<span class="dkl del" />, "Removed in this change")}
-      {row(<span class="dkl sel" />, "Picked")}
-      {row(<span class="dkl linked" />, "Explains the change you picked")}
-      {row(
-        <span class="dkl hl" />,
-        "A blue edge: the lines the picked node names; their numbers' tip says which"
-      )}
+      {row(<span class="dkl add" />, "Added")}
+      {row(<span class="dkl del" />, "Removed")}
+      {row(<span class="dkl hl" />, "Blue: the lines the picked node names")}
       {row(
         <span class="dkl agt hl" />,
-        "Your agent's edge and the blue one together: its outside, a gap, the blue inside it"
+        "Dashed and blue: your agent has a word on them too"
       )}
       <h4>Cards</h4>
-      {row(
-        <span class="chip link">→ node</span>,
-        "The node that explains it: press to go there"
-      )}
-      {row(
-        <span class="chip flag">
-          <Alert size={11} />
-        </span>,
-        "No node explains it"
-      )}
-      {row(
-        <Badge tone="red">must read</Badge>,
-        "A must-read node explains it: read it, and check it on its own"
-      )}
       {row(<Badge tone="amber">changed</Badge>, "Changed since your review")}
       {row(<span class="dkl done" />, "Reviewed: its header turns green")}
-      {row(
-        <Keys k="jump" />,
-        "Over the cards: the next change or the one before, a notch each, into the next file as one runs out; Alt and W or S do the same"
-      )}
-      <h4>Read first</h4>
-      {row(
-        <span class="rfk rfk-m">must</span>,
-        "Before the rest: your agent's ✗ and ? calls, its doubts and must-read changes, each with its mark; N goes to the next, and a setting lists them under the header"
-      )}
     </>
   );
 }
@@ -235,7 +208,7 @@ function WizardPart() {
         <span class="wk agt">
           <Wand size={14} />
         </span>,
-        "A tour from your agent: its steps in its order, then what it left out"
+        "Your agent's tour: its steps, then what it left out"
       )}
       {row(
         <span class="wk">
@@ -244,10 +217,8 @@ function WizardPart() {
         "No tour: treefy walks the changed nodes"
       )}
       <p class="dknote">
-        Without a tour, steps come in chapters: what the pre-review calls wrong,
-        then worth a look; doubts and must-read nodes; what it calls fine to
-        skim; then the core, most changed first, docs alone, wiring and
-        whitespace, and tests.
+        With no tour, what your agent calls wrong comes first, then what's worth
+        a look, doubts and must-read nodes, then the rest a flow at a time.
       </p>
     </>
   );
@@ -486,81 +457,10 @@ const Part = ({ place }: { place: Place }) => {
   );
 };
 
-/** Help opened at its Legend tab, at the page's part, the popover closed: from the popover, and the box. */
+/** Help opened at its Legend tab, from the box. */
 export function openLegend() {
-  document.querySelector<HTMLElement>("#dotkey")?.hidePopover();
   helpTab.value = "legend";
   helpOpen.value = true;
-}
-
-/**
- * The top bar's legend button, beside Help's (ADR-141): its popover holds the page's part and everywhere's, side by side, and opens
- * the whole legend in Help. H opens it on any page.
- */
-export function LegendButton() {
-  const place = placeOf(route.value.view);
-  const pop = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      // On every page; open, the key shuts it again; with a dialog or another
-      // popover up, the key is theirs
-      if (e.defaultPrevented || !hit(e, "legend") || inField(e)) {
-        return;
-      }
-      if (pop.current?.matches(":popover-open")) {
-        e.preventDefault();
-        return pop.current.hidePopover();
-      }
-      if (document.querySelector(".scrim, :popover-open")) {
-        return;
-      }
-      e.preventDefault();
-      pop.current?.showPopover();
-    };
-    document.addEventListener("keydown", key);
-    return () => document.removeEventListener("keydown", key);
-  }, []);
-  const label = PLACES.find((p) => p.value === place)!.label;
-  return (
-    <>
-      <button
-        type="button"
-        class="iconbtn roomy lgdbtn"
-        popovertarget="dotkey"
-        aria-label="Legend: what this page's marks and colors mean"
-        {...tip("Legend: what this page's marks and colors mean", "legend")}
-      >
-        <Info />
-      </button>
-      <div
-        id="dotkey"
-        ref={pop}
-        popover="auto"
-        role="dialog"
-        aria-label="Legend"
-        class="dotkey"
-      >
-        <div class="dkcols">
-          {place !== "all" && (
-            <section>
-              <h3>{label}</h3>
-              <Part place={place} />
-            </section>
-          )}
-          <section>
-            <h3>Everywhere</h3>
-            <Part place="all" />
-          </section>
-        </div>
-        <div class="dkfoot">
-          <button type="button" class="linkish" onClick={openLegend}>
-            Every page's legend, in Help
-          </button>
-          <Keys k="help" />
-        </div>
-      </div>
-    </>
-  );
 }
 
 /** Help's Legend tab: a tab per place, as Tours has a tab per tour, opening at the page you're on. */
@@ -568,11 +468,6 @@ export function LegendTab() {
   const [at, setAt] = useState<Place>(() => placeOf(route.value.view));
   return (
     <div class="mb">
-      <p class="faint tours-intro">
-        treefy reads a change by its flows, so its marks are new: yours, your
-        agent's, the flows' and the code's. Here is what each means, page by
-        page; <Keys k="legend" /> shows the page's own anywhere.
-      </p>
       <div class="tours-pick">
         <Seg value={at} onChange={setAt} options={[...PLACES]} />
       </div>

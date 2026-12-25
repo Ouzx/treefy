@@ -47,7 +47,6 @@ import {
   Search,
   Swatches,
   Tree,
-  Volume,
   Wand,
   Refresh,
 } from "../../shared/icons";
@@ -93,9 +92,9 @@ import {
   readFile,
   reviews,
   route,
+  sessionOpen,
   settingsOpen,
   src,
-  writeNote,
 } from "../../store";
 import type { Route, Tab } from "../../store";
 import type { Commit, Def, Entry, Pr } from "../../types";
@@ -106,12 +105,11 @@ import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs, sync } from "../prs/Prs";
 import { openPr } from "../review/Review";
-import { flipMute, prsRead, viewTo } from "../shell/Shell";
+import { prsRead, viewTo } from "../shell/Shell";
 import { zen } from "../shell/zen";
 
 interface Item extends Found {
   group: string;
-  /** A command's keys. */
   /** The action whose key does it too, drawn beside it, so the box teaches the keys. */
   keys?: Action;
   icon: ComponentChildren;
@@ -417,19 +415,13 @@ export function Palette() {
       run: () => void,
       keys?: Action
     ) => out.push({ group: "Commands", label, icon, keys, run });
-    act(
-      "Switch theme: system, light or dark",
-      <Monitor />,
-      cycleTheme,
-      "theme"
-    );
+    act("Switch theme: system, light or dark", <Monitor />, cycleTheme);
     const palettes = COLORS.map((c) => c.name);
     act(
       `Switch color theme: ${palettes.slice(0, -1).join(", ")} or ${palettes.at(-1)}`,
       <Swatches />,
       cycleColors
     );
-    act("Mute the chime, or let it ring", <Volume />, flipMute, "mute");
     if (src.value.sync) {
       act(
         "Refresh: fetch every repo, and read the PRs again",
@@ -439,7 +431,7 @@ export function Palette() {
       );
     }
     act(
-      "Zen mode: fold the top bar and the tabs away, or bring them back",
+      "Zen: fold the bars away, or bring them back",
       <Fit />,
       () => (zen.value = !zen.value),
       "zen"
@@ -449,17 +441,12 @@ export function Palette() {
     act(
       "Talk to your agent: the review session",
       <Message />,
-      () => writeNote(),
+      () => (sessionOpen.value = true),
       "session"
     );
+    act("Legend: what the marks and colors mean", <Info />, openLegend);
     act(
-      "Legend: what the marks and colors mean, page by page",
-      <Info />,
-      openLegend,
-      "legend"
-    );
-    act(
-      "Keyboard shortcuts",
+      "Help: a review's keys, and every other",
       <Question />,
       () => (helpOpen.value = true),
       "help"
@@ -471,11 +458,6 @@ export function Palette() {
     );
     if (canTour()) {
       act("Take the tour of the app", <Book />, () => void startTour());
-      act(
-        "Take the tour of the keys: move, scroll, act",
-        <Book />,
-        () => void startTour(0, 1)
-      );
       act("Tours: every step of the tours", <Book />, () => openTours());
     }
     if (!src.value.snapshot) {

@@ -2,11 +2,10 @@ import type { Doubted, Hunk, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
-import { settings } from "../store";
 import { body } from "./derive";
 import { selection } from "./lit";
 import {
-  lanes,
+  LANES,
   lift,
   longEnough,
   mapMarks,
@@ -38,7 +37,7 @@ const COLOR: Record<Mark["kind"], string> = {
  * drag there scrolls that part of the card to the view's middle. Its foot stays put, at the pane's foot, wherever its top
  * sits (shared/minimap.ts#reach); it goes up with the card's end. Drawn on a canvas, again as the card's size, the theme or the color
  * theme changes, and only while its card is near the view, so a card of thousands of lines costs a few rectangles and a PR of
- * hundreds of cards only the ones in sight. As wide as the setting Minimap size says.
+ * hundreds of cards only the ones in sight.
  */
 export function Minimap({
   of,
@@ -59,7 +58,6 @@ export function Minimap({
   every: boolean;
 }) {
   const sel = selection.value;
-  const size = settings.value.minimapSize;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -180,7 +178,6 @@ export function Minimap({
         })
       );
       const wide = Number(css.getPropertyValue("--mmw").replace("px", ""));
-      const at = lanes(wide);
       strip = next;
       held = hold;
       w.classList.add("on");
@@ -196,10 +193,10 @@ export function Minimap({
           g.fillStyle = colors.get(m.kind)!;
           const [x, w] =
             m.kind === "add" || m.kind === "del"
-              ? at.edit
+              ? LANES.edit
               : m.kind === "sel"
-                ? at.sel
-                : at.agent;
+                ? LANES.sel
+                : LANES.agent;
           g.fillRect(x, m.y, w, m.h);
         }
       }
@@ -237,7 +234,7 @@ export function Minimap({
             { transform: where(s.from - now).strip },
             { transform: where(s.to - now).strip },
           ],
-          { duration: s.ms, easing: s.easing, fill: "forwards" }
+          { duration: s.ms, easing: s.easing, fill: "both" }
         );
       } else {
         place();
@@ -321,7 +318,7 @@ export function Minimap({
       pane.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(settle);
     };
-  }, [parts, gaps, sel, every, size]);
+  }, [parts, gaps, sel, every]);
   // A press or a drag on the strip: that part of the card to the view's middle
   const go = (e: PointerEvent) => {
     const el = of.current;

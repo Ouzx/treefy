@@ -178,7 +178,7 @@ test("rowOf: a code row's height in CSS pixels that is whole device pixels at th
     [1.1, 1.25],
     [1.4, 2],
   ] as const) {
-    const row = rowOf(13, 1.3, zoom, dpr);
+    const row = rowOf(13, zoom, dpr);
     const device = row * zoom * dpr;
     expect(Math.abs(device - Math.round(device))).toBeLessThan(1e-9);
     // Within half a device pixel of what was asked
@@ -186,7 +186,7 @@ test("rowOf: a code row's height in CSS pixels that is whole device pixels at th
       0.5 / (zoom * dpr)
     );
   }
-  expect(rowOf(13, 1, 1, 1)).toBe(21);
+  expect(rowOf(13, 1, 1)).toBe(27);
 });
 
 describe("popRoom: what a mark opens stays inside the window, on the side with room, as tall as that room at most (round 19)", () => {

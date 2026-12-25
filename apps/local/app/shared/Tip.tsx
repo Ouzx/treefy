@@ -1,7 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { cap, caps, isMac, keyed, KEYS, TWICE } from "./keys";
+import { caps, isMac, keyed, KEYS, TWICE } from "./keys";
 import type { Action } from "./keys";
 import { zoomOf } from "./util";
 
@@ -9,14 +9,24 @@ const MAC = isMac();
 
 /**
  * Keys, drawn one way everywhere, as this OS labels them: an action's (or a row of actions') keys as caps, a chord's caps joined
- * (Ctrl K), its other keys after a quiet "or" (W S or ↑ ↓); or a chord given as written ("Tab", "Mod+K").
+ * (Ctrl K), its other keys after a quiet "or" (W S or ↑ ↓), or left out when `brief`; or a chord given as written ("Tab", "Mod+K").
  */
-export function Keys({ k, chord }: { k?: Action | Action[]; chord?: string }) {
+export function Keys({
+  k,
+  chord,
+  brief,
+}: {
+  k?: Action | Action[];
+  chord?: string;
+  brief?: boolean;
+}) {
   const acts = k === undefined ? [] : Array.isArray(k) ? k : [k];
   const alts: string[][] = chord
     ? [[chord]]
     : Array.from(
-        { length: Math.max(...acts.map((a) => KEYS[a].length)) },
+        {
+          length: brief ? 1 : Math.max(...acts.map((a) => KEYS[a].length)),
+        },
         (_, i) => acts.flatMap((a) => KEYS[a][i] ?? [])
       ).filter((x) => x.length);
   return (
@@ -46,14 +56,10 @@ export const Keyed = ({ text }: { text: string }) => (
   </>
 );
 
-/**
- * A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). With Show shortcuts on, its
- * key is on the control too, from data-cap (shared/keycaps.css).
- */
+/** A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). */
 export const tip = (words: string, ...keys: Action[]) => ({
   "data-tip": words,
   ...(keys.length && {
-    "data-cap": keys.map((a) => cap(a, MAC)).join(" "),
     "data-keys": keys.join(","),
     "aria-keyshortcuts": keys
       .flatMap((a) =>

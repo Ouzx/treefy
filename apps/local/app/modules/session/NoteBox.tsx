@@ -1,4 +1,4 @@
-import { batch, signal } from "@preact/signals";
+import { signal } from "@preact/signals";
 import { placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
@@ -60,8 +60,6 @@ export const dropped = signal<readonly File[]>([]);
 
 /** The control pressed last, or where the last key was: what a box opened by a press opens at. */
 let press: Element | undefined;
-/** Whether the last press was in the command box, whose Talk to your agent opens the session's window. */
-const inPalette = () => !!press?.closest(".palette");
 
 const placed = (at: Anchor) => !!(placeText(at) || at.quote);
 const seen = (el: Element) => {
@@ -131,8 +129,7 @@ export function NoteBox() {
       const el = e.target as Element;
       press = el.closest("button, a, [role=button]") ?? el;
     };
-    const key = (e: Event) =>
-      (press = (e.target as Element).closest?.(".palette") ?? undefined);
+    const key = () => (press = undefined);
     addEventListener("click", click, true);
     addEventListener("keydown", key, true);
     return () => {
@@ -141,16 +138,7 @@ export function NoteBox() {
     };
   }, []);
   // The session's window takes its place, and goes on with its note (Session.tsx#SessionDock)
-  const asked = !!n && inPalette();
-  useLayoutEffect(() => {
-    if (asked) {
-      batch(() => {
-        noting.value = undefined;
-        sessionOpen.value = true;
-      });
-    }
-  }, [asked]);
-  return n && !asked && !sessionOpen.value ? <Box key={n.id} n={n} /> : null;
+  return n && !sessionOpen.value ? <Box key={n.id} n={n} /> : null;
 }
 
 function Box({ n }: { n: Noting }) {

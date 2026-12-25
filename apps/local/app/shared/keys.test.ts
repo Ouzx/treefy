@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import {
-  cap,
   caps,
   enterOpens,
   controlOf,
@@ -37,6 +36,14 @@ const press = (key: string, code: string, mods: Partial<KeyboardEvent> = {}) =>
     ...mods,
   }) as KeyboardEvent;
 
+/** The keys Help lists for a place, a review's two lists as one. */
+const at = (place: string) =>
+  HELP.flatMap(([p, rows]) =>
+    p === place || (place === "A review" && p === "More in a review")
+      ? rows.flatMap(([, a]) => a)
+      : []
+  );
+
 describe("the keys, as a game lays them out", () => {
   test("the number row picks the views, in the order the app shows them", () => {
     const views: Action[] = [
@@ -53,35 +60,52 @@ describe("the keys, as a game lays them out", () => {
     );
   });
 
-  test("Diff, beside the Wizard: its cards take the keys Review's changes side does, and the keys' dialog says so", () => {
-    const anywhere = HELP[0]![1].find(([, a]) => a.includes("overview"))!;
-    expect(anywhere[1].indexOf("diff")).toBe(3);
-    expect(anywhere[0]).toBe(
-      "Overview, Review, Wizard, Diff, PRs, Files, Docs"
-    );
-    const diff = HELP.find(([place]) => place === "Diff")![1].flatMap(
-      ([, a]) => a
-    );
-    expect(diff).toEqual(
+  test("Help starts with what a review takes, a dozen keys; Review, the Wizard and Diff share them, so each is said once", () => {
+    const [[first, basics]] = HELP as [(typeof HELP)[number]];
+    expect(first).toBe("A review");
+    expect(basics.length).toBeLessThanOrEqual(13);
+    expect(at("A review")).toEqual(
       expect.arrayContaining([
         "up",
         "down",
+        "in",
+        "out",
         "act",
         "uncheck",
         "fold",
+        "note",
         "markNode",
         "unmarkNode",
+        "nextNode",
+        "prevNode",
+        "scrollUp",
+        "scrollDown",
+        "jumpUp",
+        "jumpDown",
         "moreUp",
         "moreDown",
+        "sinceWhole",
         "split",
         "space",
-        "sinceWhole",
         "filter",
-        "rightPanel",
+        "commits",
+        "rounds",
+        "github",
         "approve",
         "changes",
+        "rightPanel",
       ])
     );
+    const said = HELP.slice(0, 2).flatMap(([, rows]) =>
+      rows.flatMap(([, a]) => a)
+    );
+    expect(said).toHaveLength(new Set(said).size);
+  });
+
+  test("a row says what a key does in a few words", () => {
+    for (const [label] of HELP.flatMap(([, rows]) => rows)) {
+      expect(label.split(" ").length, label).toBeLessThanOrEqual(12);
+    }
   });
 
   test("a letter matches where it sits, so W A S D stay together on any layout", () => {
@@ -143,10 +167,9 @@ describe("the keys, as a game lays them out", () => {
   });
 
   test("each place's keys never share a key between two actions, the ones that work anywhere included", () => {
-    const anywhere = HELP[0]![1].flatMap(([, a]) => a);
-    for (const [place, rows] of HELP.slice(1)) {
+    for (const [place] of HELP) {
       const owner = new Map<string, Action>();
-      for (const a of new Set([...anywhere, ...rows.flatMap(([, x]) => x)])) {
+      for (const a of new Set([...at("Anywhere"), ...at(place)])) {
         for (const c of KEYS[a]) {
           expect(owner.get(c) ?? a, `${place}: ${c}`).toBe(a);
           owner.set(c, a);
@@ -155,53 +178,26 @@ describe("the keys, as a game lays them out", () => {
     }
   });
 
-  test("Z and X fold Review's side panels; Shift and Z the tree beside the code, and the keys' dialog says so", () => {
+  test("Shift and Z folds the tree beside the code", () => {
     expect(KEYS.treePanel).toEqual(["Shift+Z"]);
     expect(hit(press("Z", "KeyZ", { shiftKey: true }), "treePanel")).toBe(true);
     expect(hit(press("z", "KeyZ"), "treePanel")).toBe(false);
-    const review = HELP.find(([place]) => place === "Review")![1];
-    expect(review.some(([, a]) => a.includes("treePanel"))).toBe(true);
   });
 
   test("N goes to the next thing to read first, in Review", () => {
     expect(hit(press("n", "KeyN"), "readFirst")).toBe(true);
-    const review = HELP.find(([place]) => place === "Review")![1];
-    expect(review.some(([, a]) => a.includes("readFirst"))).toBe(true);
-  });
-
-  test("C in the change picker opens or folds its recent commits, and the keys' dialog says so", () => {
-    const picker = HELP.find(([place]) => place === "The change picker")![1];
-    expect(picker).toEqual([
-      ["The recent commits, folded or open", ["commits"]],
-    ]);
-    expect(KEYS.commits).toEqual(["C"]);
   });
 
   test("the buttons ADR-046 left without a key have one, each in its place", () => {
-    const at = (place: string) =>
-      HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
-    // Anywhere: every node in full, the review session's new session and copy, which work in its field too, and the legend, which
-    // every page has (ADR-079)
+    // Every node in full; the review session's new session and copy, which work in its field too
     expect(KEYS.details).toEqual(["Shift+E"]);
     expect(KEYS.newSession).toEqual(["Alt+T", "Alt+N"]);
     expect(KEYS.copyNotes).toEqual(["Mod+Enter"]);
-    expect(KEYS.legend).toEqual(["H"]);
-    expect(at("Anywhere")).toEqual(
-      expect.arrayContaining(["details", "newSession", "copyNotes", "legend"])
-    );
-    expect(at("Review")).not.toContain("legend");
     // Review: the noise filter as Files' filter, the rounds by the commits, a flag's place; mark all is its button alone, as Shift
     // and Space folds
     expect(KEYS.filter).toEqual(["Shift+F"]);
     expect(KEYS.rounds).toEqual(["Shift+C"]);
     expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
-    expect(at("Review")).toEqual(
-      expect.arrayContaining(["filter", "fold", "uncheck", "rounds"])
-    );
-    // A flag's place is the Flags tab's own, where Shift and Enter isn't the next node's
-    expect(at("Review's Flags")).toEqual(
-      expect.arrayContaining(["up", "down", "showFlag"])
-    );
     // A PR's actions, the same keys on the PR side and on Overview's rows
     expect(KEYS.merge).toEqual(["Shift+M"]);
     expect(KEYS.cleanup).toEqual(["Shift+X"]);
@@ -257,17 +253,6 @@ describe("the keys, as a game lays them out", () => {
     );
     expect(caps("Shift+Backspace", true)).toEqual(["⇧", "⌫"]);
     expect(caps("Shift+Backspace", false)).toEqual(["Shift", "Backspace"]);
-    for (const place of ["Review", "Wizard"]) {
-      expect(HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a)).toEqual(
-        expect.arrayContaining([
-          "markNode",
-          "unmarkNode",
-          "nextNode",
-          "prevNode",
-          "fold",
-        ])
-      );
-    }
   });
 
   test("Enter opens a row only while the keys focused it, and is then the row's alone; after a click it is the page's", () => {
@@ -306,7 +291,6 @@ describe("the keys, as a game lays them out", () => {
     for (const a of [
       "filter",
       "details",
-      "legend",
       "showFlag",
       "merge",
       "cleanup",
@@ -337,18 +321,6 @@ describe("the keys, as a game lays them out", () => {
 
   test("keys are drawn as the OS labels them: ⌘ ⌥ ⇧ on a Mac, Ctrl Alt Shift elsewhere", () => {
     expect(caps("Mod+Shift+F", true)).toEqual(["⌘", "⇧", "F"]);
-    // As it fits on a button: its signs, close; a key pressed twice says so
-    expect(
-      (["github", "newSession", "box", "nextNode", "markNode"] as const).map(
-        (a) => [cap(a, false), cap(a, true)]
-      )
-    ).toEqual([
-      ["⇧G", "⇧G"],
-      ["Alt T", "⌥T"],
-      ["Ctrl K", "⌘K"],
-      ["⇧↵", "⇧↵"],
-      ["↵×2", "↵×2"],
-    ]);
     expect(caps("Mod+Shift+F", false)).toEqual(["Ctrl", "Shift", "F"]);
     expect(caps("Alt+ArrowLeft", true)).toEqual(["⌥", "←"]);
     expect(caps("Alt+ArrowLeft", false)).toEqual(["Alt", "←"]);
@@ -430,14 +402,6 @@ describe("Space twice: with the setting on, a second Space soon after unmarks wh
     expect(twice(first, "src/b.ts#0", 1100)).toBe(false);
     expect(twice(undefined, "src/a.ts#0", 1100)).toBe(false);
   });
-
-  test("the keys' dialog and the keys' tour say so", () => {
-    expect(
-      HELP.find(([p]) => p === "Review")![1].some(
-        ([label, a]) => /twice/i.test(label) && a.includes("act")
-      )
-    ).toBe(true);
-  });
 });
 
 describe("What a Space does: with Double Space on, marking takes two as unmarking does", () => {
@@ -449,18 +413,6 @@ describe("What a Space does: with Double Space on, marking takes two as unmarkin
   test("with it, the first only waits for a second, which turns the mark either way", () => {
     expect(spaceDoes(true, false)).toBe("wait");
     expect(spaceDoes(true, true)).toBe("turn");
-  });
-
-  test("the keys' dialog says both ways take two", () => {
-    expect(
-      HELP.find(([p]) => p === "Review")![1].some(
-        ([label, a]) =>
-          /twice/i.test(label) &&
-          /marks/i.test(label) &&
-          /unmarks/i.test(label) &&
-          a.includes("act")
-      )
-    ).toBe(true);
   });
 });
 
@@ -519,44 +471,26 @@ describe("Space and Enter on a focused control", () => {
   });
 });
 
-test("Shift and G open the PR on GitHub from its review too, and the keys' dialog says so", () => {
-  const review = HELP.find(([place]) => place === "Review")![1];
-  expect(review.some(([, a]) => a.includes("github"))).toBe(true);
-});
-
 describe("the keys' dialog, searched", () => {
   test("finds a key by the words of what it does", () => {
-    expect(
-      findKeys("whitespace", false).map(([place, rows]) => [
-        place,
-        rows.map(([label]) => label),
-      ])
-    ).toEqual([
-      ["Review", ["Hide or show whitespace-only changes"]],
-      ["Diff", ["Hide or show whitespace-only changes"]],
+    expect(findKeys("whitespace", false)).toEqual([
+      [
+        "More in a review",
+        [["Whitespace-only changes, shown or not", ["space"]]],
+      ],
     ]);
   });
 
-  test("finds a key by its caps, as the keyboard labels them", () => {
-    const rows = findKeys("shift v", false).flatMap(([, r]) => r);
-    expect(rows.map(([label]) => label)).toContain(
-      "Hide or show whitespace-only changes"
-    );
-    expect(findKeys("⇧V", true).flatMap(([, r]) => r).length).toBeGreaterThan(
-      0
-    );
-  });
-
-  test("a word matches the start of a word or a key, so a letter is that key", () => {
-    const labels = findKeys("shift v", false)
-      .flatMap(([, r]) => r)
-      .map(([label]) => label);
-    expect(labels).toContain("Hide or show whitespace-only changes");
-    expect(labels).not.toContain("Mark every change listed reviewed");
+  test("finds a key by its caps, as the keyboard labels them; a word matches the start of a word or a key, so a letter is that key", () => {
+    const found = (query: string, mac = false) =>
+      findKeys(query, mac).flatMap(([, rows]) => rows.flatMap(([, a]) => a));
+    expect(found("shift v")).toContain("space");
+    expect(found("shift v")).not.toContain("fold");
+    expect(found("⇧V", true)).toContain("space");
   });
 
   test("every word must match, in any order; nothing typed is every key", () => {
-    expect(findKeys("changes whitespace hide review", false)).toHaveLength(1);
+    expect(findKeys("shown whitespace review", false)).toHaveLength(1);
     expect(findKeys("whitespace zebra", false)).toEqual([]);
     expect(findKeys("  ", false)).toEqual(HELP);
   });
@@ -585,11 +519,8 @@ describe("a field that takes text keeps the letters; one that takes none leaves 
 });
 
 describe("the keys move the same way on every page, in every dialog and menu, and the keys' dialog says how", () => {
-  const at = (place: string) =>
-    HELP.find(([p]) => p === place)?.[1].flatMap(([, a]) => a) ?? [];
-
   test("a dialog or a menu: Q and E its tabs, W and S its rows, A and D along the row picked, Space and Enter press it, the box key its search", () => {
-    expect(at("Dialogs and menus")).toEqual(
+    expect(at("Dialogs, menus and your notes")).toEqual(
       expect.arrayContaining([
         "prevTab",
         "nextTab",
@@ -620,26 +551,14 @@ describe("the keys move the same way on every page, in every dialog and menu, an
     );
   });
 
-  test("Shift and the side arrows move the main line of every page that has one, as they move Review's tree's (rounds 11 and 19)", () => {
-    for (const place of [
-      "Review",
-      "Wizard",
-      "Files",
-      "Overview",
-      "PRs and Docs",
-      "Diff",
-    ]) {
-      expect(at(place), place).toEqual(
-        expect.arrayContaining(["narrower", "wider"])
-      );
-    }
+  test("Shift and the side arrows move the main line of every page that has one, so it's said once, for them all (rounds 11 and 19)", () => {
+    expect(at("Anywhere")).toEqual(
+      expect.arrayContaining(["narrower", "wider"])
+    );
   });
 
   test("Overview: D goes into the row picked, as Enter does", () => {
-    const rows = HELP.find(([p]) => p === "Overview")![1];
-    expect(rows.some(([, a]) => a.includes("in") && a.includes("open"))).toBe(
-      true
-    );
+    expect(at("Overview")).toContain("in");
   });
 });
 
@@ -665,9 +584,6 @@ describe("the backtick pressed in a row: twice the box at prs:, a third time at 
 });
 
 describe("keys for one hand: the left hand on W A S D, the right on the arrows (ADR-111)", () => {
-  const at = (place: string) =>
-    HELP.find(([p]) => p === place)![1].flatMap(([, a]) => a);
-
   test("Alt and W or S go to the change before or after, as Alt and the wheel do, and with Shift open the lines above or below; Shift and W or S are the arrows ↑ and ↓ (round 19)", () => {
     expect(KEYS.jumpUp).toEqual(["Alt+W"]);
     expect(KEYS.jumpDown).toEqual(["Alt+S"]);
@@ -685,16 +601,6 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
     );
     expect(hit(press("W", "KeyW", { shiftKey: true }), "moreUp")).toBe(false);
     expect(hit(press("S", "KeyS", { shiftKey: true }), "down")).toBe(false);
-    for (const place of ["Review", "Wizard", "Diff"]) {
-      expect(at(place)).toEqual(
-        expect.arrayContaining(["moreUp", "moreDown", "jumpUp", "jumpDown"])
-      );
-    }
-  });
-
-  test("the arrows scroll the right side, whatever side the keys are on; the keys' dialog says which", () => {
-    const row = HELP[0]![1].find(([, a]) => a.includes("scrollUp"))!;
-    expect(row[0]).toMatch(/right side/);
   });
 
   test("Alt and Q or E the flow before or after, as Q and E switch the tabs", () => {
