@@ -65,7 +65,8 @@ export interface Hunk {
 /**
  * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
  * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
- * an untracked file past the ones read keeps its size instead, where the `Io` gives one. `unread` says why an untracked file's
+ * an untracked file past the ones read keeps its size instead, where the `Io` gives one. One whose lines aren't UTF-8 (`garbled`) keeps
+ * its blob id too. `unread` says why an untracked file's
  * lines weren't read. `retyped`, a file that became a link or the other way: its one hunk is all of both, no change of lines to undo.
  */
 export interface FileChange {
@@ -79,6 +80,10 @@ export interface FileChange {
   hunks: Hunk[];
   unread?: string;
 }
+
+/** Whether a change's lines hold a sign that stands for a byte that isn't UTF-8: two such lines read alike whatever letters they hold, so only the file's blob tells them apart. */
+export const garbled = ({ hunks }: Pick<FileChange, "hunks">) =>
+  hunks.some((h) => h.lines.some((l) => l.includes("\uFFFD")));
 
 const ESCAPES: Record<string, string> = {
   a: "\u0007",
@@ -200,6 +205,9 @@ export function patch(text: string): FileChange[] {
         i++;
       }
       file.hunks.push(hunk);
+      if (blob && garbled({ hunks: [hunk] })) {
+        file.blob = blob;
+      }
     }
   }
   return out.flatMap((f, i) => {

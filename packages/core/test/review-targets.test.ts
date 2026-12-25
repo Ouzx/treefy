@@ -6,6 +6,7 @@ import {
   rmSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs";
 
 import { describe, expect, test } from "vitest";
@@ -411,6 +412,37 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(
       reads.filter((p) => p === "big.txt" || p.startsWith("many/29"))
     ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
+  });
+
+  test("a change of a letter that isn't UTF-8 is a new mark, though both read as one sign: committed, uncommitted or not tracked yet; the rest go by their lines", async () => {
+    const put = (path: string, letter: number) =>
+      writeFileSync(
+        `${dir}/${path}`,
+        Buffer.concat([Buffer.from("fiyat "), Buffer.from([letter, 0x0a])])
+      );
+    const marks = async (target: Target) =>
+      (await review(io, dir, target)).files.map((f) => changeMark(f, 0));
+    dir = repo({ "src/price.php": "price\n", "src/job.ts": JOB });
+    git(dir, "checkout", "-qb", "wt/price");
+    const here: Target = { kind: "worktree", path: dir };
+    const branched: Target = { kind: "branch", name: "wt/price" };
+    // ş, then ı, in Windows-1254
+    put("src/price.php", 0xfe);
+    put("src/new.php", 0xfe);
+    write(dir, { "src/job.ts": SEND });
+    const was = await marks(here);
+    commit(dir, {});
+    const wasIn = await marks(branched);
+    expect(wasIn.toSorted()).toEqual(was.toSorted());
+    put("src/price.php", 0xfd);
+    put("src/new.php", 0xfd);
+    commit(dir, {});
+    const same = (await marks(branched)).filter((m) => wasIn.includes(m));
+    expect(same.map((m) => m.split(":")[1])).toEqual(["src/job.ts"]);
+    put("src/price.php", 0xfe);
+    const [before] = await marks(here);
+    put("src/price.php", 0xf0);
+    expect(await marks(here)).not.toEqual([before]);
   });
 
   test("an untracked file shown with no lines, past the first 300 or a link with nothing to read, is marked by more than its path: a change to it is a new mark", async () => {

@@ -41,7 +41,8 @@ export function changeMark(f: FileChange, i: number) {
         h.lines.length === lines.length &&
         h.lines.every((l, k) => l === lines[k])
     ).length;
-  return `c:${f.path}:${hash(lines.join("\n"))}${before ? `:${before + 1}` : ""}`;
+  // Lines that aren't UTF-8 are told apart by their file's blob
+  return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}`;
 }
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
