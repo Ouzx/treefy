@@ -160,7 +160,11 @@ export function Sheet() {
             <Hours ms={all} of={week[0]!} />
           </span>
           <span class="faint">
-            {all ? `on ${plural(rows.length, "change")}` : "nothing yet"}
+            {all
+              ? `on ${plural(rows.length, "change")}`
+              : read
+                ? "nothing yet"
+                : ""}
           </span>
         </div>
         {week.map((day, i) => {
