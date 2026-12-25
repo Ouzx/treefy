@@ -552,6 +552,26 @@ test("changes asked for go on as a must-fix in the session's window, with no wor
   await page.keyboard.press("Shift+KeyR");
 });
 
+for (const [name, at, css] of [
+  ["Review", `${REVIEW}&file=src%2Ftimer.ts&hunk=0`, ".chg.sel .src"],
+  ["the Wizard", WIZARD, ".wmain .chg .src"],
+  ["Diff", DIFF, ".chg .src"],
+] as const) {
+  test(`${name}: a right-click's Open the file opens it over the page, at its line, and leaves you on the change`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, at);
+    const url = page.url();
+    await page.locator(css).nth(3).click({ button: "right" });
+    await page.getByRole("button", { name: /^Open the file/ }).click();
+    await expect(page.locator(".pk .pk-l.hit")).toBeVisible();
+    expect(page.url()).toBe(url);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pk")).toHaveCount(0);
+  });
+}
+
 test.describe("the session's tab at the window's left edge", () => {
   const tab = (page: Page) => page.locator(".edgetab");
   const shown = (page: Page) =>
