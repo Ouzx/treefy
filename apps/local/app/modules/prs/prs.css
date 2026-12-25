@@ -68,14 +68,6 @@
   gap: 4px;
   color: var(--red);
 }
-a.pfail {
-  color: var(--red);
-  text-decoration-color: color-mix(in srgb, var(--red) 35%, transparent);
-  transition: text-decoration-color var(--duration-quick) var(--ease-smooth-out);
-}
-a.pfail:hover {
-  text-decoration-color: var(--red);
-}
 /* Conflicts before the PR: the files, in red, sliding in */
 .pclash {
   animation: pr-rise var(--duration-medium) var(--ease-smooth-out);

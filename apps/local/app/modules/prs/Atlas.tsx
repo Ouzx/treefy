@@ -42,7 +42,7 @@ import { lighting, sky } from "./stars";
  * An atlas page: the tree docs around their root (a doc picked is read in its side), or the PRs as a subway's lines; panned and zoomed,
  * the view gliding to a node picked and toward the pointer on the wheel. On a phone, its side alone.
  */
-export function Atlas({ kind }: { kind: "docs" | "prs" }) {
+export function Atlas({ kind: which }: { kind: "docs" | "prs" }) {
   const p = project.value!;
   const cat = p.catalog;
   const r = route.value;
@@ -60,7 +60,6 @@ export function Atlas({ kind }: { kind: "docs" | "prs" }) {
   const geo = useMemo(() => sky(cat, lit), [cat, lit]);
   const rows = useMemo(() => outline(cat), [cat]);
 
-  const which = kind;
   const shape = which === "docs" ? "radial" : "metro";
   // The PRs, read once the PR atlas opens, and again when asked. The map is one repo's (ADR-142): the picked PR's, else the one its
   // name in the side was pressed for, else the first the side lists
