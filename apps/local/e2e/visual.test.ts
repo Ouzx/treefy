@@ -4899,7 +4899,7 @@ test.describe("words picked in code offer to go into the session once, and never
 test.describe("the session keeps the words you type", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("a sent note edited keeps its new words over a fold, until it's sent or let go", async ({
+  test("a sent note edited keeps its new words over a fold and a reload, until it's sent or let go", async ({
     page,
   }) => {
     await open(page, "#overview");
@@ -4915,12 +4915,17 @@ test.describe("the session keeps the words you type", () => {
     await page.keyboard.press("F4");
     await expect(page.locator(".dedit")).toBeVisible();
     await expect(field).toHaveValue("Steep it longer, four minutes");
+    await page.reload();
+    await expect(page.locator(".dedit")).toBeVisible();
+    await expect(field).toHaveValue("Steep it longer, four minutes");
     // Let go, and edited again: the note's own words, none of the edit let go
     await page.locator(".dedit").getByRole("button").click();
     await expect(field).toHaveValue("");
     await note.getByRole("button", { name: "Edit the note" }).click();
     await expect(field).toHaveValue("Steep it longer");
     await page.locator(".dedit").getByRole("button").click();
+    await page.reload();
+    await expect(field).toHaveValue("");
   });
 
   test("words typed while a note is saved stay in the field, the next note's", async ({

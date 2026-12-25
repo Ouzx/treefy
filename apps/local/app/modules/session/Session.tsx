@@ -1,4 +1,4 @@
-import { batch, effect, signal } from "@preact/signals";
+import { batch, effect, signal, untracked } from "@preact/signals";
 import { firstLine, idWords, placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
@@ -78,19 +78,21 @@ interface Unsent {
 const unsentKey = (at = name.value) => `treefy:unsent:${at}`;
 const unsent = (at = name.value) =>
   keep.get<Unsent>(unsentKey(at), { text: "", images: [] as string[] });
-/** The sent note edited in each project, as written so far, till it's sent or let go: never kept as what's unsent. */
-const edits = new Map<string, Unsent>();
+/** The sent note edited in a project, as written so far, till it's sent or let go: apart from what's unsent, and kept as that is. */
+const editKey = (at: string) => `treefy:edit:${at}`;
+const editOf = (at: string) =>
+  keep.get<(Unsent & { id: string }) | null>(editKey(at), null);
 /** What the composer holds: here, not in it, so folded it loses nothing, and a note saved meanwhile is out of it as it opens again. */
 const composer = signal<Unsent>(unsent());
 effect(() => {
   const at = name.value;
-  composer.value = (editing.peek() && edits.get(at)) || unsent(at);
+  composer.value = (editing.peek() && editOf(at)) || unsent(at);
 });
 /** Changes it, kept at once, so a reload right after a key loses nothing. */
 const compose = (x: Partial<Unsent>) => {
   composer.value = { ...composer.value, ...x };
   if (editing.value) {
-    edits.set(name.value, composer.value);
+    keep.set(editKey(name.value), { ...composer.value, id: editing.value.id });
   } else {
     keep.set(unsentKey(), composer.value);
   }
@@ -115,6 +117,22 @@ const editNote = (n: Note) => {
     });
   });
 };
+
+/** The projects whose edit, left by a reload or a window closed, was looked for: once each, as its notes are read. */
+const looked = new Set<string>();
+effect(() => {
+  const at = name.value;
+  const list = notes.value;
+  if (!list.length || looked.has(at)) {
+    return;
+  }
+  looked.add(at);
+  const { id, ...was } = editOf(at) ?? {};
+  const n = list.find((x) => x.id === id && !x.resolved);
+  if (n && !editing.peek()) {
+    untracked(() => (editNote(n), compose(was)));
+  }
+});
 
 /** Files dragged over the window. */
 const over = signal(false);
@@ -491,7 +509,7 @@ function Dock() {
       // A sent note's draft put away: what was being written before it is back
       const was = editing.value ? unsent() : { text: "", images: [] };
       editing.value = undefined;
-      edits.delete(name.value);
+      keep.set(editKey(name.value), null);
       noteRefs.value = [];
       nextKind.value = undefined;
       compose({ text: was.text, images: was.images, fix: undefined });

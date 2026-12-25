@@ -44,9 +44,9 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   ├── Its images → pasted, or dropped anywhere, into the note being written or a new one there, each kept by the server as it comes, small under the words with a way out → POST /api/notes/image → apps/local/shared/notes.ts#saveImage, apps/local/app/modules/session/Images.tsx#Images, apps/local/app/modules/session/Session.tsx#SessionDock
 │   │   │     several, or one alone with no words; PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, anything else refused in words; a spreadsheet's cells paste as words
 │   │   │     large in a dialog at a press, Esc back; edited with its note, and there again when its delete is undone
-│   │   │     what's unsent in the window, its words, images and suggested fix, is there after a fold or a reload, apart for each project, and in a box by its place; a sent note's edit after a fold (apps/local/app/modules/session/Session.tsx#unsent, apps/local/app/modules/session/Session.tsx#composer)
+│   │   │     what's unsent in the window, its words, images and suggested fix, is there after a fold or a reload, apart for each project, and in a box by its place; a sent note's edit too, for as long as the note is open (apps/local/app/modules/session/Session.tsx#unsent, apps/local/app/modules/session/Session.tsx#composer)
 │   │   │     what you write while a note is saved stays in the field, the next note's (apps/local/app/modules/session/Session.tsx#Dock)
-│   │   │     where it points, what it asks and the sent note it edits too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
+│   │   │     where it points and what it asks too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
 │   │   ├── On what a PR says → its description, in Diff and in Review's header, or the change's review message: words picked there, a node of a tree in it, or by F with none picked the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrText.tsx#textInView
 │   │   │     which text, the PR and its repo in a workspace; a review message by its branch, as one covers its PRs in every repo
