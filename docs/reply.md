@@ -15,27 +15,28 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     one named review, or review and a branch, worktree or commit → that change's review in the app
 │   └── The terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. The view → mod/view.tsx
-│   ├── Header ........... the tree's name, the words after tree on its fence line (a diff tree's after diff), as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Open in treefy beside it
-│   ├── A row ............ a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
-│   ├── Rails and dots ... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
+│   ├── Header .............. the tree's name, the words after tree on its fence line (a diff tree's after diff), as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Open in treefy beside it
+│   ├── A row ............... a line each, its words wrapped, never cut: its rails, its step or option, its markers, its name, what it says, its code (mod/view.tsx#parts, mod/view.tsx#view)
+│   ├── Rails and dots ...... in the host's ink: a row's lines laid under it, run down beside its wrapped words, one weight where they meet (mod/view.tsx#ink)
 │   │     its dot a picture of its own, saying what its node is (mod/view.tsx#dotSvg)
-│   ├── Steps ............ a step's number, a square tinted in its own hue; the dots under it in that hue, the nearest step's (packages/core/src/hues.ts#STEP_HUES), the palette the app's trees share (ADR-152)
+│   ├── Steps ............... a step's number, a square tinted in its own hue; the dots under it in that hue, the nearest step's (packages/core/src/hues.ts#STEP_HUES), the palette the app's trees share (ADR-152)
 │   │     only the dots: the lines stay in the host's ink; a hue never the marker's of the same number
-│   ├── Options .......... an option's letter, A. to H., a square tinted in the letter's own hue, its dots too, as a step's (mod/view.tsx#badgeSvg)
-│   ├── Fold ............. every line open at first; a node's number or letter badge folds it, or the dot of one with neither
-│   ├── Highlight ........ a click on a row, beside its words, highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
+│   ├── Options ............. an option's letter, A. to H., a square tinted in the letter's own hue, its dots too, as a step's (mod/view.tsx#badgeSvg)
+│   ├── Fold ................ every line open at first; a node's number or letter badge folds it, or the dot of one with neither
+│   ├── Highlight ........... a click on a row, beside its words, highlights it, in Claude's clay (mod/view.tsx#SEL); again, to clear it
 │   │     its words lie over that press, so they can be selected, to copy or to quote to Claude (ADR-147)
 │   │     a row tints under the pointer; one row a tree, its notes with it, for the session (mod/state.d.ts)
 │   │     its step's or option's badge solid in its hue (mod/view.tsx#badgeSvg)
-│   ├── Markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
+│   ├── Markers ............. a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
 │   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
 │   │     a marker no line uses has no filter (mod/view.tsx#model)
-│   ├── Code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
-│   ├── References ....... pr#42, branch#wt/upload, repo#owner/name: an icon and the name in one blue, no chip (mod/view.tsx#prose)
+│   ├── Code ................ a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
+│   ├── References .......... pr#42, branch#wt/upload, repo#owner/name: an icon and the name in one blue, no chip (mod/view.tsx#prose)
 │   │     a pull request with its source branch, pr#42@wt/upload: its number, then the branch's icon and name
 │   │     a row that holds one draws each word as an item, so the words still wrap as words
-│   ├── Changes .......... in a diff tree, rows in the theme's diff colors, a removed line's words struck through
-│   └── Room ............. as many rows as the reply's room holds, its trees taking it in order; the rest a press away as text (mod/view.tsx#ROOM)
+│   ├── Methods and paths ... an HTTP method in a hue of its own, its path in mono, the parameters told apart → mod/view.tsx#runs, mod/view.tsx#METHOD
+│   ├── Changes ............. in a diff tree, rows in the theme's diff colors, a removed line's words struck through
+│   └── Room ................ as many rows as the reply's room holds, its trees taking it in order; the rest a press away as text (mod/view.tsx#ROOM)
 │         the room is what Claude's apps draw: 20,000 elements and 100,000 characters a drawing, some kept for the rest of the reply
 └── 4. A view the engine refuses → the whole reply as plain text (mod/register.tsx#register)
 ```

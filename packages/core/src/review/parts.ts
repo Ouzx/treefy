@@ -1,12 +1,14 @@
+import { label, wordsIn } from "../doc";
 import type { FileChange } from "../git";
+import { attached } from "../links";
 import type { Diff } from "../parse";
 import { partLines, symbolLines } from "../symbols";
 import { touched } from "./links";
 import type { Loaded } from "./load";
 import { resolve } from "./paths";
-import { up } from "./refs";
+import { up, walk } from "./refs";
 import type { Ref } from "./refs";
-import type { Part } from "./types";
+import type { Part, Review } from "./types";
 
 type Doc = Loaded["docs"][number];
 /** A place a part's words are in, or why there is none: "" where another flag says so. */
@@ -142,4 +144,41 @@ export async function partsOf(
     })
   );
   return found.flat();
+}
+
+/**
+ * The cases a change writes that say nothing of where they are, by the function they're of: added or changed nodes that name no code, no
+ * part of it and open no doc, under a node that names a function. Their agent's to settle, a function at a time; no flag, as some
+ * have no one place in it.
+ */
+export function unplaced(r: Pick<Review, "docs">) {
+  return r.docs.flatMap((doc) => {
+    if (doc.status === "unchanged" || doc.status === "deleted") {
+      return [];
+    }
+    const { all, byId, refs } = walk(doc);
+    const now = (id: string) =>
+      refs.get(id)!.filter((x) => x.sides.includes("+"));
+    const said = new Set(
+      doc.sections.flatMap((s) =>
+        s.node && wordsIn(s).some((l) => l[0] !== " ") ? [s.node] : []
+      )
+    );
+    const cases = all.flatMap(([id, n]) => {
+      const changed =
+        n.diff === "+" || n.notes.some((x) => x.diff) || said.has(id);
+      const own = now(id).some((x) => x.path || x.part) || attached(n).length;
+      const home =
+        n.diff !== "-" && changed && !own
+          ? up(id).find((x) => now(x).some((y) => y.path))
+          : undefined;
+      return home && now(home).some((x) => x.symbol) ? [{ home, n }] : [];
+    });
+    return [...Map.groupBy(cases, (c) => c.home)].map(([home, of]) => ({
+      doc: doc.path,
+      node: label(byId.get(home)!),
+      code: now(home).flatMap((x) => (x.symbol ? [x.text] : [])),
+      cases: of.map((c) => label(c.n)),
+    }));
+  });
 }

@@ -964,6 +964,18 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
         case: "a coin bent",
         lines: ["29", "32"],
       });
+      if (view === "wizard") {
+        // From the whole tree, a case is picked in its algorithm's step
+        await page.keyboard.press("KeyX");
+        await page
+          .locator(".wholetree .onerow", { hasText: "from abroad" })
+          .click();
+        await rest(page);
+        expect(await lit(page)).toMatchObject({
+          case: "from abroad",
+          seen: true,
+        });
+      }
     });
   }
 });

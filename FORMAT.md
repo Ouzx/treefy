@@ -48,6 +48,7 @@ Marks change how text looks, never the words. Nothing marks inside code or quote
 | Quote | `"nothing sent"` | `quote`, quotes included |
 | Alternatives | `landed: read it │ not landed: send it` | `alt`, the bar with a space each side |
 | Marker | ① to ⑳ | `marker`, named by the legend |
+| Method and path | `PATCH /orders/{id}`, `GET │ POST /sent`, `/orders` | `method`, one of `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD` and `OPTIONS` in capitals, only where a path follows it, past other methods of the same path (parted by a bar, a comma, a slash, `or` or `and`); and `route`, the path, its parameters `:id`, `{id}`, `[id]`, `<id>` and `*` in it (`routeParts`). A path alone starts after a space, a bracket or a comma, and is none under a computer's own folder (`/dev`, `/etc`, `/home`, `/tmp`, …) or where it names a file, which a method before it makes a path; a `/` alone is a path only after a method. A method with no path is a word: `DELETE` may be SQL |
 | Reference | `#42`, `90210`; a pull request, branch or repo as `pr#42`, `branch#wt/upload`, `repo#owner/name`; a pull request with its source branch as `pr#42@wt/upload` | `ref`: `#` and digits, or a number of 4 or more digits; or `pr#` and digits, `branch#` or `repo#` and a name of letters, digits, `_`, `.`, `/` and `-` that ends in a letter, digit or `_`; after `pr#` and digits, `@` and such a name that starts with a letter, digit or `_` |
 
 Every other character is a `text` span. Spans keep every character: `textOf(spans)` gives the line back.

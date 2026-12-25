@@ -11,7 +11,7 @@ import {
 } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { Empty, Loading, useSlide } from "../../shared/bits";
+import { Empty, Loading, useSlide, Words } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
 import { follow } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
@@ -41,7 +41,7 @@ import {
 import { stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
-import { covered, useLayer } from "../../shared/Modal";
+import { covered } from "../../shared/Modal";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -78,7 +78,7 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
-import { casesOf, oneTree } from "../review/one";
+import { casesOf, oneTree, partsOf } from "../review/one";
 import type { One } from "../review/one";
 import {
   allRead,
@@ -105,6 +105,7 @@ import {
   fromTour,
   HEAD,
   marksOf,
+  readWith,
   stayedOn,
   stepId,
   stepsSince,
@@ -114,6 +115,7 @@ import {
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
+import { WholeTree, wholeTree } from "./WholeTree";
 
 /** What the keys stop at in a step: a card of its changes, a case of its algorithm, or a group of the closing step. */
 interface Stop {
@@ -391,6 +393,7 @@ function Walk({
   const [pick, setPick] = useState<string>();
   const left = useRef(new Map<number, string>());
   const into = useRef(false);
+  const landOn = useRef<string>(undefined);
   const acted = useRef<string>(undefined);
   // The closing step's groups open, by title: each a line until then
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -438,6 +441,15 @@ function Walk({
   const card = stops.find(
     (c) => c.key === pick || c.its.some((x) => x.key === pick)
   );
+  /** The case picked, one the change leaves alone too, which the keys don't stop at. */
+  const picked = pick?.startsWith("@case:")
+    ? [
+        algoAt(step?.node, step?.cases),
+        ...(step?.parts ?? []).map((x) => algoAt(x.node, x.cases)),
+      ]
+        .flatMap((o) => (o ? casesOf(o) : []))
+        .find((c) => caseKey(c.o) === pick)?.o
+    : undefined;
   const keysOf = (c: Stop) =>
     c.fold?.keys ??
     c.one?.own ??
@@ -458,7 +470,8 @@ function Walk({
   useLayoutEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(go ? HEAD : undefined);
+    setPick(landOn.current ?? (go ? HEAD : undefined));
+    landOn.current = undefined;
   }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
@@ -467,8 +480,8 @@ function Walk({
     if (!pressed() && pick) {
       if (pick === HEAD) {
         reveal(main.current?.querySelector(".wcard"), true, !!marked);
-      } else if (card?.one) {
-        landCase(main.current, card.one);
+      } else if (picked) {
+        landCase(main.current, picked);
       } else {
         revealCard(cardEl(pick), marked, pick);
       }
@@ -798,8 +811,8 @@ function Walk({
       review={review}
       u={u}
       news={news}
-      pick={card?.one}
-      change={card?.one ? undefined : pick}
+      pick={picked}
+      change={picked ? undefined : pick}
       acts={{
         pick: (c, it) => setPick(it?.key ?? caseKey(c)),
         check: (c) =>
@@ -906,7 +919,9 @@ function Walk({
                     <span class="wn">
                       {doneAt(k) ? <Check size={11} /> : k + 1}
                     </span>
-                    <span class="wt">{s.title}</span>
+                    <span class="wt">
+                      <Words text={s.title} />
+                    </span>
                     {s.call && s.call !== "✓" && <CallMark call={s.call} />}
                   </button>
                 </li>
@@ -920,7 +935,7 @@ function Walk({
         {step ? (
           <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
-              {step.title}
+              <Words text={step.title} />
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
               {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
             </h2>
@@ -978,7 +993,9 @@ function Walk({
                 {(a, b) =>
                   step.parts!.slice(a, b).map((x) => (
                     <section class="wpart" key={x.node}>
-                      <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
+                      <h3>
+                        <Words text={step.v!.m.names.get(x.node) ?? x.node} />
+                      </h3>
                       {algoAt(x.node, x.cases) ? (
                         algo(algoAt(x.node, x.cases)!, x.node, x.items)
                       ) : (
@@ -1102,13 +1119,33 @@ function Walk({
           </div>
         )}
       </section>
+      <WholeTree
+        review={review}
+        views={views}
+        u={u}
+        news={news}
+        steps={steps}
+        step={step}
+        to={(k, o) => {
+          // An algorithm's case is picked in its step
+          const [p] = partsOf(o);
+          const key =
+            p && readWith(p.v, p.id) !== undefined ? caseKey(o) : undefined;
+          if (k === i) {
+            setPick(key);
+          } else {
+            landOn.current = key;
+            to(k);
+          }
+        }}
+      />
     </div>
   );
 }
 
 /**
  * A step's nodes in their flow: one with the nodes above it and its children, several with the nodes above them, as the flow draws them.
- * Another node pressed says what it says right there, under the tree; pressed again, or Esc, it's gone, and the step where it was.
+ * A press on it opens the whole tree over the page (WholeTree.tsx), where the step is in it.
  */
 function Context({
   v,
@@ -1123,8 +1160,6 @@ function Context({
   u: Units;
 }) {
   const m = marks.value;
-  const [look, setLook] = useState<string>();
-  useLayer(look !== undefined, () => setLook(undefined));
   const keep = useMemo(() => {
     const ids = new Set(shown.flatMap((id) => [...ancestors(id), id]));
     const id = shown.length === 1 ? shown[0] : undefined;
@@ -1152,8 +1187,8 @@ function Context({
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.has(x),
     codes: v.links.get(x)?.length,
-    // Said whole under the tree: the step's own, and one pressed
-    read: x === look || shown.includes(x),
+    // Said whole under the tree
+    read: shown.includes(x),
   });
   // A flow's first node is most often its title; where it isn't, the doc's is over it
   const [root = ""] = v.m.names.values();
@@ -1169,18 +1204,11 @@ function Context({
         tree={v.m.tree}
         doc={v.doc.path}
         keep={(x) => keep.has(x)}
-        sel={look ?? (shown.length === 1 ? shown[0] : undefined)}
+        sel={shown.length === 1 ? shown[0] : undefined}
         decor={decor}
-        onPress={(x) =>
-          setLook(x === look || shown.includes(x) ? undefined : x)
-        }
+        onPress={() => (wholeTree.value = true)}
         dense
       />
-      {look !== undefined && (
-        <div class="wlook" key={look}>
-          <NodeCard v={v} id={look} u={u} has={false} />
-        </div>
-      )}
     </div>
   );
 }

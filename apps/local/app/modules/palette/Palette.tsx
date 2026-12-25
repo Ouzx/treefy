@@ -22,6 +22,7 @@ import {
   wordsIn,
 } from "../../shared/box";
 import type { Found, Recent, Scope } from "../../shared/box";
+import { follow } from "../../shared/camera";
 import { Kind } from "../../shared/Crumbs";
 import {
   Book,
@@ -949,13 +950,7 @@ export function Palette() {
     return noRepeats();
   }, []);
   useEffect(() => setAt(0), [q]);
-  useEffect(
-    () =>
-      list.current
-        ?.querySelector(".pi.on")
-        ?.scrollIntoView({ block: "nearest" }),
-    [at]
-  );
+  useEffect(() => follow(list.current?.querySelector(".pi.on")), [at]);
   // The scope's pill slides to the scope picked
   useLayoutEffect(() => {
     const on = bar.current?.querySelector<HTMLElement>('[aria-pressed="true"]');

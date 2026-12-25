@@ -11,6 +11,7 @@ import {
   hueOf,
   markers,
   parse,
+  routeParts,
   titleOf,
 } from "../packages/core/src";
 import type { Diff, Node, Span } from "../packages/core/src";
@@ -142,6 +143,15 @@ export const HUES = [
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
+/** An HTTP method's hue, one a method, its word always there; a path's parameters in one of their own. */
+const METHOD: Record<string, string> = {
+  GET: "#4f86e0",
+  POST: GREEN,
+  PUT: AMBER,
+  PATCH: "#9b6bd6",
+  DELETE: RED,
+};
+const PARAM = "#22998c";
 /** The press under a row's words: figure spaces, more than the widest row holds, clipped by the row. */
 const SPAN = "\u2007".repeat(160);
 
@@ -246,6 +256,28 @@ const runs = (
 ): Run[] =>
   spans.flatMap((s): Run[] => {
     const l = { ...look, ...table[s.kind] };
+    if (s.kind === "method") {
+      const hue = METHOD[s.text] ?? "#7b8798";
+      const sign: Look = { mono: true, weight: "semibold", color: hue };
+      return [
+        {
+          text: s.text,
+          look: { ...l, ...sign, dimColor: false },
+          kind: s.kind,
+        },
+      ];
+    }
+    if (s.kind === "route") {
+      return routeParts(s.text).map(({ text, param }) => ({
+        text,
+        look: {
+          ...l,
+          mono: true,
+          ...(param && { color: PARAM, dimColor: false }),
+        },
+        kind: s.kind,
+      }));
+    }
     return "spans" in s
       ? runs(s.spans, table, l)
       : [{ text: s.text, look: l, kind: s.kind }];

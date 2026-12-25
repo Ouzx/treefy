@@ -16,7 +16,10 @@ export type Span =
         | "alt"
         | "step"
         | "option"
-        | "leader";
+        | "leader"
+        /** An HTTP method before a path, and a path on a server, its parameters in it (`routeParts`). */
+        | "method"
+        | "route";
       text: string;
     }
   | ({ kind: "code"; text: string } & Partial<Place>)
@@ -37,12 +40,26 @@ const EXT = String.raw`\.[A-Za-z]\w*`;
 const AT = String.raw`${EXT}(?::\d+(?:-\d+)?|#[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)`;
 /** A whole file: a path that holds a / and ends in an extension. */
 const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`;
+const METHOD = "(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)";
+/** What stands between two methods of one path: a bar, a comma, a slash or a word. */
+const BETWEEN = String.raw`(?:\s*[│|,/]\s*|\s+(?:(?:or|and)\s+)?)`;
+/** A path's parameter: `:id`, `{id}`, `[id]`, `<id>`, or a star for the rest of it. */
+const PARAM = String.raw`:[A-Za-z_]\w*|\{[^{}\s/]+\}|\[[^[\]\s/]+\]|<[^<>\s/]+>|\*+`;
+/** A path after its first slash, no sign that ends a sentence at its end; what's asked of it after a `?`. */
+const PATH = String.raw`(?:(?:[\w.~%@+$-]|${PARAM}|\/)*(?:[\w~%$]|${PARAM}|\/))(?:\?[\w.%-]+=(?:[\w.~%&=-]|${PARAM})*(?:[\w%]|${PARAM}))?`;
+/** Folders of a computer, no server's paths. */
+const FOLDER =
+  "(?:bin|dev|etc|home|lib|mnt|opt|private|proc|root|sys|tmp|usr|var|Users)";
+/** A method only where a path follows it, past other methods of the same; a path after one, whatever it ends in; and one alone. */
+const HTTP = String.raw`(?<method>(?<![\w/.-])${METHOD}(?=(?:${BETWEEN}${METHOD})*\s+\/(?!\s+${METHOD}\b|\/)))`;
+const ASKED = String.raw`(?<asked>(?<=(?<![\w/.-])${METHOD}\s{1,8})\/(?!\/|\s+${METHOD}\b)(?:${PATH})?)`;
+const ALONE = String.raw`(?<route>(?<![^\s(,;│→←])\/(?!${FOLDER}(?![\w-]))(?=[\w:{[<*])${PATH})`;
 // Whitespace runs are matched from their start only, so a long run costs one pass.
 // A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
   String.raw`(?<code>\`[^\`]+\`)|(?<part>(?<![\w\`])#\`[^\`\n]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
-    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
+    String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|${HTTP}|${ASKED}|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|${ALONE}|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   "g"
 );
 /** In backticks the whole span is the reference, so its path may hold any character. */
@@ -115,6 +132,8 @@ function tokens(text: string): Span[] {
         text: code,
         ...(WHOLE_REF.test(code) ? target(code) : {}),
       });
+    } else if (kind === "asked") {
+      out.push({ kind: "route", text: value });
     } else if (kind === "part") {
       out.push({ kind, text: value, words: value.slice(2, -1) });
     } else if (kind === "coderef") {
@@ -209,3 +228,10 @@ export const textOf = (list: Span[]): string =>
           : s.text
     )
     .join("");
+
+/** A path in pieces: its words, and its parameters, told from them. */
+export const routeParts = (path: string): { text: string; param: boolean }[] =>
+  path
+    .split(new RegExp(`(${PARAM})`))
+    .map((text, i) => ({ text, param: i % 2 === 1 }))
+    .filter((p) => p.text);

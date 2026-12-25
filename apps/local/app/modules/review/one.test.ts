@@ -300,6 +300,9 @@ describe("oneTree: every doc in the root tree's place for it", () => {
       now.at("docs/staff.md", "0.1")
     );
     expect(sameIn(now, find(was, "Sent").key)).toBeUndefined();
+    // A group of Everything else, of no doc
+    const code = tree.at(LOOSE, "Code no node explains")!;
+    expect(sameIn(tree, code.key)).toBe(code);
   });
 
   test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", () => {

@@ -16,7 +16,7 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { autoTour, fromTour, stayedOn, stepsSince, turnOf } =
+const { autoTour, fromTour, stayedOn, stepOf, stepsSince, turnOf } =
   await import("./steps");
 
 const file = (path: string): FileChange => ({
@@ -253,4 +253,32 @@ test("an algorithm is one step, its cases in it, whichever a tour stops at; what
     ["On torn", 4, [{ title: "On bent", text: "Why bent." }]],
     ["On notes", 2, undefined],
   ]);
+});
+
+test("a node of the whole tree goes to its own step, else to the one with its code, else with what's under it; none, it says so", () => {
+  const v = { doc: { path: "docs/a.md" } };
+  const one = (id: string, own: string[], kids: unknown[] = []) =>
+    ({
+      own,
+      kids,
+      touched: true,
+      pairs: [{ now: { v, id } }],
+    }) as unknown as Parameters<typeof stepOf>[1];
+  const step = (keys: string[], more = {}) =>
+    ({ keys, items: [], ...more }) as never;
+  const steps = [
+    step(["c:b"]),
+    step(["c:a"]),
+    step(["c:b"], { v, node: "0.1" }),
+    step([], { v, parts: [{ node: "0.2", items: [], cases: ["0.2.0"] }] }),
+    step([], { v, node: "0.6", cases: ["0.6.1"] }),
+  ];
+  expect(stepOf(steps, one("0.1", ["c:b"]))).toBe(2);
+  expect(stepOf(steps, one("0.2", []))).toBe(3);
+  expect(stepOf(steps, one("0.3", ["c:a"], [one("0.3.0", ["c:b"])]))).toBe(1);
+  expect(stepOf(steps, one("0.4", [], [one("0.4.0", ["c:b"])]))).toBe(0);
+  expect(stepOf(steps, one("0.5", []))).toBe(-1);
+  // A case of an algorithm, to that one's step
+  expect(stepOf(steps, one("0.2.0", []))).toBe(3);
+  expect(stepOf(steps, one("0.6.1", []))).toBe(4);
 });

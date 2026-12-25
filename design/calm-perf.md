@@ -123,7 +123,7 @@ The commands were timed in turns, the three versions one after another, fifteen 
 
 **Glass and neon at 2560 by 1440**, scrolled for three seconds on the integrated graphics: 180 frames of 180, with them and without. The glass takes some 0.5 ms of the processor a frame and nothing measurable of the graphics card; the neon 0.6 to 2.5 ms of the graphics card's 9 to 12. Drawn by the processor alone, as where a browser has no graphics card, the two take 5 ms a frame of 22 and still lose none. So neither was touched.
 
-**At rest** no page runs a timer, a frame or a git process of its own, but one check in half a minute of whether a sync is due. Overview's two beating dots are drawn while its window is the one in front, a tenth of a core; v0.44.1 spent nearly twice that, and as much on the maps.
+**At rest** no page runs a timer, a frame or a git process of its own, but one check in half a minute of whether a sync is due. Overview's two beating dots are drawn while its window is the one in front, a tenth of a core; v0.44.1 spent nearly twice that, and as much on the maps. Since ADR-160 they beat a few times as something new comes, then rest: Overview at rest does some 30 ms of work a minute, with the picture of ADR-161 behind it or not.
 
 ## What made the difference
 
@@ -206,6 +206,6 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 
 | # | The question | What I'd do |
 | --- | --- | --- |
-| 1 | Overview's dots beat for as long as its window is in front, a tenth of a core | Three beats as something new comes, then still |
+| 1 | Overview's dots beat for as long as its window is in front, a tenth of a core | Done in ADR-160: a few beats as something new comes, then still |
 | 2 | R approves with nothing read, and with Always it is on GitHub a second later | Say "3 of 8 files not read", and take a second press |
 | 3 | With one commit of a branch read, Approve beside it approves the whole branch | Name the branch on the button there |

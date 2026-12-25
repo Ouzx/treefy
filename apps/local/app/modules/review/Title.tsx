@@ -1,7 +1,7 @@
 import { useMemo } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { MustMark } from "../../shared/bits";
+import { MustMark, Words } from "../../shared/bits";
 import { CheckButton } from "../../shared/FlowTree";
 import { shareOf, stateOf } from "../../shared/marks";
 import { marks } from "../../store";
@@ -11,7 +11,9 @@ import type { One } from "./one";
 /** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
 export const Called = ({ o }: { o: One }) => (
   <>
-    <span class={o.kind === "del" ? "k-del" : ""}>{o.name}</span>
+    <span class={o.kind === "del" ? "k-del" : ""}>
+      <Words text={o.name} />
+    </span>
     {o.kind === "add" ? (
       <span class="onesaid add">new</span>
     ) : o.kind === "del" ? (

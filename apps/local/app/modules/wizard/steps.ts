@@ -9,8 +9,8 @@ import type { Anchor, Call, Doubted, Tour } from "../../types";
 import { algosOf } from "../review/algo";
 import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
-import { joined } from "../review/one";
-import type { Joined } from "../review/one";
+import { covers, joined, marksOf as marksIn, partsOf } from "../review/one";
+import type { Joined, One } from "../review/one";
 import { short } from "../review/Review";
 import type { News } from "../review/since";
 import type { Fold } from "./walk";
@@ -398,4 +398,24 @@ export function autoTour(
     });
   }
   return out.sort(byReading);
+}
+
+/** The step that reads a node of the one tree: the one of that node, or of the algorithm it's a case of, else the first that holds a change of its own, else of what's under it; -1 where none does. */
+export function stepOf(steps: readonly Step[], o: One): number {
+  const at = partsOf(o);
+  const holds = (keys: readonly string[]) => (s: Step) =>
+    s.keys.some((k) => keys.includes(k));
+  const tries = [
+    (s: Step) =>
+      at.some(
+        ({ v, id }) =>
+          s.v?.doc.path === v.doc.path &&
+          [{ node: s.node, cases: s.cases }, ...(s.parts ?? [])].some(
+            (x) => x.node === id || x.cases?.includes(id)
+          )
+      ),
+    holds(o.own),
+    holds(marksIn(covers(o, true))),
+  ];
+  return tries.reduce((i, is) => (i === -1 ? steps.findIndex(is) : i), -1);
 }

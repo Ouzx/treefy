@@ -3,6 +3,7 @@ import type { Diff, Node, Span } from "@treefy/core";
 
 import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
+import { DEL, DEL_, INS, INS_ } from "../../shared/routes";
 import type { One, Pair, Part } from "./one";
 
 /** A code place a node names, as its reference writes it. */
@@ -300,12 +301,6 @@ function pairLines(pair: Pair, k: number): Line[] {
   ];
 }
 
-// Where a change starts and ends in a line, as characters taken out of the doc's own words, until the Markdown around them is drawn. An
-// end has a space of no width before it, where a web address stops: it would take the mark for its own
-const INS = "\u{E000}";
-const INS_ = "\u{FEFF}\u{E001}";
-const DEL = "\u{E002}";
-const DEL_ = "\u{FEFF}\u{E003}";
 const MARK = /[\u{E000}-\u{E003}]/u;
 const MARKS = new RegExp(`\u{FEFF}?${MARK.source}`, "gu");
 /** A line's words, what Markdown reads as one piece (code, a link, an escaped mark) whole. */

@@ -188,6 +188,19 @@
 .chain.tight > .chn-more.narrow {
   display: inline-flex;
 }
+.chain.tight > .chn-here {
+  height: auto;
+  min-height: 26px;
+  padding-block: 3px;
+  align-items: flex-start;
+}
+.chain.tight > .chn-here > b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 20px;
+  white-space: normal;
+}
 @media (max-width: 1100px) {
   .chn-says {
     display: none;

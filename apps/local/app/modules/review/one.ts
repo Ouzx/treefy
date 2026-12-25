@@ -632,7 +632,9 @@ export function sameIn(tree: OneTree, key: string): One | undefined {
       return x;
     }
     for (const k of x.kids) {
-      const got = partsOf(k).some((p) => p.v.doc.path === doc) && look(k);
+      const got =
+        (doc === LOOSE || partsOf(k).some((p) => p.v.doc.path === doc)) &&
+        look(k);
       if (got) {
         return got;
       }
