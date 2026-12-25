@@ -378,7 +378,7 @@ test("a repo treefy isn't used in is asked once, not at each new file, until a c
   expect(await asked(() => edit($, "/plain/d.ts"))).toBe(2);
   expect(await asked(() => edit($, "/plain/docs/new.md"))).toBe(2);
   await bash($, "treefy init");
-  s.plain = false;
+  delete s.plain;
   expect((await edit($, "/plain/e.ts")).context).toHaveLength(1);
 });
 
