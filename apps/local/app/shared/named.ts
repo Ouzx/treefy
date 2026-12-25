@@ -20,7 +20,7 @@ export const repoFiles = () =>
 
 let reading: { name: string; done: Promise<void> } | undefined;
 /** Reads the project's files, one read at a time: the list already here stays shown till then. */
-function readFiles() {
+export function readFiles() {
   const at = name.value;
   if (reading?.name !== at) {
     const mine = {

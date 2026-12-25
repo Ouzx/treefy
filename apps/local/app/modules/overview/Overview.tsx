@@ -1,4 +1,3 @@
-import { factsOf } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
@@ -7,7 +6,7 @@ import { groupOf, rowsOf } from "../../shared/inbox";
 import type { Section } from "../../shared/inbox";
 import { inField, which } from "../../shared/keys";
 import { walk } from "../../shared/Modal";
-import { fileNamed, peek, useRepoFiles } from "../../shared/named";
+import { peek, readFiles } from "../../shared/named";
 import { allPrs, graphs, prsHere, remotes } from "../../shared/prs";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey } from "../../shared/Tip";
@@ -97,6 +96,8 @@ export function Overview() {
       readPrs().catch(() => {});
     }
   }, [none]);
+  // The repo's files, ahead of the first look at Files or a reference, which open at once with them
+  useEffect(() => void readFiles(), [p]);
   const told = changes.value;
   useEffect(() => {
     if (told) {
@@ -230,9 +231,7 @@ const Part = ({
  */
 function Health() {
   const cat = project.value!.catalog;
-  const listed = useRepoFiles();
-  const facts = useMemo(() => factsOf(cat, fileNamed), [cat, listed]);
-  if (!facts.rooted) {
+  if (!cat.roots?.length) {
     return (
       <p class="health">
         {cat.flows.length
@@ -243,8 +242,11 @@ function Health() {
     );
   }
   const off = [
-    { docs: facts.loose, says: "the root can't reach" },
-    { docs: facts.overlaps, says: "changed in more than one place" },
+    { docs: cat.flows.filter((f) => f.loose), says: "the root can't reach" },
+    {
+      docs: cat.flows.filter((f) => f.variants.length > 1),
+      says: "changed in more than one place",
+    },
   ].filter((x) => x.docs.length);
   if (!off.length) {
     return (
