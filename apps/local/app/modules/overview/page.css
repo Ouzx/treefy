@@ -5,97 +5,30 @@
   padding: 36px max(16px, env(safe-area-inset-right, 0px)) 80px
     max(16px, env(safe-area-inset-left, 0px));
 }
-.hero {
-  position: relative;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-2);
-  overflow: hidden;
-}
-.hero::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(var(--grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-  background-size: 44px 44px;
-  background-position: -1px -1px;
-  mask-image: radial-gradient(
-    ellipse 70% 90% at 20% 0%,
-    #000 30%,
-    transparent 75%
-  );
-  -webkit-mask-image: radial-gradient(
-    ellipse 70% 90% at 20% 0%,
-    #000 30%,
-    transparent 75%
-  );
-}
-.hero-in {
-  position: relative;
-  max-width: 1240px;
-  margin: 0 auto;
-  padding: 40px max(16px, env(safe-area-inset-right, 0px)) 32px
-    max(16px, env(safe-area-inset-left, 0px));
-}
-/* The repo's name, and on its row, at its right, the change to review next */
-.hero-top {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  min-width: 0;
-}
-.hero h1 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-size: var(--text-3xl);
-  line-height: 1.1;
-  font-weight: 600;
-  letter-spacing: -0.045em;
-}
-.hero .sub {
-  margin-top: 12px;
-  display: flex;
-  gap: 16px;
-  flex-wrap: wrap;
-  color: var(--fg-2);
-  font-size: var(--text-base);
-  align-items: center;
-}
-.hero .sub span {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-}
-/* A long branch's name ends in an ellipsis rather than past the screen's edge */
-.hero-go {
-  margin-left: auto;
-  max-width: 100%;
-}
-.hero-lead {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .grid-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) min(
       var(--side-w, clamp(340px, 28vw, 420px)),
       50%
     );
-  gap: 24px;
+  gap: 32px;
   align-items: start;
+}
+/* With no merge order beside it, the list alone, no wider than a line reads well */
+.page.solo {
+  max-width: 920px;
+}
+.solo > .grid-2 {
+  grid-template-columns: minmax(0, 1fr);
 }
 /* Its right column's line, in the middle of the gap beside it, its grip in the middle of the window as the page scrolls */
 @media (min-width: 1181px) {
-  .grid-2 > :is(.sideline, .sideline + .stack) {
+  .grid-2 > :is(.sideline, .mo) {
     grid-area: 1 / 2;
   }
   .grid-2 > .sideline {
     align-self: stretch;
-    left: -12px;
+    left: -16px;
   }
   .grid-2 > .sideline::before {
     inset-inline: -6px;
@@ -107,25 +40,13 @@
     margin: 0 0 0 -1px;
   }
 }
-.stack {
-  display: grid;
-  gap: 16px;
-}
-.section-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.section-head h2 {
+/* What's next and the merge order, their titles on one line */
+.ix > h1,
+.mo-head h2 {
   font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
-}
-.section-head .aside {
-  margin-left: auto;
-  color: var(--fg-3);
-  font-size: var(--text-md);
+  line-height: 28px;
 }
 .card {
   background: var(--surface);
@@ -133,148 +54,10 @@
   border-radius: var(--radius-l);
   box-shadow: var(--shadow-1);
 }
-.card-pad {
-  padding: 20px;
-}
 .card h3 {
   font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
-}
-/* The repo in numbers (ADR-122): one slim band, the docs' cluster then the repo's, each a small word over a modest number, a short
-   hairline between two numbers and a whole one between the clusters; it wraps a cluster, then a number, at a time. A line's first
-   divider sits past the band's left edge, which clips it, as the first cluster's does, so a wrapped line never starts with one. */
-.band {
-  display: flex;
-  flex-wrap: wrap;
-  margin-bottom: 28px;
-  overflow: hidden;
-}
-.band-group {
-  display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
-  margin: -1px 0 0 -1px;
-  border-top: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-}
-/* A number wrapped to a line of its own has a whole hairline over it; on the band's first line that one is clipped too */
-.stat {
-  position: relative;
-  isolation: isolate;
-  flex: 1 0 auto;
-  margin-top: -1px;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border);
-}
-.stat::before {
-  content: "";
-  position: absolute;
-  top: 14px;
-  bottom: 14px;
-  left: -1px;
-  border-left: 1px solid var(--border);
-}
-.stat .k {
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.stat .v {
-  margin-top: 2px;
-  font-size: var(--text-xl);
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-.stat-v {
-  display: inline-block;
-  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
-}
-/* Each number's icon, large and faint behind it in its cell's bottom right corner, partly past the cell and cut at its edge; on hover
-   it lifts and turns a little, and shows a shade more */
-.stat-ico {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-.stat-ico svg {
-  position: absolute;
-  right: -4px;
-  bottom: -8px;
-  stroke-width: 1.2;
-  color: var(--fg);
-  opacity: 0.09;
-  transition:
-    transform var(--duration-fast) var(--ease-spring),
-    opacity var(--duration-fast) var(--ease-smooth-out);
-}
-.stat:hover .stat-ico svg {
-  opacity: 0.14;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .stat:hover .stat-ico svg {
-    transform: translate(-3px, -4px) rotate(-8deg);
-  }
-}
-.stat .v .skel {
-  width: 40px;
-  height: 20px;
-  vertical-align: middle;
-}
-@media (max-width: 560px) {
-  .stat {
-    padding: 10px 16px;
-  }
-  /* A narrow cell's icon smaller, clear of its numbers */
-  .stat-ico svg {
-    width: 40px;
-    height: 40px;
-  }
-}
-/* The PRs as three small counts, each in its state's colour beside its glyph, as the rows draw them */
-.band-prs {
-  display: inline-flex;
-  gap: 12px;
-}
-.band-prs .ix-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-
-/* Entries list */
-.entries {
-  overflow: hidden;
-}
-.entry {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
-  gap: 16px;
-  align-items: center;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--border);
-  background: none;
-  border-left: 0;
-  border-right: 0;
-  border-top: 0;
-  width: 100%;
-  text-align: left;
-}
-.entry:last-of-type {
-  border-bottom: 0;
-}
-/* A page of recent commits rises in, a row after another */
-.entries > .entry {
-  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
-  animation-delay: calc(min(var(--i, 0), 12) * var(--duration-stagger) / 2);
 }
 /* Plain previous and next under a list shown a page at a time */
 .pager {
@@ -303,54 +86,6 @@
   font-size: var(--text-sm);
   animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
 }
-.entry:hover {
-  background: var(--bg-2);
-}
-.entry .ico {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  display: grid;
-  place-items: center;
-  color: var(--fg-2);
-  background: var(--surface);
-}
-.entry .title {
-  display: flex;
-  gap: 8px;
-  align-items: baseline;
-  min-width: 0;
-}
-.entry .name {
-  font-family: var(--font-mono);
-  font-size: var(--text-base);
-  font-weight: 500;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.entry .subject {
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  margin-top: 2px;
-}
-.entry .meta {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-}
-.entry .when {
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  min-width: 56px;
-  text-align: right;
-}
 .skel {
   display: inline-block;
   height: 20px;
@@ -365,127 +100,46 @@
     background-position: -200% 0;
   }
 }
-
-/* Health list */
+/* The docs' health, a line at the page's foot, its docs under it once it's pressed */
 .health {
-  display: grid;
-  gap: 2px;
-}
-.hrow {
   display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  padding: 12px 0;
-  font-size: var(--text-base);
-  border-bottom: 1px dashed var(--border);
-}
-.hrow:last-child {
-  border-bottom: 0;
-}
-.hrow .t {
-  flex: 1;
-  min-width: 0;
-}
-.hrow .t b {
-  font-weight: 500;
-}
-.hrow .t p {
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  margin-top: 2px;
-}
-/* No root tree: a note asks your agent to set treefy up, and the session opens on it */
-.hrow .init-now {
-  display: flex;
-  margin-top: 8px;
-}
-
-/* The repos around it and who writes it: cards under Health and the atlas (ADR-119) */
-.ov-head {
-  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding-bottom: 8px;
-}
-.ov-head .btn {
-  margin-left: auto;
-}
-.ov-about {
-  margin-left: auto;
+  margin-top: 24px;
   color: var(--fg-3);
-  font-size: var(--text-sm);
-}
-.ov-list {
-  display: grid;
-  padding: 0 8px 10px;
-}
-.ov-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  width: 100%;
-  padding: 8px 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: none;
-  color: var(--fg-2);
   font-size: var(--text-md);
-  text-align: left;
-  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
-  animation-delay: calc(min(var(--i, 0), 12) * var(--duration-stagger) / 2);
-  transition:
-    background-color var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out);
 }
-.ov-row > svg {
-  flex: none;
+details.health {
+  display: block;
 }
-button.ov-row {
-  cursor: pointer;
-}
-button.ov-row:hover {
-  background: var(--hover);
-  color: var(--fg);
-}
-button.ov-row:active {
-  transform: scale(var(--press));
-}
-/* A name stays whole up to most of its row; what follows it gives way */
-.ov-name {
-  flex: 0 0 auto;
-  max-width: 60%;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-  font-weight: 500;
-}
-.ov-sub {
-  flex: 0 1 auto;
+.health > summary {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  min-width: 0;
-  margin-left: auto;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  gap: 8px;
+  padding: 4px 0;
+  list-style: none;
+  cursor: pointer;
 }
-.ov-sub.num {
-  font-variant-numeric: tabular-nums;
+.health > summary:hover {
+  color: var(--fg);
 }
-.ov-cut {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.health[open] .ix-chev {
+  transform: rotate(90deg);
 }
-.ov-chev {
-  flex: none;
-  color: var(--fg-3);
-  transition: transform var(--duration-fast) var(--ease-spring);
+.health > ul {
+  display: grid;
+  margin: 8px 0 0 22px;
+  padding: 0;
+  list-style: none;
 }
-button.ov-row:hover .ov-chev {
-  transform: translateX(2px);
+.health li button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--fg-2);
+  text-align: left;
+}
+.health li button:hover {
+  color: var(--fg);
 }

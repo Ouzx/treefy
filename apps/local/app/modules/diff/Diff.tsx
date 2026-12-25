@@ -73,7 +73,6 @@ import {
 } from "../../store";
 import type { Entry, Pr } from "../../types";
 import { findOpen } from "../find/FindBar";
-import { InitNow } from "../overview/Overview";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
@@ -618,13 +617,6 @@ function Cards({
                 }}
               />
             ))}
-          {!docs && (
-            <div class="ncunder faint nodocs">
-              No tree docs here yet, so the changes read file by file. Set
-              treefy up, and Review reads them by their flows.
-              <InitNow />
-            </div>
-          )}
           {cards.length ? (
             <div class="chglist">
               {cards.map(({ its, lead }) => (

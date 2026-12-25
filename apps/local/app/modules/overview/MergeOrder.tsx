@@ -1,20 +1,16 @@
-import { plural } from "@treefy/core";
 import type { Work } from "@treefy/core";
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { Badge } from "../../shared/bits";
-import { Arrow, Commit } from "../../shared/icons";
+import { Arrow } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { works } from "../../shared/merge";
-import { PrMark } from "../../shared/PrMark";
-import { graphs, isWorkspace, repoName, routeTo } from "../../shared/prs";
-import { hue } from "../../shared/util";
+import { graphs, routeTo } from "../../shared/prs";
 import { go, src } from "../../store";
 import type { Pr } from "../../types";
 import { calm } from "../graph/Graph";
-import { CheckDot } from "../prs/Prs";
+import { PrRef } from "../prs/PrRef";
 import { AskButton } from "../session/Ask";
 import { prsRead } from "../shell/Shell";
 import { ahead } from "./InboxRow";
@@ -74,30 +70,28 @@ function useReorder(
 const ARRANGE =
   "Arrange the merge order. `treefy order` lists every open PR's work with its size, its commits, what it merges after and whose lines it changes too. Decide what should merge first, then run `treefy order <branch> <branch> …` with all of them, the first to merge first. Then tell me in a sentence or two what you put first, and why.";
 
-/** A PR as a chip in its repo's color, the one its avatar has: how its merging stands, the repo, then its number, how its checks stand, and a draft said. */
-const PrChip = ({ p }: { p: Pr }) => {
-  const repo = repoName(p.repo);
-  return (
-    <button
-      type="button"
-      class="mo-pr"
-      style={{ "--hue": hue(repo) }}
-      onClick={() => go(routeTo(p))}
-      title={p.title}
-    >
-      <PrMark prs={[p]} size={13} />
-      {isWorkspace() && <span class="mo-repo">{repo}</span>}
-      <span class="mo-num num">#{p.number}</span>
-      <CheckDot c={p.checks} />
-      {p.state === "draft" && <i>draft</i>}
-    </button>
-  );
-};
+/** A PR by its number: how its merging and its checks stand; pressed, its own review. */
+const PrName = ({ p }: { p: Pr }) => (
+  <button
+    type="button"
+    class="mo-pr num"
+    onClick={() => go(routeTo(p))}
+    title={p.title}
+  >
+    <PrRef p={p} state={p.state === "draft"} />
+  </button>
+);
+
+/** Whether there's an order to show: a PR open, or one that may be; none where no repo here is on GitHub. */
+export const ordered = () =>
+  works.value.length > 0 ||
+  !prsRead() ||
+  graphs.value.some((g) => g.source !== "local");
 
 /**
  * Every piece of work with a PR open, in the order to merge it, as the agents arranged it (ADR-146): its place, large behind its left
- * edge, what it does, its PRs as they merge, and its lines and commits. A press opens its first PR's review, one on a PR that one's.
- * What it waits for is in its tooltip; the head's button asks your agent to arrange them.
+ * edge, what it does in a sentence, and its PRs as they merge. A press opens its first PR's review, one on a PR that one's. What it
+ * waits for is in its tooltip; the head's button asks your agent to arrange them.
  */
 export function MergeOrder() {
   const [turned, setTurned] = useState(0);
@@ -111,23 +105,11 @@ export function MergeOrder() {
       const n = all.findIndex((x) => x.id === id);
       return `After ${n + 1}: ${all[n]!.says}`;
     });
-  const loose = all.filter((w) => !w.placed).length;
   const read = prsRead();
-  // With no GitHub to list a PR, there's nothing to say
-  if (read && !all.length && graphs.value.every((g) => g.source === "local")) {
-    return null;
-  }
   return (
     <section class="mo" aria-label="Merge order">
-      <div class="section-head mo-head">
+      <div class="mo-head">
         <h2>Merge order</h2>
-        {loose > 0 && all.length > 1 && (
-          <span class="faint">
-            {loose === all.length
-              ? "by size so far"
-              : `${loose} not placed yet`}
-          </span>
-        )}
         {all.length > 1 && src.value.act && (
           <AskButton
             ask={ARRANGE}
@@ -178,25 +160,9 @@ export function MergeOrder() {
                   {w.prs.map((p, j) => (
                     <Fragment key={p.id}>
                       {j > 0 && <Arrow size={12} class="mo-then" />}
-                      <PrChip p={p} />
+                      <PrName p={p} />
                     </Fragment>
                   ))}
-                  <span class="mo-size num">
-                    {w.commits !== undefined && (
-                      <span
-                        class="mo-commits"
-                        role="img"
-                        aria-label={plural(w.commits, "commit")}
-                      >
-                        <Commit size={13} />
-                        {w.commits}
-                      </span>
-                    )}
-                    <Badge>
-                      <span class="plus">+{w.added}</span>
-                      <span class="minus">−{w.removed}</span>
-                    </Badge>
-                  </span>
                 </span>
               </div>
             ))}

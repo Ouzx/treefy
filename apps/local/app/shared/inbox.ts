@@ -1,7 +1,7 @@
 import { heldAt, turnOf } from "@treefy/core";
 import type { Seen, Verdict } from "@treefy/core";
 
-import type { Entry, Lane, Note, Pr } from "../types";
+import type { Entry, Note, Pr } from "../types";
 
 /** The inbox's sections, in Overview's order: your turn, the agent's, ready to merge, in progress, merged lately. */
 export const SECTIONS = [
@@ -12,12 +12,6 @@ export const SECTIONS = [
   "merged",
 ] as const;
 export type Section = (typeof SECTIONS)[number];
-/** What's next, in Overview's order: the sections waiting on someone, then where work stands (each branch against the base), then merged lately. */
-export const OVERVIEW = [
-  ...SECTIONS.filter((s) => s !== "merged"),
-  "lanes",
-  "merged",
-] as const;
 
 /** What a row offers next: its review, Merge when ready, Clean up, or Review in a worktree for a PR whose branch isn't here. */
 export type Next = "review" | "merge" | "cleanup" | "checkout";
@@ -64,12 +58,15 @@ export interface Sorted {
   next?: Next;
 }
 
-/** A row's why that only says what its section's title does, which its row leaves out: waiting on your review, under Your turn. */
-const ECHOES: Partial<Record<Section, string>> = {
-  yours: "waiting on your review",
-  merged: "merged",
+/** What a row's why says when it only says what its section's title does, so its row leaves it out: not reviewed yet, under Your turn. */
+const ECHOES: Partial<Record<Section, RegExp>> = {
+  yours: /^(waiting on your review|not reviewed yet)$/,
+  merge:
+    /^(approved|approved on GitHub|every change reviewed)(, checks passing)?$/,
+  writing: /^uncommitted changes$/,
+  merged: /^merged$/,
 };
-export const echoes = (s: Sorted) => ECHOES[s.section] === s.why;
+export const echoes = (s: Sorted) => !!ECHOES[s.section]?.test(s.why);
 
 const live = (p: Pr) =>
   p.state === "open" || p.state === "draft" || p.state === "local";
@@ -268,15 +265,6 @@ export function turnFor(
     ? { turn: "done" as const, why: `already in ${e.integrated}` }
     : t;
 }
-
-/**
- * The change a lane of where work stands opens, and whose section it shows: its branch's; its worktree's when only uncommitted changes
- * there show it, as a fresh agent's worktree has, since its branch has none of its own to review.
- */
-export const laneEntry = (l: Lane, dirty: ReadonlySet<string>) =>
-  l.ahead === 0 && l.worktree && dirty.has(l.worktree)
-    ? `worktree:${l.worktree}`
-    : `branch:${l.name}`;
 
 /** A row of the inbox: a branch or worktree here, or a branch origin has a PR for, with its PRs; or PRs with no row, by the first one's id. */
 export interface Row {

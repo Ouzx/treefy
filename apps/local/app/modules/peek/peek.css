@@ -252,6 +252,7 @@
 }
 .pk-doc > .prose {
   margin: 0;
+  font-size: var(--text-base);
 }
 .pk-code-of {
   display: flex;

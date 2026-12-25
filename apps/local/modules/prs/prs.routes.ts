@@ -15,8 +15,7 @@ const holdsRepo = async ({ top }: Repo, at: string) =>
   !at || (await submodules(io, top)).some(([, p]) => p === `${at}/`);
 
 /**
- * A repo's PRs, a PR's description and where its work stands, each as kept; the repo synced with its remote; a PR acted on; the
- * links drawn between PRs.
+ * A repo's PRs and a PR's description, each as kept; the repo synced with its remote; a PR acted on; the links drawn between PRs.
  */
 export async function prsRoutes(
   { req, url, q }: Ask,
@@ -51,13 +50,6 @@ export async function prsRoutes(
     }
     case "POST /api/sync": {
       return Response.json(await repo.sync(q("again") === "1"));
-    }
-    case "GET /api/lanes": {
-      try {
-        return await repo.lanes.answer(q);
-      } catch (e) {
-        return fail(500, `the branches weren't read: ${message(e)}`);
-      }
     }
     case "POST /api/prs/merge":
     case "POST /api/prs/review":

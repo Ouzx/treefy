@@ -1,39 +1,25 @@
-/* ── What's next, on Overview (design/borrow.md P1, P9, S2): the inbox in sections, each section's color its own ── */
+/* What's next, on Overview: whose move each change waits on, a section each, told apart by its dot's color alone */
 .ix {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
-.ix-sec,
-.ix-gone,
-.ix-tag {
+.ix-sec {
   --ix: var(--accent);
-  --ix-soft: var(--accent-soft);
 }
-.ix-sec.agent,
-.ix-gone.agent,
-.ix-tag.agent {
+.ix-sec.agent {
   --ix: var(--amber);
-  --ix-soft: var(--amber-soft);
 }
-.ix-sec.merge,
-.ix-gone.merge,
-.ix-tag.merge {
+.ix-sec.merge {
   --ix: var(--green);
-  --ix-soft: var(--green-soft);
 }
-.ix-sec.writing,
-.ix-gone.writing,
-.ix-tag.writing {
+.ix-sec:is(.writing, .recent) {
   --ix: var(--fg-3);
-  --ix-soft: var(--hover);
 }
-.ix-sec.merged,
-.ix-gone.merged,
-.ix-tag.merged {
+.ix-sec.merged {
   --ix: var(--purple);
-  --ix-soft: var(--purple-soft);
 }
-/* A section rises in as it fills, folds open and shut on its header, and its count pops as it changes */
+/* A section rises in as it fills, and folds open and shut on its header */
 .ix-sec {
   overflow: hidden;
   interpolate-size: allow-keywords;
@@ -53,14 +39,13 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 0;
   padding: 12px 16px;
   list-style: none;
   cursor: pointer;
   user-select: none;
-  font-size: var(--text-base);
 }
-.ix-head::-webkit-details-marker {
+.ix-head::-webkit-details-marker,
+.health > summary::-webkit-details-marker {
   display: none;
 }
 .ix-head:hover {
@@ -69,10 +54,10 @@
 .ix-sec[open] > .ix-head {
   border-bottom: 1px solid var(--border);
 }
-.ix-head b {
+.ix-head h2 {
+  font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
-  white-space: nowrap;
 }
 .ix-dot {
   position: relative;
@@ -94,36 +79,19 @@
   animation: pulse 1.6s ease-out infinite;
 }
 .ix-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--ix-soft);
-  color: var(--ix);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  animation: pr-pop var(--duration-medium) var(--ease-bounce);
-}
-.ix-sec.writing .ix-count {
-  color: var(--fg-2);
-}
-.ix-about {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--fg-3);
   font-size: var(--text-md);
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
 }
 .ix-chev {
   flex: none;
-  margin-left: auto;
   color: var(--fg-3);
   transition:
     transform var(--duration-fast) var(--ease-spring),
     color var(--duration-quick) var(--ease-smooth-out);
+}
+.ix-head .ix-chev {
+  margin-left: auto;
 }
 .ix-head:hover .ix-chev {
   color: var(--fg);
@@ -131,10 +99,14 @@
 .ix-sec[open] > .ix-head .ix-chev {
   transform: rotate(90deg);
 }
-/* A row: its columns line up down the section; an edge of the section's color slides in on hover; rows rise in one after another */
+/* A row: what it is, its lines and its age, each in its column down the section. All of it but its action opens the change, to its
+   very edges; an edge of the section's color slides in on hover */
 .ix-rows {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto auto auto;
+}
+.ix-rows > .pager {
+  grid-column: 1 / -1;
 }
 .ix-row {
   position: relative;
@@ -142,14 +114,11 @@
   display: grid;
   grid-template-columns: subgrid;
   align-items: center;
-  column-gap: 16px;
-  padding-right: 16px;
   border-bottom: 1px solid var(--border);
   transition: background-color var(--duration-quick) var(--ease-smooth-out);
-  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
-  animation-delay: calc(min(var(--i, 0), 12) * var(--duration-stagger) / 2);
 }
-.ix-row:last-child {
+.ix-row:last-child,
+.ix-row:has(+ .pager) {
   border-bottom: 0;
 }
 .ix-row::before {
@@ -169,6 +138,30 @@
 .ix-row:hover::before {
   transform: scaleY(1);
 }
+.ix-row:has(> .ix-main:active) {
+  background: var(--active);
+}
+/* W and S bring the row they focus into view below the held top bar, never under it */
+.ix-main {
+  grid-column: 1 / 5;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  scroll-margin: calc(var(--top) + 8px) 0 8px;
+  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i, 0) * var(--duration-stagger) / 2);
+}
+/* A row with no action of its own is its button to the far edge */
+.ix-main:last-child {
+  grid-column: 1 / -1;
+}
 /* The keys select the whole row: the ring is the row's (its own rule: a list with :has() would raise the ring's weight everywhere) */
 .kb .ix-main:focus-visible {
   outline: none;
@@ -178,83 +171,17 @@
   outline-offset: -2px;
   border-radius: var(--radius-s);
 }
-/* Its left block fills the row's height, a press anywhere on it opening the change, its words centred against the right side; W and S
-   bring the row they focus into view below the held top bar, never under it */
-.ix-main {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
-  align-content: center;
-  align-self: stretch;
-  min-width: 0;
-  padding: 12px 0 12px 16px;
-  border: 0;
-  background: none;
-  color: inherit;
-  text-align: left;
-  scroll-margin: calc(var(--top) + 8px) 0 8px;
-}
-.ix-main:active {
-  transform: scale(0.992);
-}
 .ix-ico {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--fg-2);
-  transition:
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-fast) var(--ease-spring);
-}
-.ix-row:hover .ix-ico {
-  border-color: var(--ix);
-  color: var(--ix);
-  transform: scale(1.06);
-}
-/* A PR's state on its glyph, as GitHub colours it, kept on hover, the legend's too: open green, a draft grey, merged purple, closed red */
-.ix-state[data-pr="open"] {
-  color: var(--green);
-}
-.ix-state[data-pr="draft"] {
   color: var(--fg-3);
-}
-.ix-state[data-pr="merged"] {
-  color: var(--purple);
-}
-.ix-state[data-pr="closed"] {
-  color: var(--red);
 }
 .ix-body {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
-.ix-name {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-  font-size: var(--text-base);
-}
-.ix-name .mono {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-weight: 500;
-}
-/* A PR's row: its title, as its subject, wrapped to three lines at most beside its number; its branch in the top right's source →
-   target */
 .ix-title {
-  flex: 0 1 auto;
-  min-width: 0;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -263,147 +190,60 @@
   font-weight: 500;
 }
 .ix-num {
-  flex: none;
   color: var(--fg-3);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.ix-subj {
-  flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg-2);
+.ix-num.mono {
+  font-size: var(--text-md);
+}
+/* What there is to know of it beyond its title: why it's here, where its PRs are, what holds its merge */
+.ix-says {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  color: var(--fg-3);
+  font-size: var(--text-md);
 }
 .ix-why {
-  color: var(--ix);
-  font-size: var(--text-md);
-  font-weight: 500;
+  color: var(--fg-2);
   animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
 }
-.ix-sec.writing .ix-why {
-  color: var(--fg-2);
+.ix-sec.agent .ix-why,
+.ix-wait {
+  color: var(--amber);
 }
-.ix-flows {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--text-sm);
-}
-/* Its right side, three lines right-aligned (ADR-122): source → target, its lines and flags, its age right before its next action;
-   the same 12px above and below as its left block, so its pills never meet the row's edge */
-.ix-side {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  max-width: 260px;
-  padding: 12px 0;
-}
-.ix-ref {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  max-width: 100%;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.ix-from {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The target, short as a base mostly is, keeps its name up to a point; the source gives way first */
-.ix-from.ix-into {
-  flex-shrink: 0;
-  max-width: 140px;
-}
-.ix-to {
-  flex: none;
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.ix-row:hover .ix-to {
-  transform: translateX(2px);
-}
-.ix-nums {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+.ix-bad {
+  color: var(--red);
 }
 .ix-pr {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: var(--fg-2);
-  font-size: var(--text-sm);
-  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-/* S2 Read ahead on intent: a row's skeleton brightens as its review is read, its numbers fade in once it's there */
-.ix-side .skel {
-  transition: opacity var(--duration-fast) var(--ease-smooth-out);
-}
-.ix-nums > .badge {
-  animation: ix-fade var(--duration-fast) var(--ease-smooth-out);
-}
-.ix-nums .ptag {
-  margin-left: 0;
-}
-.ix-nums .pchk {
+.ix-says .pchk {
   margin-top: 0;
 }
+.ix-nums,
 .ix-when {
+  padding-left: 16px;
   color: var(--fg-3);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   text-align: right;
   white-space: nowrap;
 }
-.ix-next {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+.ix-when {
+  padding-right: 16px;
 }
-.ix-go:hover {
-  transform: translateY(-1px);
+/* Its size is told in color once you look at it */
+.ix-row:not(:hover, :focus-within) .ix-nums > span {
+  color: inherit;
 }
-.ix-go:active {
-  transform: scale(var(--press));
-}
-.ix-arrow {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.ix-go:hover .ix-arrow {
-  transform: translateX(2px);
-}
-.ix-quiet {
-  padding: 20px;
-}
-/* The empty sections, folded away into one quiet line */
-.ix-none {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 0 4px;
-  color: var(--fg-3);
-  font-size: var(--text-md);
-  animation: ix-fade var(--duration-medium) var(--ease-smooth-out);
-}
-.ix-gone {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.ix-gone .ix-dot {
-  opacity: 0.5;
+.ix-row > .ix-go {
+  justify-self: end;
+  margin-right: 8px;
 }
 @keyframes ix-in {
   from {
@@ -416,32 +256,22 @@
     opacity: 0;
   }
 }
-@media (max-width: 900px) {
+/* Narrow, a row's action goes under its words, and its age gives way first */
+@media (max-width: 700px) {
   .ix-rows {
-    display: block;
+    grid-template-columns: 44px minmax(0, 1fr) auto 16px auto;
   }
-  /* Its right side under its words, at their indent, its three lines left-aligned */
-  .ix-row {
-    display: flex;
-    flex-wrap: wrap;
-    padding: 0 16px 0 0;
+  .ix-when {
+    visibility: hidden;
+    width: 16px;
+    padding: 0;
   }
   .ix-main {
-    flex: 1 0 100%;
-    padding-bottom: 8px;
+    grid-column: 1 / -1;
   }
-  .ix-side {
-    flex: 1 1 calc(100% - 56px);
-    align-items: flex-start;
-    max-width: calc(100% - 56px);
-    margin-left: 56px;
-    padding-top: 0;
-  }
-  .ix-nums {
-    justify-content: flex-start;
-  }
-  .ix-about,
-  .ix-aside {
-    display: none;
+  .ix-row > .ix-go {
+    grid-column: 2 / -1;
+    justify-self: start;
+    margin: -6px 0 8px -12px;
   }
 }

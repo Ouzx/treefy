@@ -1,5 +1,13 @@
-/* ── The merge order, the right column's first card (ADR-142): a row a piece of work, its PRs small beneath its sentence ── */
+/* The merge order, beside what's next (ADR-142): a row a piece of work, its PRs small beneath its sentence */
+.mo {
+  display: grid;
+  gap: 12px;
+}
 /* Its title over the card, on the line of What's next beside it; Arrange at its end, no taller than the words */
+.mo-head {
+  display: flex;
+  align-items: center;
+}
 .mo-head .btn {
   margin-block: -6px;
   margin-left: auto;
@@ -17,7 +25,7 @@
   position: relative;
   isolation: isolate;
   display: grid;
-  /* Its sentence at the top, with the room its row has; its PRs and size at the foot, in one place in every row */
+  /* Its sentence at the top, with the room its row has; its PRs at the foot, in one place in every row */
   grid-template-rows: 1fr auto;
   gap: 8px;
   overflow: hidden;
@@ -32,6 +40,9 @@
 }
 .mo-row:hover {
   background: var(--bg-2);
+}
+.mo-row:has(> .mo-main:active) {
+  background: var(--active);
 }
 /* One that left: over the others, where it stood, till it has faded */
 .mo-row.gone {
@@ -66,11 +77,7 @@
   outline-offset: -2px;
   border-radius: var(--radius-s);
 }
-.mo-main:active .mo-says {
-  transform: scale(0.992);
-}
-/* Its place: large behind the row, partly past its left and foot and cut there, as the band's icons are in their cells. On
-   hover it lifts, and shows a shade more */
+/* Its place: large behind the row, partly past its left and foot and cut there. On hover it lifts, and shows a shade more */
 .mo-n {
   position: absolute;
   z-index: -1;
@@ -99,9 +106,6 @@
     transform: translate(3px, -4px);
   }
 }
-.mo-main:active .mo-says {
-  transform: scale(0.992);
-}
 /* Two lines of its sentence, unseen, are what it asks of its row; in a row made taller by another, it goes on over the free ones */
 .mo-main::before {
   content: attr(data-says);
@@ -123,10 +127,6 @@
 .mo-room {
   container-type: size;
 }
-.mo-says {
-  transform-origin: left;
-  transition: transform var(--duration-quick) var(--ease-smooth-out);
-}
 @container (height >= 3lh) {
   .mo-says {
     -webkit-line-clamp: 3;
@@ -143,75 +143,29 @@
   align-items: center;
   gap: 6px;
 }
-/* A PR's chip in its repo's color: the repo on a tint of it, its number on a deeper one */
+/* A PR by its number, as quiet as the words around it till the pointer is on it */
 .mo-pr {
   position: relative;
   z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  overflow: hidden;
-  height: 24px;
-  padding: 0 8px 0 0;
-  border: 1px solid color-mix(in oklch, var(--hue) 45%, transparent);
-  border-radius: 999px;
-  background: color-mix(in oklch, var(--hue) 12%, var(--surface));
+  margin: 0 -6px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
   color: var(--fg-2);
-  font-size: var(--text-sm);
-  transition:
-    background-color var(--duration-quick) var(--ease-smooth-out),
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-quick) var(--ease-spring);
-}
-.mo-pr > .prmk {
-  margin-left: 8px;
-}
-.mo-num {
-  align-self: stretch;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 8px;
-  background: color-mix(in oklch, var(--hue) 26%, transparent);
-  color: var(--fg);
-  font-weight: 600;
-}
-.mo-num:last-child {
-  margin-right: -8px;
-  padding-right: 10px;
+  font-size: var(--text-md);
 }
 .mo-pr:hover {
-  border-color: var(--hue);
-  background: color-mix(in oklch, var(--hue) 22%, var(--surface));
-}
-.mo-pr:active {
-  transform: scale(var(--press));
+  background: var(--active);
+  color: var(--fg);
 }
 .mo-pr i {
   color: var(--fg-3);
 }
-.mo-size {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  white-space: nowrap;
-}
-.mo-commits {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-.ix-prs > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--fg-3);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
-}
-:is(.mo-pr, .ix-prs) .pchk {
+.mo-pr .pchk {
   margin-top: 0;
 }
 .mo-then {
@@ -227,10 +181,4 @@
   width: 70%;
   height: 16px;
   margin: 10px 0 10px 68px;
-}
-/* In the inbox, a change's PRs under its title where their repos are worth saying */
-.ix-prs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 12px;
 }
