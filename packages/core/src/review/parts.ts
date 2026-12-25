@@ -3,6 +3,7 @@ import type { FileChange } from "../git";
 import { attached } from "../links";
 import type { Diff } from "../parse";
 import { partLines, symbolLines } from "../symbols";
+import { grouped } from "../works";
 import { touched } from "./links";
 import type { Loaded } from "./load";
 import { resolve } from "./paths";
@@ -190,7 +191,7 @@ export function unplaced(r: Pick<Review, "docs">) {
           : undefined;
       return home && now(home).some((x) => x.symbol) ? [{ home, n }] : [];
     });
-    return [...Map.groupBy(cases, (c) => c.home)].map(([home, of]) => ({
+    return [...grouped(cases, (c) => c.home)].map(([home, of]) => ({
       doc: doc.path,
       node: label(byId.get(home)!),
       code: now(home).flatMap((x) => (x.symbol ? [x.text] : [])),

@@ -57,7 +57,7 @@ export function plain(title: string) {
 }
 
 /** Each of these under its key, in their order: Map.groupBy, which the plugin's runtime has no types for. */
-function grouped<T>(all: readonly T[], by: (x: T) => string) {
+export function grouped<T>(all: readonly T[], by: (x: T) => string) {
   const out = new Map<string, T[]>();
   for (const x of all) {
     const key = by(x);
