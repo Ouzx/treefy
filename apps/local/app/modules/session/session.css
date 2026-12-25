@@ -188,16 +188,6 @@
     transform: translateX(-24px) scale(0.94);
   }
 }
-.dock .count {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 4px;
-  border-radius: 999px;
-  background: var(--rs-a);
-  color: #fff;
-  font: 600 var(--text-xs)/18px var(--font-sans);
-  text-align: center;
-}
 .dockh {
   display: flex;
   align-items: center;

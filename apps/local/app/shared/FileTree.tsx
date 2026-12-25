@@ -78,12 +78,10 @@ export function FileTree({
   shown?: readonly string[];
 }) {
   const tree = useMemo(() => fileTree(paths), [paths]);
-  // Its folders, and how many deep they go
-  const [dirs, deep] = useMemo(() => {
-    const out: string[] = [];
-    const walk = (d: Dir): number =>
-      Math.max(0, ...d.dirs.map((x) => (out.push(x.path), 1 + walk(x))));
-    return [out, walk(tree)] as const;
+  const dirs = useMemo(() => {
+    const all = (d: Dir): string[] =>
+      d.dirs.flatMap((x) => [x.path, ...all(x)]);
+    return all(tree);
   }, [tree]);
   // The folders flipped from how they start: closed ones when they start open, open ones when folded
   const [flipped, setFlipped] = useState<ReadonlySet<string>>(
@@ -181,13 +179,7 @@ export function FileTree({
     e.stopPropagation();
   };
   return (
-    <div
-      class="xtree"
-      role="tree"
-      ref={box}
-      style={{ "--deep": deep }}
-      onKeyDown={keys}
-    >
+    <div class="xtree" role="tree" ref={box} onKeyDown={keys}>
       {/* One fold, as its folders stand: any open, it folds them all; all folded, it opens them */}
       {fold && (
         <div class="xbar">

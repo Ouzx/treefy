@@ -35,9 +35,9 @@ export const KEYS = {
   close: ["Escape"],
   // A card's lines, the whole file or around the changes, as V and Shift and V set how its code reads (round 17)
   wholeFile: ["Alt+V"],
-  // The PR's description: Diff's message card folded or open; Review's PR view opened, or closed to the view before (round 17)
+  // The PR's description: Diff's message card folded or open, and the message in Review's header (round 17)
   description: ["Shift+P"],
-  // Zen mode: the top bar and the tabs folded away (ADR-120); Z and Shift and Z fold a review's panels, so Alt and Z the app's bars
+  // Zen mode: the top bar and the tabs folded away (ADR-120)
   zen: ["Alt+Z"],
   // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
   switchPr: ["`"],

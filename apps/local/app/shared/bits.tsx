@@ -305,7 +305,7 @@ export function Spans({
               type="button"
               class="s-coderef"
               title={`Open ${s.path}${s.symbol ? `#${s.symbol}` : s.line ? `:${s.line}` : ""}`}
-              // With no one to open it, it says its place, as the prose's do: the page around it opens it (modules/review/Here.tsx)
+              // With no one to open it, it says its place, as the prose's do: the page around it opens it (modules/review/PrText.tsx)
               data-path={s.path}
               data-line={s.line}
               data-symbol={s.symbol}

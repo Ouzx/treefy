@@ -221,10 +221,6 @@
   color: var(--fg-2);
   font-variant-numeric: tabular-nums;
 }
-.badge.blue {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
 .badge.green {
   background: var(--green-soft);
   color: var(--green);
@@ -232,18 +228,6 @@
 .badge.red {
   background: var(--red-soft);
   color: var(--red);
-}
-.badge.amber {
-  background: var(--amber-soft);
-  color: var(--amber);
-}
-.badge.purple {
-  background: var(--purple-soft);
-  color: var(--purple);
-}
-.badge.outline {
-  background: none;
-  border: 1px solid var(--border);
 }
 .dot {
   width: 8px;
@@ -255,14 +239,8 @@
 .dot.green {
   background: var(--green);
 }
-.dot.red {
-  background: var(--red);
-}
 .dot.amber {
   background: var(--amber-fill);
-}
-.dot.blue {
-  background: var(--accent-fill);
 }
 .kbds {
   display: inline-flex;

@@ -375,7 +375,7 @@ export function Guides({
 
 /**
  * Your round check: empty, filled as far as it is reviewed (share, 0 to 1), or done; its tooltip says it's yours, as your agent's
- * marks say they're its (bits.tsx#CallMark).
+ * marks say they're its (shared/calls.tsx#CallMark).
  */
 export function CheckButton({
   state,

@@ -199,7 +199,7 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
 /** A Markdown file in parts: its prose as safe HTML, and each fenced tree apart, to draw as a tree. */
 export const parts = (src: string) => split(md, md.lexer(src));
 
-/** The sections `treefy review --body` and `treefy files --body` write into a PR body: the PR view draws them from the review. */
+/** The sections `treefy review --body` and `treefy files --body` write into a PR body: left out of its text here, as Review reads them itself. */
 const TREEFY = new Set(["Flow", "Flags", "Changed files"]);
 
 /** Whether a `## Flow` section is treefy's: under it, a heading for each tree doc, or the repos whose own PR has their flows (core's body.ts). An agent that draws its trees there itself names no doc. */

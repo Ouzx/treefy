@@ -596,7 +596,7 @@ function Cards({
   );
 }
 
-/** Its PR's message over the cards, as Review's PR view draws a description, folded and opened on its header (round 17). */
+/** Its PR's message over the cards, drawn as Review's header draws one, folded and opened on its header (round 17). */
 function PrMessage({
   pr,
   named,

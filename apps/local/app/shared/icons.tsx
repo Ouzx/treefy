@@ -260,13 +260,13 @@ export const Command = (p: P) =>
   );
 export const X = (p: P) =>
   svg(<path d="M6 6l12 12M18 6 6 18" />, p, "rotate(90deg)");
-/** A question mark alone, as your agent's "worth a look" (bits.tsx#CallGlyph). */
+/** A question mark alone, as your agent's "worth a look" (shared/calls.tsx#CallGlyph). */
 export const Ask = (p: P) =>
   svg(
     <path d="M8.2 8.6a3.8 3.8 0 1 1 5.6 3.4c-1.2.6-1.8 1.4-1.8 2.7v.4M12 19.6h.01" />,
     p
   );
-/** A tilde, as your agent's doubt (bits.tsx#CallGlyph). */
+/** A tilde, as your agent's doubt (shared/calls.tsx#CallGlyph). */
 export const Tilde = (p: P) =>
   svg(<path d="M4.5 14.2c1.6-3 3.8-3.6 6-2.2s4.4.8 6-2.2" />, p);
 export const Sparkles = (p: P) =>
