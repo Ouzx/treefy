@@ -318,6 +318,25 @@ describe("a node moved or taken out", () => {
     ).toThrow('a node named "Slow tier" already');
   });
 
+  test("moved to another doc, a marker keeps its name there; one named another way there is refused", () => {
+    const other = t("# Tiers", "", "```tree", "Tiers", "└── Cheap", "```", "");
+    const at = "Upload job › Send it";
+    const { to, lost } = moveNode(DOC, at, { under: "" }, other);
+    expect(tree(to!)[0]).toBe("Legend: ① must read");
+    expect(readNode("b.md", to!, "Send it").must).toBe(true);
+    expect(lost).toEqual([]);
+    const later = other.replace("Tiers\n└", "Legend: ① later\nTiers\n└");
+    expect(() => moveNode(DOC, at, { under: "" }, later)).toThrow(
+      '① is "must read" where it is and "later" where it goes'
+    );
+  });
+
+  test("moved out from under a must-read node, it's said to be must-read no more", () => {
+    const out = moveNode(DOC, "Failed:2", { under: "Nightly retry" });
+    expect(out.lost).toEqual(["must-read, from a node above it"]);
+    expect(moveNode(DOC, "Failed:2", { before: "Failed:1" }).lost).toEqual([]);
+  });
+
   test("taken out with all under it and their sections; the last under a root stays", () => {
     const out = deleteNode(DOC, "Pick the batch");
     expect(out.sections).toEqual(["Slow tier"]);

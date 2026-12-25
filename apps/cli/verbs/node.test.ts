@@ -151,7 +151,7 @@ describe("one node of a tree doc", () => {
         "Send it → sent",
       ])
     ).toBe(
-      "Wrote docs/upload.md; the node had ① and 1 note line, which the new line left out.\ndocs/upload.md#Send it\n"
+      "Wrote docs/upload.md; gone with that: ①, 1 note line.\ndocs/upload.md#Send it\n"
     );
     expect(at(dir, "docs/upload.md")).toContain("├── 1. Send it → sent\n");
   });
@@ -307,6 +307,34 @@ describe("a tree doc whole", () => {
         "Legend: ① must read\nWait\n├"
       )
     );
+  });
+
+  test("a tree given without the doc's legend takes it away, and says so; a node moved from under a must-read one too", async () => {
+    const dir = made();
+    const set = (tree: string, ...more: string[]) =>
+      say(dir, ["doc", "set", "docs/wait.md", ...more], tree);
+    expect(
+      await set(
+        "Legend: ① must read\nWait\n├── ① Hold on\n│   └── Ring\n└── Go"
+      )
+    ).toBe("Wrote docs/wait.md.\n");
+    expect(
+      await say(dir, [
+        "node",
+        "move",
+        "docs/wait.md#Ring",
+        "--after",
+        "docs/wait.md#Go",
+      ])
+    ).toBe(
+      "Wrote docs/wait.md; gone with that: must-read, from a node above it.\ndocs/wait.md#Ring\n"
+    );
+    const plain = "Wait\n├── ① Hold on\n└── Go";
+    expect(await set(plain)).toBe(
+      "Wrote docs/wait.md; gone with that: the legend's ① must read.\n"
+    );
+    await set(plain, "--legend", "① must read");
+    expect(await set(plain, "--legend", "")).toBe("Wrote docs/wait.md.\n");
   });
 
   test("moved, the links to it follow; deleted, the arrows to it go", async () => {

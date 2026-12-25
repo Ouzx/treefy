@@ -20,6 +20,7 @@ import {
   newDoc,
   nodeIn,
   own,
+  parse,
   plural,
   readNode,
   readNodes,
@@ -74,7 +75,7 @@ interface Wrote {
   nodes?: string[];
   /** The sections that went with a node, by their headings. */
   sections?: string[];
-  /** The markers and notes a node set to a new line lost, as the line had none. */
+  /** What was there and isn't now, none of it asked for: markers and notes a new line leaves out, a legend a new tree does, must-read by a node above. */
   lost?: string[];
   flags: { text: string; fix: string }[];
 }
@@ -227,9 +228,7 @@ const inWords = ({
           `${plural(sections.length, "section")} gone with it: ${sections.join(", ")}`,
         ]
       : []),
-    ...(lost
-      ? [`the node had ${lost.join(" and ")}, which the new line left out`]
-      : []),
+    ...(lost ? [`gone with that: ${lost.join(", ")}`] : []),
     ...(flags.length
       ? [
           `the review flags ${wrote.length > 1 ? "them" : "it"}, each with its fix`,
@@ -251,6 +250,7 @@ const existing = (top: string, at: string) => {
   }
   return readFileSync(path, "utf-8");
 };
+const legendOf = (md: string) => parse(treeDoc(md)?.tree ?? "").legend;
 /** A change to one doc's own text. */
 const one =
   (make: (md: string) => string) =>
@@ -284,12 +284,23 @@ export const docOf = (
       }
       return { files: new Map([[at, newDoc(title ?? "", tree)]]) };
     }
-    return one((md) => {
-      const alone = title !== undefined || legend !== undefined;
-      const drawn = alone && !tree.trim() ? md : setTree(md, tree);
-      const titled = title === undefined ? drawn : setTitle(drawn, title);
-      return legend === undefined ? titled : setLegend(titled, legend);
-    })(top, at);
+    const md = existing(top, at);
+    const alone = title !== undefined || legend !== undefined;
+    const drawn = alone && !tree.trim() ? md : setTree(md, tree);
+    const titled = title === undefined ? drawn : setTitle(drawn, title);
+    const names = Object.entries(legendOf(md));
+    const now = legendOf(drawn);
+    return {
+      files: new Map([
+        [at, legend === undefined ? titled : setLegend(titled, legend)],
+      ]),
+      lost:
+        legend === undefined
+          ? names.flatMap(([m, name]) =>
+              now[m] ? [] : [`the legend's ${m} ${name}`]
+            )
+          : [],
+    };
   });
 
 /** treefy section set: a node's section, by the node's name, set to the words given, or with no name the root's words; no words remove them. */
@@ -511,13 +522,12 @@ get --json: at (its name), label, line, notes, section, code (what its line and 
     if (verb === "move") {
       const to = await spotAt(ctx.dir, v, more);
       const done = await write(ctx.dir, path, async (top, at) => {
-        const { files, at: now } = await movedNode(
-          io,
-          top,
-          named(at),
-          to.spot(fromTop(top, to.path))
-        );
-        return { files, nodes: [now] };
+        const {
+          files,
+          at: now,
+          lost,
+        } = await movedNode(io, top, named(at), to.spot(fromTop(top, to.path)));
+        return { files, nodes: [now], lost };
       });
       return show(v.json, done, () => inWords(done));
     }

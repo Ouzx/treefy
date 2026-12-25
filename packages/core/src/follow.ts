@@ -136,6 +136,7 @@ export async function movedNode(io: Io, top: string, word: string, to: Spot) {
         )
       : files,
     at: `${into.doc}#${done.name}`,
+    lost: done.lost,
   };
 }
 

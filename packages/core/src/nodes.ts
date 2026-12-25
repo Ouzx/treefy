@@ -508,18 +508,44 @@ export function deleteNode(
   };
 }
 
+/** The names a legend gives the markers on some nodes, put in the legend of the tree they go to; refused where one has another name there. */
+function named(from: Tree, to: Tree, of: Iterable<Node>) {
+  for (const m of new Set([...of].flatMap(markers))) {
+    const [here, there] = [from.legend[m], to.legend[m]];
+    if (here && there && here !== there) {
+      throw new Error(
+        `${m} is "${here}" where it is and "${there}" where it goes: change the marker or a legend first`
+      );
+    }
+    if (here) {
+      to.legend[m] = here;
+    }
+  }
+}
+
+/** Whether a node is must-read in a tree. */
+const mustIn = (tree: Tree, node: Node) =>
+  mustRead(tree).has(nodes(tree).find(([, n]) => n === node)![0]);
+
 /**
  * A node moved with all under it and their sections, in its doc or to another (`to`, that doc's text): both docs after, its name there,
- * and the labels links by its old doc name.
+ * and the labels links by its old doc name. What its markers mean goes along; `lost`, that it was must-read by a node it's no more under.
  */
 export function moveNode(
   md: string,
   words: string,
   spot: Spot,
   to?: string
-): { md: string; to?: string; name: string; labels: string[] } {
+): {
+  md: string;
+  to?: string;
+  name: string;
+  labels: string[];
+  lost: string[];
+} {
   const { tree, node, under, labels, kept, cut } = taken(md, words);
   const there = to === undefined ? tree : parse(docOf(to).tree);
+  const must = mustIn(tree, node);
   const place = spotIn(there, spot);
   if (under.has(place.node)) {
     throw new Error("a node can't move under itself");
@@ -531,16 +557,20 @@ export function moveNode(
       `the doc it goes to has a node named "${clash}" already, whose section it would be taken for: rename one first, with treefy node set --label`
     );
   }
+  named(tree, there, under);
   placed(to ?? md, there, () => {
     cut();
     place.put([node]);
   });
   const [name] = namesAfter(there, [node]);
+  const lost =
+    must && !mustIn(there, node) ? ["must-read, from a node above it"] : [];
   if (to === undefined) {
     return {
       md: withThem(drawn(without(md, kept), tree), kept),
       name: name!,
       labels: [],
+      lost,
     };
   }
   return {
@@ -548,5 +578,6 @@ export function moveNode(
     to: withThem(drawn(to, there), kept),
     name: name!,
     labels,
+    lost,
   };
 }
