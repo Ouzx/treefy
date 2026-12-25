@@ -44,13 +44,6 @@
     color: var(--fg);
     font-weight: 500;
   }
-  .zl-f {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    color: var(--amber);
-    font-weight: 500;
-  }
   .zline .progress {
     gap: 8px;
   }
@@ -70,13 +63,6 @@
     transform: translateY(calc(var(--line) - 100%));
     opacity: 0;
     pointer-events: none;
-  }
-  /* A pane's own bar: over the pane's top, out of sight, but in its place while the pane is at its top; back, under the header */
-  :root[data-zen="slim"] .phead:not(:has(.menu)) {
-    top: -120px;
-  }
-  :root[data-zen="peek"] .phead {
-    top: calc(var(--zh, var(--line)) - var(--line));
   }
   /* A card's bar: only its lowest part, --slim, its row held in it, and what's held under the bar with it */
   :root[data-zen="slim"] :is(.pane, .wmain) .chg > .ch,

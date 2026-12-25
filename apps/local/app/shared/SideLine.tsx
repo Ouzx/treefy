@@ -8,7 +8,7 @@ import { sideWidth, store as kept, zoomOf } from "./util";
 
 /** Each side panel's least and most width in pixels, by its name: what its line, dragged or moved by the keys, keeps it within. */
 const SIDES = {
-  // Review's and Diff's changed files
+  // Diff's changed files
   files: [180, 640],
   // The atlases' side: the PRs', the docs' list, a doc read there
   prs: [260, 900],
@@ -18,16 +18,17 @@ const SIDES = {
   outline: [180, 640],
   // Overview's right column
   overview: [280, 640],
-  // At the left of what they serve: Files' tree and search, the Wizard's steps
+  // At the left of what they serve: Files' tree and search, Review's one tree, the Wizard's steps
   tree: [200, 640, "left"],
+  one: [260, 900, "left"],
   steps: [240, 560, "left"],
 } as const satisfies Record<string, [min: number, max: number, at?: "left"]>;
 
 /**
- * A side panel's inner edge, a line to drag as Review's tree's is (shared/scroll.ts#resizeDrag), drawn just before the panel, at
+ * A side panel's inner edge, a line to drag (shared/scroll.ts#resizeDrag), drawn just before the panel, at
  * the right of the box that holds them both, or just after one at its left: its width set on that box as --side-w, or --side-l at the
  * left, which the stylesheet reads where the window is wide enough to show the panel beside, kept in this browser by the panel's name;
- * a double click puts it back. With `keys`, Shift and ← or → move it a step, as they move Review's tree's line (ADR-096): one line a
+ * a double click puts it back. With `keys`, Shift and ← or → move it a step (ADR-096): one line a
  * page, its main one; a page's other line, keys `inside`, takes them while the focus is in its own panel (ADR-140).
  */
 export function SideLine({

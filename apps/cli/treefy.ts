@@ -12,6 +12,16 @@ if (!(words[0] === "check" && words[1] === "--commit")) {
   leaveHook();
 }
 
+// A reader that has enough closes its end, as head does: the command did its work, so it ends as it would have, saying nothing
+for (const out of [process.stdout, process.stderr]) {
+  out.on("error", (e: NodeJS.ErrnoException) => {
+    if (e.code !== "EPIPE") {
+      console.error(`treefy: ${e.message}`);
+      process.exit(1);
+    }
+  });
+}
+
 try {
   if (words[0] === "--version" && words.length === 1) {
     process.stdout.write(`${pkg.version}\n`);
@@ -29,10 +39,10 @@ try {
     throw new Misused(help().trimEnd());
   }
 } catch (e) {
-  console.error(
-    e instanceof Misused
-      ? e.message
-      : `treefy: ${e instanceof Error ? e.message : e}`
+  const misuse = e instanceof Misused;
+  // Ended once it's written: a slow reader gets all of it
+  process.stderr.write(
+    `${misuse ? "" : "treefy: "}${e instanceof Error ? e.message : e}\n`,
+    () => process.exit(misuse ? 2 : 1)
   );
-  process.exit(e instanceof Misused ? 2 : 1);
 }

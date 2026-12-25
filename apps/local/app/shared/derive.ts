@@ -60,27 +60,6 @@ export const KIND_ORDER: FlagKind[] = [
   "overlap",
 ];
 
-/**
- * The flag after the one named, in the order Flags lists them (by kind), around the end: going on, the first `open` one; going back,
- * the one before. With none named, the first, or going back the last.
- */
-export function flagAfter(
-  flags: readonly Flag[],
-  from: string | undefined,
-  open: (f: Flag) => boolean,
-  back = false
-) {
-  const list = KIND_ORDER.flatMap((k) => flags.filter((f) => f.kind === k));
-  const n = list.length;
-  const at = list.findIndex((f) => f.text === from);
-  // From the one after it (before it, going back) around to itself
-  const start = back ? (at === -1 ? n : at) - 1 : at + 1;
-  return Array.from(
-    { length: n },
-    (_, k) => list[(start + (back ? -k : k) + 2 * n) % n]!
-  ).find(open);
-}
-
 /** A changed tree doc as the review pane reads it. */
 export interface DocView {
   doc: DocChange;
@@ -88,10 +67,8 @@ export interface DocView {
   /** Sections by node id; orphan sections (no node) apart. */
   sections: Map<string, SectionChange>;
   loose: SectionChange[];
-  /** Nodes whose line, notes, gap or section changed. */
+  /** Nodes whose line, notes or section changed. */
   changed: string[];
-  flags: Map<string, Flag[]>;
-  docFlags: Flag[];
   links: Link[];
   /** Its must-read nodes' ids: a marker the legend names must read, and every node under it. */
   must: Set<string>;
@@ -107,26 +84,12 @@ export function docView(r: Review, doc: DocChange): DocView {
   const changed = m.order.filter(
     (id) => touched(m.byId.get(id)!) || !!sections.get(id)?.change
   );
-  const flags = new Map<string, Flag[]>();
-  const docFlags: Flag[] = [];
-  for (const f of r.flags) {
-    if (!("doc" in f) || f.doc !== doc.path) {
-      continue;
-    }
-    if ("node" in f) {
-      flags.set(f.node, [...(flags.get(f.node) ?? []), f]);
-    } else {
-      docFlags.push(f);
-    }
-  }
   return {
     doc,
     m,
     sections,
     loose,
     changed,
-    flags,
-    docFlags,
     links: r.links.filter((l) => l.doc === doc.path),
     must: mustRead(m.tree),
   };
@@ -245,22 +208,6 @@ export function factsOf(
     overlaps,
   };
 }
-
-/** A flag's words without the doc and node it is shown under; git's "hunk" said as the app says it, a change. The PR body keeps the core's words. */
-export const flagWords = (f: Flag, names?: Map<string, string>) => {
-  const node = "node" in f && names?.get(f.node);
-  const pre = "doc" in f ? `${f.doc} › ${node ?? ""}`.trimEnd() : "";
-  const text =
-    node && f.text.startsWith(`${pre}: `)
-      ? f.text.slice(pre.length + 2)
-      : "doc" in f && f.text.startsWith(`${f.doc}: `)
-        ? f.text.slice(f.doc.length + 2)
-        : f.text;
-  return text.replaceAll(
-    /\b(\d+) hunks?\b/g,
-    (_, n: string) => `${n} change${n === "1" ? "" : "s"}`
-  );
-};
 
 /** A hunk's key. */
 export const hk = (file: string, hunk: number) => `${file}\u0000${hunk}`;

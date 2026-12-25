@@ -66,10 +66,12 @@ interface Wrote {
   nodes?: string[];
   /** The sections that went with a node, by their headings. */
   sections?: string[];
+  /** The markers and notes a node set to a new line lost, as the line had none. */
+  lost?: string[];
   flags: { text: string; fix: string }[];
 }
 /** What a change asks for: the files, by path from their repo's top, and what it's about. */
-type Change = { files: Files; nodes?: string[]; sections?: string[] };
+type Change = { files: Files } & Pick<Wrote, "nodes" | "sections" | "lost">;
 
 const bare = (path: string) => path.replace(/\.md$/i, "");
 const lastOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
@@ -132,6 +134,7 @@ async function write(
   const said = (file: string) => fromTop(root, join(top, file));
   return {
     ...(done.sections && { sections: done.sections }),
+    ...(done.lost?.length && { lost: done.lost }),
     ...(done.nodes && {
       nodes: done.nodes.map((n) => {
         const at = nodeIn(n);
@@ -151,20 +154,25 @@ async function write(
   };
 }
 
-/** What a change did, in words: the files, the nodes it was about by their names now, then each flag with its fix. */
-const inWords = ({ wrote, deleted, nodes, sections, flags }: Wrote) => {
+/** What a change did, in words: the files, then each flag with its fix, and last the nodes it was about, a line each, by the names they have now. */
+const inWords = ({
+  wrote,
+  deleted,
+  nodes = [],
+  sections,
+  lost,
+  flags,
+}: Wrote) => {
   const did = [
     ...(deleted.length ? [`deleted ${deleted.join(", ")}`] : []),
     ...(wrote.length ? [`wrote ${wrote.join(", ")}`] : []),
-    ...(nodes?.length
-      ? [
-          `${nodes.length > 1 ? "their names are" : "its name is"} ${nodes.join(", ")}`,
-        ]
-      : []),
     ...(sections?.length
       ? [
           `${plural(sections.length, "section")} gone with it: ${sections.join(", ")}`,
         ]
+      : []),
+    ...(lost
+      ? [`the node had ${lost.join(" and ")}, which the new line left out`]
       : []),
     ...(flags.length
       ? [
@@ -175,6 +183,7 @@ const inWords = ({ wrote, deleted, nodes, sections, flags }: Wrote) => {
   return `${[
     `${did[0]!.toUpperCase()}${did.slice(1)}${flags.length ? ":" : "."}`,
     ...flags.map((f) => `- ${f.text} → ${f.fix}`),
+    ...nodes,
   ].join("\n")}\n`;
 };
 
@@ -266,7 +275,7 @@ export const doc: Command = {
     "doc move <path> <new path>",
     "doc delete <path>",
   ],
-  more: `get prints the tree, which set takes back; --json adds the title, the root's words and every node.
+  more: `get prints the tree, which set takes back. Its --json: path, title, tree, words (the root's), and nodes, as treefy nodes gives them.
 The tree comes on stdin, fenced or plain, and is written as Tidy draws it; the words and sections stay. For a title or a legend alone, give nothing on stdin (</dev/null).
 --legend "① must read" names the markers; "" takes the legend away.
 move and delete change every [[link]] to the doc in this repo's docs. doc edit is doc set.`,
@@ -391,8 +400,10 @@ get prints the node with what's under it as a tree, which set and add take back.
   Try again → once a minute
   │     three times at most
   └── Give up → alert
-set replaces the line and the notes, and what's under it only when given some. --label renames it and keeps the rest. add takes several, a line each.
-move and delete take what's under a node and their sections along; move goes to another doc too.`,
+set replaces the line and the notes, and what's under it only when given some; a number stays when the line gives none. --label renames it and keeps the rest.
+add and move put it last under the node named, or right before or after one; add takes several, a line each. move and delete take what's under a node and their sections along; move goes to another doc too.
+add, set and move end with the node's name as it is now, a line of its own.
+get --json: at (its name), label, line, notes, section, code (what its line and section name), attach (the docs it opens), under, kids, tree, and must, true when it's must-read, else left out.`,
   writes: changes,
   async run(words, ctx) {
     const [verb, after] = verbIn(words, NODE);
@@ -435,11 +446,12 @@ move and delete take what's under a node and their sections along; move goes to 
           ? await wordsOf(ctx, more)
           : undefined;
       const done = await write(ctx.dir, path, async (top, at) => {
-        const { files, at: now } = await changedNode(io, top, named(at), {
-          text,
-          label: v.label,
-        });
-        return { files, nodes: [now] };
+        const {
+          files,
+          at: now,
+          lost,
+        } = await changedNode(io, top, named(at), { text, label: v.label });
+        return { files, nodes: [now], lost };
       });
       return show(v.json, done, () => inWords(done));
     }
@@ -470,7 +482,7 @@ export const nodes: Command = {
   name: "nodes",
   does: "every node of a tree doc by its name, a line each, as the other commands take it",
   use: ["nodes <doc> [--json]"],
-  more: "--json gives each one's line, notes, section, the code it names, the docs it attaches, whether it's must-read, and the nodes above and under it.",
+  more: "--json gives each as treefy node get does: at (its name), label, line, notes, section, code, attach, under, kids, and must, true when it's must-read, else left out.",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     if (!rest[0]) {

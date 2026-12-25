@@ -28,8 +28,17 @@ const {
   VerdictBar,
   verdicts,
 } = await import("./Verdict");
-const { name, project, reviewed, reviews, route, settings, src, toasts } =
-  await import("../../store");
+const {
+  name,
+  noting,
+  project,
+  reviewed,
+  reviews,
+  route,
+  settings,
+  src,
+  toasts,
+} = await import("../../store");
 const { graph, inside } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
@@ -193,6 +202,28 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     inside.value = undefined;
   });
   const said = () => toasts.value.map((t) => t.text);
+
+  test("changes asked for: a note's box opens as a must-fix, and GitHub is asked about once it's gone, unless the verdict was taken back", async () => {
+    settings.value = { ...settings.value, ghVerdict: "ask" };
+    judgeKey("changes", ENTRY, r);
+    await settle();
+    expect(noting.value?.must).toBe(true);
+    expect(askingVerdict.value).toBeUndefined();
+    noting.value = undefined;
+    await settle();
+    expect(askingVerdict.value).toMatchObject({
+      entry: ENTRY,
+      kind: "changes",
+    });
+    // Asked for again, and taken back with the box still open
+    askingVerdict.value = undefined;
+    reviewed.value = {};
+    judgeKey("changes", ENTRY, r);
+    judgeKey("changes", ENTRY, r);
+    noting.value = undefined;
+    await settle();
+    expect(askingVerdict.value).toBeUndefined();
+  });
 
   test("a verdict sent carries the head you reviewed, for the server to check against GitHub's; a head that moved there is said, nothing posted", async () => {
     judgeKey("approve", ENTRY, r);

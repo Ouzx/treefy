@@ -2,12 +2,11 @@
    of the accent along its top. Placed absolutely in that pane's grid area, so it never scrolls nor moves a pane; one pane at a time
    on a narrow screen shows none */
 @media (min-width: 901px) {
-  .panes4,
+  .onepanes,
   .wizard {
     position: relative;
   }
-  .keyed .panes4[data-keys]::before,
-  .keyed .wizard[data-keys]::before {
+  .keyed :is(.onepanes, .wizard)[data-keys]::before {
     content: "";
     position: absolute;
     inset: 0 0 auto;
@@ -18,20 +17,11 @@
     pointer-events: none;
     animation: keyside var(--duration-quick) var(--ease-smooth-out);
   }
-  .keyed .panes4[data-keys="node"]::before {
-    grid-column: 2 / 3;
-  }
-  .keyed .panes4[data-keys="change"]::before {
-    grid-column: 4 / 5;
-  }
-  .keyed .wizard[data-keys="node"]::before {
+  .keyed :is(.onepanes, .wizard)[data-keys="node"]::before {
     grid-column: 1 / 2;
   }
-  .keyed .wizard[data-keys="change"]::before {
+  .keyed :is(.onepanes, .wizard)[data-keys="change"]::before {
     grid-column: 2 / 3;
-  }
-  .keyed .panes4.noflow[data-keys="node"]::before {
-    display: none;
   }
 }
 @keyframes keyside {
@@ -40,8 +30,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .keyed .panes4[data-keys]::before,
-  .keyed .wizard[data-keys]::before {
+  .keyed :is(.onepanes, .wizard)[data-keys]::before {
     animation: none;
   }
 }

@@ -102,7 +102,7 @@ export const answerTo = (
 /**
  * The piece of work a change is part of, seen from the folder `dir`, which what's said of it goes by: its branch, from the first
  * uncommitted line to the PR, a range that ends at the branch's head too; on the integration branch, or on none, what's on top of the
- * commit it's at, as the next change there is another.
+ * commit it's at, `commit:<that>..`, as the next change there is another.
  */
 export async function workOf(
   io: Io,
@@ -118,7 +118,7 @@ export async function workOf(
   const here = await headBranch(io, at);
   if (target.kind === "worktree") {
     const main = (await integration(io, at)).includes(`refs/heads/${here}`);
-    return here && !main ? `branch:${here}` : `commit:${await asked("HEAD")}`;
+    return here && !main ? `branch:${here}` : `commit:${await asked("HEAD")}..`;
   }
   const { from, rev } = target;
   if (from && (await asked(`refs/heads/${rev}`))) {

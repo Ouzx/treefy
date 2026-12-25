@@ -1,22 +1,39 @@
-import { broken, catalog, factsOf, plural } from "@treefy/core";
+import { catalog, factsOf, plural, standing } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
 import { linkedAt, topOf } from "../shared/repo";
 
-/** How the repo's tree docs stand, whatever changed: what the app's Overview says of them, and every reference and section that names nothing. */
+/** How the repo's tree docs stand, whatever changed: what they hold and name, the ones the root can't reach, what names nothing, and the ones two changes write. */
 async function healthOf(dir: string) {
   const top = topOf(dir);
-  const cat = await catalog(io, top);
-  const { byFile: _, loose, overlaps, ...facts } = factsOf(cat);
+  const linked = await linkedAt(top);
+  const [cat, { docs, ...now }] = await Promise.all([
+    catalog(io, top),
+    standing(io, top, linked),
+  ]);
+  // A doc only another branch has is in the catalog too: none of these
+  const here = new Set(docs);
+  const { rooted, reached, loose } = factsOf({
+    ...cat,
+    flows: cat.flows.flatMap((f) =>
+      here.has(f.path)
+        ? [{ ...f, attach: f.attach.filter((a) => here.has(a.doc)) }]
+        : []
+    ),
+  });
   return {
-    docs: cat.flows.length,
-    ...facts,
+    docs: docs.length,
+    ...now,
+    rooted,
+    reached,
     roots: cat.roots ?? [],
     unreachable: loose.map((f) => f.path),
-    overlaps: overlaps.map((f) => ({ doc: f.path, changes: f.variants })),
-    broken: await broken(io, top, await linkedAt(top)),
+    overlaps: factsOf(cat).overlaps.map((f) => ({
+      doc: f.path,
+      changes: f.variants,
+    })),
   };
 }
 type Health = Awaited<ReturnType<typeof healthOf>>;
@@ -55,6 +72,8 @@ export const health: Command = {
   name: "health",
   does: "how all the docs stand: what the root can't reach, what names nothing, what two changes write",
   use: ["health [--json]"],
+  more: `Of the docs in the folders here, committed or not; a reference in a section counts as one on a line does.
+--json: docs, nodes, refs, files, rooted, roots, reached, unreachable, overlaps ({doc, changes}), broken (flags, each with its text).`,
   async run(words, ctx) {
     const { values } = read(words, {}, 0);
     const h = await healthOf(ctx.dir);

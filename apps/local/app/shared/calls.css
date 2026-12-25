@@ -55,7 +55,14 @@ button.call:hover {
 button.call:active {
   transform: scale(0.9);
 }
-.chip.must {
-  background: var(--red-soft);
+/* Must read: a stop sign on the line of the node that sets it (shared/bits.tsx#MustMark) */
+.mustmark {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-inline: 6px;
   color: var(--red);
+  vertical-align: -3px;
 }

@@ -163,7 +163,10 @@ function Box({ n }: { n: Noting }) {
       keepDraft(key, all[before]);
       return all[before];
     }
-    return all[key] ?? { text: "", images: [] };
+    return {
+      ...(all[key] ?? { text: "", images: [] }),
+      ...(n.must && { must: true }),
+    };
   });
   const [state, setState] = useState<Sends>("rest");
   const [why, setWhy] = useState("");

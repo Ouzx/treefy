@@ -22,7 +22,6 @@ export function FilesPane({
   titles,
   gen,
   current,
-  unexplained = true,
   onPick,
 }: {
   review: Review;
@@ -30,18 +29,9 @@ export function FilesPane({
   titles: ReadonlyMap<string, string>;
   gen: (path: string) => boolean;
   current?: string;
-  /** Whether a file some of which no node explains says so: not in a repo with no tree docs, where none does (Diff). */
-  unexplained?: boolean;
   onPick: (path: string) => void;
 }) {
   const m = marks.value;
-  const loose = useMemo(
-    () =>
-      new Set(
-        review.flags.flatMap((f) => (f.kind === "unexplained" ? [f.file] : []))
-      ),
-    [review]
-  );
   const byPath = useMemo(
     () => new Map(review.files.map((f) => [f.path, f])),
     [review]
@@ -79,9 +69,6 @@ export function FilesPane({
           const lines = f.hunks.flatMap((h) => h.lines);
           return (
             <>
-              {unexplained && loose.has(f.path) && (
-                <span class="dot amber" title="Some of it no node explains" />
-              )}
               <span class="num cnt">
                 <span class="plus">
                   +{lines.filter((l) => l[0] === "+").length}

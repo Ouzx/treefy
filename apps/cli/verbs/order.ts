@@ -185,7 +185,7 @@ export const order: Command = {
   name: "order",
   does: "the merge order of every PR open; given all the branches, the first first, it's that from now on",
   use: ["order [--json]", "order set <branch>...", "order <branch>..."],
-  more: "Each piece of work with its PRs, its size and commits, what it merges after and whose lines it changes too: weigh those, then give the whole order back.",
+  more: "Each piece of work with its PRs, its size and commits, what it merges after and whose lines it changes too: weigh those, then give the whole order back.\n--json, of each: id (its branch), says, prs, after, conflicts, placed, draft, added, removed, commits.",
   writes: (words) => words.some((w) => !w.startsWith("-")),
   async run(words, ctx) {
     const { values, rest } = read(words, {}, Infinity);

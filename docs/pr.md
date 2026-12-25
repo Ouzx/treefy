@@ -4,14 +4,14 @@
 A pull request's flow: every PR carries the flows it changes, their changes marked, every flag answered, and its changed files (skills/treefy/SKILL.md, apps/cli/treefy.ts)
 ├── 1. The flows and the flags → `treefy review --body` → packages/core/src/body.ts#parts
 │   ├── Each tree doc the change touches or that explains its code → its tree diff, then each section it changed → packages/core/src/body.ts#flows
-│   ├── Each flag on a line of its own, to answer → packages/core/src/body.ts#flagged
+│   ├── Each flag on a line of its own, with the answer kept to it
 │   ├── No tree doc touched → no `## Flow`
-│   ├── Flows past half a body's room → the rest in comments headed Flow, continued, each within GitHub's limit, a doc never cut; `treefy review --comments <folder>` writes each → packages/core/src/body.ts#parts, apps/cli/treefy.ts#prPartsOf
+│   ├── Flows past half a body's room → the rest in comments headed Flow, continued, each within GitHub's limit, a doc never cut; `treefy review --comments <folder>` writes each → packages/core/src/body.ts#parts, apps/cli/verbs/review.ts#prPartsOf
 │   └── A workspace's own PR → each repo with a PR of its own for the branch linked, its flows left to that PR → apps/cli/shared/repo.ts#elsewhereOf
 ├── 2. The body → what changed and why on top, an answer after each flag, the closing lines last
 │   ├── A flag left unanswered → no PR → packages/core/src/body.ts#unanswered
-│   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/treefy.ts#SHOWN)
-│   │     each answer read back by its flag, as the app's PR view shows it beside the flag (packages/core/src/body.ts#answered)
+│   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/verbs/check.ts#SHOWN)
+│   │     each answer read back by its flag (packages/core/src/body.ts#answered)
 │   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/shared/repo.ts#folder, apps/cli/verbs/ready.ts#readyOf
 ├── 3. Open the PR → `gh pr create`, then each flow comment with `gh pr comment`
 │     before it, each commit: the commit-msg hook's treefy check --commit <message file>, the flags of what's staged, reviewed as the commit it makes, each fixed or answered → apps/cli/verbs/commit.ts#commitFlags
@@ -34,7 +34,11 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 
 ## The flows and the flags
 
-The review compares the branch against where it left `main`, its merge base: changes `main` got since are not the PR's. A flag that points at a mistake is fixed before the PR ([[docs/change]]); the rest are answered in the body, each on its line as `- <flag> → <answer>`.
+The review compares the branch against where it left `main`, its merge base: changes `main` got since are not the PR's. A flag that points at a mistake is fixed before the PR ([[docs/change]]); the rest are answered, each by its id with `treefy flag set`, and the body gives each on its line, `- <flag> → <answer>`.
+
+## Each flag on a line of its own, with the answer kept to it
+
+packages/core/src/body.ts#flagged writes the answer `treefy flag set` kept, or the one an open PR of the change gives already, so a body built again loses none (apps/cli/verbs/review.ts#prPartsOf).
 
 ## Flows past half a body's room
 

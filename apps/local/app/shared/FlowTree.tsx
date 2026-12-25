@@ -1,16 +1,14 @@
 import { textOf } from "@treefy/core";
-import type { Doubted, Span, TourStep, Tree } from "@treefy/core";
+import type { Span, TourStep, Tree } from "@treefy/core";
 import type { ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
+import { useRef, useState } from "preact/hooks";
 
-import { set, settings } from "../store";
 import { CallPop } from "./AgentCall";
-import { Pill, Spans } from "./bits";
-import { Check, Flag, Message } from "./icons";
-import { enterOpens } from "./keys";
+import { MustMark, Pill, Spans } from "./bits";
+import { Check } from "./icons";
 import type { State } from "./marks";
 import { tip } from "./Tip";
-import { groups, parts, titled, unmarked } from "./tree";
+import { groups, isMust, parts, titled, unmarked } from "./tree";
 import type { Group } from "./tree";
 
 /** What a node shows beside its words. */
@@ -21,23 +19,12 @@ export interface Decor {
   share?: number;
   /** Its line, notes or section changed. */
   changed?: boolean;
-  /** Its section, and whether its words changed. */
-  section?: { changed: boolean };
-  /** Whether its section and flags show under it. */
-  open?: boolean;
-  flags?: number;
-  /** The code changes it explains. */
+  /** The code changes it explains: its dot says it has some. */
   codes?: number;
-  /** Open notes left on it. */
-  notes?: number;
   /** The nodes a fold hides under it. */
   hidden?: number;
-  /** A must-read node: its changes read first, each checked on its own. */
-  must?: boolean;
   /** The pre-review's calls on it, behind your agent's mark: the worst one's, which shows them hovered and opens them pressed. */
   calls?: readonly TourStep[];
-  /** Your agent's doubts on it, behind the same mark. */
-  doubts?: readonly Doubted[];
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -48,30 +35,28 @@ export interface TreeProps {
   doc?: string;
   closed?: ReadonlySet<string>;
   keep?: (id: string) => boolean;
+  /** The node lit; left out, the one pressed last. */
   sel?: string;
-  linked?: ReadonlySet<string>;
   decor?: (id: string) => Decor;
-  /** What opens under a node: its section, its flags. */
-  under?: (id: string) => ComponentChildren;
   onPress?: (id: string) => void;
   onFold?: (id: string) => void;
   onCheck?: (id: string) => void;
-  onOpen?: (id: string) => void;
-  onComment?: (id: string) => void;
   onRef?: (p: Place) => void;
   onWiki?: (l: { doc: string; node?: string }) => void;
+  /** Beside what says a node in full, so the one pressed stays on its line too. */
   dense?: boolean;
-  /** Every node in full, whatever Details says. */
-  full?: boolean;
 }
 
 /**
- * A tree as blocks, one a node with its notes, so whatever marks a node (pressed, linked, reviewed) covers its notes too.
- * Modern draws each level's line and a dot a node; classic keeps the text rails the doc holds.
+ * A tree as blocks: each level's line, a dot a node, a node on one line, its name first. The one pressed reads in full, what it says, its
+ * notes and its code, till it's pressed again, unless the tree is drawn `dense`, beside what says it. One lit from elsewhere stays on
+ * its line, so nothing moves under a pointer that only passes.
  */
 export function FlowTree(props: TreeProps) {
-  const classic = settings.value.tree === "classic";
   const list = groups(props.tree, props.closed, props.keep);
+  const at = props.doc ?? props.tree;
+  const [own, setOwn] = useState<{ at: unknown; id: string }>();
+  const open = own?.at === at ? own.id : undefined;
   // The node unfolded last: the nodes it shows now grow in under it, a beat apart; another tree starts still
   const grew = useRef<string | undefined>(undefined);
   const drawn = useRef(props.tree);
@@ -79,16 +64,22 @@ export function FlowTree(props: TreeProps) {
     drawn.current = props.tree;
     grew.current = undefined;
   }
-  const p = props.onFold
-    ? {
-        ...props,
-        onFold: (id: string) => ((grew.current = id), props.onFold!(id)),
-      }
-    : props;
+  const { onFold, onPress } = props;
+  const p: TreeProps = {
+    ...props,
+    sel: "sel" in props ? props.sel : open,
+    onPress: (id: string) => {
+      setOwn(id === open ? undefined : { at, id });
+      onPress?.(id);
+    },
+    ...(onFold && {
+      onFold: (id: string) => ((grew.current = id), onFold(id)),
+    }),
+  };
   let k = 0;
   return (
     <div
-      class={`ftree ${classic ? "classic" : "modern"} ${props.dense ? "dense" : ""}`}
+      class={`ftree ${props.dense ? "dense" : ""}`}
       role="tree"
       data-at={props.doc && JSON.stringify({ doc: props.doc })}
     >
@@ -96,8 +87,8 @@ export function FlowTree(props: TreeProps) {
         <Block
           key={g.id}
           g={g}
-          classic={classic}
           p={p}
+          full={g.id === open && !props.dense}
           grow={
             grew.current && g.id.startsWith(`${grew.current}.`)
               ? k++
@@ -114,28 +105,22 @@ const sign = (d?: string) => (d === "+" ? "+" : d === "-" ? "−" : "");
 
 function Block({
   g,
-  classic,
   p,
+  full,
   grow,
 }: {
   g: Group;
-  classic: boolean;
   p: TreeProps;
+  full: boolean;
   grow?: number;
 }) {
   const d = p.decor?.(g.id) ?? {};
-  const pressable = !!p.onPress;
-  // Modern draws a node on one line, its name first, the picked one too: what it says in full reads beside the tree; all of them in
-  // full with Details on
-  const full = classic || p.full || settings.value.details;
   const cls = [
-    "grp",
+    "grp press",
     g.gap && "gap",
     p.sel === g.id && "sel",
-    p.linked?.has(g.id) && "linked",
     d.state === "done" && "done",
-    pressable && "press",
-    !classic && (full ? "full" : "short"),
+    full ? "full" : "short",
     grow !== undefined && "grow",
   ]
     .filter(Boolean)
@@ -144,8 +129,13 @@ function Block({
     <Spans spans={spans} onRef={p.onRef} onWiki={p.onWiki} />
   );
   const pills = (marks: string[]) =>
-    marks.map((mk) => <Pill key={mk} mark={mk} name={p.tree.legend[mk]} />);
-  const extra = p.under?.(g.id);
+    marks.map((mk) =>
+      isMust(mk, p.tree.legend) ? (
+        <MustMark key={mk} />
+      ) : (
+        <Pill key={mk} mark={mk} name={p.tree.legend[mk]} />
+      )
+    );
   return (
     <div
       class={cls}
@@ -154,74 +144,72 @@ function Block({
       style={{ "--d": g.depth, "--i": grow, "--o": g.hue }}
       role="treeitem"
       aria-selected={p.sel === g.id}
-      onClick={pressable ? () => p.onPress!(g.id) : undefined}
+      // A press on what its words name is that one's; one that picks words picks them alone
+      onClick={(e) =>
+        !(e.target as Element).closest("[data-path], [data-doc]") &&
+        getSelection()?.isCollapsed !== false &&
+        p.onPress!(g.id)
+      }
     >
-      {classic && g.gap && (
-        <div class={`gl ${tone(g.gap.diff)}`}>
-          <span class="gm">{sign(g.gap.diff)}</span>
-          <span class="rails">{g.gap.rails}</span>
-        </div>
-      )}
       <div class={`gl ${tone(g.diff)}`}>
         <span class="gm">{sign(g.diff)}</span>
-        {classic && <span class="rails">{g.rails}</span>}
         <span class="gt" title={full ? undefined : textOf(g.spans)}>
-          {classic ? (
-            words(g.lead)
-          ) : (
-            <Words
-              spans={g.spans}
-              words={words}
-              pills={pills}
-              full={full}
-              root={g.depth === 0}
+          <Words
+            spans={g.spans}
+            words={words}
+            pills={pills}
+            full={full}
+            root={g.depth === 0}
+          />
+        </span>
+        <span class="gside">
+          {d.calls && <CallPop calls={d.calls} />}
+          {d.state && p.onCheck && (
+            <CheckButton
+              state={d.state}
+              share={d.share}
+              onClick={() => p.onCheck!(g.id)}
+              label="its changes"
             />
           )}
         </span>
-        <Side g={g} d={d} p={p} />
       </div>
       {full &&
-        g.notes.map((n, i) => (
-          <div key={i} class={`gn ${tone(n.diff)}`}>
-            <span class="gm">{sign(n.diff)}</span>
-            {classic && <span class="rails">{n.rails}</span>}
-            <span class="gt">
-              {classic
-                ? words(n.spans)
-                : (({ marks, spans }) => [pills(marks), words(spans)])(
-                    unmarked(n.spans)
-                  )}
-            </span>
-          </div>
-        ))}
-      {extra && (
-        <div class="gx" onClick={(e) => e.stopPropagation()}>
-          {extra}
-        </div>
-      )}
-      {!classic && <Guides g={g} d={d} onFold={p.onFold} />}
+        g.notes.map((n, i) => {
+          const { marks, spans } = unmarked(n.spans);
+          return (
+            <div key={i} class={`gn ${tone(n.diff)}`}>
+              <span class="gm">{sign(n.diff)}</span>
+              <span class="gt">
+                {pills(marks)}
+                {words(spans)}
+              </span>
+            </div>
+          );
+        })}
+      <Guides g={g} d={d} onFold={p.onFold} />
     </div>
   );
 }
 
 /**
- * A node's words, modern: its step or option as a badge, its markers as pills, then its name; on one line, what it says follows a dot, quieter, and its code is left
- * for when it opens; in full, what it says is a line of its own and its code a row of chips under it.
+ * A node's words: its step or option as a badge, its markers, then its name; on one line, what it says follows a dot, quieter; in full,
+ * what it says is a line of its own and its code a row of chips under it.
  */
 function Words({
   spans,
   words,
-  pills = (marks) => marks.map((mk) => <Pill key={mk} mark={mk} />),
-  full = true,
-  root = false,
+  pills,
+  full,
+  root,
 }: {
   spans: Span[];
   words: (s: Span[]) => ComponentChildren;
-  /** Its markers as pills, named by the tree's legend where the tree is at hand. */
-  pills?: (marks: string[]) => ComponentChildren;
-  full?: boolean;
+  /** Its markers, named by the tree's legend. */
+  pills: (marks: string[]) => ComponentChildren;
+  full: boolean;
   /** A tree's root: on one line, its title alone sets the tree's width, what follows its colon fills what's left (shared/tree.ts#titled). */
-  root?: boolean;
+  root: boolean;
 }) {
   const fix = (list: Span[]) =>
     list.flatMap((s, j): Span[] =>
@@ -267,71 +255,11 @@ function Words({
   );
 }
 
-/** Every node in full, or each on one line with the picked one in full. */
-export function DetailsToggle() {
-  const on = settings.value.details;
-  return (
-    <button
-      type="button"
-      class="btn small ghost"
-      aria-pressed={on}
-      {...tip(
-        on
-          ? "Show each node on one line"
-          : "Show every node in full: what it says, and its code",
-        "details"
-      )}
-      onClick={() => set({ details: !on })}
-    >
-      Details
-    </button>
-  );
-}
-
 /** Where a line sits in a tree, as its guides draw it. */
 export type Geo = Pick<
   Group,
   "id" | "depth" | "guides" | "last" | "kids" | "open" | "diff"
 >;
-
-/** One node on one line, as the map lists it: its levels' lines, its dot and its words. */
-export function TreeLine({
-  g,
-  d = {},
-  onPress,
-}: {
-  g: Group;
-  d?: Decor;
-  onPress?: () => void;
-}) {
-  const classic = settings.value.tree === "classic";
-  const words = (s: Span[]) => <Spans spans={s} />;
-  return (
-    <div
-      class={`grp one ${d.state === "done" ? "done" : ""} ${onPress ? "press" : ""}`}
-      style={{ "--d": g.depth, "--o": g.hue }}
-      onClick={onPress}
-      {...(onPress && {
-        role: "button",
-        tabIndex: 0,
-        onKeyDown: (e: KeyboardEvent) => enterOpens(e, onPress),
-      })}
-    >
-      <div class={`gl ${tone(g.diff)}`}>
-        <span class="gm">{sign(g.diff)}</span>
-        {classic && <span class="rails">{g.rails}</span>}
-        <span class="gt">
-          {classic ? (
-            words(g.lead)
-          ) : (
-            <Words spans={g.spans} words={words} full={false} />
-          )}
-        </span>
-      </div>
-      {!classic && <Guides g={g} d={d} />}
-    </div>
-  );
-}
 
 /** What a dot says, by its kind: its tooltip, and the legend's words. */
 export const DOTS = {
@@ -428,84 +356,6 @@ export function Guides({
           {dot}
         </span>
       )}
-    </span>
-  );
-}
-
-/** What sits at the end of a node's line: its chips, a note button, its check. */
-function Side({ g, d, p }: { g: Group; d: Decor; p: TreeProps }) {
-  const open = d.section || d.flags;
-  return (
-    <span class="gside">
-      {d.must ? (
-        <span
-          class="chip must"
-          title="Must read: its changes come first, each checked on its own"
-        >
-          must read
-        </span>
-      ) : null}
-      {open && !p.onOpen ? (
-        <span
-          class={`chip ${d.section?.changed ? "sec changed" : d.section ? "sec" : "flag"}`}
-          title={`${d.section ? "Its section" : ""}${d.section && d.flags ? " and " : ""}${d.flags ? "its flags" : ""}: beside the tree once it's picked`}
-        >
-          {d.section ? "§" : null}
-          {d.flags ? (
-            <>
-              <Flag size={11} /> {d.flags}
-            </>
-          ) : null}
-        </span>
-      ) : open ? (
-        <button
-          type="button"
-          class={`chip ${d.section?.changed ? "sec changed" : d.section ? "sec" : "flag"} ${d.open ? "on" : ""}`}
-          title={
-            d.open
-              ? "Close what hangs under it"
-              : `Open ${d.section ? "its section" : ""}${d.section && d.flags ? " and " : ""}${d.flags ? "its flags" : ""} (o)`
-          }
-          aria-expanded={!!d.open}
-          onClick={(e) => (e.stopPropagation(), p.onOpen?.(g.id))}
-        >
-          {d.section ? "§" : null}
-          {d.flags ? (
-            <>
-              <Flag size={11} /> {d.flags}
-            </>
-          ) : null}
-        </button>
-      ) : null}
-      {d.codes ? (
-        <span class="chip link" title="Code changes it explains">
-          {d.codes}
-        </span>
-      ) : null}
-      {d.hidden ? <span class="chip">+{d.hidden}</span> : null}
-      {p.onComment && (
-        <button
-          type="button"
-          class={`cm ${d.notes ? "has" : ""}`}
-          {...tip("Add it to the review session", "note")}
-          aria-label="Add it to the review session"
-          onClick={(e) => (e.stopPropagation(), p.onComment!(g.id))}
-        >
-          <Message size={13} />
-          {d.notes ? <span>{d.notes}</span> : null}
-        </button>
-      )}
-      {d.calls?.length || d.doubts?.length ? (
-        <CallPop calls={d.calls} doubts={d.doubts} />
-      ) : null}
-      {d.state && p.onCheck ? (
-        <CheckButton
-          state={d.state}
-          share={d.share}
-          onClick={() => p.onCheck!(g.id)}
-          label="its changes"
-        />
-      ) : null}
     </span>
   );
 }

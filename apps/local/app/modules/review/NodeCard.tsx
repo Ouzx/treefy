@@ -1,104 +1,171 @@
-import { symbolLines } from "@treefy/core";
+import { docDiff, resolveLink, symbolLines, treeDoc } from "@treefy/core";
+import type { Catalog, Review } from "@treefy/core";
 import { useMemo } from "preact/hooks";
 
-import { CallPop } from "../../shared/AgentCall";
-import { Spans } from "../../shared/bits";
-import { flagWords, KINDS } from "../../shared/derive";
+import { docView } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
-import { nodeCalls } from "../../shared/first";
-import { CheckButton } from "../../shared/FlowTree";
 import { paint, useTokens } from "../../shared/highlight";
-import { External, Flag as FlagIcon, PathIcon } from "../../shared/icons";
-import type { State } from "../../shared/marks";
-import { codeOf, repoFiles } from "../../shared/named";
+import { PathIcon } from "../../shared/icons";
+import { fileNamed, openRefAt, repoFiles } from "../../shared/named";
 import { useText } from "../../shared/text";
-import { ancestors, rootOf } from "../../shared/tree";
 import { plural, splitPath } from "../../shared/util";
-import { active, go, prereviews, route, reviews } from "../../store";
+import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
-import { Section } from "./FlowPane";
+import { joined } from "./one";
+import type { Joined, One, Pair } from "./one";
+import { linesOf, prose, refsOf, short } from "./prose";
 
-/** A node's flags, each once: the notes that head its section, in the section's frame. Its agent's calls are its mark's (CallPop). */
-function nodeNotes(v: DocView, id: string) {
-  const flags = new Map(
-    (v.flags.get(id) ?? []).map((f) => [flagWords(f, v.m.names), f] as const)
+/** What a node says: the doc's nodes it stands for, and how it changed. */
+type Says = Pick<One, "key" | "kind" | "pairs">;
+
+/** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
+function saysOf(v: DocView, id: string): Says {
+  const find = (list: readonly Joined[]): Joined | undefined => {
+    for (const x of list) {
+      const got = x.id === id || x.was === id ? x : find(x.kids);
+      if (got) {
+        return got;
+      }
+    }
+    return undefined;
+  };
+  const x = find(joined(v));
+  const diff = v.m.byId.get(id)?.diff;
+  const pair: Pair =
+    x?.was === undefined
+      ? diff === "-"
+        ? { was: { v, id } }
+        : { now: { v, id } }
+      : { now: { v, id: x.id }, was: { v, id: x.was } };
+  return {
+    key: `${v.doc.path}#${id}`,
+    kind: pair.was ? (pair.now ? "chg" : "del") : diff === "+" ? "add" : "",
+    pairs: v.m.byId.has(id) ? [pair] : [],
+  };
+}
+
+/** A doc as a review reads it, its sections with it: the review's, else, for one the change leaves alone, once its text is read. */
+function useWhole(
+  v: DocView | undefined,
+  review: Review | undefined
+): DocView | undefined {
+  const own = v && review?.docs.some((d) => d.path === v.doc.path);
+  const text = useText(own ? undefined : v?.doc.path);
+  return useMemo(() => {
+    const td = !own && text ? treeDoc(text) : undefined;
+    return v && review && td
+      ? docView(review, { ...v.doc, ...docDiff(td, td) })
+      : v;
+  }, [v, own, text, review]);
+}
+
+/** The tree doc a link in another names, as its repo's docs write it. */
+const docNamed = (cat: Catalog, from: string, link: string) => {
+  const [repo = ""] = Object.keys(project.value?.inner ?? {})
+    .map((r) => `${r}/`)
+    .filter((r) => from.startsWith(r))
+    .sort((a, b) => b.length - a.length);
+  const path = resolveLink(
+    cat.flows.map((f) => f.path),
+    link,
+    repo
   );
-  if (!flags.size) {
+  return cat.flows.find((f) => f.path === path);
+};
+
+/**
+ * What a node says, to read: its line after its name, its notes and its section as one text, the words the change added and took away
+ * marked in place, what it left alone folded between them. A reference is a word: pressed, what it names opens right there, over the
+ * page (shared/named.ts#peek). With no change of its own code under it (`has`), the code it names, last.
+ */
+export function NodeWords({ says, has }: { says: Says; has: boolean }) {
+  const review = reviews.value.get(active.value ?? "");
+  const main = (says.pairs[0]?.now ?? says.pairs[0]?.was)?.v;
+  const whole = useWhole(main, review);
+  const cat = project.value?.catalog;
+  const o = useMemo(() => {
+    const full = <T extends { v: DocView } | undefined>(p: T): T =>
+      p && whole && p.v === main ? { ...p, v: whole } : p;
+    return {
+      ...says,
+      pairs: says.pairs.map((p) => ({ now: full(p.now), was: full(p.was) })),
+    };
+  }, [says, whole]);
+  const doc = main?.doc.path ?? "";
+  const text = useMemo(
+    () => prose(linesOf(o), (to) => cat && docNamed(cat, doc, to)),
+    [o, cat]
+  );
+  const listed = repoFiles();
+  const named = useMemo(
+    () => [
+      ...new Map(
+        (has ? [] : refsOf(o)).map((r) => {
+          const path = fileNamed(doc, r.path, review);
+          return [`${path}#${r.symbol ?? r.line ?? ""}`, r];
+        })
+      ).values(),
+    ],
+    [o, has, review, listed]
+  );
+  if (!text.length && !named.length) {
     return null;
   }
   return (
-    <div class="nnotes">
-      {[...flags].map(([words, f]) => (
-        <div
-          class="flagline"
-          key={words}
-          data-at={JSON.stringify({
-            doc: v.doc.path,
-            node: v.m.names.get(id) ?? id,
-            quote: `${KINDS[f.kind].title}: ${words}`,
-          })}
-        >
-          <FlagIcon size={14} />
-          <span>
-            <b>{KINDS[f.kind].title}:</b> {words}
-          </span>
-        </div>
-      ))}
+    <div
+      class="says prose"
+      key={says.key}
+      onClick={(e) =>
+        void openRefAt(doc, e, { entry: active.value, side: "head" }, review)
+      }
+    >
+      {text.map(({ html, more }, i) =>
+        more ? (
+          <details key={i}>
+            <summary>{more} more lines</summary>
+            <div dangerouslySetInnerHTML={{ __html: html }} />
+          </details>
+        ) : (
+          <div key={i} dangerouslySetInnerHTML={{ __html: html }} />
+        )
+      )}
+      {named.length > 0 && (
+        <p class="saysof">
+          Its code:{" "}
+          {named.map((r, i) => (
+            <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
+              {i > 0 && ", "}
+              <button
+                type="button"
+                class="hereref"
+                data-path={r.path}
+                data-line={r.line}
+                data-symbol={r.symbol}
+              >
+                {short(r)}
+              </button>
+            </span>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
 
-/**
- * The node picked, as one card: where it sits, what its line and notes say, your agent's calls behind their mark and the node's own
- * check at its right (the root's its flow's), then its flags, its section, and the code it names when no change backs it; each part
- * ruled off from the next.
- */
+/** A node's words under a title drawn elsewhere: a Wizard step's, whose tree and heading name it. */
 export function NodeCard({
   v,
   id,
   has,
-  bare,
-  check: mine,
   sel,
-  onPick,
 }: {
   v: DocView;
   id: string;
   has: boolean;
-  bare?: boolean;
   /** What the keys act on: no change of it is picked. */
   sel?: boolean;
-  /** A press on it picks it, so Space marks the node. */
-  onPick?: () => void;
-  /** Its own check: its code's changes, else its own lines; the root's, its flow's. None in the Wizard, whose step has its own. */
-  check?: { state: State; share: number; onCheck: () => void };
 }) {
-  const listed = repoFiles();
-  const review = reviews.value.get(active.value ?? "");
-  const n = v.m.byId.get(id);
-  const s = v.sections.get(id);
-  const flags = v.flags.get(id) ?? [];
-  const calls = nodeCalls(
-    prereviews.value.get(active.value ?? ""),
-    v.doc.path,
-    v.m.names.get(id) ?? id
-  );
-  const notes = nodeNotes(v, id);
-  const crumbs = ancestors(id).map((a) => v.m.names.get(a) ?? a);
-  const named = useMemo(() => {
-    const seen = new Map<
-      string,
-      { path: string; line?: number; symbol?: string }
-    >();
-    for (const pl of n ? codeOf(v.doc.path, n, review) : []) {
-      seen.set(`${pl.path}#${pl.symbol ?? pl.line ?? ""}`, pl);
-    }
-    return [...seen.values()];
-  }, [n, review, listed]);
-  if (!n) {
-    return null;
-  }
-  const empty = !has && !named.length && !s && !flags.length && !calls.length;
+  const says = useMemo(() => saysOf(v, id), [v, id]);
   return (
     <div
       class={`nodecard ${sel ? "sel" : ""}`}
@@ -106,86 +173,8 @@ export function NodeCard({
         doc: v.doc.path,
         node: v.m.names.get(id) ?? id,
       })}
-      onClick={(e) =>
-        !(e.target as Element).closest("button, a, input") &&
-        getSelection()?.isCollapsed !== false &&
-        onPick?.()
-      }
     >
-      {(!bare || mine) && (
-        <div class="nch">
-          {!bare && crumbs.length > 0 && (
-            <div class="crumbs">{crumbs.join(" › ")} ›</div>
-          )}
-          <div class="ncrow">
-            {!bare && (
-              <div class="nt">
-                {/* Its leader dots, padded in the doc to line up with its siblings', read as the tree's rows read them: a dot */}
-                <Spans
-                  spans={n.spans.map((x) =>
-                    x.kind === "leader" ? { ...x, text: " · " } : x
-                  )}
-                />
-              </div>
-            )}
-            {mine && (
-              <span class="ncside">
-                {calls.length > 0 && <CallPop calls={calls} />}
-                <CheckButton
-                  state={mine.state}
-                  share={mine.share}
-                  onClick={mine.onCheck}
-                  label={
-                    id === rootOf(v.m.order) ? "the whole flow" : "this node"
-                  }
-                />
-              </span>
-            )}
-          </div>
-          {!bare && n.notes.length > 0 && (
-            <div class="nn">
-              {n.notes.map((x, i) => (
-                <div
-                  key={i}
-                  class={x.diff === "+" ? "add" : x.diff === "-" ? "del" : ""}
-                >
-                  <Spans spans={x.spans} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-      {notes}
-      {s && (
-        <Section
-          key={`${v.doc.path}#${id}`}
-          heading={s.heading}
-          lines={s.lines}
-          change={s.change}
-        />
-      )}
-      {!has && named.length > 0 && (
-        <div class="named">
-          <div class="nh">
-            The code it names
-            {v.doc.status === "unchanged" && !v.links.length
-              ? ""
-              : ", unchanged here"}
-          </div>
-          {named.map((pl) => (
-            <NamedCode
-              key={`${pl.path}#${pl.symbol ?? pl.line ?? ""}`}
-              place={pl}
-            />
-          ))}
-        </div>
-      )}
-      {!bare && empty && (
-        <div class="ncnone faint">
-          This node names no code and has no section.
-        </div>
-      )}
+      <NodeWords says={says} has={has} />
     </div>
   );
 }
@@ -226,7 +215,7 @@ export function NamedCode({
       <div class="ch">
         <div class="chin">
           <PathIcon path={place.path} size={14} />
-          <span class="fp">
+          <span class="fp" title={place.path}>
             <span class="dir">{splitPath(place.path).dir}</span>
             {splitPath(place.path).name}
           </span>
@@ -237,25 +226,6 @@ export function NamedCode({
                 ? `line ${place.line}`
                 : ""}
           </span>
-          <span class="spacer" />
-          <button
-            type="button"
-            class="iconbtn"
-            style={{ width: "24px", height: "24px" }}
-            title="Open the whole file"
-            onClick={() =>
-              go({
-                view: "files",
-                file: place.path,
-                line: place.line,
-                symbol: place.symbol,
-                entry: route.value.entry,
-                side: "head",
-              })
-            }
-          >
-            <External size={13} />
-          </button>
         </div>
       </div>
       {text === null ? (

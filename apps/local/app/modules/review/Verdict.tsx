@@ -23,18 +23,20 @@ import {
   changeReview,
   marks,
   go,
+  here,
   loadReview,
   name,
   nextKind,
   notes,
+  noting,
   project,
   reviewed,
   reviews,
   route,
-  sessionOpen,
   settings,
   src,
   toast,
+  writeNote,
 } from "../../store";
 import { MAYBE } from "../../types";
 import type { Pr } from "../../types";
@@ -354,7 +356,10 @@ export const turnIn = (entry: string, r: Review) =>
     }
   );
 
-/** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write in the session. */
+/** Lets go of a verdict that waits for its must-fix to be written before its PR hears of it. */
+let forget = () => {};
+
+/** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write there on what's picked. */
 export function judge(
   entry: string,
   r: Review,
@@ -369,16 +374,30 @@ export function judge(
     entry
   );
   used({ t: "verdict", change: entry, to: kind ?? "none" });
-  void onPr(entry, kind, r);
+  forget();
   if (kind === "changes") {
-    nextKind.value = "must-fix";
-    sessionOpen.value = true;
+    // What to change is written right there, on what's picked; in the session's window while that's open
+    (here.note ?? writeNote)();
+    nextKind.value = noting.value ? nextKind.value : "must-fix";
+  }
+  const box = kind === "changes" ? noting.value : undefined;
+  if (box) {
+    noting.value = { ...box, must: true };
+    // Its PR hears of it once the box is gone, with the words written in it
+    forget = noting.subscribe((n) => {
+      if (n?.id !== box.id) {
+        forget();
+        void onPr(entry, kind, r);
+      }
+    });
+  } else {
+    void onPr(entry, kind, r);
   }
   toast(
     kind === "approved"
       ? "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
-        ? "Changes requested: write each must-fix in the session"
+        ? "Changes requested: write each must-fix where it is"
         : "Verdict taken back"
   );
 }
@@ -539,7 +558,7 @@ export function VerdictBar({ entry, r }: { entry: string; r: Review }) {
         {...tip(
           v?.kind === "changes"
             ? "Changes requested: press to take it back"
-            : "Request changes: write each must-fix in the session",
+            : "Request changes: write each must-fix where it is",
           "changes"
         )}
         onClick={() => judgeKey("changes", entry, r)}

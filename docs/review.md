@@ -62,13 +62,13 @@ Legend: ① must read
 │   ├── Each worktree with uncommitted changes
 │   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
 │         and the tree shown first, and each repo's root
-├── 8. treefy review prints it → apps/cli/treefy.ts#text
+├── 8. treefy review prints it → apps/cli/verbs/review.ts
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/shared/io.ts)
-└── 9. Read first: where the person looks before the rest
-    ├── A pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
+└── 9. What the person is pointed at, before they read
+    ├── A pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed, no mark for it in Review → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
     ├── Doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
     └── Must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
-          read before the rest, and checked one at a time, never with a node's, a flow's or a step's (packages/core/src/view.ts#mustRead)
+          a sign on the node that sets it, in Review's tree (packages/core/src/view.ts#mustRead)
 ```
 
 ## What to review

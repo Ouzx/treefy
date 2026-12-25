@@ -6,6 +6,7 @@ import { doubtsIn, idOf, review, targetOf } from "@treefy/core";
 import type { Doubt, Doubted } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import {
+  changeDoubt,
   doubts as doubtsOf,
   dropDoubt,
   home,
@@ -23,7 +24,6 @@ import {
 } from "../shared/command";
 import type { Command } from "../shared/command";
 import { fromTop, targetIn, topOf } from "../shared/repo";
-import { changeDoubt } from "../shared/store";
 
 /** The doubts a word's change holds, each with where its lines are now. */
 async function doubtsAt(dir: string, word?: string) {
@@ -115,6 +115,7 @@ export const doubts: Command = {
   name: "doubts",
   does: "where you were unsure in a change, each with its id",
   use: ["doubts [<change>] [--json]"],
+  more: "--json: id, file and lines (first and last, as the change has them now), why, created.",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const { entry, list } = await doubtsAt(ctx.dir, rest[0]);

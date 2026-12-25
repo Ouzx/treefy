@@ -109,16 +109,13 @@ a.pfail:hover {
     opacity: 0;
   }
 }
-/* The stack over a stacked review, from the bottom up; the one shown lit, popping in as Shift+J and Shift+K walk it */
+/* The stack a stacked branch is in, in its review's header, from the bottom up; the one shown lit */
 .pstack {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   min-width: 0;
-  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px
-    max(16px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-2);
+  color: var(--fg-2);
   font-size: var(--text-md);
   white-space: nowrap;
   overflow-x: auto;
@@ -128,36 +125,24 @@ a.pfail:hover {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  max-width: 280px;
-  height: 28px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--fg-2);
-  font-size: var(--text-md);
-  transition:
-    background var(--duration-quick) var(--ease-smooth-out),
-    border-color var(--duration-quick) var(--ease-smooth-out),
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-fast) var(--ease-smooth-out);
+  gap: 6px;
+  max-width: 320px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font-size: inherit;
+  transition: background var(--duration-quick) var(--ease-smooth-out);
 }
 .pstk:hover {
   background: var(--hover);
-  border-color: var(--border-2);
   color: var(--fg);
-  transform: translateY(-1px);
-}
-.pstk:active {
-  transform: scale(0.97);
 }
 .pstk.on {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  background: var(--active);
   color: var(--fg);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-  animation: pr-pop var(--duration-medium) var(--ease-bounce);
 }
 .pstk-n {
   font-weight: 600;
@@ -167,19 +152,9 @@ a.pfail:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pstk .pchk {
-  margin-top: 0;
-}
 .pstk-sep {
   flex: none;
   color: var(--fg-3);
-}
-.pstk-keys {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-  padding-left: 12px;
 }
 /* Merge when ready: purple, as merged PRs are; once on, a line says how GitHub will merge it */
 .btn.pmerge:not([disabled]) {

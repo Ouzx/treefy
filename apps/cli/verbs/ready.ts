@@ -31,13 +31,18 @@ import type {
 } from "@treefy/core";
 import { io as disk } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { notes, prereview, sessions, tour } from "@treefy/local/shared/notes";
+import {
+  answers,
+  notes,
+  prereview,
+  sessions,
+  tour,
+} from "@treefy/local/shared/notes";
 import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
 import { changeAt, elsewhereOf, git, prsOf, topOf } from "../shared/repo";
-import { answers } from "../shared/store";
 
 /** What each kind of code that needs no node is, counted. */
 const KIND: Record<NeedlessKind, string> = {
@@ -362,7 +367,10 @@ export async function readyOf(dir: string, word?: string) {
     ...list(
       `${plural(notesOn.length, "open note")} on it`,
       'act on each, then treefy note set <id> --resolve --reply "<what you did>"',
-      notesOn.map((n) => `${n.id}: ${firstLine(n)}`)
+      notesOn.map(
+        (n) =>
+          `${n.id}: ${firstLine(n)}${n.reply ? " (you replied, so it waits on the person)" : ""}`
+      )
     ),
   ];
   return { entry, left, nothing, whole, spare: spared(whole, bodies) };
@@ -372,7 +380,7 @@ export const ready: Command = {
   name: "ready",
   does: "what's left before a change is its reviewer's, each with its command; exit 1 until nothing is",
   use: ["ready [<change>] [--json]"],
-  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.",
+  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), and spare (the code that needs no node).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const { entry, left, nothing, spare } = await readyOf(ctx.dir, rest[0]);

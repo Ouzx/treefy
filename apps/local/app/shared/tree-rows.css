@@ -26,28 +26,17 @@
 .ck:active {
   transform: scale(0.86);
 }
-.modern .s-label {
+.s-label {
   font-weight: 500;
 }
-.modern .s-sep {
+.s-sep {
   color: var(--fg-3);
   margin: 0 8px;
 }
-.modern .desc {
+.ftree .desc {
   color: var(--fg-2);
 }
-/* Modern trees breathe: a node on one line, its name first and what it says quieter; the picked one, or all with Details, in full */
-.ftree.modern {
-  --lh: calc(30px * var(--space, 1));
-  --my: calc(15px * var(--space, 1));
-  --tw: calc(20px * var(--indent, 1));
-}
-.ftree.modern.dense {
-  --lh: calc(28px * var(--space, 1));
-  --my: calc(14px * var(--space, 1));
-  --tw: calc(16px * var(--indent, 1));
-}
-/* A row's step, name and badges set the tree's width; what it says after its dot fills what's left and ellipsizes, its own width
+/* A node on one line, its name first and what it says quieter; the picked one in full. A row's step, name and badges set the tree's width; what it says after its dot fills what's left and ellipsizes, its own width
    left out of the tree's (contain), as the flow pane's title is; in full, what it says and its code wrap to the width the names set */
 .grp.short > .gl .gt {
   display: flex;
@@ -74,8 +63,8 @@
   color: var(--fg-3);
 }
 .grp.full > .gl .gt {
-  line-height: calc(21px * var(--space, 1));
-  padding-top: calc(var(--my) - 10.5px * var(--space, 1));
+  line-height: calc(21px * var(--space, 1.3));
+  padding-top: calc(var(--my) - 10.5px * var(--space, 1.3));
 }
 .grp.full > .gl .desc {
   display: block;
@@ -101,7 +90,7 @@
 .refs .s-coderef:hover {
   background: var(--accent-soft-2);
 }
-.ftree.modern .grp.full {
+.ftree .grp.full {
   padding-bottom: 8px;
 }
 .btn[aria-pressed="true"] {
@@ -110,7 +99,7 @@
 }
 /* A step's number or an option's letter: a badge tinted in its own hue, the plugin's (core's hues.ts), none of them the diff's green,
    red or amber; solid on the node picked, and a step green once it's reviewed */
-.modern :is(.s-step, .s-option) {
+:is(.s-step, .s-option) {
   display: inline-grid;
   place-items: center;
   min-width: 20px;
@@ -128,8 +117,8 @@
   background: var(--o);
   color: #fff;
 }
-.modern .s-coderef,
-.modern .s-code {
+.ftree .s-coderef,
+.ftree .s-code {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }

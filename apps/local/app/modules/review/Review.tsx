@@ -1,26 +1,26 @@
 import { doubtsIn, revOf } from "@treefy/core";
-import type { Catalog, Doubt, Doubted, Review } from "@treefy/core";
-import type { ComponentChildren } from "preact";
-import { useEffect, useMemo, useRef } from "preact/hooks";
+import type { Catalog, Doubt, Doubted, FileChange, Review } from "@treefy/core";
+import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { Badge, Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
-import { docView, flagAfter, repoShown, stats } from "../../shared/derive";
+import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
+import { docView } from "../../shared/derive";
 import { bulk, checkedAll } from "../../shared/first";
-import { Alert, CheckAll, Columns } from "../../shared/icons";
-import { caps, hit, KEYS, inField, which } from "../../shared/keys";
+import { Alert, CheckAll, ChevronRight, Columns } from "../../shared/icons";
+import { caps, hit, inField, KEYS, which } from "../../shared/keys";
 import { filesDone, units } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
-import { covered, walk } from "../../shared/Modal";
+import { covered } from "../../shared/Modal";
+import { tally } from "../../shared/noise";
+import { hides, NoiseMenu, useGenerated } from "../../shared/NoiseMenu";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
 import { PrRefs } from "../../shared/PrMark";
 import { entryIn, prsHere } from "../../shared/prs";
-import { flash, holdView } from "../../shared/scroll";
+import { holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
-import { pressKey, tip } from "../../shared/Tip";
-import { plural } from "../../shared/util";
+import { tip } from "../../shared/Tip";
+import { store as kept, plural } from "../../shared/util";
 import {
-  answers,
   doubts,
   errors,
   fill,
@@ -29,7 +29,6 @@ import {
   mark,
   marked,
   marks,
-  patch,
   project,
   reviews,
   revNow,
@@ -38,18 +37,22 @@ import {
   step,
   toast,
 } from "../../store";
-import type { Mode } from "../../store";
 import type { Entry } from "../../types";
 import { PrStack } from "../prs/PrStack";
 import { firstEntry } from "../shell/Shell";
+import { changesFor } from "./cards";
 import { Commits, pickerOpen } from "./Commits";
-import { FlagsView } from "./FlagsView";
-import { MapView } from "./MapView";
-import { Panels } from "./Panels";
-import { PrView } from "./PrView";
-import { ReadFirst } from "./ReadFirst";
+import { LOOSE } from "./one";
+import { Panes, wide } from "./Panes";
+import { Message, useMessage } from "./PrText";
 import { Rounds } from "./Rounds";
-import { judgeKey, useLooked, useViewed } from "./Verdict";
+import {
+  judgeKey,
+  useLooked,
+  useViewed,
+  VerdictBar,
+  verdicts,
+} from "./Verdict";
 import { ZenHead } from "./ZenHead";
 
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -75,9 +78,6 @@ export function short(name: string) {
     ? name.slice(0, i)
     : `${name.slice(0, 57).trimEnd()}…`;
 }
-
-/** The place the code no node explains is listed, as if it were a doc. */
-export const LOOSE = "∅";
 
 export function ReviewView() {
   const p = project.value!;
@@ -182,9 +182,6 @@ export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
     (e) => e.dataset.hunk === key
   );
 
-/** The review's tabs, in the order Q and E go through them: the PR's view after Flags (ADR-118). */
-const MODES: Mode[] = ["split", "map", "flags", "pr"];
-
 export const what = (r: Review) =>
   r.target.kind === "branch"
     ? `the branch ${r.target.name}`
@@ -201,7 +198,6 @@ export function docRows(cat: Catalog, r: Review): OutlineRow[] {
       rows.push({
         path: d.path,
         title: d.title,
-        rails: "",
         depth: 0,
         loose: false,
       });
@@ -210,24 +206,9 @@ export function docRows(cat: Catalog, r: Review): OutlineRow[] {
   return rows;
 }
 
-/** Each doc's marks with those of the docs it attaches under it, so a tree is reviewed when everything below it is. */
-export function subtree(rows: OutlineRow[], u: Units) {
-  const out = new Map<string, string[]>();
-  rows.forEach((row, i) => {
-    const keys = new Set(u.doc.get(row.path) ?? []);
-    for (let j = i + 1; j < rows.length && rows[j]!.depth > row.depth; j++) {
-      for (const k of u.doc.get(rows[j]!.path) ?? []) {
-        keys.add(k);
-      }
-    }
-    out.set(row.path, [...keys]);
-  });
-  return out;
-}
-
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
- * finishes a flow or the whole change; an uncheck rings only where the settings say so. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
+ * finishes a flow or the whole change; an uncheck is quiet. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
  */
 export function check(
   asked: readonly string[],
@@ -314,13 +295,6 @@ export function check(
   const s = settings.value;
   if (on && s.sound && keys.length) {
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
-  } else if (!on && s.sound && s.unsound && fresh.length) {
-    // The whole change unchecked at once, or a check or a few
-    const every = u.all.length > 1 && u.all.every((k) => before.has(k));
-    chime(
-      every && !u.all.some((k) => after.has(k)) ? "undoAll" : "undo",
-      s.volume
-    );
   }
 }
 
@@ -391,42 +365,11 @@ export const titlesOf = (cat: Catalog, r: Review) =>
   new Map([
     ...cat.flows.map((f) => [f.path, f.title] as const),
     ...r.docs.map((d) => [d.path, d.title] as const),
-    [LOOSE, "Code no node explains"],
+    [LOOSE, "Everything else"],
   ]);
 
-/**
- * W and S down the map's rows, each at its number under the one focused, else its first, A and D along a row; down the PR view's
- * files, D opening one in Diff. Enter and Space press what's focused, as anywhere.
- */
-function walkRows(k: "up" | "down" | "out" | "in") {
-  const at = document.activeElement as HTMLElement;
-  const buttons = (r: Element) => [
-    ...r.querySelectorAll<HTMLElement>("button"),
-  ];
-  const row = at.closest(".mtable2 tbody tr");
-  if (row && (k === "out" || k === "in")) {
-    walk(buttons(row), k === "in");
-  } else if (k === "in") {
-    at.closest<HTMLElement>(".prb-files button")?.click();
-  } else if (k !== "out") {
-    const col = at.closest("td")?.cellIndex;
-    walk(
-      [
-        ...document.querySelectorAll(".mtable2 tbody tr, .prb-files li"),
-      ].flatMap((r) => {
-        const all = buttons(r);
-        return (
-          // From the row the keys are in, a node's name in it too
-          (r.contains(at) ? at : undefined) ??
-          all.find((b) => b.closest("td")?.cellIndex === col) ??
-          all[0] ??
-          []
-        );
-      }),
-      k === "down"
-    );
-  }
-}
+/** What the header's message is: its agent's for this review, else its PRs', each repo's; none where it has neither. */
+const MESSAGE = "treefy:message";
 
 function Workspace({
   review,
@@ -438,27 +381,15 @@ function Workspace({
   entry?: Entry;
 }) {
   const r = route.value;
+  const m = marks.value;
   const views = useMemo(
     () => review.docs.map((d) => docView(review, d)),
     [review]
   );
   const u = useMemo(() => units(review, views), [review, views]);
-  // Its PR, when its branch has one: the title and number first, the branch after
-  const pr = entry && prsHere().get(entry.id)?.[0];
-  const mode: Mode = r.mode ?? "split";
-  // The view the PR view was opened from, which its close button goes back to (round 17)
-  const before = useRef<Mode>("split");
-  if (mode !== "pr") {
-    before.current = mode;
-  }
-  const st = useMemo(() => stats(review), [review]);
-  const titles = useMemo(
-    () => titlesOf(project.value!.catalog, review),
-    [project.value, review]
-  );
+  const prs = (entry && prsHere().get(entry.id)) ?? [];
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
-  const done = filesDone(u.files, marks.value);
-  const repo = repoShown(review);
+  const done = filesDone(u.files, m);
   const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;
@@ -471,10 +402,38 @@ function Workspace({
     () => void (revNow.value = revOf(whole ?? review)),
     [whole, review]
   );
-  // Q and E switch the tabs; in Flags, W and S go to the flag before, or the next with no answer; in the map and the PR view they walk
-  // the rows (walkRows); R approves, Shift and R asks for
-  // changes, each pressed again taking it back, the verdict's bar Diff's; Shift and G opens its PR on GitHub; Shift and P its view, or
-  // back to the view before
+  // The PR's message, in the header: as you left it; at first shut, but where no flow explains the change, as it says all there is
+  const message = useMessage(id, prs);
+  const [told, setTold] = useState(() =>
+    kept.get<boolean | null>(MESSAGE, null)
+  );
+  const open = message.length > 0 && (told ?? !review.links.length);
+  const tell = (on: boolean) => {
+    kept.set(MESSAGE, on);
+    setTold(on);
+  };
+  // A note's place in the message opens it (shared/from.ts#placeRoute)
+  useEffect(() => {
+    if (r.mode === "pr" && !open) {
+      setTold(true);
+    }
+  }, [r.mode]);
+  // The filter, over all of the change
+  const gen = useGenerated(review);
+  const all = useMemo(
+    () => changesFor("all", review, undefined, undefined, undefined),
+    [review]
+  );
+  const noise = all.map(
+    (x) =>
+      [x.f, m.has(u.change.get(x.key) ?? ""), x.i] as [
+        FileChange,
+        boolean,
+        number,
+      ]
+  );
+  // R approves, Shift and R asks for changes, each pressed again taking it back; Shift and G opens its PR on GitHub, Shift and P the
+  // PR's message, C the commits
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // Nothing open over the page, but C closing the commits picker it opened
@@ -485,48 +444,24 @@ function Workspace({
         return;
       }
       const k = which(e, [
-        "prevTab",
-        "nextTab",
         "commits",
         "approve",
         "changes",
         "github",
         "description",
-        ...(mode === "flags"
-          ? (["up", "down", "showFlag"] as const)
-          : mode === "split"
-            ? []
-            : (["up", "down", "out", "in"] as const)),
       ]);
       if (!k) {
         return;
       }
       e.preventDefault();
       if (k === "github") {
-        openPr(pr?.url);
+        openPr(prs[0]?.url);
       } else if (k === "description") {
-        // The PR view, or back to the view it was opened from, as its close button; by the route's mode now, as Q and E go
-        patch({ mode: route.value.mode === "pr" ? before.current : "pr" });
-      } else if (k === "prevTab" || k === "nextTab") {
-        // The mode as the route has it now: a press before this view drew the last one goes on from it
-        const i = MODES.indexOf(route.value.mode ?? "split");
-        patch({
-          mode: MODES[
-            (i + (k === "nextTab" ? 1 : MODES.length - 1)) % MODES.length
-          ],
-        });
-      } else if (mode === "flags" && (k === "up" || k === "down")) {
-        nextFlag(review, k === "up");
-      } else if (k === "up" || k === "down" || k === "out" || k === "in") {
-        walkRows(k);
-      } else if (k === "showFlag") {
-        // The flag at hand: the one W or S went to last, else the first
-        pressKey(
-          k,
-          (lastFlag &&
-            document.querySelector(`[data-flag="${CSS.escape(lastFlag)}"]`)) ||
-            document.querySelector(".flags")
-        );
+        if (message.length) {
+          tell(!open);
+        } else {
+          toast("This change has no PR message");
+        }
       } else if (k === "commits") {
         if (entry?.target.kind === "branch") {
           pickerOpen.value = !pickerOpen.value;
@@ -538,70 +473,107 @@ function Workspace({
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
+  const total = u.files.size;
+  const [pr] = prs;
+  // A commit by itself goes by what it says
+  const lone = entry?.target.kind === "commit";
   return (
     <div class="review">
-      <ZenHead
-        review={review}
-        entry={entry}
-        where={mode === "split" ? titles.get(r.doc ?? "") : undefined}
-        done={done}
-        total={u.files.size}
-      >
-        <PrStack entry={entry?.id} />
+      <ZenHead review={review} entry={entry} done={done} total={total}>
         <div class="rhead">
           <div class="rtitle">
-            <ChangeTitle review={review} entry={entry}>
-              {entry?.target.kind === "branch" && <Commits entry={id} />}
-            </ChangeTitle>
-            <div class="l2">
-              {repo && (
+            <h1>
+              {pr ? (
+                <>
+                  <span class="faint">
+                    <PrRefs prs={prs} size={16} />
+                  </span>{" "}
+                  {pr.title}
+                </>
+              ) : (
+                <>
+                  <EntryIcon entry={entry} size={16} />{" "}
+                  {(lone && entry.subject) || (entry?.label ?? what(review))}
+                </>
+              )}
+            </h1>
+            <div class="rfacts">
+              {pr ? (
+                <span class="mono">
+                  {pr.head} → {pr.base}
+                </span>
+              ) : (
                 <span>
-                  <span class="sha">{repo.base.slice(0, 7)}</span> →{" "}
-                  <span class="sha">
-                    {repo.head ? repo.head.slice(0, 7) : "working tree"}
-                  </span>
+                  {entry?.target.kind === "worktree"
+                    ? "Uncommitted changes"
+                    : lone
+                      ? entry.label
+                      : entry?.subject}
                 </span>
               )}
-              <span>{plural(st.flows, "flow")} changed</span>
-              <span>{plural(u.files.size, "file")}</span>
-              <span>
-                <span class="plus">+{st.added}</span>{" "}
-                <span class="minus">−{st.removed}</span>
-              </span>
-              {entry?.subject && <span class="faint">{entry.subject}</span>}
+              {entry?.target.kind === "branch" && <Commits entry={id} />}
+              {message.length > 0 && (
+                <button
+                  type="button"
+                  class="btn small ghost rtell"
+                  aria-expanded={open}
+                  {...tip(
+                    open ? "Fold the message" : "Read what the PR says",
+                    "description"
+                  )}
+                  onClick={() => tell(!open)}
+                >
+                  <ChevronRight size={13} /> Message
+                </button>
+              )}
             </div>
-            <Rounds review={review} />
           </div>
           <div class="tools">
+            <NoiseMenu
+              counts={tally(noise, gen)}
+              off={
+                noise.filter(([f, done, i]) => hides(f, done, gen, i)).length
+              }
+              what="changes"
+            >
+              <div class="mg">Show</div>
+              {[
+                { on: false, words: "The picked node's changes" },
+                { on: true, words: "Every change, file by file" },
+              ].map(({ on, words }) => (
+                <button
+                  type="button"
+                  key={words}
+                  role="menuitemradio"
+                  aria-checked={wide.value === on}
+                  class={`mi nrow ${wide.value === on ? "on" : ""}`}
+                  onClick={() => (wide.value = on)}
+                >
+                  <span class="nck dot" />
+                  <span>{words}</span>
+                </button>
+              ))}
+            </NoiseMenu>
             <span
               class="progress"
-              {...tip(
-                "Files reviewed: a file counts once every change in it is marked, a tree doc's changes no code backs included"
-              )}
+              {...tip("Files reviewed: a file counts once all of it is")}
             >
-              <Ring done={done} total={u.files.size} />
+              <Ring done={done} total={total} />
               <span class="num">
-                {done}/{u.files.size} files reviewed
+                {done}/{total}
               </span>
             </span>
+            {/* All read, what's left is to say so */}
+            {whole && (done === total || verdicts.value[id]) && (
+              <VerdictBar entry={id} r={whole} />
+            )}
           </div>
-          <ReadFirst review={review} u={u} id={id} />
+          <PrStack entry={entry?.id} />
+          {open && <Message parts={message} entry={id} />}
+          <Rounds review={review} />
         </div>
       </ZenHead>
-      {mode === "map" ? (
-        <MapView review={review} views={views} u={u} />
-      ) : mode === "flags" ? (
-        <FlagsView review={review} views={views} />
-      ) : mode === "pr" ? (
-        <PrView
-          review={review}
-          views={views}
-          entry={entry}
-          onClose={() => patch({ mode: before.current })}
-        />
-      ) : (
-        <Panels review={review} views={views} u={u} />
-      )}
+      <Panes review={review} views={views} u={u} gen={gen} />
     </div>
   );
 }
@@ -611,76 +583,3 @@ export const openPr = (url: string | undefined) =>
   url
     ? void open(url, "_blank", "noopener")
     : toast("This change has no PR on GitHub");
-
-/** A change's title, Review's and Diff's: its PR's number and title, its branch after; else the change; uncommitted changes say so. */
-export function ChangeTitle({
-  review,
-  entry,
-  children,
-}: {
-  review: Review;
-  entry?: Entry;
-  children?: ComponentChildren;
-}) {
-  const prs = entry && prsHere().get(entry.id);
-  return (
-    <div class="l1">
-      {prs ? (
-        <>
-          <span class="rpr">
-            <span class="faint">
-              <PrRefs prs={prs} size={16} />
-            </span>{" "}
-            {prs[0]!.title}
-          </span>
-          <span class="mono faint rbranch">{entry?.label}</span>
-        </>
-      ) : (
-        <>
-          <EntryIcon entry={entry} size={16} />
-          <span class="mono">{entry?.label ?? what(review)}</span>
-        </>
-      )}
-      {review.target.kind === "worktree" && (
-        <Badge tone="amber">uncommitted</Badge>
-      )}
-      {children}
-    </div>
-  );
-}
-
-let lastFlag = "";
-/**
- * The next flag with no answer after one, the one gone to last unless named: shown in Flags, its answer box focused, with a glow;
- * else a word that none is left.
- */
-export function nextFlag(r: Review, back = false, from = lastFlag) {
-  // Back: the flag before, answered or not, to read or change its answer
-  const f = flagAfter(
-    r.flags,
-    from,
-    (x) => back || !answers.value[x.text]?.trim(),
-    back
-  );
-  if (!f) {
-    return toast(back ? "No flags" : "Every flag is answered");
-  }
-  lastFlag = f.text;
-  patch({ mode: "flags" });
-  setTimeout(() => {
-    const el = document.querySelector<HTMLElement>(
-      `[data-flag="${CSS.escape(f.text)}"]`
-    );
-    if (!el) {
-      return;
-    }
-    el.scrollIntoView({
-      block: "center",
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-    });
-    flash(el);
-    el.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
-  }, 60);
-}

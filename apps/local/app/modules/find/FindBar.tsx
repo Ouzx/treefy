@@ -32,7 +32,7 @@ import { vlists } from "../../shared/VList";
 import { go, patch, reviews, route, shown, loadMessage } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
-import { LOOSE } from "../review/Review";
+import { LOOSE } from "../review/one";
 import {
   cursorTo,
   find,
@@ -599,7 +599,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
           ]
         : [
             ...document.querySelectorAll(
-              `.flowpane [data-node="${CSS.escape((s.kind === "node" && s.node) || "")}"], .chgpane .nodecard`
+              ".flowpane .onerow.sel, .chgpane .oneread > :is(h2, .says)"
             ),
           ];
       return got.length ? got : undefined;
@@ -759,7 +759,7 @@ export async function showPlace(a: Anchor) {
     const els = await until(() => {
       const got = [
         ...document.querySelectorAll(
-          `.flowpane [data-node="${CSS.escape(id)}"], .chgpane .nodecard`
+          ".flowpane .onerow.sel, .chgpane .oneread > :is(h2, .says)"
         ),
       ];
       return got.length ? got : undefined;

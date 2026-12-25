@@ -1,0 +1,513 @@
+import { merge } from "@treefy/core";
+import type { Node, Span } from "@treefy/core";
+
+import { escape } from "../../shared/highlight";
+import { render } from "../../shared/md";
+import type { One, Part } from "./one";
+
+/** A code place a node names, as its reference writes it. */
+export interface Ref {
+  path: string;
+  line?: number;
+  symbol?: string;
+}
+/** A line of what a node says, in Markdown, and whether the change added it or took it away. */
+export interface Line {
+  op: " " | "+" | "-";
+  text: string;
+}
+
+/** A code reference as a word: its symbol, else its file's name. */
+export const short = ({ path, symbol }: Ref) =>
+  symbol ?? path.split("/").pop()!;
+/** A link to a doc as a word: the words it gives, else its node's, else its doc's name. */
+const linked = (s: { doc: string; node?: string; display?: string }) =>
+  s.display ?? s.node ?? s.doc.split("/").pop()!;
+
+/** A span that is a reference to code, in backticks or not. */
+const refOf = (s: Span): Ref | undefined =>
+  (s.kind === "coderef" || s.kind === "code") && s.path
+    ? { path: s.path, line: s.line, symbol: s.symbol }
+    : undefined;
+/** Whether a stretch of a line holds nothing but references and what lists them: its place, not its words. */
+const onlyRefs = (list: readonly Span[]): boolean =>
+  list.every((s) =>
+    "spans" in s
+      ? onlyRefs(s.spans)
+      : !!refOf(s) || (s.kind === "text" && /^[\s(),;]*$/.test(s.text))
+  );
+const refsIn = (list: readonly Span[]): Ref[] =>
+  list.flatMap((s) => ("spans" in s ? refsIn(s.spans) : (refOf(s) ?? [])));
+
+/** A stretch of a line with its markers and the brackets that only hold code taken out, that code put in `refs`. */
+const cleaned = (list: readonly Span[], refs: Ref[]): Span[] =>
+  list.flatMap((s): Span[] => {
+    if (s.kind === "marker") {
+      return [];
+    }
+    if (!("spans" in s)) {
+      return [s];
+    }
+    if (s.kind === "aside" && onlyRefs(s.spans)) {
+      refs.push(...refsIn(s.spans));
+      return [];
+    }
+    return [{ ...s, spans: cleaned(s.spans, refs) }];
+  });
+
+/** A line's words as they read on a row or in a title. */
+const plain = (list: readonly Span[]): string =>
+  list
+    .map((s) => {
+      const ref = refOf(s);
+      return "spans" in s
+        ? plain(s.spans)
+        : ref
+          ? short(ref)
+          : s.kind === "wikilink"
+            ? linked(s)
+            : s.kind === "alt"
+              ? " or "
+              : s.text;
+    })
+    .join("");
+const tidied = (s: string) => s.replaceAll(/\s+/g, " ").trim();
+
+/** Plain text as Markdown that reads as it: each mark that Markdown would take, escaped. */
+const literal = (s: string) => s.replaceAll(/[\\`*_[\]<>#|~]/g, "\\$&");
+/** A line's words as Markdown, a reference as the code span or link the docs' renderer reads. */
+const markdown = (list: readonly Span[]): string =>
+  list
+    .map((s) =>
+      "spans" in s
+        ? markdown(s.spans)
+        : s.kind === "code" || s.kind === "coderef"
+          ? `\`${s.text}\``
+          : s.kind === "wikilink"
+            ? s.text
+            : s.kind === "alt"
+              ? " or "
+              : literal(s.text)
+    )
+    .join("");
+
+/** Where a line's name ends: its leader dots, its first arrow or its cross-link. */
+const cutOf = (list: readonly Span[]) => {
+  const i = list.findIndex(
+    (s) => s.kind === "leader" || s.kind === "arrow" || s.kind === "xref"
+  );
+  return i === -1 ? list.length : i;
+};
+/** A name that is a title and a sentence, as a root's: its title, to its first colon, and the sentence. */
+const titled = (name: string): [string, string] => {
+  const i = name.indexOf(": ");
+  return i > 0 && i <= 60 ? [name.slice(0, i), name.slice(i + 2)] : [name, ""];
+};
+
+const nodeOf = ({ v, id }: Part): Node => v.m.byId.get(id)!;
+
+/**
+ * What a line says after `first`, an arrow at a time: a step that only points at code is its place, put in `refs`; its cross-link in
+ * brackets after it all.
+ */
+function wordsOf(list: readonly Span[], refs: Ref[], first = "") {
+  const steps: Span[][] = [[]];
+  let see: Span[] = [];
+  for (const s of list) {
+    if (s.kind === "arrow" || s.kind === "leader") {
+      steps.push([]);
+    } else if (s.kind === "xref") {
+      see = s.spans.filter((x) => x.kind !== "arrow");
+    } else {
+      steps.at(-1)!.push(s);
+    }
+  }
+  const words = steps.flatMap((step) => {
+    if (onlyRefs(step)) {
+      refs.push(...refsIn(step));
+      return [];
+    }
+    return tidied(markdown(cleaned(step, refs))) || [];
+  });
+  const says = [first, ...words].filter(Boolean).join(" → ");
+  const cross = tidied(markdown(cleaned(see, refs)));
+  return cross
+    ? says
+      ? `${says} (${cross})`
+      : cross[0]!.toUpperCase() + cross.slice(1)
+    : says;
+}
+
+/** What a node's line says: its name, what follows it, one line a note under it, and the code it only points at. */
+function said(n: Node) {
+  const refs: Ref[] = [];
+  const cut = cutOf(n.spans);
+  const head = cleaned(n.spans.slice(0, cut), refs);
+  const whole = tidied(plain(head));
+  const [name, sentence] = titled(whole);
+  const line = wordsOf(n.spans.slice(cut), refs, literal(sentence));
+  const notes = n.notes.flatMap(({ spans, diff }) => {
+    const text = wordsOf(spans, refs);
+    return text ? [{ text, diff }] : [];
+  });
+  return { name, line, notes, refs };
+}
+
+/** A node's name on its row; "" for one whose name is only a link to the doc it opens. */
+export function nameOf(p: Part) {
+  const n = nodeOf(p);
+  const head = n.spans.slice(0, cutOf(n.spans));
+  const bare = head.every(
+    (s) =>
+      s.kind === "wikilink" ||
+      s.kind === "marker" ||
+      (s.kind === "text" && !s.text.trim())
+  );
+  return bare && head.some((s) => s.kind === "wikilink") ? "" : said(n).name;
+}
+
+/** The code a node names, before and after the change, each place once. */
+export const refsOf = (o: Pick<One, "pairs">): Ref[] => {
+  const all = o.pairs.flatMap((p) => said(nodeOf(p.now ?? p.was!)).refs);
+  return [
+    ...new Map(
+      all.map((r) => [`${r.path}#${r.symbol ?? r.line ?? ""}`, r])
+    ).values(),
+  ];
+};
+
+const blank: Line = { op: " ", text: "" };
+/** Lines each a paragraph: a blank one after it, added or removed with it, so a run of changed ones stays one. */
+const each = (lines: readonly Line[]) =>
+  lines.flatMap((l) => [l, { op: l.op, text: "" }]);
+
+/** What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away. */
+export function linesOf(o: Pick<One, "key" | "kind" | "pairs">): Line[] {
+  const whole = o.kind === "add" || o.kind === "del";
+  const lines = o.pairs.flatMap(({ now, was }, k): Line[] => {
+    const n = nodeOf(now ?? was!);
+    const after = said(n);
+    const own = [after.line, ...after.notes.map((x) => x.text)].filter(Boolean);
+    let words: Line[];
+    if (now && was) {
+      const before = said(nodeOf(was));
+      words = merge(
+        [before.line, ...before.notes.map((x) => x.text)].filter(Boolean),
+        own,
+        (a, b) => a === b
+      ).map((s) => ({ op: s.op, text: s.op === "-" ? s.a : s.b }));
+    } else {
+      words = [
+        ...(after.line ? [{ op: " " as const, text: after.line }] : []),
+        ...after.notes.map((x): Line => ({ op: x.diff ?? " ", text: x.text })),
+      ];
+    }
+    // The line that opens a doc says something of its own only where the change wrote it
+    const quiet = k > 0 && !(was || n.diff);
+    const sections = [now, was].flatMap((p) => {
+      const s = p && p.v.sections.get(p.id);
+      return s ? [s.lines] : [];
+    });
+    const { v } = (now ?? was)!;
+    const orphans = k
+      ? []
+      : v.loose.flatMap((s) =>
+          s.change && o.key.endsWith("#")
+            ? [
+                [
+                  `${s.change === "~" ? " " : s.change}**${s.heading}**`,
+                  " ",
+                  ...s.lines,
+                ],
+              ]
+            : []
+        );
+    return [
+      ...(quiet ? [] : each(words)),
+      ...[...sections, ...orphans].flatMap((list) => [
+        ...list.map((l): Line => ({
+          op: l[0] as Line["op"],
+          text: l.slice(1),
+        })),
+        blank,
+      ]),
+    ];
+  });
+  return whole ? lines.map((l) => ({ op: " ", text: l.text })) : lines;
+}
+
+// Where a change starts and ends in a line, as characters no doc holds, until the Markdown around them is drawn
+const INS = "\u{E000}";
+const INS_ = "\u{E001}";
+const DEL = "\u{E002}";
+const DEL_ = "\u{E003}";
+/** A line's words, what Markdown reads as one piece (code, a link, an escaped mark) whole. */
+const WORDS =
+  /`[^`]*`|\[\[[^\]]*\]\]|!?\[[^\]]*\]\([^)]*\)|\\.|[\p{L}\p{N}_]+|\s+|[*~]+|./gu;
+const wordsIn = (s: string): string[] => s.match(WORDS) ?? [];
+/** Marks that open or close bold, italics or a strike: never inside a changed stretch, whose tags would cross theirs. */
+const isMark = (w: string) => /^[*~]+$/.test(w);
+const marked = (words: readonly string[], on: string, off: string) => {
+  let out = "";
+  let run = "";
+  const end = () => {
+    out += run.trim() ? `${on}${run}${off}` : run;
+    run = "";
+  };
+  for (const w of words) {
+    if (isMark(w)) {
+      end();
+      out += on === INS ? w : "";
+    } else {
+      run += w;
+    }
+  }
+  end();
+  return out;
+};
+
+/** A line's start that Markdown reads as its kind (a list's item, a heading, a quote), and its words. */
+const started = (s: string): [string, string] => {
+  const m = /^\s*(?:(?:[-*+]|\d+[.)]|#{1,6}|>)\s+)*/.exec(s)![0];
+  return [m, s.slice(m.length)];
+};
+/** A line all added or all removed: each cell of a table's row by itself, its rule left alone. */
+const allOf = (text: string, on: string, off: string) => {
+  const [start, words] = started(text);
+  return /^\s*\|/.test(words)
+    ? /^[\s|:-]+$/.test(words)
+      ? text
+      : words.replaceAll(/[^|]+/g, (c) => marked([c], on, off))
+    : start + marked(wordsIn(words), on, off);
+};
+
+/** Two versions of a line as one, the words the change took away beside the ones it put there; undefined when too little is the same. */
+function both(before: string, after: string): string | undefined {
+  const [a, x] = started(before);
+  const [b, y] = started(after);
+  if (a !== b || /^\s*\|/.test(y)) {
+    return undefined;
+  }
+  const steps = merge(wordsIn(x), wordsIn(y), (p, q) => p === q);
+  const same = steps
+    .filter((s) => s.op === " ")
+    .reduce((n, s) => n + s.b!.length, 0);
+  if (same < 0.4 * Math.min(x.length, y.length)) {
+    return undefined;
+  }
+  let out = "";
+  let gone: string[] = [];
+  let come: string[] = [];
+  let kept: string[] = [];
+  const end = () => {
+    out += marked(gone, DEL, DEL_) + marked(come, INS, INS_);
+    [gone, come] = [[], []];
+  };
+  for (const s of steps) {
+    if (s.op === " ") {
+      kept.push(s.b);
+      continue;
+    }
+    // A space or a short word alone between two changes is a part of them: fewer, longer stretches read faster
+    if ((gone.length || come.length) && kept.join("").trim().length <= 3) {
+      gone.push(...kept);
+      come.push(...kept);
+    } else {
+      end();
+      out += kept.join("");
+    }
+    kept = [];
+    (s.op === "-" ? gone : come).push(s.op === "-" ? s.a : s.b);
+  }
+  end();
+  out += kept.join("");
+  return a + out;
+}
+
+/** A paragraph of what a node says, in Markdown, and whether the change touched it. */
+interface Block {
+  text: string;
+  changed: boolean;
+  /** A fenced block, drawn already. */
+  html?: string;
+}
+
+/** Lines as paragraphs, each changed line beside what it was, each fenced block a paragraph of its own. */
+function blocksOf(lines: readonly Line[]): Block[] {
+  const out: Block[] = [];
+  let open = false;
+  const put = (text: string, changed: boolean) => {
+    if (!text.trim()) {
+      open = false;
+      return;
+    }
+    const last = out.at(-1);
+    if (open && last) {
+      last.text += `\n${text}`;
+      last.changed ||= changed;
+    } else {
+      out.push({ text, changed });
+    }
+    open = true;
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const { op, text } = lines[i]!;
+    const fence = /^\s*(```+|~~~+)/.exec(text)?.[1];
+    if (fence) {
+      let j = i + 1;
+      while (j < lines.length && !lines[j]!.text.trim().startsWith(fence)) {
+        j++;
+      }
+      const inside = lines.slice(i + 1, j);
+      const changed = [lines[i]!, ...inside].some((l) => l.op !== " ");
+      out.push({
+        text: "",
+        changed,
+        html: `<pre class="sd">${inside
+          .map(
+            (l) =>
+              `<span class="l ${l.op === "+" ? "add" : l.op === "-" ? "del" : ""}">${escape(l.text) || " "}</span>`
+          )
+          .join("")}</pre>`,
+      });
+      open = false;
+      i = j;
+      continue;
+    }
+    if (op === " ") {
+      put(text, false);
+      continue;
+    }
+    // A run of removed lines beside the run of added ones after it, line by line; blank ones say nothing
+    let j = i;
+    const run = { "-": [] as string[], "+": [] as string[] };
+    const breaks = lines[i]!.text.trim() === "";
+    while (
+      j < lines.length &&
+      lines[j]!.op !== " " &&
+      !/^\s*(```|~~~)/.test(lines[j]!.text)
+    ) {
+      const l = lines[j++]!;
+      run[l.op as "-" | "+"].push(l.text);
+    }
+    const [olds, news] = [run["-"], run["+"]].map((r) =>
+      r.filter((x) => x.trim())
+    ) as [string[], string[]];
+    // Paragraphs come with a blank line between them, a list's items without
+    const apart = [...run["-"], ...run["+"]].some((x) => !x.trim());
+    if (breaks) {
+      open = false;
+    }
+    for (let k = 0; k < Math.max(olds.length, news.length); k++) {
+      const [a, b] = [olds[k], news[k]];
+      const one = a !== undefined && b !== undefined ? both(a, b) : undefined;
+      if (one === undefined) {
+        for (const [t, on, off] of [
+          [a, DEL, DEL_],
+          [b, INS, INS_],
+        ] as const) {
+          if (t !== undefined) {
+            put(allOf(t, on, off), true);
+            if (apart || !started(t)[0].trim()) {
+              open = false;
+            }
+          }
+        }
+      } else {
+        put(one, true);
+      }
+      if (apart) {
+        open = false;
+      }
+    }
+    i = j - 1;
+  }
+  return out;
+}
+
+/** The doc a link names, by its path from the workspace's top. */
+type DocOf = (link: string) => { path: string; title: string } | undefined;
+
+const ATTR = /data-(path|line|symbol|doc|node)="([^"]*)"/g;
+const attrsOf = (s: string) =>
+  Object.fromEntries([...s.matchAll(ATTR)].map((m) => [m[1]!, m[2]!]));
+/**
+ * Markdown as HTML, the words the change added and took away marked, and each reference a word that opens in place: code by its symbol or
+ * its file's name, a doc by its node's or its own title, its path the one its repo's link means.
+ */
+const drawn = (text: string, docOf: DocOf) =>
+  render(text)
+    .replaceAll(
+      /<code class="s-coderef" ([^>]*)>[^<]*<\/code>/g,
+      (_, at: string) => {
+        const { path, symbol } = attrsOf(at);
+        return `<button type="button" class="hereref" ${at}>${short({ path: path!, symbol })}</button>`;
+      }
+    )
+    .replaceAll(
+      /<button type="button" class="s-wiki" ([^>]*)>([^<]*)<\/button>/g,
+      (_, at: string, words: string) => {
+        const { doc, node } = attrsOf(at);
+        const own = words !== doc && words !== `${doc} › ${node}`;
+        const to = docOf(doc!);
+        const names = to
+          ? at.replace(
+              /data-doc="[^"]*"/,
+              () => `data-doc="${escape(to.path)}"`
+            )
+          : at;
+        return `<button type="button" class="hereref" ${names}>${own ? words : (node ?? escape(to?.title ?? linked({ doc: doc! })))}</button>`;
+      }
+    )
+    .replaceAll(INS, "<ins>")
+    .replaceAll(INS_, "</ins>")
+    .replaceAll(DEL, "<del>")
+    .replaceAll(DEL_, "</del>");
+
+/** A stretch of what a node says, as HTML; folded, `more` paragraphs the change leaves alone. */
+export interface Stretch {
+  html: string;
+  more?: number;
+}
+
+/** How many paragraphs a node with nothing changed in its words shows before the rest folds. */
+const FIRST = 6;
+
+/**
+ * What a node says, to read: what the change left alone folded between what it touched, as a diff folds its lines, the first
+ * paragraph always there; with no word changed, the first few.
+ */
+export function prose(lines: readonly Line[], docOf: DocOf): Stretch[] {
+  const blocks = blocksOf(lines);
+  const any = blocks.some((b) => b.changed);
+  const seen = (b: Block, i: number) =>
+    any ? b.changed || i === 0 : i < FIRST || blocks.length <= FIRST + 2;
+  const out: Stretch[] = [];
+  for (let i = 0; i < blocks.length;) {
+    let j = i;
+    const on = seen(blocks[i]!, i);
+    while (j < blocks.length && seen(blocks[j]!, j) === on) {
+      j++;
+    }
+    const run = blocks.slice(i, j);
+    let html = "";
+    let md: string[] = [];
+    const flush = () => {
+      html += md.length ? drawn(md.join("\n\n"), docOf) : "";
+      md = [];
+    };
+    for (const b of run) {
+      if (b.html) {
+        flush();
+        html += b.html;
+      } else {
+        md.push(b.text);
+      }
+    }
+    flush();
+    // One or two paragraphs between changes are quicker read than unfolded
+    out.push({ html, ...(!on && run.length > 2 && { more: run.length }) });
+    i = j;
+  }
+  return out;
+}
