@@ -30,7 +30,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   ├── Markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
 │   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
 │   │     a marker no line uses has no filter (mod/view.tsx#model)
-│   ├── Code ............. a symbol or a file as a chip after the words, its path in its picture's words → mod/view.tsx#chipSvg
+│   ├── Code ............. a file and its symbol or line as a chip after the words, its folders in its picture's words alone → mod/view.tsx#view
 │   ├── References ....... pr#42, branch#wt/upload, repo#owner/name: an icon and the name in one blue, no chip (mod/view.tsx#prose)
 │   │     a pull request with its source branch, pr#42@wt/upload: its number, then the branch's icon and name
 │   │     a row that holds one draws each word as an item, so the words still wrap as words

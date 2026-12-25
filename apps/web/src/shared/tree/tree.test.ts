@@ -106,6 +106,10 @@ describe(chipHtml, () => {
     expect(chipHtml("src/job.ts#retry", true)).toBe(
       '<span class="s-chip" data-is="code" title="src/job.ts#retry"><span class="s-as">src/job.ts#</span>retry</span>'
     );
+    // In a reply, with its file
+    expect(chipHtml("src/job.ts#retry", "file")).toContain(
+      '<span class="s-as">src/</span>job.ts#retry</span>'
+    );
   });
 
   it("draws a chip by its value, its kind out of sight, and a route by its method and path", () => {

@@ -338,12 +338,14 @@ export function chipOf(text: string) {
 
 /**
  * A reference to code read as a chip, though nothing more is written for it: the symbol's name, else the file's, its path out of sight
- * and in the tooltip. The code has a word for a symbol alone.
+ * and in the tooltip; `file`, where there's no tooltip, the file's name with its symbol or line, its folders alone out of sight. The code
+ * has a word for a symbol alone.
  */
-export function codeOf(text: string): ReturnType<typeof chipOf> {
+export function codeOf(text: string, file = false): ReturnType<typeof chipOf> {
   const i = text.indexOf("#");
-  const [, lead = "", value = text, tail = ""] =
-    i > 0
+  const [, lead = "", value = text, tail = ""] = file
+    ? (/^((?:[^#]*\/)?)([^/#]+\/?(?:[#:].*)?)$/s.exec(text) ?? [])
+    : i > 0
       ? [text, text.slice(0, i + 1), text.slice(i + 1)]
       : (/^(.*\/)?([^/:]+)(.*)$/s.exec(text) ?? []);
   return {
@@ -353,6 +355,12 @@ export function codeOf(text: string): ReturnType<typeof chipOf> {
     tail,
     parts: [{ text: value }],
     says: text,
-    word: i > 0 ? value.split(".").at(-1)! : "",
+    word:
+      i > 0
+        ? text
+            .slice(i + 1)
+            .split(".")
+            .at(-1)!
+        : "",
   };
 }

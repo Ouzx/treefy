@@ -152,6 +152,24 @@ describe("chips: a word its writer says the kind of, `<kind>#<value>` (ADR-165)"
     }
   });
 
+  test("where nothing shows its path, a reference has its file's name with it, its folders alone out of sight", () => {
+    for (const [text, lead, value] of [
+      ["apps/web/src/upload.ts#send", "apps/web/src/", "upload.ts#send"],
+      ["src/job.ts:120", "src/", "job.ts:120"],
+      ["job.ts", "", "job.ts"],
+      ["packages/core/", "packages/", "core/"],
+      ["docs/job.md#a/b", "docs/", "job.md#a/b"],
+    ]) {
+      expect(codeOf(text!, true)).toMatchObject({
+        lead,
+        value,
+        tail: "",
+        parts: [{ text: value }],
+        says: text,
+      });
+    }
+  });
+
   test("a long run of them takes no time", () => {
     const from = performance.now();
     spans("state#a.".repeat(20_000));

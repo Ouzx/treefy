@@ -639,9 +639,9 @@ export function view(
     }
     const piece = (r: Run) => {
       if (r.kind === "chip" || r.kind === "coderef") {
-        const { is, parts, says } = (r.kind === "chip" ? chipOf : codeOf)(
-          r.text
-        );
+        // No tooltip here to say the rest: a reference has its file with it
+        const { is, parts, says } =
+          r.kind === "chip" ? chipOf(r.text) : codeOf(r.text, true);
         const size = r.look.size === "footnote" ? 11 : 12;
         const look = { ...r.look, dimColor: false, mono: true };
         // What parts two methods is a space here

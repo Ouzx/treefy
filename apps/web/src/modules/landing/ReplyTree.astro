@@ -227,7 +227,7 @@ const classes = (...names: (string | false | undefined)[]) =>
               )}
               {r.refs.map((ref) => (
                 <span class="rp-ref">
-                  <Fragment set:html={chipHtml(ref.text, true)} />
+                  <Fragment set:html={chipHtml(ref.text, "file")} />
                 </span>
               ))}
             </span>
