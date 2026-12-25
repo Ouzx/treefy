@@ -10,19 +10,22 @@ import { openRepo } from "../../shared/openRepo";
 import { entryIn } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { hue, plural } from "../../shared/util";
-import { name, project, src } from "../../store";
+import { project, src } from "../../store";
 import type { Timed, TimedDay } from "../../types";
 import { dayAt, long, said, weekOf } from "./words";
 
 /** How many weeks are told beside the one shown, it among them. */
 const WEEKS = 12;
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 
+/** A time that comes to a minute at least; less says nothing. */
+const told = (ms = 0) => (ms < MINUTE ? "" : long(ms));
 const id = (c: Pick<Timed, "top" | "entry">) => `${c.top}\0${c.entry}`;
 const sum = (list: readonly { ms: number }[]) =>
   list.reduce((n, x) => n + x.ms, 0);
 
-/** A change over some days: by its newest name, how long in all, and on each day. */
+/** A change over some days: by its newest name, how long in all, and on each day; one only glanced at, under a minute in all, has no row. */
 type Row = Omit<Timed, "ms"> & { ms: number; on: Map<string, number> };
 function rowsOf(days: readonly TimedDay[]): Row[] {
   const by = new Map<string, Row>();
@@ -36,7 +39,9 @@ function rowsOf(days: readonly TimedDay[]): Row[] {
       });
     }
   }
-  return [...by.values()].sort((a, b) => b.ms - a.ms);
+  return [...by.values()]
+    .filter((c) => c.ms >= MINUTE)
+    .sort((a, b) => b.ms - a.ms);
 }
 
 /**
@@ -160,7 +165,7 @@ export function Sheet() {
             <Hours ms={all} of={week[0]!} />
           </span>
           <span class="faint">
-            {all
+            {rows.length
               ? `on ${plural(rows.length, "change")}`
               : read
                 ? "nothing yet"
@@ -176,7 +181,7 @@ export function Sheet() {
               onPointerEnter={() => setOn({ day })}
               onPointerLeave={() => setOn({})}
             >
-              <span class="ts-ms num">{d ? long(d.ms) : ""}</span>
+              <span class="ts-ms num">{told(d?.ms)}</span>
               <span
                 class="ts-bar"
                 style={{ "--of": (d?.ms ?? 0) / most, "--i": i }}
@@ -263,9 +268,7 @@ function Change({
   const [pr] = c.prs;
   // Of the project open it's known whether the change is still here; a branch deleted keeps its row, with nothing to open
   const gone =
-    c.project === name.value &&
-    project.value &&
-    !entryIn(project.value, c.entry);
+    project.value?.root === c.top && !entryIn(project.value, c.entry);
   const most = Math.max(...c.on.values());
   const body = (
     <>
@@ -292,7 +295,7 @@ function Change({
             class={`ts-cell num ${on && on !== day ? "dim" : ""}`}
             style={{ "--of": ms ? ms / most : 0 }}
           >
-            {ms ? long(ms) : ""}
+            {told(ms)}
           </span>
         );
       })}
@@ -312,10 +315,8 @@ function Change({
       type="button"
       {...props}
       onClick={() =>
-        void openRepo(
-          { path: c.top, project: c.project },
-          { view: "review", entry: c.entry }
-        )
+        // By its folder: the name it had then may be another repo's by now, or none's
+        void openRepo({ path: c.top }, { view: "review", entry: c.entry })
       }
     >
       {body}

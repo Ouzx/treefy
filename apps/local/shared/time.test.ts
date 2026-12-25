@@ -1,4 +1,10 @@
-import { existsSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readFileSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { scratch } from "@treefy/core/test/fixture";
@@ -89,6 +95,40 @@ describe("the time spent on each change, a file a day", () => {
       ).toThrow(/stretch/);
     }
     expect(sheet("2026-12-01", "2026-12-31")).toEqual([]);
+  });
+
+  test("a day's file that can't be read costs no other day, and is put aside, not written over", () => {
+    addTime(lid, [[at(21, 9), at(21, 9, 25)]], NOW);
+    addTime(lid, [[at(22, 9), at(22, 9, 5)]], NOW);
+    const file = join(
+      process.env.XDG_DATA_HOME!,
+      "treefy/time/2026-12-21.json"
+    );
+    const cut = readFileSync(file, "utf-8").slice(0, 40);
+    writeFileSync(file, cut);
+    expect(sheet("2026-12-21", "2026-12-27").map((d) => d.day)).toEqual([
+      "2026-12-22",
+    ]);
+    addTime(lid, [[at(21, 14), at(21, 14, 5)]], NOW);
+    expect(timeOf(lid.top, lid.entry)).toBe(10 * MIN);
+    expect(readFileSync(`${file}.broken`, "utf-8")).toBe(cut);
+  });
+
+  test("it waits for another treefy that writes the day", () => {
+    addTime(lid, [[at(21, 9), at(21, 9, 5)]], NOW);
+    const file = join(
+      process.env.XDG_DATA_HOME!,
+      "treefy/time/2026-12-21.json"
+    );
+    const lock = new Date();
+    writeFileSync(`${file}.lock`, "");
+    // Its writer died a while ago
+    utimesSync(`${file}.lock`, lock, new Date(lock.getTime() - 4500));
+    const from = performance.now();
+    addTime(lid, [[at(21, 10), at(21, 10, 5)]], NOW);
+    expect(performance.now() - from).toBeGreaterThan(200);
+    expect(existsSync(`${file}.lock`)).toBe(false);
+    expect(timeOf(lid.top, lid.entry)).toBe(10 * MIN);
   });
 
   test("it's yours alone to read: in treefy's data folder, by no other account", () => {

@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -68,6 +70,64 @@ test("a pause of four minutes counts, one of six doesn't, nor a window behind an
   await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
 });
 
+test("a clock set back loses at most what it hadn't told yet, and all read after it counts", async ({
+  page,
+}) => {
+  await open(page, REVIEW);
+  const timer = page.locator(".timer");
+  await expect(timer).toHaveText("0m");
+  // Two hours ahead of the computer the server runs on, which refuses what is still to come
+  const ahead = Date.now() + 2 * 3_600_000;
+  for (const minute of [0, 2, 4]) {
+    await page.clock.setFixedTime(new Date(ahead + minute * 60_000));
+    await move(page);
+  }
+  const kept = page.waitForResponse(
+    (r) =>
+      r.request().method() === "POST" && r.url().includes("/api/time") && r.ok()
+  );
+  for (const minute of [0, 1, 2, 3]) {
+    await at(page, minute);
+    await move(page);
+  }
+  await kept;
+  await expect(timer).toHaveText("3m");
+});
+
+test("a row opens its change by its repo's folder, one let go since connected again", async ({
+  page,
+}) => {
+  const top = process.env.TREEFY_E2E_FERRY!;
+  await page.route(/\/api\/timesheet\?/, (route) =>
+    route.fulfill({
+      json: [
+        {
+          day: "2026-12-01",
+          ms: 65 * 60_000,
+          changes: [
+            ["wt/local-only", 64 * 60_000],
+            ["wt/shared", 20_000],
+          ].map(([name, ms]) => ({
+            // As it was called then: no repo's name now
+            project: "ferry-2",
+            top,
+            entry: `branch:${name}`,
+            name,
+            prs: [],
+            ms,
+          })),
+        },
+      ],
+    })
+  );
+  await open(page, "#time");
+  // One glanced at, under a minute in all, has no row
+  await expect(page.locator(".ts-row")).toHaveCount(1);
+  await page.locator(".ts-open").click();
+  await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Flocal-only/);
+  await expect(page.locator(".switch").first()).toHaveText(/ferry$/);
+});
+
 /** Made-up weeks: five changes in four repos, one of them in two PRs, the same on each run. */
 async function weeks(page: Page) {
   const changes = [
@@ -85,7 +145,10 @@ async function weeks(page: Page) {
           ? [
               {
                 project,
-                top: `/work/${project}`,
+                top:
+                  project === "tea-timer"
+                    ? join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer")
+                    : `/work/${project}`,
                 entry: `branch:${name}`,
                 name,
                 prs: number ? [{ number, title }] : [],

@@ -39,8 +39,9 @@ export function watchTime() {
     spent.value = at && known + sumOf(waits);
   };
   const tell = (of = at) => {
-    waits.push(...t.take());
     told = Date.now();
+    // With the clock set back meanwhile, what it said before is still to come: refused, and all told after with it
+    waits = [...waits, ...t.take()].filter(([, to]) => to <= told);
     show();
     if (!of || !waits.length) {
       return;
@@ -86,7 +87,7 @@ export function watchTime() {
     if (at && front.peek()) {
       const now = Date.now();
       t.saw(now);
-      if (now - told >= EVERY) {
+      if (Math.abs(now - told) >= EVERY) {
         tell();
       }
     }
