@@ -17,8 +17,9 @@ export type Placed =
   | { why: string };
 
 /**
- * Finds the lines a part's words are in, in a version: in the functions and files its node names, else, as a case's section may name code
- * beside its function, in those of the nearest node above that names any. Exactly one place, or why not: a wrong pointer is worse than none.
+ * Finds the lines a part's words are in, in a version: in the functions and files its node names, else those of the nodes above it, as a
+ * case's section may name code beside its function, to the nearest that names any on its line or in a note: a function's cases are
+ * under it, and past it would be another's. Exactly one place, or why not: a wrong pointer is worse than none.
  */
 export async function placed(
   { p, at, files, out }: Loaded,
@@ -29,11 +30,13 @@ export async function placed(
 ): Promise<Placed> {
   const codeOf = (node: string) =>
     (refs.get(node) ?? []).filter((r) => r.path && r.sides.includes(side));
-  // Its own code and the nearest above it, or that alone
-  const homes = [id, ...up(id)]
-    .map(codeOf)
-    .filter((l) => l.length)
-    .slice(0, codeOf(id).length ? 2 : 1);
+  const named = [id, ...up(id)].map(codeOf).filter((l) => l.length);
+  const own = named.findIndex((l) => l.some((r) => !r.section));
+  // With none on a line, its own section's and the nearest above
+  const homes = named.slice(
+    0,
+    own === -1 ? (codeOf(id).length ? 2 : 1) : own + 1
+  );
   const from = side === "-" ? (doc.from ?? doc.path) : doc.path;
   const within = async (r: Ref) => {
     const hit = resolve(files[side], from, r.path!);
@@ -67,22 +70,27 @@ export async function placed(
       why: homes.length ? "" : "no code named here or above it to find it in",
     };
   }
-  const near = looked.find((l) => l.some((x) => x.at.length)) ?? [];
-  const found = new Map(
-    near.flatMap(({ file, name, at: all }) =>
-      all.map(([first, last]) => [
-        `${file}:${first}`,
-        { file, name, first, last },
-      ])
-    )
+  const all = looked.map(
+    (l) =>
+      new Map(
+        l.flatMap(({ file, name, at: lines }) =>
+          lines.map(([first, last]) => [
+            `${file}:${first}`,
+            { file, name, first, last },
+          ])
+        )
+      )
   );
-  const [one, ...more] = [...found.values()];
+  const found = all.find((l) => l.size === 1) ?? all.find((l) => l.size);
+  const [one, ...more] = [...(found?.values() ?? [])];
   if (!one) {
-    return { why: `not in ${places.map((x) => x.name).join(" or ")}` };
+    return {
+      why: `not in ${[...new Set(places.map((x) => x.name))].join(" or ")}`,
+    };
   }
   return more.length
     ? {
-        why: `starts ${found.size} places in ${[...new Set([one, ...more].map((x) => x.name))].join(" and ")}, lines ${[
+        why: `starts ${more.length + 1} places in ${[...new Set([one, ...more].map((x) => x.name))].join(" and ")}, lines ${[
           one,
           ...more,
         ]

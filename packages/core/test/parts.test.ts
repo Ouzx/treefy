@@ -219,6 +219,35 @@ describe("a review's parts: each case's own lines in the function it's of", () =
     ]);
   });
 
+  test("a case under a case is found in the function named on the line above both, whatever their sections name, and never past it", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "src/slots.ts": "export const release = (batch: string[]) => batch;\n",
+      "docs/job.md": CASES("Kept"),
+    });
+    branch(dir, "wt/x", {
+      "src/job.ts": JOB.replace("    alert(batch);\n", ""),
+      "docs/job.md": `${doc(
+        "└── send it → src/job.ts#send",
+        "    ├── Tried too often #`if (tries > LIMIT)`",
+        "    │   ├── The slots go back #`release(batch)`",
+        "    │   └── Ends with a slot kept #`if (!batch.length)`",
+        "    └── The limit #`const LIMIT`"
+      )}\n## Tried too often\n\n\`src/job.ts#LIMIT\` times, and \`src/slots.ts\`.\n\n## Ends with a slot kept\n\nAs \`src/job.ts\` has it.\n`,
+    });
+    const r = await wt(dir);
+    // The whole file has two places for the last one's words, its function one
+    expect(r.parts?.map((p) => [p.node, p.first])).toEqual([
+      ["0.0.1", 9],
+      ["0.0.1.0", 10],
+      ["0.0.1.1", 5],
+    ]);
+    // In the file, but not in the function: no guess
+    expect(flags(r, "stale")).toEqual([
+      "docs/job.md › The limit: #`const LIMIT`: not in send of src/job.ts",
+    ]);
+  });
+
   test("a removed case has its lines in the file before it; one in a section counts as one on a line", async () => {
     const dir = repo({
       "src/job.ts": JOB,

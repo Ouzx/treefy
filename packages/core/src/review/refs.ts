@@ -16,6 +16,8 @@ export type Ref = {
   part?: string;
   doc?: string;
   node?: string;
+  /** In the node's section, not on its line or in a note. */
+  section?: true;
   sides: Diff[];
 };
 
@@ -78,7 +80,11 @@ export function walk(doc: DocChange) {
         .join("\n");
     refs
       .get(s.node)!
-      .push(...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"]));
+      .push(
+        ...[...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"])].map(
+          (r) => ({ ...r, section: true as const })
+        )
+      );
   }
   return { doc, all, byId: new Map(all), refs };
 }
