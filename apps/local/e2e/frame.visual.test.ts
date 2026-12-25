@@ -656,6 +656,16 @@ test.describe("the Wizard keeps you in it", () => {
     await expect(drawer).toHaveCount(0);
     await expect(page.locator(".wcard")).toContainText(to!);
     expect(await page.locator(".wcard > h2").textContent()).not.toBe(title);
+    // And no farther: the same press is none of the step's
+    await expect(page.locator(".wizard")).toHaveAttribute("data-keys", "node");
+    // One no step reads says which key has it whole, and that key goes there with the tree still open
+    await page.keyboard.press("x");
+    await drawer.getByText("2 untouched").click();
+    await drawer.getByText("heat the water").click();
+    await expect(page.locator(".toast")).toContainText("2 has it whole");
+    await page.keyboard.press("2");
+    await expect(page).toHaveURL(/#review\?.*doc=docs%2Fbrew.md&node=0.1/);
+    await expect(drawer).toHaveCount(0);
   });
 
   test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({

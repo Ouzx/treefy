@@ -585,7 +585,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a step's place is said over it only where two in a row share it, never its own name again
 │   │     a node the change reworded is one step and one row, with the marks of its words before and after and of the code either names; a tour's step that names it finds it as the change leaves it (apps/local/app/modules/wizard/steps.ts#wasOf, apps/local/app/modules/wizard/steps.ts#marksOf, apps/local/app/modules/wizard/steps.ts#fromTour)
 │   │     a press on the way down to its node, or X, lays the whole tree over the page, Review's own, the step's node picked (apps/local/app/modules/wizard/WholeTree.tsx#WholeTree)
-│   │     walked there as in Review, a node pressed goes to the step that reads it (apps/local/app/modules/wizard/steps.ts#stepOf); X, Esc or a press outside closes it, the step as it was
+│   │     walked there as in Review, a node pressed goes to the step that reads it (apps/local/app/modules/wizard/steps.ts#stepOf); for one no step reads, 2 opens Review at it (apps/local/app/modules/wizard/WholeTree.tsx#Drawer); X, Esc or a press outside closes it, the step as it was
 │   │     a group's line folds it all along, its edges too, and its right end is its check; it never moves under a press (apps/local/app/modules/wizard/folds.css)
 │   │     the pre-review's ✗, then its ?, then doubts and must-read changes, then by weight, its ✓ last and not drawn (apps/local/app/shared/first.ts#byReading)
 │   │     an agent's tour keeps its order, the calls on its steps shown; with no tour or no pre-review, a quiet button each asks for one (apps/local/app/modules/wizard/steps.ts#firstOf)

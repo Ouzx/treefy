@@ -81,15 +81,14 @@ export function Hero({ lead, about }: { lead?: Entry; about?: About }) {
               class="btn primary hero-go"
               onClick={() => go({ view: "review", entry: lead.id })}
             >
+              {/* The PR's icon outside what ends in an ellipsis: in it, Chromium leaves it undrawn once the window is resized */}
+              {prs && (
+                <>
+                  Review <PrRefs prs={prs} />{" "}
+                </>
+              )}
               <span class="hero-lead">
-                Review{" "}
-                {prs ? (
-                  <>
-                    <PrRefs prs={prs} /> {prs[0]!.head}
-                  </>
-                ) : (
-                  lead.label
-                )}
+                {prs ? prs[0]!.head : `Review ${lead.label}`}
               </span>
               <Arrow size={15} />
             </button>

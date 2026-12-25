@@ -166,13 +166,19 @@ test("yours is kept, there again after a reload, by a paste or a drop too; None 
 }) => {
   await open(page, "#overview", "dark", undefined, undefined, false, ON);
   await settings(page);
-  const give = async (how: "paste" | "drop", color: string) =>
+  const give = async (how: "paste" | "drop", color?: string) =>
     page.evaluate(
       async ([how, data]) => {
         const bytes = Uint8Array.from(atob(data!), (c) => c.charCodeAt(0));
         const dt = new DataTransfer();
-        dt.items.add(new File([bytes], "a.png", { type: "image/png" }));
-        document.querySelector(".modal")!.dispatchEvent(
+        dt.items.add(new File([bytes], "a.png", { type: data && "image/png" }));
+        const modal = document.querySelector(".modal")!;
+        if (how === "drop") {
+          modal.dispatchEvent(
+            new DragEvent("dragover", { bubbles: true, dataTransfer: dt })
+          );
+        }
+        modal.dispatchEvent(
           how === "paste"
             ? new ClipboardEvent("paste", {
                 bubbles: true,
@@ -186,7 +192,7 @@ test("yours is kept, there again after a reload, by a paste or a drop too; None 
               })
         );
       },
-      [how, await picture(page, [color])] as const
+      [how, color ? await picture(page, [color]) : ""] as const
     );
   const middle = () =>
     page.evaluate(() => {
@@ -213,8 +219,16 @@ test("yours is kept, there again after a reload, by a paste or a drop too; None 
       return b! > r! + 20;
     })
     .toBe(true);
-  // A note never took it
+  // What's no picture says so, and the one there stays
+  await give("drop");
+  await expect(page.locator(".toast")).toContainText("can't read that file");
+  // A note never took them, nor does the session wait for one still
   await expect(page.locator(".notebox")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("t");
+  await expect(page.locator(".dock")).toBeVisible();
+  await expect(page.locator(".dock")).not.toHaveClass(/over/);
+  await page.keyboard.press("t");
   await page.reload();
   await expect
     .poll(async () => {

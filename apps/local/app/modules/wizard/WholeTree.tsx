@@ -18,7 +18,15 @@ import { covered, useLayer } from "../../shared/Modal";
 import { excusedIn } from "../../shared/prs";
 import { flash } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { marks, name, prereviews, project, route, toast } from "../../store";
+import {
+  go,
+  marks,
+  name,
+  prereviews,
+  project,
+  route,
+  toast,
+} from "../../store";
 import {
   beside,
   covers,
@@ -157,7 +165,7 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
     fold: (k, open) => setFolds((f) => new Map([...f, [k, open]])),
     check: (o) => void mark(o),
   };
-  // Before the page's own, which hold still under it
+  // Before the page's own and the app's, which hold still under it: a press that closes it is none of theirs
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e)) {
@@ -171,12 +179,14 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
         "in",
         "fold",
         "uncheck",
+        "review",
         ...(on ? [] : (["act", "open"] as const)),
       ]);
       if (!k) {
         return;
       }
       e.preventDefault();
+      e.stopPropagation();
       if (stillDown(e, k)) {
         return;
       }
@@ -186,6 +196,10 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
         walkTo(pick.up);
       } else if (k === "in" || k === "open") {
         goTo(pick);
+      } else if (k === "review") {
+        // Review at the node picked, as for one no step reads, in place of where you left it
+        close();
+        go({ view: "review", entry, ...placeOf(pick) });
       } else if (k === "fold") {
         const r = rows.find((x) => x.key === pick.key);
         acts.fold(pick.key, !(r && "one" in r && r.open));
@@ -193,8 +207,8 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
         walkTo(beside(tree.walk, pick, true) ?? pick);
       }
     };
-    document.addEventListener("keydown", keys);
-    return () => document.removeEventListener("keydown", keys);
+    document.addEventListener("keydown", keys, true);
+    return () => document.removeEventListener("keydown", keys, true);
   });
   return (
     <div

@@ -1730,6 +1730,8 @@ for (const width of widths) {
       await expect(page.locator(".hero-go")).toHaveText(
         /^Review #1[23] wt\/(steep-alarm|big)$/
       );
+      // Beside the words that may end in an ellipsis, never in them: Chromium left it undrawn there once the window was resized
+      await expect(page.locator(".hero-go > .prr .prmk")).toBeVisible();
       await expect(page.locator(".band .stat")).toHaveText([
         "Tree docs3",
         "Nodes10",
