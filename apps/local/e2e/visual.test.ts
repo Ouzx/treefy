@@ -4065,6 +4065,22 @@ test("a change no tree doc explains opens on its PR's message, its trees drawn, 
   await expect(page.locator(".oneread .chg").first()).toContainText("names.ts");
 });
 
+test("on a phone the PRs and the docs are their list, no map behind it: a doc picked is read in its place, and A gives the list back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "#prs");
+  await expect(page.locator(".pitem").first()).toBeVisible();
+  await expect(page.locator(".atlas-stage")).toBeHidden();
+  await open(page, "#docs");
+  await expect(page.locator(".atlas-stage")).toBeHidden();
+  await page.locator(".flowitem", { hasText: "Brewing a cup" }).click();
+  await expect(page.locator(".docpanel h1")).toHaveText("Brewing a cup");
+  expect(await overflow(page)).toEqual([]);
+  await page.keyboard.press("a");
+  await expect(page.locator(".flowitem").first()).toBeVisible();
+});
+
 test("the atlas: a doc dropped somewhere is there after a reload, until Unpin", async ({
   page,
 }) => {

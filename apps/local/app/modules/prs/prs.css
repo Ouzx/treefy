@@ -261,6 +261,7 @@ a.pfail:hover {
 /* Restack and clean up: amber for a stack whose parent moved on, a broom for merged branches still here */
 .pheadacts {
   display: flex;
+  margin-left: -12px;
   gap: 8px;
   flex-wrap: wrap;
 }
