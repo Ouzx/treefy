@@ -1,3 +1,4 @@
+import { namesOf } from "@treefy/core";
 import type { Attach, Catalog, NeedlessKind, Node, Review } from "@treefy/core";
 
 import { docView, needlessOf } from "../../shared/derive";
@@ -35,6 +36,7 @@ export type Kind = "add" | "del" | "chg" | "code" | "";
  * Everything else.
  */
 export interface One {
+  /** Its doc and its name there, which stay its own as its agent adds nodes over it (sameIn). */
   key: string;
   /** Its words on its row, with no code, doc or marker in them. */
   name: string;
@@ -138,6 +140,17 @@ export function joined(v: DocView): Joined[] {
   };
   settle(roots);
   return roots;
+}
+
+const namesBy = new WeakMap<DocView, ReadonlyMap<string, string>>();
+/** A node of a doc by its name, a removed one apart from one of that name now: its id is only its place, which moves. */
+function keyOf({ v, id }: Part) {
+  let names = namesBy.get(v);
+  if (!names) {
+    namesBy.set(v, (names = namesOf(v.m.tree)));
+  }
+  const gone = v.m.byId.get(id)!.diff === "-" ? "-" : "";
+  return `${v.doc.path}#${gone}${names.get(id)}`;
 }
 
 export interface OneTree {
@@ -330,7 +343,7 @@ export function oneTree(
     const said = main ? kindOf(main) : "";
     const lead = pairs.at(-1);
     return {
-      key: partsOf({ pairs }).map((p) => `${p.v.doc.path}#${p.id}`)[0]!,
+      key: partsOf({ pairs }).map(keyOf)[0]!,
       // Under the name its place gives it, else its own
       name:
         (lead && nameOf(lead.now ?? lead.was!)) ||
@@ -475,6 +488,25 @@ export function oneTree(
         : root,
     home: (change) => homeOf.get(change),
   };
+}
+
+/** A node in the change read again: the one of its name in its doc, wherever that is now. */
+export function sameIn(tree: OneTree, o: One): One | undefined {
+  const { doc } = placeOf(o);
+  const look = (x: One): One | undefined => {
+    if (x.key === o.key) {
+      return x;
+    }
+    for (const k of x.kids) {
+      const got = partsOf(k).some((p) => p.v.doc.path === doc) && look(k);
+      if (got) {
+        return got;
+      }
+    }
+    return undefined;
+  };
+  const top = doc === undefined ? undefined : tree.at(doc);
+  return top && look(top);
 }
 
 /** Everything else, or a group of it: always at the root's end. */

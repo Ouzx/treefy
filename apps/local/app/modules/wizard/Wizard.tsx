@@ -90,7 +90,16 @@ import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
-import { autoTour, fromTour, HEAD, marksOf, stepId, wasOf } from "./steps";
+import {
+  autoTour,
+  fromTour,
+  HEAD,
+  marksOf,
+  stayedOn,
+  stepId,
+  turnOf,
+  wasOf,
+} from "./steps";
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
@@ -221,8 +230,24 @@ function Walk({
   }, [review, steps]);
   const seenKey = `treefy:seen:${name.value}:${id}`;
   const seen = seenAt(seenKey);
-  const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
+  // The walk made again, as its agent commits or writes a tour, may have put a step before the one you read: that one stays the one
+  const { step: asked } = route.value;
+  const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
+  const i = useMemo(() => {
+    const at = Math.max(0, Math.min(steps.length - 1, asked ?? 0));
+    const was = read.current;
+    return was && was.steps !== steps && was.asked === asked
+      ? stayedOn(steps, was.step, at)
+      : at;
+  }, [steps, asked]);
   const step = steps[i];
+  const me = step && turnOf(steps, i);
+  useLayoutEffect(() => {
+    read.current = step && { asked, steps, step };
+    if (i !== (asked ?? 0)) {
+      fill({ step: i });
+    }
+  });
   const calls =
     step?.v && step.node !== undefined
       ? nodeCalls(
@@ -327,7 +352,7 @@ function Walk({
   });
   useLayoutEffect(
     () => document.querySelector(".wmain")?.scrollTo({ top: 0 }),
-    [i]
+    [me]
   );
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
@@ -383,7 +408,7 @@ function Walk({
     const go = into.current;
     into.current = false;
     setPick(go ? HEAD : undefined);
-  }, [i]);
+  }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -785,7 +810,7 @@ function Walk({
       <SideLine name="steps" keys />
       <main class="wmain" ref={main}>
         {step ? (
-          <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
+          <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
               {step.title}
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}

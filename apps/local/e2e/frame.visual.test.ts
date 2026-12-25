@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -740,6 +744,114 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await page.keyboard.press("F4");
     await expect(page.locator(".dockl")).toContainText(
       "Review › Code no node explains"
+    );
+  });
+});
+
+test.describe("your agent commits while you read", () => {
+  test.use({ viewport: { width: 1440, height: 700 } });
+
+  /** A commit of the agent's on wt/big, checked out in the sample, taken back once the test is done with it. */
+  async function committed(
+    edits: Record<string, (text: string) => string>,
+    then: () => Promise<void>
+  ) {
+    const repo = join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
+    const git = (...args: string[]) =>
+      execFileSync(
+        "git",
+        // prettier-ignore
+        ["-C", repo, "-c", "user.name=Sample", "-c", "user.email=sample@example.com", ...args],
+        { encoding: "utf-8" }
+      ).trim();
+    const was = git("rev-parse", "HEAD");
+    try {
+      for (const [path, edit] of Object.entries(edits)) {
+        const at = join(repo, path);
+        writeFileSync(at, edit(readFileSync(at, "utf-8")));
+      }
+      git("commit", "-qam", "feat: a warm pot first");
+      await then();
+    } finally {
+      git("reset", "-q", "--hard", was);
+    }
+  }
+  /** A node put before the others, so each one's place moves on by one. */
+  const pot = (text: string) =>
+    text.replace("├── 1.", "├── a warm pot first → by the kettle\n├── 1.");
+
+  test("Review: the node and the card you're on stay the ones you're on, where you scrolled them, with one of each put before them", async ({
+    page,
+  }) => {
+    await go(
+      page,
+      `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2&file=src%2Fnotify.ts&hunk=0`
+    );
+    const row = page.locator(".onerow.sel");
+    const card = page.locator(".chg.sel");
+    const read = page.locator(".chgpane");
+    await expect(row).toContainText("steep");
+    await expect(card).toContainText("export function remind");
+    const top = () => read.evaluate((el) => el.scrollTop);
+    await page.waitForTimeout(700);
+    const was = await top();
+    expect(was).toBeGreaterThan(0);
+    await committed(
+      {
+        "docs/brew.md": pot,
+        // Far enough above to be a change of its own
+        "src/notify.ts": (text) => `// How a cup calls you\n${text}`,
+      },
+      async () => {
+        await expect(
+          page.locator(".onerow", { hasText: "a warm pot first" })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(row).toContainText("steep");
+        await expect(card).toContainText("export function remind");
+        await expect(page).toHaveURL(/node=0\.3&file=src%2Fnotify\.ts&hunk=1/);
+        expect(await top()).toBe(was);
+      }
+    );
+  });
+
+  test("Review: with no card picked, the node stays", async ({ page }) => {
+    await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2`);
+    await committed({ "docs/brew.md": pot }, async () => {
+      await expect(
+        page.locator(".onerow", { hasText: "a warm pot first" })
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".onerow.sel")).toContainText("steep");
+      await expect(page.locator(".oneread > h2")).toContainText("steep");
+    });
+  });
+
+  test("the Wizard: the step you read stays the one you read, with one put before it", async ({
+    page,
+  }) => {
+    await go(page, `#wizard?entry=${big}&step=1`);
+    const step = page.locator(".wi.on .wt");
+    await expect(step).toHaveText("Code no node explains");
+    // Its foot in view, on a screen too low for all of it
+    await page.setViewportSize({ width: 1440, height: 320 });
+    const main = page.locator(".wmain");
+    const top = () => main.evaluate((el) => el.scrollTop);
+    await main.evaluate((el) => (el.scrollTop = 20));
+    expect(await top()).toBe(20);
+    // A flow the change left alone so far: its step comes before
+    await committed(
+      {
+        "docs/notify.md": (text) =>
+          text.replace(
+            /^(├──|└──) /m,
+            "├── a word first → so you hear it\n$1 "
+          ),
+      },
+      async () => {
+        await expect(page.locator(".wi")).toHaveCount(3, { timeout: 15_000 });
+        await expect(step).toHaveText("Code no node explains");
+        await expect(page).toHaveURL(/step=2/);
+        expect(await top()).toBe(20);
+      }
     );
   });
 });

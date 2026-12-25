@@ -212,7 +212,7 @@ export function linesOf(o: Pick<One, "key" | "kind" | "pairs">): Line[] {
     const orphans = k
       ? []
       : v.loose.flatMap((s) =>
-          s.change && o.key.endsWith("#")
+          s.change && o.key === `${v.doc.path}#`
             ? [
                 [
                   `${s.change === "~" ? " " : s.change}**${s.heading}**`,

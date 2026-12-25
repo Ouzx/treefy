@@ -83,6 +83,19 @@ function changesOf(r: Review, v: DocView, id: string) {
 export const stepId = ({ title, at }: Pick<Step, "title" | "at">) =>
   JSON.stringify([title, at]);
 
+/** A step apart from every other of its walk, one of the same title and place too, wherever it is in it. */
+export const turnOf = (steps: readonly Step[], i: number) => {
+  const id = stepId(steps[i]!);
+  return `${steps.slice(0, i).filter((s) => stepId(s) === id).length}${id}`;
+};
+/** Where the step read is in the walk made again: the same one, else one on its place, as a tour just written has its own titles; else `at`. */
+export function stayedOn(steps: readonly Step[], was: Step, at: number) {
+  const place = JSON.stringify(was.at);
+  const same = steps.findIndex((s) => stepId(s) === stepId(was));
+  const near = steps.findIndex((s) => JSON.stringify(s.at) === place);
+  return same === -1 ? (near === -1 ? at : near) : same;
+}
+
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
 function firstOf(
   items: Item[],

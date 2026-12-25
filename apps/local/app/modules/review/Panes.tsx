@@ -44,6 +44,7 @@ import {
   toast,
   writeNote,
 } from "../../store";
+import type { Route } from "../../store";
 import { findOpen } from "../find/FindBar";
 import { MISSING } from "../wizard/walk";
 import { cardsOf, changesFor } from "./cards";
@@ -58,9 +59,10 @@ import {
   partsOf,
   placeOf,
   rowsOf,
+  sameIn,
   shows,
 } from "./one";
-import type { One } from "./one";
+import type { One, OneTree } from "./one";
 import {
   allRead,
   check,
@@ -101,11 +103,11 @@ export function Panes({
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
 }) {
-  const r = route.value;
+  const at = route.value;
   const p = project.value!;
   const m = marks.value;
-  const excused = excusedIn(r.entry ?? "", review);
-  const pre = prereviews.value.get(r.entry ?? "");
+  const excused = excusedIn(at.entry ?? "", review);
+  const pre = prereviews.value.get(at.entry ?? "");
   // What it calls fine to skim has no mark
   const calls = useMemo(
     () => pre?.steps.filter((s) => s.call && s.call !== "✓") ?? [],
@@ -117,6 +119,14 @@ export function Panes({
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const { walk } = tree;
+  // The change read again, as its agent commits, may have put a node or a change before the ones you're on: those stay the ones you're on
+  const stood = useRef<{ at: Route; tree: OneTree; pick: One; mark?: string }>(
+    undefined
+  );
+  const r = useMemo(
+    () => stayedAt(at, tree, review, u, stood.current),
+    [at, tree, review, u]
+  );
   const left = (o: One) => o.own.some((k) => !marks.value.has(k));
 
   // What's folded and unfolded by hand; all of it unfolded at once, and back
@@ -161,6 +171,12 @@ export function Panes({
       fill(placeOf(pick));
     }
   }, [asked, pick]);
+  useLayoutEffect(() => {
+    stood.current = { at, tree, pick, mark: u.change.get(change ?? "") };
+    if (r !== at) {
+      fill(r);
+    }
+  });
 
   // What's read beside it, node by node, and every change in it once, as the keys walk them
   const reads = useMemo<Read[]>(() => {
@@ -273,7 +289,7 @@ export function Panes({
     const marked = cardEl(acted.current);
     const quiet = pressed();
     acted.current = undefined;
-    if (!quiet && change) {
+    if (!quiet && change && r === at) {
       revealCard(cardEl(change), marked, change);
     }
   }, [change]);
@@ -835,6 +851,42 @@ export function Panes({
       </section>
     </div>
   );
+}
+
+/**
+ * The route, in the change read again since `was`: the node and the change picked where they are now, each the one it was; the change
+ * gone, another of its file that the node explains, else none.
+ */
+function stayedAt(
+  at: Route,
+  tree: OneTree,
+  review: Review,
+  u: Units,
+  was: { at: Route; tree: OneTree; pick: One; mark?: string } | undefined
+): Route {
+  if (!was || was.at !== at || was.tree === tree || at.doc === undefined) {
+    return at;
+  }
+  // Reworded, it's no longer that name: the one in its place is it
+  const same = sameIn(tree, was.pick) ?? tree.at(at.doc, at.node);
+  if (!same) {
+    return at;
+  }
+  const { doc, node } = placeOf(same);
+  const its = itemsOf(same, review).filter((x) => x.f.path === at.file);
+  const hunk =
+    at.hunk === undefined
+      ? undefined
+      : (its.find((x) => u.change.get(x.key) === was.mark) ?? its[0])?.i;
+  return doc === at.doc && node === at.node && hunk === at.hunk
+    ? at
+    : {
+        ...at,
+        doc,
+        node,
+        hunk,
+        file: hunk === undefined ? undefined : at.file,
+      };
 }
 
 /** What the change did to a node, in a word, where its marked words don't say it: new, removed, or moved. */
