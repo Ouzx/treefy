@@ -157,6 +157,7 @@ export {
   type NeedlessKind,
 } from "./review/needless";
 export { gone, unheld } from "./review/gone";
+export { unplaced } from "./review/parts";
 export { factsOf, type Facts, standing, type Standing } from "./review/health";
 export { LIVE } from "./review/diff-options";
 export {

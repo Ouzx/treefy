@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { flagIds, label, parse, partLines, review, textOf } from "../src";
+import {
+  flagIds,
+  label,
+  parse,
+  partLines,
+  review,
+  textOf,
+  unplaced,
+} from "../src";
 import { spans } from "../src/spans";
 import { branch, io, repo, t } from "./fixture";
 import { doc, flags } from "./review-helpers";
@@ -114,6 +122,37 @@ const CASES = (...kids: string[]) =>
     ...kids.map((k, i) => `    ${i === kids.length - 1 ? "└──" : "├──"} ${k}`)
   );
 const wt = (dir: string) => review(io, dir, { kind: "branch", name: "wt/x" });
+
+describe("cases that don't say where they are: once a function, for their agent to settle", () => {
+  test("each changed one with no code and no part under a node that names a function; what the change left, what opens a doc and a whole file's none", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/wait.md": "# Wait\n\n```tree\nwait\n└── a while\n```\n",
+      "docs/job.md": CASES("As it was"),
+    });
+    branch(dir, "wt/x", {
+      "src/job.ts": JOB.replace("LIMIT = 3", "LIMIT = 4"),
+      "docs/job.md": `${doc(
+        "├── send it → src/job.ts#send",
+        "│   ├── As it was",
+        "│   ├── Nothing to send",
+        "│   ├── Tried too often #`if (tries > LIMIT)`",
+        "│   ├── In parts",
+        "│   │   └── Each ... on its own",
+        "│   └── Waits → [[docs/wait]]",
+        "└── by the file"
+      )}\n## As it was\n\nMore words now.\n`,
+    });
+    expect(unplaced(await wt(dir))).toEqual([
+      {
+        doc: "docs/job.md",
+        node: "send it",
+        code: ["src/job.ts#send"],
+        cases: ["As it was", "Nothing to send", "In parts", "Each"],
+      },
+    ]);
+  });
+});
 
 describe("a review's parts: each case's own lines in the function it's of", () => {
   test("by the node above that names the code, in the file after the change, and whether the change touched them", async () => {

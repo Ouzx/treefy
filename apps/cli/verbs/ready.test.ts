@@ -32,6 +32,36 @@ const ORDER =
   '- No line in the merge order: say it in one sentence with treefy task --says "<what it does>", and --after <branch> for each branch that has to merge before it';
 const LINE = ["task", "--says", "An empty batch is no longer sent."];
 
+test("cases that don't say where they are in their function are told once for it, in next too, and hold nothing back (ADR-163)", () => {
+  const dir = fx.repo({
+    "src/job.ts": "export function send(n: number) {\n  return n;\n}\n",
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n```\n",
+  });
+  fx.branch(dir, "wt/cases", {
+    "src/job.ts":
+      "export function send(n: number) {\n  if (!n) {\n    return;\n  }\n  return n;\n}\n",
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n    ├── nothing there\n    └── a few\n```\n",
+  });
+  fx.git(dir, "checkout", "-q", "wt/cases");
+  const asks =
+    "2 cases of docs/index.md#send it don't say where in src/job.ts#send: end the line of each that has one place there with # and the first words of its code in backticks: treefy node set 'docs/index.md#<case>' '<its line> #`<words>`'";
+  expect(run(["ready"], dir)[1]).toContain(
+    `Easier to read with, and nothing waits on it:\n- ${asks}\n  - nothing there\n  - a few\n`
+  );
+  const { left, also } = JSON.parse(run(["ready", "--json"], dir)[1]);
+  expect(also).toHaveLength(1);
+  expect(JSON.stringify(left)).not.toContain("don't say where");
+  expect(run(["next"], dir)[1]).toContain(`- ${asks}\n`);
+  fx.write(dir, {
+    "docs/index.md":
+      "# Jobs\n\n```tree\njobs\n└── send it → src/job.ts#send\n    ├── nothing there #`if (!n)`\n    └── a few #`return n`\n```\n",
+  });
+  fx.commit(dir, {}, "say where");
+  expect(run(["ready"], dir)[1]).not.toContain("Easier to read");
+});
+
 describe("treefy ready reads the change's place in the merge order (ADR-139)", () => {
   const left = (dir: string) => run(["ready"], dir)[1];
 

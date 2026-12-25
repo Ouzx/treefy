@@ -47,7 +47,8 @@ Legend: ① must read
 │     looked for in the function or the file its own node names, else in what the nearest node above it names (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
 │     the one statement or block that starts so, to where its next branch begins; spaces and line breaks don't count
 │     in the file after the change, a removed node's before it, with whether the change touches them (packages/core/src/review/types.ts#Part)
-│   └── Gone, or in two places → no lines, never a guess, and a stale flag with why
+│   ├── Gone, or in two places → no lines, never a guess, and a stale flag with why
+│   └── None named → listed once a function for its agent, by next and ready, and no flag, as some cases have no one place (packages/core/src/review/parts.ts#unplaced)
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)

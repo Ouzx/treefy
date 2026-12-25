@@ -343,6 +343,15 @@ export interface Asked {
   ask: string;
 }
 
+/** What `treefy ready` lists, without what would only make the change easier to read: a line that says so, and its list. */
+function settled(lines: readonly string[]) {
+  const from = lines.findIndex((l) => l.startsWith("Easier to read"));
+  const to = lines.findIndex((l, i) => i > from && !/^ *- /.test(l));
+  return from === -1
+    ? [...lines]
+    : [...lines.slice(0, from), ...(to === -1 ? [] : lines.slice(to))];
+}
+
 /**
  * What an agent is told as it stops after changes in some repos: once the change is a branch's own commits, all `treefy ready` lists,
  * asked once for a branch of a workspace, as it reads the whole of it from any of its repos; before that, each repo's open flags of
@@ -390,7 +399,7 @@ export async function leftAsks(
           })
         );
       }
-      const left = ran!.exitCode === 1 ? lines : [];
+      const left = ran!.exitCode === 1 ? settled(lines) : [];
       return [
         {
           ask: [

@@ -18,6 +18,7 @@ import {
   review,
   taskOf,
   unanswered,
+  unplaced,
   waitsOf,
   workOf,
 } from "@treefy/core";
@@ -189,6 +190,17 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
     ),
   ];
 }
+
+/**
+ * What makes a change easier to read and holds nothing back: the cases it writes that don't say which lines of their function are theirs,
+ * a line a function (ADR-163).
+ */
+const eased = (whole: Review): Left[] =>
+  unplaced(whole).map(({ doc, node, code, cases }) => ({
+    text: `${plural(cases.length, "case")} of ${doc}#${node} ${cases.length > 1 ? "don't" : "doesn't"} say where in ${code.join(" or ")}`,
+    how: `end the line of each that has one place there with # and the first words of its code in backticks: treefy node set '${doc}#<case>' '<its line> #\`<words>\`'`,
+    items: cases,
+  }));
 
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
@@ -416,6 +428,7 @@ export async function readyOf(dir: string, word?: string) {
     top,
     whole,
     unseen,
+    also: eased(whole),
     spare: spared(whole, bodies),
   };
 }
@@ -424,10 +437,10 @@ export const ready: Command = {
   name: "ready",
   does: "what's left before a change is its reviewer's, each with its command; exit 1 until nothing is",
   use: ["ready [<change>] [--json]"],
-  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), and spare (the code that needs no node).",
+  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), also (what would make it easier to read, and never holds it back), and spare (the code that needs no node).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
-    const { entry, left, nothing, spare, unseen } = await readyOf(
+    const { also, entry, left, nothing, spare, unseen } = await readyOf(
       ctx.dir,
       rest[0]
     );
@@ -435,7 +448,7 @@ export const ready: Command = {
       code: left.length ? 1 : 0,
       text: show(
         values.json,
-        { entry, left, ...(nothing && { nothing }), spare },
+        { entry, left, ...(nothing && { nothing }), also, spare },
         () =>
           `${[
             ...(left.length
@@ -446,6 +459,12 @@ export const ready: Command = {
                     : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
                 ]),
             ...spare,
+            ...(also.length
+              ? [
+                  "Easier to read with, and nothing waits on it:",
+                  ...leftLines(also),
+                ]
+              : []),
           ].join("\n")}\n${notYet(unseen, "ready")}`
       ),
     };

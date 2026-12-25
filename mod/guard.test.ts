@@ -445,7 +445,14 @@ test("a branch with commits of its own: all treefy ready lists holds the stop on
   // How much isn't committed yet is told with what's left, and is no news by itself
   const late = (n: number) =>
     `Not read: ${n} files here not committed yet. treefy ready worktree:. reads what isn't.`;
-  s.left = ["- No message: write one", late(2)];
+  // What would only make it easier to read holds no stop, and what comes after it is still told
+  s.left = [
+    "- No message: write one",
+    "Easier to read with, and nothing waits on it:",
+    "- 1 case of docs/pay.md#Pay doesn't say where in src/pay.ts#pay",
+    "  - Refused",
+    late(2),
+  ];
   await edit($, "/shop/src/log.ts");
   expect((await stop($)).block).toBe(
     LEFT(`- No message: write one\n${late(2)}`)
