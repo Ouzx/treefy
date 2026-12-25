@@ -49,7 +49,7 @@ export const link: Command = {
     "link <name> <path>",
     "link --remove <name>",
   ],
-  more: "[[billing/docs/pay]] opens docs/pay.md in the repo linked as billing, and the review checks it there. Kept for this project, out of its repo. Never a guessed path: find the repo's folder on this machine first.",
+  more: "[[billing/docs/pay]] opens docs/pay.md in the repo linked as billing, and the review checks it there. Kept for this project, out of its repo. Never a guessed path: find the repo's folder on this machine first.\n--json: each repo linked, its name and its folder.",
   writes: (words) =>
     has(words, "--remove") || words.some((w) => !w.startsWith("-")),
   async run(words, ctx) {
@@ -70,9 +70,13 @@ export const link: Command = {
     ) {
       return misused();
     }
-    if (v.json && !rest.length && remove === undefined) {
-      return show(true, linkedRepos((await home(io, ctx.dir)).store), String);
-    }
-    return linkOf(ctx.dir, n ? name : undefined, n ? path : undefined, remove);
+    const said = await linkOf(
+      ctx.dir,
+      n ? name : undefined,
+      n ? path : undefined,
+      remove
+    );
+    const { store } = await home(io, ctx.dir);
+    return show(v.json, linkedRepos(store), () => said);
   },
 };

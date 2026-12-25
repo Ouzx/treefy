@@ -238,12 +238,14 @@ async function walked(words: string[], ctx: Ctx, pre: boolean) {
     return show(v.json, one, () => `${stepText(one)}\n`);
   }
   if (verb === "set" && text === undefined && isWhole(step)) {
-    return `${await tourOf(dir, v.of, await wordsOf(ctx, step), pre)}\n`;
+    const said = await tourOf(dir, v.of, await wordsOf(ctx, step), pre);
+    const { saved } = await savedAt(dir, v.of, pre);
+    return show(v.json, saved, () => `${said}\n`);
   }
   if (verb === "delete" && step === undefined) {
-    const { store, entry } = await savedAt(dir, v.of, pre);
+    const { store, entry, saved } = await savedAt(dir, v.of, pre);
     dropFile(store, entry, `${kindOf(pre)}s`);
-    return `Deleted the ${what} for ${entry}.\n`;
+    return show(v.json, saved, () => `Deleted the ${what} for ${entry}.\n`);
   }
   const beside = [v.before, v.after].filter((x) => x !== undefined).length;
   if (

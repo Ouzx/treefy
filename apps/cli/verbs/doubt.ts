@@ -32,8 +32,24 @@ async function doubtsAt(dir: string, word?: string) {
   const { files } = await review(io, root, target);
   return { entry: idOf(target), list: doubtsIn(files, doubtsOf(store)) };
 }
-const line = ({ doubt: d, file, lines: [a, b] }: Doubted) =>
-  `- ${d.id} ${file}:${b > a ? `${a}-${b}` : a}: ${d.why}`;
+/** A doubt as an agent reads it: its lines the first and the last, where it was said, or in a change (`at`) where they are now. */
+const asRead = (
+  { id, file, line: first, lines, why, created }: Doubt,
+  at?: Doubted
+) => ({
+  id,
+  file: at?.file ?? file,
+  lines: at?.lines ?? [first, first + lines.length - 1],
+  why,
+  created,
+});
+const line = ({
+  id,
+  file,
+  lines: [a = 0, b = a],
+  why,
+}: ReturnType<typeof asRead>) =>
+  `- ${id} ${file}:${b > a ? `${a}-${b}` : a}: ${why}`;
 
 /** The lines a place, `<file>:<first>[-<last>]` from the repo's top, names in its file as it reads now. */
 function linesAt(dir: string, place = "") {
@@ -100,7 +116,7 @@ export async function doubtOf(dir: string, place?: string, why?: string) {
 }
 const inWords = (entry: string, list: readonly Doubted[]) =>
   list.length
-    ? `${[`Doubts in ${entry}:`, ...list.map(line)].join("\n")}\n`
+    ? `${[`Doubts in ${entry}:`, ...list.map((d) => line(asRead(d.doubt, d)))].join("\n")}\n`
     : `No doubts in ${entry}.\n`;
 const saved = ({ doubt, shown }: { doubt: Doubt; shown: boolean }) =>
   `Saved the doubt ${doubt.id}.${shown ? "" : " The change doesn't add those lines, so its review shows it once it does."}\n`;
@@ -121,7 +137,7 @@ export const doubts: Command = {
     const { entry, list } = await doubtsAt(ctx.dir, rest[0]);
     return show(
       values.json,
-      list.map(({ doubt, ...at }) => ({ ...doubt, ...at })),
+      list.map((d) => asRead(d.doubt, d)),
       () => inWords(entry, list)
     );
   },
@@ -137,6 +153,7 @@ export const doubt: Command = {
     "doubt delete <id>",
   ],
   more: `A guess, an assumption, a case you didn't try. The file is from the repo's top; the lines are kept as they read, so the doubt follows them into the branch and its PR.
+--json: as treefy doubts gives one, its lines where they were said.
 Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one, and with no words it lists the change's.`,
   writes: (words) =>
     changes(words) ||
@@ -171,7 +188,7 @@ Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one,
     }
     if (verb === "add") {
       const done = await addDoubt(ctx.dir, id, await wordsOf(ctx, why));
-      return show(v.json, done.doubt, () => saved(done));
+      return show(v.json, asRead(done.doubt), () => saved(done));
     }
     const { store } = await home(io, ctx.dir);
     const was = doubtsOf(store).find((d) => d.id === id);
@@ -179,14 +196,11 @@ Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one,
       throw new Error(`no doubt ${id}: treefy doubts lists the change's`);
     }
     if (verb === "get") {
-      return show(
-        v.json,
-        was,
-        () => `- ${was.id} ${was.file}:${was.line}: ${was.why}\n`
-      );
+      return show(v.json, asRead(was), () => `${line(asRead(was))}\n`);
     }
     if (verb === "delete") {
-      return dropOf(ctx.dir, id);
+      const said = await dropOf(ctx.dir, id);
+      return show(v.json, asRead(was), () => said);
     }
     const words_ =
       why === undefined && v.at !== undefined
@@ -201,6 +215,6 @@ Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one,
       why: words_,
     };
     changeDoubt(store, id, () => now);
-    return show(v.json, now, () => `Changed the doubt ${id}.\n`);
+    return show(v.json, asRead(now), () => `Changed the doubt ${id}.\n`);
   },
 };

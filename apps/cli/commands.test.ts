@@ -177,6 +177,42 @@ test("every command that reads says it in words, and with --json as data", async
   });
 });
 
+test("every command that writes gives what it wrote with --json, or what it took away", async () => {
+  const { ws, wt } = workspace();
+  const doubt = await data(wt, ["doubt", "add", "src/job.ts:2", "One?"]);
+  // As the change's list has it
+  expect((await data(wt, ["doubts"]))[0]).toEqual({
+    ...doubt,
+    file: "lib/src/job.ts",
+  });
+  expect(doubt).toMatchObject({ file: "src/job.ts", lines: [2, 2] });
+  expect(await data(wt, ["doubt", "get", doubt.id])).toEqual(doubt);
+  expect(await data(wt, ["doubt", "delete", doubt.id])).toEqual(doubt);
+  const tour = await data(wt, ["tour", "set"], TOUR);
+  expect(tour).toMatchObject({ entry: "branch:wt/send", steps: [{}, {}, {}] });
+  expect(await data(wt, ["tour", "delete"])).toEqual(tour);
+  expect((await data(wt, ["prereview", "set"], PRE)).steps).toHaveLength(2);
+  const message = await data(wt, ["message", "set", "The guard first."]);
+  expect(message.text).toBe("The guard first.");
+  expect(await data(wt, ["message", "delete"])).toEqual(message);
+  const note = await data(wt, ["note", "add", "Why?"]);
+  expect(await data(wt, ["notes", "--resolve", note.id])).toMatchObject({
+    id: note.id,
+    resolved: expect.any(String),
+  });
+  expect(await data(wt, ["link", "add", "far", "../../lib"])).toEqual({
+    far: `${ws}/lib`,
+  });
+  expect(await data(wt, ["link", "delete", "far"])).toEqual({});
+  await say(wt, ["task", "set", "--says", "Full ones alone."]);
+  fx.git(`${ws}/lib`, "worktree", "remove", "--force", wt);
+  fx.git(`${ws}/lib`, "branch", "-qD", "wt/send");
+  const stale = await data(ws, ["clean"]);
+  expect(stale.length).toBeGreaterThan(0);
+  expect(await data(ws, ["clean", "--yes"])).toEqual(stale);
+  expect(await data(ws, ["clean"])).toEqual([]);
+});
+
 test("the files a PR changes and a tree that changed, in the folder the command runs in", async () => {
   const dir = fx.repo({ "a.ts": "a\n", "a.md": "A\n└── b\n" });
   fx.git(dir, "checkout", "-qb", "wt/x");

@@ -63,7 +63,7 @@ export const message: Command = {
     "message delete [--of <change>]",
     "message [<change>] --write (<file> | -)",
   ],
-  more: "Markdown, a few short paragraphs: where to start, what is risky, what you weren't sure of. It never goes to GitHub.",
+  more: "Markdown, a few short paragraphs: where to start, what is risky, what you weren't sure of. It never goes to GitHub.\n--json: entry, text, written.",
   writes: (words) => changes(words) || has(words, "--write"),
   async run(words, ctx) {
     const [verb, after] = verbIn(words, ["get", "set", "delete"]);
@@ -72,15 +72,21 @@ export const message: Command = {
       rest: [given],
     } = read(after, { of: { type: "string" }, write: { type: "string" } });
     if (verb === "set") {
-      return `${await messageOf(ctx.dir, v.of, await wordsOf(ctx, given))}\n`;
+      const said = await messageOf(ctx.dir, v.of, await wordsOf(ctx, given));
+      const { saved } = await savedAt(ctx.dir, v.of);
+      return show(v.json, saved, () => `${said}\n`);
     }
     if (verb === "delete") {
       if (given) {
         return misused();
       }
-      const { store, entry } = await savedAt(ctx.dir, v.of);
+      const { store, entry, saved } = await savedAt(ctx.dir, v.of);
       dropFile(store, entry, "messages");
-      return `Deleted the review message for ${entry}.\n`;
+      return show(
+        v.json,
+        saved,
+        () => `Deleted the review message for ${entry}.\n`
+      );
     }
     if (verb && (given || v.write !== undefined)) {
       return misused();

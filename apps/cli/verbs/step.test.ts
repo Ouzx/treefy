@@ -165,7 +165,7 @@ test("a doubt read, its words or place changed, and deleted", async () => {
   await say(wt, ["doubt", "set", id, "-"], "Is a batch of one fine?\n");
   expect(await data(wt, ["doubt", "get", id])).toMatchObject({
     why: "Is a batch of one fine?",
-    line: 2,
+    lines: [2, 2],
   });
   await say(wt, ["doubt", "set", id, "--at", "src/job.ts:1-2"]);
   expect(await data(wt, ["doubts"])).toMatchObject([

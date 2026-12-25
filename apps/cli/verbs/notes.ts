@@ -147,8 +147,8 @@ export const notes: Command = {
     );
     const { store } = await home(io, ctx.dir);
     if (v.resolve) {
-      resolveNote(store, v.resolve, v.reply);
-      return "";
+      const done = resolveNote(store, v.resolve, v.reply);
+      return show(v.json, forAgent(store, done), () => "");
     }
     if (v.mine) {
       return v.json ? show(true, mineOf(store), String) : mineText(ctx.dir);
