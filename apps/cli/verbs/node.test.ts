@@ -342,6 +342,22 @@ test("each doc as data, with the nodes that name a file only when one is asked a
   ]);
 });
 
+test("a file by its path as treefy says it: from here, the repo's top, or its workspace's", async () => {
+  const { wt } = workspace();
+  fx.commit(wt, { "src/job.ts": "export const send = 2;\n" });
+  for (const file of ["src/job.ts", "lib/src/job.ts"]) {
+    expect(await say(wt, ["docs", file])).toContain("- send it (");
+    expect(await data(`${wt}/docs`, ["docs", file])).toHaveLength(1);
+    const { id } = await data(wt, ["doubt", "add", `${file}:1`, "Two?"]);
+    expect(
+      (await data(wt, ["doubt", "set", id, "--at", `${file}:1`])).file
+    ).toBe("src/job.ts");
+  }
+  await expect(
+    say(wt, ["doubt", "add", "app/src/job.ts:1", "Two?"])
+  ).rejects.toThrow("no file app/src/job.ts");
+});
+
 test("a node's section read, set and deleted; the root's words with no label", async () => {
   const dir = made();
   const name = "docs/upload.md#Send it";

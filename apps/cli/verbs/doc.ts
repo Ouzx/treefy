@@ -47,7 +47,7 @@ import {
 } from "../shared/command";
 import type { Command } from "../shared/command";
 import {
-  docAt,
+  pathAt,
   fromTop,
   git,
   inRepo,
@@ -307,7 +307,7 @@ export const sectionOf = (
 
 /** A doc's text and how it's named from the repo's top. */
 async function docHere(dir: string, word: string) {
-  const path = await docAt(dir, word);
+  const path = await pathAt(dir, word);
   const at = fromTop(topOf(dir), path);
   if (!existsSync(path)) {
     throw new Error(`${at}: no such file: treefy docs lists the tree docs`);
@@ -371,7 +371,7 @@ move and delete change every [[link]] to the doc in this repo's docs. doc edit i
       return misused();
     }
     const path =
-      verb === "add" ? await newAt(ctx.dir, at) : await docAt(ctx.dir, at);
+      verb === "add" ? await newAt(ctx.dir, at) : await pathAt(ctx.dir, at);
     const to =
       verb === "move" && (await newAt(ctx.dir, more!, { word: at, path }));
     const done =

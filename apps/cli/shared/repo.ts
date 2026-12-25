@@ -109,10 +109,10 @@ export async function pathIn(root: string, top: string) {
 }
 
 /**
- * A doc's file from its path as a command takes it: from the folder it runs in, else from the repo's top, else, as a flag or a tour
- * names it, from the workspace's. One that is nowhere is where it was typed.
+ * A file, a doc's or code's, from its path as a command takes it: from the folder it runs in, else from the repo's top, else, as a flag
+ * or a tour names it, from the workspace's. One that is nowhere is where it was typed.
  */
-export async function docAt(dir: string, path: string) {
+export async function pathAt(dir: string, path: string) {
   const typed = resolve(dir, path);
   const top = topOf(dir);
   if (existsSync(typed) || existsSync(resolve(top, path))) {
@@ -157,7 +157,7 @@ export async function newAt(
 /** A node from its name, `<doc>#<label>`: its doc's file, and the label. */
 export async function nodeAt(dir: string, word: string) {
   const { doc, node } = nodeIn(word);
-  return { path: await docAt(dir, doc), node };
+  return { path: await pathAt(dir, doc), node };
 }
 
 /** A word for what to review: a path to a worktree starts with . or /; any other word is a name. */

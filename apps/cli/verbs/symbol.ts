@@ -4,7 +4,7 @@ import { io } from "@treefy/local/shared/io";
 
 import { misused, read, show } from "../shared/command";
 import type { Command } from "../shared/command";
-import { targetIn, topOf } from "../shared/repo";
+import { fromTop, pathAt, targetIn, topOf } from "../shared/repo";
 
 /** Where a name of code is defined and used, as the app's peek finds them: in the working tree, or in a change as it leaves the code. */
 async function symbolOf(dir: string, name: string, from?: string, of?: string) {
@@ -16,8 +16,9 @@ async function symbolOf(dir: string, name: string, from?: string, of?: string) {
           review: await review(io, top, await targetIn(top, of, dir)),
           side: "head" as const,
         };
+  const near = from && fromTop(top, await pathAt(dir, from));
   const [{ defs }, { hits, cut }] = await Promise.all([
-    definitions(io, top, name, from, at),
+    definitions(io, top, name, near, at),
     // Words that hold the name are no use of it
     grep(top, { pattern: name, word: true, case: true, paths: [":!*.md"] }, at),
   ]);

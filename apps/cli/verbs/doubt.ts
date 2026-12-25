@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { isAbsolute, join } from "node:path";
 
 import { doubtsIn, idOf, review, targetOf } from "@treefy/core";
 import type { Doubt, Doubted } from "@treefy/core";
@@ -23,7 +23,7 @@ import {
   wordsOf,
 } from "../shared/command";
 import type { Command } from "../shared/command";
-import { fromTop, targetIn, topOf } from "../shared/repo";
+import { fromTop, pathAt, targetIn, topOf } from "../shared/repo";
 
 /** The doubts a word's change holds, each with where its lines are now. */
 async function doubtsAt(dir: string, word?: string) {
@@ -52,7 +52,7 @@ const line = ({
   `- ${id} ${file}:${b > a ? `${a}-${b}` : a}: ${why}`;
 
 /** The lines a place, `<file>:<first>[-<last>]` from the repo's top, names in its file as it reads now. */
-function linesAt(dir: string, place = "") {
+async function linesAt(dir: string, place = "") {
   const [, path = "", a = "", b = a] =
     /^(.+?):(\d+)(?:-(\d+))?$/.exec(place) ?? [];
   if (!path) {
@@ -61,7 +61,7 @@ function linesAt(dir: string, place = "") {
     );
   }
   const top = topOf(dir);
-  const file = fromTop(top, resolve(top, path));
+  const file = fromTop(top, await pathAt(top, path));
   if (file.startsWith("../") || isAbsolute(file)) {
     throw new Error(`${path} is outside the repo`);
   }
@@ -94,7 +94,7 @@ async function addDoubt(dir: string, place?: string, why?: string) {
   const { root, store } = await home(io, dir);
   const d: Doubt = {
     id: randomUUID().slice(0, 8),
-    ...linesAt(dir, place),
+    ...(await linesAt(dir, place)),
     why: why.trim(),
     created: new Date().toISOString(),
   };
@@ -211,7 +211,7 @@ Also: treefy doubt <place> <why> adds one, treefy doubt --drop <id> deletes one,
     }
     const now: Doubt = {
       ...was,
-      ...(v.at !== undefined && linesAt(ctx.dir, v.at)),
+      ...(v.at !== undefined && (await linesAt(ctx.dir, v.at))),
       why: words_,
     };
     changeDoubt(store, id, () => now);

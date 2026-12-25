@@ -1,12 +1,10 @@
-import { resolve } from "node:path";
-
 import { docsNaming } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 
 import { docsMarkdown } from "../shared/body";
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
-import { fromTop, topOf } from "../shared/repo";
+import { fromTop, pathAt, topOf } from "../shared/repo";
 
 /** The tree docs in the repo around a folder; given files, only the docs whose nodes name one, each with those nodes and the references that name them. */
 export const docs: Command = {
@@ -20,7 +18,9 @@ export const docs: Command = {
     const found = await docsNaming(
       io,
       top,
-      rest.map((p) => fromTop(top, resolve(ctx.dir, p)))
+      await Promise.all(
+        rest.map(async (p) => fromTop(top, await pathAt(ctx.dir, p)))
+      )
     );
     return show(
       values.json,

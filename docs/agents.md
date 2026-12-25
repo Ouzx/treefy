@@ -81,7 +81,7 @@ The ways to call one from before (`doc edit`, `tour --write`, `notes --resolve`,
 
 ## Tree docs, their nodes and sections
 
-apps/cli/verbs/doc.ts: `doc`, `nodes`, `node` and `section`; apps/cli/verbs/docs.ts: `docs`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#docAt); a new one's from the first of those, or, moved, from the one its old path was read from (apps/cli/shared/repo.ts#newAt).
+apps/cli/verbs/doc.ts: `doc`, `nodes`, `node` and `section`; apps/cli/verbs/docs.ts: `docs`. A tree comes fenced or plain and is written as Tidy draws it, the rest of the doc byte for byte (packages/core/src/edit.ts). A doc's path is from the folder it's typed in, else the repo's top, else the workspace's, as a flag or a tour names it (apps/cli/shared/repo.ts#pathAt); a new one's from the first of those, or, moved, from the one its old path was read from (apps/cli/shared/repo.ts#newAt).
 
 A line set with no number keeps the number the node had, which is its place among the others; a marker or notes the new line leaves out are said, as a lost must-read mark would be found by nobody. The names of the nodes written come last, a line each, for the next command to take.
 
