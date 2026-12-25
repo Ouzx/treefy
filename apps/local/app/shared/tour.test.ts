@@ -148,7 +148,8 @@ describe("the keys' tour: how treefy moves", () => {
 
   test("opens with the tree motions by that name, and teaches the newer keys: a whole node at once, the next node, more of a file, the box by kind", () => {
     expect(KEY_STEPS[0]!.title).toBe("Tree motions");
-    expect(KEY_STEPS[0]!.text).toMatch(/description/);
+    // D goes from a node into its first change: its words have no stop of their own, as a step of the Wizard has
+    expect(KEY_STEPS[0]!.text).not.toMatch(/description/);
     expect(KEY_STEPS[0]!.text).toMatch(/lights up/);
     const keys = new Set(KEY_STEPS.flatMap(keysOf));
     for (const k of [
