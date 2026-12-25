@@ -10,6 +10,8 @@ import { data, note, say, workspace } from "../shared/workspace";
 
 const ENTRY = "branch:wt/send";
 const AT = "2026-12-01T10:00:00.000Z";
+const COUNT =
+  "the count the app shows: a file counts once each change in it is checked.";
 
 describe("what the reviewer said of a change", () => {
   test("nothing yet; then what they checked, when they looked and their verdict, and whether each holds since", async () => {
@@ -19,6 +21,7 @@ describe("what the reviewer said of a change", () => {
       entry: ENTRY,
       turn: "reviewer",
       why: "not reviewed yet",
+      files: { done: 0, all: 1 },
       checks: [
         {
           mark: expect.stringMatching(/^c:lib\/src\/job\.ts:/),
@@ -35,7 +38,8 @@ describe("what the reviewer said of a change", () => {
         `No verdict yet on ${ENTRY}.`,
         "The reviewer's move: not reviewed yet.",
         "They haven't opened it.",
-        "They checked 0 of 1 change, as the app counts them; not yet:",
+        `They reviewed 0 of 1 file, ${COUNT}`,
+        "Not checked yet, 1 of 1 change:",
         "- lib/src/job.ts:1-3 (lib/docs/job.md#send it)",
         ""
       )
@@ -52,7 +56,7 @@ describe("what the reviewer said of a change", () => {
         `The reviewer approved ${ENTRY} at ${AT}.`,
         "Nobody's move: approved.",
         `They last looked at ${AT}.`,
-        "They checked 1 of 1 change, as the app counts them.",
+        `They reviewed 1 of 1 file, ${COUNT}`,
         ""
       )
     );
@@ -79,7 +83,8 @@ describe("what the reviewer said of a change", () => {
     });
     expect(await say(wt, ["verdict"])).toContain(
       t(
-        "They checked 1 of 3 changes, as the app counts them; not yet:",
+        `They reviewed 1 of 2 files, ${COUNT}`,
+        "Not checked yet, 2 of 3 changes:",
         "- lib/docs/job.md#send it, its words",
         "- lib/docs/job.md#stop, its words",
         ""

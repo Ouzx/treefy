@@ -1,5 +1,6 @@
 import {
   checksOf,
+  filesChecked,
   heldAt,
   idOf,
   plural,
@@ -56,6 +57,7 @@ export async function verdictOf(dir: string, word?: string) {
   const held = (x?: { rev: string; at: string }) =>
     x && { at: x.at, holds: heldAt(x.rev, rev) };
   const verdict = mine?.verdict;
+  const checks = checksOf(r, new Set(mine?.marks));
   return {
     entry,
     ...(verdict && { verdict: { kind: verdict.kind, ...held(verdict)! } }),
@@ -64,7 +66,8 @@ export async function verdictOf(dir: string, word?: string) {
     turn: turn === "yours" ? ("reviewer" as const) : turn,
     // The core words it for the reviewer
     why: why.replace("you looked", "they looked").replace("your ", "their "),
-    checks: checksOf(r, new Set(mine?.marks)),
+    files: filesChecked(checks),
+    checks,
     answers: mine?.answers ?? {},
   };
 }
@@ -94,7 +97,12 @@ const inWords = (v: Verdict) => {
     v.seen
       ? `They last looked at ${v.seen.at}${v.seen.holds ? "" : ", and it changed since"}.`
       : "They haven't opened it.",
-    `They checked ${v.checks.length - left.length} of ${plural(v.checks.length, "change")}, as the app counts them${left.length ? "; not yet:" : "."}`,
+    `They reviewed ${v.files.done} of ${plural(v.files.all, "file")}, the count the app shows: a file counts once each change in it is checked.`,
+    ...(left.length
+      ? [
+          `Not checked yet, ${left.length} of ${plural(v.checks.length, "change")}:`,
+        ]
+      : []),
     ...[...places].map(
       ([at, all]) =>
         `- ${at}${all.length > 1 ? `, ${all.length} changes` : ""}${all.some((c) => c.must) ? ", must read" : ""}${all.every((c) => c.gone) ? ", removed" : ""}`
@@ -109,7 +117,7 @@ export const verdict: Command = {
   does: "what the reviewer said of a change: approved or not, what they checked, whose move it is",
   use: ["verdict [<change>] [--json]"],
   more: `Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them. A must-read node covers all under it, the ones the change removes too.
---json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, checks (done, must, gone, file and lines, or with no file the words of its node, nodes by their names), answers (the reviewer's, by the flag's words).`,
+--json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, files (done, all: the count the app shows, a file done once each check in it is), checks (done, must, gone, file and lines, or with no file the words of its node, nodes by their names), answers (the reviewer's, by the flag's words).`,
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const v = await verdictOf(ctx.dir, rest[0]);

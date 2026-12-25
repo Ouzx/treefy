@@ -160,6 +160,20 @@ export function checksOf(
   return [...code, ...words.values()];
 }
 
+/** How many files these checks are in, a node's words in its doc's, and how many are reviewed: a file once each check in it is done, as the app counts them. */
+export function filesChecked(checks: readonly Check[]) {
+  const files = new Map<string, boolean>();
+  for (const {
+    file,
+    nodes: [node = ""],
+    done,
+  } of checks) {
+    const path = file ?? node.slice(0, node.indexOf("#"));
+    files.set(path, done && files.get(path) !== false);
+  }
+  return { done: [...files.values()].filter(Boolean).length, all: files.size };
+}
+
 /** The must-read nodes a change touches, code or doc, each `<doc>#<label>`. */
 export const mustNodes = (r: Review) => {
   const must = new Set(

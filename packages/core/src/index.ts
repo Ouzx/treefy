@@ -71,6 +71,7 @@ export {
   changeMark,
   type Check,
   checksOf,
+  filesChecked,
   hash,
   lastReviewed,
   mustNodes,

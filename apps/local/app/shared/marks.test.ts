@@ -1,4 +1,4 @@
-import { checksOf } from "@treefy/core";
+import { checksOf, filesChecked } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
@@ -167,7 +167,7 @@ test("the page and treefy verdict count the same checks: words and code in one n
       { path: "src/b.ts", status: "modified", hunks: [hunk(["-c", "+d"])] },
     ],
   };
-  const { all } = units(
+  const { all, files } = units(
     r,
     r.docs.map((d) => docView(r, d))
   );
@@ -183,6 +183,15 @@ test("the page and treefy verdict count the same checks: words and code in one n
   const checks = checksOf(r, new Set(all.slice(1)));
   expect(checks.map((c) => c.mark).sort()).toEqual([...all].sort());
   expect(checks.filter((c) => !c.done).map((c) => c.mark)).toEqual([all[0]]);
+  // And as many files: its two code files, and its doc
+  for (const marks of [[], all.slice(1), all]) {
+    const m = new Set(marks);
+    expect(filesChecked(checksOf(r, m))).toEqual({
+      done: filesDone(files, m),
+      all: files.size,
+    });
+  }
+  expect(filesChecked(checks)).toEqual({ done: 2, all: 3 });
 });
 
 describe("files: Review's progress counts files, as the header and GitHub do", () => {
