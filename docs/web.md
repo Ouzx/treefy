@@ -445,7 +445,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     where its code ends, Reviewed, next: marks it and goes on, as Space does, naming the node it goes to
 │   │   │     the line between it and the tree drags, Shift and ← or → too; a phone shows one at a time (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │   ├── The code cards → a file's changes under its node, with what it takes to read and check them → apps/local/app/modules/review/ChangeCard.tsx#ChangeCard
-│   │   │     its path, whether it's new, gone or moved, its lines added and removed, old beside new, your agent's word on it, its check, at the right end; Diff's says it's must-read too
+│   │   │     its path, the folders cut before the name where there's no room (apps/local/app/modules/review/cards.css), whether it's new, gone or moved, its lines added and removed, old beside new, your agent's word on it, its check, at the right end; Diff's says it's must-read too
 │   │   │     a file's changes in a row one card, checked as one (apps/local/app/modules/review/cards.ts#cardsOf, apps/local/app/modules/review/cards.ts#oneCard)
 │   │   │     where a change holds more than its node's, the lines the node names are lit, a blue edge at their numbers (apps/local/app/modules/review/ChangeCard.tsx#reaches, apps/local/app/shared/Hunk.tsx#pickTip)
 │   │   │     one on lines at the first of them; the file's on the header, with those on lines folded away or read since your review (apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)

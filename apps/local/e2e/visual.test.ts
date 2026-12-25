@@ -3016,6 +3016,25 @@ test.describe("the change switcher, hybrid: here, origin or both (round 13)", ()
 const wide = (file: string) =>
   `#diff?entry=commit%3A${process.env.TREEFY_E2E_WIDE}&file=${encodeURIComponent(file)}&hunk=0`;
 
+test("at a phone's width a card cuts its file's folders before any of its name", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`);
+  const paths = await page.locator(".chg > .ch .fp").evaluateAll((all) =>
+    all.map((el) => {
+      const [dir, name] = [...el.children] as [HTMLElement, HTMLElement];
+      return {
+        name: name.textContent,
+        cut: name.scrollWidth > name.clientWidth + 1,
+        folders: dir.clientWidth,
+      };
+    })
+  );
+  expect(paths.length).toBeGreaterThan(10);
+  expect(paths.filter((x) => x.cut && x.folders > 0)).toEqual([]);
+});
+
 test.describe("a file with no change of lines, and a card that can't be drawn", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
