@@ -97,6 +97,17 @@ describe("a node's words are its own to review, whatever its code was checked un
     expect(u.files.get("docs/job.md")).toEqual([retry[1]]);
   });
 
+  test("a must-read node's changed words are a must-read change, as the core counts them", () => {
+    const r = review(
+      "```diff\n Legend: ① must read\n Job\n ├── send → src/b.ts\n+└── ① retry → twice, then it says so\n```\n"
+    );
+    r.links = [];
+    expect([...of(r).must]).toEqual(
+      checksOf(r).flatMap((c) => (c.must ? [c.mark] : []))
+    );
+    expect(of(r).must.size).toBe(1);
+  });
+
   test("a doc's words that no node holds are read with its first node; a blank line alone is nothing to read", () => {
     const tree =
       "```diff\n Job\n ├── send → src/a.ts\n+│\n └── retry → src/a.ts\n```\n";

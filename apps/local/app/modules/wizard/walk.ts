@@ -43,8 +43,9 @@ export const urgent = (s: Step) =>
 /**
  * The Wizard's steps from the walk by weight (`auto`: a step per node, and per file of code no node explains) and the agent's tour
  * (`own`), each change in one step alone. First the tour, else what to look at before the rest; what a tour left out that wants a
- * look; with no tour, a step per flow; the code that misses its node; then one closing step that folds everything else by why it can
- * be: explained and left out of the tour, excused by the agent (`excused`), needing no node by rule (`needless`).
+ * look; a step per flow, with a tour for the nodes it left out whose words changed, as a fold opens on code alone; the code that misses
+ * its node; then one closing step that folds everything else by why it can be: explained and left out of the tour, excused by the agent
+ * (`excused`), needing no node by rule (`needless`).
  */
 export function walkOf({
   own,
@@ -68,37 +69,38 @@ export function walkOf({
     ...new Set(items.flatMap((x) => keyOf(x) ?? [])),
   ];
 
-  const flows = own
-    ? []
-    : [...Map.groupBy(nodes, (s) => s.v!.doc.path).values()].map((all): Step =>
-        all.length === 1
-          ? all[0]!
-          : {
-              title: all[0]!.v!.doc.title,
-              text: "",
-              at: { doc: all[0]!.v!.doc.path },
-              v: all[0]!.v,
-              parts: all.map((s) => ({ node: s.node!, items: s.items })),
-              items: all.flatMap((s) => s.items),
-              keys: all.flatMap((s) => s.keys),
-            }
-      );
+  const worded = (s: Step) => {
+    const code = new Set(keysOf(s.items));
+    return s.keys.some((k) => !code.has(k));
+  };
+  const [read, folded] = own
+    ? [nodes.filter(worded), nodes.filter((s) => !worded(s))]
+    : [nodes, []];
+  const flows = [...Map.groupBy(read, (s) => s.v!.doc.path).values()].map(
+    (all): Step =>
+      all.length === 1
+        ? all[0]!
+        : {
+            title: all[0]!.v!.doc.title,
+            text: "",
+            at: { doc: all[0]!.v!.doc.path },
+            v: all[0]!.v,
+            parts: all.map((s) => ({ node: s.node!, items: s.items })),
+            items: all.flatMap((s) => s.items),
+            keys: all.flatMap((s) => s.keys),
+          }
+  );
 
   const kind = (x: Item) => needless.get(x.key);
   const missing = loose.filter((x) => !kind(x) && !excused.has(x.f.path));
-  const fold = (
-    title: string,
-    why: string,
-    items: Item[],
-    keys = keysOf(items)
-  ): Fold[] =>
-    keys.length
+  const fold = (title: string, why: string, items: Item[]): Fold[] =>
+    items.length
       ? [
           {
             title,
             why,
             items,
-            keys,
+            keys: keysOf(items),
             files: [...new Set(items.map((x) => x.f.path))].map((path) => ({
               path,
               ...(excused.has(path) && { why: excused.get(path)! }),
@@ -107,14 +109,11 @@ export function walkOf({
         ]
       : [];
   const folds = [
-    ...(own
-      ? fold(
-          "Explained, left out of the tour",
-          "Their nodes explain them, and your agent's tour doesn't stop there.",
-          nodes.flatMap((s) => s.items),
-          nodes.flatMap((s) => s.keys)
-        )
-      : []),
+    ...fold(
+      "Explained, left out of the tour",
+      "Their nodes explain them, and your agent's tour doesn't stop there.",
+      folded.flatMap((s) => s.items)
+    ),
     ...fold(
       "Needs no node, says your agent",
       "It says why, below.",

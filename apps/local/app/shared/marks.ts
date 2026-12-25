@@ -21,7 +21,7 @@ export interface Units {
   lines: Map<string, { file: string; lines: string[] }>;
   /** Each changed file's marks, by its path: a code file's changes, a tree doc's changed nodes. Review's progress counts these. */
   files: Map<string, string[]>;
-  /** The must-read code changes' marks: each checked by its own check alone (shared/first.ts#bulk). */
+  /** The must-read changes' marks, of code and of a must-read node's words, as the core's checksOf has them: each checked by its own check alone (shared/first.ts#bulk). */
   must: Set<string>;
 }
 
@@ -40,6 +40,7 @@ export function units(r: Review, views: DocView[]): Units {
       }
     }
   }
+  const must = mustReads(r);
   const node = new Map<string, string[]>();
   const doc = new Map<string, string[]>();
   for (const v of views) {
@@ -57,6 +58,9 @@ export function units(r: Review, views: DocView[]): Units {
       for (const { mark } of words.filter((w) => w.node === id)) {
         keys.push(mark);
         put(v.doc.path, mark);
+        if (v.must.has(id)) {
+          must.add(mark);
+        }
       }
       if (!keys.length) {
         continue;
@@ -78,7 +82,7 @@ export function units(r: Review, views: DocView[]): Units {
     all: [...new Set([...change.values(), ...[...node.values()].flat()])],
     lines,
     files,
-    must: mustReads(r),
+    must,
   };
 }
 

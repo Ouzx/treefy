@@ -528,7 +528,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the pre-review's ✗, then its ?, then doubts and must-read changes, then by weight, its ✓ last and not drawn (apps/local/app/shared/first.ts#byReading)
 │   │     an agent's tour keeps its order, the calls on its steps shown; with no tour or no pre-review, a quiet button each asks for one (apps/local/app/modules/wizard/steps.ts#firstOf)
 │   │     a step with nothing to mark is done once read, remembered by its title and place, so another a fresh tour or pre-review puts there isn't read (apps/local/app/modules/wizard/steps.ts#stepId)
-│   │     what it left out keeps a step only with a ✗, a ?, a doubt or a must-read change in it; the rest is in the last step, so the Wizard done is the change reviewed (apps/local/app/shared/first.ts#leftOut)
+│   │     what it left out keeps a step only with a ✗, a ?, a doubt, a must-read change or a node's changed words in it, read in their flow's step; the rest is in the last step, so the Wizard done is the change reviewed (apps/local/app/shared/first.ts#leftOut)
 │   │     a step's changes as the changes pane shows them, a file's in a row one card; the calls on its node behind your agent's mark by its title, not said again on its code
 │   │     by weight: the core first, the node whose code changed most first, then docs alone, wiring and tests, each step saying why
 │   │     (apps/local/app/modules/wizard/steps.ts#autoTour, apps/local/app/shared/weigh.ts#weigh, apps/local/app/shared/weigh.ts#byWeight)

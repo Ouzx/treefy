@@ -123,6 +123,36 @@ describe("the walk: what needs you, then the tour or a step per flow, then one c
     ]);
   });
 
+  test("a node a tour left out whose words changed is read, not folded: a fold opens on its code alone", () => {
+    const own = [step("Start", [item("pay.ts")], { doc: "docs/pay.md" })];
+    const words = (title: string, items: Item[]) =>
+      step(title, items, {
+        doc: "docs/pay.md",
+        keys: [...items.map((x) => x.key), `n:${title}`],
+      });
+    const steps = walkOf({
+      own,
+      auto: [
+        words("the rule", []),
+        words("the hold", [item("hold.ts")]),
+        step("the log", [item("log.ts")], { doc: "docs/pay.md" }),
+      ],
+      needless,
+      excused,
+      keyOf,
+    });
+    expect(brief(steps)).toEqual([
+      ["Start", ["pay.ts@0"]],
+      ["docs/pay.md's flow", ["hold.ts@0"]],
+      [REST, [], [["Explained, left out of the tour", ["log.ts@0"]]]],
+    ]);
+    expect(steps[1]!.parts!.map((x) => x.node)).toEqual([
+      "the rule",
+      "the hold",
+    ]);
+    expect(steps[2]!.keys).toEqual(["log.ts@0"]);
+  });
+
   test("a tour that covers it all has no closing step", () => {
     const own = [step("All", [item("a.ts")], { doc: "d.md" })];
     expect(
