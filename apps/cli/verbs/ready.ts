@@ -189,7 +189,7 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
  * as the core reviews it from the home's top: a branch in every repo that has it. A flow for its code, where none explains any. In each repo, the flags its own open PR's body
- * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers), the ones an answer is kept
+ * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers), a PR gh couldn't read, the ones an answer is kept
  * to (`treefy flag set`) only once the PR is open and its body lacks them, and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; the links it broke in repos it isn't in; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
@@ -205,7 +205,8 @@ export async function readyOf(dir: string, word?: string) {
   const whole = await review(io, root, target, linked);
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
-  const prs = prsOf(root, repos, name);
+  const unread = new Map<string, string>();
+  const prs = prsOf(root, repos, name, unread);
   // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change, but for the flows
   // another of its PRs shows
   const elsewhere = Object.keys(elsewhereOf(prs));
@@ -250,6 +251,11 @@ export async function readyOf(dir: string, word?: string) {
       const open = left.filter((f) => !kept[f.text]);
       const unsaid = pr ? left.length - open.length : 0;
       return [
+        ...one(
+          unread.has(path),
+          `Its PR${where} couldn't be read from GitHub, so what its body lacks isn't known`,
+          `gh said "${unread.get(path)}": run treefy ready again once it answers`
+        ),
         ...list(
           `${plural(open.length, "open flag")}${where}`,
           `fix what each points at, or keep an answer to it with treefy flag set <id> "<why>"${word && ` --of${word}`}, for the PR body: why the code needs no node, not that no doc covers it yet`,
