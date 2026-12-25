@@ -15,7 +15,6 @@ import {
   noteById,
   notes,
   renameSession,
-  message,
   prereview,
   saveImage,
   saveNote,
@@ -124,7 +123,7 @@ function flaw(x: unknown): string | undefined {
     }
     return undefined;
   };
-  // A place: a node, lines of a file, a PR, a change's text (its PR's description, its review message), the words picked there, and where in the app it was added
+  // A place: a node, lines of a file, a PR, a change's text (its PR's description; a review message, which it had before), the words picked there, and where in the app it was added
   const place = (at: unknown, name: string): string | undefined => {
     if (!object(at)) {
       return `${name} is an object`;
@@ -421,11 +420,6 @@ export async function notesRoutes(
       return t
         ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
         : new Response(null, { status: 204 });
-    }
-    // The review message its agent saved for an entry: Markdown, its references read as the PR's description reads them (round 17)
-    case "GET /api/message": {
-      const m = message(await store(), q("entry"));
-      return m ? Response.json(m) : new Response(null, { status: 204 });
     }
     // Every doubt the home holds: each from its own repo's top, which a review's path is or ends with (packages/core/src/notes.ts#doubtsIn)
     case "GET /api/doubts": {

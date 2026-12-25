@@ -193,7 +193,7 @@ describe("treefy notes and treefy tour", () => {
     );
   });
 
-  test("a note on a PR's description or a review message says which, the PR and its repo, a node of a tree in it, and the words picked", () => {
+  test("a note on a PR's description, or one from before on a review message, says which, the PR and its repo, a node of a tree in it, and the words picked", () => {
     const { wt, store } = workspace();
     saveNote(
       store,
@@ -213,7 +213,7 @@ describe("treefy notes and treefy tour", () => {
     activate(store, "s1");
     expect(run(["notes"], wt)[1]).toContain(
       t(
-        "- n-said on branch:wt/send, at lib/src/job.ts:2, on the description of PR app #7, the review message (treefy message) of PR #7 › ring the bell",
+        "- n-said on branch:wt/send, at lib/src/job.ts:2, on the description of PR app #7, the review message of PR #7 › ring the bell",
         "  > a minute before",
         "  Say why a minute.",
         ""

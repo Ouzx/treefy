@@ -29,8 +29,8 @@ export interface Anchor {
   /** A PR, pr:<number>, or a branch with none, branch:<name>; in a repo inside a workspace, with that repo's path (pr-id.ts). */
   pr?: string;
   /**
-   * Which of a change's texts, when it's on one: a PR's description, or the review message its agent saved, `pr` then its branch, the
-   * change's own where it has PRs in several repos; `node` is a node of a tree in it.
+   * Which of a change's texts, when it's on one: a PR's description, or, in a note from before (ADR-166), the review message its agent
+   * saved, `pr` then its branch; `node` is a node of a tree in it.
    */
   text?: "description" | "message";
   /** The words picked there, when the place came from a selection. */
@@ -180,17 +180,6 @@ export interface Tour {
 }
 
 /**
- * What an agent tells its reviewer of a whole change (`treefy message --write`), as Markdown: Review's PR view shows it in place of the
- * PR's own description, which is written for GitHub (round 17).
- */
-export interface ReviewMessage {
-  entry: string;
-  text: string;
-  /** ISO 8601. */
-  written: string;
-}
-
-/**
  * Where an agent was unsure as it worked, recorded for its reviewer (`treefy doubt`): a file's lines as they read then, and why.
  * Kept by their words, not their place, so a doubt follows its lines from the uncommitted changes to the branch and its PR.
  */
@@ -289,14 +278,14 @@ export const kindWord = (k: NoteKind) =>
 const codeAt = (at: Anchor) =>
   `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
-/** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it; a review message by the verb that writes it. */
+/** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it. */
 const textAt = (a: Anchor) => {
   const pr = a.pr?.startsWith("pr:")
     ? ` of PR ${idWords(a.pr)}`
     : a.pr
       ? ` of ${a.pr}`
       : "";
-  return `the ${a.text === "message" ? "review message (treefy message)" : "description"}${pr}${a.node ? ` › ${a.node}` : ""}`;
+  return `the ${a.text === "message" ? "review message" : "description"}${pr}${a.node ? ` › ${a.node}` : ""}`;
 };
 
 /** Where an anchor points, as a reader writes it: `doc › node`, `file:a-b` or `file#symbol`, a PR, or a text of a change; each it names, by commas. */

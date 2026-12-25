@@ -173,18 +173,6 @@ test("another change's tour, by --of or by its word", async () => {
   expect((await data(wt, ["tour"])).steps).toHaveLength(2);
 });
 
-test("a review message read as data, and deleted", async () => {
-  const { wt } = workspace();
-  await say(wt, ["message", "set", "Read the guard first."]);
-  expect(await data(wt, ["message"])).toMatchObject({
-    entry: ENTRY,
-    text: "Read the guard first.",
-  });
-  expect(await say(wt, ["message", "get"])).toBe("Read the guard first.\n");
-  await say(wt, ["message", "delete"]);
-  await expect(say(wt, ["message"])).rejects.toThrow("no review message");
-});
-
 test("a doubt read, its words or place changed, and deleted", async () => {
   const { wt } = workspace();
   const { id } = await data(wt, ["doubt", "add", "src/job.ts:2", "One?"]);

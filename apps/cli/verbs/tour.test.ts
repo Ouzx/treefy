@@ -2,7 +2,7 @@ import { writeFileSync } from "node:fs";
 
 import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
-import { message, prereview, tour } from "@treefy/local/shared/notes";
+import { prereview, tour } from "@treefy/local/shared/notes";
 import { describe, expect, test } from "vitest";
 
 import { ISO, run, workspace, TOUR, PRE } from "../shared/workspace";
@@ -137,15 +137,15 @@ describe("treefy notes and treefy tour", () => {
     expect(run(["tour", "HEAD", "--write", "-"], tree, walk)).toEqual([0, ""]);
     expect(tour(store, `commit:${head}`)?.title).toBe("B");
     expect(
-      run(["message", "commit:HEAD~1..HEAD", "--write", "-"], tree, "One.\n")
+      run(["tour", "commit:HEAD~1..HEAD", "--write", "-"], tree, walk)
     ).toEqual([0, ""]);
-    expect(message(store, `commit:${main}..${head}`)?.text).toBe("One.");
+    expect(tour(store, `commit:${main}..${head}`)?.title).toBe("B");
     expect(run(["ready", "HEAD"], tree)[1]).toContain(
       `Left in commit:${head}:`
     );
     // The submodule's HEAD is none of the workspace's, whose own HEAD it was taken for
     const { ws, wt } = workspace();
-    expect(run(["message", "HEAD", "--write", "-"], wt, "One.\n")).toEqual([
+    expect(run(["tour", "HEAD", "--write", "-"], wt, walk)).toEqual([
       1,
       `treefy: HEAD here is a commit ${ws} doesn't have: name its branch\n`,
     ]);

@@ -30,15 +30,7 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import {
-  fill,
-  go,
-  patch,
-  reviews,
-  route,
-  shown,
-  loadMessage,
-} from "../../store";
+import { fill, patch, reviews, route, shown } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
@@ -705,43 +697,23 @@ export async function showFile(file: string, lines?: [number, number]) {
   return true;
 }
 
-/** A PR's description or a review message where the view shows it, by the place it says it is. */
+/** A PR's description in the page's corner; the first for a note left on a review message, which a change had before (ADR-166). */
 const textBox = (a: Anchor) =>
-  [
-    ...document.querySelectorAll<HTMLElement>(
-      ".prd-body[data-at], .dmsg-body[data-at]"
-    ),
-  ].find((el) => {
-    const at = JSON.parse(el.dataset.at!) as Anchor;
-    return at.text === a.text && at.pr === a.pr;
-  });
+  [...document.querySelectorAll<HTMLElement>(".rmsg .prd-body[data-at]")].find(
+    (el) =>
+      a.text === "message" || (JSON.parse(el.dataset.at!) as Anchor).pr === a.pr
+  );
 
 /**
- * Goes to a note's place in a PR's description or a review message: its card opened when folded, then the words it quotes, else its node
- * of a tree there, else the text itself brought into view and lit a moment. A description whose place in Review's header a review
- * message took since is shown in Diff, which always has the PR's.
+ * Goes to a note's place in a PR's description: the corner it's in opened when shut, then the words it quotes, else its node of a tree
+ * there, else the text itself brought into view and lit a moment.
  */
 async function showText(a: Anchor) {
   const me = walking;
-  // A review message still to come takes a description's place once it's here
-  const { entry } = route.value;
-  if (entry) {
-    await loadMessage(entry);
-    await drawn();
-  }
-  // Folded in Review's header, it opens there
-  if (route.value.view === "review" && !textBox(a)) {
+  if (!textBox(a)) {
     fill({ mode: "pr" });
   }
-  let box = await until(() => textBox(a));
-  if (!box && a.text === "description" && me === walking) {
-    go({ view: "diff", entry: route.value.entry });
-    box = await until(() => textBox(a));
-  }
-  const card = box?.closest("details");
-  if (card) {
-    card.open = true;
-  }
+  const box = await until(() => textBox(a));
   // Drawn once GitHub's answer is here
   const scope = await until(
     () =>
@@ -774,7 +746,7 @@ async function showText(a: Anchor) {
  * The place itself, once a press on a note's place went back where it was added (modules/session/Session.tsx#goBack): on Review's flows or in the
  * Wizard, lines of a change it reads brought a third down the pane by the list that draws them and lit a moment, their card picked
  * under its node first when the view doesn't list it; with no lines, the words it quotes, else its card; a node, picked and lit.
- * A PR's description or a review message at its words (showText). Elsewhere, Files at its lines, a PR, the route said it all.
+ * A PR's description at its words (showText). Elsewhere, Files at its lines, a PR, the route said it all.
  */
 export async function showPlace(a: Anchor) {
   unmark();

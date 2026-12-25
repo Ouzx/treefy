@@ -4,6 +4,7 @@
 }
 /* Diff: the change's cards, file by file, beside the list of its files */
 .diffpanes {
+  position: relative;
   display: grid;
   min-height: 0;
   grid-template-columns: minmax(300px, 1fr) min(var(--side-w, 280px), 50%);
@@ -21,6 +22,10 @@
 .filespane {
   border-left: 1px solid var(--border);
   background: var(--side);
+}
+/* The handle of its PR's message in the corner: the list and the cards end above it */
+.diffpanes:has(> .rcorner) > .pane {
+  padding-bottom: 52px;
 }
 /* A file's name reads however deep it is: the folders' steps share 48 px at most, and a row keeps its state and its check, its counts
    only where the name leaves them room, else on a line of their own that the row cuts off */
@@ -68,112 +73,5 @@
   .diffpanes > .filespane,
   .chead .ptoggle {
     display: none;
-  }
-}
-/* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut */
-.dmsg {
-  margin: 16px 16px 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow-1);
-  overflow: clip;
-  interpolate-size: allow-keywords;
-}
-.dmsg::details-content {
-  block-size: 0;
-  overflow-y: clip;
-  transition:
-    block-size var(--duration-medium) var(--ease-smooth-out),
-    content-visibility var(--duration-medium) allow-discrete;
-}
-.dmsg[open]::details-content {
-  block-size: auto;
-}
-.dmsg-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 10px 14px;
-  list-style: none;
-  cursor: pointer;
-  user-select: none;
-  font-size: var(--text-md);
-  color: var(--fg-2);
-  transition: background var(--duration-quick) var(--ease-smooth-out);
-}
-.dmsg-head::-webkit-details-marker {
-  display: none;
-}
-.dmsg-head:hover {
-  background: var(--hover);
-}
-.dmsg[open] > .dmsg-head {
-  border-bottom: 1px solid var(--border);
-}
-.dmsg-head > svg:not(.dmsg-chev) {
-  flex: none;
-  color: var(--green);
-}
-.dmsg-chev {
-  flex: none;
-  color: var(--fg-3);
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.dmsg[open] > .dmsg-head .dmsg-chev {
-  transform: rotate(90deg);
-}
-.dmsg-title {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--fg);
-  font-weight: 500;
-}
-.dmsg-ref {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-  color: var(--fg-3);
-}
-/* On GitHub, a press of its own in the header, whose own press folds the message */
-.dmsg-head > .iconbtn {
-  flex: none;
-  margin: -4px -6px -4px 0;
-}
-.dmsg-body {
-  margin: 0;
-  font-size: var(--text-base);
-}
-/* A table in it as wide as the card, its columns sharing the room; its words kept to the prose's measure (round 17) */
-.dmsg .dmsg-body {
-  max-width: none;
-  padding: 16px;
-}
-.dmsg-body :is(p, li, blockquote, h1, h2, h3, h4, h5, h6) {
-  max-width: 860px;
-}
-.dmsg-body table {
-  width: 100%;
-}
-/* Its own titles under the card's, never over it */
-.dmsg-body h1 {
-  font-size: var(--text-xl);
-  letter-spacing: -0.02em;
-}
-@media (max-width: 480px) {
-  .dmsg-ref {
-    display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .dmsg::details-content,
-  .dmsg-chev {
-    transition: none;
   }
 }

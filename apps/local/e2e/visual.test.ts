@@ -1085,7 +1085,7 @@ test.describe("the PR's message, in the page's corner (ADR-159)", () => {
     }
   });
 
-  test("a change with no PR and no message has no handle for one", async ({
+  test("a change with no PR has no message, and no handle for one", async ({
     page,
   }) => {
     await open(page, steep);
@@ -1140,7 +1140,7 @@ test.describe("the PR's message, in the page's corner (ADR-159)", () => {
   }
 });
 
-test.describe("Diff with a PR: its PR a press away, its message over the cards (round 17)", () => {
+test.describe("Diff with a PR: its message in the corner Review has (ADR-166)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const WHY =
@@ -1158,7 +1158,7 @@ test.describe("Diff with a PR: its PR a press away, its message over the cards (
     );
   };
 
-  test("Approve and Request changes are icons alone, each named; its message opens the PR in a new tab", async ({
+  test("Approve and Request changes are icons alone, each named; Shift and G or the box opens its PR on GitHub", async ({
     page,
   }) => {
     await withPr(page);
@@ -1175,14 +1175,57 @@ test.describe("Diff with a PR: its PR a press away, its message over the cards (
         return null;
       };
     });
-    await page
-      .locator(".dmsg")
-      .getByRole("button", { name: "Open its PR in a new tab" })
-      .click();
-    await expect(page.locator("body")).toHaveAttribute(
-      "data-opened",
-      "https://example.com/12"
+    await page.keyboard.press("Shift+KeyG");
+    const body = page.locator("body");
+    await expect(body).toHaveAttribute("data-opened", "https://example.com/12");
+    await page.evaluate(() => delete document.body.dataset.opened);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("GitHub");
+    await page.locator(".palette .pi", { hasText: "GitHub" }).first().click();
+    await expect(body).toHaveAttribute("data-opened", "https://example.com/12");
+  });
+
+  test("the title is said once, the first change heads the page, and the message is shut till its handle, its key or the box opens it, over no card", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    await expect(page.locator(".chead h1")).toContainText("#12");
+    await expect(
+      page.locator(".review").getByText("A reminder a minute before")
+    ).toHaveCount(1);
+    const said = page.locator(".rmsg");
+    await expect(said).toHaveCount(0);
+    const button = page.getByRole("button", { name: "Read the message" });
+    const over = await button.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [...document.querySelectorAll(".chg, .filespane .xr, .minimap")]
+        .map((x) => x.getBoundingClientRect())
+        .filter(
+          (c) =>
+            c.width &&
+            c.right > r.left &&
+            c.left < r.right &&
+            c.bottom > r.top &&
+            c.top < r.bottom
+        ).length;
+    });
+    expect(over).toBe(0);
+    await button.click();
+    await expect(said.locator("h2", { hasText: "Why" })).toBeVisible();
+    // A diff tree's lines are what the PR adds and removes, never their signs as text (round 19)
+    await expect(said.locator(".treecard .gl.add")).toContainText(
+      "a sand timer"
     );
+    await expect(said.locator(".treecard .gl.del")).toContainText("a bell");
+    await page.keyboard.press("Shift+KeyP");
+    await expect(said).toHaveCount(0);
+    await page.keyboard.press("Control+Shift+KeyP");
+    await page.keyboard.type("PR:");
+    await page.keyboard.press("Enter");
+    await expect(said).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(said).toHaveCount(0);
   });
 
   test("a node's code in the message opens in place, and Esc gives the page back as it was", async ({
@@ -1191,66 +1234,29 @@ test.describe("Diff with a PR: its PR a press away, its message over the cards (
     await withPr(page);
     await open(page, views.diff);
     const pane = page.locator(".chgpane");
-    await expect(page.locator(".dmsg h2")).toBeVisible();
     await pane.evaluate((p) => (p.scrollTop = 60));
+    await page.keyboard.press("Shift+KeyP");
     const at = page.url();
-    await page.locator(".dmsg .s-coderef").first().click();
+    await page.locator(".rmsg .s-coderef").first().click();
     await expect(page.locator(".pk-h")).toContainText("src/timer.ts");
     await expect(page.locator(".pk-l").first()).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator(".pk")).toHaveCount(0);
+    await expect(page.locator(".rmsg")).toBeVisible();
     expect(page.url()).toBe(at);
     expect(await pane.evaluate((p) => p.scrollTop)).toBe(60);
   });
 
-  test("its PR's message over the cards, as Markdown, its trees drawn, the pane at its top; folded, it stays folded", async ({
+  test("a branch with no PR has no message", async ({ page }) => {
+    await open(page, views.diff);
+    await expect(page.locator(".chg").first()).toBeVisible();
+    await expect(page.locator(".rcorner")).toHaveCount(0);
+  });
+
+  test("Shift and P opens the message in Review's corner, never by itself as the page opens again", async ({
     page,
   }) => {
     await withPr(page);
-    await open(page, views.diff);
-    const msg = page.locator(".chgpane .dmsg");
-    await expect(msg).toContainText("#12");
-    await expect(msg.locator("h2", { hasText: "Why" })).toBeVisible();
-    await expect(msg.locator("strong")).toHaveText("a minute");
-    await expect(msg.locator(".treecard .ftree").first()).toBeVisible();
-    expect(
-      await page.locator(".diffpanes > .chgpane").evaluate((p) => p.scrollTop)
-    ).toBe(0);
-    // A diff tree's lines are what the PR adds and removes, never their signs as text (round 19)
-    await expect(msg.locator(".treecard .gl.add")).toContainText(
-      "a sand timer"
-    );
-    await expect(msg.locator(".treecard .gl.del")).toContainText("a bell");
-    await msg.locator("summary").click();
-    await expect(msg.locator("h2")).toBeHidden();
-    await open(page, views.diff);
-    await expect(page.locator(".chgpane .dmsg")).toBeVisible();
-    await expect(page.locator(".chgpane .dmsg h2")).toBeHidden();
-  });
-
-  test("a branch with no PR has no message and no PR button", async ({
-    page,
-  }) => {
-    await open(page, views.diff);
-    await expect(page.locator(".chgpane .dmsg")).toHaveCount(0);
-    await expect(
-      page.locator(".chead").getByRole("button", {
-        name: "Open its PR in a new tab",
-      })
-    ).toHaveCount(0);
-  });
-
-  test("Shift and P shows or hides the PR's description: Diff's message card folds; Review's opens in its corner, never by itself as the page opens again", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await open(page, views.diff);
-    const why = page.locator(".dmsg h2");
-    await expect(why).toBeVisible();
-    await page.keyboard.press("Shift+KeyP");
-    await expect(why).toBeHidden();
-    await page.keyboard.press("Shift+KeyP");
-    await expect(why).toBeVisible();
     await open(page, views.review.replace("wt%2Fbig", "wt%2Fsteep-alarm"));
     await expect(page.locator(".chead h1")).toContainText("#12");
     const said = page.locator(".rmsg");
@@ -1351,49 +1357,6 @@ test.describe("Diff with a PR: its PR a press away, its message over the cards (
     ];
     expect(box.x + box.width).toBeLessThanOrEqual(head.x + head.width + 1);
     expect(await overflow(page)).toEqual([]);
-  });
-
-  test("Diff's PR message draws a table as wide as its card", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await page.unroute(/\/api\/pr\?/);
-    await page.route(/\/api\/pr\?/, (route) =>
-      route.fulfill({
-        json: { body: "| # | Fix |\n| --- | --- |\n| 1 | trim the name |\n" },
-      })
-    );
-    await open(page, views.diff);
-    const card = page.locator(".dmsg");
-    const table = card.locator("table");
-    await expect(table).toBeVisible();
-    const [c, t] = await Promise.all([card.boundingBox(), table.boundingBox()]);
-    // The card's border and its body's padding on each side, and nothing more, whatever the prose's measure
-    expect(Math.round(t!.width)).toBe(Math.round(c!.width) - 2 - 32);
-  });
-
-  test("Review's header shows the message its agent saved for the review in place of the PR's; with none, the PR's", async ({
-    page,
-  }) => {
-    await withPr(page);
-    await page.route(/\/api\/message\?/, (route) =>
-      route.fulfill({
-        json: {
-          entry: "branch:wt/steep-alarm",
-          text: "Read **the alarm** first: the rest follows from it.",
-          written: "2026-12-01T11:00:00Z",
-        },
-      })
-    );
-    await open(page, views.pr);
-    const prd = page.locator(".rmsg");
-    await expect(prd.locator("strong")).toHaveText("the alarm");
-    await expect(prd).not.toContainText("before the tea is ready");
-    await page.unroute(/\/api\/message\?/);
-    await open(page, views.pr);
-    await expect(page.locator(".rmsg")).toContainText(
-      "before the tea is ready"
-    );
   });
 });
 
@@ -1544,7 +1507,9 @@ test.describe("the review session: images in notes, and notes on what a PR says"
   }) => {
     await say(page);
     await open(page, views.diff);
-    await pick(page, ".dmsg-body p");
+    await page.keyboard.press("Shift+KeyP");
+    await expect(page.locator(".rmsg h2")).toBeVisible();
+    await pick(page, ".rmsg p");
     await expect(page.locator(".mpop")).toBeVisible();
     await page.keyboard.press("f");
     await page.keyboard.type("Say why a minute");
@@ -1556,54 +1521,50 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     );
     const back = page.locator(".dnote .dplaces button");
     await expect(back).toHaveText("Diff › #12 description");
-    // Its card folded and another page open: the way back opens both
-    await page.locator(".dmsg summary").click();
+    // Another page open: the way back opens Diff, and the message in its corner
     await page.evaluate(() => (location.hash = "#overview"));
-    await expect(page.locator(".dmsg")).toHaveCount(0);
+    await expect(page.locator(".rmsg")).toHaveCount(0);
     await back.click();
-    await expect(page.locator(".dmsg-body p")).toBeVisible();
+    await expect(page.locator(".rmsg h2")).toBeVisible();
     await expect
       .poll(() => lit(page))
       .toBe("A reminder a minute before the tea is ready.");
+    expect(page.url()).toContain("#diff");
     // With the window open, what's noted joins the note written there
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press("f");
     await expect(page.locator(".dchip")).toHaveText("PR #12 · description");
   });
 
-  test("Review's header: a review message noted, by its words or a node of its tree", async ({
+  test("a note left on a review message, from before a change had its PR's alone, reads as it did and opens the PR's message (ADR-166)", async ({
     page,
   }) => {
     await say(page);
-    await page.route(/\/api\/message\?/, (r) =>
-      r.fulfill({
-        json: {
-          entry: "branch:wt/steep-alarm",
-          text: SAID,
-          written: "2026-12-01T11:00:00Z",
+    const entry = "branch:wt/steep-alarm";
+    const { origin, headers } = server();
+    await page.request.post(`${origin}/api/notes?project=tea-timer`, {
+      headers,
+      data: {
+        id: "n-old",
+        session: "s-old",
+        entry,
+        at: {
+          pr: entry,
+          text: "message",
+          quote: "the tea is ready",
+          from: { view: "review", entry, mode: "pr", label: "Review › PR" },
         },
-      })
-    );
-    await open(page, views.pr);
-    await expect(page.locator(".rmsg .prd-body")).toBeVisible();
+        text: "Say why a minute",
+        created: "2026-12-01T11:00:00.000Z",
+      },
+    });
+    await open(page, views.pr.replace("&mode=pr", ""));
     await page.keyboard.press("t");
-    await expect(page.locator(".dockc textarea")).toBeFocused();
-    const chip = page.locator(".dchip");
-    const said = page.locator(".rmsg .prd-body");
-    await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    await said.locator("p").first().click({ clickCount: 3 });
-    await expect(page.locator(".mpop")).toBeVisible();
-    await page.keyboard.press("f");
-    await expect(chip).toContainText("Review message · branch wt/steep-alarm");
-    await said
-      .locator("[data-name^='a minute before']")
-      .click({ button: "right" });
-    await page
-      .locator(".mmenu button", { hasText: "Add to the review session" })
-      .click();
-    await expect(chip.nth(1)).toHaveText(
-      "Review message · branch wt/steep-alarm · a minute before"
-    );
+    const back = page.locator(".dnote .anchor").last();
+    await expect(page.locator(".dnote")).toContainText("Say why a minute");
+    await back.click();
+    await expect(page.locator(".rmsg .prd-body")).toBeVisible();
+    await expect.poll(() => lit(page)).toBe("the tea is ready");
   });
 });
 
@@ -3853,18 +3814,16 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(cards.nth(1)).toContainText("What #5 does in quay-web.");
   });
 
-  test("Diff has each repo's message over the cards, the first open, the others folded to their titles", async ({
+  test("Diff's corner has each repo's message too, one after the other", async ({
     page,
   }) => {
     await quayPrs(page);
     await openQuay(page, `#diff?${BELLS}`);
-    const said = page.locator(".dmsg");
+    await page.keyboard.press("Shift+KeyP");
+    const said = page.locator(".rmsg .prd-body");
     await expect(said).toHaveCount(2);
     await expect(said.nth(0)).toContainText("What #12 does in quay-api.");
-    await expect(said.nth(1)).not.toHaveAttribute("open");
-    await said.nth(1).locator("summary").click();
     await expect(said.nth(1)).toContainText("What #5 does in quay-web.");
-    await expect(said.nth(0)).toHaveAttribute("open");
   });
 });
 

@@ -16,9 +16,7 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
   Check,
-  ChevronRight,
   Diff as DiffIcon,
-  External,
   FileIcon,
   PanelRight,
 } from "../../shared/icons";
@@ -41,15 +39,8 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { PrMark } from "../../shared/PrMark";
-import { entryIn, prsHere, refOf } from "../../shared/prs";
-import {
-  flash,
-  landFirst,
-  reveal,
-  revealCard,
-  unreveal,
-} from "../../shared/scroll";
+import { entryIn, prsHere } from "../../shared/prs";
+import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
@@ -66,23 +57,17 @@ import {
   revNow,
   route,
   sessionOpen,
-  src,
   toast,
   writeNote,
 } from "../../store";
-import type { Entry, Pr } from "../../types";
+import type { Entry } from "../../types";
 import { findOpen } from "../find/FindBar";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FileCount, Head } from "../review/Head";
 import { useUnits } from "../review/news";
-import {
-  descriptionOf,
-  PrText,
-  textInView,
-  usePrBodies,
-} from "../review/PrText";
+import { Message, textInView, useMessage } from "../review/PrText";
 import {
   check,
   hunkIn,
@@ -204,13 +189,9 @@ function Cards({
   const pane = useRef<HTMLElement>(null);
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
-  // Its PR's message over the cards, open or folded as you left it (round 17)
+  // Its PR's message, in the page's corner, as Review has it
   const prs = prsHere().get(id) ?? [];
-  const [pr] = prs;
-  const [msgOpen, setMsgOpen] = useState(() =>
-    kept.get("treefy:diff-message", true)
-  );
-  const msgShown = Boolean(pr?.number && src.value.prBody && msgOpen);
+  const message = useMessage(prs);
   // The card a check just marked, kept in sight above the next; a press that waits for its second, and the word that a lone one didn't do it
   const acted = useRef<string>(undefined);
   const space = useRef<{ what: string; at: number }>(undefined);
@@ -234,19 +215,12 @@ function Cards({
   }, [gone, turned]);
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
-  // Opened with no card picked, the first card's first change in view, not its file's first line; with its PR's message open over
-  // them, the pane at its top, the message first, as a PR's page opens on its description, the PR read late too
+  // Opened with no card picked, the first card's first change in view, not its file's first line
   useLayoutEffect(() => {
-    if (!sel && !msgShown) {
+    if (!sel) {
       landFirst(pane.current);
     }
   }, []);
-  useLayoutEffect(() => {
-    if (!sel && msgShown && pane.current) {
-      unreveal(pane.current);
-      pane.current.scrollTop = 0;
-    }
-  }, [pr?.number]);
   // What the keys pick heads the pane, the card a check marked above it, shut; a press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -326,7 +300,7 @@ function Cards({
     }
   };
   useAltWheel(pane, jump);
-  // F, anywhere, adds the card picked to the review session, with none its PR's message while it's in view; the arrows scroll the cards
+  // F, anywhere, adds the card picked to the review session, with none its PR's message while it's open; the arrows scroll the cards
   useLayoutEffect(() => {
     here.note = () => {
       const h =
@@ -336,7 +310,7 @@ function Cards({
           ? cardOf(selItem).length > 1
             ? { file: selItem.f.path }
             : { file: selItem.f.path, lines: span(h) }
-          : textInView(pane.current)
+          : textInView()
       );
     };
     here.read = () => pane.current;
@@ -472,14 +446,10 @@ function Cards({
       } else if (k === "filter") {
         pressKey(k, document);
       } else if (k === "github") {
-        openPr(pr?.url);
+        openPr(prs[0]?.url);
       } else if (k === "description") {
-        // Its PR's message folded or open, as its header does; a change with none says so
-        if (pr?.number && src.value.prBody) {
-          setMsgOpen((was) => {
-            kept.set("treefy:diff-message", !was);
-            return !was;
-          });
+        if (message.prs.length) {
+          message.tell(!message.open);
         } else {
           toast("This change has no PR message");
         }
@@ -541,23 +511,6 @@ function Cards({
       </Head>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
-          {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}
-          {src.value.prBody &&
-            prs.map((x, i) => (
-              <PrMessage
-                key={`${x.repo}#${x.number}`}
-                pr={x}
-                named={prs.length > 1}
-                entry={id}
-                open={i ? undefined : msgOpen}
-                onToggle={(on) => {
-                  if (!i) {
-                    setMsgOpen(on);
-                    kept.set("treefy:diff-message", on);
-                  }
-                }}
-              />
-            ))}
           {cards.length ? (
             <div class="chglist">
               <Grow
@@ -645,68 +598,8 @@ function Cards({
             )}
           </aside>
         )}
+        <Message {...message} entry={id} />
       </div>
     </div>
-  );
-}
-
-/** Its PR's message over the cards, drawn as Review's header draws one, folded and opened on its header (round 17). */
-function PrMessage({
-  pr,
-  named,
-  entry,
-  open: asked,
-  onToggle,
-}: {
-  pr: Pr;
-  /** Beside another repo's: its own repo said too. */
-  named: boolean;
-  entry: string;
-  /** Open or folded as its parent keeps it; left out, folded till it's pressed. */
-  open?: boolean;
-  onToggle: (open: boolean) => void;
-}) {
-  const [own, setOwn] = useState(false);
-  const open = asked ?? own;
-  const [text] = usePrBodies(open ? [pr] : []);
-  return (
-    <details
-      class="dmsg"
-      open={open}
-      onToggle={(e) => {
-        const on = (e.currentTarget as HTMLDetailsElement).open;
-        setOwn(on);
-        onToggle(on);
-      }}
-    >
-      <summary
-        class="dmsg-head"
-        {...tip("Show or hide its PR's message", "description")}
-      >
-        <ChevronRight size={14} class="dmsg-chev" />
-        <PrMark prs={[pr]} />
-        <span class="dmsg-title">
-          <span class="faint">{refOf(pr, named)}</span> {pr.title}
-        </span>
-        <span class="dmsg-ref mono">
-          {pr.head} → {pr.base}
-        </span>
-        {pr.url && (
-          <button
-            type="button"
-            class="iconbtn sm"
-            aria-label="Open its PR in a new tab"
-            {...tip("Open its PR on GitHub in a new tab", "github")}
-            // In a summary, whose press folds the message
-            onClick={(e) => (e.preventDefault(), openPr(pr.url))}
-          >
-            <External size={14} />
-          </button>
-        )}
-      </summary>
-      <div class="dmsg-body article prose mdv" data-at={descriptionOf(pr)}>
-        <PrText text={text} entry={entry} repo={pr.repo} />
-      </div>
-    </details>
   );
 }

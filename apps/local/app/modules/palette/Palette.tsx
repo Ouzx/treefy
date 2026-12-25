@@ -508,9 +508,9 @@ export function Palette() {
         "blame"
       );
     }
-    if (r.view === "review") {
+    if (r.view === "review" || r.view === "diff") {
       act(
-        "PR: what it says, in the header",
+        "PR: what it says",
         <PullRequest />,
         () => fill({ mode: "pr" }),
         "description"

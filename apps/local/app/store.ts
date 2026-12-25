@@ -17,7 +17,6 @@ import type {
   Project,
   ReviewChange,
   Reviewed,
-  ReviewMessage,
   Session,
   Side,
   Source,
@@ -522,7 +521,6 @@ export function changed(p: string) {
     shed(errors, keep);
     shed(tours);
     shed(prereviews);
-    shed(messages);
   });
   void src.value
     .project(p, (x) => name.value === p && (project.value = x), true)
@@ -543,9 +541,6 @@ export function changed(p: string) {
   }
   for (const t of prereviews.value.keys()) {
     void loadPrereview(t, true);
-  }
-  for (const t of messages.value.keys()) {
-    void loadMessage(t, true);
   }
   void loadDoubts();
   pass();
@@ -584,7 +579,6 @@ export async function open(projectName: string) {
     errors.value = new Map();
     tours.value = new Map();
     prereviews.value = new Map();
-    messages.value = new Map();
     doubts.value = [];
     failure.value = undefined;
   });
@@ -1133,24 +1127,6 @@ export async function loadPrereview(entry: string, again = false) {
   } catch {}
   if (name.value === at) {
     prereviews.value = new Map(prereviews.value).set(entry, t ?? null);
-  }
-}
-
-/** The review message an agent saved for each entry, once read; null when there is none (round 17). */
-export const messages = signal<ReadonlyMap<string, ReviewMessage | null>>(
-  new Map()
-);
-export async function loadMessage(entry: string, again = false) {
-  if (!again && messages.value.has(entry)) {
-    return;
-  }
-  const at = name.value;
-  let m: ReviewMessage | undefined;
-  try {
-    m = await src.value.message(at, entry);
-  } catch {}
-  if (name.value === at) {
-    messages.value = new Map(messages.value).set(entry, m ?? null);
   }
 }
 

@@ -85,8 +85,10 @@
   transform-origin: 100% 100%;
   animation: rmsg-in var(--duration-fast) var(--ease-smooth-out);
 }
-.rmsg:focus-visible {
+/* Opened by a key, its own motion too, not the ring's: else the first press would hand it back, and it would move from under the pointer */
+.kb .rmsg:focus-visible {
   outline: none;
+  animation: rmsg-in var(--duration-fast) var(--ease-smooth-out);
 }
 @keyframes rmsg-in {
   from {

@@ -40,8 +40,8 @@ export function stay(to: Route): void {
     }
     return;
   }
-  // The change's message, in Review's own header
-  if (view === "review" && to.mode === "pr") {
+  // The change's message, in the page's own corner
+  if ((view === "review" || view === "diff") && to.mode === "pr") {
     fill({ mode: "pr" });
     return;
   }

@@ -2,7 +2,7 @@
 
 ```tree
 Legend: ① must read
-Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review, review message and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
+Notes and tours: the person's review sessions for their agent, and the agents' walk through a change, pre-review and doubts for them, kept where the server and the CLI meet (apps/local/shared/notes.ts)
 │     what every part reads of them, the MCP tools too, in the core (packages/core/src/notes.ts)
 ├── 1. ① The store → the outermost repo around a folder, a folder in its git folder → packages/core/src/git.ts#home
 │   ├── sessions/<id>.json ... a review session: its notes, oldest first, its name, and when treefy notes last read it → apps/local/shared/notes.ts#notes, apps/local/shared/notes.ts#sessionFile
@@ -10,7 +10,6 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── sessions/active ...... the session the app shows, which treefy notes reads → apps/local/shared/notes.ts#active
 │   ├── tours/<entry> ........ one tour each, the entry's id encoded as the file's name → apps/local/shared/notes.ts#tour
 │   ├── prereviews/<entry> ... one pre-review each, kept as a tour is → apps/local/shared/notes.ts#prereview
-│   ├── messages/<entry> ..... one review message each, kept as a tour is → apps/local/shared/notes.ts#message
 │   ├── images/<name> ........ an image pasted into a note, under a random name, its type by its bytes → apps/local/shared/notes.ts#saveImage, apps/local/shared/notes.ts#imageAt
 │   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#changeTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
@@ -22,7 +21,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── version .............. the store's format, 2: an older store migrated as treefy opens it, then stamped; a newer one read, never written → apps/local/shared/notes.ts#STORE, apps/local/shared/notes.ts#opened, apps/local/shared/notes.ts#writable
 │   │     opened wherever treefy finds the store: every verb, the MCP server and the app's server (apps/local/shared/notes.ts#home)
 │   │     opened again by a write once its file changed, so an app still running never writes a store a newer treefy stamped since
-│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages, lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds, temp files a killed writer left → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
+│   ├── Kept by treefy → what no change here uses any more: tours, pre-reviews, review messages from before (ADR-166), lines of the merge order and review copies of changes gone, doubts no change holds, sessions emptied, images no note holds, temp files a killed writer left → apps/local/shared/clean.ts#stale, apps/local/shared/clean.ts#prune
 │   │     the link of a branch that's gone, so one made of that name again is its own task ← see [[docs/tasks]]
 │   │     a change gone, as git tells it: a branch, worktree or commit no repo here has; a doubt, no branch or worktree adding its lines (packages/core/src/review/gone.ts#gone, packages/core/src/review/gone.ts#unheld)
 │   │     a branch only origin's copy holds is not gone, nor a doubt on what it adds, as its review reads that copy (ADR-121)
@@ -48,10 +47,10 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   │     what you write while a note is saved stays in the field, the next note's (apps/local/app/modules/session/Session.tsx#Dock)
 │   │   │     where it points and what it asks too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
-│   │   ├── On what a PR says → its description, in Diff and in Review's header, or the change's review message: words picked there, a node of a tree in it, or by F with none picked the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrText.tsx#textInView
-│   │   │     which text, the PR and its repo in a workspace; a review message by its branch, as one covers its PRs in every repo
+│   │   ├── On what a PR says → its description, in the corner of Review and Diff: words picked there, a node of a tree in it, or by F with none picked and the corner open the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrText.tsx#textInView
+│   │   │     which PR, and its repo in a workspace
 │   │   │     in the note's words "Diff › #7 description" (apps/local/app/shared/from.ts#placeWords)
-│   │   │     the way back opens the card or the view and lights the words; a description a review message took the place of, in Diff (apps/local/app/modules/find/FindBar.tsx#showText)
+│   │   │     the way back opens the corner and lights the words; a note left on a review message, which a change had before, opens the PR's own (ADR-166) (apps/local/app/modules/find/FindBar.tsx#showText)
 │   │   ├── A BTW note → a side question → packages/core/src/notes.ts#NoteKind, apps/local/app/store.ts#nextKind
 │   │   ├── Where it was written → the note, and each place as it's added, keep where in the app it was: the view and what it showed, or a tour's step, and the part in words → packages/core/src/notes.ts#NoteFrom, apps/local/app/store.ts#fromHere, apps/local/app/shared/from.ts#fromRoute
 │   │   │     the view, the change and its mode, the doc and node, the file and hunk, the side and lines, the Wizard's step, the PR; never Files' search
@@ -69,7 +68,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     named by a double-click on its name in the window, Enter keeping it, Esc leaving it; never F2, the settings': PUT /api/sessions/name (apps/local/shared/notes.ts#renameSession, apps/local/modules/notes/notes.routes.ts)
 │   │     the name in the window, its list and treefy notes --sessions; at most 80 characters, none taking it away
 │   ├── 4. treefy notes → the open notes of the session the app shows, as Markdown, each with what it asks, its places, the words quoted, its images' paths to open and a suggestion as a diff, and the session's file → apps/local/shared/notes.ts#listing, packages/core/src/notes.ts#noteText
-│   │     on the description of PR app #7, or on the review message (treefy message) of its branch, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
+│   │     on the description of PR app #7, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
 │   │     an image as "Image to open: <its whole path>", in --mine, --json, treefy next, treefy mcp's notes and the copied prompt too (apps/local/shared/notes.ts#forAgent)
 │   │     --session names another, one that isn't there refused; --all every one, --json as JSON, --sessions lists them (apps/cli/verbs/notes.ts#sessionsFor, apps/local/shared/notes.ts#sessionList)
 │   │     each session it lists marked read, where the store can be written, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
@@ -110,12 +109,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   └── The app reads it → GET /api/prereview, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         its places from the repo's top, as a tour's (apps/local/shared/notes.ts#tourIn) ← see [[docs/review]]
 │         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
-├── 5. Review messages: what the agent tells its reviewer of the whole change → treefy message --write <message.md>, or - on stdin → apps/cli/verbs/message.ts#messageOf
-│   ├── Markdown, its words kept as written, an empty one refused; never sent to GitHub → apps/local/shared/notes.ts#saveMessage
-│   ├── treefy message → printed back, written again, or deleted
-│   └── The app reads it → GET /api/message, or the ones a snapshot page holds → apps/local/snapshot.ts
-│         Review's header shows it in place of the PR's description; Diff shows the PR's (ADR-130) ← see [[docs/web]]
-└── 6. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
+└── 5. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
     ├── One doubt → its words or its place changed, or taken away once it's settled
@@ -179,10 +173,6 @@ A note's places say what it is about, for the agent; where it was written says w
 ## One step, or the whole
 
 `treefy tour` prints the whole, each path from the root, and `treefy tour set` takes it back (packages/core/src/notes.ts#tourText). A step goes by its title, or its number: `get`, `add`, `set`, `move` and `delete` take one alone (apps/cli/verbs/tour.ts#stepsOf, packages/core/src/notes.ts#stepIn). Only the step given is checked, so an old one whose place is gone stops nothing: it's said. A pre-review's steps the same, by `treefy prereview`. Deleted whole, its file goes (apps/local/shared/notes.ts#dropFile).
-
-## treefy message
-
-apps/cli/verbs/message.ts#message: `treefy message get`, `set` and `delete`.
 
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 

@@ -14,7 +14,7 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   │   └── A write is checked → a problem writes nothing, a flag comes with its fix
 │   ├── The docs' health ............... whatever changed
 │   ├── Flags and their answers
-│   ├── What is said to the reviewer ... notes, doubts, a tour, a pre-review, a message
+│   ├── What is said to the reviewer ... notes, doubts, a tour, a pre-review
 │   ├── What the reviewer said → read alone: their verdict and checks, and how long they read each change → apps/cli/verbs/verdict.ts#verdict, apps/cli/verbs/time.ts#time
 │   ├── Pull requests and the merge order
 │   ├── What to do now ................. next, and ready
@@ -116,7 +116,7 @@ A flag's id is a hash of its kind and its place, so it stays while a count or a 
 
 ## What is said to the reviewer
 
-The store's own words are in [[docs/notes]]. One note by its id, a reply that leaves it open, a note added for the person or another agent (apps/cli/verbs/notes.ts). One step of a tour or a pre-review by its title: only the step given is checked against the change, so an old one whose place is gone never stops it, and those are said (apps/cli/verbs/tour.ts). A doubt's words or place changed (apps/cli/verbs/doubt.ts), a message deleted (apps/cli/verbs/message.ts).
+The store's own words are in [[docs/notes]]. One note by its id, a reply that leaves it open, a note added for the person or another agent (apps/cli/verbs/notes.ts). One step of a tour or a pre-review by its title: only the step given is checked against the change, so an old one whose place is gone never stops it, and those are said (apps/cli/verbs/tour.ts). A doubt's words or place changed (apps/cli/verbs/doubt.ts).
 
 ## What the reviewer said
 

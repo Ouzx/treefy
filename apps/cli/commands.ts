@@ -13,7 +13,6 @@ import { flag, flags } from "./verbs/flag";
 import { health } from "./verbs/health";
 import { init } from "./verbs/init";
 import { link } from "./verbs/link";
-import { message } from "./verbs/message";
 import { next } from "./verbs/next";
 import { note, notes } from "./verbs/notes";
 import { order } from "./verbs/order";
@@ -45,7 +44,7 @@ const GROUPS: readonly (readonly [string, readonly Command[]])[] = [
     "A change",
     [next, ready, reviewCommand, flags, flag, doubts, doubt, symbol, verdict],
   ],
-  ["For its reviewer", [notes, note, tour, prereview, message]],
+  ["For its reviewer", [notes, note, tour, prereview]],
   ["Its pull request", [check, filesCommand, prs, pr, task, order]],
   [
     "The app, and the rest",
@@ -56,6 +55,12 @@ const ALL = GROUPS.flatMap(([, list]) => list);
 
 /** The commands that show a window, wait on a person, delete the whole store or serve a client: a shell's alone. */
 const SHELL: readonly Command[] = [app, draw, remove, server];
+
+/** What a command that's gone says in place of what it did, so an agent told of it long ago goes on: no list names it. */
+const GONE: Readonly<Record<string, string>> = {
+  message:
+    "treefy message is gone: the app shows the PR's own description. Put what your reviewer should know first at its top.\n",
+};
 
 /** How the commands go together, over their list. */
 const GRAMMAR = `A plural lists; its singular reads or changes one: get, add, set, move, delete. What get prints, set takes back.
@@ -129,6 +134,9 @@ export async function run(
           : `${GRAMMAR}\n\n${list(false)}\n`,
       code: 0,
     };
+  }
+  if (Object.hasOwn(GONE, name)) {
+    return { text: GONE[name]!, code: 0 };
   }
   const c = commandOf(name, shell);
   if (wantsHelp(words)) {

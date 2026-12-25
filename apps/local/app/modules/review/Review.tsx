@@ -1,6 +1,6 @@
 import { doubtsIn, heldAt, revOf } from "@treefy/core";
 import type { Catalog, Doubt, Doubted, FileChange, Review } from "@treefy/core";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo } from "preact/hooks";
 
 import { Empty, Loading } from "../../shared/bits";
 import { docView } from "../../shared/derive";
@@ -385,17 +385,8 @@ function Workspace({
     () => void (revNow.value = revOf(whole ?? review)),
     [whole, review]
   );
-  // The PR's message, in the page's corner: shut till you ask for it, by its handle, its key, the box or a note's place in it
-  // (shared/from.ts#placeRoute), whose ask the route forgets at once, so each opens it again
-  const message = useMessage(id, prs);
-  const [told, tell] = useState(false);
-  const open = told && message.length > 0;
-  useEffect(() => {
-    if (r.mode === "pr") {
-      tell(true);
-      fill({ mode: undefined });
-    }
-  }, [r.mode]);
+  // The PR's message, in the page's corner
+  const message = useMessage(prs);
   // The filter, over all of the change
   const gen = useGenerated(review);
   const all = useMemo(
@@ -453,8 +444,8 @@ function Workspace({
       if (k === "github") {
         openPr(prs[0]?.url);
       } else if (k === "description") {
-        if (message.length) {
-          tell(!open);
+        if (message.prs.length) {
+          message.tell(!message.open);
         } else {
           toast("This change has no PR message");
         }
@@ -536,7 +527,7 @@ function Workspace({
           )
         }
       >
-        <Message parts={message} entry={id} open={open} onOpen={tell} />
+        <Message {...message} entry={id} />
       </Panes>
       <Rounds review={review} />
     </div>

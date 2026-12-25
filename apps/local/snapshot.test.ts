@@ -18,12 +18,7 @@ import { fileKey } from "./app/types";
 import type { Note, Snapshot, Tour } from "./app/types";
 import { pr } from "./modules/prs/fixture";
 import { io } from "./shared/io";
-import {
-  saveDoubt,
-  saveMessage,
-  savePrereview,
-  saveTour,
-} from "./shared/notes";
+import { saveDoubt, savePrereview, saveTour } from "./shared/notes";
 import { snapshot } from "./snapshot";
 
 const JOB = t(
@@ -232,12 +227,6 @@ describe("snapshot", () => {
       written: "2026-11-25T10:00:00.000Z",
     };
     savePrereview(store, pre);
-    const msg = {
-      entry: "branch:wt/send",
-      text: "Read the guard first.",
-      written: "2026-11-25T10:00:00.000Z",
-    };
-    saveMessage(store, msg);
     const sent = SEND.split("\n").find((l) => l.includes("> 0"))!;
     const held: Doubt = {
       id: "d1",
@@ -256,10 +245,6 @@ describe("snapshot", () => {
     const src = source(out);
     expect(await src.prereview(name, "branch:wt/send")).toEqual(pre);
     expect(await src.prereview(name, "branch:gone")).toBeUndefined();
-    // The review message an agent saved, for Review's PR view (round 17)
-    expect(out.projects[name]!.messages).toEqual({ "branch:wt/send": msg });
-    expect(await src.message(name, "branch:wt/send")).toEqual(msg);
-    expect(await src.message(name, "branch:gone")).toBeUndefined();
     expect(await src.doubts(name)).toEqual([held]);
   });
 

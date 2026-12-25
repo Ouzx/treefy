@@ -133,7 +133,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     POST /api/notes/resolve resolves one, or opens it again, as its file holds it under its lock: a reply written since stays (apps/local/shared/notes.ts#setResolved)
 │   │   │     POST /api/notes/image keeps an image for a note, its bytes in base64, and gives its name; GET sends it as /api/image does, never one outside its folder (apps/local/shared/notes.ts#saveImage, apps/local/shared/http.ts#imageSent)
 │   │   ├── /api/tour ....... the tour an agent wrote for an entry → apps/local/shared/notes.ts#tour
-│   │   │     with none → 204, /api/prereview and /api/message the same (apps/local/modules/notes/notes.routes.ts#notesRoutes)
+│   │   │     with none → 204, /api/prereview the same (apps/local/modules/notes/notes.routes.ts#notesRoutes)
 │   │   │     its places from this repo's top: written from the home's, a submodule served on its own takes its path off them (apps/local/shared/notes.ts#tourIn)
 │   │   ├── /api/prereview  the pre-review a fresh agent wrote for an entry, its places as a tour's → apps/local/shared/notes.ts#prereview
 │   │   ├── /api/doubts ..... every doubt the agents recorded, which each review finds its own among → apps/local/shared/notes.ts#doubts
@@ -422,7 +422,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     once something you checked has moved, Since your last check, lit while the pages hold only what's new to you; on a phone its sign alone (apps/local/app/modules/review/Head.tsx#SinceButton)
 │   │   │     an approval with files not read says how many and takes a second press; with only some commits on the page, the button names the branch it approves (apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │   │     its message in the page's bottom right corner: a round handle in the room beside the cards, over nothing, opens it over the corner, as Shift and P does, and it closes to the same spot, by Esc too; never by itself; a long one scrolls in its own room (apps/local/app/modules/review/PrText.tsx#Message, apps/local/app/modules/review/review.css)
-│   │   │     the message its agent saved for this review, in place of its PR's description; PRs in several repos, each repo's (ADR-130, ADR-136, apps/local/app/modules/review/PrText.tsx#useMessage)
+│   │   │     its PR's description, and no other; PRs in several repos, each repo's; with no PR, no handle (ADR-166, ADR-136, apps/local/app/modules/review/PrText.tsx#useMessage)
 │   │   │     a description read through the server by gh pr view, kept a minute as the PRs are (apps/local/app/modules/review/PrText.tsx#usePrBodies)
 │   │   │     its author's words alone, treefy's own sections left out; as Markdown, its fenced trees drawn as the app draws trees, a diff tree's lines as a review's (ADR-122, apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrText.tsx)
 │   │   │     GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
@@ -638,7 +638,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── A button that asks → a tour, a pre-review, the merge order, setting treefy up: one press sends, the window shut, and the button says how it went in place → apps/local/app/modules/session/Ask.tsx#AskButton, apps/local/app/store.ts#askAgent
 │   │   │     a paper plane crosses it, the button filling behind it, then a check draws itself: Sent, then Asked while that ask is open on this change (apps/local/app/modules/session/Ask.tsx#SendButton)
 │   │   │     pressed again while open: Already asked, and nothing is sent; not saved: it says so, why in its tooltip, and the next press tries again
-│   │   └── Mentions → words picked in code, a tree, a doc, a PR, its description or a review message offer a note on them, quoted from where they are, the app's own words not; a right-click on any of those notes it, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
+│   │   └── Mentions → words picked in code, a tree, a doc, a PR or its description offer a note on them, quoted from where they are, the app's own words not; a right-click on any of those notes it, opens its file at the line, or copies it → apps/local/app/modules/session/Mention.tsx
 │   │         the offer put away by Esc, or by F12's peek of the word picked, and made again only once other words are: let go, a key made it again, over the peek, and Esc closed it there in the peek's place; by touch, made once the selection holds still (apps/local/app/modules/session/Mention.tsx#Mention)
 │   │         a pre-review's call, an agent's doubt or a node's flag as itself: its place, its words quoted, which the chip and the menu show; a call's or a doubt's from its mark's popover (apps/local/app/shared/first.ts#callPlace, apps/local/app/shared/AgentCall.tsx#CallPop)
 │   ├── Settings → in tabs, each a group of what it holds: System, the app as this browser keeps it, and Project, the project open's → apps/local/app/modules/settings/Settings.tsx#SettingsDialog, apps/local/app/shared/bits.tsx#Tabs
@@ -789,10 +789,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     that list, at the right: each file's lines, git's letter for what became of it and its check, all of the file as its card's is; a press brings its card up; what the filter hides of the cards it hides there (apps/local/app/modules/diff/FilesPane.tsx#FilesPane)
 │   │     X or its button puts the list away, kept so; Shift and ← or → moves its line; on a phone the cards alone; a change of sixty files or more has it a frame after its cards
 │   │     nothing past the window's edge on a phone, a long title, a commit's whole SHA, cut short (apps/local/app/modules/prs/prs.css)
-│   │     its PR's message over the cards, as Review's header draws a description, folded on its header and kept so, its PR on GitHub from there or by Shift and G; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
-│   │     a table in it as wide as the card, its words kept to the prose's measure (apps/local/app/modules/diff/diff.css)
-│   │     PRs in several repos, a card each, the first as you left it, the others folded to their titles till you press one, read then (ADR-136, apps/local/app/modules/diff/Diff.tsx#PrMessage)
-│   │     Shift and P folds it or opens it, as its header does; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
+│   │     its PR's message in the corner Review has, over the end of the cards, shut till asked for: its title is in the header already (ADR-166, apps/local/app/modules/review/PrText.tsx#Message)
+│   │     Shift and P, or the box, opens and shuts it, and Shift and G its PR on GitHub; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)
 │   │     the verdict's buttons in its bar, always there, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │     the keys as Review's changes side takes them: W and S a card at a time, Alt and the wheel or W and S a change at a time, Space, Enter twice the whole list, V, Shift and Q, F; its legend Review's (apps/local/app/shared/keys.ts#HELP, apps/local/app/modules/help/places.ts#placeOf)

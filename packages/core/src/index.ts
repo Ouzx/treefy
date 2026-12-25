@@ -112,7 +112,6 @@ export {
   type Doubted,
   type NoteFrom,
   type NoteKind,
-  type ReviewMessage,
   type ReviewNote,
   type Session,
   type Tour,

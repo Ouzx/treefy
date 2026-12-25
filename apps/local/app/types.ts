@@ -6,7 +6,6 @@ import type {
   NoteKind,
   Review,
   Reviewed,
-  ReviewMessage,
   ReviewNote as Note,
   Seen,
   Session,
@@ -28,7 +27,6 @@ export {
   type Doubted,
   type NoteFrom,
   type NoteKind,
-  type ReviewMessage,
   type ReviewNote as Note,
   type Session,
   type Tour,
@@ -694,8 +692,6 @@ export interface Source {
   tour(name: string, entry: string): Promise<Tour | undefined>;
   /** The pre-review a fresh agent wrote for an entry, if any: a tour whose every step is a call, ✓, ? or ✗, on its place. */
   prereview(name: string, entry: string): Promise<Tour | undefined>;
-  /** The review message an agent saved for an entry, if any: Review's header shows it in place of the PR's description. */
-  message(name: string, entry: string): Promise<ReviewMessage | undefined>;
   /** Where the agents were unsure, every doubt the home holds: each review finds its own (doubtsIn). */
   doubts(name: string): Promise<Doubt[]>;
   /**
@@ -802,7 +798,6 @@ export interface Snapshot {
       logs: Record<string, Commit[]>;
       tours?: Record<string, Tour>;
       prereviews?: Record<string, Tour>;
-      messages?: Record<string, ReviewMessage>;
       doubts?: Doubt[];
       prs?: PrGraph;
     }

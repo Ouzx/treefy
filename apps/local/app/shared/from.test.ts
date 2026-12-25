@@ -74,7 +74,7 @@ describe("a note's place in the app, from the route it was written on", () => {
     });
   });
 
-  test("a PR's description or a review message: which, and a node of a tree in it; one kept with no place of its own goes to the PR view", () => {
+  test("a PR's description, or a review message a note from before is on: which, and a node of a tree in it; one kept with no place of its own goes to Review's corner", () => {
     const r: Route = { view: "diff", entry: ENTRY };
     const said = (at: Anchor) => fromRoute(r, {}, at)?.label;
     expect(said({ pr: "pr:7", text: "description" })).toBe(
