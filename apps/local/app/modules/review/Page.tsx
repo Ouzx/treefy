@@ -26,6 +26,7 @@ import { eyeAt, lastAt } from "./eye";
 import { NodeWords } from "./NodeCard";
 import { covers, marksOf, partsOf } from "./one";
 import type { One, Piece } from "./one";
+import type { News } from "./since";
 
 /** What a press on the page does. */
 export interface PageActs {
@@ -55,6 +56,10 @@ export interface PageApi {
   /** Tells what's read where the page stands, with no scroll. */
   look: () => void;
   spot: () => Spot | undefined;
+  /** What's in sight, each where it is, the pick first and then what's nearest to it: for `keep`, once the page holds other things. */
+  sight: () => Spot[];
+  /** Puts back the first of them the page still has where it was; false where it has none. */
+  keep: (at: readonly Spot[]) => boolean;
   /** The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. */
   near: () => Item[][];
 }
@@ -65,6 +70,8 @@ const TITLE = 16;
 /** What the page is made of: a node's title and words, or a card under them. */
 interface Block {
   id: string;
+  /** What it was drawn by: a card by any of its changes, as its first may go. */
+  by: readonly string[];
   p: Piece;
   its?: Item[];
   /** Its file's first card there: the calls on the whole file are read on it. */
@@ -79,11 +86,13 @@ function blocksOf(page: readonly Piece[], u: Units): Block[] {
   return page.flatMap((p) => [
     {
       id: p.o.key,
+      by: [p.o.key],
       p,
       high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
     },
     ...cardsOf(p.items).map(({ its, lead }) => ({
       id: `${p.o.key}\n${its[0]!.key}`,
+      by: its.map((x) => `${p.o.key}\n${x.key}`),
       p,
       its,
       lead,
@@ -110,6 +119,7 @@ export function Page({
   page,
   review,
   u,
+  news,
   pick,
   change,
   covered,
@@ -125,6 +135,7 @@ export function Page({
   page: readonly Piece[];
   review: Review;
   u: Units;
+  news?: News;
   pick: One;
   /** The change picked, by its key. */
   change?: string;
@@ -172,16 +183,18 @@ export function Page({
 
   // The blocks drawn, by their ids, so they stay drawn as the page changes around them: the pick's always, for the keys to go to
   const [drawn] = useState(() => new Set(start && [start.id]));
+  const has = (b: Block) => b.by.some((k) => drawn.has(k));
+  const put = (b: Block) => b.by.forEach((k) => drawn.add(k));
   const [, redraw] = useState(0);
   const own = at.get(pick.key);
   for (let i = firstOf(pick) ?? 0; own !== undefined && i <= own; i++) {
-    drawn.add(blocks[i]!.id);
+    put(blocks[i]!);
   }
   const held = (b: Block) =>
     b.p.o === pick && b.its?.some((x) => x.key === change);
   const card = change === undefined ? undefined : blocks.find(held);
   if (card) {
-    drawn.add(card.id);
+    put(card);
   }
 
   // A block that says what it said is passed over, as a change read to its end has hundreds of cards
@@ -191,8 +204,8 @@ export function Page({
     () => new Map<string, { b: Block; sel: boolean; sig: string; v: VNode }>()
   );
   const of = useRef<unknown[]>([]);
-  if (of.current[0] !== review || of.current[1] !== u) {
-    of.current = [review, u];
+  if ([review, u, news].some((x, i) => of.current[i] !== x)) {
+    of.current = [review, u, news];
     kept.clear();
   }
   const draw = (b: Block) => {
@@ -225,6 +238,7 @@ export function Page({
             its={its}
             review={review}
             u={u}
+            news={news}
             sel={sel}
             lead={lead}
             parts={partsOf(p.o)}
@@ -251,7 +265,7 @@ export function Page({
     }
   };
   for (const [i, b] of blocks.entries()) {
-    if (drawn.has(b.id)) {
+    if (has(b)) {
       shut();
       from.push(i);
       out.push(draw(b));
@@ -277,7 +291,7 @@ export function Page({
   const blockAt = (y: number) => {
     const k = lastAt(els.current.length, (i) => topOf(els.current[i]!), y);
     let i = from[k]!;
-    if (!drawn.has(blocks[i]!.id)) {
+    if (!has(blocks[i]!)) {
       const z = zoomOf();
       const end = from[k + 1] ?? blocks.length;
       let top = topOf(els.current[k]!);
@@ -311,9 +325,8 @@ export function Page({
     const last = blockAt(pane.top + pane.high + past * 1.2);
     let more = false;
     for (let i = blockAt(pane.top - past); i <= last; i++) {
-      const { id } = blocks[i]!;
-      more ||= !drawn.has(id);
-      drawn.add(id);
+      more ||= !has(blocks[i]!);
+      put(blocks[i]!);
     }
     if (more) {
       redraw((n) => n + 1);
@@ -334,7 +347,7 @@ export function Page({
       };
     }
   };
-  const isDrawn = (i: number) => drawn.has(blocks[i]!.id);
+  const isDrawn = (i: number) => has(blocks[i]!);
   /**
    * Tells what's read once the page is scrolled by hand; `anew`, by where the page stands alone: after a jump into what wasn't drawn, or
    * a change of the page under what was read.
@@ -447,7 +460,7 @@ export function Page({
     }
     lit.current = els.current.filter((_, k) => {
       const b = blocks[from[k]!]!;
-      return drawn.has(b.id) && on.has(b.p.o);
+      return has(b) && on.has(b.p.o);
     });
     for (const el of lit.current) {
       el.dataset.on = card ? "card" : "node";
@@ -458,7 +471,8 @@ export function Page({
     /** Brings a block's top, `off` px under it, to the pane's. */
     const go = (id: string, off: number, cut: boolean) => {
       const pane = paneOf();
-      if (!pane || !at.has(id) || !drawn.has(id)) {
+      const el = els.current[from.indexOf(at.get(id) ?? -1)];
+      if (!pane || !el || !has(blocks[at.get(id)!]!)) {
         return false;
       }
       line.current = undefined;
@@ -466,7 +480,6 @@ export function Page({
       const under =
         pane.el.querySelector<HTMLElement>(":scope > .totree")?.offsetHeight ??
         0;
-      const el = els.current[from.indexOf(at.get(id)!)]!;
       glide(
         pane.el,
         () =>
@@ -509,6 +522,42 @@ export function Page({
         return pane && i !== undefined
           ? { id: blocks[i]!.id, off: (pane.top - topAt(i)) / zoomOf() }
           : undefined;
+      },
+      sight: () => {
+        const pane = blocks.length ? paneOf() : undefined;
+        if (!pane) {
+          return [];
+        }
+        const a = blockAt(pane.top + 1);
+        const b = blockAt(pane.top + pane.high - 1);
+        const mid = (card && at.get(card.id)) ?? own ?? a;
+        const far = (i: number) =>
+          (blocks[i]!.p.o === pick ? 0 : blocks.length) + Math.abs(i - mid);
+        return Array.from({ length: b - a + 1 }, (_, k) => a + k)
+          .sort((x, y) => far(x) - far(y))
+          .flatMap((i) => {
+            const { id, p, its } = blocks[i]!;
+            const off = (pane.top - topAt(i)) / zoomOf();
+            // A card by any of its changes, as its first may be gone
+            return its
+              ? its.map((x) => ({ id: `${p.o.key}\n${x.key}`, off }))
+              : [{ id, off }];
+          });
+      },
+      keep: (spots) => {
+        const spot = spots.find((x) => at.has(x.id));
+        const i = spot && at.get(spot.id)!;
+        if (!spot || i === undefined) {
+          return false;
+        }
+        const el = els.current[from.indexOf(i)];
+        // A card may be far shorter now than where it was read to
+        const high = (el?.getBoundingClientRect().height ?? 0) / zoomOf();
+        return go(
+          blocks[i]!.id,
+          Math.min(spot.off, Math.max(0, high - 160)),
+          true
+        );
       },
       near: () => {
         const pane = blocks.length ? paneOf() : undefined;

@@ -51,6 +51,7 @@ import { cardsOf, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { pressed } from "./ChangeCard";
 import {
+  beside,
   covers,
   folded,
   itemsOf,
@@ -66,15 +67,9 @@ import {
 import type { One, OneTree } from "./one";
 import { Page } from "./Page";
 import type { PageApi, Spot } from "./Page";
-import {
-  allRead,
-  check,
-  flipSince,
-  hunkIn,
-  openMore,
-  said,
-  titlesOf,
-} from "./Review";
+import { allRead, check, hunkIn, openMore, said, titlesOf } from "./Review";
+import { flipSince } from "./since";
+import type { News, SinceSwitch } from "./since";
 import { Tree } from "./Tree";
 import { useAltWheel, wheelStop } from "./wheel";
 
@@ -107,6 +102,10 @@ const pickIn = ({ doc, node, file, hunk }: Route) => ({
   file,
   hunk,
 });
+const samePick = (a: Left["pick"], b: Route) =>
+  JSON.stringify(a) === JSON.stringify(pickIn(b));
+/** Whether an address names a place in the change, not the change alone. */
+const asks = (r: Route) => r.doc !== undefined || r.file !== undefined;
 
 /**
  * The one tree and the page beside it (ADR-153, ADR-158): the tree is the page's map. A node picked, by a press, a key or an address, is
@@ -118,6 +117,8 @@ export function Panes({
   review,
   views,
   u,
+  since,
+  news,
   gen,
   end,
   children,
@@ -125,6 +126,9 @@ export function Panes({
   review: Review;
   views: DocView[];
   u: Units;
+  /** The header's switch, and what the page holds while it's on. */
+  since?: SinceSwitch;
+  news?: News;
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
   /** Where the reading ends: the verdict. */
@@ -143,40 +147,55 @@ export function Panes({
     [pre]
   );
   const tree = useMemo(
-    () => oneTree(p.catalog, review, views, u, excused, name.value, calls),
-    [p.catalog, review, views, u, excused, calls]
+    () =>
+      oneTree(p.catalog, review, views, u, excused, name.value, calls, news),
+    [p.catalog, review, views, u, excused, calls, news]
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const { walk } = tree;
+  const api = useRef<PageApi>(null);
 
   // The change read again, as its agent commits, may have put a node or a change before the ones you're on: those stay the ones you're on
-  const stood = useRef<{ at: Route; tree: OneTree; pick: One; mark?: string }>(
-    undefined
-  );
+  const stood = useRef<Stood>(undefined);
   const again = stood.current !== undefined && stood.current.tree !== tree;
+  // The header's switch turned: what's in sight, for the page to stay on it, asked while it's still as it was
+  const turned = useRef<Spot[]>(undefined);
+  if (again && Boolean(stood.current?.news) !== Boolean(news)) {
+    turned.current ??= api.current?.sight();
+  }
   // It opens where you left it, unless the address names another place; the first time, at its top
   const kept = `${name.value} ${at.entry} ${at.commits ?? ""}`;
   const rev = useMemo(() => revOf(review), [review]);
-  const [open] = useState(() => {
+  const [open] = useState((): Partial<Left> | undefined => {
     const was = left.get(kept);
-    if (!was || at.doc !== undefined) {
-      return JSON.stringify(was?.pick) === JSON.stringify(pickIn(at))
-        ? was
-        : undefined;
+    if (!was || (asks(at) && !samePick(was.pick, at))) {
+      return undefined;
     }
-    // Its agent has moved it since: the node by its name, wherever that is now
-    const o = was.rev === rev ? undefined : walk.find((x) => x.key === was.key);
-    return was.rev === rev
-      ? was
-      : o && { ...was, pick: { ...pickIn({} as Route), ...placeOf(o) } };
+    // Moved by its agent since, the node by its name, wherever that is now
+    const o =
+      was.rev === rev
+        ? tree.at(was.pick.doc ?? "", was.pick.node)
+        : sameIn(tree, was.key);
+    if (!o) {
+      return undefined;
+    }
+    const { file, hunk } = was.pick;
+    const card = file === undefined ? undefined : u.change.get(hk(file, hunk!));
+    // Where you read is old to you by now: the nearest that isn't, or its node without that card
+    const to = news && isOld(o) ? nearest(tree, o) : o;
+    return to !== o || was.rev !== rev || news?.old.has(card ?? "")
+      ? { pick: { ...pickIn({} as Route), ...(to && placeOf(to)) } }
+      : was;
   });
-  const r = useMemo(
-    () =>
-      open && at.doc === undefined
-        ? { ...at, ...open.pick }
-        : stayedAt(at, tree, review, u, stood.current),
-    [at, tree, review, u]
-  );
+  const r = useMemo(() => {
+    const was = stood.current;
+    if (was && !asks(at)) {
+      return { ...at, ...placeOf(was.pick) };
+    }
+    return !was && open?.pick
+      ? { ...at, ...open.pick }
+      : stayedAt(at, tree, review, u, news, was);
+  }, [at, tree, review, u]);
   const unread = (o: One) => o.own.some((k) => !marks.value.has(k));
 
   // The node picked: the one a scroll of yours reads, till the address has it; else the address's, or the one its change is read under;
@@ -203,7 +222,7 @@ export function Panes({
     }
   }, [asked, pick]);
   useLayoutEffect(() => {
-    stood.current = { at, tree, pick, mark: u.change.get(change ?? "") };
+    stood.current = { at, tree, news, pick, mark: u.change.get(change ?? "") };
     if (r !== at) {
       fill(r);
     }
@@ -245,7 +264,7 @@ export function Panes({
   const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
   const askedFor = useMemo(
     () =>
-      pick.own.length || looked.has(pick.key)
+      pick.own.length || looked.has(pick.key) || !walk.length
         ? looked
         : new Set([...looked, pick.key]),
     [looked, pick]
@@ -260,7 +279,8 @@ export function Panes({
         askedFor,
         (it) =>
           it.key === change ||
-          !hides(it.f, marks.value.has(u.change.get(it.key) ?? ""), gen, it.i)
+          !hides(it.f, marks.value.has(u.change.get(it.key) ?? ""), gen, it.i),
+        (it) => !!news?.old.has(u.change.get(it.key) ?? "")
       ),
     // With nothing hidden, neither a mark nor the pick changes what's on it
     [
@@ -281,7 +301,6 @@ export function Panes({
   const panes = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
   const read = useRef<HTMLElement>(null);
-  const api = useRef<PageApi>(null);
   useWidth(read);
   // On a phone, one of the two at a time
   const [phone, setPhone] = useState<"tree" | "read">(
@@ -376,6 +395,27 @@ export function Panes({
       due.current = "cut";
     }
   }, [phone]);
+  // Asked for by a note's place, the find or an address, a change that's out of the page has all of it back
+  const away =
+    !!news && !reads && !item && news.old.has(u.change.get(change ?? "") ?? "");
+  const back = useRef(false);
+  useEffect(() => {
+    if (away) {
+      back.current = true;
+      since?.flip();
+    }
+  }, [away]);
+  useLayoutEffect(() => {
+    const spots = turned.current;
+    turned.current = undefined;
+    if (!spots) {
+      return;
+    }
+    if (back.current || !api.current?.keep(spots)) {
+      due.current = "cut";
+    }
+    back.current = false;
+  });
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(read.current, key)?.closest(".chg");
   useLayoutEffect(() => {
@@ -389,7 +429,7 @@ export function Panes({
       return;
     }
     const marked = cardEl(acted.current);
-    if (how === "open" && open && api.current.back(open.spot)) {
+    if (how === "open" && open?.spot && api.current.back(open.spot)) {
       due.current = undefined;
     } else if (change !== undefined && item) {
       due.current = undefined;
@@ -570,24 +610,8 @@ export function Panes({
     }
   };
   useAltWheel(read, jump);
-  /** The node after one in the walk or before it, from one it leaves out too: a heading, a node the change leaves alone. */
-  const beside = (from: One, down: boolean) => {
-    const i = walk.indexOf(from);
-    if (i !== -1) {
-      return walk[i + (down ? 1 : -1)];
-    }
-    const way = (o: One): number[] =>
-      o.up ? [...way(o.up), o.up.kids.indexOf(o)] : [];
-    const at = way(from);
-    const after = (o: One) => {
-      const to = way(o);
-      const k = to.findIndex((x, j) => x !== at[j]);
-      return k !== -1 && (at[k] === undefined || to[k]! > at[k]);
-    };
-    return down ? walk.find(after) : walk.findLast((o) => !after(o));
-  };
   const step = (down: boolean) => {
-    const to = beside(pick, down);
+    const to = beside(walk, pick, down);
     if (to) {
       pickNode(to);
     } else if (down) {
@@ -763,7 +787,7 @@ export function Panes({
           acts.fold(pick.key, !(row && "one" in row && row.open));
         }
       } else if (k === "sinceWhole") {
-        flipSince(card());
+        flipSince(since);
       } else if (k === "moreUp" || k === "moreDown") {
         // The card picked, else the first of the node read that's in sight
         const top = read.current?.getBoundingClientRect().top ?? 0;
@@ -851,6 +875,7 @@ export function Panes({
           page={page}
           review={review}
           u={u}
+          news={news}
           pick={pick}
           change={item && change}
           covered={marked}
@@ -884,6 +909,14 @@ export function Panes({
           {!review.files.length && !views.length && (
             <Empty icon={<FileIcon />} title="Nothing changed here" />
           )}
+          {news && !walk.length && (
+            <p class="faint">
+              Nothing you haven't read since your last check.{" "}
+              <button type="button" class="linkish" onClick={since?.flip}>
+                Show all of the change
+              </button>
+            </p>
+          )}
           {walk.some(unread) && (
             <button type="button" class="btn ghost" onClick={() => goOn(pick)}>
               To what's left
@@ -897,29 +930,50 @@ export function Panes({
   );
 }
 
+/** What the panes stood on before the change was read again, or its switch turned. */
+interface Stood {
+  at: Route;
+  tree: OneTree;
+  news?: News;
+  pick: One;
+  /** The mark of the change picked. */
+  mark?: string;
+}
+
+/** The node nearest to one that's old to you now, for it to give way to: the next that isn't, else the one before. */
+const nearest = ({ walk }: OneTree, from: One) =>
+  beside(walk, from, true) ?? beside(walk, from, false);
+/** Whether a node is out of what's new to you: nothing of its own to read, and nothing said of it. */
+const isOld = (o: One) => !o.own.length && !o.said.length;
+
 /**
  * The route, in the change read again since `was`: the node and the change picked where they are now, each the one it was; the change
- * gone, another of its file that the node explains, else none.
+ * gone, another of its file that the node explains, else none. A node that's old to you now gives way to the nearest that isn't.
  */
 function stayedAt(
   at: Route,
   tree: OneTree,
   review: Review,
   u: Units,
-  was: { at: Route; tree: OneTree; pick: One; mark?: string } | undefined
+  news: News | undefined,
+  was: Stood | undefined
 ): Route {
   if (!was || was.at !== at || was.tree === tree || at.doc === undefined) {
     return at;
   }
   // Reworded, it's no longer that name: the one in its place is it
-  const same = sameIn(tree, was.pick) ?? tree.at(at.doc, at.node);
+  const same = sameIn(tree, was.pick.key) ?? tree.at(at.doc, at.node);
   if (!same) {
     return at;
+  }
+  if (news && !isOld(was.pick) && isOld(same)) {
+    const to = nearest(tree, same);
+    return { ...at, file: undefined, hunk: undefined, ...(to && placeOf(to)) };
   }
   const { doc, node } = placeOf(same);
   const { file } = at;
   const its = changesFor("file", review, file).filter(
-    (x) => u.change.get(x.key) === was.mark
+    (x) => u.change.get(x.key) === was.mark && !news?.old.has(was.mark ?? "")
   );
   const to =
     at.hunk === undefined
@@ -928,7 +982,10 @@ function stayedAt(
         its[0] ??
         covers(same, true)
           .flatMap((o) => itemsOf(o, review))
-          .find((x) => x.f.path === file));
+          .find(
+            (x) =>
+              x.f.path === file && !news?.old.has(u.change.get(x.key) ?? "")
+          ));
   return doc === at.doc && node === at.node && to?.i === at.hunk
     ? at
     : { ...at, doc, node, hunk: to?.i, file: to && file };

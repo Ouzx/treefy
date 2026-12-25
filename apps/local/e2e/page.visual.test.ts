@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -36,6 +36,9 @@ async function read(
   page: Page,
   { hash = "", theme = "dark" as "light" | "dark" } = {}
 ) {
+  rmSync(join(process.env.TREEFY_E2E_BAKEHOUSE!, ".git/treefy/review.json"), {
+    force: true,
+  });
   const { projects, headers } = served();
   const r = await page.request.post(projects, {
     data: { path: process.env.TREEFY_E2E_BAKEHOUSE },
@@ -45,6 +48,38 @@ async function read(
   await open(page, `${AGAIN}${hash}`, theme, "bakehouse", undefined, false, {});
   await page.locator(".blk .says").first().waitFor({ state: "attached" });
   await page.waitForTimeout(400);
+}
+
+/** git in the bakery, as your agent. */
+const git = (...args: string[]) =>
+  String(
+    execFileSync("git", [
+      "-C",
+      process.env.TREEFY_E2E_BAKEHOUSE!,
+      "-c",
+      "user.name=Ada",
+      "-c",
+      "user.email=ada@example.com",
+      "-c",
+      "core.hooksPath=/dev/null",
+      ...args,
+    ])
+  ).trim();
+/** Your agent's commit on the branch: each file's text turned into another. Gives what puts the branch back. */
+function commits(files: Record<string, (text: string) => string>) {
+  git("checkout", "-q", "wt/order-again");
+  const head = git("rev-parse", "HEAD");
+  for (const [path, turn] of Object.entries(files)) {
+    const at = join(process.env.TREEFY_E2E_BAKEHOUSE!, path);
+    writeFileSync(at, turn(readFileSync(at, "utf-8")));
+  }
+  git("add", "-A");
+  git("commit", "-qm", "fix: as you asked");
+  return () => {
+    git("checkout", "-q", "wt/order-again");
+    git("reset", "-q", "--hard", head);
+    git("checkout", "-q", "main");
+  };
 }
 
 /** A node's row in the tree, by its words. */
@@ -582,43 +617,23 @@ test.describe("what you read stays where it is", () => {
   test("your agent commits, more over it and under it: the line stays, and so does the pick", async ({
     page,
   }) => {
-    const dir = process.env.TREEFY_E2E_BAKEHOUSE!;
-    const git = (...args: string[]) =>
-      execFileSync("git", [
-        "-C",
-        dir,
-        "-c",
-        "user.name=Ada",
-        "-c",
-        "user.email=ada@example.com",
-        "-c",
-        "core.hooksPath=/dev/null",
-        ...args,
-      ]);
     await read(page);
     await row(page, "Church Hill").click();
     await rest(page);
     await wheel(page, 2, 40);
     await rest(page);
     const was = await stands(page);
-    git("checkout", "-q", "wt/order-again");
-    const head = String(git("rev-parse", "HEAD")).trim();
+    let undo = () => {};
+    const more = (text: string) =>
+      `${text}\n// proved\n// twice\nexport const more = 1;\n`;
     try {
       expect(
         await strays(page, ".chg .cl", "rideChurchHill", async () => {
-          for (const path of [
-            "src/orders/again.ts",
-            "src/round/mill-lane.ts",
-            "src/round/weir-walk.ts",
-          ]) {
-            const at = join(dir, path);
-            writeFileSync(
-              at,
-              `${readFileSync(at, "utf-8")}\n// proved\n// twice\nexport const more = 1;\n`
-            );
-          }
-          git("add", "-A");
-          git("commit", "-qm", "fix: more of it");
+          undo = commits({
+            "src/orders/again.ts": more,
+            "src/round/mill-lane.ts": more,
+            "src/round/weir-walk.ts": more,
+          });
           await expect(
             page.locator(".oneread .cl", { hasText: "// proved" }).first()
           ).toBeAttached({ timeout: 20_000 });
@@ -630,8 +645,206 @@ test.describe("what you read stays where it is", () => {
         node: was.node,
       });
     } finally {
-      git("reset", "-q", "--hard", head);
-      git("checkout", "-q", "main");
+      undo();
+    }
+  });
+});
+
+test.describe("since your last check: one switch for the three views (ADR-158)", () => {
+  const since = (page: Page) =>
+    page.getByRole("button", { name: "Since your last check" });
+  const names = (page: Page) =>
+    page.locator(".onetitle :is(h2, h3) > span:first-child").allTextContents();
+  /** All of the change checked, as you had it before your agent's next commit. */
+  const checked = async (page: Page) => {
+    await read(page);
+    await page.getByRole("button", { name: "Check all" }).click();
+    await rest(page);
+    // What must be read is checked by its own check
+    const left = page.locator(".flowpane .onerow:not(.bare) .ck:not(.done)");
+    while (await left.count()) {
+      await left.first().click();
+      await rest(page, 300);
+    }
+    await expect(page.locator(".ccount .num")).toHaveText("25/25");
+    await expect(since(page)).toHaveCount(0);
+  };
+  const again = async (page: Page) => {
+    await page.reload();
+    await page.locator(".blk").first().waitFor();
+    await rest(page, 900);
+  };
+
+  test("on as you come to it: what moved in what you checked, and what you never did; nothing else, nothing hidden that you haven't read", async ({
+    page,
+  }) => {
+    await checked(page);
+    const undo = commits({
+      "src/orders/again.ts": (t) =>
+        t.replace(
+          "export function again",
+          "// Asked twice\nexport function again"
+        ),
+      "docs/orders.md": (t) =>
+        t.replace("a day more, and its words", "two days more, and its words"),
+    });
+    try {
+      await again(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      // The count stays the whole change's
+      await expect(page.locator(".ccount .num")).toHaveText("23/25");
+      expect(await names(page)).toEqual(
+        expect.arrayContaining(["what each asks", "of a cake"])
+      );
+      expect(await names(page)).not.toContain("its floor");
+      const checks = page.locator(".flowpane .onerow:not(.bare) .ck");
+      expect(await checks.count()).toBe(2);
+      await expect(checks.and(page.locator(".todo"))).toHaveCount(2);
+      const card = page.locator(".oneread .chg");
+      await expect(card).toHaveCount(1);
+      await expect(card.locator(".cl.add .src")).toHaveText(["// Asked twice"]);
+      await expect(
+        page.locator(".blk", { hasText: "of a cake" }).locator("ins")
+      ).toHaveText("two days");
+      // The rest of the file is a press away, by its own numbers
+      await page.keyboard.press("KeyD");
+      await page.keyboard.press("Alt+Shift+KeyS");
+      await expect(card.locator(".cl").nth(20)).toBeVisible();
+
+      // Off and on again, by its key: all of the change, the node read where it was
+      await row(page, "of a cake").click();
+      await rest(page);
+      await wheel(page, 1, -40);
+      await rest(page);
+      const was = await stands(page);
+      await page.keyboard.press("Shift+KeyQ");
+      await rest(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "false");
+      expect(await names(page)).toContain("3. changed");
+      const whole = await stands(page);
+      expect([whole.row, whole.node]).toEqual([was.row, was.node]);
+      expect(Math.abs(whole.y! - was.y!)).toBeLessThanOrEqual(1);
+      await page.keyboard.press("Shift+KeyQ");
+      await rest(page);
+      const back = await stands(page);
+      expect([back.row, back.node]).toEqual([was.row, was.node]);
+      expect(Math.abs(back.y! - was.y!)).toBeLessThanOrEqual(1);
+
+      // One that's old to you gives way to the nearest that isn't
+      await page.keyboard.press("Shift+KeyQ");
+      await row(page, "its floor").click();
+      await rest(page);
+      await page.keyboard.press("Shift+KeyQ");
+      await rest(page);
+      expect((await stands(page)).row).toBe("of a cake");
+
+      // A line as you left it, found: all of its change is there again, the line in sight
+      await page.keyboard.press("Control+KeyF");
+      await page.keyboard.type("says something new each time");
+      await page.keyboard.press("Enter");
+      await expect(page.locator(".cl.fd-on .src")).toContainText(
+        "says something new each time"
+      );
+      await expect(page.locator(".cl.fd-on")).toBeInViewport();
+      await expect(since(page)).toHaveAttribute("aria-pressed", "false");
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Shift+KeyQ");
+      await rest(page);
+
+      // Asked for by an address, it brings all of the change back
+      await page.evaluate(() => {
+        location.hash =
+          "#review?entry=branch%3Awt%2Forder-again&file=src%2Fbake%2Foven.ts&hunk=0";
+      });
+      await rest(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "false");
+      await expect(page.locator(".chg.sel .fp")).toHaveAttribute(
+        "title",
+        "src/bake/oven.ts"
+      );
+    } finally {
+      undo();
+    }
+  });
+
+  test("its state is one for Review, Diff and the Wizard; what you check there stays till you turn it", async ({
+    page,
+  }) => {
+    await checked(page);
+    const undo = commits({
+      "src/orders/again.ts": (t) =>
+        t.replace(
+          "export function again",
+          "// Asked twice\nexport function again"
+        ),
+    });
+    try {
+      await again(page);
+      await page.keyboard.press("4");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".diffpanes .chg")).toHaveCount(1);
+      await page.keyboard.press("3");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      await expect(page.locator(".wli")).toHaveCount(1);
+      await expect(page.locator(".wcard .chg .cl.add .src")).toHaveText([
+        "// Asked twice",
+      ]);
+      await page.keyboard.press("Shift+KeyQ");
+      await expect(page.locator(".wli").nth(5)).toBeVisible();
+      await page.keyboard.press("4");
+      await expect(since(page)).toHaveAttribute("aria-pressed", "false");
+      await expect(page.locator(".diffpanes .chg").nth(10)).toBeAttached();
+      await page.keyboard.press("Shift+KeyQ");
+      const card = page.locator(".diffpanes .chg");
+      await expect(card).toHaveCount(1);
+      // Checked now, it's there still, folded; turned off and on, it's out: your last check was this one
+      await card.locator(".ch .ck").click();
+      await rest(page);
+      await expect(card).toHaveCount(1);
+      await page.keyboard.press("Shift+KeyQ");
+      await page.keyboard.press("Shift+KeyQ");
+      await expect(page.locator(".diffpanes")).toContainText(
+        "Nothing new to you"
+      );
+      await page
+        .getByRole("button", { name: "Show all of the change" })
+        .click();
+      await expect(card.nth(10)).toBeAttached();
+    } finally {
+      undo();
+    }
+  });
+
+  test("what moves while you read turns nothing: the switch comes, off; and unchecking all starts the review afresh", async ({
+    page,
+  }) => {
+    await checked(page);
+    let undo = () => {};
+    try {
+      const before = await names(page);
+      undo = commits({
+        "src/orders/again.ts": (t) =>
+          t.replace(
+            "export function again",
+            "// Asked twice\nexport function again"
+          ),
+      });
+      await expect(since(page)).toHaveAttribute("aria-pressed", "false", {
+        timeout: 20_000,
+      });
+      expect(await names(page)).toEqual(before);
+      await page.getByRole("button", { name: "Uncheck all" }).click();
+      await rest(page);
+      await expect(page.locator(".ccount .num")).toHaveText("0/25");
+      await expect(since(page)).toHaveCount(0);
+      // And after it, nothing is of an earlier check
+      await again(page);
+      await expect(since(page)).toHaveCount(0);
+      await expect(
+        page.locator(".chg", { hasText: "again.ts" }).first()
+      ).not.toContainText("since your check");
+    } finally {
+      undo();
     }
   });
 });

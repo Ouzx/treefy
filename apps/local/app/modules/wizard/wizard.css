@@ -50,7 +50,11 @@
   padding-inline: 10px;
 }
 .whead > .ccount {
+  flex-wrap: wrap;
   justify-content: space-between;
+}
+.whead .csince .wide {
+  display: none;
 }
 .wlist {
   position: relative;

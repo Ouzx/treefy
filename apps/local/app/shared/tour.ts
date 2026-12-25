@@ -140,7 +140,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the node or the change picked reviewed and goes on, or a step of the Wizard, and never unmarks; [[uncheck]] does that. [[fold]] folds it or opens it, its mark kept. [[markNode]] twice marks the whole node, [[unmarkNode]] twice unmarks it. [[sinceWhole]] shows a file changed since your review as what moved, or whole. A press on a card picks it, so the keys act on that one.",
+    text: "[[act]] does the main thing where you are: it marks the node or the change picked reviewed and goes on, or a step of the Wizard, and never unmarks; [[uncheck]] does that. [[fold]] folds it or opens it, its mark kept. [[markNode]] twice marks the whole node, [[unmarkNode]] twice unmarks it. [[sinceWhole]] turns the page to what's new since your last check, once something you checked has moved, or back to all of the change. A press on a card picks it, so the keys act on that one.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },

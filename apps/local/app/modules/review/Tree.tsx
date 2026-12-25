@@ -6,6 +6,7 @@ import { CallPop } from "../../shared/AgentCall";
 import { MustMark } from "../../shared/bits";
 import { codeCalls } from "../../shared/first";
 import { CheckButton, Guides } from "../../shared/FlowTree";
+import { useGrow } from "../../shared/grow";
 import { FoldAll, UnfoldAll } from "../../shared/icons";
 import { shareOf, stateOf } from "../../shared/marks";
 import type { State } from "../../shared/marks";
@@ -155,6 +156,17 @@ export function Tree({
     return v;
   };
   const [root, ...below] = stretches(rows);
+  // Drawn from what's in view outward, a stretch or two a frame, and the pick's always; the rest is room as high as it will be
+  const tree = rows[0] && "one" in rows[0] ? rows[0].one : undefined;
+  const view = useMemo(() => {
+    const top = box.current?.parentElement?.scrollTop ?? 0;
+    let n = top / rowHigh(box.current);
+    return Math.max(
+      0,
+      below.findIndex((list) => (n -= list.length) < 0)
+    );
+  }, [tree]);
+  const [from, to] = useGrow(below.length, view, tree, { first: 3, step: 2 });
   const deep = useMemo(
     () => rows.reduce((n, r) => Math.max(n, r.depth - 1), 0),
     [rows]
@@ -176,20 +188,29 @@ export function Tree({
       <div class="onepill" ref={pill} aria-hidden="true" />
       <div role="tree" aria-label="What the change touches, by its flows">
         {root!.map(line)}
-        {below.map((list) => (
-          <div
-            key={list[0]!.key}
-            class="onerows"
-            role="presentation"
-            style={{ "--n": list.length }}
-          >
-            {list.map(line)}
-          </div>
-        ))}
+        {below.map((list, i) => {
+          const here =
+            (i >= from && i < to) ||
+            list.some((r) => "one" in r && r.one === sel);
+          return (
+            <div
+              key={list[0]!.key}
+              class={`onerows ${here ? "" : "wait"}`}
+              role="presentation"
+              style={{ "--n": list.length }}
+            >
+              {here && list.map(line)}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
 }
+
+/** How high a row of one line is, in the tree's own pixels. */
+const rowHigh = (tree: HTMLElement | null) =>
+  tree?.querySelector<HTMLElement>(".onerow:not(.top)")?.offsetHeight || 32;
 
 function Line({
   r,

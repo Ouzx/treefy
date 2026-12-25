@@ -1,19 +1,17 @@
 import { signal } from "@preact/signals";
-import { priorOf as priorIn, since } from "@treefy/core";
-import type { Doubted, Hunk, Since, TourStep } from "@treefy/core";
+import type { Doubted, Hunk, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useEffect, useMemo } from "preact/hooks";
 
 import {
   fromHere,
-  marked,
   noteRefs,
   noting,
   sessionOpen,
   settings,
   writeNote,
 } from "../store";
-import type { Anchor, Marked } from "../types";
+import type { Anchor } from "../types";
 import { LineCall } from "./AgentCall";
 import { body } from "./derive";
 import { callPins, pinnedRows } from "./first";
@@ -27,12 +25,11 @@ import {
   sideRows,
 } from "./lines";
 import type { Ctx, Sides } from "./lines";
-import type { Units } from "./marks";
 import { respaced } from "./moves";
 import { hidden } from "./NoiseMenu";
 import { resizeDrag } from "./scroll";
 import { tip } from "./Tip";
-import { ago, store as kept, plural } from "./util";
+import { store as kept, plural } from "./util";
 import { VList } from "./VList";
 import { wordMarks } from "./words";
 
@@ -490,92 +487,4 @@ export function dragLines(e: PointerEvent, file: string) {
   light(a, a);
   document.documentElement.classList.add("picking");
   knob.addEventListener("pointermove", move);
-}
-
-const byFile = new WeakMap<object, Map<string, Record<string, Marked>>>();
-/** What you marked in a file, each mark by its key: all of them sorted once as they change, as each card asks for its file's. */
-export function marksOn(file: string): Record<string, Marked> {
-  const all = marked.value;
-  let files = byFile.get(all);
-  if (!files) {
-    byFile.set(all, (files = new Map()));
-    for (const [k, m] of Object.entries(all)) {
-      if (m.file !== undefined) {
-        const mine = files.get(m.file) ?? {};
-        mine[k] = m;
-        files.set(m.file, mine);
-      }
-    }
-  }
-  return files.get(file) ?? {};
-}
-
-const live = new WeakMap<Units, Set<string>>();
-/**
- * The earlier version of a hunk you reviewed, when the hunk changed since (R1), among the marks no hunk of the change makes now.
- */
-export function priorOf(
-  u: Units,
-  file: string,
-  lines: string[]
-): Marked | undefined {
-  let now = live.get(u);
-  if (!now) {
-    live.set(u, (now = new Set(u.change.values())));
-  }
-  return priorIn(now, marksOn(file), file, lines);
-}
-
-/**
- * A hunk as it changed since you reviewed it: the lines gone and new since then, a line around it before and after, the rest folded
- * as you reviewed it; a line that came with the base, as a rebase brings it, in gray.
- */
-export function SinceLines({ then, now }: { then: Marked; now: string[] }) {
-  const rows = useMemo(() => since(then.lines!, now), [then, now]);
-  const near = (k: number) =>
-    rows.slice(Math.max(0, k - 1), k + 2).some((r) => r.kind !== "same");
-  const out: (Since | number)[] = [];
-  rows.forEach((r, k) => {
-    if (r.kind !== "same" || near(k)) {
-      out.push(r);
-    } else if (typeof out.at(-1) === "number") {
-      (out[out.length - 1] as number)++;
-    } else {
-      out.push(1);
-    }
-  });
-  const moved = rows.filter((r) => r.kind !== "same" && !r.base).length;
-  return (
-    <div class="lines since">
-      <div class="sinceh">
-        Since your review {ago(then.at)}
-        {/^[^,:]+$/.test(then.rev) ? ` at ${then.rev.slice(0, 7)}` : ""}:{" "}
-        {moved ? plural(moved, "line") : "nothing of its own"} moved
-        {rows.some((r) => r.base && r.kind !== "same") && (
-          <span class="faint"> · gray lines came with the base</span>
-        )}
-      </div>
-      {out.map((r, k) =>
-        typeof r === "number" ? (
-          <div key={k} class="sincefold">
-            ⋯ {plural(r, "line")} as you reviewed {r === 1 ? "it" : "them"}
-          </div>
-        ) : (
-          <div
-            key={k}
-            class={`cl ${r.kind === "same" ? "ssame" : r.base ? "sbase" : r.kind === "gone" ? "sgone" : "snew"}`}
-          >
-            <span class="ln">
-              {r.kind === "gone" ? "then" : r.kind === "new" ? "now" : ""}
-            </span>
-            <span class="ln" />
-            <span class="mk">
-              {r.line[0] === "-" ? "−" : r.line[0] === "+" ? "+" : ""}
-            </span>
-            <span class="src">{r.line.slice(1)}</span>
-          </div>
-        )
-      )}
-    </div>
-  );
 }

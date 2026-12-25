@@ -771,6 +771,8 @@ export const marked = computed<Readonly<Record<string, Marked>>>(
 );
 /** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
 export const revNow = signal("");
+/** The project whose marks were read: till they are, nothing says what you checked. */
+export const marksFrom = signal<string | undefined>(undefined);
 
 // The Source's reads and writes, one after another, so each change lands in the order made; and how many changes were made here
 let turn: Promise<unknown> = Promise.resolve();
@@ -802,6 +804,7 @@ export function loadMarks() {
           now[e] && JSON.stringify(now[e]) === JSON.stringify(r) ? now[e] : r,
         ])
       );
+      marksFrom.value = at;
     })
     .catch(() => {});
 }
@@ -852,7 +855,7 @@ export function changeReview(
 export function mark(
   keys: readonly string[],
   on: boolean,
-  what?: (key: string) => { file: string; lines: string[] } | undefined,
+  what?: (key: string) => Pick<Marked, "file" | "lines"> | undefined,
   /** What marks taken back remembered (an undo): each made again as it was. */
   was: Readonly<Record<string, Marked>> = {},
   /** What the check was on, for the recorder (types.ts#Used). */
@@ -874,7 +877,7 @@ export function mark(
                 was[k] ?? {
                   rev: revNow.value,
                   at,
-                  ...(w && { file: w.file, lines: w.lines }),
+                  ...w,
                 },
               ];
             })

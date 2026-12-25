@@ -45,6 +45,7 @@ import { LOOSE } from "./one";
 import { Panes } from "./Panes";
 import { Message, useMessage } from "./PrText";
 import { Rounds } from "./Rounds";
+import { remember, startAfresh, useSince } from "./since";
 import {
   judgeKey,
   useLooked,
@@ -123,21 +124,6 @@ export function ReviewView() {
       entry={entryIn(p, id)}
     />
   );
-}
-
-/** Shift and Q on a card: what moved since your review, or the whole, as its toggle flips; a card with nothing new says so. */
-export function flipSince(card: Element | null | undefined) {
-  if (!card) {
-    return toast("Pick a change first: D goes into them");
-  }
-  const b = card.querySelector<HTMLElement>(
-    '.sincetoggle button:not([aria-pressed="true"])'
-  );
-  if (b) {
-    b.click();
-  } else {
-    toast("Nothing in this file changed since your review: it reads whole");
-  }
 }
 
 /**
@@ -247,9 +233,11 @@ export function check(
         : files === 1
           ? "file"
           : "all";
-  mark(keys, on, (k) => u.lines.get(k), undefined, by);
+  mark(keys, on, remember(u), undefined, by);
   const after = marks.value;
-  const fresh = keys.filter((k) => before.has(k) !== on);
+  // Of what the change holds: a mark of what it held before is taken off without a word
+  const live = new Set(u.all);
+  const fresh = keys.filter((k) => before.has(k) !== on && live.has(k));
   const all =
     on &&
     u.all.length > 0 &&
@@ -271,7 +259,7 @@ export function check(
     mark(
       keys.filter((k) => before.has(k)),
       true,
-      (k) => u.lines.get(k),
+      remember(u),
       was,
       by
     ),
@@ -295,7 +283,7 @@ export function check(
     step(
       text,
       back,
-      () => (also?.(true), mark(keys, on, (k) => u.lines.get(k), undefined, by))
+      () => (also?.(true), mark(keys, on, remember(u), undefined, by))
     );
   }
   // Steps are quiet; one that left must-read changes open says so
@@ -325,14 +313,22 @@ export function checkAll(
   const seen = new Set(shown);
   if (left.length && !left.some((k) => seen.has(k))) {
     toast(`${plural(left.length, "change")} left, hidden by the filter`);
-  } else if (check(off ? u.all : shown, !off, u, titles, "code") && off) {
+  } else if (
+    check(off ? everyMark(u) : shown, !off, u, titles, "code") &&
+    off
+  ) {
     startedOver();
   }
 }
+/** Every mark of a change, those of what it held before too, or a review started again would be of what moved since the last one. */
+export const everyMark = (u: Units) =>
+  route.value.commits ? u.all : [...new Set([...u.all, ...marks.value])];
 
 /** Said once everything is unchecked at once, as it's much to lose by a slip. */
-export const startedOver = () =>
+export const startedOver = () => {
+  startAfresh();
   toast("Nothing is marked reviewed any more: [[undo]] takes that back");
+};
 
 /** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
 export const said = (on: boolean) =>
@@ -379,6 +375,7 @@ function Workspace({
   const id = r.entry ?? entry?.id ?? "";
   // The verdict, the turn and when you looked are the branch's, whatever commits of it are picked
   const whole = r.commits ? full : review;
+  const { since, news } = useSince(id, u, whole);
   useLooked(id, whole);
   // A PR's files checked whole here marked Viewed on GitHub: the branch's whole files, so none while commits of it are picked
   useViewed(r.commits ? undefined : id, u.files);
@@ -401,7 +398,13 @@ function Workspace({
   }, [r.mode]);
   // The filter, over all of the change
   const gen = useGenerated(review);
-  const all = useMemo(() => changesFor("all", review), [review]);
+  const all = useMemo(
+    () =>
+      changesFor("all", review).filter(
+        (x) => !news?.old.has(u.change.get(x.key) ?? "")
+      ),
+    [review, news, u]
+  );
   const noise = all.map(
     (x) =>
       [x.f, m.has(u.change.get(x.key) ?? ""), x.i] as [
@@ -493,6 +496,7 @@ function Workspace({
               shown={shown}
               u={u}
               titles={titles}
+              since={since}
             />
           </>
         }
@@ -507,6 +511,8 @@ function Workspace({
         review={review}
         views={views}
         u={u}
+        since={since}
+        news={news}
         gen={gen}
         end={
           whole && (

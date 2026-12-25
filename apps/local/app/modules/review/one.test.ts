@@ -31,6 +31,7 @@ const {
   stretches,
 } = await import("./one");
 const { linesOf, prose, refsOf } = await import("./prose");
+const { movedIn, remember } = await import("./since");
 type One = ReturnType<typeof oneTree>["root"];
 
 const doc = (title: string, lines: string, more = "") =>
@@ -288,17 +289,17 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     const find = (t: typeof was, name: string) =>
       t.at("docs/orders.md")!.kids.find((k) => k.name === name)!;
     for (const name of ["Paid", "Packed", "Kept"]) {
-      const to = sameIn(now, find(was, name));
+      const to = sameIn(now, find(was, name).key);
       expect(to).toBe(find(now, name));
       expect(placeOf(to!)).not.toEqual(placeOf(find(was, name)));
     }
-    expect(sameIn(now, was.at("docs/orders.md")!)).toBe(
+    expect(sameIn(now, was.at("docs/orders.md")!.key)).toBe(
       now.at("docs/orders.md")
     );
-    expect(sameIn(now, was.at("docs/staff.md", "0.1")!)).toBe(
+    expect(sameIn(now, was.at("docs/staff.md", "0.1")!.key)).toBe(
       now.at("docs/staff.md", "0.1")
     );
-    expect(sameIn(now, find(was, "Sent"))).toBeUndefined();
+    expect(sameIn(now, find(was, "Sent").key)).toBeUndefined();
   });
 
   test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", () => {
@@ -725,5 +726,114 @@ describe("stretches: the rows laid out as they come near the view", () => {
         (r) => "one" in r && r.open && !r.one.kids.length
       )
     ).toEqual([]);
+  });
+});
+
+describe("since your last check: what's new to you, as the tree and the page have it", () => {
+  /** The review of the shop's orders once its doc says `now`, and what your check of all of it remembers. */
+  const at = (now: string, files = review.files) => {
+    const r: Review = {
+      ...review,
+      files,
+      docs: [
+        {
+          ...review.docs[0]!,
+          ...docDiff(treeDoc(ORDERS[0]), treeDoc(now)),
+        },
+      ],
+      links: [],
+    };
+    const views = r.docs.map((d) => docView(r, d));
+    const id = (name: string) =>
+      [...views[0]!.m.names].find(
+        ([i, n]) => n === name && views[0]!.m.byId.get(i)!.diff !== "-"
+      )![0];
+    r.links = [
+      { ...link("src/pay.ts", "+Paid"), node: id("Paid") },
+      { ...link("src/pack.ts", " Packed"), node: id("Packed") },
+    ];
+    const all = r.docs.map((d) => docView(r, d));
+    return { r, views: all, u: units(r, all) };
+  };
+  const before = at(ORDERS[1]);
+  const marked = Object.fromEntries(
+    before.u.all.map((k) => [
+      k,
+      { rev: "r1", at: "2026-12-01T10:00:00Z", ...remember(before.u)(k) },
+    ])
+  );
+  const old = new Set(before.u.all);
+  const since = (now: string, files?: Review["files"]) => {
+    const { r, views, u } = at(now, files);
+    const news = { old, was: movedIn(u, old, marked) };
+    const tree = oneTree(catalog, r, views, u, new Map(), "shop", [], news);
+    const mark = (k: string) => u.change.get(k) ?? "";
+    return {
+      tree,
+      rows: rowsOf(tree.root, new Map(), false).map((x) =>
+        "same" in x ? `${x.same.length} untouched` : x.one.name
+      ),
+      page: pageOf(
+        rowsOf(tree.root, new Map(), false),
+        r,
+        new Set(),
+        () => true,
+        (x) => news.old.has(mark(x.key))
+      ).map((p) => `${p.o.name}${p.items.map((x) => ` ${x.f.path}`).join("")}`),
+    };
+  };
+  const says = (o: One) =>
+    prose(linesOf(o), () => undefined)
+      .map((x) => x.html.trim())
+      .join("");
+
+  test("a node reworded since says what moved in its words since you read them, not in all of the change", () => {
+    const { tree, page, rows } = since(
+      ORDERS[1].replace("for a week", "for two weeks")
+    );
+    expect(page).toEqual(["Orders", "Kept"]);
+    expect(rows).toEqual([
+      "shop",
+      "Orders",
+      "3 untouched",
+      "Kept",
+      "3 untouched",
+    ]);
+    const [kept] = tree.walk;
+    // New to the change, and read already: changed, to you
+    expect([kept!.name, kept!.kind]).toEqual(["Kept", "chg"]);
+    expect(says(kept!)).toBe(
+      "<p>for <del>a week</del><ins>two weeks</ins></p>"
+    );
+  });
+
+  test("a node whose code alone moved since has its words as you left them", () => {
+    const { tree, page } = since(
+      ORDERS[1],
+      review.files.map((f) =>
+        f.path === "src/pay.ts" ? file(f.path, ["-a", "+b", "+c"]) : f
+      )
+    );
+    expect(page).toEqual(["Orders", "Paid src/pay.ts"]);
+    const [paid] = tree.walk;
+    expect(paid!.kind).toBe("code");
+    expect(says(paid!)).toBe("<p>by card or by phone</p>");
+  });
+
+  test("a node that's new since is whole, as is a file; what's old is on the page only where it's asked for", () => {
+    const { page } = since(
+      ORDERS[1].replace("└── Kept", "├── Lost → paid back\n└── Kept"),
+      [...review.files, file("src/new.ts")]
+    );
+    expect(page).toEqual([
+      "Orders",
+      "Lost",
+      "Everything else",
+      "Code no node explains src/new.ts",
+    ]);
+  });
+
+  test("nothing of it moved: nothing to read", () => {
+    expect(since(ORDERS[1]).page).toEqual([]);
   });
 });

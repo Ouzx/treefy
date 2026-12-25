@@ -11,6 +11,7 @@ import {
 import { Empty, Loading } from "../../shared/bits";
 import { docView, hk, stats } from "../../shared/derive";
 import { checkedAll } from "../../shared/first";
+import { Grow } from "../../shared/grow";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -84,13 +85,13 @@ import {
 } from "../review/PrText";
 import {
   check,
-  flipSince,
   hunkIn,
   openMore,
   openPr,
   said,
   titlesOf,
 } from "../review/Review";
+import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { firstEntry } from "../shell/Shell";
@@ -175,7 +176,11 @@ function Cards({
     r.file !== undefined && r.hunk !== undefined
       ? hk(r.file, r.hunk)
       : undefined;
-  const items = all.filter(
+  // Since your last check, or all of the change
+  const { since, news } = useSince(id, u, review);
+  const old = (it: Item) => !!news?.old.has(u.change.get(it.key) ?? "");
+  const fresh = news ? all.filter((it) => !old(it)) : all;
+  const items = fresh.filter(
     (it) =>
       it.key === sel ||
       !hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i)
@@ -211,6 +216,22 @@ function Cards({
   const space = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
+  // The switch turned, the card read stays where it was, or gives way to the next that's new; one asked for by a note's place or the
+  // find has all of the change back
+  const { turned, inSight } = useStill(news, pane);
+  const near = selItem ? [selItem.f.path] : inSight;
+  const gone = news && all.find((x) => x.key === sel && old(x));
+  useLayoutEffect(() => {
+    if (gone && turned) {
+      const i = all.indexOf(gone);
+      const to =
+        all.slice(i).find((x) => !old(x)) ??
+        all.slice(0, i).findLast((x) => !old(x));
+      patch({ file: to?.f.path, hunk: to?.i });
+    } else if (gone) {
+      since?.flip();
+    }
+  }, [gone, turned]);
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(pane.current, key)?.closest(".chg");
   // Opened with no card picked, the first card's first change in view, not its file's first line; with its PR's message open over
@@ -425,7 +446,7 @@ function Cards({
           requestAnimationFrame(() => reveal(c, false, true));
         }
       } else if (k === "sinceWhole") {
-        flipSince(el());
+        flipSince(since);
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(el(), pane.current, k === "moreUp");
       } else if (k === "jumpUp" || k === "jumpDown") {
@@ -491,16 +512,17 @@ function Cards({
             shown={() => keysOf(items, u)}
             u={u}
             titles={titles}
+            since={since}
           />
         }
       >
         <VerdictBar entry={id} r={review} />
         <NoiseMenu
           counts={tally(
-            all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
+            fresh.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
             gen
           )}
-          off={all.length - items.length}
+          off={fresh.length - items.length}
           what="changes"
         />
         <button
@@ -538,29 +560,51 @@ function Cards({
             ))}
           {cards.length ? (
             <div class="chglist">
-              {cards.map(({ its, lead }) => (
-                <ChangeCard
-                  key={its[0]!.key}
-                  its={its}
-                  review={review}
-                  u={u}
-                  sel={its.some((x) => x.key === sel)}
-                  lead={lead}
-                  must
-                  onPick={() => pick(its[0]!)}
-                  onCheck={() =>
-                    checkCard(
-                      its,
-                      !keysOf(its, u).every((k) => marks.value.has(k))
-                    )
-                  }
-                />
-              ))}
+              <Grow
+                count={cards.length}
+                at={startAt(
+                  near,
+                  inSight ? cards.map((c) => [c.its[0]!.f.path]) : []
+                )}
+                of={inSight && `${!news}`}
+                {...TURN}
+              >
+                {(from, to) =>
+                  cards
+                    .slice(from, to)
+                    .map(({ its, lead }) => (
+                      <ChangeCard
+                        key={its[0]!.key}
+                        its={its}
+                        review={review}
+                        u={u}
+                        news={news}
+                        sel={its.some((x) => x.key === sel)}
+                        lead={lead}
+                        must
+                        onPick={() => pick(its[0]!)}
+                        onCheck={() =>
+                          checkCard(
+                            its,
+                            !keysOf(its, u).every((k) => marks.value.has(k))
+                          )
+                        }
+                      />
+                    ))
+                }
+              </Grow>
             </div>
+          ) : news && !fresh.length ? (
+            <Empty icon={<Check size={20} />} title="Nothing new to you">
+              You've read all of it since your last check.{" "}
+              <button type="button" class="linkish" onClick={since?.flip}>
+                Show all of the change
+              </button>
+            </Empty>
           ) : all.length ? (
             <Empty
               icon={<Check size={20} />}
-              title={`${plural(all.length - items.length, "change")} hidden`}
+              title={`${plural(fresh.length - items.length, "change")} hidden`}
             >
               The filter hides every change.{" "}
               <button

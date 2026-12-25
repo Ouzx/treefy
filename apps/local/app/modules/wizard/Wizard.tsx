@@ -19,6 +19,7 @@ import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
 import { FlowTree } from "../../shared/FlowTree";
 import type { Decor } from "../../shared/FlowTree";
+import { Grow } from "../../shared/grow";
 import { useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -80,15 +81,16 @@ import {
   allRead,
   cardInView,
   check,
+  everyMark,
   docRows,
   doubtsOf,
-  flipSince,
   hunkIn,
   openMore,
   said,
   startedOver,
   titlesOf,
 } from "../review/Review";
+import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -102,6 +104,7 @@ import {
   marksOf,
   stayedOn,
   stepId,
+  stepsSince,
   turnOf,
   wasOf,
 } from "./steps";
@@ -206,7 +209,7 @@ function Walk({
   const doubted = doubtsOf(review);
   const excused = excusedIn(id, review);
   // The Wizard done is the whole change reviewed: what no step shows is folded in its last one
-  const steps = useMemo(
+  const every = useMemo(
     () =>
       walkOf({
         own: tour ? fromTour(tour, review, views, u, pre, doubted) : undefined,
@@ -217,6 +220,14 @@ function Walk({
       }),
     [tour, review, views, u, rank, pre, doubted, excused]
   );
+  const seenKey = `treefy:seen:${name.value}:${id}`;
+  const seen = seenAt(seenKey);
+  // Since your last check, or all of the change: the steps you had read as it turned stay out, not those you read now
+  const { since, news } = useSince(id, u, review);
+  const steps = useMemo(() => {
+    const had = seenAt(seenKey);
+    return news ? stepsSince(every, news, u, (s) => had.has(stepId(s))) : every;
+  }, [every, news]);
   // The page's find reads the steps as they are (modules/find/FindBar.tsx)
   useEffect(() => {
     walked.value = {
@@ -233,8 +244,6 @@ function Walk({
     };
     return () => void (walked.value = undefined);
   }, [review, steps]);
-  const seenKey = `treefy:seen:${name.value}:${id}`;
-  const seen = seenAt(seenKey);
   // The walk made again, as its agent commits or writes a tour, may have put a step before the one you read: that one stays the one
   const { step: asked } = route.value;
   const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
@@ -242,7 +251,7 @@ function Walk({
     const at = Math.max(0, Math.min(steps.length - 1, asked ?? 0));
     const was = read.current;
     return was && was.steps !== steps && was.asked === asked
-      ? stayedOn(steps, was.step, at)
+      ? stayedOn(steps, was.step, at, was.steps)
       : at;
   }, [steps, asked]);
   const step = steps[i];
@@ -262,21 +271,20 @@ function Walk({
         )
       : [];
   // As the marks are now, not as they were drawn: a step just marked is done
-  const doneAt = (k: number) => {
-    const s = steps[k]!;
-    return s.keys.length
+  const isDone = (s: Step) =>
+    s.keys.length
       ? s.keys.every((x) => marks.value.has(x))
       : seenAt(seenKey).has(stepId(s));
-  };
-  const done = steps.filter((_, k) => doneAt(k)).length;
+  const doneAt = (k: number) => isDone(steps[k]!);
+  const done = every.filter(isDone).length;
   /** At its last step with all of it reviewed. */
-  const over = i === steps.length - 1 && done === steps.length;
+  const over = i === steps.length - 1 && done === every.length;
   // All it may do at once done: a step with only must-read changes left waits for their own checks
   const allDone =
     done > 0 &&
-    steps.every(
-      (s, k) =>
-        doneAt(k) ||
+    every.every(
+      (s) =>
+        isDone(s) ||
         (s.keys.length > 0 && s.keys.every((x) => m.has(x) || u.must.has(x)))
     );
   const to = (k: number) =>
@@ -316,7 +324,7 @@ function Walk({
         : undefined
     );
     const did = check(
-      on ? [...new Set(steps.flatMap((s) => s.keys))] : u.all,
+      on ? [...new Set(steps.flatMap((s) => s.keys))] : everyMark(u),
       on,
       u,
       titles,
@@ -370,6 +378,7 @@ function Walk({
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
   useWidth(main);
+  const { inSight } = useStill(news, main);
   // A card picked among the step's changes: the keys are among them, as in Review once D went in; none picked, on the steps. Each
   // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
   // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on
@@ -631,7 +640,7 @@ function Walk({
           flash(row());
         }
       } else if (k === "sinceWhole") {
-        flipSince(cardEl(pick));
+        flipSince(since);
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(
           cardEl(pick) ?? cardInView(main.current),
@@ -693,44 +702,63 @@ function Walk({
       x === chapters.slice(k + 1).find(Boolean) &&
       x
   );
-  // A list of changes as cards, `node` the one they're read under
+  // What a long step holds, its nodes or its cards, drawn from what's read outward as the switch turns
+  const long = useMemo(
+    (): string[][] =>
+      step?.parts?.map((x) => x.items.map((y) => y.f.path)) ??
+      cardsOf(step?.items ?? []).map((c) => [c.its[0]!.f.path]),
+    [step]
+  );
+  const grow = {
+    count: long.length,
+    at: startAt(
+      card?.its[0] ? [card.its[0].f.path] : inSight,
+      inSight ? long : []
+    ),
+    of: inSight && `${!news} ${me}`,
+    ...TURN,
+  };
+  /** A file's changes as a card, `node` the one they're read under. */
+  const cardOn = (
+    { its, lead }: ReturnType<typeof cardsOf>[number],
+    node?: string
+  ) => (
+    <ChangeCard
+      key={its[0]!.key}
+      its={its}
+      review={review}
+      u={u}
+      news={news}
+      sel={its.some((x) => x.key === pick)}
+      lead={lead}
+      // Another node's sign: this change is read here, not in its step, and no tree here shows it
+      must={!(node !== undefined && step?.v?.must.has(node))}
+      parts={
+        step?.v && node !== undefined
+          ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({
+              v: step.v!,
+              id: x,
+            }))
+          : undefined
+      }
+      onPick={() => setPick(its[0]!.key)}
+      onCheck={() => {
+        const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
+        const on = !keys.every((k) => marks.value.has(k));
+        check(
+          [...keys, ...(on ? wordsWith(keys) : [])],
+          on,
+          u,
+          titles,
+          "code",
+          true
+        );
+      }}
+    />
+  );
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
-      <div class="chglist">
-        {cardsOf(items).map(({ its, lead }) => (
-          <ChangeCard
-            key={its[0]!.key}
-            its={its}
-            review={review}
-            u={u}
-            sel={its.some((x) => x.key === pick)}
-            lead={lead}
-            // Another node's sign: this change is read here, not in its step, and no tree here shows it
-            must={!(node !== undefined && step?.v?.must.has(node))}
-            parts={
-              step?.v && node !== undefined
-                ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({
-                    v: step.v!,
-                    id: x,
-                  }))
-                : undefined
-            }
-            onPick={() => setPick(its[0]!.key)}
-            onCheck={() => {
-              const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
-              const on = !keys.every((k) => marks.value.has(k));
-              check(
-                [...keys, ...(on ? wordsWith(keys) : [])],
-                on,
-                u,
-                titles,
-                "code",
-                true
-              );
-            }}
-          />
-        ))}
-      </div>
+      <div class="chglist">{cardsOf(items).map((c) => cardOn(c, node))}</div>
     );
   return (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
@@ -740,7 +768,7 @@ function Walk({
             <Wand size={14} />{" "}
             {tour ? "Your agent's tour" : "The changed nodes, in turn"}
           </div>
-          <Chain entry={entry} review={review} />
+          <Chain entry={entry} review={review} tight />
           {tour?.title && <h2>{tour.title}</h2>}
           {tour?.intro && (
             <div
@@ -772,9 +800,10 @@ function Walk({
           )}
           <Count
             done={done}
-            total={steps.length}
+            total={every.length}
             of="Steps done"
             all={allDone}
+            since={since}
             onAll={() => checkSteps(!allDone)}
           />
         </div>
@@ -839,28 +868,59 @@ function Walk({
               </div>
             )}
             {step.v && (step.node !== undefined || step.parts) && (
-              <Context
-                v={step.v}
-                ids={step.parts?.map((x) => x.node) ?? [step.node!]}
-                u={u}
-              />
+              // A flow of a thousand nodes comes whole a frame after the switch turned
+              <Grow {...grow} step={Infinity}>
+                {(a, b) => (
+                  <Context
+                    v={step.v!}
+                    ids={
+                      step.parts?.slice(a, b).map((x) => x.node) ?? [step.node!]
+                    }
+                    u={u}
+                  />
+                )}
+              </Grow>
             )}
             {step.v && step.node !== undefined && (
               <NodeCard
                 v={step.v}
                 id={step.node}
+                u={u}
+                news={news}
                 has={step.items.length > 0}
                 sel={pick === HEAD}
               />
             )}
-            {step.parts?.map((x) => (
-              <section class="wpart" key={x.node}>
-                <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
-                <NodeCard v={step.v!} id={x.node} has={x.items.length > 0} />
-                {listed(x.items, x.node)}
-              </section>
-            ))}
-            {!step.parts && !step.folds && listed(step.items, step.node)}
+            {step.parts && (
+              <Grow {...grow}>
+                {(a, b) =>
+                  step.parts!.slice(a, b).map((x) => (
+                    <section class="wpart" key={x.node}>
+                      <h3>{step.v!.m.names.get(x.node) ?? x.node}</h3>
+                      <NodeCard
+                        v={step.v!}
+                        id={x.node}
+                        u={u}
+                        news={news}
+                        has={x.items.length > 0}
+                      />
+                      {listed(x.items, x.node)}
+                    </section>
+                  ))
+                }
+              </Grow>
+            )}
+            {!step.parts && !step.folds && step.items.length > 0 && (
+              <div class="chglist">
+                <Grow {...grow}>
+                  {(a, b) =>
+                    cardsOf(step.items)
+                      .slice(a, b)
+                      .map((c) => cardOn(c, step.node))
+                  }
+                </Grow>
+              </div>
+            )}
             {step.folds && (
               <Folds
                 folds={step.folds}
@@ -884,6 +944,13 @@ function Walk({
             )}
             {step.place && <NamedCode place={step.place} />}
           </div>
+        ) : news && every.length ? (
+          <Empty icon={<Check size={20} />} title="Nothing new to you">
+            You've read all of it since your last check.{" "}
+            <button type="button" class="linkish" onClick={since?.flip}>
+              Show all of the change
+            </button>
+          </Empty>
         ) : (
           <Empty icon={<Check size={20} />} title="Nothing to walk through">
             This change has no node and no code to review.
@@ -1015,7 +1082,7 @@ function Context({
       />
       {look !== undefined && (
         <div class="wlook" key={look}>
-          <NodeCard v={v} id={look} has={false} />
+          <NodeCard v={v} id={look} u={u} has={false} />
         </div>
       )}
     </div>

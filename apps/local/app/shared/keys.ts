@@ -326,7 +326,7 @@ export const HELP: [
       ["Change to change by the wheel", ["jump"]],
       ["Old beside new, or in one", ["split"]],
       ["The whole file, or its changes", ["wholeFile"]],
-      ["What moved since your review", ["sinceWhole"]],
+      ["What's new since your last check, or all of it", ["sinceWhole"]],
       ["Whitespace-only changes, shown or not", ["space"]],
       ["Hide what's reviewed, tests, generated", ["filter"]],
       ["In Diff: the list of files, shown or not", ["rightPanel"]],
