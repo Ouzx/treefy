@@ -1100,8 +1100,10 @@ test.describe("your agent commits while you read", () => {
           ),
       },
       async () => {
-        await expect(names).toHaveText("Its code: teaOf", { timeout: 15_000 });
-        await expect(names.locator("ins")).toHaveText("teaOf");
+        await expect(names).toHaveText("src/teas.ts#teaOf", {
+          timeout: 15_000,
+        });
+        await expect(names.locator("ins")).toHaveText("src/teas.ts#teaOf");
       }
     );
   });

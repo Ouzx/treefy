@@ -1304,14 +1304,6 @@ body::before {
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
-.s-coderef {
-  color: var(--accent);
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  text-underline-offset: 0.1875rem;
-}
 .s-wiki {
   color: var(--purple);
   text-decoration: underline dotted;
@@ -1322,16 +1314,6 @@ body::before {
   gap: 0.25rem;
   margin-left: 0.5rem;
   vertical-align: 1px;
-}
-.refs .s-coderef {
-  display: inline-block;
-  height: 1.25rem;
-  padding: 0 0.5rem;
-  border-radius: var(--radius-s);
-  background: var(--accent-soft);
-  text-decoration: none;
-  font: 500 var(--text-sm) / 1.25rem var(--font-mono);
-  white-space: nowrap;
 }
 /* The same tree as text rails, as the doc holds it (the app's classic style) */
 .ftree.classic {

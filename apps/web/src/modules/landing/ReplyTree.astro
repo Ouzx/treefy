@@ -3,7 +3,7 @@ import { parse } from "@treefy/core";
 import type { Span } from "@treefy/core";
 
 import Spans from "@/shared/tree/Spans.astro";
-import { rows } from "@/shared/tree/tree.ts";
+import { chipHtml, rows } from "@/shared/tree/tree.ts";
 
 import { railsOf } from "./rails.ts";
 
@@ -88,15 +88,6 @@ const dotOf = (r: (typeof list)[number]) => {
 };
 const classes = (...names: (string | false | undefined)[]) =>
   names.filter(Boolean).join(" ");
-/** A code reference as a chip: its folder quieter than its file, its line or symbol quieter again. */
-const refParts = (text: string) => {
-  const {
-    at = "",
-    dir = "",
-    file = "",
-  } = /^(?<dir>.*\/)?(?<file>[^/#:]*)(?<at>.*)$/u.exec(text)?.groups ?? {};
-  return { at, dir, file };
-};
 ---
 
 <div
@@ -234,19 +225,11 @@ const refParts = (text: string) => {
                   <Spans spans={r.desc} />
                 </span>
               )}
-              {r.refs.map((ref) => {
-                const part = refParts(ref.text);
-                return (
-                  <span class="rp-ref">
-                    <svg viewBox="0 0 12 12" aria-hidden="true">
-                      <path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" />
-                    </svg>
-                    {part.dir && <span class="q">{part.dir}</span>}
-                    {part.file}
-                    {part.at && <span class="q">{part.at}</span>}
-                  </span>
-                );
-              })}
+              {r.refs.map((ref) => (
+                <span class="rp-ref">
+                  <Fragment set:html={chipHtml(ref.text, true)} />
+                </span>
+              ))}
             </span>
           </div>
         </div>
@@ -271,7 +254,6 @@ const refParts = (text: string) => {
     --rp-red: #e5484d;
     --rp-amber: #d99a1e;
     --rp-tint: color-mix(in srgb, var(--fg) 6%, transparent);
-    --rp-chip: color-mix(in srgb, var(--fg) 7%, transparent);
     display: grid;
     gap: 0.5rem;
     min-width: 0;
@@ -676,31 +658,7 @@ const refParts = (text: string) => {
   }
   /* A chip goes to the next line whole, and breaks only when a line can't hold it */
   .rp-ref {
-    display: inline-block;
-    max-width: 100%;
     margin-left: 0.375rem;
-    padding: 0 0.25rem;
-    vertical-align: 0.0625rem;
-    border-radius: var(--radius-xs);
-    background: var(--rp-chip);
-    color: var(--fg-2);
-    font: var(--text-sm) / 1.5 var(--font-mono);
-    overflow-wrap: anywhere;
-  }
-  .rp-ref svg {
-    width: 0.75rem;
-    height: 0.75rem;
-    margin-right: 0.25rem;
-    vertical-align: -0.0625rem;
-    fill: none;
-    stroke: currentColor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-opacity: 0.5;
-    stroke-width: 1.3;
-  }
-  .rp-ref .q {
-    color: var(--fg-3);
   }
   /* A marker's number names its legend under the pointer (reply.ts places it) */
   .rtree.live .rp-row .rp-pill {

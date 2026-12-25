@@ -153,8 +153,7 @@ if (typeof window !== "undefined") {
     "click",
     (e) => {
       const el = e.target as Element;
-      pressed =
-        el.closest(".s-coderef, .s-wiki, button, a, [role=button]") ?? el;
+      pressed = el.closest(".s-wiki, button, a, [role=button]") ?? el;
     },
     true
   );

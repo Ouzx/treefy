@@ -26,6 +26,13 @@
   background: var(--fg-3);
   mask: var(--sign) center / 0.85em no-repeat;
 }
+/* A reference to code: pressed, it opens over the page */
+.s-chip[role="button"] {
+  cursor: pointer;
+}
+.s-chip[role="button"]:hover {
+  background: var(--hover);
+}
 /* A route: its method a small sign, the one color a chip has, none that says added, removed or changed, and its word in it, so it reads
    without; what takes away is solid, what only reads gray. Its path beside it, the parameters underlined */
 .s-chip.s-http {
@@ -97,4 +104,7 @@
 }
 .s-chip[data-is="tag"] {
   --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h8l8.5 8.5-8 8L4 12z'/%3E%3Cpath d='M8.5 8.5h.01'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="code"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8.5 6 3 12l5.5 6M15.5 6 21 12l-5.5 6'/%3E%3C/svg%3E");
 }

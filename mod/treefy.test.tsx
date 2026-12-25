@@ -457,24 +457,22 @@ test("a line reads as the app draws it: its step a badge, its name, what it says
   }
 });
 
-test("a code reference is a quiet mono chip: its folder dim, its file, its line or symbol, marked as a reference", async ($) => {
+test("a code reference is a chip as the others: its symbol's or its file's name in mono, a picture of code before it that says its path", async ($) => {
   const tree = t(
     "Root",
     "└── 1. find the trees → mod/register.tsx#parts src/job.ts:120"
   );
   for (const surface of SURFACES) {
     const ui = await $.ui.mount({ ...reply(fenced(tree)), surface });
-    const chip = await ui.find({ key: "t0/c:0.0:0" });
-    expect(chip?.text).toBe("mod/register.tsx#parts");
-    expect(pictures(chip)[0]?.props.alt).toBe("code reference");
+    const first = await ui.find({ key: "t0/c:0.0:0" });
+    expect(first?.text).toBe("parts");
+    expect(pictures(first)[0]?.props.alt).toBe("mod/register.tsx#parts");
     expect(
-      (await ui.find({ type: "Text", text: /^mod\/register\.tsx#parts$/ }))
-        ?.props
+      (await ui.find({ type: "Text", text: /^parts$/ }))?.props
     ).toMatchObject({ mono: true });
-    expect(
-      (await ui.find({ type: "Text", text: /^mod\/$/ }))?.props
-    ).toMatchObject({ dimColor: true });
-    expect((await ui.find({ key: "t0/c:0.0:1" }))?.text).toBe("src/job.ts:120");
+    const second = await ui.find({ key: "t0/c:0.0:1" });
+    expect(second?.text).toBe("job.ts");
+    expect(pictures(second)[0]?.props.alt).toBe("src/job.ts:120");
     expect(await ui.findAll({ type: "Link" })).toEqual([]);
     await ui.unmount();
   }

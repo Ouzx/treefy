@@ -23,7 +23,7 @@ const DOC = (more = "") => `# Orders
 
 \`\`\`tree
 Orders: how an order gets to the door
-└── http#"PATCH /orders/{id}/state" ... one state at a time, for role#ORDERS_WRITE
+└── http#"PATCH /orders/{id}/state" ... one state at a time, for role#ORDERS_WRITE → src/orders.ts#advance
     ├── state#PACKED to state#ON_DELIVERY → event#order.shipped
 ${more}    ├── From state#DELIVERED → http#${more ? 410 : 409}
     └── Left there for a week → job#nightly-chase asks the van
@@ -145,6 +145,39 @@ test("the chip under the pointer lights its like in the tree, the words and the 
     await expect(page.locator(".fd-q")).toHaveValue(typed);
     await expect(page.locator(".fd-n")).toHaveText(/[1-9]/);
   }
+});
+
+test("a reference to code is a chip by its symbol's name, its path in its tooltip: pressed, or by Enter, its code opens over the page; under the pointer its name lights in the code", async ({
+  page,
+}) => {
+  await serveDepot(page);
+  await open(page, REVIEW, "dark", "depot", undefined, false, {
+    lines: "around",
+  });
+  const chip = page.locator('.chgpane .s-chip[data-is="code"]').first();
+  await expect(chip).toHaveAttribute("title", "src/orders.ts#advance");
+  await expect(chip).toHaveText("src/orders.ts#advance");
+  await expect(page.locator(".chgpane")).not.toContainText("Its code");
+  await chip.hover();
+  const all = await lit(page);
+  expect(new Set(all)).toEqual(new Set(["advance"]));
+  expect(all.length).toBeGreaterThan(
+    await page.locator('.s-chip[data-v="src/orders.ts#advance"]').count()
+  );
+  const at = page.url();
+  for (const how of ["a press", "Enter"]) {
+    if (how === "Enter") {
+      await chip.focus();
+      await page.keyboard.press("Enter");
+    } else {
+      await chip.click();
+    }
+    await expect(page.locator(".pk-h"), how).toContainText("orders.ts");
+    await expect(page.locator(".pk-l").first(), how).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pk"), how).toHaveCount(0);
+  }
+  expect(page.url()).toBe(at);
 });
 
 for (const theme of ["dark", "light"] as const) {

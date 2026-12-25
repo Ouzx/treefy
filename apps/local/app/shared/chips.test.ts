@@ -119,9 +119,10 @@ test("each kind of chip has its sign, the same in the app, on the site and in th
   const kinds = [...sheet.matchAll(/\.s-chip\[data-is="(\w+)"\]/g)].map(
     (x) => x[1]!
   );
-  expect(kinds).toHaveLength(8);
+  expect(kinds).toHaveLength(9);
   for (const kind of kinds) {
-    expect(spans(`${kind}#x`)[0]!.kind).toBe("chip");
+    // Code's is a reference's own, which no one writes
+    expect(spans(`${kind}#x`)[0]!.kind).toBe(kind === "code" ? "text" : "chip");
     const rule = sheet.split(`data-is="${kind}"`)[1]!.split("}")[0];
     const drawn = new RegExp(`\\b${kind}: \`(.+)\``).exec(mod)?.[1];
     expect(paths(rule), kind).toEqual(paths(drawn));

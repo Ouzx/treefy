@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { chipOf, label, parse, spans, textOf } from "../src";
+import { chipOf, codeOf, label, parse, spans, textOf } from "../src";
 
 /** A line's chips, in order, as written; its text always comes back whole. */
 const read = (line: string): string[] => {
@@ -129,6 +129,26 @@ describe("chips: a word its writer says the kind of, `<kind>#<value>` (ADR-165)"
       "GET/",
     ]) {
       expect(parts(value)).toEqual([`whole ${value}`]);
+    }
+  });
+
+  test("a reference to code is one by its symbol's or its file's name, its path said, and the code's word a symbol's own", () => {
+    for (const [text, lead, value, tail, word] of [
+      ["src/job.ts#retry", "src/job.ts#", "retry", "", "retry"],
+      ["src/job.ts#Job.send", "src/job.ts#", "Job.send", "", "send"],
+      ["src/job.ts", "src/", "job.ts", "", ""],
+      ["job.ts:12-14", "", "job.ts", ":12-14", ""],
+      ["packages/core/", "packages/", "core", "/", ""],
+    ]) {
+      expect(codeOf(text!)).toEqual({
+        is: "code",
+        lead,
+        value,
+        tail,
+        parts: [{ text: value }],
+        says: text,
+        word,
+      });
     }
   });
 

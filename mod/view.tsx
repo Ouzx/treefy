@@ -8,6 +8,7 @@ import type {
 import {
   changed,
   chipOf,
+  codeOf,
   count,
   hueOf,
   markers,
@@ -143,8 +144,9 @@ export const HUES = [
 export const REF_HUE = "#4f86e0";
 const GH = /^(pr|branch|repo)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
-/** Drawn with a picture before it: a reference, or a chip. */
-const pictured = (r: Run) => r.kind === "chip" || isGh(r);
+/** Drawn with a picture before it: a pull request, branch or repo, a chip, or a reference to code, which is one. */
+const pictured = (r: Run) =>
+  r.kind === "chip" || r.kind === "coderef" || isGh(r);
 /** An HTTP method's hue, one a method, none that says added, removed or changed: what only reads gray, what takes away in the ink itself. */
 const METHOD: Record<string, string> = {
   POST: "#4f86e0",
@@ -539,12 +541,6 @@ const pillSvg = (marker: string, on = false, h = PH, title?: string) => {
 };
 
 /** A code reference's mark: brackets, in the host's ink. */
-const REF = picture(
-  12,
-  12,
-  `<path d="M4.5 3L1.5 6L4.5 9M7.5 3L10.5 6L7.5 9" fill="none" stroke="currentColor" stroke-opacity=".5" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>`
-);
-
 /** A pull request's, branch's and repo's icon, drawn as the app draws them (apps/local/app/shared/icons.tsx), a repo as a book. */
 const GH_ICON: Record<string, string> = {
   pr: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="19" r="2.2"/><path d="M6 7.2v9.6M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5"/>`,
@@ -560,6 +556,7 @@ const CHIP_ICON: Record<string, string> = {
   role: `<circle cx="8" cy="15" r="4.5"/><path d="M11.5 11.5 20 3M16 7l3 3"/>`,
   env: `<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>`,
   job: `<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`,
+  code: `<path d="M8.5 6 3 12l5.5 6M15.5 6 21 12l-5.5 6"/>`,
   tag: `<path d="M4 4h8l8.5 8.5-8 8L4 12z"/><path d="M8.5 8.5h.01"/>`,
 };
 const chipSvg = (kind: string, size: number) =>
@@ -628,7 +625,7 @@ export function view(
     }
     const words: Run[][] = [[]];
     for (const r of list) {
-      if (r.kind === "chip") {
+      if (r.kind === "chip" || r.kind === "coderef") {
         words.at(-1)!.push({ ...r, look: { ...look, ...r.look } });
         continue;
       }
@@ -641,8 +638,10 @@ export function view(
       }
     }
     const piece = (r: Run) => {
-      if (r.kind === "chip") {
-        const { is, parts, says } = chipOf(r.text);
+      if (r.kind === "chip" || r.kind === "coderef") {
+        const { is, parts, says } = (r.kind === "chip" ? chipOf : codeOf)(
+          r.text
+        );
         const size = r.look.size === "footnote" ? 11 : 12;
         const look = { ...r.look, dimColor: false, mono: true };
         // What parts two methods is a space here
@@ -805,29 +804,6 @@ export function view(
     </Box>
   );
   /** A code reference: its mark, then its path in mono, the folder and the line or symbol quieter than the file. */
-  const chip = (r: Ref, key: string) => {
-    const [, dir = "", file = "", at = ""] =
-      /^(.*\/)?([^/#:]*)(.*)$/.exec(r.text) ?? [];
-    return (
-      <Box
-        key={key}
-        flexDirection="row"
-        alignItems="center"
-        columnGap={0.5}
-        minWidth={0}
-        paddingX={0.5}
-        backgroundColor={CHIP}
-      >
-        <Svg source={REF} alt="code reference" width={12} height={12} />
-        <Text mono size="caption">
-          {dir && <Text dimColor>{dir}</Text>}
-          <Text>{file}</Text>
-          {at && <Text dimColor>{at}</Text>}
-        </Text>
-      </Box>
-    );
-  };
-
   const header = (extra?: RenderElement) =>
     (title !== undefined || open || extra) && (
       <Box
@@ -1031,7 +1007,11 @@ export function view(
                 ]
               : []),
           ])}
-          {p.refs.map((ref, i) => chip(ref, `${k}/c:${it.id}:${i}`))}
+          {p.refs.map((ref, i) => (
+            <Box key={`${k}/c:${it.id}:${i}`} flexDirection="row">
+              {prose(runs([ref], QUIET))}
+            </Box>
+          ))}
         </Box>
       </Box>
     );

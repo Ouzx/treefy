@@ -129,7 +129,8 @@ function Doc({
         !k ||
         inField(e) ||
         document.querySelector(".scrim, :popover-open") ||
-        (k === "open" && (e.target as Element).closest?.("button, a"))
+        (k === "open" &&
+          (e.target as Element).closest?.("button, a, [role=button]"))
       ) {
         return;
       }

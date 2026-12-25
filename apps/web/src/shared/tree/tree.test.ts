@@ -102,6 +102,12 @@ describe(rows, () => {
 });
 
 describe(chipHtml, () => {
+  it("draws a reference to code by its symbol's or its file's name, its path out of sight and in the tooltip", () => {
+    expect(chipHtml("src/job.ts#retry", true)).toBe(
+      '<span class="s-chip" data-is="code" title="src/job.ts#retry"><span class="s-as">src/job.ts#</span>retry</span>'
+    );
+  });
+
   it("draws a chip by its value, its kind out of sight, and a route by its method and path", () => {
     expect(chipHtml("state#NEW")).toBe(
       '<span class="s-chip" data-is="state" title="State"><span class="s-as">state#</span>NEW</span>'

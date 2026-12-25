@@ -205,6 +205,7 @@ export { review } from "./review";
 export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
 export {
   chipOf,
+  codeOf,
   spans,
   textOf,
   type ChipPart,

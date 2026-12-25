@@ -21,6 +21,8 @@ const { spans } = Astro.props;
     </span>
   ) : s.kind === "chip" ? (
     <Fragment set:html={chipHtml(s.text)} />
+  ) : s.kind === "coderef" || (s.kind === "code" && s.path) ? (
+    <Fragment set:html={chipHtml(s.text, true)} />
   ) : s.kind === "text" ? (
     s.text
   ) : (

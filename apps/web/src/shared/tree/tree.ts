@@ -1,4 +1,4 @@
-import { chipOf, lines, mustRead, parse, textOf } from "@treefy/core";
+import { chipOf, codeOf, lines, mustRead, parse, textOf } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
 /** Your agent's call on a place, as a pre-review makes it: ✗ wrong, ? worth a look, ✓ fine to skim (CallMark.astro). */
@@ -171,10 +171,10 @@ const escape = (text: string) =>
 const PARTS = { gap: "s-as", method: "s-method", param: "s-param", path: "" };
 /**
  * A chip as HTML, as the app draws it (apps/local/app/shared/chips.ts), by the sheet both share (packages/look/marks.css): in one string, as
- * a line break between its elements would show as a space in it.
+ * a line break between its elements would show as a space in it. `code`, a reference to code, drawn as one.
  */
-export const chipHtml = (text: string) => {
-  const { is, lead, parts, says, tail } = chipOf(text);
+export const chipHtml = (text: string, code = false) => {
+  const { is, lead, parts, says, tail } = (code ? codeOf : chipOf)(text);
   const part = (words: string, name = "", more = "") =>
     name && words.trim()
       ? `<span class="${name}"${more}>${escape(words)}</span>`

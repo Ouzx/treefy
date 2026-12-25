@@ -1007,7 +1007,7 @@ test.describe("the PR's message, in the page's corner (ADR-159)", () => {
     // What it names opens right there, the page where it was; Esc puts it away
     const hash = await page.evaluate(() => location.hash);
     await tree.locator(".grp", { hasText: "a minute before" }).click();
-    await tree.locator("button.s-coderef").click();
+    await tree.locator(".s-chip[data-is=code]").click();
     await expect(page.locator(".pk")).toContainText("SOON");
     await page.keyboard.press("Escape");
     await expect(page.locator(".pk")).toHaveCount(0);
@@ -1237,7 +1237,7 @@ test.describe("Diff with a PR: its message in the corner Review has (ADR-166)", 
     await pane.evaluate((p) => (p.scrollTop = 60));
     await page.keyboard.press("Shift+KeyP");
     const at = page.url();
-    await page.locator(".rmsg .s-coderef").first().click();
+    await page.locator(".rmsg .s-chip[data-is=code]").first().click();
     await expect(page.locator(".pk-h")).toContainText("src/timer.ts");
     await expect(page.locator(".pk-l").first()).toBeVisible();
     await page.keyboard.press("Escape");
@@ -3768,7 +3768,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#docs?doc=quay-web%2Fdocs%2Findex.md");
     // The node pressed reads in full, its code with it
     await page.locator(".docpanel .grp", { hasText: "bells" }).first().click();
-    await page.locator(".pk button.hereref").first().click();
+    await page.locator(".pk .s-chip[data-is=code]").first().click();
     await expect(page.locator(".pk-h")).toContainText("quay-web/src/bells.ts");
     await expect(
       page.locator(".pk-l", { hasText: "function bells" })
@@ -5319,7 +5319,9 @@ test.describe("what a view reads itself follows the files as the server tells a 
     );
     expect(await tell(".oneread")).toEqual({ reads: 0, drawn: 0 });
     // A node the change leaves alone names its code last: a word, which opens it right there
-    const word = page.locator(".oneread .hereref", { hasText: "teaOf" });
+    const word = page.locator(".oneread .s-chip[data-is=code]", {
+      hasText: "teaOf",
+    });
     const line = page.locator(".pk-l", { hasText: "function teaOf" });
     await word.click();
     await expect(line).toHaveAttribute("data-line", "1");
@@ -5624,7 +5626,7 @@ test("a link into a linked repo opens its doc over the page, its code and its ow
       timeout: 20_000,
     });
     // Its code is teapot's, read there
-    await card.locator(".hereref").click();
+    await card.locator(".s-chip[data-is=code]").click();
     await expect(card.locator(".pk-l.hit").first()).toContainText(
       "function warm"
     );

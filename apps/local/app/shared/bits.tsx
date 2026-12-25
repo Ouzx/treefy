@@ -1,10 +1,11 @@
-import { chipOf, hueOf } from "@treefy/core";
+import { chipOf, codeOf, hueOf } from "@treefy/core";
 import type { Span } from "@treefy/core";
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { Entry } from "../types";
-import { classOf, isRoute, pieces } from "./chips";
+import { classOf, isRoute, pieces, written } from "./chips";
+import type { CodeRef } from "./chips";
 import { Branch, Commit, Worktree } from "./icons";
 import { PrMark } from "./PrMark";
 import { prCalled } from "./prs";
@@ -302,6 +303,37 @@ const Chip = ({ text }: { text: string }) => {
     </span>
   );
 };
+/**
+ * A reference to code as a chip, by its symbol's or its file's name; it says its place, and what's round it opens that on a press
+ * (shared/named.ts#openRefAt). Plain inline and no button, which a name's box that ends in an ellipsis may leave out whole; Enter and
+ * Space press it (shared/lit.ts#lightChips).
+ */
+export const CodeChip = ({
+  at,
+  text = written(at),
+}: {
+  at: CodeRef;
+  text?: string;
+}) => {
+  const { lead, value, tail } = codeOf(text);
+  return (
+    <span
+      class="s-chip"
+      role="button"
+      tabIndex={0}
+      data-is="code"
+      data-v={text}
+      title={text}
+      data-path={at.path}
+      data-line={at.line}
+      data-symbol={at.symbol}
+    >
+      {lead && <span class="s-as">{lead}</span>}
+      {value}
+      {tail && <span class="s-as">{tail}</span>}
+    </span>
+  );
+};
 /** Words with the chips in them drawn, as a title's (shared/chips.ts draws them in HTML). */
 export const Words = ({ text }: { text: string }) => (
   <>
@@ -311,14 +343,12 @@ export const Words = ({ text }: { text: string }) => (
   </>
 );
 
-/** Spans in their looks: code references and wikilinks are buttons that go where they point. */
+/** Spans in their looks: code references and wikilinks go where they point, by a press (shared/FlowTree.tsx, shared/named.ts#openRefAt). */
 export function Spans({
   spans,
-  onRef,
   onWiki,
 }: {
   spans: Span[];
-  onRef?: (p: { path: string; line?: number; symbol?: string }) => void;
   onWiki?: (l: { doc: string; node?: string }) => void;
 }): JSX.Element {
   return (
@@ -327,7 +357,7 @@ export function Spans({
         if ("spans" in s) {
           return (
             <span key={i} class={`s-${s.kind}`}>
-              <Spans spans={s.spans} onRef={onRef} onWiki={onWiki} />
+              <Spans spans={s.spans} onWiki={onWiki} />
             </span>
           );
         }
@@ -338,23 +368,12 @@ export function Spans({
           return <Pill key={i} mark={s.text} />;
         }
         if (s.kind === "coderef" || (s.kind === "code" && s.path)) {
-          const place = { path: s.path!, line: s.line, symbol: s.symbol };
-          const text =
-            s.kind === "code" ? <span class="s-code">{s.text}</span> : s.text;
           return (
-            <button
+            <CodeChip
               key={i}
-              type="button"
-              class="s-coderef"
-              title={`Open ${s.path}${s.symbol ? `#${s.symbol}` : s.line ? `:${s.line}` : ""}`}
-              // With no one to open it, it says its place, as the prose's do: the page around it opens it (modules/review/PrText.tsx)
-              data-path={s.path}
-              data-line={s.line}
-              data-symbol={s.symbol}
-              onClick={onRef && ((e) => (e.stopPropagation(), onRef(place)))}
-            >
-              {text}
-            </button>
+              text={s.text}
+              at={{ path: s.path!, line: s.line, symbol: s.symbol }}
+            />
           );
         }
         if (s.kind === "wikilink") {

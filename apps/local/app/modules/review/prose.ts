@@ -544,18 +544,11 @@ const ATTR = /data-(path|line|symbol|doc|node)="([^"]*)"/g;
 const attrsOf = (s: string) =>
   Object.fromEntries([...s.matchAll(ATTR)].map((m) => [m[1]!, m[2]!]));
 /**
- * Markdown as HTML, the words the change added and took away marked, and each reference a word that opens in place: code by its symbol or
- * its file's name, a doc by its node's or its own title, its path the one its repo's link means.
+ * Markdown as HTML, the words the change added and took away marked, and each reference opening in place: code as a chip (shared/chips.ts),
+ * a doc a word, its node's or its own title, its path the one its repo's link means.
  */
 const drawn = (text: string, docOf: DocOf) =>
   render(text)
-    .replaceAll(
-      /<code class="s-coderef" ([^>]*)>[^<]*<\/code>/g,
-      (_, at: string) => {
-        const { path, symbol } = attrsOf(at);
-        return `<button type="button" class="hereref" ${at}>${short({ path: path!, symbol })}</button>`;
-      }
-    )
     .replaceAll(
       /<button type="button" class="s-wiki" ([^>]*)>([^<]*)<\/button>/g,
       (_, at: string, words: string) => {

@@ -30,11 +30,11 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   ├── Markers .......... a pill ringed in the marker's hue, its number in the host's ink; in a row, its legend name a tooltip (mod/view.tsx#pillSvg)
 │   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
 │   │     a marker no line uses has no filter (mod/view.tsx#model)
-│   ├── Code ............. a quiet mono chip per reference: its mark, its folder dim, its file, its line or symbol (mod/view.tsx#REF)
+│   ├── Code ............. a symbol or a file as a chip after the words, its path in its picture's words → mod/view.tsx#chipSvg
 │   ├── References ....... pr#42, branch#wt/upload, repo#owner/name: an icon and the name in one blue, no chip (mod/view.tsx#prose)
 │   │     a pull request with its source branch, pr#42@wt/upload: its number, then the branch's icon and name
 │   │     a row that holds one draws each word as an item, so the words still wrap as words
-│   ├── Chips ............ a value in mono, a picture of its kind before it, which says what it is; an HTTP method in a hue of its own, its path beside it → mod/view.tsx#chipSvg, mod/view.tsx#pictured, mod/view.tsx#METHOD
+│   ├── Chips ............ a value in mono, a picture of its kind before it, which says what it is; an HTTP method in a hue of its own, its path beside it; a reference to code one too → mod/view.tsx#chipSvg, mod/view.tsx#pictured, mod/view.tsx#METHOD
 │   ├── Changes .......... in a diff tree, rows in the theme's diff colors, a removed line's words struck through
 │   └── Room ............. as many rows as the reply's room holds, its trees taking it in order; the rest a press away as text (mod/view.tsx#ROOM)
 │         the room is what Claude's apps draw: 20,000 elements and 100,000 characters a drawing, some kept for the rest of the reply

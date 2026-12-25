@@ -1,4 +1,4 @@
-import { chipOf, spans, textOf } from "@treefy/core";
+import { chipOf, codeOf, spans, textOf } from "@treefy/core";
 import type { ChipPart, Span } from "@treefy/core";
 
 import { escape } from "./highlight";
@@ -52,6 +52,26 @@ export const classOf = ({ is, text }: ChipPart) =>
       : is === "gap" && text.trim()
         ? "s-as"
         : undefined;
+
+/** A reference to code. */
+export interface CodeRef {
+  path: string;
+  line?: number;
+  symbol?: string;
+}
+/** A reference as a doc writes it. */
+export const written = ({ path, line, symbol }: CodeRef) =>
+  `${path}${symbol ? `#${symbol}` : line ? `:${line}` : ""}`;
+/** A reference to code as a chip, as HTML (bits.tsx#CodeChip draws the same). */
+export function codeChip(ref: CodeRef, text = written(ref)) {
+  const c = codeOf(text);
+  const as = (words: string) =>
+    words && `<span class="s-as">${escape(words)}</span>`;
+  const at = (["path", "line", "symbol"] as const)
+    .map((k) => (ref[k] ? ` data-${k}="${escape(`${ref[k]}`)}"` : ""))
+    .join("");
+  return `<span class="s-chip" role="button" tabindex="0" data-is="code" data-v="${escape(text)}" title="${escape(text)}"${at}>${as(c.lead)}${escape(c.value)}${as(c.tail)}</span>`;
+}
 
 /** Whether HTML may hold a chip at all: a word, `#` and more. */
 const MAY = /[a-z]#[^\s<]/;

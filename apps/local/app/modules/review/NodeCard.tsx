@@ -1,7 +1,10 @@
 import { docDiff, resolveLink, symbolLines, treeDoc } from "@treefy/core";
 import type { Catalog, Review } from "@treefy/core";
+import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 
+import { CodeChip } from "../../shared/bits";
+import { written } from "../../shared/chips";
 import { docView } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { paint, useTokens } from "../../shared/highlight";
@@ -14,7 +17,7 @@ import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
 import { hadOf, pairAt } from "./one";
 import type { One } from "./one";
-import { linesOf, prose, refsOf, short } from "./prose";
+import { linesOf, prose, refsOf } from "./prose";
 import type { News } from "./since";
 
 /** What a node says: the doc's nodes it stands for, how it changed, and what its words are to you since your last check. */
@@ -139,30 +142,18 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
       )}
       {named.length > 0 && (
         <p class="saysof">
-          Its code:{" "}
-          {named.map((r, i) => {
-            const word = (
-              <button
-                type="button"
-                class="hereref"
-                data-path={r.path}
-                data-line={r.line}
-                data-symbol={r.symbol}
-              >
-                {short(r)}
-              </button>
-            );
+          {named.map((r) => {
+            const chip = <CodeChip at={r} />;
             return (
-              <span key={`${r.path}#${r.symbol ?? r.line ?? ""}`}>
-                {i > 0 && ", "}
+              <Fragment key={written(r)}>
                 {r.op === "+" ? (
-                  <ins>{word}</ins>
+                  <ins>{chip}</ins>
                 ) : r.op === "-" ? (
-                  <del>{word}</del>
+                  <del>{chip}</del>
                 ) : (
-                  word
-                )}
-              </span>
+                  chip
+                )}{" "}
+              </Fragment>
             );
           })}
         </p>
@@ -240,9 +231,12 @@ export function NamedCode({
   const toks = useTokens(place.path, text?.replace(/\n$/, ""), a - 1);
   if (place.symbol && (text === null || (range && a === b))) {
     return text === null || named ? null : (
-      <p class="saysof">
-        Its code: <span title={place.path}>{place.symbol}</span>
-      </p>
+      <div
+        class="saysof"
+        onClick={(e) => openRefAt(".", e, { entry, side: "head" })}
+      >
+        <CodeChip at={place} />
+      </div>
     );
   }
   return (

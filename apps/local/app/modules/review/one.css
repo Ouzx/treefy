@@ -437,9 +437,11 @@
 .says details[open] > summary {
   display: none;
 }
+/* The code it names, chips close together, on as many lines as they need */
 .saysof {
-  color: var(--fg-3) !important;
+  color: var(--fg-2) !important;
   font-size: var(--text-md);
+  line-height: 24px;
 }
 /* A reference is a word like the others, until the pointer or the keys are on it */
 .hereref {
@@ -456,17 +458,6 @@
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-underline-offset: 3px;
-}
-/* The same in a message's own Markdown */
-.md-parts .s-coderef {
-  color: inherit;
-  text-decoration: none;
-}
-.md-parts .s-coderef:hover {
-  text-decoration: underline;
-}
-.saysof .hereref {
-  color: var(--fg-2);
 }
 /* An algorithm read whole (Algo.tsx): its function's words and its cases, then that function in one card. The case picked is held over
    the code while it goes by; beside it, where there's room, all the words are */

@@ -12,7 +12,7 @@ test("a code span's HTML shows as text, as written", () => {
 
 test("a code reference keeps its place, its words as text", () => {
   expect(render("`web/app/lib/md.ts#render` and `<a>/b.ts:3`")).toBe(
-    '<p><code class="s-coderef" data-path="web/app/lib/md.ts" data-symbol="render">web/app/lib/md.ts#render</code> and <code>&lt;a&gt;/b.ts:3</code></p>\n'
+    '<p><span class="s-chip" role="button" tabindex="0" data-is="code" data-v="web/app/lib/md.ts#render" title="web/app/lib/md.ts#render" data-path="web/app/lib/md.ts" data-symbol="render"><span class="s-as">web/app/lib/md.ts#</span>render</span> and <code>&lt;a&gt;/b.ts:3</code></p>\n'
   );
 });
 

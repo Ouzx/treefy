@@ -689,7 +689,7 @@ function Node({
       }
       // A press on its words picks it where it is, as one on a card does
       onClick={(e) =>
-        !(e.target as Element).closest("button, a, summary") &&
+        !(e.target as Element).closest("button, a, summary, [role=button]") &&
         getSelection()?.isCollapsed !== false &&
         acts.current!.pick(o)
       }

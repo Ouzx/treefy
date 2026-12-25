@@ -15,7 +15,7 @@ export const recorded = signal<Recorded | undefined>(undefined);
 
 /** What a press may be on: a control, or a row that opens. */
 const CONTROL =
-  'button, a, summary, input, textarea, select, [role="switch"], [role="option"], .press, .ch';
+  'button, a, summary, [role="button"], input, textarea, select, [role="switch"], [role="option"], .press, .ch';
 /** Text the app only shows, an author's: a link in it has no name of ours. */
 const WRITTEN = ".prose, .mdv, .article";
 /** How often what was done goes to the server, in ms. */

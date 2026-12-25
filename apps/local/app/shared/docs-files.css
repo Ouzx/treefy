@@ -129,11 +129,11 @@
   text-align: left;
 }
 /* A reference is a word like the others, until the pointer or the keys are on it */
-.prose :is(a, .s-coderef, .s-wiki) {
+.prose :is(a, .s-wiki) {
   color: inherit;
   text-decoration: none;
 }
-.prose :is(a, .s-coderef, .s-wiki):is(:hover, :focus-visible) {
+.prose :is(a, .s-wiki):is(:hover, :focus-visible) {
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-underline-offset: 3px;

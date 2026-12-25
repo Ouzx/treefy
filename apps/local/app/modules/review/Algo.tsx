@@ -173,7 +173,9 @@ export function Algo({
               onClick={(e) => {
                 // A press on its words picks it where it is; the node's own aren't pressed with it
                 if (
-                  !(e.target as Element).closest("button, a, summary") &&
+                  !(e.target as Element).closest(
+                    "button, a, summary, [role=button]"
+                  ) &&
                   getSelection()?.isCollapsed !== false
                 ) {
                   e.stopPropagation();
@@ -217,7 +219,7 @@ export function Algo({
             const c = caseAt(e);
             if (
               c &&
-              !(e.target as Element).closest("button, a, .ln") &&
+              !(e.target as Element).closest("button, a, .ln, [role=button]") &&
               getSelection()?.isCollapsed !== false
             ) {
               e.stopPropagation();

@@ -840,6 +840,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         a changed row tinted quietly, a tree's and the code's alike, the sign and the edge carrying its color, so a file or a flow added whole isn't a wall of green
 │         a chip, a word its writer said the kind of: its value in a thin gray frame, a sign for the kind before it, in a tree's rows, in titles and in words (ADR-165, apps/local/app/shared/bits.tsx#Words, packages/look/marks.css)
 │         an HTTP one by its method's small sign and its path; a chip changed in part is both, whole, a method changed in its route (apps/local/app/shared/chips.ts, apps/local/app/shared/chips.ts#chipped)
+│         a reference to code one too, by its symbol's or its file's name, wherever it stands: under a node, in its words, in a tree in full, in a doc, in a PR's message; a press or Enter opens it over the page (apps/local/app/shared/bits.tsx#CodeChip, apps/local/app/shared/chips.ts#codeChip)
 │         the one under the pointer lights its like and its word in the code (apps/local/app/shared/lit.ts#lightChips)
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)
 │         the review session in the app's own blue, a quiet emphasis: its tab, its header, the button that sends, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal

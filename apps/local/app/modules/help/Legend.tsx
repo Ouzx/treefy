@@ -3,7 +3,7 @@ import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 
-import { MustMark, Pill, Seg } from "../../shared/bits";
+import { CodeChip, MustMark, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
 import { DOTS } from "../../shared/FlowTree";
 import { holds, wordsOf } from "../../shared/found";
@@ -105,7 +105,7 @@ function Everywhere() {
       {row(<Pill mark="①" />, "A mark its doc explains: its name on hover")}
       {row(
         <>
-          <span class="s-coderef">code</span>
+          <CodeChip at={{ path: "src/job.ts", symbol: "code" }} />{" "}
           <span class="s-wiki">doc</span>
         </>,
         "What it names: press to read it right there"
