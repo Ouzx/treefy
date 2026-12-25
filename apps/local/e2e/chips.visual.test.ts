@@ -77,6 +77,15 @@ async function serveDepot(page: Page) {
     headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
   });
 }
+
+// Off the worker's server again: the tests after these count its projects
+test.afterEach(async ({ page }) => {
+  const link = new URL(process.env.TREEFY_E2E_URL!);
+  await page.request.delete(`${link.origin}/api/projects?name=depot`, {
+    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
+  });
+});
+
 const REVIEW = "#review?entry=branch%3Awt%2Freturns";
 /** The words lit now by the chip under the pointer, in order. */
 const lit = (page: Page) =>
