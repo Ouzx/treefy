@@ -19,9 +19,9 @@ const rule = (selector: string) =>
 test("a list of code cards, and a card's body, size their column to the pane, never to their widest line", () => {
   // A card clips its lines (overflow: clip), which leaves its minimum width its content's: an auto or 1fr column would grow to a
   // long line once it is drawn, as cards are while they near the view, and keep that width when the pane shrinks back
-  for (const s of [".chglist", ".cbody"]) {
-    expect(rule(s), s).toContain("grid-template-columns: minmax(0, 1fr);");
-  }
+  expect(rule(".cbody")).toContain("grid-template-columns: minmax(0, 1fr);");
+  // The list's cards are blocks, which its lines never widen; in a grid, a line drawn in one had all 1,500 measured again
+  expect(rule(".chglist")).not.toContain("display:");
 });
 
 test("a menu is never wider than the screen less a gutter each side, so a phone never scrolls it off", () => {

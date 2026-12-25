@@ -1,9 +1,10 @@
 /* Changes: cards, unreviewed with a blue edge, reviewed green and folded */
 .chglist {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
+  /* Blocks, not a grid: in one, a line drawn in a card has every card's row measured again */
   padding: 16px 16px calc(40 * var(--vh));
+}
+.chglist > * + * {
+  margin-top: 12px;
 }
 .chg {
   border: 1px solid var(--border);
