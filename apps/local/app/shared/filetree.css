@@ -2,8 +2,14 @@
 .xtree {
   --at: 8px;
   --ind: calc(16px * var(--indent, 1));
+  --rh: calc(28px * var(--space, 1));
   padding: 0 0 24px;
   font-size: var(--text-base);
+}
+/* A screen of its rows: out of sight they wait, their room a row each */
+.xrows {
+  content-visibility: auto;
+  contain-intrinsic-height: calc(var(--n) * var(--rh));
 }
 /* At the window's edge, its chevrons clear of the session's tab there */
 .side .xtree {
@@ -23,10 +29,22 @@
   width: 28px;
   height: 28px;
 }
+/* With a title, a row of its own, still held there */
+.xbar.titled {
+  align-items: center;
+  height: 36px;
+  padding: 0 8px 0 16px;
+  background: var(--bg-2);
+}
+.xtitle {
+  margin-right: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
 .xr {
   position: relative;
   width: 100%;
-  height: calc(28px * var(--space, 1));
+  height: var(--rh);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -37,6 +55,7 @@
   text-align: left;
   font: inherit;
   white-space: nowrap;
+  scroll-margin: 36px 0 8px;
 }
 .xr.file {
   padding-left: calc(var(--at) + 22px + var(--d) * var(--ind));
@@ -61,6 +80,9 @@
 }
 .xr.dir {
   color: var(--fg);
+}
+.xr.done .xn {
+  color: var(--fg-3);
 }
 .xchev {
   flex: none;

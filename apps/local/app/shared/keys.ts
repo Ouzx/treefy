@@ -329,6 +329,7 @@ export const HELP: [
       ["What moved since your review", ["sinceWhole"]],
       ["Whitespace-only changes, shown or not", ["space"]],
       ["Hide what's reviewed, tests, generated", ["filter"]],
+      ["In Diff: the list of files, shown or not", ["rightPanel"]],
       ["The flow before, or the next", ["prevFlow", "nextFlow"]],
       ["Pick the commits to review", ["commits"]],
       ["Your last round, against now", ["rounds"]],

@@ -61,11 +61,68 @@
 .diffpanes > .chgpane {
   --stick: 0px;
 }
-/* Diff: the change's cards, file by file, and nothing beside them */
+/* Diff: the change's cards, file by file, beside the list of its files */
 .diffpanes {
   display: grid;
   min-height: 0;
+  grid-template-columns: minmax(300px, 1fr) min(var(--side-w, 280px), 50%);
+}
+.diffpanes.nofiles {
   grid-template-columns: minmax(0, 1fr);
+}
+.diffpanes > .chgpane {
+  grid-column: 1;
+}
+/* The list and its line over its border, in one grid area (shared/SideLine.tsx) */
+.diffpanes > :is(.filespane, .sideline) {
+  grid-area: 1 / 2;
+}
+.filespane {
+  border-left: 1px solid var(--border);
+  background: var(--bg-2);
+}
+/* A file's name reads however deep it is: the folders' steps share 48 px at most, and a row keeps its state and its check, its counts
+   only where the name leaves them room, else on a line of their own that the row cuts off */
+.filespane .xtree {
+  --ind: min(16px * var(--indent, 1), 48px / max(1, var(--deep)));
+}
+.filespane .xs {
+  flex: 1 0 58px;
+  flex-flow: row-reverse wrap;
+  height: 20px;
+  overflow: hidden;
+}
+.filespane .xs > * {
+  line-height: 20px;
+}
+.filespane .xs > .ck {
+  order: -1;
+}
+.filespane .xs > .cnt {
+  order: 2;
+}
+/* What became of a file, in git's letter and the diff's colors */
+.gst {
+  width: 12px;
+  text-align: center;
+  font: 600 var(--text-xs) / 1 var(--font-mono);
+  color: var(--amber);
+}
+.gst.added {
+  color: var(--green);
+}
+.gst.deleted {
+  color: var(--red);
+}
+/* A narrow window: the cards alone, the list and its button waiting for a wider one */
+@media (max-width: 900px) {
+  .diffpanes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .diffpanes > .filespane,
+  .dbar .ptoggle {
+    display: none;
+  }
 }
 /* Its PR's message over the cards (round 17): a card as theirs, its header folding it, its body easing open and shut */
 .dmsg {

@@ -1803,11 +1803,6 @@ test.describe("Diff's header, one slim bar (round 13)", () => {
         const h = (await bar.boundingBox())!.height;
         expect(h).toBeLessThanOrEqual(width < 900 ? 84 : 45);
         expect(await overflow(page)).toEqual([]);
-        // The cards alone: no list of files beside them, nor a button for one
-        await expect(page.locator(".diffpanes > *")).toHaveCount(1);
-        await expect(bar.getByRole("button", { name: /files/i })).toHaveCount(
-          0
-        );
       });
     });
   }
@@ -4357,6 +4352,7 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     ["Overview", views.overview, ".grid-2 > .sideline"],
     ["the PRs", views.prs, ".atlas-wrap > .sideline"],
     ["Docs", views.docs, ".atlas-wrap > .sideline"],
+    ["Diff", views.diff, ".diffpanes > .sideline"],
   ] as const) {
     test(`${name}: Shift and ← moves its line left, Shift and → right, that one alone; kept as the page opens again`, async ({
       page,
