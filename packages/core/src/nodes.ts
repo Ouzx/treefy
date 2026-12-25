@@ -200,20 +200,22 @@ export function sectionLabel(md: string, words: string) {
   const tree = parse(docOf(md).tree);
   const want = key(words);
   const first = firsts(tree);
+  // Named by nothing in the tree: an old section's heading, to take away
+  return !want || first.has(want) ? want : (labelNamed(tree, want) ?? want);
+}
+
+/** The label of the node a name means, for a place kept by its label alone, as a section's or a tour's: none when it means no node, refused when another has that label first, as the place would be that one's. */
+export function labelNamed(tree: Tree, words: string) {
   let id: string;
-  if (!want || first.has(want)) {
-    return want;
-  }
   try {
-    id = idNamed(tree, want);
+    id = idNamed(tree, words);
   } catch {
-    // Named by nothing in the tree: an old section's heading, to take away
-    return want;
+    return undefined;
   }
   const node = new Map(nodes(tree)).get(id)!;
-  if (first.get(label(node)) !== node) {
+  if (firsts(tree).get(label(node)) !== node) {
     throw new Error(
-      `a section is found by its node's name, and "${label(node)}" is another node's first: name this one apart, with treefy node set --label`
+      `a place is found by its node's label, and "${label(node)}" is another node's first: name this one apart, with treefy node set --label`
     );
   }
   return label(node);

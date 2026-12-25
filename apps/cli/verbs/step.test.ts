@@ -116,6 +116,32 @@ describe("one step of a tour", () => {
     );
   });
 
+  test("a place by a node's whole name, as treefy nodes lists it: saved by its label, refused when that is another node's first", async () => {
+    const { wt, store } = await walked();
+    await say(wt, ["node", "add", "docs/job.md#send it", "Failed"]);
+    await say(wt, ["node", "add", "docs/job.md#", "Later\n└── Failed"]);
+    await say(wt, ["node", "add", "docs/job.md#Later", "Twice"]);
+    fx.commit(wt, {}, "later");
+    const add = (at: string) =>
+      say(wt, ["tour", "add", `## At ${at}\nat: docs/job.md#${at}\n\nWords.`]);
+    await add("Later › Twice");
+    await add("send it › Failed");
+    expect(
+      tour(store, ENTRY)!
+        .steps.slice(3)
+        .map((x) => x.at.node)
+    ).toEqual(["Twice", "Failed"]);
+    await expect(add("Later › Failed")).rejects.toThrow(
+      "at: a place is found by its node's label, and \"Failed\" is another node's first: name this one apart, with treefy node set --label"
+    );
+    await expect(add("Later › Nope")).rejects.toThrow(
+      'at: no node "Later › Nope" in lib/docs/job.md'
+    );
+    expect(
+      await say(wt, ["note", "add", "x", "--at", "docs/job.md#Later › Twice"])
+    ).toContain("at lib/docs/job.md › Twice");
+  });
+
   test("a pre-review's the same, each step with its call", async () => {
     const { wt, store } = workspace();
     await say(wt, ["prereview", "set"], PRE);

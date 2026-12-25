@@ -2,8 +2,9 @@ import { label } from "./doc";
 import { blocks } from "./fences";
 import type { FileChange, Io } from "./git";
 import { plural } from "./marks";
-import { nodeIn } from "./nodes";
+import { labelNamed, nodeIn } from "./nodes";
 import { parse } from "./parse";
+import type { Tree } from "./parse";
 import { idWords } from "./pr-id";
 import { review } from "./review";
 import { catalog } from "./review/catalog";
@@ -472,17 +473,30 @@ export async function tourFor(
     review(io, root, target),
     catalog(io, root),
   ]);
-  // Each tree doc's node labels: the review's diff trees hold the removed nodes too
-  const labels = new Map<string, Set<string>>();
+  // Each tree doc's trees: the review's diff tree holds the removed nodes too
+  const trees = new Map<string, Tree[]>();
   for (const d of [...r.docs, ...cat.flows]) {
-    labels.set(
-      d.path,
-      new Set([
-        ...(labels.get(d.path) ?? []),
-        ...nodes(parse(d.tree)).map(([, n]) => label(n)),
-      ])
-    );
+    trees.set(d.path, [...(trees.get(d.path) ?? []), parse(d.tree)]);
   }
+  /** The label of the node a name means in a doc, or what's wrong with it. */
+  const nodeAt = (doc: string, name: string) => {
+    const all = trees.get(doc)!;
+    if (all.some((t) => nodes(t).some(([, n]) => label(n) === name))) {
+      return { node: name };
+    }
+    let why = `no node "${name}" in ${doc}`;
+    for (const t of all) {
+      try {
+        const node = labelNamed(t, name);
+        if (node) {
+          return { node };
+        }
+      } catch (e) {
+        why = (e as Error).message;
+      }
+    }
+    return { why };
+  };
   const files = new Set([
     ...r.files.map((f) => f.path),
     ...(await heads(io, root, r)),
@@ -513,17 +527,20 @@ export async function tourFor(
       seen.add(key);
       if (key === "at") {
         const { doc: path, node } = nodeIn(value);
-        const doc = pick(labels.keys(), path);
-        if (typeof doc !== "string") {
+        const doc = pick(trees.keys(), path);
+        if (typeof doc === "string") {
+          const { why, ...found } = node ? nodeAt(doc, node) : {};
+          if (why) {
+            fault(`at: ${why}`);
+          } else {
+            Object.assign(at, { doc, ...found });
+          }
+        } else {
           fault(
             doc.length
               ? `at: ${path} could be ${doc.join(" or ")}`
               : `at: no tree doc ${path} in the review or the catalog`
           );
-        } else if (node && !labels.get(doc)!.has(node)) {
-          fault(`at: no node "${node}" in ${doc}`);
-        } else {
-          Object.assign(at, { doc, ...(node && { node }) });
         }
       } else {
         const [, path = "", a, b, symbol] =

@@ -89,6 +89,8 @@ A line set with no number keeps the number the node had, which is its place amon
 
 `<doc>#<label>`, as a section is headed and a link names it, since a node's id is its place and moves with every other's (packages/core/src/nodes.ts#nodeIn, packages/core/src/nodes.ts#namesOf). `<doc> › <label>`, as flags and tours print it, reads the same. Where two nodes share a label, the ones above tell them apart, `<doc>#Retry › Send it`; a name that fits several is refused with each one's own.
 
+What finds a node by its label alone, a section's heading, a tour's step or a note's place, takes the whole name too and keeps the label. Where another node has that label first it's refused, as the place would be read as that one's (packages/core/src/nodes.ts#labelNamed).
+
 ## A change to one node or doc
 
 packages/core/src/follow.ts gives every file the change writes, and the command writes them. A label that changes takes its section's heading and the links by it along, in every doc of the repo, in trees and in words, never in code. A node moved, to another doc too, takes all under it and their sections. A doc that moves is named by its new path; one deleted leaves no arrow to it, and a link among other words stays, flagged, for its writer to reword. The docs of a submodule are that repo's to change.
