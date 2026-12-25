@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { fresh } from "../build";
 import { saveTaskLine, savePrereview, saveTour } from "../shared/notes";
+import { bakehouse } from "./bakehouse";
 
 const local = join(import.meta.dirname, "..");
 
@@ -518,6 +519,7 @@ export async function serve() {
     TREEFY_E2E_API: api,
     TREEFY_E2E_WEB: web,
     TREEFY_E2E_TEAPOT: teapot,
+    TREEFY_E2E_BAKEHOUSE: bakehouse(dir).dir,
   });
   const server = spawn(
     "bun",

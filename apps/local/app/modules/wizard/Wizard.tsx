@@ -13,6 +13,7 @@ import {
 import { CallPop } from "../../shared/AgentCall";
 import { Empty, Loading, Ring, useSlide } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
+import { follow } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
@@ -592,7 +593,7 @@ function Walk({
           left.current.set(i, pick);
           setPick(undefined);
         }
-        reveal(row(), false);
+        follow(row());
       } else if (k === "nextNode" || k === "prevNode") {
         const down = k === "nextNode";
         const j = stepTo(steps.length, i, down);
@@ -667,7 +668,7 @@ function Walk({
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
   /** The step open's row in the side. */
   const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
-  useEffect(() => void reveal(sideRow(), false), [i]);
+  useLayoutEffect(() => follow(sideRow()), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   // Where a step is, as a chapter: its flow's title, or its file

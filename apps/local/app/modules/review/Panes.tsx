@@ -10,6 +10,7 @@ import {
 } from "preact/hooks";
 
 import { Empty } from "../../shared/bits";
+import { follow } from "../../shared/camera";
 import type { DocView } from "../../shared/derive";
 import { hk } from "../../shared/derive";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
@@ -260,7 +261,7 @@ export function Panes({
     }
     if (coming.current && treeRow()) {
       coming.current = false;
-      reveal(treeRow(), false);
+      follow(treeRow());
     }
   }, [pick.key, rows]);
   const unfoldAll = () => {
@@ -576,7 +577,7 @@ export function Panes({
             were.current.set(pick.key, item.key);
           }
           pickNode(pick);
-          reveal(treeRow(), false);
+          follow(treeRow());
         } else if (k === "out" && pick.up) {
           pickNode(pick.up);
         } else {

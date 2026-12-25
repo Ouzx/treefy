@@ -625,6 +625,16 @@ async function big(app: string, w: Workspace, runs: number) {
           }
         }
         if (view === "review") {
+          // All of the change on one page, from its top
+          await did("review, all of the change opened", () =>
+            timed(page, `${at}&doc=docs%2Findex.md&node=0`, DRAWN)
+          );
+          note(
+            of(
+              "review, all of the change scrolled, a slow frame (95th percentile), ms"
+            ),
+            await scrolled(page, ".chgpane .oneread")
+          );
           await page.keyboard.press("KeyF");
           await page
             .locator(".notebox textarea, .dock textarea")
