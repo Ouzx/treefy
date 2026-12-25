@@ -24,7 +24,6 @@ import {
 import {
   controlOf,
   keyName,
-  spaceDoes,
   stepTo,
   twice,
   inField,
@@ -65,7 +64,6 @@ import {
   revNow,
   route,
   sessionOpen,
-  settings,
   src,
   toast,
   writeNote,
@@ -151,7 +149,6 @@ function Cards({
 }) {
   const p = project.value!;
   const r = route.value;
-  const s = settings.value;
   const m = marks.value;
   const views = useMemo(
     () => review.docs.map((d) => docView(review, d)),
@@ -234,18 +231,17 @@ function Cards({
     }
   }, [sel]);
   // A card's check, as Review's: on to the next one left
-  const checkCard = (its: Item[], to?: boolean) => {
+  const checkCard = (its: Item[], on: boolean) => {
     const keys = keysOf(its, u);
     const has = (k: string) => marks.value.has(k);
     if (!keys.length) {
       return;
     }
-    const on = to ?? !keys.every(has);
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
     check(keys, on, u, titles, "code", true);
-    if (!on || !s.advance) {
+    if (!on) {
       return;
     }
     const i = items.indexOf(its.at(-1)!);
@@ -383,36 +379,14 @@ function Cards({
         if (!card) {
           return;
         }
-        // What it marks comes into view first, lit when it was out of sight. With Double Space on, one Space only waits
-        const what = card[0]!.key;
-        const does =
-          k === "uncheck"
-            ? "unmark"
-            : spaceDoes(
-                s.doubleSpace,
-                !e.repeat && twice(last, what, e.timeStamp)
-              );
+        // What it marks comes into view first, lit when it was out of sight
         if (!selItem) {
           pick(card[0]!);
         }
         if (reveal(el(), false)) {
           flash(el());
         }
-        if (does === "wait") {
-          space.current = { what, at: e.timeStamp };
-          lone.current = setTimeout(
-            () =>
-              toast(
-                "Double Space is on: Space twice marks it reviewed, or unmarks it"
-              ),
-            450
-          );
-        } else {
-          checkCard(
-            card,
-            does === "mark" ? true : does === "unmark" ? false : undefined
-          );
-        }
+        checkCard(card, k === "act");
       } else if (k === "markNode" || k === "unmarkNode") {
         // Twice, every change listed, as the list's All: the must-read ones left for their own check. Once, it says so
         const on = k === "markNode";
@@ -632,7 +606,12 @@ function Cards({
                   lead={lead}
                   must
                   onPick={() => pick(its[0]!)}
-                  onCheck={() => checkCard(its)}
+                  onCheck={() =>
+                    checkCard(
+                      its,
+                      !keysOf(its, u).every((k) => marks.value.has(k))
+                    )
+                  }
                 />
               ))}
             </div>

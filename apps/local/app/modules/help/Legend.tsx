@@ -3,11 +3,11 @@ import { toChildArray } from "preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
 
-import { Badge, Pill, Seg } from "../../shared/bits";
+import { Badge, MustMark, Pill, Seg } from "../../shared/bits";
 import { CallMark, DOUBT } from "../../shared/calls";
 import { DOTS } from "../../shared/FlowTree";
 import { holds, wordsOf } from "../../shared/found";
-import { Check, Message, PrIcon, Wand } from "../../shared/icons";
+import { Check, PrIcon, Wand } from "../../shared/icons";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
 import { SECTION } from "../overview/Overview";
@@ -27,10 +27,7 @@ const dot = (k: string, children?: ComponentChildren) => (
 );
 
 /** A must-read node's mark, wherever it's drawn. */
-const must = row(
-  <Badge tone="red">must read</Badge>,
-  "Must read: its doc says a mistake here costs"
-);
+const must = row(<MustMark />, "Must read: its doc says a mistake here costs");
 
 /** What a review meets first: Help's Start, beside its keys. */
 export const Basics = () => (
@@ -63,7 +60,6 @@ export const Basics = () => (
       "A node added, reworded, removed"
     )}
     {row(dot("code"), "Its words as they were, its code changed")}
-    {row(<Badge tone="amber">changed</Badge>, "Changed since your review")}
     {row(
       <span class="dkl agt" />,
       "Lines your agent has a word on: hover their numbers"
@@ -90,7 +86,6 @@ function Everywhere() {
         </div>
         <div>
           <div class="dkh agt">Your agent's: its calls</div>
-          {row(<CallMark call="✓" />, "Fine to skim")}
           {row(<CallMark call="?" />, "Worth a look")}
           {row(<CallMark call="✗" />, "Wrong")}
           {row(<CallMark call={DOUBT} />, "Unsure here: a doubt")}
@@ -107,13 +102,6 @@ function Everywhere() {
       )}
       <h4>In a tree</h4>
       {must}
-      {row(
-        <span class="cm has">
-          <Message size={13} />
-          <span>1</span>
-        </span>,
-        "Your open notes on it"
-      )}
       {row(<Pill mark="①" />, "A mark its doc explains: its name on hover")}
       {row(
         <>
@@ -180,7 +168,6 @@ function ReviewPart() {
         "Dashed and blue: your agent has a word on them too"
       )}
       <h4>Cards</h4>
-      {row(<Badge tone="amber">changed</Badge>, "Changed since your review")}
       {row(<span class="dkl done" />, "Reviewed: its header turns green")}
     </>
   );

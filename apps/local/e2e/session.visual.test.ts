@@ -441,7 +441,7 @@ test.describe("a button that asks your agent", () => {
       undefined,
       false
     );
-    const ask = page.locator(".wnone button").first();
+    const ask = page.locator(".wasks button").first();
     const says = ask.getByRole("status");
     await expect(ask).toHaveText("Ask for a tour");
     await ask.click();
@@ -470,7 +470,7 @@ test.describe("a button that asks your agent", () => {
         ? route.fulfill({ json: { error: "the disk is full" }, status: 500 })
         : route.continue()
     );
-    const ask = page.locator(".wnone button").first();
+    const ask = page.locator(".wasks button").first();
     await ask.click();
     await expect(ask).toHaveText("Not saved, try again");
     await expect(ask).toHaveAttribute("data-tip", "the disk is full");

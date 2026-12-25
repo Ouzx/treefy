@@ -1,33 +1,13 @@
 /* The bars held over or beside what you read, as low as their controls let them be (ADR-156), no action hidden: what each part's own
-   sheet leaves to this one, beside the heights they share (shared/base.css). Review's and Diff's headers; a pane's bar, a card's */
+   sheet leaves to this one, beside the heights they share (shared/base.css). Diff's header, a card's bar */
 .dbar {
   min-height: 36px;
   padding-block: 3px;
 }
-.phead {
-  min-height: 40px;
-  padding-block: 3px;
-}
-/* Its words beside its title where they fit whole; else on a line under it that the title's own height cuts off */
-.phead .pt {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: 8px;
-  height: 1.5em;
-  overflow: hidden;
-}
-.phead .t {
-  max-width: 100%;
-}
-.panes4 > .chgpane {
-  --stick: 39px;
-}
 .ch {
   padding-block: 4px;
 }
-.chz,
-.chz.end {
+.chz {
   margin-block: -4px;
   padding-block: 4px;
 }

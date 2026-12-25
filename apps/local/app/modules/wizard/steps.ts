@@ -8,6 +8,8 @@ import type { Weight } from "../../shared/weigh";
 import type { Anchor, Call, Doubted, Tour } from "../../types";
 import { changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
+import { joined } from "../review/one";
+import type { Joined } from "../review/one";
 import { short } from "../review/Review";
 import type { Fold } from "./walk";
 
@@ -33,6 +35,48 @@ export interface Step {
   parts?: { node: string; items: Item[] }[];
   /** The closing step's groups, each folded to a line (walk.ts). */
   folds?: Fold[];
+}
+
+const before = new WeakMap<DocView, ReadonlyMap<string, string>>();
+/** The lines a doc's reworded and moved nodes had before the change, by their ids after it: the two are one node, read once. */
+export function wasOf(v: DocView) {
+  let was = before.get(v);
+  if (!was) {
+    const all = new Map<string, string>();
+    const walk = (list: readonly Joined[]) => {
+      for (const x of list) {
+        if (x.was !== undefined) {
+          all.set(x.id, x.was);
+        }
+        walk(x.kids);
+      }
+    };
+    walk(joined(v));
+    was = all;
+    before.set(v, was);
+  }
+  return was;
+}
+/** What there is to review in a node, before and after: its words' marks and its code's, once each; undefined for none. */
+export function marksOf(v: DocView, id: string, u: Units) {
+  const keys = [id, wasOf(v).get(id)].flatMap(
+    (x) => (x !== undefined && u.node.get(`${v.doc.path}#${x}`)) || []
+  );
+  return keys.length ? [...new Set(keys)] : undefined;
+}
+/** The code changes of a node, those its line before named with them. */
+function changesOf(r: Review, v: DocView, id: string) {
+  const was = wasOf(v).get(id);
+  const now = changesFor("node", r, v, id, undefined, true);
+  const have = new Set(now.map((x) => x.key));
+  return was === undefined
+    ? now
+    : [
+        ...now,
+        ...changesFor("node", r, v, was, undefined, true).filter(
+          (x) => !have.has(x.key)
+        ),
+      ];
 }
 
 /** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */
@@ -76,13 +120,16 @@ export function fromTour(
 ): Step[] {
   return t.steps.map((s) => {
     const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
-    const node =
+    // A node reworded is there twice, its line before and its line now, by one name: the one the change leaves
+    const named =
       v && s.at.node !== undefined
-        ? [...v.m.names].find(([, n]) => n === s.at.node)?.[0]
-        : undefined;
+        ? [...v.m.names].flatMap(([id, n]) => (n === s.at.node ? [id] : []))
+        : [];
+    const node =
+      named.find((id) => v!.m.byId.get(id)!.diff !== "-") ?? named[0];
     let items: Item[] = [];
     if (v && node !== undefined) {
-      items = changesFor("node", r, v, node, undefined, true);
+      items = changesOf(r, v, node);
     } else if (s.at.file) {
       const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY];
       items = changesFor("file", r, undefined, undefined, s.at.file).filter(
@@ -94,7 +141,7 @@ export function fromTour(
     }
     const keys =
       v && node !== undefined
-        ? (u.node.get(`${v.doc.path}#${node}`) ?? [])
+        ? (marksOf(v, node, u) ?? [])
         : items.flatMap((x) => u.change.get(x.key) ?? []);
     const place =
       s.at.file && !items.length
@@ -178,13 +225,14 @@ export function autoTour(
   for (const v of [...views].sort(
     (a, b) => (rank.get(a.doc.path) ?? 1e9) - (rank.get(b.doc.path) ?? 1e9)
   )) {
+    const gone = new Set(wasOf(v).values());
     for (const id of v.m.order) {
-      const keys = u.node.get(`${v.doc.path}#${id}`);
+      const keys = gone.has(id) ? undefined : marksOf(v, id, u);
       if (!keys) {
         continue;
       }
       const label = v.m.names.get(id) ?? id;
-      const items = changesFor("node", r, v, id, undefined, true);
+      const items = changesOf(r, v, id);
       const w = weigh(hunksOf(items), !items.length);
       const first = firstOf(items, keys, u, pre, doubted, {
         doc: v.doc.path,

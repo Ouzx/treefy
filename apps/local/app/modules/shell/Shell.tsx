@@ -270,7 +270,6 @@ export function Shell() {
               "yours",
               "refresh",
               "editor",
-              "details",
               "wholeFile",
               "zen",
             ] as const)),
@@ -319,8 +318,6 @@ export function Shell() {
         }
       } else if (a === "yours") {
         void nextYours();
-      } else if (a === "details") {
-        set({ details: !settings.value.details });
       } else if (a === "wholeFile") {
         const lines = settings.value.lines === "whole" ? "around" : "whole";
         set({ lines });

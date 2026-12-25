@@ -51,14 +51,11 @@ describe("a note's place in the app, from the route it was written on", () => {
     ).toBe("Review › Hold");
     // No place: the change picked
     expect(fromRoute(r, { review })?.label).toBe("Review › Hold › hold.ts");
-    // A doc with no node picked, by its name; the flags by their mode
+    // A doc with no node picked, by its name; the PR's message by its mode
     expect(
       fromRoute({ view: "review", entry: ENTRY, doc: "docs/brew.md" }, {})
         ?.label
     ).toBe("Review › brew");
-    expect(
-      fromRoute({ view: "review", entry: ENTRY, mode: "flags" }, {})?.label
-    ).toBe("Review › Flags");
     expect(
       fromRoute({ view: "review", entry: ENTRY, mode: "pr" }, {})?.label
     ).toBe("Review › PR");
@@ -216,7 +213,7 @@ describe("the route a note's place goes back to", () => {
         hunk: 0,
         commits: "a1..b2",
       },
-      { view: "review", entry: ENTRY, mode: "flags" },
+      { view: "review", entry: ENTRY, mode: "pr" },
       { view: "wizard", entry: ENTRY, step: 2 },
       {
         view: "files",

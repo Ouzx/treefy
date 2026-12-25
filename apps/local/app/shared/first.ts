@@ -1,12 +1,4 @@
-import { changeMark } from "@treefy/core";
-import type {
-  Call,
-  Doubted,
-  FileChange,
-  Hunk,
-  Tour,
-  TourStep,
-} from "@treefy/core";
+import type { Call, Doubted, Hunk, Tour, TourStep } from "@treefy/core";
 
 import { byWeight } from "./weigh";
 import type { Weight } from "./weigh";
@@ -173,57 +165,6 @@ export const byReading = (
     weight: number;
   }
 ) => tier(a) - tier(b) || byWeight(a, b);
-
-/** What to read before the rest: a pre-review's call, a doubt, or a must-read change not yet checked. */
-export type First =
-  | { kind: "✗" | "?"; step: TourStep }
-  | { kind: "doubt"; d: Doubted }
-  | { kind: "must"; file: string; hunk: number; mark: string };
-
-/**
- * What the person reads first, in order: the pre-review's ✗ calls, its ? calls, the doubts by file and line, then the must-read changes,
- * by file; a doubt or a must-read change leaves once its change is checked, a call stays, a verdict to act on. Empty when there's nothing.
- */
-export function readFirst(
-  pre: Tour | null | undefined,
-  doubted: readonly Doubted[],
-  files: readonly FileChange[],
-  must: ReadonlySet<string>,
-  marked: ReadonlySet<string>
-): First[] {
-  const at = new Map(files.map((f, i) => [f.path, i]));
-  const open = (d: Doubted) => {
-    const f = files[at.get(d.file) ?? -1];
-    return !f || !marked.has(changeMark(f, d.hunk));
-  };
-  const calls = (c: "✗" | "?"): First[] =>
-    (pre?.steps ?? [])
-      .filter((s) => s.call === c)
-      .map((step) => ({ kind: c, step }));
-  return [
-    ...calls("✗"),
-    ...calls("?"),
-    ...doubted
-      .filter(open)
-      .sort(
-        (a, b) =>
-          (at.get(a.file) ?? 1e9) - (at.get(b.file) ?? 1e9) ||
-          a.lines[0] - b.lines[0]
-      )
-      .map((d): First => ({ kind: "doubt", d })),
-    ...files.flatMap((f) =>
-      // A file with no hunk, moved as it is or a binary, is one change
-      (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).flatMap(
-        (hunk): First[] => {
-          const mark = changeMark(f, hunk);
-          return must.has(mark) && !marked.has(mark)
-            ? [{ kind: "must", file: f.path, hunk, mark }]
-            : [];
-        }
-      )
-    ),
-  ];
-}
 
 /**
  * What a written tour leaves out, as steps after its own: each step of the walk by weight that holds marks no step before it

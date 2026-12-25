@@ -270,8 +270,6 @@ export const DOTS = {
   add: "Added in this change",
   del: "Removed in this change",
   done: "Reviewed",
-  lit: "On the way to a doc this change touches",
-  warn: "Code no node explains",
 };
 
 /** The lines of the levels above a node, its connector, the line down to its children, and its dot: a fold button when it has children. */

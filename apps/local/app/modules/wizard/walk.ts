@@ -117,7 +117,7 @@ export function walkOf({
       : []),
     ...fold(
       "Needs no node, says your agent",
-      "Your agent answered their flags: its reasons are below.",
+      "It says why, below.",
       loose.filter((x) => !kind(x) && excused.has(x.f.path))
     ),
     ...KINDS.flatMap(([k, title, why]) =>
@@ -136,7 +136,7 @@ export function walkOf({
       ? [
           {
             title: MISSING,
-            text: "No tree doc names this code, and no one said why it needs none: a node is missing, or its flag's answer.",
+            text: "No tree doc names this code, and your agent hasn't said why it needs none.",
             at: { file: missing[0]!.f.path },
             items: missing,
             keys: keysOf(missing),

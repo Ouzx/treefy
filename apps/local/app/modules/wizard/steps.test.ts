@@ -1,6 +1,8 @@
+import { docDiff, treeDoc } from "@treefy/core";
 import type { FileChange, Review, Tour } from "@treefy/core";
 import { expect, test } from "vitest";
 
+import { docView } from "../../shared/derive";
 import { units } from "../../shared/marks";
 
 // The store sets the page's theme and sizes on the document: a stand-in for the browser's
@@ -14,7 +16,7 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { fromTour } = await import("./steps");
+const { autoTour, fromTour } = await import("./steps");
 
 const file = (path: string): FileChange => ({
   path,
@@ -52,4 +54,73 @@ test("a tour's step says what in it wants a look first: the pre-review's call on
     ["pay.ts", "?", false],
     ["log.ts", undefined, true],
   ]);
+});
+
+test("a node the change reworded is one step, with the marks of its words before and after and of the code either line names; a tour's step on it too", () => {
+  const doc = (paid: string) =>
+    treeDoc(
+      `# Orders\n\n\`\`\`tree\nOrders\n├── Paid → ${paid} (src/pay.ts#pay)\n└── Sent → by post\n\`\`\`\n`
+    )!;
+  const review = {
+    files: [file("src/pay.ts"), file("src/card.ts")],
+    docs: [
+      {
+        path: "docs/orders.md",
+        title: "Orders",
+        status: "modified",
+        attach: [],
+        ...docDiff(doc("by card"), doc("by card or by phone")),
+      },
+    ],
+    links: [],
+    flags: [],
+  } as unknown as Review;
+  const v = docView(review, review.docs[0]!);
+  const [was, now] = ["-", "+"].map((d) =>
+    v.m.order.find((id) => v.m.byId.get(id)!.diff === d)!
+  ) as [string, string];
+  const link = (path: string, node: string) => ({
+    file: path,
+    hunk: 0,
+    doc: "docs/orders.md",
+    node,
+    ref: path,
+    by: "path" as const,
+  });
+  // The code its line before named, and the code both name
+  review.links = [
+    link("src/card.ts", was),
+    link("src/pay.ts", was),
+    link("src/pay.ts", now),
+  ];
+  const views = [docView(review, review.docs[0]!)];
+  const u = units(review, views);
+  const all = [...u.node.values()].flat();
+  expect(new Set(all).size).toBe(4);
+  const auto = autoTour(review, views, u, new Map(), undefined, []);
+  const own = fromTour(
+    {
+      steps: [
+        {
+          title: "How it's paid",
+          text: "",
+          at: { doc: "docs/orders.md", node: "Paid" },
+        },
+      ],
+    } as unknown as Tour,
+    review,
+    views,
+    u,
+    undefined,
+    []
+  );
+  for (const [step, ...more] of [auto, own]) {
+    expect(more).toEqual([]);
+    expect(step!.node).toBe(now);
+    expect(new Set(step!.keys)).toEqual(new Set(all));
+    expect(step!.items.map((x) => x.f.path)).toEqual([
+      "src/pay.ts",
+      "src/card.ts",
+    ]);
+  }
 });

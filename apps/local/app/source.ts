@@ -1,5 +1,5 @@
 import { hash } from "@treefy/core";
-import type { TasksSaid, FileChange, Hunk } from "@treefy/core";
+import type { TasksSaid, FileChange } from "@treefy/core";
 
 import {
   applied,
@@ -597,14 +597,6 @@ export function api(key?: string): Source {
         })
       );
     },
-    hunk: async (name, ask) =>
-      (
-        await json<{ hunks: Hunk[] }>(`/api/hunk?${of(name)}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(ask),
-        })
-      ).hunks,
   };
 }
 

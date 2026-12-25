@@ -35,9 +35,7 @@ test.describe("the Wizard marks a step whole", () => {
       page,
     }) => {
       await open(page, `#wizard?entry=${commit("MUST")}&step=0`);
-      await expect(
-        page.locator(".wmain .chg", { hasText: "must read" })
-      ).toHaveCount(2);
+      await expect(page.locator(".wmain .chg")).toHaveCount(2);
       expect(await done(page)).toEqual({ steps: 0, cards: 0 });
       await mark(page);
       await expect.poll(async () => (await done(page)).steps).toBe(1);
@@ -433,11 +431,11 @@ test.describe("glass on what's stuck, an icon that answers the pointer", () => {
         .first()
         .evaluate((el) => [
           getComputedStyle(el, "::before").backdropFilter,
-          getComputedStyle(el).backgroundColor,
+          getComputedStyle(el, "::before").backgroundColor,
         ]);
     expect((await glass())[0]).toBe("none");
     await wheel(page, ".chgpane", 6, 100);
-    expect((await glass())[0]).toMatch(/^blur/);
+    await expect.poll(async () => (await glass())[0]).toMatch(/^blur/);
     const cdp = await page.context().newCDPSession(page);
     await cdp.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-transparency", value: "reduce" }],

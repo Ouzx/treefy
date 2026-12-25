@@ -349,7 +349,6 @@ describe("guards and the app", () => {
       "POST /api/linked",
       "POST /api/linked/dismiss",
       "POST /api/links",
-      "POST /api/hunk",
       "POST /api/launch",
       "POST /api/suggestion",
     ]) {

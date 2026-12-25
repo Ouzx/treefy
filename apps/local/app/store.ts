@@ -36,7 +36,7 @@ export type View =
   | "draw";
 /** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
 export type Tab = Exclude<View, "draw">;
-export type Mode = "split" | "map" | "flags" | "pr";
+export type Mode = "split" | "pr";
 const VIEWS: View[] = [
   "overview",
   "review",
@@ -136,22 +136,8 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   /** The color theme, a palette the theme picks the light or the dark of. */
   colors: (typeof COLORS)[number]["id"];
-  /** Trees drawn with lines and dots, or with the text rails the docs hold. */
-  tree: "modern" | "classic";
-  /** Every node in full; else each on one line, the picked one in full. */
-  details: boolean;
   sound: boolean;
-  /** Unchecking rings too, with sounds of its own. */
-  unsound: boolean;
   volume: number;
-  /** After a check, go on to the next thing to review. */
-  advance: boolean;
-  /** Reviewed changes show as one line until opened. */
-  fold: boolean;
-  /** A file's changes in a list each a card of its own, else the file's changes in a row one card. */
-  split: boolean;
-  /** Where a change's check sits in its header: at its right end, as GitHub's Viewed, or at its left, before its file. */
-  check: "left" | "right";
   wrap: boolean;
   /** The code's font size, in pixels. */
   code: number;
@@ -164,10 +150,6 @@ export interface Settings {
   toured: boolean;
   /** A tab's width in code, in spaces. */
   tabWidth: 2 | 4 | 8;
-  /** The indentation every shown line of a change shares, left out, so deep code reads at the left. */
-  dedent: boolean;
-  /** Space pressed twice on a reviewed change or node unmarks it, beside Ctrl and Space. */
-  doubleSpace: boolean;
   /**
    * A card's lines: only those around the changes, a row opening the rest, or the whole file after the change with its changes in it.
    * Kept under a new name in round 17, when around the changes became the default again, so a whole file kept as round 10's default
@@ -180,35 +162,23 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
-  /** Review's read-first row under its header; N goes to the next one to read first either way (ADR-116). */
-  readFirst: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
   sessionTab: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
   colors: "treefy",
-  tree: "modern",
-  details: false,
   sound: true,
-  unsound: false,
   volume: 0.6,
-  advance: true,
-  fold: true,
-  split: false,
-  check: "right",
   wrap: false,
   code: 13,
   scale: "auto",
   toured: false,
   tabWidth: 4,
-  dedent: true,
-  doubleSpace: false,
   lines: "around",
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
-  readFirst: false,
   sessionTab: true,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
@@ -944,13 +914,9 @@ export async function loadNotes(force = false) {
 }
 effect(() => void (name.value, loadNotes()));
 
-/**
- * What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard); and
- * where the key for the next thing to read first goes, while Review shows a list of them.
- */
+/** What the key that adds to the review session adds where you are: the view sets it (the pick in Review, the step in the Wizard). */
 export const here: {
   note?: () => void;
-  first?: () => void;
   /** The pane the arrows scroll, what you read: a view's right side, whichever side the keys are on (ADR-111). */
   read?: () => Element | null | undefined;
 } = {};

@@ -89,7 +89,7 @@ import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
-import { autoTour, fromTour, HEAD, stepId } from "./steps";
+import { autoTour, fromTour, HEAD, marksOf, stepId, wasOf } from "./steps";
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
@@ -304,13 +304,16 @@ function Walk({
     }
   };
   // F, anywhere, adds the step to the review session
-  useEffect(() => {
+  useLayoutEffect(() => {
     here.note = step && (() => writeNote(step.at));
     // The arrows scroll the step's cards, whichever side the keys are on
     here.read = () => document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.read = undefined));
   });
-  useEffect(() => document.querySelector(".wmain")?.scrollTo({ top: 0 }), [i]);
+  useLayoutEffect(
+    () => document.querySelector(".wmain")?.scrollTo({ top: 0 }),
+    [i]
+  );
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
   useWidth(main);
@@ -361,7 +364,7 @@ function Walk({
           )
         : hunkIn(main.current, key)?.closest(".chg");
   // A new step opens on the steps; gone on from among the changes, at its first change left
-  useEffect(() => {
+  useLayoutEffect(() => {
     const go = into.current;
     into.current = false;
     setPick(go ? HEAD : undefined);
@@ -437,7 +440,8 @@ function Walk({
   // unmarks it; Shift and Enter goes on to the next step, Shift and Backspace back, in its changes when you were in them
   const first = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => {
+  // Attached before the paint: a key right behind another acts on the step that one went to
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || covered()) {
         return;
@@ -614,7 +618,10 @@ function Walk({
             lead={lead}
             parts={
               step?.v && node !== undefined
-                ? [{ v: step.v, id: node }]
+                ? [node, wasOf(step.v).get(node) ?? node].map((x) => ({
+                    v: step.v!,
+                    id: x,
+                  }))
                 : undefined
             }
             onPick={() => setPick(its[0]!.key)}
@@ -715,7 +722,7 @@ function Walk({
                       {doneAt(k) ? <Check size={11} /> : k + 1}
                     </span>
                     <span class="wt">{s.title}</span>
-                    {s.call && <CallMark call={s.call} />}
+                    {s.call && s.call !== "✓" && <CallMark call={s.call} />}
                   </button>
                 </li>
               </Fragment>
@@ -879,6 +886,10 @@ function Context({
         ids.add(x);
       }
     }
+    // A reworded node is one row, as the change leaves it: its line before is read in its words
+    for (const was of wasOf(v).values()) {
+      ids.delete(was);
+    }
     return ids;
   }, [v, shown.join(",")]);
   const codes = useMemo(() => {
@@ -891,7 +902,7 @@ function Context({
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
     calls: nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
-    state: stateOf(u.node.get(`${v.doc.path}#${x}`), m),
+    state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,
   });

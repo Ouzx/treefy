@@ -39,23 +39,29 @@ for (const theme of ["light", "dark"] as const) {
         });
       }
 
-      test("Help's shortcuts fit their dialog", async ({ page }) => {
+      test("Help: a review's keys and marks, then every key, fit their dialog", async ({
+        page,
+      }) => {
         await open(page, views.review, theme);
         await page.keyboard.press("F1");
         // It opens in its search, where → turns the tabs while it's empty
         await expect(
           page.getByRole("searchbox", { name: "Search the help" })
         ).toBeFocused();
-        await page.keyboard.press("ArrowRight");
-        await expect(
-          page.locator(".modal .dtabs [aria-selected=true]")
-        ).toHaveText(/Shortcuts/);
-        const fits = await page.evaluate(() => {
-          const mb = document.querySelector(".modal .mb")!;
-          return mb.scrollWidth <= mb.clientWidth + 1;
-        });
-        expect(fits).toBe(true);
-        await expect(page).toHaveScreenshot(`help-${width}-${theme}.png`);
+        for (const tab of ["Start", "Keys"]) {
+          await expect(
+            page.locator(".modal .dtabs [aria-selected=true]")
+          ).toHaveText(tab);
+          const fits = await page.evaluate(() => {
+            const mb = document.querySelector(".modal .mb")!;
+            return mb.scrollWidth <= mb.clientWidth + 1;
+          });
+          expect(fits, tab).toBe(true);
+          await expect(page).toHaveScreenshot(
+            `help-${tab.toLowerCase()}-${width}-${theme}.png`
+          );
+          await page.keyboard.press("ArrowRight");
+        }
       });
 
       test("Settings: its groups' titles plain to see", async ({ page }) => {
@@ -192,7 +198,7 @@ test.describe("a long file read whole", () => {
 test.describe("a long card's minimap", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("takes the theme's colors as L switches it, not only when first drawn", async ({
+  test("takes the theme's colors as Settings switches it, not only when first drawn", async ({
     page,
   }) => {
     await open(
@@ -210,9 +216,12 @@ test.describe("a long card's minimap", () => {
         ].join(",")
       );
     const dark = await drawn();
-    await page.keyboard.press("KeyL");
-    await page.waitForTimeout(300);
-    expect(await drawn()).not.toBe(dark);
+    await page.keyboard.press("KeyP");
+    await page
+      .locator(".srow", { hasText: "Theme" })
+      .getByRole("button", { name: "Light" })
+      .click();
+    await expect.poll(drawn).not.toBe(dark);
   });
 });
 
@@ -1892,6 +1901,9 @@ test.describe("Files with no hint row (round 13)", () => {
   });
 });
 
+/** How tall the top bar and the tabs are together, at 100%. */
+const BARS = 79;
+
 test.describe("zen mode and auto zen (round 13)", () => {
   for (const width of [390, 1440]) {
     test.describe(`${width}px`, () => {
@@ -1921,7 +1933,7 @@ test.describe("zen mode and auto zen (round 13)", () => {
         page,
       }) => {
         await open(page, views.diff);
-        expect(await barTop(page)).toBe(101);
+        expect(await barTop(page)).toBe(BARS);
         await page.keyboard.press("Alt+KeyZ");
         await expect.poll(() => hidden(page)).toBe(true);
         await expect.poll(() => barTop(page)).toBe(0);
@@ -1932,7 +1944,7 @@ test.describe("zen mode and auto zen (round 13)", () => {
         ).toBe(height);
         expect(await overflow(page)).toEqual([]);
         await page.keyboard.press("Alt+KeyZ");
-        await expect.poll(() => barTop(page)).toBe(101);
+        await expect.poll(() => barTop(page)).toBe(BARS);
         expect(await hidden(page)).toBe(false);
       });
 
@@ -1948,29 +1960,8 @@ test.describe("zen mode and auto zen (round 13)", () => {
         await page.waitForTimeout(500);
         await page.keyboard.press("Control+Shift+KeyP");
         await page.keyboard.type("Zen");
-        await expect(page.locator(".palette .pi.on .pl")).toHaveText(
-          /^Zen mode/
-        );
+        await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^Zen: /);
         await page.keyboard.press("Enter");
-        await expect.poll(() => hidden(page)).toBe(true);
-      });
-
-      test("with auto zen off, a scroll down keeps the bars; the key still folds them", async ({
-        page,
-      }) => {
-        await open(page, views.diff);
-        await page.evaluate(() =>
-          localStorage.setItem(
-            "treefy:settings",
-            JSON.stringify({ toured: true, theme: "dark", autoZen: false })
-          )
-        );
-        await page.reload();
-        await page.locator(".dbar").waitFor();
-        await wheel(page, 300);
-        await page.waitForTimeout(600);
-        expect(await hidden(page)).toBe(false);
-        await page.keyboard.press("Alt+KeyZ");
         await expect.poll(() => hidden(page)).toBe(true);
       });
     });
@@ -2041,11 +2032,11 @@ test.describe("zen mode and auto zen (round 13)", () => {
     const pane = page.locator(".diffpanes > .chgpane");
     await pane.evaluate((el) => (el.scrollTop = el.scrollHeight / 2));
     await page.waitForTimeout(900);
-    for (const to of [0, 101]) {
+    for (const to of [0, BARS]) {
       const frames = await slide();
       // Mid-slide frames, the bars partly away: the cards come with them, and the 12 px Diff's header is cut by, and fill the window
       // to its foot
-      expect(frames.some((f) => f.bar > 5 && f.bar < 96)).toBe(true);
+      expect(frames.some((f) => f.bar > 5 && f.bar < BARS - 5)).toBe(true);
       for (const f of frames) {
         expect(
           Math.abs(f.line - f.bar - (frames[0]!.line - frames[0]!.bar))
@@ -2072,7 +2063,7 @@ test.describe("zen mode and auto zen (round 13)", () => {
     ).toBeLessThanOrEqual(1);
     // With less motion asked for, they're back at once
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect((await slide())[1]!.bar).toBe(101);
+    expect((await slide())[1]!.bar).toBe(BARS);
   });
 
   for (const theme of ["light", "dark"] as const) {
@@ -2158,18 +2149,18 @@ test.describe("slim headers in zen (ADR-135)", () => {
     `${view}?entry=commit%3A${process.env.TREEFY_E2E_MANY}`;
 
   for (const [name, view, full] of [
-    ["Review", "#review", { full: 55, file: 99 }],
-    ["Diff", "#diff", { full: 45, file: 89 }],
+    ["Review", "#review", { full: 55, file: 91 }],
+    ["Diff", "#diff", { full: 39, file: 75 }],
   ] as const) {
-    test(`${name}: one line and a file bar of 29 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
+    test(`${name}: one line and a file bar of 26 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
       page,
     }) => {
       await open(page, long(view), "dark", undefined, undefined, false);
       await down(page);
       expect(await bars(page)).toEqual({
-        line: 33,
+        line: 28,
         full: 0,
-        file: 62,
+        file: 28 + 26,
       });
       const was = await line(page);
       await page.mouse.move(1200, 20);
@@ -2185,9 +2176,9 @@ test.describe("slim headers in zen (ADR-135)", () => {
       await expect.poll(() => state(page)).toBe("slim");
       await page.waitForTimeout(400);
       expect(await bars(page)).toEqual({
-        line: 33,
+        line: 28,
         full: 0,
-        file: 62,
+        file: 28 + 26,
       });
       expect(await line(page)).toEqual(was);
     });
@@ -2206,7 +2197,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
     expect(await button.boundingBox()).toEqual(was);
   });
 
-  test("the Wizard has no header over what you read: its file bar alone, 29 px", async ({
+  test("the Wizard has no header over what you read: its file bar alone, 26 px", async ({
     page,
   }) => {
     await open(
@@ -2218,7 +2209,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
       false
     );
     await down(page);
-    expect((await bars(page)).file).toBe(29);
+    expect((await bars(page)).file).toBe(26);
   });
 
   test("Tab into the header brings it back, out of it slims it; the commits' picker opened by its key shows its header", async ({
@@ -2311,84 +2302,25 @@ test.describe("slim headers in zen (ADR-135)", () => {
       tops.slice(1).forEach((t, i) => {
         expect((t - tops[i]!) * way).toBeGreaterThanOrEqual(-0.5);
       });
-      // The app's bars, 101 px, and the header's 69 cut to 33
-      expect((tops.at(-1)! - tops[0]!) * way).toBeGreaterThan(100);
-      expect((tops.at(-1)! - tops[0]!) * way).toBeLessThan(138 * 1.1);
+      // The app's bars, 79 px, and as they fold the header's cut to its line, which stays a line on the way back
+      const by = (tops.at(-1)! - tops[0]!) * way;
+      expect(by).toBeGreaterThan(folded ? 95 : 79);
+      expect(by).toBeLessThan(folded ? 130 : 95);
       await page.waitForTimeout(900);
     }
   });
 
-  for (const autoZen of [false, true]) {
-    test(`Squeeze more, auto zen ${autoZen ? "on" : "off"}: a scroll up brings the header back whole, room made for it, down to the page's top; a scroll down slims it, and a new view starts slim`, async ({
-      page,
-    }) => {
-      const errors: string[] = [];
-      page.on("pageerror", (e) => errors.push(String(e)));
-      await open(page, long("#review"), "dark", undefined, undefined, false, {
-        squeeze: true,
-        autoZen,
-        lines: "whole",
-      });
-      const at = async () => ({
-        state: await state(page),
-        zen: await page.evaluate(() =>
-          document.documentElement.classList.contains("zen")
-        ),
-      });
-      const wheel = async (dy: number) => {
-        for (let i = 0; i < 6; i++) {
-          await page.mouse.wheel(0, dy / 6);
-          await page.waitForTimeout(30);
-        }
-        await page.waitForTimeout(900);
-      };
-      await page.mouse.move(1200, 700);
-      expect(await at()).toEqual({ state: "slim", zen: false });
-      await wheel(900);
-      expect(await at()).toEqual({ state: "slim", zen: autoZen });
-      await wheel(-120);
-      expect(await at()).toEqual({ state: undefined, zen: false });
-      // Whole, in its own room: the panes start under it
-      const room = () =>
-        page.evaluate(() => {
-          const full = document
-            .querySelector(".zfull")!
-            .getBoundingClientRect();
-          const panes = document
-            .querySelector(".zhead")!
-            .nextElementSibling!.getBoundingClientRect();
-          return { tall: full.height > 40, under: panes.top - full.bottom };
-        });
-      const whole = await room();
-      expect(whole.tall).toBe(true);
-      expect(Math.abs(whole.under)).toBeLessThan(1);
-      await wheel(-2000);
-      expect(await at()).toEqual({ state: undefined, zen: false });
-      expect(Math.abs((await room()).under)).toBeLessThan(1);
-      await wheel(600);
-      expect(await at()).toEqual({ state: "slim", zen: autoZen });
-      // Whole again, then another view: slim
-      await wheel(-120);
-      expect((await at()).state).toBeUndefined();
-      await page.keyboard.press("Digit4");
-      await expect(page).toHaveURL(/#diff/);
-      await expect.poll(() => state(page)).toBe("slim");
-      expect(errors).toEqual([]);
-    });
-  }
-
-  test("Squeeze more: slim out of zen as in it, and slimmer; the pointer resting on the line opens the header, one passing over it doesn't", async ({
+  test("out of zen the line stays as you read on; the pointer resting on it opens the header, one passing over it doesn't", async ({
     page,
   }) => {
-    await open(page, long("#review"), "dark", undefined, undefined, false, {
-      squeeze: true,
-      autoZen: false,
-      lines: "whole",
-    });
-    await page.locator(".chgpane").evaluate((el) => (el.scrollTop = 1500));
-    await page.waitForTimeout(500);
+    await open(page, long("#review"), "dark", undefined, undefined, false);
+    await down(page);
+    // A little up: the bars are back, the line under them
+    await page.mouse.move(1200, 700);
+    await page.mouse.wheel(0, -40);
+    await page.waitForTimeout(900);
     const slim = { line: 79 + 28, full: 0, file: 79 + 28 + 26 };
-    expect(await bars(page)).toEqual(slim);
+    expect(await bars(page)).toMatchObject(slim);
     const was = await line(page);
     // On its way to the tabs
     await page.mouse.move(1200, 600);
@@ -2406,10 +2338,10 @@ test.describe("slim headers in zen (ADR-135)", () => {
     // In zen, the bars gone too, and back
     await page.keyboard.press("Alt+KeyZ");
     await page.waitForTimeout(700);
-    expect(await bars(page)).toEqual({ ...slim, line: 28, file: 28 + 26 });
+    expect(await bars(page)).toMatchObject({ line: 28, file: 28 + 26 });
     await page.keyboard.press("Alt+KeyZ");
     await page.waitForTimeout(700);
-    expect(await bars(page)).toEqual(slim);
+    expect(await bars(page)).toMatchObject(slim);
   });
 });
 
@@ -2452,30 +2384,6 @@ test.describe("round 19's frame (ADR-141)", () => {
     });
   }
 
-  test("the legend beside Help, an icon alone; H opens it under its button and shuts it", async ({
-    page,
-  }) => {
-    await open(page, REVIEW);
-    const legend = page.locator(".topbar .lgdbtn");
-    await expect(legend).toHaveText("");
-    expect(
-      await legend.evaluate((el) =>
-        [...el.parentElement!.children].at(-1)!.getAttribute("aria-label")
-      )
-    ).toBe("Keyboard shortcuts");
-    await expect(page.locator("nav.tabs .btn")).toHaveCount(0);
-    await page.keyboard.press("KeyH");
-    const box = page.locator("#dotkey");
-    await expect(box).toBeVisible();
-    await page.waitForTimeout(400);
-    const at = (await box.boundingBox())!;
-    const by = (await legend.boundingBox())!;
-    expect(at.y).toBeGreaterThanOrEqual(by.y + by.height);
-    expect(Math.abs(at.x + at.width - by.x - by.width)).toBeLessThan(2);
-    await page.keyboard.press("KeyH");
-    await expect(box).toBeHidden();
-  });
-
   test("Settings' search: open, you type at once, both tabs' rows left by their words, a letter left out too, Enter on to the first; Esc empties it, then closes", async ({
     page,
   }) => {
@@ -2485,15 +2393,19 @@ test.describe("round 19's frame (ADR-141)", () => {
     const rows = page.locator(".sbody2 .srow .sl");
     await page.keyboard.type("marks");
     await expect(field).toHaveValue("marks");
-    // One of the Project tab's, and System's whose words hold it
+    // One of the Project tab's, and System's by its words
     await expect(rows.filter({ hasText: "Review marks" })).toHaveCount(1);
-    await expect(rows.filter({ hasText: "Double Space" })).toHaveCount(1);
     await expect(rows.filter({ hasText: "Theme" })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.keyboard.type("change");
+    await expect(rows.filter({ hasText: "Lines around a change" })).toHaveCount(
+      1
+    );
     await expect
       .poll(() => page.evaluate(() => CSS.highlights.get("set-all")?.size ?? 0))
       .toBeGreaterThan(1);
-    await field.fill("dble spce");
-    await expect(rows.filter({ hasText: "Double Space" })).toHaveCount(1);
+    await field.fill("mnmap");
+    await expect(rows.filter({ hasText: "Minimap" })).toHaveCount(1);
     await field.fill("ferry");
     await expect(page.getByText("Nothing called that.")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -2517,7 +2429,7 @@ test.describe("round 19's frame (ADR-141)", () => {
     await expect(field).toHaveValue("u");
     await field.fill("wrap");
     await page.keyboard.press("Enter");
-    const wrap = page.getByRole("switch", { name: "Wrap long lines of code" });
+    const wrap = page.getByRole("switch", { name: "Wrap long lines" });
     await expect(wrap).toBeFocused();
     await page.keyboard.press("KeyD");
     await expect(wrap).toHaveAttribute("aria-checked", "true");
@@ -2551,24 +2463,26 @@ test.describe("round 19's frame (ADR-141)", () => {
       found.locator("h4", { hasText: /^Everywhere: / }).first()
     ).toBeVisible();
     await expect(
-      found.locator(".krow", { hasText: "Mark what you picked reviewed" })
+      found.locator(".krow", { hasText: "Reviewed, and on to the next" })
     ).not.toHaveCount(0);
     await expect(found.locator(".dk").first()).toBeVisible();
     await expect(found.locator(".tours button").first()).toBeVisible();
     await expect(page.locator(".modal [aria-selected=true]")).toHaveCount(0);
     // A key by its cap, and a word with a letter left out
     await field.fill("alt z");
-    await expect(found.locator(".krow").first()).toContainText("Zen mode");
+    await expect(found.locator(".krow").first()).toContainText(
+      "Zen: the bars away"
+    );
     await field.fill("whtespace");
     await expect(
-      found.locator(".krow", { hasText: "whitespace-only" }).first()
+      found.locator(".krow", { hasText: "Whitespace-only" }).first()
     ).toBeVisible();
     await field.fill("ferry");
     await expect(found).toHaveText("Nothing in Help says “ferry”.");
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue("");
     await expect(page.locator(".modal [aria-selected=true]")).toHaveText(
-      "Legend"
+      "Start"
     );
     await field.fill("tree motions");
     await found.locator(".tours button", { hasText: "Tree motions" }).click();
@@ -2584,7 +2498,7 @@ test.describe("round 19's frame (ADR-141)", () => {
     const rows = await page
       .locator(".sbody2 .srow:has(.sc button, .sc input) .sl")
       .allTextContents();
-    expect(rows.length).toBeGreaterThan(20);
+    expect(rows.length).toBeGreaterThan(10);
     const seen: string[] = [];
     for (let i = 0; i < rows.length + 4; i++) {
       // Out of the search, on to the first row; then the keys
@@ -2621,68 +2535,6 @@ test.describe("round 19's frame (ADR-141)", () => {
         })
       ).toBe(true);
     }
-  });
-
-  for (const width of [1024, 1440]) {
-    test(`${width}px: Show shortcuts puts each control's key on it, no bar taller and nothing past an edge; off, none`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      for (const hash of [REVIEW, views.diff, views.files, views.prs]) {
-        await open(page, hash, "dark", undefined, undefined, true, {
-          showKeys: true,
-        });
-        if (hash === views.diff) {
-          await page.keyboard.press("KeyS");
-          await page.waitForTimeout(400);
-        }
-        const caps = await page.evaluate(() => {
-          const shown = [
-            ...document.querySelectorAll<HTMLElement>("[data-cap]"),
-          ].filter(
-            (el) =>
-              el.getClientRects().length > 0 &&
-              getComputedStyle(el, "::after").content !== "none"
-          );
-          return shown.map((el) => el.dataset.cap);
-        });
-        expect(caps).toEqual(expect.arrayContaining(["1", "7", "H", "?"]));
-        expect(await overflow(page)).toEqual([]);
-        // The top bar and the tabs as tall as without them, no row wrapped
-        expect(
-          await page.locator(".topbar").evaluate((el) => el.offsetHeight)
-        ).toBe(101);
-      }
-      await expect(page).toHaveScreenshot(`shortcuts-${width}.png`);
-      await open(page, REVIEW);
-      expect(
-        await page
-          .locator(".tab")
-          .first()
-          .evaluate((el) => getComputedStyle(el, "::after").content)
-      ).toBe("none");
-    });
-  }
-
-  test("the tour's last step asks for the keys on the buttons, and sets it as it's pressed", async ({
-    page,
-  }) => {
-    await open(page, "#overview", "dark", undefined, undefined, false, {
-      toured: false,
-    });
-    await page.locator(".tour-offer button", { hasText: "Yes" }).click();
-    const n = page.locator(".tour-card .tour-h .tour-n");
-    await expect(n).toHaveText(/^1 of /);
-    const all = Number((await n.textContent())!.split(" ").at(-1));
-    for (let i = 1; i < all; i++) {
-      await expect(page.locator(".tour-ask")).toHaveCount(0);
-      await page.keyboard.press("KeyD");
-      await expect(n).toHaveText(`${i + 1} of ${all}`);
-    }
-    await page.locator(".tour-ask button", { hasText: "Yes" }).click();
-    await expect(page.locator("html")).toHaveClass(/show-keys/);
-    await page.locator(".tour-ask button", { hasText: "No" }).click();
-    await expect(page.locator("html")).not.toHaveClass(/show-keys/);
   });
 });
 
@@ -3433,8 +3285,8 @@ test.describe("keys and a pointer react-doctor asked for", () => {
   }) => {
     await open(page, views.review);
     await page.keyboard.press("Control+Shift+KeyP");
-    await page.keyboard.type("Flags");
-    await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^Flags/);
+    await page.keyboard.type("Settings");
+    await expect(page.locator(".palette .pi.on .pl")).toHaveText("Settings");
     await page
       .locator(".palette input")
       .dispatchEvent("keydown", { key: "Enter", isComposing: true });
@@ -4567,94 +4419,34 @@ async function readBefore(page: Page) {
   );
 }
 
-test.describe("the minimap's sizes (round 19)", () => {
-  for (const width of [1440, 390]) {
-    test(`${width}px: at each size, the toggle of what moved since your review and the code stay clear of the strip`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await readBefore(page);
-      for (const [size, wide] of Object.entries({
-        s: 8,
-        m: 14,
-        l: 22,
-        xl: 32,
-      })) {
-        await open(
-          page,
-          `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`,
-          "dark",
-          undefined,
-          undefined,
-          true,
-          { lines: "whole", minimapSize: size }
-        );
-        await page
-          .locator(".sincetoggle button", { hasText: "Whole" })
-          .click({ timeout: 5000 });
-        await page.locator(".minimap.on").waitFor();
-        await page.waitForTimeout(300);
-        const at = await page.evaluate(() => {
-          const of = (s: string) =>
-            document.querySelector(s)!.getBoundingClientRect();
-          return {
-            strip: of(".minimap .mm").width,
-            left: of(".minimap .mmview").left,
-            toggle: of(".sincetoggle").right,
-            code: of(".minimap ~ .cscroll").right,
-            // The chips of the nodes that name the card's code, over its lines: never under the switch
-            under: [...document.querySelectorAll(".chg .cx .chip")].filter(
-              (c) => {
-                const [a, b] = [c.getBoundingClientRect(), of(".sincetoggle")];
-                return a.right > b.left && a.bottom > b.top && a.top < b.bottom;
-              }
-            ).length,
-          };
-        });
-        expect(at.under).toBe(0);
-        expect(at.strip).toBe(wide);
-        expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
-        expect(at.code).toBeLessThanOrEqual(at.left);
-        expect(await overflow(page)).toEqual([]);
-      }
-    });
-  }
-
-  test("picked in Settings, every strip takes it at once, its drawing with it; a press on the widest lands where it points", async ({
+for (const width of [1440, 390]) {
+  test(`${width}px: the toggle of what moved since your review and the code stay clear of the minimap's strip`, async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.setViewportSize({ width, height: 900 });
+    await readBefore(page);
     await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
-    const strip = page.locator(".minimap.on .mm");
-    await strip.waitFor();
-    await page.keyboard.press("KeyP");
     await page
-      .locator(".srow", { hasText: "Minimap size" })
-      .getByRole("button", { name: "XL", exact: true })
-      .click();
-    await page.keyboard.press("Escape");
-    await expect
-      .poll(() =>
-        strip.evaluate((c: HTMLCanvasElement) => [c.width, c.clientWidth])
-      )
-      .toEqual([32, 32]);
-    const box = (await strip.boundingBox())!;
-    await page.mouse.click(box.x + 28, box.y + box.height * 0.9);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const r = document.querySelector(".chgpane")!.getBoundingClientRect();
-          return Number(
-            document
-              .elementFromPoint(r.left + 300, r.top + r.height / 2)
-              ?.closest(".cl")
-              ?.querySelector(".ln")?.textContent
-          );
-        })
-      )
-      .toBeGreaterThan(340);
+      .locator(".sincetoggle button", { hasText: "Whole" })
+      .click({ timeout: 5000 });
+    await page.locator(".minimap.on").waitFor();
+    await page.waitForTimeout(300);
+    const at = await page.evaluate(() => {
+      const of = (s: string) =>
+        document.querySelector(s)!.getBoundingClientRect();
+      return {
+        strip: of(".minimap .mm").width,
+        left: of(".minimap .mmview").left,
+        toggle: of(".sincetoggle").right,
+        code: of(".minimap ~ .cscroll").right,
+      };
+    });
+    expect(at.strip).toBe(14);
+    expect(at.toggle).toBeLessThanOrEqual(at.left - 4);
+    expect(at.code).toBeLessThanOrEqual(at.left);
+    expect(await overflow(page)).toEqual([]);
   });
-});
+}
 
 test.describe("your agent's words stay inside the window (round 19)", () => {
   /** What's open, on screen, and whether it scrolls inside. */

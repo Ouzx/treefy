@@ -1,7 +1,7 @@
-/* A view's header slim, in zen (ADR-135) and with Squeeze more out of it too (ADR-141): one line over what you read, a card's bar cut to
-   the row of its file; the header whole again, over the code, under the pointer or the keys. The root's data-zen says which
-   (modules/shell/zen.ts#headTo): slim, peek, or back as the bars come back. Nothing in a pane is laid out anew between them, so no line
-   you read moves: a held bar only sticks higher or lower. --line and --slim, 33 and 29 px, are 36 and 32 on screen at the app's 110% */
+/* A view's header once you scroll, in zen or out of it (ADR-135, ADR-156): one line over what you read, a card's bar cut to the row of
+   its file; the header whole again, over the code, under the pointer or the keys. The root's data-zen says which
+   (modules/shell/zen.ts#headTo): slim, peek, or back as it comes back at the top. Nothing in a pane is laid out anew between them, so no
+   line you read moves: a held bar only sticks higher or lower */
 .zhead {
   min-width: 0;
 }

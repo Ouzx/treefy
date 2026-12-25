@@ -413,10 +413,6 @@ test("the same words again, while they show, start them over rather than stack a
   vi.useRealTimers();
 });
 
-test("a change's check sits at its header's right by default, where GitHub's Viewed is", () => {
-  expect(store.DEFAULTS.check).toBe("right");
-});
-
 test("a card shows the lines around the changes by default again, a minimap on a long one; the whole file is a setting and Alt and V (round 17)", () => {
   expect(store.DEFAULTS.lines).toBe("around");
   expect(store.DEFAULTS.minimap).toBe("auto");
@@ -429,10 +425,6 @@ test("the minimap is Auto, On or Off, Auto by default; a switch kept from before
   expect(store.minimapOf(undefined)).toBe("auto");
   // This browser kept it off before round 15: it opens on Off
   expect(store.settings.value.minimap).toBe("off");
-});
-
-test("Review's read-first row is a setting, off by default (round 11): N goes to the next one either way", () => {
-  expect(store.DEFAULTS.readFirst).toBe(false);
 });
 
 test("a color theme is a setting of its own beside the theme, treefy's by default: the root wears another's name, treefy's none (round 14)", () => {

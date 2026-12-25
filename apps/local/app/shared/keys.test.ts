@@ -14,7 +14,6 @@ import {
   keyed,
   KEYS,
   matches,
-  spaceDoes,
   stepFrom,
   stepTo,
   takesText,
@@ -93,7 +92,6 @@ describe("the keys, as a game lays them out", () => {
         "github",
         "approve",
         "changes",
-        "rightPanel",
       ])
     );
     const said = HELP.slice(0, 2).flatMap(([, rows]) =>
@@ -178,26 +176,14 @@ describe("the keys, as a game lays them out", () => {
     }
   });
 
-  test("Shift and Z folds the tree beside the code", () => {
-    expect(KEYS.treePanel).toEqual(["Shift+Z"]);
-    expect(hit(press("Z", "KeyZ", { shiftKey: true }), "treePanel")).toBe(true);
-    expect(hit(press("z", "KeyZ"), "treePanel")).toBe(false);
-  });
-
-  test("N goes to the next thing to read first, in Review", () => {
-    expect(hit(press("n", "KeyN"), "readFirst")).toBe(true);
-  });
-
   test("the buttons ADR-046 left without a key have one, each in its place", () => {
-    // Every node in full; the review session's new session and copy, which work in its field too
-    expect(KEYS.details).toEqual(["Shift+E"]);
+    // The review session's new session and copy, which work in its field too
     expect(KEYS.newSession).toEqual(["Alt+T", "Alt+N"]);
     expect(KEYS.copyNotes).toEqual(["Mod+Enter"]);
     // Review: the noise filter as Files' filter, the rounds by the commits, a flag's place; mark all is its button alone, as Shift
     // and Space folds
     expect(KEYS.filter).toEqual(["Shift+F"]);
     expect(KEYS.rounds).toEqual(["Shift+C"]);
-    expect(KEYS.showFlag).toEqual(["Shift+Enter"]);
     // A PR's actions, the same keys on the PR side and on Overview's rows
     expect(KEYS.merge).toEqual(["Shift+M"]);
     expect(KEYS.cleanup).toEqual(["Shift+X"]);
@@ -224,9 +210,6 @@ describe("the keys, as a game lays them out", () => {
     expect(hit(press(" ", "Space", { shiftKey: true }), "fold")).toBe(true);
     expect(hit(press(" ", "Space", { shiftKey: true }), "act")).toBe(false);
     expect(hit(press("Enter", "Enter", { ctrlKey: true }), "copyNotes")).toBe(
-      true
-    );
-    expect(hit(press("Enter", "Enter", { shiftKey: true }), "showFlag")).toBe(
       true
     );
     expect(hit(press("Enter", "Enter", { shiftKey: true }), "open")).toBe(
@@ -387,7 +370,7 @@ describe("Space checks, and only checks", () => {
   });
 });
 
-describe("Space twice: with the setting on, a second Space soon after unmarks what the first found reviewed", () => {
+describe("a key pressed twice, as Enter for a whole node: the second soon after the first, on the same thing", () => {
   const first = { what: "src/a.ts#0", at: 1000 };
 
   test("the same card or node within 400 ms is a second press", () => {
@@ -399,18 +382,6 @@ describe("Space twice: with the setting on, a second Space soon after unmarks wh
     expect(twice(first, "src/a.ts#0", 1401)).toBe(false);
     expect(twice(first, "src/b.ts#0", 1100)).toBe(false);
     expect(twice(undefined, "src/a.ts#0", 1100)).toBe(false);
-  });
-});
-
-describe("What a Space does: with Double Space on, marking takes two as unmarking does", () => {
-  test("without the setting, one Space marks and never unmarks", () => {
-    expect(spaceDoes(false, false)).toBe("mark");
-    expect(spaceDoes(false, true)).toBe("mark");
-  });
-
-  test("with it, the first only waits for a second, which turns the mark either way", () => {
-    expect(spaceDoes(true, false)).toBe("wait");
-    expect(spaceDoes(true, true)).toBe("turn");
   });
 });
 
@@ -611,7 +582,6 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
 
   test("Alt and N a new review session, beside Alt and T; F4 shows or hides it as T does", () => {
     expect(hit(press("n", "KeyN", { altKey: true }), "newSession")).toBe(true);
-    expect(hit(press("n", "KeyN", { altKey: true }), "readFirst")).toBe(false);
     expect(KEYS.session).toEqual(["T", "F4"]);
     expect(hit(press("F4", "F4"), "session")).toBe(true);
   });

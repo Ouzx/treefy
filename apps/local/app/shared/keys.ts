@@ -33,7 +33,6 @@ export const KEYS = {
   editor: ["."],
   searchCode: ["Mod+F"],
   close: ["Escape"],
-  details: ["Shift+E"],
   // A card's lines, the whole file or around the changes, as V and Shift and V set how its code reads (round 17)
   wholeFile: ["Alt+V"],
   // The PR's description: Diff's message card folded or open; Review's PR view opened, or closed to the view before (round 17)
@@ -85,19 +84,13 @@ export const KEYS = {
   // A page's main line, moved left or right: between Review's tree and the changes, elsewhere its side's (ADR-116, ADR-140)
   narrower: ["Shift+ArrowLeft"],
   wider: ["Shift+ArrowRight"],
-  leftPanel: ["Z"],
   rightPanel: ["X"],
-  treePanel: ["Shift+Z"],
   split: ["V"],
   space: ["Shift+V"],
   commits: ["C"],
   approve: ["R"],
   changes: ["Shift+R"],
-  stackUp: ["PageUp"],
-  stackDown: ["PageDown"],
-  readFirst: ["N"],
   rounds: ["Shift+C"],
-  showFlag: ["Shift+Enter"],
   // A PR's actions, on the PR side and on Overview's rows
   merge: ["Shift+M"],
   cleanup: ["Shift+X"],
@@ -255,10 +248,7 @@ export function enterOpens(e: KeyboardEvent, open: () => void) {
   }
 }
 
-/**
- * Whether a Space on `what` at `at` (ms) is the second of two, the first `last`: on the same card or node, within 400 ms. With the
- * Double Space setting on, the second unmarks what the first found reviewed.
- */
+/** Whether a press on `what` at `at` (ms) is the second of two, the first `last`: on the same node, step or list, within 400 ms. */
 export const twice = (
   last: { what: string; at: number } | undefined,
   what: string,
@@ -273,13 +263,6 @@ export const ticks = (
   last: { n: number; at: number } | undefined,
   at: number
 ) => ({ n: last && at - last.at <= 400 ? last.n + 1 : 1, at });
-
-/**
- * What a Space does: without Double Space it marks, never unmarks; with it, a first Space only waits, and a second soon after (`again`)
- * turns the mark, so neither a mark nor its undoing comes of one slip.
- */
-export const spaceDoes = (double: boolean, again: boolean) =>
-  double ? (again ? "turn" : "wait") : "mark";
 
 /**
  * W or S from `i` in a list of `n` that stops at its ends, as the changes you're in do: the next index, none past an end; from none
@@ -364,16 +347,8 @@ export const HELP: [
       ["Your last round, against now", ["rounds"]],
       ["What the PR says", ["description"]],
       ["The PR on GitHub, in a new tab", ["github"]],
-      ["The files' list, in Diff", ["rightPanel"]],
-      // Until Review is one tree (ADR-153)
-      ["Flows, Map, Flags", ["prevTab", "nextTab"]],
-      ["Every node in full, or each on one line", ["details"]],
-      ["The next thing to read first", ["readFirst"]],
-      ["The root tree's panel, the flow's tree", ["leftPanel", "treePanel"]],
-      ["The branch above or below in its stack", ["stackUp", "stackDown"]],
     ],
   ],
-  ["Review's flags", [["Show where a flag is", ["showFlag"]]]],
   [
     "Anywhere",
     [

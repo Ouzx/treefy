@@ -1,4 +1,3 @@
-import { changeMark } from "@treefy/core";
 import type { Doubted, FileChange, Tour, TourStep } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
@@ -13,7 +12,6 @@ import {
   nodeCalls,
   pinnedRows,
   placeCalls,
-  readFirst,
   worst,
 } from "./first";
 
@@ -236,90 +234,6 @@ describe("byReading: the walk with no tour", () => {
         .sort(byReading)
         .map((x) => x.name)
     ).toEqual(["must", "rest"]);
-  });
-});
-
-describe("readFirst: what the person reads before the rest", () => {
-  const files = [pay, mail];
-  const doubted = (file: string, h: number, line: number): Doubted => ({
-    doubt: {
-      id: `d${line}`,
-      file,
-      line,
-      lines: ["x"],
-      why: "unsure",
-      created: "2026-11-30T00:00:00Z",
-    },
-    file,
-    hunk: h,
-    lines: [line, line],
-  });
-
-  test("the ✗ calls, the ? calls, the doubts by file and line, then the must-read changes, the doubts and must-reads on changes not yet checked", () => {
-    const p = pre(
-      step("?", { file: "src/mail.ts" }, "q"),
-      step("✓", { file: "src/pay.ts" }, "ok"),
-      step("✗", { doc: "docs/pay.md", node: "1. charge" }, "bad")
-    );
-    const must = new Set([
-      changeMark(pay, 0),
-      changeMark(pay, 1),
-      changeMark(mail, 0),
-    ]);
-    const got = readFirst(
-      p,
-      [
-        doubted("src/mail.ts", 0, 5),
-        doubted("src/pay.ts", 0, 12),
-        doubted("src/pay.ts", 1, 40),
-      ],
-      files,
-      must,
-      new Set([changeMark(pay, 1)])
-    );
-    expect(
-      got.map((x) =>
-        x.kind === "must"
-          ? `must ${x.file}#${x.hunk}`
-          : x.kind === "doubt"
-            ? `doubt ${x.d.file}:${x.d.lines[0]}`
-            : `${x.kind} ${x.step.title}`
-      )
-    ).toEqual([
-      "✗ bad",
-      "? q",
-      "doubt src/pay.ts:12",
-      "doubt src/mail.ts:5",
-      "must src/pay.ts#0",
-      "must src/mail.ts#0",
-    ]);
-  });
-
-  test("a must-read file with no lines changed, moved as it is, is read first too, till it's checked", () => {
-    const moved: FileChange = {
-      path: "src/pay/card.ts",
-      from: "src/card.ts",
-      status: "renamed",
-      hunks: [],
-    };
-    const mark = changeMark(moved, -1);
-    const must = new Set([mark]);
-    expect(readFirst(undefined, [], [moved], must, new Set())).toEqual([
-      { kind: "must", file: "src/pay/card.ts", hunk: -1, mark },
-    ]);
-    expect(readFirst(undefined, [], [moved], must, must)).toEqual([]);
-  });
-
-  test("nothing to read first: no pre-review, no doubt, every must-read checked", () => {
-    expect(
-      readFirst(
-        undefined,
-        [],
-        files,
-        new Set([changeMark(pay, 0)]),
-        new Set([changeMark(pay, 0)])
-      )
-    ).toEqual([]);
   });
 });
 

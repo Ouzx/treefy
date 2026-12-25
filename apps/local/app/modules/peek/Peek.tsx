@@ -7,7 +7,7 @@ import { wordAt, wordIn } from "../../shared/lit";
 import { useLayer } from "../../shared/Modal";
 import { peek, peeking } from "../../shared/named";
 import type { Peeked, Peeking } from "../../shared/named";
-import { scrollPane } from "../../shared/scroll";
+import { scrollPane, sliding } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { popRoom, zoomOf } from "../../shared/util";
 import { go, route, writeNote } from "../../store";
@@ -299,11 +299,23 @@ function Peek({ p }: { p: Peeking }) {
     const scrolled = (e: Event) =>
       !(e.target instanceof Node && el.contains(e.target)) && put(false);
     const sized = () => put(true);
+    // Zen's slide moves the page with no scroll to say so (modules/shell/zen.ts#slide): along with it, each frame till it ends
+    let frame = 0;
+    const unslide = sliding.subscribe((on) => {
+      cancelAnimationFrame(frame);
+      const step = () => {
+        put(false);
+        frame = on ? requestAnimationFrame(step) : 0;
+      };
+      step();
+    });
     addEventListener("scroll", scrolled, { capture: true, passive: true });
     addEventListener("resize", sized);
     return () => {
       CSS.highlights?.delete("peeked");
       grown.disconnect();
+      unslide();
+      cancelAnimationFrame(frame);
       removeEventListener("scroll", scrolled, { capture: true });
       removeEventListener("resize", sized);
     };

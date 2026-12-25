@@ -149,7 +149,7 @@ describe("the keys' tour: how treefy moves", () => {
   test("opens with the tree motions by that name, and teaches the newer keys: a whole node at once, the next node, more of a file, the box by kind", () => {
     expect(KEY_STEPS[0]!.title).toBe("Tree motions");
     expect(KEY_STEPS[0]!.text).toMatch(/description/);
-    expect(KEY_STEPS[0]!.text).toMatch(/line along/);
+    expect(KEY_STEPS[0]!.text).toMatch(/lights up/);
     const keys = new Set(KEY_STEPS.flatMap(keysOf));
     for (const k of [
       "markNode",
@@ -181,15 +181,15 @@ describe("the keys' tour: how treefy moves", () => {
     expect(variant.target).toBe(".verdict");
   });
 
-  test("Space's step says Double Space, off at first, unmarks what's reviewed by a second press", () => {
+  test("Space's step says it marks and never unmarks, and which key does", () => {
     const act = KEY_STEPS.find((s) => s.title === "Act")!;
-    expect(act.text).toMatch(/Double Space/);
-    expect(act.text).toMatch(/twice/);
+    expect(act.text).toMatch(/never unmarks/);
+    expect(keysOf(act)).toContain("uncheck");
   });
 });
 
 describe("the app's tour shows your agent's calls", () => {
-  test("a step points at a call's mark beside your check, in a review of the sample, whose pre-review makes one", () => {
+  test("a step points at a call's mark, in the Wizard's steps of the sample, whose pre-review makes one", () => {
     const calls = STEPS.find((s) => /your agent's calls/i.test(s.title))!;
     expect(calls.target).toMatch(/\.call/);
     expect(calls.text).toMatch(/dashed/);

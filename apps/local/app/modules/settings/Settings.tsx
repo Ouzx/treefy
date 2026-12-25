@@ -688,8 +688,9 @@ function Recording() {
           hint={
             <>
               What you press, where you go and for how long; never a name, a
-              path or a word you type. It stays on this computer, in{" "}
-              <span class="mono rec-path">{r.path}</span>.
+              path or a word you type. It goes to{" "}
+              <span class="mono rec-path">{r.path}</span> and stays on this
+              computer: nothing is sent.
             </>
           }
         >

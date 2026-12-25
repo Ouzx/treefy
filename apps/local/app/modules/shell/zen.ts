@@ -79,8 +79,8 @@ const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
  * comes back in its own room, at the top.
  */
 type Head = "slim" | "peek" | "back";
-/** The bars held over what a pane shows, which a head moves: a pane's own, and each card's. */
-const HELD = ".phead, .chg > .ch";
+/** The bars held over what a pane shows, which a head moves: each card's. */
+const HELD = ".chg > .ch";
 
 /**
  * Puts the header in a state, or whole for good. What you read never moves: the held bars go to their new places at once and
@@ -440,40 +440,37 @@ export function watchZen() {
       }
     }
   };
-  // The pointer or the focus at `el`: in what `opens` a slim header, it opens, the keys' at once; out of it and the panes' bars, it
-  // closes a moment later, unless a menu it opened is up or the keys are still in it. A pane's bar in sight at its pane's top opens it
-  // for the keys alone: it would move from under the pointer
+  // The pointer or the focus at `el`: in a slim header it opens, the keys' at once; out of it, it closes a moment later, unless a menu
+  // it opened is up or the keys are still in it
   let leaving: ReturnType<typeof setTimeout> | undefined;
   let coming: ReturnType<typeof setTimeout> | undefined;
   const peek = (el: EventTarget | null, keys = false) => {
-    const { zen: head } = root.dataset;
-    const at = el instanceof Element ? el.closest(".zhead, .phead") : null;
+    const head = root.dataset.zen;
+    const at = el instanceof Element && !!el.closest(".zhead");
     if (at) {
       clearTimeout(leaving);
       leaving = undefined;
-    }
-    if (head === "slim" && at && (keys || at.matches(".zhead"))) {
-      coming ??= setTimeout(
-        () => {
-          coming = undefined;
-          if (root.dataset.zen === "slim") {
-            headTo("peek");
-          }
-        },
-        keys || zen.value ? 0 : PASS
-      );
+      if (head === "slim") {
+        coming ??= setTimeout(
+          () => {
+            coming = undefined;
+            if (root.dataset.zen === "slim") {
+              headTo("peek");
+            }
+          },
+          keys || zen.value ? 0 : PASS
+        );
+      }
       return;
     }
     clearTimeout(coming);
     coming = undefined;
-    if (!at && head === "peek") {
+    if (head === "peek") {
       leaving ??= setTimeout(() => {
         leaving = undefined;
         if (
           root.dataset.zen === "peek" &&
-          !document.querySelector(
-            ":is(.zhead, .phead) .menu, .kb :is(.zhead, .phead) :focus"
-          )
+          !document.querySelector(".zhead .menu, .kb .zhead :focus")
         ) {
           headTo("slim");
         }
@@ -491,22 +488,6 @@ export function watchZen() {
     }
   };
   const left = () => peek(null);
-  // Tab may land in a pane's bar out of sight over its pane, and the browser would scroll the code to show it: the header is back
-  // as the focus moves, and away again before a frame is drawn if it went elsewhere
-  let tabbing = false;
-  const landed = () => {
-    if (tabbing && root.dataset.zen === "peek") {
-      root.dataset.zen = "slim";
-    }
-    tabbing = false;
-  };
-  const tab = (e: KeyboardEvent) => {
-    if (e.key === "Tab" && root.dataset.zen === "slim") {
-      root.dataset.zen = "peek";
-      tabbing = true;
-      setTimeout(landed, 0);
-    }
-  };
   root.addEventListener("pointerleave", left);
   const stop = new AbortController();
   const opts = { capture: true, passive: true, signal: stop.signal };
@@ -517,12 +498,10 @@ export function watchZen() {
   document.addEventListener("touchstart", touch, opts);
   document.addEventListener("touchmove", touch, opts);
   document.addEventListener("pointermove", move, opts);
-  document.addEventListener("keydown", tab, opts);
   // Tab into the bars brings them back, so a focused control is never out of sight
   document.addEventListener(
     "focusin",
     (e) => {
-      landed();
       if (zen.value && (e.target as Element).closest?.(".topbar")) {
         zen.value = false;
       } else if (root.classList.contains("kb")) {

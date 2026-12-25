@@ -1,77 +1,10 @@
-import { rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { targetOf } from "@treefy/core";
-import type { Hunk } from "@treefy/core";
 
 import { worktrees } from "../../shared/data";
 import { io } from "../../shared/io";
 import { home } from "../../shared/notes";
-
-/** A hunk as a request carries it, checked whole: its numbers, what git wrote after its second @@, and its lines, each led by its mark, none breaking into a line of its own, as a second file's section would: only \n starts one for git apply, so a CRLF file's \r stays. */
-export const isHunk = (v: unknown): v is Hunk => {
-  const h = v as Record<string, unknown>;
-  return (
-    typeof v === "object" &&
-    v !== null &&
-    !Array.isArray(v) &&
-    Object.keys(h).sort().join(",") ===
-      "context,lines,new,newLines,old,oldLines" &&
-    ["old", "oldLines", "new", "newLines"].every(
-      (k) => Number.isInteger(h[k]) && (h[k] as number) >= 0
-    ) &&
-    typeof h.context === "string" &&
-    Array.isArray(h.lines) &&
-    h.lines.length <= 50_000 &&
-    !h.context.includes("\n") &&
-    h.lines.every(
-      (l) => typeof l === "string" && /^[-+ \\]/.test(l) && !l.includes("\n")
-    )
-  );
-};
-export const sameHunk = (a: Hunk, b: Hunk) =>
-  JSON.stringify([a.old, a.oldLines, a.new, a.newLines, a.context, a.lines]) ===
-  JSON.stringify([b.old, b.oldLines, b.new, b.newLines, b.context, b.lines]);
-
-/**
- * Applies one hunk to a file of a worktree, or undoes it: git apply, which checks its lines are where they should be. Throws when they
- * aren't: --numstat says what it applied, and says nothing when it can't.
- */
-export async function applyHunk(
-  dir: string,
-  path: string,
-  h: Hunk,
-  reverse: boolean
-) {
-  const temp = join(
-    tmpdir(),
-    `treefy-${process.pid}-${Date.now().toString(36)}${Math.random().toString(36).slice(2)}.patch`
-  );
-  writeFileSync(
-    temp,
-    `--- a/${path}\n+++ b/${path}\n@@ -${h.old},${h.oldLines} +${h.new},${h.newLines} @@${h.context ? ` ${h.context}` : ""}\n${h.lines.join("\n")}\n`,
-    // Your file's lines, in a folder every account can read
-    { mode: 0o600 }
-  );
-  try {
-    const out = await io.git([
-      "-C",
-      dir,
-      "apply",
-      "--numstat",
-      "--apply",
-      "--whitespace=nowarn",
-      ...(reverse ? ["-R"] : []),
-      temp,
-    ]);
-    if (!out.trim()) {
-      throw new Error(`${path} no longer holds those lines as they were`);
-    }
-  } finally {
-    rmSync(temp, { force: true });
-  }
-}
 
 /** Whether a folder is in the workspace a repo is served from, so a write never leaves it: its outermost repo is the repo's, as they have one store. */
 export async function inside(top: string, dir: string) {

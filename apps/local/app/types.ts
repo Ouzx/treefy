@@ -2,7 +2,6 @@ import type {
   Catalog,
   Doubt,
   FileChange,
-  Hunk,
   Marked,
   NoteKind,
   Review,
@@ -756,17 +755,6 @@ export interface Source {
   ): Promise<{ files: FileChange[]; base: string[] }>;
   /** The server only: applies a note's suggestion to its worktree's file, or undoes it, while those lines read as it expects. */
   suggestion?(name: string, id: string, undo?: boolean): Promise<void>;
-  /** The server only: undoes a hunk of a worktree's file, or applies it again, while the file's hunks are as given; the file's hunks after. */
-  hunk?(
-    name: string,
-    ask: {
-      entry: string;
-      file: string;
-      hunks: Hunk[];
-      hunk: Hunk;
-      reverse: boolean;
-    }
-  ): Promise<Hunk[]>;
 }
 
 /** The key a snapshot stores a file's text under. */

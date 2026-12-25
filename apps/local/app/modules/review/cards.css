@@ -53,7 +53,7 @@
 }
 @container scroll-state(stuck: top) {
   .ch::before {
-    background: color-mix(in srgb, var(--bg-2) 78%, transparent);
+    background: var(--glass-bar);
     backdrop-filter: var(--blur);
   }
 }

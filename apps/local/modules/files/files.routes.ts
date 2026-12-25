@@ -7,8 +7,8 @@ import {
 } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
-import { branchOf, linkedDir, LIVE, patch, targetOf } from "@treefy/core";
-import type { Hunk, Review } from "@treefy/core";
+import { branchOf, linkedDir, targetOf } from "@treefy/core";
+import type { Review } from "@treefy/core";
 
 import { opens } from "../../app/shared/files";
 import { IMAGE_CAP, imageType } from "../../app/types";
@@ -20,7 +20,7 @@ import { io } from "../../shared/io";
 import { autoLink, linkedRepos, nameFlaw } from "../../shared/links";
 import { noteById } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
-import { applyHunk, inside, isHunk, sameHunk, worktreeFile } from "./worktree";
+import { worktreeFile } from "./worktree";
 
 /** An image, as Files draws it (shared/http.ts#imageSent); a larger one than the cap says its size, any other file isn't one. */
 const imageOf = async (path: string, got: Awaited<ReturnType<typeof image>>) =>
@@ -35,7 +35,7 @@ const imageOf = async (path: string, got: Awaited<ReturnType<typeof image>>) =>
           )
         : imageSent(got.bytes, got.type);
 
-/** A repo's files: one read, an image, a path's history; a worktree's hunk undone or applied back, a file opened in the OS's app, a note's suggestion applied. */
+/** A repo's files: one read, an image, a path's history; a file opened in the OS's app, a note's suggestion applied. */
 export async function filesRoutes(
   { req, url, q }: Ask,
   repo: Repo,
@@ -98,98 +98,6 @@ export async function filesRoutes(
     }
     case "GET /api/log": {
       return Response.json(await log(io, repo.top, path));
-    }
-    case "POST /api/hunk": {
-      // A worktree's hunk undone, or applied again: only while its file reads as the review read it
-      const body: unknown = await req.json().catch(() => undefined);
-      const b = body as {
-        entry: unknown;
-        file: unknown;
-        hunks: unknown;
-        hunk: unknown;
-        reverse: unknown;
-      };
-      const ok =
-        typeof body === "object" &&
-        body !== null &&
-        !Array.isArray(body) &&
-        Object.keys(body).sort().join(",") ===
-          "entry,file,hunk,hunks,reverse" &&
-        typeof b.entry === "string" &&
-        typeof b.file === "string" &&
-        safe(b.file) &&
-        typeof b.reverse === "boolean" &&
-        isHunk(b.hunk) &&
-        Array.isArray(b.hunks) &&
-        b.hunks.length <= 5000 &&
-        b.hunks.every(isHunk);
-      if (!ok) {
-        return fail(
-          400,
-          'send {"entry", "file", "hunks", "hunk", "reverse"}: a worktree, a path in it, its hunks as the review read them, the hunk, and whether to undo it'
-        );
-      }
-      const ask = body as {
-        entry: string;
-        file: string;
-        hunks: Hunk[];
-        hunk: Hunk;
-        reverse: boolean;
-      };
-      let target;
-      try {
-        target = await targetOf(io, repo.top, ask.entry);
-      } catch (e) {
-        return fail(400, message(e));
-      }
-      if (target.kind !== "worktree") {
-        return fail(
-          400,
-          "only a worktree's uncommitted changes are undone here"
-        );
-      }
-      if (!(await inside(repo.top, target.path))) {
-        return fail(400, `${target.path} is no worktree here`);
-      }
-      // Its path in the worktree: a submodule's worktree reviews under the submodule's folder, which the review kept says
-      let prefix: string;
-      try {
-        const at = (await repo.reviewOf(ask.entry).value()).repos[0]?.path;
-        prefix = at ? `${at}/` : "";
-      } catch (e) {
-        return fail(400, message(e));
-      }
-      if (!ask.file.startsWith(prefix)) {
-        return fail(400, `${ask.file} is not in ${ask.entry}`);
-      }
-      const [dir, file] = [target.path, ask.file.slice(prefix.length)];
-      // That file's diff alone, as the review reads it, not a whole review again
-      const now = async () =>
-        patch(await io.git(["-C", dir, ...LIVE, "HEAD", "--", file]))[0];
-      // A file the worktree modified; or, to apply a hunk back, one it no longer changes at all
-      const f = await now();
-      if (f ? f.status !== "modified" || f.binary || f.retyped : ask.reverse) {
-        return fail(400, `${ask.file} is no text file the worktree modified`);
-      }
-      const hunks = f?.hunks ?? [];
-      if (
-        hunks.length !== ask.hunks.length ||
-        hunks.some((h, i) => !sameHunk(h, ask.hunks[i]!))
-      ) {
-        return fail(
-          409,
-          `${ask.file} changed since the review was read: read it again`
-        );
-      }
-      if (ask.reverse && !hunks.some((h) => sameHunk(h, ask.hunk))) {
-        return fail(400, `${ask.file} holds no such hunk`);
-      }
-      try {
-        await applyHunk(dir, file, ask.hunk, ask.reverse);
-      } catch (e) {
-        return fail(409, message(e));
-      }
-      return Response.json({ hunks: (await now())?.hunks ?? [] });
     }
     case "POST /api/launch": {
       // A file of this repo, or of a worktree's review, opened in the OS's default app: one an image, a PDF or a sheet the page

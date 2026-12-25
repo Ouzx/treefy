@@ -28,12 +28,6 @@ export const STEPS: TourStop[] = [
     target: ".ix",
   },
   {
-    title: "The repo's health",
-    text: "Whether a root tree reaches every tree doc, and whether two branches change the same flow at once.",
-    route: { view: "overview" },
-    target: ".health",
-  },
-  {
     title: "The views",
     text: "Overview, Review, Wizard and Diff for a change; PRs, Files and Docs, at the right, for the repo around it. The number row goes to each, [[overview]] to [[docs]].",
     route: { view: "overview" },
@@ -41,31 +35,25 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "Review by the flows",
-    text: "A change is rarely a file or a few lines: you update many places at once, and a tool that lists them A to Z scatters it. treefy groups the changes by the flows they touch, with your agent's idea behind them: press a node, a step of a flow, and you see every change it explains. [[up]] and [[down]] walk the nodes.",
+    text: "A change is rarely one file: a tool that lists its files A to Z scatters it. treefy hangs it in the repo's own tree instead, on the flows it touches, and folds what it leaves alone. Pick a node, and what it says and all the code behind it are beside it. [[up]] and [[down]] walk the nodes that changed.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
   {
     title: "The changes",
-    text: "The code a node explains, beside it, a file's changes on one card. A press on a card picks it; check it once you've read it, [[act]]. A node is done once its changes are.",
+    text: "The code under the words that explain it, a file's changes on one card. A name in the words opens what it names right there, and closes to the same spot. Check a card once you've read it, or the whole node, [[act]], and it goes on to the next.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
   {
     title: "Your agent's calls",
-    text: "A fresh agent's pre-review calls each place: ✓ fine to skim, ? worth a look, ✗ wrong; a ~ is where your agent was unsure. Its mark is the dashed square with a spark, beside your own round check: its call, never your review. Hover a mark to read it, press it to keep it open; one on lines sits at the first of them.",
-    route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
-    target: ".flowpane .call",
-  },
-  {
-    title: "Flags",
-    text: "What doesn't match: code no node explains, a node changed with no code behind it. Answer each, and the PR body carries them. [[prevTab]] and [[nextTab]] switch Flows, Map and Flags.",
-    route: { view: "review", entry: BRANCH, mode: "flags" },
-    target: ".flags",
+    text: "A fresh agent reads the change before you, and calls each place: ? worth a look, ✗ wrong; a ~ is where the one who wrote it was unsure. Its mark is the dashed square with a spark, beside your own round check: its call, never your review. Hover a mark to read it, press it to keep it open.",
+    route: { view: "wizard", entry: BRANCH, step: 0 },
+    target: ".wside .call",
   },
   {
     title: "The Wizard",
-    text: "Your agent sets up a tour of the change: which change to read first, and in which order, not a list of files A to Z. A step at a time; with no tour, every node with something to review, the core first. [[act]] marks a step and goes on.",
+    text: "The same change a step at a time: your agent sets which change to read first, and in which order, and says why. With no tour of its own, every node that changed, the core first. [[act]] marks a step, all of it, and goes on; the last one folds what needs no reading.",
     route: { view: "wizard", entry: BRANCH },
     target: ".wside",
   },
@@ -129,10 +117,10 @@ export const STEPS: TourStop[] = [
     session: true,
   },
   {
-    title: "Settings and keys",
-    text: "The theme, the app's size, how trees and code read: [[settings]]. [[theme]] switches the theme, [[mute]] mutes the chime, and [[help]] lists every key. This tour waits in the box and the keys' dialog.",
+    title: "Settings and help",
+    text: "The theme, the app's size, how code reads: [[settings]]. [[help]] has a review's keys on one page, then every other. This tour waits there too.",
     route: { view: "overview" },
-    target: '.topbar [aria-label="Settings"]',
+    target: '.topbar [aria-label="Help"]',
   },
 ];
 
@@ -140,7 +128,7 @@ export const STEPS: TourStop[] = [
 export const KEY_STEPS: TourStop[] = [
   {
     title: "Tree motions",
-    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of a flow, then a node's changes a card at a time, its description first. The two keys that step this tour go into a node's changes, where you left them, else at its description, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, a line along the top of a side says the keys are there, and what they pick comes into view.",
+    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of the tree, then a node's changes a card at a time, its description first. The two keys that step this tour go into a node's changes, where you left them, else at its description, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, the side it moves lights up, and what it picks comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
@@ -152,7 +140,7 @@ export const KEY_STEPS: TourStop[] = [
   },
   {
     title: "Act",
-    text: "[[act]] does the main thing where you are: it marks the change or the node picked reviewed and goes on, within the node, or a step of the Wizard, and never unmarks. [[uncheck]] marks it not reviewed. With Double Space on in the settings, [[act]] twice marks it or unmarks it, and once does neither. [[fold]] folds it or opens it, its mark kept. [[markNode]] twice marks the whole node reviewed, [[unmarkNode]] twice unmarks it. [[sinceWhole]] shows a file changed since your review as what moved, or whole. A press on a card picks it, so the keys act on that one, and what they act on comes into view.",
+    text: "[[act]] does the main thing where you are: it marks the node or the change picked reviewed and goes on, or a step of the Wizard, and never unmarks; [[uncheck]] does that. [[fold]] folds it or opens it, its mark kept. [[markNode]] twice marks the whole node, [[unmarkNode]] twice unmarks it. [[sinceWhole]] shows a file changed since your review as what moved, or whole. A press on a card picks it, so the keys act on that one.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".chgpane",
   },
@@ -169,16 +157,16 @@ export const KEY_STEPS: TourStop[] = [
     target: ".topbar .search",
   },
   {
-    title: "Views and panes",
-    text: "The number row goes to each view, [[overview]] to [[docs]]; [[prevTab]] and [[nextTab]] switch the tabs within one; [[leftPanel]] and [[rightPanel]] show or hide a review's side panels.",
+    title: "Views",
+    text: "The number row goes to each view, [[overview]] to [[docs]]; [[prevTab]] and [[nextTab]] switch the tabs of a dialog.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".tabs",
   },
   {
     title: "Every key",
-    text: "[[help]] lists every key, place by place, and its search finds one by what it does or by its keys. [[settings]] opens the settings.",
+    text: "[[help]] opens on the dozen a review takes; its search finds any other by what it does or by its keys. [[settings]] opens the settings.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
-    target: '.topbar [aria-label="Keyboard shortcuts"]',
+    target: '.topbar [aria-label="Help"]',
   },
 ];
 

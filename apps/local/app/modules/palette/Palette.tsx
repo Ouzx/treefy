@@ -28,7 +28,6 @@ import {
   Branch,
   Code,
   Columns,
-  Command,
   Commit as CommitIcon,
   Diff,
   External,
@@ -81,7 +80,6 @@ import {
   cycleTheme,
   go,
   helpOpen,
-  here,
   home,
   name,
   names,
@@ -500,21 +498,13 @@ export function Palette() {
       );
     }
     if (r.view === "review") {
-      // Review's tabs, by their names, as Q and E switch them; its PR on GitHub, as Shift and G opens it (ADR-116)
-      act("Flows: the flows beside the code", <Command />, () =>
-        patch({ mode: "split" })
-      );
       act(
-        "Map: the coverage map, each flow against the files",
-        <Command />,
-        () => patch({ mode: "map" })
+        "PR: what it says, in the header",
+        <PullRequest />,
+        () => patch({ mode: "pr" }),
+        "description"
       );
-      act("Flags: the flags and the PR body", <Command />, () =>
-        patch({ mode: "flags" })
-      );
-      act("PR: its own description, then treefy's part", <PullRequest />, () =>
-        patch({ mode: "pr" })
-      );
+      // Its PR on GitHub, as Shift and G opens it (ADR-116)
       const prs = prsHere().get(r.entry ?? "") ?? [];
       for (const [i, pr] of prs.entries()) {
         act(
@@ -526,12 +516,6 @@ export function Palette() {
           i ? undefined : "github"
         );
       }
-      act(
-        "Read first: the next call, doubt or must-read change",
-        <Command />,
-        () => here.first?.(),
-        "readFirst"
-      );
     }
     return out;
   }, [p, reviewsNow, r.entry, r.view, changes, tasksHere()]);

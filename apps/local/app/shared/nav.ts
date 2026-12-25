@@ -34,7 +34,6 @@ export const PANES = [
   ".docpanel",
   ".wside",
   ".wmain",
-  ".flags",
 ];
 
 /** Each pane there, by its selector, and where it is scrolled. */

@@ -97,12 +97,7 @@ export function fromRoute(
   const node = named && nodeWords(named);
   const picks = {
     overview: [],
-    review: [
-      r.mode &&
-        r.mode !== "split" &&
-        { map: "Map", flags: "Flags", pr: "PR" }[r.mode],
-      node ?? (r.doc && docWords(r.doc)),
-    ],
+    review: [r.mode === "pr" && "PR", node ?? (r.doc && docWords(r.doc))],
     wizard: [`step ${(r.step ?? 0) + 1}`],
     files: [],
     docs: [r.doc && docWords(r.doc), node],
@@ -136,8 +131,13 @@ export function routeOf(f: NoteFrom): Route | { tour: string; step: number } {
   if (f.view === "tour") {
     return { tour: f.tour ?? "", step: f.step ?? 0 };
   }
-  const { label: _, tour: __, ...r } = f;
-  return { ...r, view: f.view };
+  const { label: _, tour: __, mode, ...r } = f;
+  // A note written on Review's map or flags, before it was one tree, goes to the change
+  return {
+    ...r,
+    ...((mode === "pr" || mode === "split") && { mode }),
+    view: f.view,
+  };
 }
 
 /**
