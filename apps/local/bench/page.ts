@@ -5,18 +5,18 @@ import type { Page } from "@playwright/test";
  * Opens the app's page in a headless Chromium at 1440 by 900, set as a person who took the tour left it; `errors` holds what it
  * threw.
  */
-export async function opened(link: string) {
+export async function opened(link: string, project = "harbor") {
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
-  await context.addInitScript(() => {
+  await context.addInitScript((project) => {
     if (!localStorage.getItem("treefy:settings")) {
       localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }));
       localStorage.setItem("treefy:session-open", "false");
-      localStorage.setItem("treefy:project", JSON.stringify("harbor"));
+      localStorage.setItem("treefy:project", JSON.stringify(project));
     }
-  });
+  }, project);
   const page = await context.newPage();
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -128,3 +128,31 @@ export const pressed = (page: Page, on: string) =>
       }),
     on
   );
+
+/** A key pressed `times` times, `gap` ms apart: from the press to the frame that shows what it did, the median and the slowest, in ms. */
+export async function keyed(page: Page, key: string, times: number, gap = 350) {
+  await page.evaluate(() => {
+    const took: number[] = [];
+    const down = (e: KeyboardEvent) =>
+      requestAnimationFrame(() => {
+        // A message sent in a frame comes once it's drawn
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => took.push(performance.now() - e.timeStamp);
+        port2.postMessage(0);
+      });
+    addEventListener("keydown", down, true);
+    Object.assign(window, {
+      taken: () => (removeEventListener("keydown", down, true), took),
+    });
+  });
+  for (let i = 0; i < times; i++) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(gap);
+  }
+  const took = await page.evaluate(() =>
+    (window as unknown as { taken: () => number[] })
+      .taken()
+      .sort((a, b) => a - b)
+  );
+  return { mid: took[Math.floor(took.length / 2)]!, most: took.at(-1)! };
+}

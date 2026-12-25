@@ -13,14 +13,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { gzipSync } from "node:zlib";
 
-import { costs, hidden, opened, pressed, scrolled, timed } from "./page";
+import { large, SIZES } from "./large";
+import { costs, hidden, keyed, opened, pressed, scrolled, timed } from "./page";
 import { workspace } from "./workspace";
 import type { Workspace } from "./workspace";
 
 /**
  * What treefy costs, on a made-up workspace of 5 repos and 100 PRs (workspace.ts), for this checkout or another one's code:
  *
- *   bun bench/run.ts <folder> [--app <checkout>] [--runs N] [--only count|time] [--out <file.json>] [size|start|asks|live|cli|page ...]
+ *   bun bench/run.ts <folder> [--app <checkout>] [--runs N] [--only count|time] [--out <file.json>] [size|start|asks|live|cli|page|large ...]
  *   bun bench/run.ts --compare <before.json> <after.json>
  *
  * The folder holds the workspace, made the first time. Each figure is the median of its runs. Times are taken with the real git and
@@ -102,7 +103,11 @@ async function serve(app: string, w: Workspace, counting = false) {
   // Its repos connected too, as repos of their own
   writeFileSync(
     join(config, "treefy", "repos.json"),
-    JSON.stringify(["crane", "quay", "buoy", "rope"].map((r) => join(w.top, r)))
+    JSON.stringify(
+      ["crane", "quay", "buoy", "rope"]
+        .map((r) => join(w.top, r))
+        .filter((r) => existsSync(r))
+    )
   );
   const started = performance.now();
   const run = spawn(
@@ -486,8 +491,16 @@ async function look(app: string, w: Workspace, runs: number) {
     );
     await timed(page, VIEWS[1]![1], VIEWS[1]![2]);
     await sleep(400);
-    note("page: a card folded, ms", await pressed(page, ".chgpane .chg .ch"));
-    note("page: a card unfolded, ms", await pressed(page, ".chgpane .chg .ch"));
+    // Over and over, a part of a frame apart: one press alone is a frame or two, by when in one it comes
+    for (let k = 0; k < 8; k++) {
+      for (const what of ["folded", "unfolded"]) {
+        await sleep(400 + k * 2);
+        note(
+          `page: a card ${what}, ms`,
+          await pressed(page, ".chgpane .chg .ch")
+        );
+      }
+    }
     await page.keyboard.press("Control+KeyP");
     await page.locator(".palette input").waitFor();
     const typed = performance.now();
@@ -530,7 +543,111 @@ async function look(app: string, w: Workspace, runs: number) {
   await s.stop();
 }
 
-const PARTS = { size, start, asks, live, cli, page: look } as const;
+/** What shows that a view has drawn what it opens on, in this version and the ones before: a node's words, code, or that there is none. */
+const DRAWN =
+  ".chgpane :is(.says, .chg .cl, .empty-state), .wcard :is(.says, .chg)";
+/**
+ * A change bigger than any one reads at once, each size in turn: how long a view takes to open on it, and what a key, a fold of the
+ * whole tree, a scroll and a letter of a note take there. Each view in a browser of its own, with nothing of it reviewed yet.
+ */
+async function big(app: string, w: Workspace, runs: number) {
+  const top = join(w.top, "..", "attic");
+  if (!existsSync(top)) {
+    large(top);
+  }
+  const s = await serve(app, { ...w, top });
+  await s.ask("/api/project?project=attic");
+  for (const name of Object.keys(SIZES)) {
+    await s.ask(`/api/review?project=attic&entry=branch:wt/${name}`);
+  }
+  await s.rest(2500);
+  for (let i = 0; i < runs; i++) {
+    for (const [name, size] of Object.entries(SIZES)) {
+      // Diff shows code alone, and the change of nodes has none
+      for (const view of ["review", "wizard", "diff"].slice(
+        0,
+        name === "nodes" ? 2 : 3
+      )) {
+        rmSync(join(top, ".git", "treefy", "review.json"), { force: true });
+        const { browser, page, errors } = await opened(s.link, "attic");
+        await page.locator(".ix-main").first().waitFor();
+        await sleep(1500);
+        const { busy } = await costs(page);
+        const of = (what: string) => `large, ${size}: ${what}`;
+        const did = async (
+          what: string,
+          act: () => Promise<number | { mid: number; most: number }>,
+          times = 1
+        ) => {
+          const was = await busy();
+          const ms = await act();
+          await sleep(1000);
+          note(of(`${what}, ms`), typeof ms === "number" ? ms : ms.mid);
+          if (typeof ms !== "number") {
+            note(of(`${what}, the slowest, ms`), ms.most);
+          }
+          note(
+            of(`${what}, the page's work, ms`),
+            ((await busy()) - was) / times
+          );
+        };
+        const at = `#${view}?entry=branch%3Awt%2F${name}`;
+        await did(`${view} opened`, () =>
+          timed(page, view === "wizard" ? `${at}&step=0` : at, DRAWN)
+        );
+        if (view === "wizard") {
+          await did(
+            "a step marked in the wizard",
+            async () => (await keyed(page, "Space", 1, 1000)).mid
+          );
+        } else if (view === "diff" || name === "long") {
+          note(
+            of(`${view} scrolled, a slow frame (95th percentile), ms`),
+            await scrolled(page, ".chgpane .chg .cl")
+          );
+        }
+        // One file is one node: nowhere to walk to
+        if (view === "review" && name !== "long") {
+          await did("S, a node on", () => keyed(page, "KeyS", 8), 8);
+          await did(
+            "Space, marked and a node on",
+            () => keyed(page, "Space", 8),
+            8
+          );
+          // Only where the whole tree is on one page
+          const all = page.locator(".onehead button");
+          for (const what of (await all.count())
+            ? ["unfolded", "folded"]
+            : []) {
+            await did(`the whole tree ${what}`, () =>
+              pressed(page, ".onehead button")
+            );
+          }
+        }
+        if (view === "review") {
+          await page.keyboard.press("KeyF");
+          await page
+            .locator(".notebox textarea, .dock textarea")
+            .first()
+            .waitFor();
+          await sleep(400);
+          await did(
+            "a letter of a note",
+            () => keyed(page, "KeyE", 30, 60),
+            30
+          );
+        }
+        if (errors.length) {
+          throw new Error(errors.join("\n"));
+        }
+        await browser.close();
+      }
+    }
+  }
+  await s.stop();
+}
+
+const PARTS = { size, start, asks, live, cli, page: look, large: big } as const;
 
 if (values.compare) {
   const [before, after] = positionals.map(
