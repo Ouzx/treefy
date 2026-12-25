@@ -63,7 +63,7 @@
   animation: flow 1.1s linear 2;
 }
 .ma:hover .ma-edge.lit {
-  animation-iteration-count: infinite;
+  animation: flow 1.1s linear infinite;
 }
 .ma-edge.near {
   --shown: 1;

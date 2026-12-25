@@ -3,6 +3,7 @@
    page styled again as the window turns. What says the app is busy, a spinner or a skeleton, goes on: it ends by itself */
 .away .pchk.pending::after,
 .away .ma-edge.lit,
+.away .ma:hover .ma-edge.lit,
 .away .g-edge.lit,
 .away .gm-chk .gm-run,
 .away .a-pulse,
