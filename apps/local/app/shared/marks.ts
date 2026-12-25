@@ -1,4 +1,4 @@
-import { changeMark, hash, mustReads, span, wordMarks } from "@treefy/core";
+import { changeMark, hash, span, wordMarks } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
@@ -39,14 +39,15 @@ export function units(r: Review, views: DocView[]): Units {
   };
   for (const f of r.files) {
     for (const i of f.hunks.length ? f.hunks.map((_, i) => i) : [-1]) {
-      change.set(hk(f.path, i), changeMark(f, i));
-      put(f.path, changeMark(f, i));
+      const mark = changeMark(f, i);
+      change.set(hk(f.path, i), mark);
+      put(f.path, mark);
       if (i >= 0) {
-        lines.set(changeMark(f, i), { file: f.path, lines: f.hunks[i]!.lines });
+        lines.set(mark, { file: f.path, lines: f.hunks[i]!.lines });
       }
     }
   }
-  const must = mustReads(r);
+  const must = new Set<string>();
   const node = new Map<string, string[]>();
   const doc = new Map<string, string[]>();
   for (const v of views) {
@@ -64,8 +65,10 @@ export function units(r: Review, views: DocView[]): Units {
       for (const { mark } of words.get(id) ?? []) {
         keys.push(mark);
         put(v.doc.path, mark);
-        if (v.must.has(id)) {
-          must.add(mark);
+      }
+      if (v.must.has(id)) {
+        for (const k of keys) {
+          must.add(k);
         }
       }
       if (!keys.length) {
