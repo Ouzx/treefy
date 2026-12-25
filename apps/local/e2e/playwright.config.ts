@@ -8,10 +8,10 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   globalSetup: "./setup.ts",
   testDir: ".",
-  // Side by side, each worker on a sample and a server of its own (e2e/test.ts); a fifth of the cores, so the machine stays yours;
+  // Side by side, each worker on a sample and a server of its own (e2e/test.ts): as many as the memory holds, about 1 GB each;
   // test:speed takes one worker, as it measures time
   fullyParallel: true,
-  workers: "20%",
+  workers: "40%",
   reporter: "list",
   snapshotPathTemplate: "{testDir}/.shots/{arg}{ext}",
   updateSnapshots: "missing",

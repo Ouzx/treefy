@@ -603,12 +603,10 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await times("in 2 changes")).toBe(0);
     // Its flow is named by its own first node, not over it as well
     expect(await times("Brewing a cup")).toBe(1);
-    // The others of its flow keep theirs, till one is pressed and says it whole
-    const root = page.locator(".wctx .grp").first();
-    await expect(root).toContainText("the tea picked");
-    await root.click();
-    await expect(page.locator(".wlook")).toContainText("the tea picked");
-    expect(await times("the tea picked")).toBe(1);
+    // The others of its flow keep theirs
+    await expect(page.locator(".wctx .grp").first()).toContainText(
+      "the tea picked"
+    );
     // A flow's step says each of its nodes the same way
     await open(page, `#wizard?entry=${big}&step=0`);
     await expect(step.locator(".wpart").first()).toBeVisible();
@@ -617,27 +615,47 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await times("Brewing a cup")).toBe(3);
   });
 
-  test("a node of its flow pressed says what it says right there; pressed again, or Esc, all is where it was", async ({
+  test("the whole tree lies over a step, its node picked, by a press on its way or a key: walked as in Review, it goes to a node's step; closed, all is where it was", async ({
     page,
   }) => {
-    await open(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    await open(page, "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=2");
     const at = page.url();
-    const root = page.locator(".wctx .grp").first();
-    const card = page
-      .locator(".wmain > .wcard > .chglist, .wmain .chg")
-      .first();
-    const was = await card.boundingBox();
-    await root.click();
-    await expect(page.locator(".wlook")).toContainText("the tea picked");
-    const where = (await root.boundingBox())!;
-    await root.click();
-    await expect(page.locator(".wlook")).toHaveCount(0);
-    expect(await card.boundingBox()).toEqual(was);
-    expect(await root.boundingBox()).toEqual(where);
-    await root.click();
-    await page.keyboard.press("Escape");
-    await expect(page.locator(".wlook")).toHaveCount(0);
+    const main = page.locator(".wmain");
+    await main.evaluate((x) => x.scrollTo(0, 120));
+    const was = await main.evaluate((x) => [
+      x.scrollTop,
+      x.getBoundingClientRect().left,
+    ]);
+    const drawer = page.locator(".wholetree");
+    const sel = drawer.locator(".onerow.sel");
+    const title = await page.locator(".wcard > h2").textContent();
+    await page.locator(".wctx .grp").first().click();
+    await expect(drawer).toBeVisible();
+    await expect(sel).toBeInViewport();
+    const picked = await sel.locator(".onename").textContent();
+    // The keys are the tree's: a step stays, a node goes
+    await page.keyboard.press("w");
+    await expect(sel.locator(".onename")).not.toHaveText(picked!);
     expect(page.url()).toBe(at);
+    await page.keyboard.press("Escape");
+    await expect(drawer).toHaveCount(0);
+    expect(page.url()).toBe(at);
+    expect(
+      await main.evaluate((x) => [x.scrollTop, x.getBoundingClientRect().left])
+    ).toEqual(was);
+    // By its key, which closes it too
+    await page.keyboard.press("x");
+    await expect(sel.locator(".onename")).toHaveText(picked!);
+    await page.keyboard.press("x");
+    await expect(drawer).toHaveCount(0);
+    // A node pressed, or D on it, goes to the step that reads it
+    await page.keyboard.press("x");
+    await page.keyboard.press("s");
+    const to = await sel.locator(".onename").textContent();
+    await page.keyboard.press("d");
+    await expect(drawer).toHaveCount(0);
+    await expect(page.locator(".wcard")).toContainText(to!);
+    expect(await page.locator(".wcard > h2").textContent()).not.toBe(title);
   });
 
   test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({

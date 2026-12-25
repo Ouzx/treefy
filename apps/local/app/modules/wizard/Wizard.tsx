@@ -41,7 +41,7 @@ import {
 import { stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
-import { covered, useLayer } from "../../shared/Modal";
+import { covered } from "../../shared/Modal";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -111,6 +111,7 @@ import {
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
+import { WholeTree, wholeTree } from "./WholeTree";
 
 /** What the keys stop at in a step: a card of its changes, or a group of the closing step. */
 interface Stop {
@@ -1016,13 +1017,22 @@ function Walk({
           </div>
         )}
       </section>
+      <WholeTree
+        review={review}
+        views={views}
+        u={u}
+        news={news}
+        steps={steps}
+        step={step}
+        to={to}
+      />
     </div>
   );
 }
 
 /**
  * A step's nodes in their flow: one with the nodes above it and its children, several with the nodes above them, as the flow draws them.
- * Another node pressed says what it says right there, under the tree; pressed again, or Esc, it's gone, and the step where it was.
+ * A press on it opens the whole tree over the page (WholeTree.tsx), where the step is in it.
  */
 function Context({
   v,
@@ -1034,8 +1044,6 @@ function Context({
   u: Units;
 }) {
   const m = marks.value;
-  const [look, setLook] = useState<string>();
-  useLayer(look !== undefined, () => setLook(undefined));
   const keep = useMemo(() => {
     const ids = new Set(shown.flatMap((id) => [...ancestors(id), id]));
     const id = shown.length === 1 ? shown[0] : undefined;
@@ -1060,8 +1068,8 @@ function Context({
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.has(x),
     codes: v.links.get(x)?.length,
-    // Said whole under the tree: the step's own, and one pressed
-    read: x === look || shown.includes(x),
+    // Said whole under the tree
+    read: shown.includes(x),
   });
   // A flow's first node is most often its title; where it isn't, the doc's is over it
   const [root = ""] = v.m.names.values();
@@ -1077,18 +1085,11 @@ function Context({
         tree={v.m.tree}
         doc={v.doc.path}
         keep={(x) => keep.has(x)}
-        sel={look ?? (shown.length === 1 ? shown[0] : undefined)}
+        sel={shown.length === 1 ? shown[0] : undefined}
         decor={decor}
-        onPress={(x) =>
-          setLook(x === look || shown.includes(x) ? undefined : x)
-        }
+        onPress={() => (wholeTree.value = true)}
         dense
       />
-      {look !== undefined && (
-        <div class="wlook" key={look}>
-          <NodeCard v={v} id={look} u={u} has={false} />
-        </div>
-      )}
     </div>
   );
 }
