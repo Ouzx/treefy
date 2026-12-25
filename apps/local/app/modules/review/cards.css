@@ -3,7 +3,8 @@
   /* Blocks, not a grid: in one, a line drawn in a card has every card's row measured again */
   padding: 16px 16px calc(40 * var(--vh));
 }
-.chglist > * + * {
+/* By their class: with any sibling after any (* + *), a block put anywhere on a page has the browser style every card on it again */
+.chglist > .chg + .chg {
   margin-top: 12px;
 }
 .chg {

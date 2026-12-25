@@ -75,9 +75,13 @@ function hold(box: Element, el: Element, ms: number) {
  * view: you read to its end and checked it, and what comes after it stays before you instead of the fold pulling it up out of view.
  */
 export function keepBelow(el: HTMLElement | null, ms: number) {
-  const next =
-    el?.nextElementSibling ?? el?.closest("section")?.nextElementSibling;
   const box = scrollerOf(el);
+  // What's under it, though it's the last in its own part of the page
+  let last: Element | null | undefined = el;
+  while (last && last !== box && !last.nextElementSibling) {
+    last = last.parentElement;
+  }
+  const next = last === box ? undefined : last?.nextElementSibling;
   if (
     el &&
     next &&
@@ -268,7 +272,7 @@ export function scrollPane(
 }
 
 /**
- * A card picked, at its change `key`, brought into view where it lands (landing); the card a check just marked, at its top, at once.
+ * A card picked, at its change `key`, brought into view where it lands (landing); under the one a check just `marked`, shut.
  * A card still reading its file (`data-reading`, a file read whole) draws the lines between its changes once read, which moves the
  * change: it lands again then, unless a newer pick, the keys or your own scrolling moved the pane first. `first`: a pane's first card,
  * its cards shown with none picked, lands at its first change at once, only when that change would be out of view (round 13).
@@ -277,17 +281,22 @@ export const revealCard = (
   card: Element | null | undefined,
   marked?: Element | null,
   key?: string,
-  first = false
+  first = false,
+  /** At once, with no glide: as a page opens. */
+  cut = first
 ): boolean => {
   waiting?.();
-  if (marked) {
-    return reveal(marked, true, true);
+  if (marked && card) {
+    // Shut, the marked one is its bar alone: the card comes to the pane's top under it, wherever the fold leaves the two
+    const bar =
+      marked.querySelector(".ch")?.getBoundingClientRect().height ?? 0;
+    return reveal(card, true, cut, bar + 12);
   }
   const box = scrollerOf(card);
   if (card?.hasAttribute("data-reading") && box) {
     const read = new MutationObserver(() => {
       if (!card.hasAttribute("data-reading")) {
-        revealCard(card, undefined, key, first);
+        revealCard(card, undefined, key, first, cut);
       }
     });
     const off = () => {
@@ -308,7 +317,7 @@ export const revealCard = (
   if (first && el === card) {
     return false;
   }
-  return reveal(el, true, first, under);
+  return reveal(el, true, cut, under);
 };
 
 /** A pane's cards shown with none picked: its first card's first change in view, as revealCard lands it (round 13). */

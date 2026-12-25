@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals";
+import { revOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import {
@@ -14,13 +14,12 @@ import { follow } from "../../shared/camera";
 import type { DocView } from "../../shared/derive";
 import { hk } from "../../shared/derive";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
-import { ArrowLeft, Check, FileIcon } from "../../shared/icons";
+import { ArrowLeft, FileIcon } from "../../shared/icons";
 import {
   controlOf,
   stillDown,
   inField,
   keyName,
-  stepTo,
   twice,
   which,
 } from "../../shared/keys";
@@ -29,10 +28,10 @@ import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { flip, hidden, hides } from "../../shared/NoiseMenu";
 import { excusedIn } from "../../shared/prs";
-import { flash, reveal, revealCard, unreveal } from "../../shared/scroll";
+import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
-import { pressKey, tip } from "../../shared/Tip";
-import { plural, zoomOf } from "../../shared/util";
+import { pressKey } from "../../shared/Tip";
+import { zoomOf } from "../../shared/util";
 import {
   fill,
   here,
@@ -48,16 +47,16 @@ import {
 } from "../../store";
 import type { Route } from "../../store";
 import { findOpen } from "../find/FindBar";
-import { MISSING } from "../wizard/walk";
 import { cardsOf, changesFor } from "./cards";
 import type { Item } from "./cards";
-import { ChangeCard, pressed } from "./ChangeCard";
-import { NodeWords } from "./NodeCard";
+import { pressed } from "./ChangeCard";
 import {
   covers,
+  folded,
   itemsOf,
   marksOf,
   oneTree,
+  pageOf,
   partsOf,
   placeOf,
   rowsOf,
@@ -65,9 +64,10 @@ import {
   shows,
 } from "./one";
 import type { One, OneTree } from "./one";
+import { Page } from "./Page";
+import type { PageApi, Spot } from "./Page";
 import {
   allRead,
-  cardInView,
   check,
   flipSince,
   hunkIn,
@@ -75,24 +75,48 @@ import {
   said,
   titlesOf,
 } from "./Review";
-import { folded, Tree } from "./Tree";
+import { Tree } from "./Tree";
 import { useAltWheel, wheelStop } from "./wheel";
 
-/** Every change of the review beside the tree, file by file, in place of the picked node's; the filter's menu turns it, for that visit. */
-export const wide = signal(false);
+/** How long a scroll rests before the address says what's read, in milliseconds: a step a scroll would be more than the browser takes. */
+const REST = 160;
 
-/** A node beside the tree as it's read: itself, or one of those a pick shows together, with its changes the filter lets through. */
-interface Read {
-  o: One;
-  items: Item[];
-  /** What the filter hides of them. */
-  off: number;
+/** Where a change's page was left: what was picked, the revision read, and the place on the page. */
+interface Left {
+  pick: Pick<Route, "doc" | "node" | "file" | "hunk">;
+  rev: string;
+  spot: Spot;
 }
+const LEFT = "treefy:read:";
+/** Where each change's page was left, for as long as the tab is open: there again as you come back to it, or reload. */
+const left = {
+  get(key: string): Left | undefined {
+    try {
+      return JSON.parse(sessionStorage.getItem(LEFT + key) ?? "null");
+    } catch {
+      return undefined;
+    }
+  },
+  set(key: string, at: Left) {
+    try {
+      sessionStorage.setItem(LEFT + key, JSON.stringify(at));
+    } catch {
+      // No storage: it opens at the node read
+    }
+  },
+};
+const pickIn = ({ doc, node, file, hunk }: Route) => ({
+  doc,
+  node,
+  file,
+  hunk,
+});
 
 /**
- * The one tree beside the node picked in it (ADR-153): what the change touches unfolded, the rest folded; and beside it the node's name,
- * its words, the changed ones marked in place, and its code. W and S walk the nodes with something to review, D goes among a node's
- * changes and A back to the tree, or, in the tree, to the node above.
+ * The one tree and the page beside it (ADR-153, ADR-158): the tree is the page's map. A node picked, by a press, a key or an address, is
+ * brought to the page's top; the page scrolled by hand picks the node read. One pick, whichever side made it: what Space marks, F notes
+ * and the address names. W and S walk the nodes with something to review; D goes among the page's cards, where they walk the page, a
+ * title or a card at a time, and A goes back to the tree, or, in the tree, to the node above.
  */
 export function Panes({
   review,
@@ -100,14 +124,17 @@ export function Panes({
   u,
   gen,
   end,
+  children,
 }: {
   review: Review;
   views: DocView[];
   u: Units;
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
-  /** What's next once all of it is read: the verdict, after words of its own, so a second press where the button was judges nothing. */
+  /** Where the reading ends: the verdict. */
   end: ComponentChildren;
+  /** What's held in the page's corner. */
+  children?: ComponentChildren;
 }) {
   const at = route.value;
   const p = project.value!;
@@ -125,20 +152,85 @@ export function Panes({
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const { walk } = tree;
+
   // The change read again, as its agent commits, may have put a node or a change before the ones you're on: those stay the ones you're on
   const stood = useRef<{ at: Route; tree: OneTree; pick: One; mark?: string }>(
     undefined
   );
+  const again = stood.current !== undefined && stood.current.tree !== tree;
+  // It opens where you left it: at the pick the address has, or, with none, while nothing came since
+  const kept = `${name.value} ${at.entry} ${at.commits ?? ""}`;
+  const [open] = useState(() => {
+    const was = left.get(kept);
+    const same =
+      at.doc === undefined
+        ? was?.rev === revOf(review)
+        : JSON.stringify(was?.pick) === JSON.stringify(pickIn(at));
+    return same ? was : undefined;
+  });
   const r = useMemo(
-    () => stayedAt(at, tree, review, u, stood.current),
+    () =>
+      open && at.doc === undefined
+        ? { ...at, ...open.pick }
+        : stayedAt(at, tree, review, u, stood.current),
     [at, tree, review, u]
   );
-  const left = (o: One) => o.own.some((k) => !marks.value.has(k));
+  const unread = (o: One) => o.own.some((k) => !marks.value.has(k));
 
-  // What's folded and unfolded by hand; all of it unfolded at once, and back
+  // The node picked: the one a scroll of yours reads, till the address has it; else the address's, or the one its change is read under;
+  // opened with neither, the first with something left to review
+  const [eye, setEye] = useState<{
+    at: Route;
+    tree: OneTree;
+    pick: One;
+    it?: Item;
+  }>();
+  const reads = eye?.at === at && eye.tree === tree ? eye : undefined;
+  const change = reads
+    ? reads.it?.key
+    : r.file !== undefined && r.hunk !== undefined
+      ? hk(r.file, r.hunk)
+      : undefined;
+  const asked = r.doc === undefined ? undefined : tree.at(r.doc, r.node);
+  const pick =
+    reads?.pick ??
+    ((change && tree.home(change)) ||
+      asked ||
+      walk.find(unread) ||
+      walk[0] ||
+      tree.root);
+  useEffect(() => {
+    if (!asked && !again) {
+      fill(placeOf(pick));
+    }
+  }, [asked, pick]);
+  useLayoutEffect(() => {
+    stood.current = { at, tree, pick, mark: u.change.get(change ?? "") };
+    if (r !== at) {
+      fill(r);
+    }
+  });
+  useEffect(() => {
+    if (!reads) {
+      return;
+    }
+    const { it } = reads;
+    const t = setTimeout(
+      () => fill({ ...placeOf(reads.pick), file: it?.f.path, hunk: it?.i }),
+      REST
+    );
+    return () => clearTimeout(t);
+  }, [reads]);
+
+  // What's folded and unfolded by hand; all of it unfolded at once, and back. The page folds with the tree
   const [folds, setFolds] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [all, setAll] = useState(false);
   const rows = useMemo(() => rowsOf(tree.root, folds, all), [tree, folds, all]);
+  const rowOf = (o: One) => rows.find((x) => x.key === o.key);
+  const shut = (o: One) => {
+    const row = rowOf(o);
+    return !!row && folded(row);
+  };
   const uncover = (o: One) =>
     setFolds((f) => {
       const shut = shows(o).filter(
@@ -151,102 +243,77 @@ export function Panes({
         : f;
     });
 
-  // The node picked: the route's, else the one its change is read under; opened with neither, the first with something left to review
-  const change =
-    r.file !== undefined && r.hunk !== undefined
-      ? hk(r.file, r.hunk)
-      : undefined;
-  const asked = r.doc === undefined ? undefined : tree.at(r.doc, r.node);
-  const rowOf = (o: One) => rows.find((x) => x.key === o.key);
-  const shut = (o: One) => {
-    const row = rowOf(o);
-    return !!row && folded(row);
-  };
-  const holds = (o: One, key: string) =>
-    covers(o, shut(o)).some((x) =>
-      itemsOf(x, review).some((it) => it.key === key)
-    );
-  const pick =
-    (change && !(asked && holds(asked, change)) && tree.home(change)) ||
-    asked ||
-    walk.find(left) ||
-    walk[0] ||
-    tree.root;
-  useEffect(() => {
-    if (!asked) {
-      fill(placeOf(pick));
-    }
-  }, [asked, pick]);
-  useLayoutEffect(() => {
-    stood.current = { at, tree, pick, mark: u.change.get(change ?? "") };
-    if (r !== at) {
-      fill(r);
-    }
-  });
-
-  // What's read beside it, node by node, and every change in it once, as the keys walk them
-  const reads = useMemo<Read[]>(() => {
-    const through = (list: Item[]) =>
-      list.filter(
+  // The page: what the change leaves alone is on it from when it's picked, for the visit
+  const [looked, setLooked] = useState<ReadonlySet<string>>(new Set());
+  const askedFor = useMemo(
+    () =>
+      pick.own.length || looked.has(pick.key)
+        ? looked
+        : new Set([...looked, pick.key]),
+    [looked, pick]
+  );
+  useEffect(() => setLooked(askedFor), [askedFor]);
+  const hiding = hidden.value;
+  const page = useMemo(
+    () =>
+      pageOf(
+        rows,
+        review,
+        askedFor,
         (it) =>
           it.key === change ||
-          !hides(it.f, m.has(u.change.get(it.key) ?? ""), gen, it.i)
-      );
-    const read = (o: One, list: Item[]): Read => {
-      const items = through(list);
-      return { o, items, off: list.length - items.length };
-    };
-    if (wide.value) {
-      return [read(pick, changesFor("all", review))];
-    }
-    const seen = new Set<string>();
-    return covers(pick, shut(pick)).map((o) =>
-      read(
-        o,
-        itemsOf(o, review).filter((x) => !seen.has(x.key) && seen.add(x.key))
-      )
-    );
-  }, [pick, rows, review, wide.value, hidden.value, gen, change, m]);
-  const cards = reads.flatMap((x) => cardsOf(x.items).map((c) => c.its));
-  const items = cards.flat();
-  const item = items.find((x) => x.key === change);
-  const cardOf = (it: Item) => cards.find((c) => c.includes(it)) ?? [it];
-
-  useEffect(() => () => void (wide.value = false), []);
+          !hides(it.f, marks.value.has(u.change.get(it.key) ?? ""), gen, it.i)
+      ),
+    // With nothing hidden, neither a mark nor the pick changes what's on it
+    [
+      rows,
+      review,
+      askedFor,
+      gen,
+      hiding,
+      ...(hiding.length ? [m, change] : [undefined, undefined]),
+    ]
+  );
+  const mine = page.find((x) => x.o === pick);
+  const item = mine?.items.find((x) => x.key === change);
+  const cardOf = (it: Item, of = mine?.items ?? []) =>
+    cardsOf(of).find((c) => c.its.includes(it))?.its ?? [it];
+  const marked = useMemo(() => covers(pick, shut(pick)), [pick, rows]);
 
   const panes = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
   const read = useRef<HTMLElement>(null);
+  const api = useRef<PageApi>(null);
   useWidth(read);
   // On a phone, one of the two at a time
   const [phone, setPhone] = useState<"tree" | "read">(
     r.file === undefined ? "tree" : "read"
   );
   // Where the keys are; after a key, that side says so (the stylesheet, .keyed)
-  const side = useRef<"node" | "change">("node");
+  const side = useRef<"node" | "change">(
+    change === undefined ? "node" : "change"
+  );
   const toSide = (v: "node" | "change") => {
     side.current = v;
     panes.current?.setAttribute("data-keys", v);
   };
-  // The change each node was left at, for D to go back to; the card a check just marked, to keep in sight; and, going on from among the
-  // changes, the next node opened at its first change left
+  // The change each node was left at, for D to go back to, and the card a check just marked, to keep in sight over the next
   const were = useRef(new Map<string, string>());
   const acted = useRef<string>(undefined);
-  const into = useRef(false);
   // A press that waits for its second, and the word that a lone one didn't do it
   const last = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
 
+  // The tree goes with the pick, whichever side made it, once its row is there: folding and unfolding after it moves nothing
   const treeRow = () =>
     treeBox.current?.querySelector<HTMLElement>(
       `[data-key="${CSS.escape(pick.key)}"]`
     );
-  // A pick comes into view once, as its row is there: folding and unfolding after it moves nothing
   const coming = useRef(true);
   useLayoutEffect(() => {
     coming.current = true;
     uncover(pick);
-  }, [pick.key]);
+  }, [pick.key, phone]);
   // All of the tree unfolded or folded back, the row picked, else the first in view, stays where it was on screen
   const held = useRef<{ key: string; top: number }>(undefined);
   useLayoutEffect(() => {
@@ -263,7 +330,7 @@ export function Panes({
       coming.current = false;
       follow(treeRow());
     }
-  }, [pick.key, rows]);
+  }, [pick.key, rows, phone]);
   const unfoldAll = () => {
     const pane = treeBox.current!.parentElement!.getBoundingClientRect();
     const inView = (x?: HTMLElement | null) => {
@@ -288,130 +355,171 @@ export function Panes({
     setAll(!all);
     setFolds(all ? new Map(shows(pick).map((k) => [k, true])) : new Map());
   };
+
+  // The page goes to the pick, wherever it was made: but not to one made on the page itself, by a scroll or a press, which is where it
+  // is; nor as your agent's commit is read, which leaves you where you read
+  const [go, setGo] = useState(0);
+  const quiet = useRef(false);
+  const due = useRef<"open" | "cut" | "go" | undefined>("open");
   useLayoutEffect(() => {
-    if (read.current) {
-      unreveal(read.current);
-      read.current.scrollTop = 0;
+    const still = [quiet.current, pressed()].some(Boolean);
+    quiet.current = false;
+    if (due.current !== "open") {
+      due.current = still || again ? undefined : "go";
     }
-  }, [pick.key, wide.value]);
+    if (again && !asked) {
+      // What was read is gone: what stands there now is read
+      api.current?.look();
+    }
+  }, [pick.key, change, go]);
+  // A phone's page is there again as it's shown
+  useLayoutEffect(() => {
+    if (due.current !== "open") {
+      due.current = "cut";
+    }
+  }, [phone]);
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(read.current, key)?.closest(".chg");
   useLayoutEffect(() => {
-    if (change) {
+    if (change !== undefined) {
       toSide("change");
     }
-    const marked = cardEl(acted.current);
-    const quiet = pressed();
-    acted.current = undefined;
-    if (!quiet && change && r === at) {
-      revealCard(cardEl(change), marked, change);
-    }
   }, [change]);
-
-  const pickNode = (o: One) => {
-    toSide("node");
-    wide.value = false;
-    patch({ ...placeOf(o), file: undefined, hunk: undefined });
+  useLayoutEffect(() => {
+    const how = due.current;
+    if (!(how && api.current && read.current?.clientHeight)) {
+      return;
+    }
+    const marked = cardEl(acted.current);
+    if (how === "open" && open && api.current.back(open.spot)) {
+      due.current = undefined;
+    } else if (change !== undefined && item) {
+      due.current = undefined;
+      acted.current = undefined;
+      const card = cardEl(change);
+      const title = card?.closest(".blk")?.previousElementSibling;
+      // A node's first card is read with its title over it, where both have the room
+      if (
+        !marked &&
+        !card?.hasAttribute("data-reading") &&
+        title?.matches(".blk:not(.code)") &&
+        card!.getBoundingClientRect().bottom -
+          title.getBoundingClientRect().top <=
+          read.current.getBoundingClientRect().height
+      ) {
+        api.current.land(pick, how !== "go");
+      } else {
+        revealCard(card, marked, change, false, how !== "go");
+      }
+    } else if (api.current.land(pick, how !== "go")) {
+      due.current = undefined;
+    }
+  });
+  // Where it's left, once a scroll rests and as it goes
+  const keep = useRef(() => {});
+  keep.current = () => {
+    const spot = api.current?.spot();
+    if (spot) {
+      left.set(kept, { pick: pickIn(r), rev: revOf(review), spot });
+    }
   };
-  const pickChange = (it: Item) => {
+  useLayoutEffect(() => {
+    const pane = read.current!;
+    let t: ReturnType<typeof setTimeout>;
+    const on = () => {
+      clearTimeout(t);
+      t = setTimeout(() => keep.current(), REST * 2);
+    };
+    pane.addEventListener("scroll", on, { passive: true });
+    return () => {
+      clearTimeout(t);
+      pane.removeEventListener("scroll", on);
+    };
+  }, []);
+
+  /** Picks a node: the page goes to it, or, `there`, stays where it is. */
+  const pickNode = (o: One, there = false) => {
+    quiet.current = there;
+    acted.current = undefined;
+    patch({ ...placeOf(o), file: undefined, hunk: undefined });
+    setGo((n) => n + 1);
+  };
+  const pickChange = (o: One, it: Item) => {
     toSide("change");
-    patch({ ...placeOf(pick), file: it.f.path, hunk: it.i });
+    patch({ ...placeOf(o), file: it.f.path, hunk: it.i });
+    setGo((n) => n + 1);
   };
   const inside = (list: readonly Item[]) =>
     list.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ?? list[0];
-  useLayoutEffect(() => {
-    if (into.current) {
-      into.current = false;
-      const to = inside(items);
-      if (to) {
-        pickChange(to);
-      }
-    }
-  }, [pick]);
   /** The next node with something left to review, from one on and around; none once all is. */
-  const onward = (from: One, but: readonly string[] = []) => {
+  const onward = (from: One) => {
     const i = walk.indexOf(from);
-    return [...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i))].find((o) =>
-      o.own.some((k) => !marks.value.has(k) && !but.includes(k))
+    return [...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i))].find(
+      unread
     );
   };
+  /** On to what's left; with nothing left, to the verdict at the page's end. */
   const goOn = (from: One) => {
     const to = onward(from);
     if (to) {
       pickNode(to);
+    } else if (!unread(from)) {
+      api.current?.end();
+      allRead();
     }
   };
-  // A check marks what's shown beside the tree with its row picked: the node, or, folded or a heading alone, all under it. Space only marks
-  // and Ctrl and Space only unmarks (`to`), so no key unmarks by a slip
+  // A check marks the node, or, with its row folded or a heading, all under it. Space only marks and Ctrl and Space only unmarks (`to`),
+  // so no key unmarks by a slip
   const checkNode = (o: One, to?: boolean, whole = shut(o)) => {
     const keys = marksOf(covers(o, whole));
-    if (!keys.length) {
-      return;
-    }
     const done = keys.every((k) => marks.value.has(k));
     const on = to ?? !done;
-    if (on ? done : !keys.some((k) => marks.value.has(k))) {
+    if (keys.length && (on ? done : !keys.some((k) => marks.value.has(k)))) {
       return said(on);
     }
-    return check(keys, on, u, titles, o.group ? "code" : "tree", true) && on;
+    return (
+      keys.length > 0 &&
+      check(keys, on, u, titles, o.group ? "code" : "tree", true) &&
+      on
+    );
   };
   /**
-   * The words of the nodes shown whose code is all read once `keys` are: they're read over it, so its last card marks them too, or a node
-   * read whole a card at a time would stay open for words no card checks.
+   * A node's words once all its code is read, `keys` with it: they're read over it, so its last card marks them too, or a node read whole a
+   * card at a time would stay open for words no card checks.
    */
-  const wordsWith = (keys: readonly string[]) =>
-    wide.value
-      ? []
-      : covers(pick, shut(pick)).flatMap((o) => {
-          const code = itemsOf(o, review).flatMap(
-            (x) => u.change.get(x.key) ?? []
-          );
-          return code.length &&
-            code.every((k) => keys.includes(k) || marks.value.has(k))
-            ? o.own.filter((k) => !code.includes(k))
-            : [];
-        });
-  const checkCard = (it: Item, to?: boolean) => {
-    const card = cardOf(it);
+  const wordsWith = (o: One, keys: readonly string[]) => {
+    const code = itemsOf(o, review).flatMap((x) => u.change.get(x.key) ?? []);
+    return code.length &&
+      code.every((k) => keys.includes(k) || marks.value.has(k))
+      ? o.own.filter((k) => !code.includes(k))
+      : [];
+  };
+  /** Marks a card, or not; whether it did mark it. */
+  const checkCard = (o: One, card: readonly Item[], to?: boolean) => {
     const keys = card.flatMap((x) => u.change.get(x.key) ?? []);
     const has = (k: string) => marks.value.has(k);
     const on = to ?? !keys.every(has);
     if (on ? keys.every(has) : !keys.some(has)) {
-      return said(on);
+      return void said(on);
     }
-    const all = [...keys, ...(on ? wordsWith(keys) : [])];
-    if (!check(all, on, u, titles, "code", true) || !on) {
-      return;
-    }
-    const i = items.indexOf(card.at(-1)!);
-    const to2 = [...items.slice(i + 1), ...items.slice(0, i)].find(
-      (x) => !card.includes(x) && !has(u.change.get(x.key) ?? "")
-    );
-    if (to2) {
-      // The card it marked stays in sight above the next, unless the next is back up the list
-      if (items.indexOf(to2) > i) {
-        acted.current = it.key;
-      }
-      pickChange(to2);
-    } else if (!wide.value) {
-      if (walk.some(left)) {
-        toast(
-          `All of this node is reviewed: ${keyName("act")} again goes on`,
-          "edge"
-        );
-      } else {
-        allRead();
-      }
-    }
+    const all = [...keys, ...(on ? wordsWith(o, keys) : [])];
+    return check(all, on, u, titles, "code", true) && on;
   };
 
+  /** What the keys walk among the cards: each node's title, then its cards. */
+  const stops = () =>
+    page.flatMap((x) =>
+      x.bare
+        ? []
+        : [{ o: x.o }, ...cardsOf(x.items).map(({ its }) => ({ o: x.o, its }))]
+    ) as { o: One; its?: Item[] }[];
   // F, anywhere, adds what's picked to the review session; the arrows scroll what's read, whichever side the keys are on
   // With the draw, not after it: a key right behind another acts on what that one picked
   useLayoutEffect(() => {
     here.note = () => {
       const part = partsOf(pick)[0];
       const h = item && item.i >= 0 ? item.f.hunks[item.i] : undefined;
-      if (side.current === "change" && item) {
+      if (item) {
         // A card of several changes is its file
         writeNote(
           cardOf(item).length > 1
@@ -420,7 +528,7 @@ export function Panes({
         );
       } else {
         // Code no node explains is its file, where it's one
-        const files = [...new Set(items.map((x) => x.f.path))];
+        const files = [...new Set(mine?.items.map((x) => x.f.path))];
         writeNote(
           part
             ? {
@@ -437,38 +545,30 @@ export function Panes({
     here.read = () => document.querySelector(".rmsg:focus") ?? read.current;
     return () => void ((here.note = undefined), (here.read = undefined));
   });
-  // The card heading the pane: the change the keys start from when none is picked
-  const inView = () => {
-    const card = cardInView(read.current);
-    return card && items.find((x) => x.key === card.dataset.hunk);
-  };
-  // At the first change or the last: what's picked blinks, and it says where to go from there; before the first, the node's words again
-  const atEnd = (down: boolean, el: Element | null | undefined) => {
-    flash(el, "edge");
-    if (!down) {
-      read.current?.scrollTo({ top: 0 });
+  /** The page's end: its verdict brought into sight, or, there already, said. */
+  const atEnd = (el: Element | null | undefined) => {
+    if (!api.current?.end()) {
+      flash(el, "edge");
+      toast("The end of the change", "edge");
     }
-    toast(
-      down
-        ? `The last change here: ${keyName("nextNode")} goes to the next node`
-        : `The first change here: ${keyName("out")} goes back to the tree`,
-      "edge"
-    );
   };
-  // Alt and the wheel, or Alt and W or S: the next change or the one before, into the next card or the one before as a file runs out
+  // Alt and the wheel, or Alt and W or S: the next change or the one before, across the page's nodes
   const jump = (down: boolean) => {
-    if (!read.current) {
+    if (!(read.current && api.current)) {
       return;
     }
-    pressed();
-    acted.current = undefined;
-    const to = wheelStop(read.current, cards, change, down);
+    const near = api.current.near();
+    const to = wheelStop(read.current, near, change, down);
     if (!to) {
-      atEnd(down, cardEl(change));
+      if (down) {
+        atEnd(cardEl(change));
+      } else {
+        api.current.land(page[0]?.o ?? pick, false);
+      }
     } else if (to.key === change) {
       revealCard(cardEl(change), undefined, change);
     } else {
-      pickChange(to);
+      pickChange(page.find((x) => x.items.includes(to))!.o, to);
     }
   };
   useAltWheel(read, jump);
@@ -488,17 +588,16 @@ export function Panes({
     };
     return down ? walk.find(after) : walk.findLast((o) => !after(o));
   };
-  const step = (down: boolean, keep: boolean) => {
+  const step = (down: boolean) => {
     const to = beside(pick, down);
     if (to) {
-      into.current = keep;
-      return pickNode(to);
+      pickNode(to);
+    } else if (down) {
+      atEnd(treeRow());
+    } else {
+      flash(treeRow(), "edge");
+      toast("The change's first node", "edge");
     }
-    flash(treeRow(), "edge");
-    toast(
-      down ? "The last node of the change" : "The change's first node",
-      "edge"
-    );
   };
   useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -543,40 +642,52 @@ export function Panes({
       const was = last.current;
       last.current = undefined;
       clearTimeout(lone.current);
-      const at =
-        side.current === "change" || wide.value
-          ? (item ?? inView())
-          : undefined;
-      const card = () => at && cardEl(at.key);
+      const among = side.current === "change";
+      const card = () => (item ? cardEl(item.key) : undefined);
       if (k === "up" || k === "down") {
         const down = k === "down";
-        if (at) {
-          // A card at a time, a folded one too, never past the ends: the keys never take you out of the node you're in
-          const i = cards.findIndex((c) => c.includes(at));
-          const j = item ? stepTo(cards.length, i, down) : i;
-          const to = j === undefined ? undefined : cards[j]?.[0];
-          if (to) {
-            pickChange(to);
+        if (among) {
+          // Through the page, a title or a card at a time
+          const all = stops();
+          const i = all.findIndex(
+            (x) =>
+              x.o === pick &&
+              (item ? x.its?.includes(item) : x.its === undefined)
+          );
+          const to = i === -1 ? undefined : all[i + (down ? 1 : -1)];
+          if (to?.its) {
+            pickChange(to.o, to.its[0]!);
+          } else if (to) {
+            pickNode(to.o);
+          } else if (i === -1) {
+            step(down);
+          } else if (down) {
+            atEnd(card() ?? treeRow());
           } else {
-            atEnd(down, card());
+            step(false);
           }
         } else {
-          step(down, false);
+          step(down);
         }
       } else if (k === "in") {
+        const its = mine?.items ?? [];
         const to =
-          items.find((x) => x.key === were.current.get(pick.key)) ??
-          inside(items);
-        if (to && !item) {
-          pickChange(to);
+          its.find((x) => x.key === were.current.get(pick.key)) ?? inside(its);
+        if (item) {
+          return;
+        }
+        toSide("change");
+        if (to) {
+          pickChange(pick, to);
         }
       } else if (k === "out" || k === "close") {
-        // Out of the changes to the tree, where D goes back in; in the tree, to the node above
-        if (at || item) {
+        // Out of the cards to the tree, where D goes back in, the page as it is; in the tree, to the node above
+        if (among) {
           if (item) {
             were.current.set(pick.key, item.key);
           }
-          pickNode(pick);
+          toSide("node");
+          pickNode(pick, true);
           follow(treeRow());
         } else if (k === "out" && pick.up) {
           pickNode(pick.up);
@@ -584,40 +695,37 @@ export function Panes({
           return;
         }
       } else if (k === "act" || k === "uncheck") {
-        // What it marks comes into view first, lit when it was out of sight
-        const el = at ? card() : treeRow();
-        if (reveal(el, false)) {
-          flash(el);
-        }
-        // On, among its changes when you were among these; all of it read, what's left is the verdict
-        const on = () => {
-          if (walk.some(left)) {
-            into.current = !!at;
-            goOn(pick);
-          } else {
-            allRead();
+        const on = k === "act";
+        const its = item && cardOf(item);
+        const mark = (its ?? []).flatMap((x) => u.change.get(x.key) ?? []);
+        const all = its ? mark : marksOf(marked);
+        if (on && all.every((x) => marks.value.has(x))) {
+          // All of it reviewed already, on to the next with something left
+          goOn(pick);
+        } else if (its) {
+          // What it marks comes into view first, lit when it was out of sight
+          if (reveal(card(), false)) {
+            flash(card());
           }
-        };
-        const keys = at
-          ? items.map((x) => u.change.get(x.key) ?? "")
-          : marksOf(covers(pick, shut(pick)));
-        // All of it reviewed already, Space goes on to the next with something left
-        if (
-          k === "act" &&
-          !wide.value &&
-          keys.every((x) => marks.value.has(x))
-        ) {
-          on();
-        } else if (at) {
-          if (!item) {
-            pickChange(at);
+          if (checkCard(pick, its, on)) {
+            const { items } = mine!;
+            const i = items.indexOf(its.at(-1)!);
+            const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
+              (x) => !marks.value.has(u.change.get(x.key) ?? "")
+            );
+            if (next) {
+              pickChange(pick, next);
+              // The card it marked stays in sight over the next, unless the next is back up the page
+              acted.current = items.indexOf(next) > i ? item.key : undefined;
+            } else {
+              goOn(pick);
+            }
           }
-          checkCard(at, k === "act");
-        } else if (checkNode(pick, k === "act")) {
-          on();
+        } else if (checkNode(pick, on)) {
+          goOn(pick);
         }
       } else if (k === "markNode" || k === "unmarkNode") {
-        // Twice, the node and all under it, from the tree or among its changes. Once, it says so
+        // Twice, the node and all under it, from the tree or among its cards. Once, it says so
         const on = k === "markNode";
         const what = `${k}:${pick.key}`;
         if (e.repeat || !twice(was, what, e.timeStamp)) {
@@ -634,7 +742,7 @@ export function Panes({
           flash(treeRow());
         }
       } else if (k === "nextNode" || k === "prevNode") {
-        step(k === "nextNode", !!at);
+        step(k === "nextNode");
       } else if (k === "prevFlow" || k === "nextFlow") {
         const docOf = (o: One) => placeOf(o).doc;
         const flows = walk.filter(
@@ -659,7 +767,16 @@ export function Panes({
       } else if (k === "sinceWhole") {
         flipSince(card());
       } else if (k === "moreUp" || k === "moreDown") {
-        openMore(card() ?? cardEl(inView()?.key), read.current, k === "moreUp");
+        // The card picked, else the first of the node read that's in sight
+        const top = read.current?.getBoundingClientRect().top ?? 0;
+        openMore(
+          card() ??
+            mine?.items
+              .map((x) => cardEl(x.key))
+              .find((c) => c && c.getBoundingClientRect().bottom > top + 1),
+          read.current,
+          k === "moreUp"
+        );
       } else if (k === "jumpUp" || k === "jumpDown") {
         jump(k === "jumpDown");
       } else if (k === "filter") {
@@ -691,71 +808,23 @@ export function Panes({
 
   const acts = {
     pick: (o: One) => {
+      toSide("node");
       pickNode(o);
       setPhone("read");
     },
-    fold: (key: string, open: boolean) =>
-      setFolds((f) => new Map(f).set(key, open)),
+    fold: (key: string, open: boolean) => {
+      setFolds((f) => new Map(f).set(key, open));
+      // What's read, folded away with its row, is read no more: the node it's folded in is
+      if (!open) {
+        for (let o = pick.up; o; o = o.up) {
+          if (o.key === key) {
+            pickNode(o);
+          }
+        }
+      }
+    },
     check: (o: One) => void checkNode(o),
   };
-  const mine = marksOf(covers(pick, shut(pick)));
-  const done = mine.length > 0 && mine.every((k) => m.has(k));
-  // Where its button leads: the next with something left once this one is read
-  const next = onward(pick, mine);
-  const lit = partsOf(pick);
-  const alone = reads.length === 1 && (reads[0]!.o === pick || wide.value);
-  const cardsIn = ({ o, items: list, off }: Read) => (
-    <>
-      {list.length > 0 && (
-        <div class="chglist">
-          {cardsOf(list).map(({ its, lead }) => (
-            <ChangeCard
-              key={its[0]!.key}
-              its={its}
-              review={review}
-              u={u}
-              sel={its.some((x) => x.key === change)}
-              lead={lead}
-              parts={wide.value ? undefined : partsOf(o)}
-              onPick={() =>
-                pickChange(its.find((x) => x.key === change) ?? its[0]!)
-              }
-              onCheck={() => checkCard(its[0]!)}
-            />
-          ))}
-        </div>
-      )}
-      {off > 0 && (
-        <p class="hid">
-          {plural(off, "change")} hidden by the filter.{" "}
-          <button
-            type="button"
-            class="linkish"
-            onClick={() => (hidden.value = [])}
-          >
-            Show
-          </button>
-        </p>
-      )}
-    </>
-  );
-  const wordsOf = (o: One, has: boolean) =>
-    o.group ? (
-      <div class="says prose">
-        {o.group.title !== MISSING && <p>{o.group.why}</p>}
-        {o.group.files.some((x) => x.why) && (
-          <ul>
-            {o.group.files.map((x) => (
-              <li key={x.path}>
-                {x.path.split("/").pop()}: {x.why}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    ) : (
-      <NodeWords says={o} has={has} />
-    );
   return (
     <div
       ref={panes}
@@ -766,7 +835,7 @@ export function Panes({
       <section class="pane flowpane" aria-label="The tree">
         <Tree
           rows={rows}
-          sel={wide.value ? undefined : pick}
+          sel={pick}
           review={review}
           calls={calls}
           acts={acts}
@@ -776,77 +845,56 @@ export function Panes({
         />
       </section>
       <SideLine name="one" keys />
-      <section
-        class="pane chgpane"
-        ref={read}
-        aria-label="The node picked"
-        // Pressed or scrolled, what you read is where you are: W and S walk its changes, never the nodes
-        onPointerDown={() => void toSide("change")}
-        onWheel={() => void toSide("change")}
-      >
+      <section class="pane chgpane" ref={read} aria-label="The change">
         <button type="button" class="totree" onClick={() => setPhone("tree")}>
-          <ArrowLeft size={14} /> Tree
+          <ArrowLeft size={14} /> <span>{pick.name}</span>
         </button>
-        <article
-          class="oneread"
-          key={wide.value ? "all" : pick.key}
-          data-at={
-            lit[0] &&
-            JSON.stringify({
-              doc: lit[0].v.doc.path,
-              node: lit[0].v.m.names.get(lit[0].id) ?? lit[0].id,
-            })
-          }
+        <Page
+          page={page}
+          review={review}
+          u={u}
+          pick={pick}
+          change={item && change}
+          covered={marked}
+          asked={askedFor}
+          among={() => side.current === "change"}
+          start={open?.spot}
+          box={read}
+          api={api}
+          acts={{
+            pick: (o, it) => {
+              if (it) {
+                pickChange(o, it);
+              } else {
+                toSide("node");
+                pickNode(o, true);
+              }
+            },
+            goTo: (o) => pickNode(o),
+            check: (o) => void checkNode(o),
+            checkCard: (o, it) =>
+              void checkCard(o, cardOf(it, page.find((x) => x.o === o)?.items)),
+            unfold: (o) => acts.fold(o.key, true),
+          }}
+          onRead={(o, it) => {
+            if (o !== pick || it?.key !== change) {
+              quiet.current = true;
+              setEye({ at: route.value, tree, pick: o, it });
+            }
+          }}
         >
-          <h2>
-            {wide.value ? "Every change, file by file" : <Called o={pick} />}
-          </h2>
-          {!wide.value &&
-            wordsOf(pick, alone && itemsOf(pick, review).length > 0)}
-          {alone
-            ? cardsIn(reads[0]!)
-            : reads.map((x) =>
-                x.o === pick ? (
-                  <div key={x.o.key}>{cardsIn(x)}</div>
-                ) : (
-                  <section class="onepart" key={x.o.key}>
-                    <h3>
-                      <Called o={x.o} />
-                    </h3>
-                    {wordsOf(x.o, x.items.length + x.off > 0)}
-                    {cardsIn(x)}
-                  </section>
-                )
-              )}
           {!review.files.length && !views.length && (
             <Empty icon={<FileIcon />} title="Nothing changed here" />
           )}
-          {!wide.value && mine.length > 0 && (next || !done) && (
-            <div class="onenext">
-              <button
-                type="button"
-                class={`btn ${done ? "ghost" : "primary"}`}
-                {...tip(
-                  done
-                    ? "On to the next with something left"
-                    : "Mark this reviewed and go on",
-                  "act"
-                )}
-                onClick={() => {
-                  if (done || checkNode(pick, true)) {
-                    goOn(pick);
-                  }
-                }}
-              >
-                {!done && <Check size={14} />}
-                {done ? "Next" : next ? "Reviewed, next" : "Reviewed"}
-              </button>
-              {next && <span class="faint">{next.name}</span>}
-            </div>
+          {walk.some(unread) && (
+            <button type="button" class="btn ghost" onClick={() => goOn(pick)}>
+              To what's left
+            </button>
           )}
-          {end && <div class="onenext">{end}</div>}
-        </article>
+          {end}
+        </Page>
       </section>
+      {children}
     </div>
   );
 }
@@ -887,19 +935,3 @@ function stayedAt(
     ? at
     : { ...at, doc, node, hunk: to?.i, file: to && file };
 }
-
-/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
-const Called = ({ o }: { o: One }) => (
-  <>
-    <span class={o.kind === "del" ? "k-del" : ""}>{o.name}</span>
-    {o.kind === "add" ? (
-      <span class="onesaid add">new</span>
-    ) : o.kind === "del" ? (
-      <span class="onesaid del">removed</span>
-    ) : (
-      (o.from || o.turned) && (
-        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
-      )
-    )}
-  </>
-);

@@ -12,7 +12,7 @@ import type { State } from "../../shared/marks";
 import { tip } from "../../shared/Tip";
 import { marks } from "../../store";
 import type { TourStep } from "../../types";
-import { covers, itemsOf, marksOf, partsOf, stretches } from "./one";
+import { covers, folded, itemsOf, marksOf, partsOf, stretches } from "./one";
 import type { One, Row } from "./one";
 
 /** What a press on the tree does, the same functions however often it draws. */
@@ -43,10 +43,6 @@ function weighed(o: One, review: Review, calls: readonly TourStep[]) {
   }
   return known;
 }
-
-/** Whether a row hides something to review: its check stands for that too. */
-export const folded = (r: Row) =>
-  "one" in r && !r.open && r.one.kids.some((k) => k.touched);
 
 /**
  * The one tree: the root tree with every doc in its place. A row holds its fold and its state in one mark, its words, a must-read node's
@@ -159,8 +155,12 @@ export function Tree({
     return v;
   };
   const [root, ...below] = stretches(rows);
+  const deep = useMemo(
+    () => rows.reduce((n, r) => Math.max(n, r.depth - 1), 0),
+    [rows]
+  );
   return (
-    <div class="onetree ftree" ref={box}>
+    <div class="onetree ftree" ref={box} style={{ "--deep": deep }}>
       <div class="onehead">
         <button
           type="button"
@@ -219,7 +219,7 @@ function Line({
       <button
         type="button"
         class="onerow grp quiet same"
-        style={{ "--d": at.depth }}
+        style={{ "--d": at.depth, "--s": "12px" }}
         data-key={r.key}
         role="treeitem"
         aria-level={r.depth + 1}
@@ -239,7 +239,10 @@ function Line({
   return (
     <div
       class={`onerow grp press ${o.touched ? "" : "quiet"} ${sel ? "sel" : ""} ${state === "done" ? "done" : ""} ${top ? "top" : ""} ${o.own.length ? "" : "bare"} ${o.kind && `k-${o.kind}`}`}
-      style={{ "--d": at.depth }}
+      style={{
+        "--d": at.depth,
+        "--s": `${36 + (o.must ? 22 : 0) + (calls.length ? 26 : 0)}px`,
+      }}
       data-key={r.key}
       data-node={place?.id}
       data-at={
@@ -257,11 +260,11 @@ function Line({
         getSelection()?.isCollapsed !== false && acts.current!.pick(o)
       }
     >
-      <span class="onename">
+      <span class="onename" data-words>
         {o.name}
-        {o.must && <MustMark />}
       </span>
       <span class="oneside">
+        {o.must && <MustMark />}
         <CallPop calls={calls} away />
         {state && !top && (
           <CheckButton

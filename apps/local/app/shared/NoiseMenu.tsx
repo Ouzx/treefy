@@ -1,7 +1,6 @@
 import { effect, signal } from "@preact/signals";
 import { generated } from "@treefy/core";
 import type { FileChange, Review } from "@treefy/core";
-import type { ComponentChildren } from "preact";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { readFile, shown } from "../store";
@@ -78,13 +77,10 @@ export function NoiseMenu({
   counts,
   off,
   what,
-  children,
 }: {
   counts: Record<Noise, number>;
   off: number;
   what: string;
-  /** What else its page picks to show, over what it hides. */
-  children?: ComponentChildren;
 }) {
   const hide = hidden.value;
   return (
@@ -113,7 +109,6 @@ export function NoiseMenu({
     >
       {() => (
         <>
-          {children}
           <div class="mg">Hide</div>
           {NOISE.map(({ kind, label }) => (
             <button

@@ -90,17 +90,31 @@ interface Move {
   end: () => void;
 }
 const moves = new WeakMap<Element, Move>();
-/** Where the app itself last put a pane, so a scroll that tells of it is no hand's. */
+/** Where the app itself last put a pane, so a scroll that tells of it is no hand's; and where each pane last told it stood. */
 const put = new WeakMap<Element, number>();
+const told = new WeakMap<Element, number>();
+/** Whether a pane went up from `from` because what it shows got shorter: it stands at its new foot, where no one scrolling up is. */
+const cutShort = (box: Element, from: number) =>
+  box.scrollTop < from &&
+  box.scrollTop >= box.scrollHeight - box.clientHeight - 1;
 
 /** Whether a pane is on its way to what was picked in it. */
 export const gliding = (box: Element) => moves.has(box);
 /** Says the app itself has just scrolled a pane, no hand. */
 export const placed = (box: Element) => void put.set(box, box.scrollTop);
-/** Whether a pane that tells of a scroll was scrolled by a hand, not by the app: not on its way, nor where the app put it. */
+/**
+ * Whether a pane that tells of a scroll was scrolled by a hand: not by the app, on its way or where it put the pane, nor by what it shows
+ * getting shorter. Asked at each scroll it tells of, once.
+ */
 export function byHand(box: Element) {
   const at = put.get(box);
-  if (gliding(box) || (at !== undefined && Math.abs(at - box.scrollTop) < 1)) {
+  const was = told.get(box) ?? 0;
+  told.set(box, box.scrollTop);
+  if (
+    gliding(box) ||
+    (at !== undefined && Math.abs(at - box.scrollTop) < 1) ||
+    cutShort(box, was)
+  ) {
     return false;
   }
   put.delete(box);
@@ -201,11 +215,13 @@ function step(box: Element, m: Move, now: number) {
   const by = box.scrollTop - m.top;
   if (
     Math.abs(by) > 1 &&
+    !cutShort(box, m.top) &&
     Math.abs(to.y - (m.rest - by)) < Math.abs(to.y - m.rest)
   ) {
     return m.end();
   }
-  const ms = Math.min(50, now - (m.at || now - 16));
+  // A frame is a sixtieth where the clock says nothing passed, as the first's does
+  const ms = Math.min(50, (m.at && now - m.at) || 16);
   m.at = now;
   if (Math.abs(y) < 1 && Math.abs(x) < 1) {
     m.calm += 1;
@@ -267,9 +283,11 @@ export function follow(row: Element | null | undefined) {
   const down = box.scrollTop + mid;
   const was = walked.get(box);
   const way = !was || down >= was.down ? 1 : -1;
-  const to = row.matches(":hover")
-    ? undefined
-    : wanted(mid / high, way, gliding(box) ? was?.way : undefined);
+  // Under the pointer, or in sight as the list opens, it's fine where it is
+  const to =
+    row.matches(":hover") || (!was && mid > 0 && mid < high * 0.9)
+      ? undefined
+      : wanted(mid / high, way, gliding(box) ? was?.way : undefined);
   walked.set(box, { down, way: to?.way ?? way });
   if (to || side !== box.scrollLeft) {
     glide(

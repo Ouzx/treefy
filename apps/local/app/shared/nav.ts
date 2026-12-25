@@ -23,11 +23,13 @@ export interface Spot {
 export type Spots = Record<string, Spot>;
 type Pane = { scrollTop: number; scrollLeft: number };
 
-/** The panes whose scroll a step of history keeps, each the first that matches: the page, Review's, Files' file, a doc, the Wizard's. */
+/**
+ * The panes whose scroll a step of history keeps, each the first that matches: the page, Diff's, Files' file, a doc, the Wizard's. Not
+ * Review's: its page is drawn as it's read, so its place is a node's, which it keeps itself (modules/review/Panes.tsx).
+ */
 export const PANES = [
   "html",
-  ".flowpane",
-  ".chgpane",
+  ".diffpanes > .chgpane",
   ".split2 > .side .body",
   ".vbody",
   ".docpanel",

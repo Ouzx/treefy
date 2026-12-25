@@ -44,16 +44,10 @@ import { changesFor } from "./cards";
 import { Commits, pickerOpen } from "./Commits";
 import { tooNew, useUnits } from "./news";
 import { LOOSE } from "./one";
-import { Panes, wide } from "./Panes";
+import { Panes } from "./Panes";
 import { Message, useMessage } from "./PrText";
 import { Rounds } from "./Rounds";
-import {
-  judgeKey,
-  useLooked,
-  useViewed,
-  VerdictBar,
-  verdicts,
-} from "./Verdict";
+import { judgeKey, useLooked, useViewed, VerdictBar } from "./Verdict";
 import { ZenHead } from "./ZenHead";
 
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
@@ -564,25 +558,7 @@ function Workspace({
                 noise.filter(([f, done, i]) => hides(f, done, gen, i)).length
               }
               what="changes"
-            >
-              <div class="mg">Show</div>
-              {[
-                { on: false, words: "The picked node's changes" },
-                { on: true, words: "Every change, file by file" },
-              ].map(({ on, words }) => (
-                <button
-                  type="button"
-                  key={words}
-                  role="menuitemradio"
-                  aria-checked={wide.value === on}
-                  class={`mi nrow ${wide.value === on ? "on" : ""}`}
-                  onClick={() => (wide.value = on)}
-                >
-                  <span class="nck dot" />
-                  <span>{words}</span>
-                </button>
-              ))}
-            </NoiseMenu>
+            />
             <span
               class="progress"
               {...tip("Files reviewed: a file counts once all of it is")}
@@ -592,10 +568,6 @@ function Workspace({
                 {done}/{total}
               </span>
             </span>
-            {/* What was said of it, and with nothing in it to check, what to say; all read, that comes where the reading ends (Panes) */}
-            {whole && !over && (!total || verdicts.value[id]) && (
-              <VerdictBar entry={id} r={whole} />
-            )}
           </div>
           <PrStack entry={entry?.id} />
           {open && <Message parts={message} entry={id} />}
@@ -608,14 +580,17 @@ function Workspace({
         u={u}
         gen={gen}
         end={
-          whole &&
-          over && (
+          whole && (
             <>
-              <span class="faint">
-                {r.commits
-                  ? "These commits are reviewed"
-                  : "All of it is reviewed"}
-              </span>
+              {(over || !total) && (
+                <span class="faint">
+                  {total
+                    ? r.commits
+                      ? "These commits are reviewed"
+                      : "All of it is reviewed"
+                    : "Nothing in it to check"}
+                </span>
+              )}
               <VerdictBar entry={id} r={whole} words />
             </>
           )

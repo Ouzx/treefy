@@ -35,7 +35,7 @@ export const STEPS: TourStop[] = [
   },
   {
     title: "Review by the flows",
-    text: "A change is rarely one file: a tool that lists its files A to Z scatters it. treefy hangs it in the repo's own tree instead, on the flows it touches, and folds what it leaves alone. Pick a node, and what it says and all the code behind it are beside it. [[up]] and [[down]] walk the nodes that changed.",
+    text: "A change is rarely one file: a tool that lists its files A to Z scatters it. treefy hangs it in the repo's own tree instead, on the flows it touches, and folds what it leaves alone. All it says and does is one page beside the tree: pick a node and the page goes to it, scroll the page and the tree comes along. [[up]] and [[down]] walk the nodes that changed.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },
@@ -128,7 +128,7 @@ export const STEPS: TourStop[] = [
 export const KEY_STEPS: TourStop[] = [
   {
     title: "Tree motions",
-    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of the tree, then a node's changes a card at a time. The two keys that step this tour go into a node's changes, where you left them, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, the side it moves lights up, and what it picks comes into view.",
+    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of the tree; in the page beside it, its titles and cards, on from a node to the next. The two keys that step this tour go into the page, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, the side it moves lights up, and what it picks comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },

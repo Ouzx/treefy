@@ -20,6 +20,7 @@
 .onepanes > .flowpane {
   border-right: 1px solid var(--border);
   background: var(--bg-2);
+  container-type: inline-size;
   /* The page holds a row's place itself as the tree unfolds (Panes.tsx) */
   overflow-anchor: none;
 }

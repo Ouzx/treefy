@@ -718,6 +718,71 @@ export function stretches(rows: readonly Row[]): Row[][] {
   return out.filter((x) => x.length);
 }
 
+/** Whether a row hides something to review: its check stands for that too. */
+export const folded = (r: Row) =>
+  "one" in r && !r.open && r.one.kids.some((k) => k.touched);
+
+/** A node as the page beside the tree reads it. */
+export interface Piece {
+  o: One;
+  /** How deep its row is in the tree. */
+  depth: number;
+  /** A heading over what follows it: nothing of its own to review. */
+  bare: boolean;
+  /** Its changes the filter lets through, each under the first node on the page that explains it, and how many it hides. */
+  items: Item[];
+  off: number;
+  /** The nodes its other changes are read under. */
+  under: One[];
+  /** How many nodes with something to review its row has folded away. */
+  away: number;
+}
+
+/**
+ * The page beside the tree, a node after another as its rows have them (ADR-158): each one the change touches, a heading by its name
+ * alone, and what the change leaves alone only where it was picked by hand (`asked`). What a row folds away is folded here too.
+ */
+export function pageOf(
+  rows: readonly Row[],
+  review: Review,
+  asked: ReadonlySet<string>,
+  shown: (it: Item) => boolean
+): Piece[] {
+  const home = new Map<string, One>();
+  return rows.flatMap((r) => {
+    if (!("one" in r)) {
+      return [];
+    }
+    const { one: o, depth } = r;
+    const bare = !o.own.length && (depth === 0 || !o.said.length);
+    // The tree's first is the page's too only with something in it to read: its name is the project's
+    if (
+      !asked.has(o.key) &&
+      (!o.touched || (depth === 0 && bare && !o.said.length))
+    ) {
+      return [];
+    }
+    const all = o.own.length ? itemsOf(o, review) : [];
+    const mine = all.filter((x) => !home.has(x.key));
+    const under = new Set(all.flatMap((x) => home.get(x.key) ?? []));
+    for (const x of mine) {
+      home.set(x.key, o);
+    }
+    const items = mine.filter(shown);
+    return [
+      {
+        o,
+        depth,
+        bare,
+        items,
+        off: mine.length - items.length,
+        under: [...under],
+        away: folded(r) ? covers(o, true).filter((x) => x !== o).length : 0,
+      },
+    ];
+  });
+}
+
 /** The folds that show a node: each one above it open, and the row of untouched ones it's folded in. */
 export function shows(o: One): string[] {
   const out: string[] = [];

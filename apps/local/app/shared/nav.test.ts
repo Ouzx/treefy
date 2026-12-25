@@ -73,16 +73,18 @@ describe("the scroll a history entry keeps, and puts back", () => {
   test("spotsOf: each pane there, by its selector", () => {
     const code = pane(900);
     code.scrollTop = 300;
-    const found: Record<string, ReturnType<typeof pane>> = { ".chgpane": code };
+    const found: Record<string, ReturnType<typeof pane>> = {
+      ".diffpanes > .chgpane": code,
+    };
     expect(spotsOf((s) => found[s])).toEqual({
-      ".chgpane": { top: 300, left: 0 },
+      ".diffpanes > .chgpane": { top: 300, left: 0 },
     });
   });
 
   test("restore puts each pane back once it is drawn and tall enough, in steps as it draws, and holds it there a while; gives up after its frames", async () => {
     const code = pane(100);
     let late: ReturnType<typeof pane> | undefined;
-    const found = () => ({ ".chgpane": code, ".vbody": late });
+    const found = () => ({ ".diffpanes > .chgpane": code, ".vbody": late });
     let frames = 0;
     const frame = async () => {
       frames++;
@@ -92,7 +94,10 @@ describe("the scroll a history entry keeps, and puts back", () => {
       }
     };
     await restore(
-      { ".chgpane": { top: 700, left: 0 }, ".vbody": { top: 50, left: 0 } },
+      {
+        ".diffpanes > .chgpane": { top: 700, left: 0 },
+        ".vbody": { top: 50, left: 0 },
+      },
       (s) => found()[s as keyof ReturnType<typeof found>],
       frame
     );
@@ -113,7 +118,7 @@ describe("the scroll a history entry keeps, and puts back", () => {
     const code = pane(5000);
     let n = 0;
     await restore(
-      { ".chgpane": { top: 700, left: 0 } },
+      { ".diffpanes > .chgpane": { top: 700, left: 0 } },
       () => code,
       async () => {
         n++;
@@ -126,7 +131,7 @@ describe("the scroll a history entry keeps, and puts back", () => {
     expect(code.scrollTop).toBe(700);
     let moved = false;
     await restore(
-      { ".chgpane": { top: 100, left: 0 } },
+      { ".diffpanes > .chgpane": { top: 100, left: 0 } },
       () => code,
       async () => void (moved = true),
       { stop: () => moved }
