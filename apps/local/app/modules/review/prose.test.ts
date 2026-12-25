@@ -8,7 +8,11 @@ import type { Line } from "./prose";
 const lines = (...all: string[]): Line[] =>
   all.map((l) => ({ op: l[0] as Line["op"], text: l.slice(1) }));
 const html = (...all: string[]) =>
-  prose(lines(...all), (doc) => (doc === "docs/pay" ? "Paying" : undefined))
+  prose(lines(...all), (link) =>
+    link === "docs/pay"
+      ? { path: "shop/docs/pay.md", title: "Paying" }
+      : undefined
+  )
     .map((x) => x.html.trim())
     .join("");
 
@@ -57,7 +61,7 @@ describe("a reference reads as a word, and says what it opens", () => {
       "See pay, box.ts, Late and Paying."
     );
     expect(out).toContain('data-path="src/pay.ts" data-symbol="pay"');
-    expect(out).toContain('data-doc="docs/pay" data-node="Late"');
+    expect(out).toContain('data-doc="shop/docs/pay.md" data-node="Late"');
   });
 });
 

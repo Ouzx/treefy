@@ -407,7 +407,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
 │   │         the inbox's rows, the lanes' and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
 │   ├── Review → one tree of everything the change touches, beside the node picked in it, start to end on one page (ADR-153) → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
-│   │     no link leads off it: what a word names opens under the word, and closes to the same spot
+│   │     no link leads off it: what a word names opens at the word, over the page, and closes to the same spot
 │   │     opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/shared/prs.ts#leadEntry)
 │   │     and the rest of its file, its imports among them (apps/local/app/modules/review/Review.tsx)
 │   │   ├── Its header → the change's name and its branches, the stack, its PR's message, the filter, and the page's one count (apps/local/app/modules/review/review.css)
@@ -418,7 +418,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its message folded at first, but where no flow explains the change; Shift and P or its button turns it, kept in this browser; a long one scrolls in its own room (apps/local/app/modules/review/PrText.tsx#Message)
 │   │   │     the message its agent saved for this review, in place of its PR's description; PRs in several repos, each repo's (ADR-130, ADR-136, apps/local/app/modules/review/PrText.tsx#useMessage)
 │   │   │     a description read through the server by gh pr view, kept a minute as the PRs are (apps/local/app/modules/review/PrText.tsx#usePrBodies)
-│   │   │     its author's words alone, treefy's own sections left out; as Markdown, its fenced trees drawn as the app draws trees, a diff tree's lines as a review's (ADR-122, apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrText.tsx#PrText)
+│   │   │     its author's words alone, treefy's own sections left out; as Markdown, its fenced trees drawn as the app draws trees, a diff tree's lines as a review's (ADR-122, apps/local/app/shared/md.ts#prParts, apps/local/app/modules/review/PrText.tsx)
 │   │   │     GitHub's small set of HTML, written again by the app's renderer: pre, code, a web link opening outside, details and summary, br, b, strong, i, em, sub, sup; any other tag as text, an image its alt text as a link
 │   │   │     the filter hides the noise: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, saying how many changes it hides of the whole; the change picked stays, the choice kept in this browser; Shift+F opens it
 │   │   │     (apps/local/app/shared/NoiseMenu.tsx#NoiseMenu, apps/local/app/shared/NoiseMenu.tsx#hides, apps/local/app/shared/noise.ts#NOISE)
@@ -438,7 +438,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the words the change added and took away marked in place, word by word; a new node's read plain, and said new (apps/local/app/modules/review/prose.ts#linesOf, apps/local/app/modules/review/prose.ts#prose)
 │   │   │     paragraphs it leaves alone folded between them, three or more in a row; with no word changed, all past the first six
 │   │   │     the code its line only points at left out: it's in the cards below, or, where the change leaves it alone, named last (apps/local/app/modules/review/prose.ts#refsOf, apps/local/app/modules/review/prose.ts)
-│   │   │     a reference in its words is a word, code by its symbol or file, a doc by its node or title; pressed, it opens under its line, Esc or another press closes it (apps/local/app/modules/review/Here.tsx#useHere, apps/local/app/modules/review/NodeCard.tsx#NamedCode)
+│   │   │     a reference in its words is a word, code by its symbol or file, a doc by its node or title; pressed, what it names opens right there, over the page, Esc puts it away (apps/local/app/shared/named.ts#openRefAt, apps/local/app/modules/review/NodeCard.tsx)
 │   │   │     a heading, or a node folded, reads as all under it, one node after another, each change once
 │   │   │     where its code ends, Reviewed, next: marks it and goes on, as Space does, naming the node it goes to
 │   │   │     the line between it and the tree drags, Shift and ← or → too; a phone shows one at a time (apps/local/app/shared/SideLine.tsx#SideLine)

@@ -425,14 +425,17 @@ function blocksOf(lines: readonly Line[]): Block[] {
   return out;
 }
 
+/** The doc a link names, by its path from the workspace's top. */
+type DocOf = (link: string) => { path: string; title: string } | undefined;
+
 const ATTR = /data-(path|line|symbol|doc|node)="([^"]*)"/g;
 const attrsOf = (s: string) =>
   Object.fromEntries([...s.matchAll(ATTR)].map((m) => [m[1]!, m[2]!]));
 /**
  * Markdown as HTML, the words the change added and took away marked, and each reference a word that opens in place: code by its symbol or
- * its file's name, a doc by its node's or its own title.
+ * its file's name, a doc by its node's or its own title, its path the one its repo's link means.
  */
-const drawn = (text: string, titleOf: (doc: string) => string | undefined) =>
+const drawn = (text: string, docOf: DocOf) =>
   render(text)
     .replaceAll(
       /<code class="s-coderef" ([^>]*)>[^<]*<\/code>/g,
@@ -446,7 +449,14 @@ const drawn = (text: string, titleOf: (doc: string) => string | undefined) =>
       (_, at: string, words: string) => {
         const { doc, node } = attrsOf(at);
         const own = words !== doc && words !== `${doc} › ${node}`;
-        return `<button type="button" class="hereref" ${at}>${own ? words : (node ?? escape(titleOf(doc!) ?? linked({ doc: doc! })))}</button>`;
+        const to = docOf(doc!);
+        const names = to
+          ? at.replace(
+              /data-doc="[^"]*"/,
+              () => `data-doc="${escape(to.path)}"`
+            )
+          : at;
+        return `<button type="button" class="hereref" ${names}>${own ? words : (node ?? escape(to?.title ?? linked({ doc: doc! })))}</button>`;
       }
     )
     .replaceAll(INS, "<ins>")
@@ -467,10 +477,7 @@ const FIRST = 6;
  * What a node says, to read: what the change left alone folded between what it touched, as a diff folds its lines, the first
  * paragraph always there; with no word changed, the first few.
  */
-export function prose(
-  lines: readonly Line[],
-  titleOf: (doc: string) => string | undefined
-): Stretch[] {
+export function prose(lines: readonly Line[], docOf: DocOf): Stretch[] {
   const blocks = blocksOf(lines);
   const any = blocks.some((b) => b.changed);
   const seen = (b: Block, i: number) =>
@@ -486,7 +493,7 @@ export function prose(
     let html = "";
     let md: string[] = [];
     const flush = () => {
-      html += md.length ? drawn(md.join("\n\n"), titleOf) : "";
+      html += md.length ? drawn(md.join("\n\n"), docOf) : "";
       md = [];
     };
     for (const b of run) {

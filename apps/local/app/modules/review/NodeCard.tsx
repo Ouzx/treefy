@@ -1,17 +1,16 @@
-import { docDiff, symbolLines, treeDoc } from "@treefy/core";
-import type { Review } from "@treefy/core";
+import { docDiff, resolveLink, symbolLines, treeDoc } from "@treefy/core";
+import type { Catalog, Review } from "@treefy/core";
 import { useMemo } from "preact/hooks";
 
 import { docView } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { paint, useTokens } from "../../shared/highlight";
 import { PathIcon } from "../../shared/icons";
-import { fileNamed, repoFiles } from "../../shared/named";
+import { fileNamed, openRefAt, repoFiles } from "../../shared/named";
 import { useText } from "../../shared/text";
 import { plural, splitPath } from "../../shared/util";
 import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
-import { docNamed, useHere } from "./Here";
 import { joined } from "./one";
 import type { Joined, One, Pair } from "./one";
 import { linesOf, prose, refsOf, short } from "./prose";
@@ -20,7 +19,7 @@ import { linesOf, prose, refsOf, short } from "./prose";
 type Says = Pick<One, "key" | "kind" | "pairs">;
 
 /** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
-export function saysOf(v: DocView, id: string): Says {
+function saysOf(v: DocView, id: string): Says {
   const find = (list: readonly Joined[]): Joined | undefined => {
     for (const x of list) {
       const got = x.id === id || x.was === id ? x : find(x.kids);
@@ -46,7 +45,7 @@ export function saysOf(v: DocView, id: string): Says {
 }
 
 /** A doc as a review reads it, its sections with it: the review's, else, for one the change leaves alone, once its text is read. */
-export function useWhole(
+function useWhole(
   v: DocView | undefined,
   review: Review | undefined
 ): DocView | undefined {
@@ -60,10 +59,24 @@ export function useWhole(
   }, [v, own, text, review]);
 }
 
+/** The tree doc a link in another names, as its repo's docs write it. */
+const docNamed = (cat: Catalog, from: string, link: string) => {
+  const [repo = ""] = Object.keys(project.value?.inner ?? {})
+    .map((r) => `${r}/`)
+    .filter((r) => from.startsWith(r))
+    .sort((a, b) => b.length - a.length);
+  const path = resolveLink(
+    cat.flows.map((f) => f.path),
+    link,
+    repo
+  );
+  return cat.flows.find((f) => f.path === path);
+};
+
 /**
  * What a node says, to read: its line after its name, its notes and its section as one text, the words the change added and took away
- * marked in place, what it left alone folded between them. A reference is a word: pressed, what it names opens under it, and closes to
- * the same spot (Here.tsx). With no change of its own code under it (`has`), the code it names, last.
+ * marked in place, what it left alone folded between them. A reference is a word: pressed, what it names opens right there, over the
+ * page (shared/named.ts#peek). With no change of its own code under it (`has`), the code it names, last.
  */
 export function NodeWords({ says, has }: { says: Says; has: boolean }) {
   const review = reviews.value.get(active.value ?? "");
@@ -80,7 +93,7 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
   }, [says, whole]);
   const doc = main?.doc.path ?? "";
   const text = useMemo(
-    () => prose(linesOf(o), (to) => cat && docNamed(cat, doc, to)?.title),
+    () => prose(linesOf(o), (to) => cat && docNamed(cat, doc, to)),
     [o, cat]
   );
   const listed = repoFiles();
@@ -95,12 +108,17 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
     ],
     [o, has, review, listed]
   );
-  const { ref, onClick } = useHere(doc, says.key);
   if (!text.length && !named.length) {
     return null;
   }
   return (
-    <div class="says prose" ref={ref} onClick={onClick} key={says.key}>
+    <div
+      class="says prose"
+      key={says.key}
+      onClick={(e) =>
+        void openRefAt(doc, e, { entry: active.value, side: "head" }, review)
+      }
+    >
       {text.map(({ html, more }, i) =>
         more ? (
           <details key={i}>

@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { FlowTree } from "../../shared/FlowTree";
 import { prParts } from "../../shared/md";
+import { openRefAt } from "../../shared/named";
 import { PrRefs } from "../../shared/PrMark";
 import { model } from "../../shared/tree";
-import { loadMessage, messages, name, src } from "../../store";
+import { loadMessage, messages, name, reviews, src } from "../../store";
 import type { Anchor, Pr } from "../../types";
 import { placeOf } from "../session/Mention";
-import { useHere } from "./Here";
 
 /** A PR's description as a place for a note: the PR's. */
 export const descriptionOf = (pr: Pr) =>
@@ -140,13 +140,22 @@ function Md({
   repo?: string;
 }) {
   const md = useMemo(() => prParts(text), [text]);
-  // Its paths are its own repo's, from that repo's top
-  const { ref, onClick } = useHere(repo ? `${repo}/.` : ".", entry);
   if (!md.length) {
     return <p class="faint">No description.</p>;
   }
   return (
-    <div class="md-parts" ref={ref} onClick={onClick}>
+    <div
+      class="md-parts"
+      // Its paths are its own repo's, from that repo's top
+      onClick={(e) =>
+        void openRefAt(
+          repo ? `${repo}/.` : ".",
+          e,
+          { entry, side: "head" },
+          reviews.value.get(entry)
+        )
+      }
+    >
       {md.map((p, i) =>
         "tree" in p ? (
           <div class="treecard" key={i}>
