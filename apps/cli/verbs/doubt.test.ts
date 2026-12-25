@@ -25,6 +25,20 @@ describe("treefy notes and treefy tour", () => {
     ]);
   });
 
+  test("a doubt kept where the change can't be read, as in a clone with too little history, says it's kept: a failure would have it added again", () => {
+    const origin = fx.repo({ "src/job.ts": "a\n" });
+    fx.branch(origin, "wt/send", { "src/job.ts": "a\nb\n" });
+    const dir = `${fx.scratch()}/clone`;
+    const from = ["--depth=1", "-b", "wt/send", `file://${origin}`];
+    fx.git(origin, "clone", "-q", ...from, dir);
+    expect(run(["doubts"], dir)[0]).toBe(1);
+    expect(run(["doubt", "add", "src/job.ts:2", "a guess"], dir)).toEqual([
+      0,
+      expect.stringMatching(/^Saved the doubt \S+\.\n$/),
+    ]);
+    expect(doubts(`${dir}/.git/treefy`)).toHaveLength(1);
+  });
+
   test("treefy doubt <file>:<lines> <why> keeps the lines as they read and why; treefy doubt lists the change's; --drop removes one", () => {
     const { wt, store } = workspace();
     expect(run(["doubt"], wt)).toEqual([0, "No doubts in branch:wt/send.\n"]);
