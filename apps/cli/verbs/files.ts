@@ -56,21 +56,22 @@ export function files(base: string, url: string, room = Infinity, dir = ".") {
       of.reduce((n, f) => n + (Number(f[key]) || 0), 0);
     return `+${sum("add")} −${sum("del")}`;
   };
-  // Each directory, then its files; Tidy draws the rails and lines up the dots
+  // Each directory, then its files, a line each, whatever a name holds; Tidy draws the rails and lines up the dots
+  const inLine = (name: string) => name.replaceAll(/[\r\n]/g, " ");
   type Row = { text: string; path?: string };
   const top = { text: `Changed files ... ${counts(list)}` };
   const rows: Row[] = [top];
   const folders: Row[] = [top];
   for (const [dir, group] of Map.groupBy(list, (f) => dirname(f.path))) {
     folders.push({
-      text: `├── ${dir === "." ? "the top folder" : dir} ... ${plural(group.length, "file")}, ${counts(group)}`,
+      text: `├── ${dir === "." ? "the top folder" : inLine(dir)} ... ${plural(group.length, "file")}, ${counts(group)}`,
     });
     if (dir !== ".") {
-      rows.push({ text: `├── ${dir}` });
+      rows.push({ text: `├── ${inLine(dir)}` });
     }
     for (const { add, del, path } of group) {
       rows.push({
-        text: `${dir === "." ? "" : "    "}├── ${basename(path)} ... ${add === "-" ? "binary" : `+${add} −${del}`}`,
+        text: `${dir === "." ? "" : "    "}├── ${inLine(basename(path))} ... ${add === "-" ? "binary" : `+${add} −${del}`}`,
         path,
       });
     }
@@ -90,7 +91,7 @@ export function files(base: string, url: string, room = Infinity, dir = ".") {
         if (!path) {
           return html(line);
         }
-        const name = html(basename(path));
+        const name = html(inLine(basename(path)));
         const anchor = `diff-${createHash("sha256").update(path).digest("hex")}${first.get(path) ?? ""}`;
         return html(line).replace(
           `── ${name}`,

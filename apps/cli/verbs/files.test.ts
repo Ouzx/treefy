@@ -45,6 +45,24 @@ test("treefy files lists the changed files as a tree with lines added and remove
   );
 });
 
+test("a file or folder with a line break in its name is a line of the tree as any other", () => {
+  const dir = repo(
+    { "a.ts": "a\n" },
+    { "a.ts": "b\n", "new\nline.ts": "a\n", "c\nd/e.ts": "a\n" }
+  );
+  expect(
+    treefy(["files", "main", "https://github.com/o/r/pull/1/files"], dir)
+      .replaceAll(/<\/?a[^>]*>/g, "")
+      .split("\n")
+      .slice(2, -2)
+  ).toEqual([
+    "├── a.ts .......... +1 −1",
+    "├── new line.ts ... +1 −0",
+    "└── c d",
+    "    └── e.ts ... +1 −0",
+  ]);
+});
+
 test('given a PR body, treefy files writes the tree under its "## Changed files" heading, above the closing lines', () => {
   const dir = repo({ "job.ts": "a\n" }, { "job.ts": "b\n" });
   const body = `${scratch({ "body.md": t("Summary.", "", "## Changed files", "", "Closes #12", "") })}/body.md`;
