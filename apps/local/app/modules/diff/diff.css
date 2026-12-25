@@ -20,7 +20,7 @@
 }
 .filespane {
   border-left: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
 }
 /* A file's name reads however deep it is: the folders' steps share 48 px at most, and a row keeps its state and its check, its counts
    only where the name leaves them room, else on a line of their own that the row cuts off */

@@ -1,6 +1,7 @@
 import { batch, effect } from "@preact/signals";
 import { render } from "preact";
 
+import { watchPicture } from "./modules/background/picture";
 import { keepSynced } from "./modules/prs/Prs";
 import { load } from "./modules/record/recorder";
 import { watchRing } from "./modules/shell/ring";
@@ -277,6 +278,7 @@ void (async () => {
     .started?.()
     .then((n) => (startedWith.value = n))
     .catch(() => {});
+  watchPicture();
   render(<Shell />, document.getElementById("app")!);
   // How you use it, written down while you ask for it (ADR-138)
   void load();

@@ -1,7 +1,7 @@
-import { IMAGE_CAP, imageType, KINDS_OF_NOTE } from "../../app/types";
+import { imageType, KINDS_OF_NOTE } from "../../app/types";
 import type { Note, NoteKind } from "../../app/types";
 import { safe } from "../../shared/data";
-import { fail, imageSent, ISO, PR } from "../../shared/http";
+import { fail, imageIn, imageSent, ISO, PR } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import {
   activate,
@@ -310,14 +310,9 @@ export async function notesRoutes(
     }
     // An image pasted into a note: its bytes in base64, as every action is JSON; kept under a random name, which the note then holds
     case "POST /api/notes/image": {
-      const body: unknown = await req.json().catch(() => undefined);
-      const data = (body as { data?: unknown } | undefined)?.data;
-      if (typeof data !== "string") {
-        return fail(400, 'send {"data": "<the image\'s bytes in base64>"}');
-      }
-      const bytes = Buffer.from(data, "base64");
-      if (bytes.length > IMAGE_CAP) {
-        return fail(413, `an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
+      const bytes = await imageIn(req);
+      if (bytes instanceof Response) {
+        return bytes;
       }
       const kept = saveImage(await store(), bytes);
       return kept

@@ -138,6 +138,9 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   /** The color theme, a palette the theme picks the light or the dark of. */
   colors: (typeof COLORS)[number]["id"];
+  /** The picture behind the app: treefy's own, yours, or none; and its blur, in pixels (modules/background, ADR-161). */
+  picture: "ours" | "yours" | "none";
+  blur: number;
   sound: boolean;
   volume: number;
   wrap: boolean;
@@ -172,6 +175,8 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   theme: "system",
   colors: "treefy",
+  picture: "ours",
+  blur: 8,
   sound: true,
   volume: 0.6,
   wrap: false,

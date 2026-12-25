@@ -58,6 +58,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a moment another stretch has is never counted again, two windows on two changes too; one over midnight is each day's own part (apps/local/shared/time.ts#addTime)
 │   │   │     nothing else keeps it: a branch merged or deleted since has its time, by the name it had last (apps/local/shared/time.ts#sheet)
 │   │   │     beside the recorder's file and never in it, as this one holds names; it counts whether that one is on or not
+│   │   ├── /api/picture .... your picture behind the app (ADR-161): GET gives it, 204 with none; PUT keeps one in place of the one before; DELETE takes it away → apps/local/modules/background/background.routes.ts#backgroundRoutes
+│   │   │     one for every project, in treefy's data folder, only yours to read; a PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, as a note's image is (apps/local/shared/notes.ts#saveImage, apps/local/shared/http.ts#imageIn)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is (none in a repo with no commit yet, or on an orphan branch), the catalog, and what there is to review → apps/local/shared/data.ts#project
@@ -617,7 +619,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── Settings → in tabs, each a group of what it holds: System, the app as this browser keeps it, and Project, the project open's → apps/local/app/modules/settings/Settings.tsx#SettingsDialog, apps/local/app/shared/bits.tsx#Tabs
 │   │     a search on a line of its own under the title finds in both tabs as you type: the rows whose title, words, options or keys, or whose group's title, hold every word, one with a letter or two left out too, under their groups, the words lit; "Nothing called that" with none (ADR-141, ADR-147) (apps/local/app/shared/found.ts#found, apps/local/app/shared/found.ts#wordsOf, apps/local/app/shared/found.ts#holds)
 │   │     it has the keys as the dialog opens, so you type at once, but on a touch screen; empty, ← and → turn the tabs; Enter or ↓ on to the first row left, where the dialog's keys work, / or any other letter back to it; Esc empties it, back where the tab was, then closes the dialog; Help's search is the same field (apps/local/app/shared/SearchField.tsx#SearchField)
-│   │     System: the look, the code, your agent, GitHub, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab)
+│   │     System: the look, the picture behind the app, the code, your agent, GitHub, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab, apps/local/app/modules/settings/rows.tsx#Row)
 │   │     the look: the theme, the color theme, each a swatch of its palette, and the app's size; the code: the lines around a change or the whole file, the minimap, its size, a tab's width, long lines wrapped; the chime of a check
 │   │     what every review settled is no setting (ADR-156): the lines' space, a tree's step in and the minimap's width are tokens (apps/local/app/shared/base.css)
 │   │     each group's title over its rows, plain to see: a step larger than their words, bolder, in the text's own colour (apps/local/app/modules/settings/settings.css)
@@ -631,6 +633,17 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/shared/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/shared/util.ts#autoSize, apps/local/app/shared/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/shared/util.ts#codeSize)
+│   ├── The picture behind the app → treefy's own or yours, blurred once and held to the light its words need, in the frame and the gaps, never under code (ADR-161) → apps/local/app/modules/background/picture.ts#watchPicture, apps/local/app/modules/background/background.css
+│   │     treefy's own is a wood in the mist, drawn in code in the colors of the theme in use, light and dark (apps/local/app/modules/background/wood.ts#wood)
+│   │     made once for a picture, a blur and a theme, after the first page's rows: drawn, blurred, its light held; then a still layer that no scroll, page or window's size makes again
+│   │     as many pixels as its blur leaves to see, so 8 px of blur takes a quarter of the screen's; a large one is made some rows at a time (apps/local/app/modules/background/picture.ts)
+│   │     each pixel's light goes in the band between the page's darkest and the ground of a row under the pointer, as every palette is measured there, its hue kept (apps/local/app/modules/background/tone.ts#tone, apps/local/app/modules/background/tone.ts#bandOf)
+│   │     over it, each a flat color with no blur of its own: what a change is read on, a tree's side, a card of Overview, the bars (apps/local/app/shared/base.css); a card of code and Files' code solid
+│   │     so words read on it have at least the contrast they have on a card, a side or the page without one, over a white, a black and a loud picture, in each palette (apps/local/app/modules/background/tone.test.ts)
+│   │     none where the system asks for less transparency or for its own colors
+│   │   └── Yours → from Settings, Background: a file, a drop or a paste, seen at once → apps/local/app/modules/background/Background.tsx#Background, apps/local/app/modules/background/picture.ts#keepPicture
+│   │         made at most 3,840 px across in the page and written anew, so nothing of where it was taken is kept; it never leaves this computer
+│   │         the blur from 0 to 40 px, seen as it's dragged; a picture is one for all projects, which one is shown and its blur this browser's, as every look is
 │   ├── Time on a change → how long you read the one open, in the top bar, and a timesheet behind it (ADR-162) → apps/local/app/modules/time/clock.ts#watchTime, apps/local/app/modules/time/Timer.tsx#Timer
 │   │     it counts while the window is in front and a change is open in Review, the Wizard or Diff (apps/local/app/shared/front.ts#front)
 │   │     by the signs of you, a key, the wheel, the pointer: a pause between two of them of up to five minutes is reading, a longer one none of it (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/time/clock.ts#PAUSE)
@@ -791,7 +804,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         wizard's (apps/local/app/modules/wizard/wizard.css, apps/local/app/modules/wizard/step-check.css, apps/local/app/modules/wizard/folds.css)
 │         perf's (apps/local/app/modules/perf/perf.css)
 │         peek's (apps/local/app/modules/peek/peek.css, apps/local/app/modules/peek/peek-file.css)
-│         palette's (apps/local/app/modules/palette/palette.css)
+│         palette's (apps/local/app/modules/palette/palette.css); background's (apps/local/app/modules/background/background.css); time's (apps/local/app/modules/time/time.css)
 │         draw's (apps/local/app/modules/draw/draw.css)
 │         find's (apps/local/app/modules/find/find.css)
 │         diff's (apps/local/app/modules/diff/diff.css)
@@ -799,7 +812,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color
 │         color themes, each a palette in light and dark: treefy's own, the tokens', and Kiln, Tarn, Sage and Ink, the app's alone (apps/local/app/shared/palettes.css, apps/local/app/store.ts#COLORS)
-│         each sets every color token and the code's roles as light-dark(), measured to the tokens' contrast, green adding and red deleting in each (apps/local/app/shared/palettes.test.ts)
+│         each sets every color token and the code's roles as light-dark(), measured to the tokens' contrast, green adding and red deleting in each (apps/local/app/shared/palettes.test.ts, apps/local/app/shared/palettes.fixture.ts)
 │         picked in Settings or by the box's Switch color theme, the page cross-fading to it, at once with less motion (apps/local/app/store.ts#pickColors, apps/local/app/store.ts#cycleColors)
 │         a changed row tinted quietly, a tree's and the code's alike, the sign and the edge carrying its color, so a file or a flow added whole isn't a wall of green
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)

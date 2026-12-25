@@ -744,6 +744,9 @@ export interface Source {
   tasks?(name: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */
   recorded?(): Promise<Recorded>;
+  /** The server only: the picture you put behind the app, none till you did; and one kept in its place. */
+  picture?(): Promise<Blob | undefined>;
+  keepPicture?(image: Blob): Promise<void>;
   /** The server only: how long a change was read in all, in ms; and stretches just read, told, giving what that makes it. */
   time?(name: string, entry: string): Promise<number>;
   addTime?(

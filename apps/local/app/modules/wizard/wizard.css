@@ -6,7 +6,7 @@
 }
 .wside {
   border-right: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
   overflow: auto;
 }
 .whead {

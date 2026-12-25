@@ -16,7 +16,7 @@
   min-height: 0;
   overflow: auto;
   border-left: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
   animation: vside-in var(--duration-fast) var(--ease-smooth-out);
   scrollbar-width: thin;
 }

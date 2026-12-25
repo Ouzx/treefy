@@ -57,6 +57,7 @@
 @import "./modules/overview/merge-order.css";
 @import "./modules/help/tour.css";
 @import "./shared/glass.css";
+@import "./modules/background/background.css";
 @import "./shared/calls.css";
 @import "./shared/line-calls.css";
 @import "./shared/glow.css";

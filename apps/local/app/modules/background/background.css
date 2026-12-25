@@ -1,0 +1,30 @@
+/* The picture behind the app (ADR-161): one still layer, drawn small and scaled by the browser as it lays its layers together, so
+   nothing makes it again as you scroll or as the window is resized. A new one comes up over the one before */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  will-change: opacity;
+  animation: backdrop-in 0.6s var(--ease-smooth-out);
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+/* What a change is read on keeps half of the page's own color over it; a file's code, whole in Files, all of it */
+.chgpane,
+.wmain {
+  background: var(--page);
+}
+.viewer {
+  background: var(--bg);
+}
+.blur-n {
+  min-width: 2ch;
+  text-align: right;
+}

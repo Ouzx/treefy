@@ -1,5 +1,3 @@
-import { createContext } from "preact";
-import type { ComponentChildren } from "preact";
 import {
   useContext,
   useEffect,
@@ -9,7 +7,7 @@ import {
 } from "preact/hooks";
 
 import { Seg, Tabs } from "../../shared/bits";
-import { found, holds, typedIn } from "../../shared/found";
+import { holds, typedIn } from "../../shared/found";
 import { Folder, Gear, Volume } from "../../shared/icons";
 import { light, literal } from "../../shared/lit";
 import { Modal } from "../../shared/Modal";
@@ -36,61 +34,10 @@ import {
   version,
 } from "../../store";
 import type { Settings } from "../../store";
+import { Background } from "../background/Background";
 import { drop, load, recorded, turn } from "../record/recorder";
 import { askLink, linked, loadLinked, needLink, unlinked } from "./LinkedRepos";
-
-/** The words typed in the settings' search; none while it's empty. */
-const Typed = createContext<string[]>([]);
-
-/** A tab's groups, a title over its rows each; with words typed in the search, what they find of them (found.ts). */
-function Groups({ children }: { children: ComponentChildren }) {
-  const typed = useContext(Typed);
-  return <>{typed.length ? found(children, typed) : children}</>;
-}
-
-/** A switch: on or off. */
-function Toggle({
-  on,
-  onChange,
-  label,
-}: {
-  on: boolean;
-  onChange: (on: boolean) => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      class={`switch2 ${on ? "on" : ""}`}
-      onClick={() => onChange(!on)}
-    >
-      <span />
-    </button>
-  );
-}
-
-function Row({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: ComponentChildren;
-  children: ComponentChildren;
-}) {
-  return (
-    <div class="srow">
-      <div>
-        <div class="sl">{label}</div>
-        {hint && <div class="sh2">{hint}</div>}
-      </div>
-      <div class="sc">{children}</div>
-    </div>
-  );
-}
+import { Groups, Row, Toggle, Typed } from "./rows";
 
 /**
  * The repos linked to the project open, which its docs' links open by their first folder: first the ones its docs link into that
@@ -550,6 +497,7 @@ function SystemTab() {
       >
         {on("zen", "Start in zen")}
       </Row>
+      <Background />
       <h4>Code</h4>
       <Row
         label="Lines around a change"

@@ -85,6 +85,20 @@ function keptReview(
   return { entries, keys: used };
 }
 
+/** An image as a request's body, its bytes in base64; one over the cap is refused before it's read. */
+async function imageBody(image: Blob) {
+  if (image.size > IMAGE_CAP) {
+    throw new Error(`an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
+  }
+  const url = await new Promise<string>((done, failed) => {
+    const r = new FileReader();
+    r.addEventListener("load", () => done(r.result as string));
+    r.addEventListener("error", () => failed(r.error));
+    r.readAsDataURL(image);
+  });
+  return JSON.stringify({ data: url.slice(url.indexOf(",") + 1) });
+}
+
 /** The keys this browser keeps, none where it keeps nothing or refuses. */
 function storedKeys() {
   try {
@@ -430,22 +444,12 @@ export function api(key?: string): Source {
       );
     },
     async addImage(name, image) {
-      // Never read whole just to be refused
-      if (image.size > IMAGE_CAP) {
-        throw new Error(`an image is at most ${IMAGE_CAP / 1024 / 1024} MB`);
-      }
-      const url = await new Promise<string>((done, failed) => {
-        const r = new FileReader();
-        r.addEventListener("load", () => done(r.result as string));
-        r.addEventListener("error", () => failed(r.error));
-        r.readAsDataURL(image);
-      });
       const kept = await json<{ name: string }>(
         `/api/notes/image?${of(name)}`,
         {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ data: url.slice(url.indexOf(",") + 1) }),
+          body: await imageBody(image),
         }
       );
       return kept.name;
@@ -536,6 +540,18 @@ export function api(key?: string): Source {
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
+    picture: async () => {
+      const r = await ok(await fetch("/api/picture"));
+      return r.status === 204 ? undefined : r.blob();
+    },
+    keepPicture: async (image) =>
+      void (await ok(
+        await fetch("/api/picture", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: await imageBody(image),
+        })
+      )),
     time: async (name, entry) =>
       (await json<{ ms: number }>(`/api/time?${of(name)}&entry=${enc(entry)}`))
         .ms,

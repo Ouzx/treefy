@@ -21,6 +21,7 @@ import { build, fresh, sources } from "./build";
 import { appRoutes } from "./modules/app/app.routes";
 import { asset, built, embedded } from "./modules/app/assets";
 import { openFile, showApp } from "./modules/app/open";
+import { backgroundRoutes } from "./modules/background/background.routes";
 import { codeRoutes } from "./modules/code/code.routes";
 import { drawRoutes } from "./modules/draw/draw.routes";
 import { filesRoutes } from "./modules/files/files.routes";
@@ -347,6 +348,7 @@ export async function serve({
       drawRoutes,
       recordRoutes,
       timeRoutes,
+      backgroundRoutes,
     ]) {
       const answer = await routes(ask, served);
       if (answer) {
