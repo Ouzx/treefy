@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   symlinkSync,
   utimesSync,
@@ -29,6 +30,7 @@ import {
   activate,
   active,
   deleteNote,
+  edit,
   home,
   listing,
   markRead,
@@ -316,6 +318,25 @@ describe("the store", () => {
       expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
     }
   );
+
+  test("a writer stopped so long that another took its lock over writes nothing over what that one wrote, and leaves it its lock", () => {
+    const dir = scratch();
+    const path = `${dir}/links.json`;
+    writeFileSync(path, "[1]");
+    expect(() =>
+      edit<number[]>(path, (all = []) => {
+        // What another process does meanwhile, once this one's lock is old
+        rmSync(`${path}.lock`);
+        writeFileSync(`${path}.lock`, "");
+        writeFileSync(path, "[1,2]");
+        return [...all, 3];
+      })
+    ).toThrow("another treefy wrote here meanwhile, so nothing is written");
+    expect([readFileSync(path, "utf-8"), readdirSync(dir)]).toEqual([
+      "[1,2]",
+      ["links.json", "links.json.lock"],
+    ]);
+  });
 
   test("a lock its writer left behind is taken over by one waiter at a time: two never both get in", async () => {
     const dir = scratch();

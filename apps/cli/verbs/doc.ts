@@ -36,7 +36,7 @@ import {
 import type { Files, Flag, Spot } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { hold, home } from "@treefy/local/shared/notes";
+import { hold, home, inTurn } from "@treefy/local/shared/notes";
 
 import {
   changes,
@@ -94,8 +94,9 @@ const linksInto = (f: Flag, docs: readonly string[]) => {
 /**
  * Writes a change's files whole or none of them: each beside its place first, then all put there, and only then what goes is deleted,
  * so a doc that can't be written where it moves stays where it was. A link the repo holds stays one, the file it leads to written.
+ * Nothing once its turn, by the lock of this path, has passed to another.
  */
-function save(top: string, files: Files) {
+function save(top: string, files: Files, turn: string) {
   const ready: [string, string][] = [];
   try {
     for (const [file, text] of files) {
@@ -109,6 +110,7 @@ function save(top: string, files: Files) {
       ready.push([temp, at]);
       writeFileSync(temp, text, { mode: modeOf(at) });
     }
+    inTurn(turn);
     for (const [temp, at] of ready) {
       renameSync(temp, at);
     }
@@ -147,19 +149,18 @@ async function write(
     }
     top = topOf(there(dirname(path)));
     // In the folder's own git folder, so nothing shows in the repo
-    free = hold(
-      join(
-        git("-C", top, "rev-parse", "--absolute-git-dir").trim(),
-        "treefy-docs"
-      )
+    const turn = join(
+      git("-C", top, "rev-parse", "--absolute-git-dir").trim(),
+      "treefy-docs"
     );
+    free = hold(turn);
     done = await make(top, fromTop(top, path));
     for (const file of done.files.keys()) {
       if (!inRepo(top, join(top, file))) {
         throw new Error(`${file} is outside the repo at ${top}`);
       }
     }
-    save(top, done.files);
+    save(top, done.files, turn);
   } catch (e) {
     throw new Error(
       `${fromTop(root, path)}: ${e instanceof Error ? e.message : e}`,

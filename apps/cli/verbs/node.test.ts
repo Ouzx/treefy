@@ -1,5 +1,11 @@
-import { execFile } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { execFile, execFileSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
 import { promisify } from "node:util";
 
 import * as fx from "@treefy/core/test/fixture";
@@ -229,6 +235,37 @@ describe("a write that loses nothing", () => {
     );
     const all = await say(dir, ["nodes", "docs/wait.md"]);
     expect(names.filter((n) => !all.includes(`#${n}\n`))).toEqual([]);
+  });
+
+  test("a write stopped so long that another agent took its turn writes nothing over what that one wrote", async () => {
+    const dir = made();
+    const lock = `${dir}/.git/treefy-docs.lock`;
+    // As it looks for the docs, another agent finds its lock old, and writes the doc
+    const real = execFileSync("sh", ["-c", "command -v git"], {
+      encoding: "utf-8",
+    }).trim();
+    const bin = fx.scratch();
+    writeFileSync(
+      `${bin}/git`,
+      `#!/bin/sh\ncase " $* " in *" grep "*) rm "${lock}"; : > "${lock}"; echo "Theirs." >> "${dir}/docs/wait.md";; esac\nexec "${real}" "$@"\n`,
+      { mode: 0o755 }
+    );
+    const ran = promisify(execFile)(
+      "bun",
+      [CLI, "node", "add", "docs/wait.md#Hold on", "Mine"],
+      {
+        cwd: dir,
+        env: { ...process.env, PATH: `${bin}:${process.env.PATH}` },
+      }
+    );
+    await expect(ran).rejects.toThrow(
+      "docs/wait.md: another treefy wrote here meanwhile, so nothing is written: ask again"
+    );
+    expect(at(dir, "docs/wait.md")).toBe(`${WAIT}Theirs.\n`);
+    expect([existsSync(lock), readdirSync(`${dir}/docs`).sort()]).toEqual([
+      true,
+      ["index.md", "upload.md", "wait.md"],
+    ]);
   });
 
   test("a doc moved from a folder inside goes where its new path says as its old one was read", async () => {

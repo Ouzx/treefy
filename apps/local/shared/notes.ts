@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  chmodSync,
   closeSync,
   existsSync,
   lstatSync,
@@ -52,17 +53,19 @@ export const STORE = 2;
 
 /** The stores a newer treefy wrote, by their folder, with the version each says: read as they are, never written. */
 const newer = new Map<string, string>();
-/** Each store opened, by its folder, with its version file as it was then: a newer treefy that stamps it later is seen. */
-const seen = new Map<string, string>();
-const stamp = (store: string) => {
-  const s = statSync(join(store, "version"), { throwIfNoEntry: false });
+/** A file as it was made: another once it's written anew; "" for none. */
+const stamp = (file: string) => {
+  const s = statSync(file, { throwIfNoEntry: false });
   return s ? `${s.ino}:${s.mtimeMs}` : "";
 };
+/** Each store opened, by its folder, with its version file as it was then: a newer treefy that stamps it later is seen. */
+const seen = new Map<string, string>();
+const versionOf = (store: string) => stamp(join(store, "version"));
 
 /** Refuses a write in a store a newer treefy wrote, saying to update treefy; a store whose version file changed is opened again. */
 export function writable(path: string) {
   for (const [store, was] of seen) {
-    if (`${path}/`.startsWith(`${store}/`) && stamp(store) !== was) {
+    if (`${path}/`.startsWith(`${store}/`) && versionOf(store) !== was) {
       opened(store);
     }
   }
@@ -80,7 +83,7 @@ export function writable(path: string) {
  * number, read as it is and never written (`writable`). A store not made yet is left alone.
  */
 export function opened(store: string) {
-  seen.set(store, stamp(store));
+  seen.set(store, versionOf(store));
   if (!existsSync(store)) {
     return;
   }
@@ -102,13 +105,22 @@ export async function home(io: Pick<Io, "git">, dir: string) {
   return found;
 }
 
-/** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
+/** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one, whose mode it keeps; never past its turn (`inTurn`). */
 export function putText(path: string, text: string | Uint8Array) {
   writable(path);
   const temp = `${path}.${process.pid}.tmp`;
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(temp, text);
-  renameSync(temp, path);
+  try {
+    writeFileSync(temp, text);
+    const was = statSync(path, { throwIfNoEntry: false });
+    if (was) {
+      chmodSync(temp, was.mode);
+    }
+    inTurn(path);
+    renameSync(temp, path);
+  } finally {
+    rmSync(temp, { force: true });
+  }
 }
 export const put = (path: string, data: unknown) =>
   putText(path, `${JSON.stringify(data, null, 2)}\n`);
@@ -121,10 +133,25 @@ const STALE = 5000;
 const WAIT = 10_000;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 
+/** The locks this process holds, by the path each is for, each as it made it. */
+const holds = new Map<string, string>();
+const its = (path: string) => stamp(`${path}.lock`) === holds.get(path);
+/**
+ * Refuses a write whose lock another writer took over: one stopped for longer than STALE, as while the computer slept, passes for one
+ * that died, and what it read is no longer what's there. A path this process holds no lock for has no turn to miss.
+ */
+export function inTurn(path: string) {
+  if (holds.has(path) && !its(path)) {
+    throw new Error(
+      "another treefy wrote here meanwhile, so nothing is written: ask again"
+    );
+  }
+}
+
 /**
  * Holds `<path>.lock`, made only where none is, and gives what lets it go: a writer waits for it in steps of a few milliseconds, and
  * takes over one older than STALE, whose writer died: one waiter at a time, holding `<path>.stale.lock` and looking at its age again
- * there, so a second never removes the lock the first then made.
+ * there, so a second never removes the lock the first then made. Before it writes, the holder asks `inTurn`.
  */
 export function hold(path: string) {
   const lock = `${path}.lock`;
@@ -170,7 +197,13 @@ export function hold(path: string) {
     }
     Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
   }
-  return () => rmSync(lock, { force: true });
+  holds.set(path, stamp(lock));
+  return () => {
+    if (its(path)) {
+      rmSync(lock, { force: true });
+    }
+    holds.delete(path);
+  };
 }
 
 /**
