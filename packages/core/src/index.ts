@@ -72,7 +72,6 @@ export {
   lastReviewed,
   mustNodes,
   mustReads,
-  nodeMark,
   plural,
   priorOf,
   reviewFile,
@@ -88,6 +87,7 @@ export {
   type Since,
   type Turn,
   type Verdict,
+  wordMarks,
 } from "./marks";
 export {
   doubtsIn,
