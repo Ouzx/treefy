@@ -10,31 +10,25 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 
 import type { Recorded } from "../../app/types";
+import { yours } from "../../shared/yours";
 
 // How you use treefy, written down while you ask for it, for you to read (ADR-138): a line of JSON an event, on this computer alone
 
 /** The file's size at most, in bytes; past it the oldest lines go, down to four fifths. */
 export const CAP = 5_000_000;
 
-const at = (name: string) =>
-  join(
-    process.env.XDG_DATA_HOME || join(homedir(), ".local", "share"),
-    "treefy",
-    name
-  );
-const file = () => at("usage.jsonl");
+const file = () => yours("usage.jsonl");
 /** Records while this file is there, for every app of yours, whatever its port. */
-const flag = () => at("usage.on");
+const flag = () => yours("usage.on");
 /** What the page makes the ids of changes, nodes and files with: with the file alone, none can be matched to a name. */
-const secret = () => at("usage.key");
+const secret = () => yours("usage.key");
 
 const NAME = /^[a-z][\w>-]{0,60}$/i;
 const ID = /^[a-z0-9]{4,16}$/;
-const PAGE = /^(overview|review|wizard|prs|files|docs|diff|draw)$/;
+const PAGE = /^(overview|review|wizard|prs|files|docs|diff|draw|time)$/;
 const WAY = /^(back|forward)$/;
 const number = (v: unknown) =>
   typeof v === "number" && Number.isFinite(v) && v >= 0;

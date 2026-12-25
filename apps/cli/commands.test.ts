@@ -17,7 +17,7 @@ describe("treefy's help", () => {
   test("a line a command, on stdout; a command's own help says each way to call it", async () => {
     const [code, all] = run(["--help"], ".");
     expect([code, all]).toEqual([0, help()]);
-    expect(NAMES).toHaveLength(34);
+    expect(NAMES).toHaveLength(35);
     expect(all.split("\n").every((l) => l.length <= 130)).toBe(true);
     for (const name of NAMES) {
       const own = await say(".", [name, "--help"]);

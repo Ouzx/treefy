@@ -3,6 +3,7 @@ import type { Catalog, Facts } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useState } from "preact/hooks";
 
+import { Count } from "../../shared/Count";
 import {
   Arrow,
   Book,
@@ -40,7 +41,6 @@ import { readPrs } from "../prs/Prs";
 import { linked } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Around } from "./Around";
-import { Count } from "./Count";
 import { Health } from "./Health";
 import { Hero } from "./Hero";
 import { CommitRow, InboxRow } from "./InboxRow";

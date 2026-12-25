@@ -16,6 +16,8 @@ import type {
   Verdict,
 } from "@treefy/core";
 
+import type { Span } from "./shared/stretches";
+
 export type { Catalog, Marked, Review, Reviewed, Seen, Target, Verdict };
 export {
   newestFirst,
@@ -399,6 +401,22 @@ export interface Placed {
   parent?: string;
 }
 
+/** A change you read, and for how long, in ms (ADR-162): its project and that one's folder, the change, its name, and its PRs. */
+export interface Timed {
+  project: string;
+  top: string;
+  entry: string;
+  name: string;
+  prs: { number: number; title: string; repo?: string }[];
+  ms: number;
+}
+/** A day's reading, 2026-12-25: all of it, and each change's, the most first. */
+export interface TimedDay {
+  day: string;
+  ms: number;
+  changes: Timed[];
+}
+
 /**
  * What Overview tells of a repo beyond its tree docs (ADR-119): its base's commits, its branches, worktrees and PRs counted, the
  * repos around it, and who writes it.
@@ -726,6 +744,15 @@ export interface Source {
   tasks?(name: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */
   recorded?(): Promise<Recorded>;
+  /** The server only: how long a change was read in all, in ms; and stretches just read, told, giving what that makes it. */
+  time?(name: string, entry: string): Promise<number>;
+  addTime?(
+    name: string,
+    change: Pick<Timed, "entry" | "name" | "prs">,
+    spans: readonly Span[]
+  ): Promise<number>;
+  /** The server only: the days between two, both in, that saw any reading, every project's. */
+  timesheet?(from: string, to: string): Promise<TimedDay[]>;
   /** The server only: records from now on, or no longer. */
   setRecorded?(on: boolean): Promise<Recorded>;
   /** The server only: writes events down; refused while it doesn't record. */

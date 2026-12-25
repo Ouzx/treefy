@@ -33,9 +33,10 @@ export type View =
   | "prs"
   | "files"
   | "diff"
-  | "draw";
-/** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
-export type Tab = Exclude<View, "draw">;
+  | "draw"
+  | "time";
+/** The views with a tab and a key: all but a drawn tree's page, reached by a paste or a link, and the timesheet, by its timer or the box. */
+export type Tab = Exclude<View, "draw" | "time">;
 export type Mode = "split" | "pr";
 const VIEWS: View[] = [
   "overview",
@@ -46,6 +47,7 @@ const VIEWS: View[] = [
   "docs",
   "diff",
   "draw",
+  "time",
 ];
 
 /** Where the app stands: the view, and what it shows. */

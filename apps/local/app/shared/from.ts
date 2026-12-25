@@ -85,7 +85,7 @@ export function fromRoute(
       label: `Tour › ${name} › step ${step + 1}`,
     };
   }
-  if (r.view === "draw") {
+  if (r.view === "draw" || r.view === "time") {
     return undefined;
   }
   const kept = Object.fromEntries(

@@ -359,6 +359,15 @@ export const Undo = (p: P) =>
     p,
     "rotate(-24deg)"
   );
+export const Clock = (p: P) =>
+  svg(
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.2 2" />
+    </>,
+    p,
+    "rotate(30deg)"
+  );
 export const History = (p: P) =>
   svg(
     <>

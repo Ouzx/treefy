@@ -15,7 +15,7 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   ├── The docs' health ............... whatever changed
 │   ├── Flags and their answers
 │   ├── What is said to the reviewer ... notes, doubts, a tour, a pre-review, a message
-│   ├── What the reviewer said → read alone
+│   ├── What the reviewer said → read alone: their verdict and checks, and how long they read each change → apps/cli/verbs/verdict.ts#verdict, apps/cli/verbs/time.ts#time
 │   ├── Pull requests and the merge order
 │   ├── What to do now ................. next, and ready
 │   ├── Names of code
@@ -123,6 +123,8 @@ The store's own words are in [[docs/notes]]. One note by its id, a reply that le
 `treefy verdict` (apps/cli/verbs/verdict.ts): their verdict and whether it holds, when they looked, each thing to check with whether they did, their own answers, and whose move it is. It counts files as the app does, one reviewed once each change in it is checked (packages/core/src/marks.ts#filesChecked), so an agent that quotes it says the number the reviewer sees; the changes left are listed under it. All of it is by the core's rules the app draws them with (packages/core/src/marks.ts#checksOf, packages/core/src/marks.ts#wordMarks, packages/core/src/marks.ts#turnOf). A stacked branch is read from its PR's base, as the app reads it, so the marks are of the same changes.
 
 No command sets any of it, on purpose: a check, a verdict and what they have seen are their signature, and an agent that could write one would make the review worth nothing.
+
+How long they read each change is `treefy time` (apps/cli/verbs/time.ts), day by day over every project, the app's own timesheet in words or as JSON (ADR-162). None but the app adds to it.
 
 ## Pull requests and the merge order
 

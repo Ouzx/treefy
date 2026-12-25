@@ -40,6 +40,7 @@ import { reposRoutes } from "./modules/repos/repos.routes";
 import { fetchRemote } from "./modules/repos/sync";
 import { reviewRoutes } from "./modules/review/review.routes";
 import { tasksRoutes } from "./modules/tasks/tasks.routes";
+import { timeRoutes } from "./modules/time/time.routes";
 import { pruneOld } from "./shared/clean";
 import { safe } from "./shared/data";
 import { fail, hashOf, message } from "./shared/http";
@@ -345,6 +346,7 @@ export async function serve({
       liveRoutes,
       drawRoutes,
       recordRoutes,
+      timeRoutes,
     ]) {
       const answer = await routes(ask, served);
       if (answer) {

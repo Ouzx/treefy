@@ -53,6 +53,11 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one file for every app of yours, usage.jsonl in treefy's data folder, only yours to read; past 5 MB the oldest lines go (apps/local/modules/record/record.ts#record, apps/local/modules/record/record.ts#CAP)
 │   │   │     while it records, GET gives the page the secret its ids are made with, usage.key beside the file, deleted with it (apps/local/modules/record/record.ts#recorded, apps/local/modules/record/record.ts#dropRecorded)
 │   │   │     off, a POST is refused; on, only events of a known shape: no key more, no text that could be a path or a sentence (apps/local/modules/record/record.ts#isUsed, apps/local/modules/record/record.ts, apps/local/app/types.ts#Used)
+│   │   ├── /api/time ....... how long you read a change, kept on this computer alone (ADR-162): POST adds the stretches a page saw, GET says how long in all; /api/timesheet the days between two, every project's → apps/local/modules/time/time.routes.ts#timeRoutes
+│   │   │     a file a day in treefy's data folder (apps/local/shared/yours.ts#yours), only yours to read: the changes by their names and PRs, each stretch by its change (apps/local/shared/time.ts#addTime)
+│   │   │     a moment another stretch has is never counted again, two windows on two changes too; one over midnight is each day's own part (apps/local/shared/time.ts#addTime)
+│   │   │     nothing else keeps it: a branch merged or deleted since has its time, by the name it had last (apps/local/shared/time.ts#sheet)
+│   │   │     beside the recorder's file and never in it, as this one holds names; it counts whether that one is on or not
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is (none in a repo with no commit yet, or on an orphan branch), the catalog, and what there is to review → apps/local/shared/data.ts#project
@@ -340,7 +345,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     its name over a wave of its base's commits in 90 days, the day under the pointer said, and on its row Review and the change next (ADR-160, apps/local/app/modules/overview/Hero.tsx#Hero, apps/local/app/modules/overview/wave.ts#wave)
 │   │     no wave where fewer than six days saw a commit; repos its docs link into that aren't linked, said there, a press from Settings (apps/local/app/modules/settings/LinkedRepos.tsx#goLink)
 │   │     its numbers one slim band (ADR-122): tree docs, nodes and references from the catalog (packages/core/src/review/health.ts#factsOf), then its open changes, its base's commits, PRs by state, branches and worktrees from the server, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
-│   │     each counts up the first time it's seen, and on from what it was as it changes (apps/local/app/modules/overview/Count.tsx#Count)
+│   │     each counts up the first time it's seen, and on from what it was as it changes (apps/local/app/shared/Count.tsx#Count)
 │   │     the rows are drawn first: the docs' count and their map come once those show, and what the server told last is there as the page opens again (apps/local/app/modules/overview/Overview.tsx)
 │   │     at rest nothing on it moves: its motion plays as things come, as they change and under the pointer, then ends (ADR-160, apps/local/app/modules/overview/inbox.css)
 │   │     a light round the pointer, on the grid behind the name and on the edge of the card it's on; none with less motion asked for (apps/local/app/modules/overview/light.ts#lightAt)
@@ -626,6 +631,19 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/shared/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/shared/util.ts#autoSize, apps/local/app/shared/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/shared/util.ts#codeSize)
+│   ├── Time on a change → how long you read the one open, in the top bar, and a timesheet behind it (ADR-162) → apps/local/app/modules/time/clock.ts#watchTime, apps/local/app/modules/time/Timer.tsx#Timer
+│   │     it counts while the window is in front and a change is open in Review, the Wizard or Diff (apps/local/app/shared/front.ts#front)
+│   │     by the signs of you, a key, the wheel, the pointer: a pause between two of them of up to five minutes is reading, a longer one none of it (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/time/clock.ts#PAUSE)
+│   │     so no timer runs for it: a sign more than a minute after the last telling tells the server, and the minutes shown change with a small rise
+│   │     told as the window goes behind, as another change opens and as the page goes, so at most a minute is lost with the browser
+│   │     none on a page with no change, on a phone's bar, nor where nothing keeps it: a snapshot, the tour's sample
+│   │   └── The timesheet → #time, a page with no tab, by the timer or the box: a week, its days as bars and a row for each change read in it, every project's → apps/local/app/modules/time/Sheet.tsx#Sheet
+│   │         a bar's part and a row's edge in the change's own color; a day or a change pointed at, the rest dims
+│   │         a row is its PRs' title, its repo and its branch, its time under each day's bar and in all; a press opens it to review, its project with it (apps/local/app/shared/openRepo.ts#openRepo)
+│   │         a branch of this project that's gone keeps its row, which opens nothing; narrow, a row has its time in all
+│   │         a day is yours, from midnight to midnight here, a week from its Monday (apps/local/app/modules/time/words.ts#weekOf, apps/local/app/modules/time/words.ts#long)
+│   │         Q and E turn the weeks, W and S walk the rows; under them twelve weeks, a bar each, a press going there
+│   │         what it counts is said where there's nothing yet; no goal, no reminder, no judgment
 │   ├── The recorder → how you use the app, told to the server while it's on, every four seconds and as the window hides (ADR-138) → apps/local/app/modules/record/recorder.ts#start, apps/local/app/modules/record/recorder.ts#turn
 │   │     off, no listener and nothing kept; a snapshot page has none, as its Source can't record (apps/local/app/modules/record/recorder.ts#load, apps/local/app/shared/used.ts#used)
 │   │     a control pressed by the name it has in the code, its key's action or its class, never its words; a link in an author's text by none (apps/local/app/modules/record/names.ts#nameOf)
@@ -633,7 +651,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a change, a node or a file by an id, the same every day and unreadable without the secret kept beside the file, made in the page before a line waits (apps/local/app/modules/record/names.ts#idOf); a step's place
 │   │     a change opened, its size once read: its files, lines, flows and open flags, as numbers
 │   │     what its review came to (ADR-143): marks turned, how many and by a node's check, a change's, a file's or one over several (apps/local/app/store.ts#mark); a verdict given or taken back (apps/local/app/modules/review/Verdict.tsx#judge); a note written, what it asks, the kind of place it's on and how many images, never its words (apps/local/app/modules/record/names.ts#notedOn)
-│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
+│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/record/names.ts#IDLE)
 │   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched), a row the box offers when it found nothing not counted: one by its letters alone, a branch for a PR, another search (apps/local/app/modules/palette/Palette.tsx#Palette); a step back or forward (apps/local/app/main.tsx)
 │   │     a failure of the page by the error's name and its place in the built page; the browser's own notices, which bring no error, none (apps/local/app/modules/record/names.ts#thrown)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc over the page, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo

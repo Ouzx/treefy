@@ -82,6 +82,8 @@ import { askingVerdict, GitHubVerdict } from "../review/Verdict";
 import { Mention, notePicked } from "../session/Mention";
 import { nextNote, SessionDock } from "../session/Session";
 import { SettingsButton, SettingsDialog } from "../settings/Settings";
+import { Sheet } from "../time/Sheet";
+import { Timer } from "../time/Timer";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
@@ -519,6 +521,7 @@ export function Shell() {
             <span class="lbl">Search flows, nodes, files…</span>
             <Keys chord="Mod+K" />
           </button>
+          <Timer />
           {src.value.sync && <SyncButton />}
           <SettingsButton />
           <button
@@ -628,6 +631,9 @@ function Page({ view }: { view: View }) {
   }
   if (view === "diff") {
     return <DiffView />;
+  }
+  if (view === "time") {
+    return <Sheet />;
   }
   return <Overview />;
 }

@@ -28,6 +28,7 @@ import type {
   Snapshot,
   Source,
   Synced,
+  TimedDay,
   Tour,
   Doubt,
 } from "./types";
@@ -535,6 +536,21 @@ export function api(key?: string): Source {
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
+    time: async (name, entry) =>
+      (await json<{ ms: number }>(`/api/time?${of(name)}&entry=${enc(entry)}`))
+        .ms,
+    // Outlives the page it leaves, so its last minutes count too
+    addTime: async (name, change, spans) =>
+      (
+        await json<{ ms: number }>(`/api/time?${of(name)}`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...change, spans }),
+          keepalive: true,
+        })
+      ).ms,
+    timesheet: (from, to) =>
+      json<TimedDay[]>(`/api/timesheet?from=${from}&to=${to}`),
     setRecorded: (on) =>
       json<Recorded>("/api/record", {
         method: "PUT",

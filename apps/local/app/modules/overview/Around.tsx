@@ -1,24 +1,8 @@
 import { Avatar } from "../../shared/bits";
 import { Branch, ChevronRight, Folder, Link } from "../../shared/icons";
-import { go, home, name, names, open, src, toast } from "../../store";
+import { openRepo } from "../../shared/openRepo";
 import type { About } from "../../types";
 import { goLink } from "../settings/LinkedRepos";
-
-/** Opens a repo here: by its name when it's served, else connected by its folder first. */
-async function openRepo({ path, project }: { path: string; project?: string }) {
-  const s = src.value;
-  try {
-    const n = project ?? (await s.connect!(path)).name;
-    names.value = await s.projects();
-    if (n !== name.value) {
-      // As the switcher does: the change open here is no change of that repo's
-      go(home());
-      await open(n);
-    }
-  } catch (e) {
-    toast(`${path} didn't open: ${e instanceof Error ? e.message : String(e)}`);
-  }
-}
 
 /**
  * The repos around this one and who writes it, each a card under Health and the atlas, shown only with something to say (ADR-119):

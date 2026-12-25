@@ -187,6 +187,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 | Files | Every file as VS Code's explorer lists them; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
 | Docs | The tree docs on a map around the root tree, and each flow to read beside it |
 | Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, the list of files beside them, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
+| Timesheet | How long you read each change, a week at a time, over every project; the change open has its time in the top bar. Counted while the window is in front and you are there, kept on your computer alone |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
@@ -303,6 +304,7 @@ treefy tour get "Ship it" | sed 's/five/ten/' | treefy tour set "Ship it"
 | `doubts`, `doubt` | Where the agent was unsure, kept by the lines' words so it follows them into the branch and its PR |
 | `symbol <name>` | Where a name of code is defined, and every line that uses it |
 | `verdict` | What you said of the change: approved or not, what you checked, whose move it is. Read alone: no command sets it |
+| `time` | How long you read each change, day by day, every project's: the app's timesheet |
 | `notes`, `note` | Your review session's notes: your agent reads them, replies, and resolves each; or leaves one |
 | `tour`, `prereview`, `message` | What your agent writes for you: the walk through the change, a fresh agent's `✓`, `?` or `✗` on each place, and what to know first. Whole, or one step at a time, checked against the change |
 | `prs`, `pr` | The PRs of every repo here: state, checks, stack, conflicts, and the links drawn between them |

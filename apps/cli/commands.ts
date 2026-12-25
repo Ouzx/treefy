@@ -22,6 +22,7 @@ import { ready } from "./verbs/ready";
 import { reviewCommand } from "./verbs/review";
 import { symbol } from "./verbs/symbol";
 import { task } from "./verbs/task";
+import { time } from "./verbs/time";
 import { prereview, tour } from "./verbs/tour";
 import { verdict } from "./verbs/verdict";
 
@@ -46,7 +47,10 @@ const GROUPS: readonly (readonly [string, readonly Command[]])[] = [
   ],
   ["For its reviewer", [notes, note, tour, prereview, message]],
   ["Its pull request", [check, filesCommand, prs, pr, task, order]],
-  ["The app, and the rest", [app, draw, diffCommand, clean, remove, server]],
+  [
+    "The app, and the rest",
+    [app, time, draw, diffCommand, clean, remove, server],
+  ],
 ];
 const ALL = GROUPS.flatMap(([, list]) => list);
 
