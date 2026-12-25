@@ -25,14 +25,34 @@ export const rowPx = () => rowHeight.value;
  * The lists in each pane that scrolls, each asked on the pane's scroll and when the size of what the pane holds changes (a card
  * above folds), every one read before any draws: Preact draws them together after, before the paint.
  */
-const panes = new Map<Element, { lists: Set<() => void>; off: () => void }>();
-function watch(pane: Element, own: boolean, check: () => void) {
+const panes = new Map<HTMLElement, { lists: Set<Check>; off: () => void }>();
+type Check = (view: View) => void;
+/** A pane's view as its lists are asked for it: read once for all of them, as a change of 1,500 files asks as many at each scroll. */
+interface View {
+  /** Its height and how far it's scrolled, in its own lengths, which its zoom takes to the screen's; and its top on the screen. */
+  high: number;
+  scrolled: number;
+  zoom: number;
+  top: number;
+}
+const viewOf = (pane: HTMLElement): View => {
+  const r = pane.getBoundingClientRect();
+  const zoom = zoomIn(pane, r);
+  return {
+    high: pane.clientHeight,
+    scrolled: pane.scrollTop,
+    zoom,
+    top: r.top + pane.clientTop * zoom,
+  };
+};
+function watch(pane: HTMLElement, own: boolean, check: Check) {
   let p = panes.get(pane);
   if (!p) {
-    const lists = new Set<() => void>();
+    const lists = new Set<Check>();
     const all = () => {
+      const view = viewOf(pane);
       for (const l of lists) {
-        l();
+        l(view);
       }
     };
     pane.addEventListener("scroll", all, { passive: true });
@@ -157,7 +177,7 @@ export function VList({
     want: undefined as { i: number; at: At } | undefined,
     pane: undefined as HTMLElement | undefined,
     tops: new Float64Array(1),
-    check: () => {},
+    check: (_: View) => {},
   }));
   // Each row's height once drawn; and each row drawn, as last drawn, so Preact passes over it and a scroll draws only the rows it brings
   const heights = useMemo(() => new Float64Array(count), [count]);
@@ -180,19 +200,14 @@ export function VList({
 
   // The stretch the pane's view needs; a new one draws in the same frame, before the paint. A pane not shown (display:none, as a
   // narrow window's other panes) is 0 high, and its lists draw nothing: its size, as it shows, asks again
-  st.check = () => {
+  st.check = (view) => {
     const el = box.current;
-    const pane = st.pane;
-    const high = pane?.clientHeight;
-    if (!el || !pane || !high) {
+    if (!el || !view.high) {
       return;
     }
-    let top = pane.scrollTop;
-    if (!own) {
-      const p = pane.getBoundingClientRect();
-      const z = zoomIn(pane, p);
-      top = (p.top + pane.clientTop * z - el.getBoundingClientRect().top) / z;
-    }
+    const top = own
+      ? view.scrolled
+      : (view.top - el.getBoundingClientRect().top) / view.zoom;
     if (onTop) {
       const [i] = rowsIn(st.tops, top, top + 1);
       if (i !== st.top) {
@@ -201,7 +216,7 @@ export function VList({
       }
     }
     const next = stretchFor(
-      [top, top + high],
+      [top, top + view.high],
       st.drawn,
       st.tops[st.tops.length - 1]!
     );
@@ -219,8 +234,8 @@ export function VList({
       st.drawn = [0, Number.MAX_VALUE];
       return void setDrawn(st.drawn);
     }
-    const off = watch(pane, !!own, () => st.check());
-    st.check();
+    const off = watch(pane, !!own, (view) => st.check(view));
+    st.check(viewOf(pane));
     return off;
   }, []);
 
@@ -302,7 +317,7 @@ export function VList({
           : (el.getBoundingClientRect().top - p.top) / zoomIn(pane, p);
         const to = listTop + st.tops[i]!;
         pane.scrollTop += to - offOf(at, pane, st.base, to);
-        st.check();
+        st.check(viewOf(pane));
       },
     };
     if (api) {
