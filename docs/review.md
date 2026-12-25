@@ -73,6 +73,7 @@ Legend: ① must read
 │   ├── Each worktree with uncommitted changes
 │   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
 │         and the tree shown first, and each repo's root
+│         and the code its sections name, read again only for a doc whose words changed (packages/core/src/review/refs.ts#namedIn, packages/core/src/review/catalog.ts#said)
 ├── 8. treefy review prints it → apps/cli/verbs/review.ts
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/shared/io.ts)
 └── 9. What the person is pointed at, before they read

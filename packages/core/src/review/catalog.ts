@@ -3,9 +3,10 @@ import { docDiff, label, treeDoc } from "../doc";
 import type { Io } from "../git";
 import { namesOf } from "../nodes";
 import { parse } from "../parse";
+import type { Node } from "../parse";
 import { mustRead, nodes } from "../view";
 import { nameOf, normal, resolve } from "./paths";
-import { name, walk } from "./refs";
+import { name, namedIn, walk } from "./refs";
 import {
   baseOf,
   each,
@@ -82,6 +83,8 @@ interface Changed {
  * follows from alone: a list read again, as after each change an agent makes, asks git only of the branches that moved.
  */
 const read = new Map<string, Map<string, Changed>>();
+/** What each doc's sections name, by its repo's folder and its path, with the words it was read from: read again only once they change. */
+const said = new Map<string, { words: string; named: string[] }>();
 
 /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */
 export async function catalog(io: Io, root: string): Promise<Catalog> {
@@ -199,15 +202,26 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     here.map((h) => h.shelved),
     await selfOf(io, root)
   );
+  const flow = (path: string, doc: TreeDoc, all: [string, Node][]) => {
+    const at = `${root}\0${path}`;
+    const words = JSON.stringify(doc);
+    const was = said.get(at);
+    const named = was?.words === words ? was.named : namedIn(doc, all);
+    said.set(at, { words, named });
+    return {
+      path,
+      title: doc.title,
+      tree: doc.tree,
+      ...(named.length && { named }),
+      variants: [],
+    };
+  };
   const flows = new Map<string, Flow>(
-    here.map(({ shelved: { path }, doc }) => [
+    here.map(({ shelved: { path, all }, doc }) => [
       path,
       {
-        path,
-        title: doc.title,
-        tree: doc.tree,
+        ...flow(path, doc, all),
         attach: ws.graph.get(path)!.attach,
-        variants: [],
         ...(ws.rootFor(path) && !ws.reaches(path) && { loose: true as const }),
       },
     ])
@@ -224,17 +238,10 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
             .map(([, pre]) => pre)
             .filter((pre) => path.startsWith(pre))
             .sort((a, b) => b.length - a.length)[0] ?? "";
-        const attach = attachOf(
-          { path, prefix, all: nodes(parse(doc.tree)) },
-          [...ws.paths, path],
-          ws.self
-        );
+        const all = nodes(parse(doc.tree));
         flows.set(path, {
-          path,
-          title: doc.title,
-          tree: doc.tree,
-          attach,
-          variants: [],
+          ...flow(path, doc, all),
+          attach: attachOf({ path, prefix, all }, [...ws.paths, path], ws.self),
         });
       }
       flows.get(path)!.variants.push(v.id);

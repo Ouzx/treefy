@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 
 import { catalog, factsOf, standing } from "../src";
-import { branch, git, io, repo, t } from "./fixture";
+import { branch, git, io, repo, t, write } from "./fixture";
 
 const doc = (title: string, ...kids: string[]) =>
   t(`# ${title}`, "", "```tree", title, ...kids, "```", "");
@@ -20,9 +20,10 @@ test("a repo's docs in numbers, the ones the root can't reach, and the ones chan
     branch(dir, name, { "docs/send.md": doc(name, "└── send") });
   }
   const facts = factsOf(await catalog(io, dir));
+  // A reference in a section counts as one on a line does, but for a section no node holds
   expect(facts).toMatchObject({
     nodes: 7,
-    refs: 4,
+    refs: 5,
     files: 2,
     rooted: true,
     reached: 2,
@@ -32,6 +33,21 @@ test("a repo's docs in numbers, the ones the root can't reach, and the ones chan
   expect(facts.overlaps.map((f) => [f.path, f.variants])).toEqual([
     ["docs/send.md", ["branch:wt/one", "branch:wt/two"]],
   ]);
+});
+
+test("a code place named in a section alone counts, as a health check of the same docs has it, and is read again once its words change", async () => {
+  const words = "By src/a.ts#a, never src/b.ts.\n\n```\nsrc/c.ts\n```\n";
+  const dir = repo({
+    "src/a.ts": "export const a = 1;\n",
+    "docs/index.md": `${doc("App", "└── Sends")}\nIn src/a.ts.\n\n## Sends\n\n${words}\n## Gone\n\nBy src/a.ts.\n`,
+  });
+  const facts = async () => factsOf(await catalog(io, dir));
+  const { refs, files, byFile } = await facts();
+  expect([refs, files]).toEqual([3, 2]);
+  expect(byFile.get("src/b.ts")).toEqual(["App"]);
+  expect(await standing(io, dir)).toMatchObject({ refs, files });
+  write(dir, { "docs/index.md": doc("App", "└── Sends → src/a.ts") });
+  expect((await facts()).refs).toBe(1);
 });
 
 test("with no root doc, nothing is out of reach", async () => {
