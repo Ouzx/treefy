@@ -64,8 +64,11 @@ const stands = (page: Page) =>
     return {
       row: sel?.querySelector(".onename")?.textContent,
       node: on?.querySelector(".onetitle :is(h2, h3) > span")?.textContent,
+      // How far what it opens on is from where a title comes to: the room over that isn't counted, as a flow has more of it
       y: on
-        ? on.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        ? on.firstElementChild!.getBoundingClientRect().top -
+          pane.getBoundingClientRect().top -
+          16
         : undefined,
       down: r && (r.top + r.height / 2 - tree.top) / tree.height,
       top: pane.scrollTop,
@@ -83,10 +86,12 @@ async function wheel(page: Page, notches: number, by = 120, gap = 30) {
     await page.waitForTimeout(gap);
   }
 }
-/** Each frame's picks and places while `act` goes on, the frame drawn. */
+/** Each frame's pick while `act` goes on, and how far what was in the page's middle a frame before has moved on screen, as drawn. */
 async function watched(page: Page, act: () => Promise<unknown>) {
   await page.evaluate(() => {
-    const out = { picks: [] as string[], tops: [] as number[], stop: false };
+    const out = { picks: [] as string[], moves: [] as number[], stop: false };
+    const pane = document.querySelector(".chgpane")!.getBoundingClientRect();
+    let last: { el: Element; y: number } | undefined;
     Object.assign(window, { watched: out });
     const frame = () => {
       const { port1, port2 } = new MessageChannel();
@@ -95,7 +100,15 @@ async function watched(page: Page, act: () => Promise<unknown>) {
         if (now && out.picks.at(-1) !== now) {
           out.picks.push(now);
         }
-        out.tops.push(document.querySelector(".chgpane")!.scrollTop);
+        const top = (el: Element) => el.getBoundingClientRect().top;
+        if (last?.el.isConnected) {
+          out.moves.push(Math.round(top(last.el) - last.y));
+        }
+        const el = document.elementFromPoint(
+          pane.left + pane.width / 2,
+          pane.top + pane.height / 2
+        );
+        last = el?.closest(".blk") ? { el, y: top(el) } : undefined;
       };
       port2.postMessage(0);
       if (!out.stop) {
@@ -107,7 +120,7 @@ async function watched(page: Page, act: () => Promise<unknown>) {
   await act();
   return page.evaluate(() => {
     const { watched: out } = window as unknown as {
-      watched: { picks: string[]; tops: number[]; stop: boolean };
+      watched: { picks: string[]; moves: number[]; stop: boolean };
     };
     out.stop = true;
     return out;
@@ -297,7 +310,7 @@ test.describe("a scroll picks what's read", () => {
     const places = down.picks.map((x) => order.indexOf(x));
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(down.picks.length).toBeGreaterThan(15);
-    expect(down.tops).toEqual([...down.tops].sort((a, b) => a - b));
+    expect(down.moves.filter((y) => y > 1)).toEqual([]);
     const at = await stands(page);
     expect(at.row).toBe(at.node);
     expect(at.steps).toBe(steps);
@@ -316,7 +329,7 @@ test.describe("a scroll picks what's read", () => {
     const back = up.picks.map((x) => order.indexOf(x));
     expect(back).toEqual([...back].sort((a, b) => b - a));
     expect((await stands(page)).row).toBe("an order");
-    expect(up.tops).toEqual([...up.tops].sort((a, b) => b - a));
+    expect(up.moves.filter((y) => y < -1)).toEqual([]);
   });
 
   test("the tree's camera keeps what's read in sight, however the page is scrolled: the scrollbar, the keys, the find", async ({
@@ -393,7 +406,12 @@ test.describe("a scroll picks what's read", () => {
     await rest(page);
     await wheel(page, 5, 90);
     await rest(page);
+    // On from a title, where the wheel left it there
     const card = page.locator(".chg.sel");
+    for (let i = 0; i < 6 && !(await card.count()); i++) {
+      await wheel(page, 1, 60);
+      await rest(page, 300);
+    }
     await expect(card).toHaveCount(1);
     await expect(card).toBeInViewport();
     const path = await card.locator(".fp").getAttribute("title");
@@ -404,6 +422,69 @@ test.describe("a scroll picks what's read", () => {
     ).toHaveCount(1);
     expect(await page.locator(".chg.done").count()).toBe(1);
   });
+});
+
+test("a flow starts under a line of its own, a node in it apart, one of a sentence close under the node it's under", async ({
+  page,
+}) => {
+  await read(page);
+  const over = (name: string) =>
+    page
+      .locator(".blk:not(.code)", { hasText: name })
+      .first()
+      .evaluate((el) => {
+        const title = el.querySelector(".onetitle")!.getBoundingClientRect();
+        const before = el.previousElementSibling?.lastElementChild;
+        return {
+          room: Math.round(
+            title.top - (before?.getBoundingClientRect().bottom ?? 0)
+          ),
+          line: getComputedStyle(el, "::after").content !== "none",
+          level: el.querySelector(".onetitle > h2") ? 2 : 3,
+        };
+      });
+  await row(page, "the bake").click();
+  await rest(page);
+  const flow = await over("the bake");
+  const node = await over("its floor");
+  await row(page, "of a cake").click();
+  await rest(page);
+  const short = await over("of a cake");
+  expect([flow.line, node.line, short.line]).toEqual([true, false, false]);
+  expect(flow.room).toBeGreaterThan(node.room * 1.8);
+  expect(node.room).toBeGreaterThan(short.room * 1.8);
+  expect([flow.level, node.level, short.level]).toEqual([2, 3, 3]);
+});
+
+test("a change opens at its top the first time, whatever is checked, and after that where it was left, in another tab too", async ({
+  page,
+  context,
+}) => {
+  await read(page);
+  const own = page.locator(".onetitle .ck").first();
+  await own.click();
+  await rest(page);
+  await page.evaluate(() => localStorage.removeItem("treefy:read"));
+  await page.goto("about:blank");
+  const url = `/?project=bakehouse${AGAIN}`;
+  const { origin } = new URL(process.env.TREEFY_E2E_URL!);
+  await page.goto(`${origin}${url}`);
+  await expect(page.locator(".onerow.sel")).toContainText("an order");
+  await row(page, "Old Bridge").click();
+  await rest(page);
+  await wheel(page, 1, 50);
+  await rest(page, 900);
+  const was = await stands(page);
+  await page.goto("about:blank");
+  // Another tab of the same browser, let in by its own link
+  const other = await context.newPage();
+  await other.goto(process.env.TREEFY_E2E_URL!);
+  await other.waitForFunction(() => history.state?.project);
+  await other.goto(`${origin}${url}`);
+  await other.locator(".blk[data-on]").first().waitFor();
+  await rest(other);
+  const at = await stands(other);
+  expect([at.row, at.y]).toEqual([was.row, was.y]);
 });
 
 test.describe("what you read stays where it is", () => {

@@ -59,6 +59,9 @@ export interface PageApi {
   near: () => Item[][];
 }
 
+/** How far under the pane's top a node picked has its title. */
+const TITLE = 16;
+
 /** What the page is made of: a node's title and words, or a card under them. */
 interface Block {
   id: string;
@@ -74,7 +77,11 @@ function blocksOf(page: readonly Piece[], u: Units): Block[] {
   const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
   const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
   return page.flatMap((p) => [
-    { id: p.o.key, p, high: p.bare ? 52 : 92 },
+    {
+      id: p.o.key,
+      p,
+      high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
+    },
     ...cardsOf(p.items).map(({ its, lead }) => ({
       id: `${p.o.key}\n${its[0]!.key}`,
       p,
@@ -138,8 +145,15 @@ export function Page({
   children: ComponentChildren;
 }) {
   const blocks = useMemo(() => blocksOf(page, u), [page, u]);
+  // A heading said in the line over another node is where that is
   const at = useMemo(
-    () => new Map(blocks.map((b, i) => [b.id, i] as const)),
+    () =>
+      new Map(
+        blocks.flatMap((b, i) => [
+          ...(b.its ? [] : b.p.over.map((o) => [o.key, i] as const)),
+          [b.id, i] as const,
+        ])
+      ),
     [blocks]
   );
   /** The block a node lands by: its title, with the headings right over it. */
@@ -192,9 +206,9 @@ export function Page({
       its
         ? [its.map((x) => x.key), lead]
         : [
-            [p.depth, p.bare, p.off, p.away, p.items.length > 0],
+            [p.level, p.bare, p.off, p.away, p.items.length > 0],
             asked.has(p.o.key),
-            p.under.map((o) => o.key),
+            [p.over, p.under].map((list) => list.map((o) => o.key)),
           ]
     );
     if (known?.sig === sig && known.sel === sel && known.b.p.o === p.o) {
@@ -202,7 +216,10 @@ export function Page({
       return known.v;
     }
     const v = (
-      <div key={b.id} class={`blk ${its ? "code" : p.bare ? "over" : ""}`}>
+      <div
+        key={b.id}
+        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""}`}`}
+      >
         {its ? (
           <ChangeCard
             its={its}
@@ -464,7 +481,12 @@ export function Page({
     api.current = {
       land: (o, cut) => {
         const i = firstOf(o);
-        return i !== undefined && go(blocks[i]!.id, 0, cut);
+        const el = i === undefined ? undefined : els.current[from.indexOf(i)];
+        // The room a flow has over it stays out of view, so any title comes to the same height
+        const room = el?.firstElementChild
+          ? (topOf(el.firstElementChild) - topOf(el)) / zoomOf() - TITLE
+          : 0;
+        return i !== undefined && go(blocks[i]!.id, room, cut);
       },
       back: (to) => go(to.id, to.off, true),
       end: () => {
@@ -526,8 +548,8 @@ function Node({
   asked: boolean;
   acts: RefObject<PageActs>;
 }) {
-  const { o, depth, bare, items, off, under, away } = p;
-  const Title = depth < 2 ? "h2" : "h3";
+  const { o, level, over, bare, items, off, under, away } = p;
+  const Title = level === "flow" ? "h2" : "h3";
   const [part] = partsOf(o);
   return (
     <div
@@ -546,6 +568,20 @@ function Node({
         acts.current!.pick(o)
       }
     >
+      {over.length > 0 && (
+        <p class="onepath">
+          {over.map((x) => (
+            <button
+              key={x.key}
+              type="button"
+              class="hereref"
+              onClick={() => acts.current!.goTo(x)}
+            >
+              {x.name}
+            </button>
+          ))}
+        </p>
+      )}
       <div class="onetitle">
         <Title>
           <Called o={o} />

@@ -237,11 +237,35 @@
   position: relative;
   padding: 0 48px 0 28px;
 }
+/* Two levels of it, by room (one.ts#pageOf): a flow starts something new, under a line; a node in it stands apart; one of a sentence
+   reads on from the node it's under */
 .blk:not(.code) {
-  padding-block: 16px 4px;
+  padding-top: var(--room);
 }
-.blk.over {
-  padding-bottom: 0;
+.blk.flow {
+  --room: 68px;
+}
+.blk.flow::after {
+  content: "";
+  position: absolute;
+  inset: 38px 0 auto;
+  height: 1px;
+  background: var(--border-2);
+}
+.oneread > .blk.flow:first-child {
+  --room: 16px;
+}
+.oneread > .blk.flow:first-child::after {
+  content: none;
+}
+.blk.node {
+  --room: 30px;
+}
+.blk.short {
+  --room: 12px;
+}
+.blk.flow.over + .blk.node {
+  --room: 14px;
 }
 .blk.code {
   padding-block: 6px;
@@ -257,9 +281,9 @@
   transition: opacity var(--duration-fast) var(--ease-smooth-out);
 }
 .blk:not(.code)::before {
-  top: 16px;
+  top: var(--room);
 }
-.blk[data-on] + .blk[data-on]::before {
+.blk[data-on] + .blk[data-on]:not(.flow)::before {
   top: 0;
 }
 .blk[data-on]::before {
@@ -286,7 +310,9 @@
   overflow-wrap: anywhere;
 }
 .onetitle > h2 {
-  font-size: var(--text-lg);
+  font-size: calc(var(--text-lg) + 5px);
+  letter-spacing: -0.02em;
+  line-height: 28px;
 }
 .onetitle > h3 {
   font-size: calc(var(--text-base) + 1px);
@@ -294,10 +320,24 @@
 .onetitle > .oneside {
   height: 24px;
 }
-/* A heading over what's read says where that is, and no more */
-.blk.over .onetitle > :is(h2, h3) {
+/* The headings a node is in, a line over its name */
+.onepath {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 2px;
   color: var(--fg-3);
-  font-weight: 500;
+  font-size: var(--text-md);
+  line-height: 18px;
+}
+.onepath > * + *::before {
+  content: "/";
+  display: inline-block;
+  margin-inline: 6px;
+  color: var(--border-2);
+}
+/* A heading in a flow says where what's read is, and no more */
+.blk.node.over .onetitle > h3 {
+  color: var(--fg-2);
 }
 .onetitle .k-del {
   text-decoration: line-through;
@@ -425,14 +465,14 @@
 .saysof .hereref {
   color: var(--fg-2);
 }
-/* Where the reading ends: the verdict, and under it the room of what's held in the corner */
+/* Where the reading ends: the verdict, and under it room, so the last nodes come up as any other and one folding pulls nothing down */
 .oneend {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-top: 28px;
-  padding: 24px 48px 88px 28px;
+  padding: 24px 48px max(88px, calc(36 * var(--vh))) 28px;
   border-top: 1px solid var(--border);
   font-size: var(--text-md);
 }

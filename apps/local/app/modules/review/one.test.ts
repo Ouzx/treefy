@@ -400,6 +400,107 @@ describe("pageOf: all the change says and does, one node after another", () => {
     ]);
   });
 
+  /** A workspace of two repos, a tree in each, the first's holding a flow in its middle. */
+  test("a flow starts something new, the headings it's in said over it; a node is set apart in it, and one of a sentence reads on from the node it's under", () => {
+    const text = (title: string, lines: string[], more = "") =>
+      doc(title, lines.join("\n"), more);
+    const says: Record<string, [string, string]> = {
+      "docs/index.md": [
+        text("all", [
+          "all",
+          "├── The repos",
+          "│   ├── Api",
+          "│   └── Web",
+          "└── Rent",
+        ]),
+        text("all", [
+          "all",
+          "├── The repos",
+          "│   ├── Api",
+          "│   └── Web",
+          "└── Rent → monthly",
+        ]),
+      ],
+      "api/index.md": [
+        text("Api", ["Api", "├── Sales", "│   └── Orders", "└── Logs"]),
+        text("Api", [
+          "Api",
+          "├── Sales",
+          "│   └── Orders",
+          "└── Logs → a line each",
+        ]),
+      ],
+      "api/orders.md": [
+        text("Orders", ["Orders", "├── Status", "└── Sent"]),
+        text("Orders", [
+          "Orders",
+          "├── Status → by hand",
+          "│   ├── Any move → allowed",
+          "│   └── Nothing moved → no word sent",
+          "└── Sent → by post",
+        ]),
+      ],
+      "web/index.md": [
+        text("Web", ["Web", "└── Page"]),
+        text("Web", ["Web", "└── Page → loads once"]),
+      ],
+    };
+    const flows = Object.entries(says).map(([path, [, now]]) =>
+      flow(
+        path,
+        now,
+        path === "docs/index.md"
+          ? [at("api/index.md", "0.0.0"), at("web/index.md", "0.0.1")]
+          : path === "api/index.md"
+            ? [at("api/orders.md", "0.0.0")]
+            : []
+      )
+    );
+    const all: Review = {
+      ...review,
+      files: [],
+      links: [],
+      needless: [],
+      docs: flows.map((f) => ({
+        path: f.path,
+        title: f.title,
+        status: "modified" as const,
+        attach: f.attach,
+        ...docDiff(treeDoc(says[f.path]![0]), treeDoc(says[f.path]![1])),
+      })),
+    };
+    const views = all.docs.map((d) => docView(all, d));
+    const tree = oneTree(
+      { root: "docs/index.md", roots: ["docs/index.md"], variants: [], flows },
+      all,
+      views,
+      units(all, views),
+      new Map(),
+      "all"
+    );
+    const read = pageOf(
+      rowsOf(tree.root, new Map(), false),
+      all,
+      new Set(),
+      () => true
+    ).map(
+      (p) =>
+        `${p.level}: ${[...p.over, p.o].map((o) => o.name).join(" › ")}${p.bare ? " ·" : ""}`
+    );
+    expect(read).toEqual([
+      "flow: The repos › Api › Sales › Orders ·",
+      "node: Status",
+      "short: Any move",
+      "short: Nothing moved",
+      "node: Sent",
+      // The rest of the flow it hangs in, which says so
+      "flow: Api › Logs",
+      "flow: Web ·",
+      "short: Page",
+      "flow: Rent",
+    ]);
+  });
+
   test("what a row folds away is folded on the page too, and said how much", () => {
     const kept = tree.at("docs/orders.md", names.get("+Kept"))!;
     const at = page(new Map([[kept.key, false]]));

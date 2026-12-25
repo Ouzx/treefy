@@ -729,6 +729,13 @@ export interface Piece {
   depth: number;
   /** A heading over what follows it: nothing of its own to review. */
   bare: boolean;
+  /**
+   * How it's set apart from what's over it: a flow starts something new, a node is set apart more quietly, and one of a sentence reads
+   * on from the node it's under.
+   */
+  level: "flow" | "node" | "short";
+  /** The headings right over it, said with it in a line. */
+  over: One[];
   /** Its changes the filter lets through, each under the first node on the page that explains it, and how many it hides. */
   items: Item[];
   off: number;
@@ -739,8 +746,24 @@ export interface Piece {
 }
 
 /**
+ * The flow a node reads in, by the node that stands for it: its doc's, or Everything else; in the root tree, the one right under the root
+ * that groups it with others, else the root.
+ */
+function flowOf(o: One): One {
+  const whole = (x: One) => x.key === LOOSE || x.key.endsWith("#");
+  let at = o;
+  while (!whole(at) && at.up?.up) {
+    at = at.up;
+  }
+  return whole(at) || at.kids.some((k) => k.touched) ? at : (at.up ?? at);
+}
+/** Whether a flow starts with it. */
+const heads = (o: One) => flowOf(o) === o;
+
+/**
  * The page beside the tree, a node after another as its rows have them (ADR-158): each one the change touches, a heading by its name
- * alone, and what the change leaves alone only where it was picked by hand (`asked`). What a row folds away is folded here too.
+ * alone, and what the change leaves alone only where it was picked by hand (`asked`). What a row folds away is folded here too. Each says
+ * how it's set apart from what's over it, and the headings a flow's name comes after are said with it, not each on its own.
  */
 export function pageOf(
   rows: readonly Row[],
@@ -749,9 +772,52 @@ export function pageOf(
   shown: (it: Item) => boolean
 ): Piece[] {
   const home = new Map<string, One>();
-  return rows.flatMap((r) => {
+  const out: Piece[] = [];
+  let flow: One | undefined;
+  /** How deep the node is that short ones read on from. */
+  let head = 0;
+  let over: { o: One; depth: number }[] = [];
+  const put = (
+    p: Pick<Piece, "o" | "depth" | "bare"> & Partial<Piece>,
+    short = false
+  ) => {
+    const now = flowOf(p.o);
+    const starts = now !== flow;
+    const before = over.map((x) => x.o);
+    over = [];
+    // In the middle of a flow again, after another that hangs in it: it says which
+    const back = starts && now !== p.o && now.up && !before.includes(now);
+    flow = now;
+    if (!short || starts) {
+      head = p.depth;
+    }
+    out.push({
+      level: starts ? "flow" : short ? "short" : "node",
+      over: back ? [now, ...before] : before,
+      items: [],
+      off: 0,
+      under: [],
+      away: 0,
+      ...p,
+    });
+  };
+  /** The headings met since the last piece, now that something is read under them: a flow's name, then the last after it. */
+  const headings = () => {
+    const k = over.findLastIndex((x) => heads(x.o));
+    const after = over.slice(k + 1);
+    if (k !== -1) {
+      over = over.slice(0, k + 1);
+      put({ ...over.pop()!, bare: true });
+    }
+    const last = after.pop();
+    over = after;
+    if (last) {
+      put({ ...last, bare: true });
+    }
+  };
+  for (const r of rows) {
     if (!("one" in r)) {
-      return [];
+      continue;
     }
     const { one: o, depth } = r;
     const bare = !o.own.length && (depth === 0 || !o.said.length);
@@ -760,7 +826,15 @@ export function pageOf(
       !asked.has(o.key) &&
       (!o.touched || (depth === 0 && bare && !o.said.length))
     ) {
-      return [];
+      continue;
+    }
+    const away = folded(r) ? covers(o, true).filter((x) => x !== o).length : 0;
+    if (bare && !away && !asked.has(o.key)) {
+      over.push({ o, depth });
+      continue;
+    }
+    if (!heads(o)) {
+      headings();
     }
     const all = o.own.length ? itemsOf(o, review) : [];
     const mine = all.filter((x) => !home.has(x.key));
@@ -769,7 +843,7 @@ export function pageOf(
       home.set(x.key, o);
     }
     const items = mine.filter(shown);
-    return [
+    put(
       {
         o,
         depth,
@@ -777,10 +851,18 @@ export function pageOf(
         items,
         off: mine.length - items.length,
         under: [...under],
-        away: folded(r) ? covers(o, true).filter((x) => x !== o).length : 0,
+        away,
       },
-    ];
-  });
+      // A sentence, with no code and nothing under it, reads on from the node it's under
+      !bare &&
+        !all.length &&
+        depth > head &&
+        !o.kids.some((k) => k.touched) &&
+        !partsOf(o).some(({ v, id }) => v.sections.has(id))
+    );
+  }
+  headings();
+  return out;
 }
 
 /** The folds that show a node: each one above it open, and the row of untouched ones it's folded in. */
