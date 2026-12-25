@@ -134,14 +134,14 @@ Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real ap
 
 `treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo, the review session included. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
 
-### Overview: what waits on you
+### Overview: the project at a look
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/overview-dark.webp">
   <img alt="The Overview of hyper-sync: the tree docs in numbers, an inbox of PRs by whose turn it is, each with its flows, lines and flags, and the repo's health" src="apps/web/public/media/readme/overview-light.webp">
 </picture>
 
-Every branch, worktree and PR in one list, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. A row says its change, and what holds it where something does. Press it and you're reviewing.
+Every branch, worktree and PR in one list, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there, the flows it touches and what's next. Press it and you're reviewing. Around the list, where each branch stands against the base, the recent commits, the repo in numbers, how its tree docs stand and their map, and who has been at work.
 
 ### The merge order: every open PR, in the order to merge it
 
@@ -186,7 +186,7 @@ treefy runs no model of its own. The review session is how you talk to the agent
 | PRs | Open PRs, drafts, stacks and local branches as lines off the branch they merge into, as a subway map draws them, and what each waits for in words. **Merge when ready**, **Restack** and **Clean up** each ask first and say exactly what will change |
 | Files | Every file as VS Code's explorer lists them; blame, a line's history, a peek at a definition and its uses, and a search of the code and its history |
 | Docs | The tree docs on a map around the root tree, and each flow to read beside it |
-| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, with nothing beside them, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
+| Diff | Any change file by file, as GitHub's Files changed: Review's cards, checks, calls, expanders, session, keys and verdict, the list of files beside them, no tree docs needed; a repo with none offers to set them up. On a PR, your verdict goes to GitHub as your review, asked first, and a file you checked whole is marked Viewed there |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">

@@ -1,10 +1,10 @@
-/* The atlas, small: the docs around their root on a sky of their own, dragged where you want them, as the Docs page's are. It moves by the
-   graph's own numbers alone (modules/graph/graph.css), never on layers of the graphics card */
+/* The atlas, small: the docs around their root on a sky of their own, dragged where you want them, as the Docs page's are. It comes as one,
+   on one layer: its docs each on their own way in took the page a third of a second's work, three hundred of them. A doc under the
+   pointer grows by the graph's own numbers (modules/graph/graph.css), never on a layer of the graphics card */
 .card.ma {
   overflow: hidden;
 }
 .mini-atlas {
-  --ease-out: var(--ease-smooth-out);
   position: relative;
   height: 264px;
   background:
@@ -22,6 +22,13 @@
   width: 100%;
   height: 100%;
   pointer-events: none;
+  animation: sky-in 0.8s var(--ease-smooth-out) backwards;
+}
+@keyframes sky-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
 }
 .ma-room {
   position: absolute;
@@ -41,7 +48,6 @@
   stroke: var(--border-2);
   stroke-width: 1;
   opacity: var(--shown);
-  animation: g-show 0.7s ease 0.15s backwards;
   transition: stroke var(--duration-quick) var(--ease-smooth-out);
 }
 .ma-edge.cross {
@@ -54,12 +60,10 @@
   stroke: var(--accent);
   stroke-width: 1.6;
   stroke-dasharray: 6 8;
-  animation:
-    g-show 0.7s ease 0.15s backwards,
-    flow 1.1s linear 3;
+  animation: flow 1.1s linear 2;
 }
 .ma:hover .ma-edge.lit {
-  animation-iteration-count: 1, infinite;
+  animation-iteration-count: infinite;
 }
 .ma-edge.near {
   --shown: 1;
@@ -86,13 +90,10 @@
   stroke: var(--red);
   stroke-dasharray: 3 3;
 }
-/* A doc comes a step after the one it hangs under, and grows a little under the pointer */
+/* A doc grows a little under the pointer */
 .ma-star {
-  opacity: var(--shown);
   scale: var(--size);
   transition: --size 0.18s var(--ease-smooth-out);
-  animation: g-pop 0.5s var(--ease-smooth-out) backwards;
-  animation-delay: calc(var(--i) * 26ms);
 }
 .a-doc:hover > .ma-star {
   --size: 1.12;

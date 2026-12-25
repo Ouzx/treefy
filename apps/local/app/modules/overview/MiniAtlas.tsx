@@ -1,6 +1,6 @@
 import { leads } from "@treefy/core";
 import type { Catalog, Review } from "@treefy/core";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Undo } from "../../shared/icons";
 import { peek } from "../../shared/named";
@@ -36,8 +36,20 @@ const lineOf = (bent: boolean, a: Pt, b: Pt) =>
     ? `M${a.x} ${a.y}Q${(a.x + b.x) * 0.3} ${(a.y + b.y) * 0.3} ${b.x} ${b.y}`
     : `M${a.x} ${a.y}L${b.x} ${b.y}`;
 
-/** The docs strewn around their root (galaxy.ts), what hangs from what, and the way to a change lit. */
+/** The last map laid out, kept so the page opens again with it. */
+let made:
+  | { cat: Catalog; review?: Review; map: ReturnType<typeof lay> }
+  | undefined;
+/** A catalog's map, lit by a review: laid out once for them. */
 function mapOf(cat: Catalog, review?: Review) {
+  if (made?.cat !== cat || made.review !== review) {
+    made = { cat, review, map: lay(cat, review) };
+  }
+  return made.map;
+}
+
+/** The docs strewn around their root (galaxy.ts), what hangs from what, and the way to a change lit. */
+function lay(cat: Catalog, review?: Review) {
   const lit = lighting(review);
   const { attach, cross, stars } = sky(cat, lit);
   const path = new Set([...leads(attach, lit.changed), ...lit.changed]);
@@ -48,7 +60,6 @@ function mapOf(cat: Catalog, review?: Review) {
   const docs = all.map(({ path: id, depth, loose, ...d }, i) => ({
     ...d,
     id,
-    depth,
     loose,
     root: depth === 0 && !loose,
     changed: lit.changed.has(id),
@@ -71,16 +82,17 @@ function mapOf(cat: Catalog, review?: Review) {
 }
 
 /**
- * The atlas, small: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a change. It grows out from its
- * root as it comes, then holds still. A doc dragged stays where it's dropped, and the room around the docs dragged moves the whole map,
+ * The atlas, small: stars (docs), their node dots, the attach tree and cross-links, lit along the paths to a change. It grows into place as it
+ * comes, then holds still. A doc dragged stays where it's dropped, and the room around the docs dragged moves the whole map,
  * both kept in this browser by project until a button in the corner puts all back. The wheel zooms it at the pointer; whole again, a
  * wheel down scrolls the page, and so does one that was scrolling it as the atlas came under the pointer. Pressed, a doc opens in place.
  */
 export function MiniAtlas({ cat, review }: { cat: Catalog; review?: Review }) {
-  const { docs, edges, box } = useMemo(() => mapOf(cat, review), [cat, review]);
-  const key = `treefy:stars:${name.value}`;
+  const { docs, edges, box } = mapOf(cat, review);
+  // Names of their own: places kept before this map had its shape (galaxy.ts) are of another
+  const key = `treefy:galaxy:${name.value}`;
   const [put, setPut] = useState(() => kept.get<Record<string, Pt>>(key, {}));
-  const skyKey = `treefy:sky:${name.value}`;
+  const skyKey = `treefy:galaxy-view:${name.value}`;
   const [at, setAt] = useState<Sky>(() => ({
     ...WHOLE,
     ...kept.get<Partial<Sky>>(skyKey, WHOLE),
@@ -284,7 +296,7 @@ export function MiniAtlas({ cat, review }: { cat: Catalog; review?: Review }) {
             />
           ) : null;
         })}
-        {docs.map((d, i) => {
+        {docs.map((d) => {
           const { x, y } = places.get(d.id)!;
           return (
             <g
@@ -332,10 +344,7 @@ export function MiniAtlas({ cat, review }: { cat: Catalog; review?: Review }) {
                 }
               }}
             >
-              <g
-                class="ma-star"
-                style={{ "--i": Math.min(d.depth * 5 + (i % 5), 30) }}
-              >
+              <g class="ma-star">
                 <circle class="disc" r={d.r} />
                 {seen(d.r) && (
                   <>

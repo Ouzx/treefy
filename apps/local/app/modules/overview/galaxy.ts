@@ -16,9 +16,12 @@ const STEP = 0.618034;
 function apart(all: readonly (At & { r: number })[]) {
   for (let round = 0; round < 60; round++) {
     let moved = false;
-    for (const [i, a] of all.entries()) {
-      for (const b of all.slice(i + 1)) {
-        const [dx, dy] = [b.x - a.x, b.y - a.y];
+    for (let i = 0; i < all.length; i++) {
+      const a = all[i]!;
+      for (let j = i + 1; j < all.length; j++) {
+        const b = all[j]!;
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
         const far = Math.hypot(dx, dy) || 1;
         const over = a.r + b.r + GAP - far;
         if (over > 0.5) {
