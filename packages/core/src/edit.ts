@@ -153,7 +153,7 @@ export function setSection(md: string, name: string, words: string): string {
   const mine = labels.indexOf(want);
   const text = words.replace(/^(?:[ \t]*(?:\r\n?|\n))+/, "").trimEnd();
   if (want && text && mine === -1) {
-    throw new Error(`no node "${want}" in its tree`);
+    throw new Error(`no node "${want}" in its tree: treefy nodes lists them`);
   }
   oneSection(text);
   const at = starts(md);

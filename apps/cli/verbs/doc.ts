@@ -459,7 +459,7 @@ export const node: Command = {
     "node move <doc>#<label> (<doc>#<label of the node above> | --before <node> | --after <node>)",
     "node delete <doc>#<label>",
   ],
-  more: `A node goes by its label, its words before any arrow, dots or parentheses, without its number; treefy nodes <doc> lists them. Where two have the same, the ones above tell them apart: "docs/upload.md#Retry › Send it". No label, "docs/upload.md#", is the root.
+  more: `A node goes by its label, its words before any arrow, dots or parentheses, without its number, what follows a colon still in it; treefy nodes <doc> lists them. Where two have the same, the ones above tell them apart: "docs/upload.md#Retry › Send it". No label, "docs/upload.md#", is the root.
 get prints the node with what's under it as a tree, which set and add take back. A node is its line, its notes indented under it, and the branches under it:
   Try again → once a minute
   │     three times at most

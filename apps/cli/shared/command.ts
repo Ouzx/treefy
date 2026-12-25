@@ -19,8 +19,6 @@ export type Said = string | { text: string; code: number };
 
 export interface Command {
   name: string;
-  /** Another name it answers to. */
-  also?: string;
   /** What it does, its line in treefy --help. */
   does: string;
   /** Each way to call it, without `treefy`. */

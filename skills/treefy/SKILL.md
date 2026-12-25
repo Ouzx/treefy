@@ -22,7 +22,7 @@ Upload job: send each batch before its window closes
 │   └── Failed → an alert ← see 3. Retry at night
 │       ├── ① Timeout → the same batch again, three tries
 │       └── Nothing sent → its slots handed back
-└── 3. Retry at night: what's left, while the window is open
+└── 3. Retry at night ... what's left, while the window is open
 ```
 
 ## Drawing a tree
@@ -59,7 +59,7 @@ A repo's flows are its docs: one tree doc per process a person would name, its `
 
 The person reads these pages, so keep them calm:
 
-- **A title is short, in plain words a person would say**; what the node does follows in one short sentence.
+- **A title is short, in plain words a person would say**; what the node does follows after ` ... `, in one short sentence. After a colon it's still the title, which its section, links and commands then have to spell out.
 - **Code and doc references go in the node's section**, never on its line: a file and symbol (`src/upload.ts#send`) or a whole file, never a line number. The review finds them there. Leave an old node's until you change that node anyway. In a reply, which has no sections, a reference goes in a note line.
 - **Only a `[[docs/retry]]` that attaches a tree under a node stays on its line or notes**: in a section, or after `←`, it's a plain link. A rule several flows follow gets a doc of its own, linked, not copied. Every doc hangs under the root tree, `docs/index.md`, attached in the change that adds it.
 - **A section says what its title doesn't**: why, when, the case that bites; never the title again.
