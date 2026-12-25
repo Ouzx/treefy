@@ -15,6 +15,7 @@ import { isoDate } from "../../shared/data";
 import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import { gh, pr } from "./fixture";
+import { lanes } from "./lanes";
 import { basesOf, gh as ghCli, NoAnswer, prGraph } from "./prs";
 import type { Gh } from "./prs";
 
@@ -154,7 +155,7 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
     ]);
   });
 
-  test("a branch named like a folder at the top, or like a tag, is itself in the graph: its row, its review; the base too", async () => {
+  test("a branch named like a folder at the top, or like a tag, is itself in the graph and the lanes: its row, its review, what it's built on; the base too", async () => {
     const dir = repo({ "docs/a.md": "a\n", "main/a.ts": "a\n" });
     commit(dir, { "main/a.ts": "b\n" }, "main moves on");
     branch(dir, "docs", { "docs/a.md": "docs\n" });
@@ -180,6 +181,58 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["branch:v2-ui", "branch:v2-ui", "v2", "pr:2", ["src/ui.ts"]],
     ]);
     expect(g.prs[0]!.commits).toBe(1);
+    const l = await lanes(io, dir);
+    expect([l.base, l.commits.length]).toEqual(["main", 2]);
+    expect(
+      l.lanes.map((x) => [x.name, x.ahead, x.behind, x.on]).sort()
+    ).toEqual([
+      ["docs", 1, 0, undefined],
+      ["v2", 1, 0, undefined],
+      ["v2-ui", 2, 0, "v2"],
+    ]);
+  });
+
+  test("where a branch stands against the base is asked of git once for its commit and the base's, and again as either moves", async () => {
+    const dir = repo({ "src/job.ts": "job\n" });
+    branch(dir, "wt/a", { "src/a.ts": "a\n" });
+    const asked: string[] = [];
+    const told: Io = {
+      ...io,
+      git: (args) => (asked.push(args[2]!), io.git(args)),
+    };
+    const read = async () => {
+      asked.length = 0;
+      const [a] = (await lanes(told, dir)).lanes;
+      const placed = asked.filter((x) => /^(merge-base|rev-list)$/.test(x));
+      return [a!.ahead, a!.behind, placed.length > 0];
+    };
+    expect(await read()).toEqual([1, 0, true]);
+    expect(await read()).toEqual([1, 0, false]);
+    commit(dir, { "src/b.ts": "b\n" }, "main moves on");
+    expect(await read()).toEqual([1, 1, true]);
+  });
+
+  test("in a clone made whole, where a branch stands is counted again, though neither it nor the base moved", async () => {
+    const up = repo({ a: "0\n" });
+    git(up, "checkout", "-qb", "side");
+    for (const n of [1, 2, 3, 4]) {
+      commit(up, { side: `${n}\n` }, `side ${n}`);
+    }
+    git(up, "checkout", "-q", "main");
+    for (const n of [1, 2]) {
+      commit(up, { a: `${n}\n` }, `main ${n}`);
+    }
+    branch(up, "feat", { feat: "1\n" });
+    git(up, "merge", "-q", "--no-ff", "-m", "merge side", "side");
+    const dir = `${scratch()}/clone`;
+    const all = ["--no-single-branch", "-b", "main"];
+    git(up, "clone", "-q", "--depth", "3", ...all, `file://${up}`, dir);
+    git(dir, "branch", "-q", "feat", "origin/feat");
+    const behind = async () => (await lanes(io, dir)).lanes[0]!.behind;
+    const cut = await behind();
+    git(dir, "fetch", "-q", "--unshallow", "origin");
+    const whole = Number(git(dir, "rev-list", "--count", "feat..main"));
+    expect([cut < whole, await behind()]).toEqual([true, whole]);
   });
 
   test("a branch with no PR names its files as they are now: a renamed one by its new path, one with an accent unquoted", async () => {

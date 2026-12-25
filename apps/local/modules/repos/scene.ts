@@ -134,6 +134,23 @@ export async function sceneOf(
 
 const stamp = (x: unknown) => hashOf(JSON.stringify(x));
 
+const placesIn = (p: Part) => [
+  p.prefix,
+  p.config,
+  p.kept,
+  p.refs,
+  p.trees.map(({ dirty: _, ...w }) => w),
+];
+/** The stamp of what is read from the top's refs and its worktrees' places alone, as the lanes are. */
+export const lanesStamp = ({ parts }: Scene) =>
+  stamp(parts.slice(0, 1).map(placesIn));
+/** The same of the whole workspace, and of the repos linked to it, each with the branch its worktrees have out. */
+export const placesStamp = ({ parts, linked }: Scene) =>
+  stamp([
+    parts.map(placesIn),
+    Object.entries(linked).map(([name, at]) => [name, Object.keys(at)]),
+  ]);
+
 /** The repos that have a branch, here or as origin's copy, by their paths from the top. */
 export const holding = ({ parts }: Scene, branch: string) =>
   parts

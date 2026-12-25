@@ -365,10 +365,63 @@ export interface PrLink {
   note?: string;
 }
 
+/** Where the work stands, as git's graph draws it: the base's newest commits, and each branch here against it. */
+export interface Lanes {
+  /** The branch PRs merge into, as the PRs read it. */
+  base: string;
+  /** The base's newest commits along its first parents, newest first. */
+  commits: Commit[];
+  /** Each branch but the base, the newest commit first, a few dozen at most; `more` says how many were left out. */
+  lanes: Lane[];
+  more: number;
+}
+
+/** A branch as the lanes draw it: where it left the base, how far ahead and behind it is, what it was built on, where it's checked out. */
+export interface Lane {
+  name: string;
+  tip: Commit;
+  /** The newest commit it shares with the base, and its place in the base's commits; -1 when further back, or off its first parents. */
+  fork: string;
+  at: number;
+  /** Its commits the base doesn't have, and the base's it doesn't. */
+  ahead: number;
+  behind: number;
+  /** The branch whose tip is the nearest commit under its own, along its first parents, and how many of its commits are above it. */
+  on?: string;
+  own?: number;
+  /** The worktree it's checked out in. */
+  worktree?: string;
+}
+
 /** A repo the server serves, in your order, and the served repo it's a submodule of (ADR-119). */
 export interface Placed {
   name: string;
   parent?: string;
+}
+
+/**
+ * What Overview tells of a repo beyond its tree docs (ADR-119): its base's commits, its branches, worktrees and PRs counted, the
+ * repos around it, and who writes it.
+ */
+export interface About {
+  /** The branch PRs merge into, as the PRs read it, and how many commits it holds. */
+  base: string;
+  commits: number;
+  /** Its branches here; its worktrees but its own folder; those of the repos inside it among them. */
+  branches: number;
+  worktrees: number;
+  /** How many repos those are in, when there are others inside it. */
+  repos?: number;
+  /** Its PRs as GitHub counts them, and those of the repos inside it, the drafts among the open; none when gh can't read any. */
+  prs?: { open: number; merged: number; closed: number };
+  /** The repos linked to it: each one's name, folder, the branch it has out, and its name here when it's served. */
+  related: { name: string; path: string; branch?: string; project?: string }[];
+  /** The repo it's a submodule of, by its folder and its name here when served; the URL its upstream remote fetches, no password in it. */
+  parent?: { of?: { path: string; project?: string }; upstream?: string };
+  /** Who made the most commits on the base in the 90 days to its newest, by name, the five first: names and counts, no emails. */
+  contributors: { name: string; commits: number }[];
+  /** How many commits each of those days saw, the oldest first, up to its newest commit's; none on a base with no commit. */
+  pulse?: { to: string; days: number[] };
 }
 
 /** A change to an entry's review: marks made, each with what it remembers, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */
@@ -665,6 +718,10 @@ export interface Source {
   sync?(name: string, again?: boolean): Promise<Synced>;
   /** Says whether this window is the one in front (shared/front.ts). */
   front?(on: boolean): Promise<void>;
+  /** The server only: where the work stands, each branch against the base; kept, as a project is. */
+  lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
+  /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
+  about?(name: string, fresh?: (a: About) => void): Promise<About>;
   /** The server only: what the agents say of their work, and the branches that are one task. */
   tasks?(name: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */

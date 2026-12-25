@@ -1392,7 +1392,7 @@ test("a first run: the tour is offered on Overview, over nothing there, and neve
   }
 });
 
-test("Overview's line on the docs says what it looked at: the root tree's reach, not that all is in order", async ({
+test("Overview's health says what it looked at: the root tree's reach, and that no two changes write one doc", async ({
   page,
 }) => {
   await page.route("**/api/project?*", async (r) => {
@@ -1403,7 +1403,9 @@ test("Overview's line on the docs says what it looked at: the root tree's reach,
     await r.fulfill({ json: project });
   });
   await open(page, "#overview");
-  await expect(page.locator(".health")).toHaveText(
-    "The root tree reaches every doc."
-  );
+  await expect(page.locator(".hrow")).toHaveText([
+    "Root treedocs/index.md reaches 3 of 3 tree docs.",
+    "Every doc is reachableEvery tree doc hangs under the root tree.",
+    "No overlapping changesNo two branches or worktrees change the same tree doc.",
+  ]);
 });

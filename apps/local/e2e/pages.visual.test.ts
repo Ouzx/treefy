@@ -257,3 +257,195 @@ test("on a phone Diff is its cards alone, with no button for a list there's no r
   await expect(page.locator(".dbar .ptoggle")).toBeHidden();
   await expect(page.locator(".dbar .ptoggle")).toHaveCount(1);
 });
+
+/** What the server tells of a base ninety days in the making, made up: two or three commits a weekday, none at its weekends. */
+const busy = (page: Page) =>
+  page.route(/\/api\/about\?/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    const days = Array.from({ length: 90 }, (_, i) =>
+      i % 7 > 4 ? 0 : 2 + (i % 2)
+    );
+    await route.fulfill({
+      response: r,
+      json: {
+        ...(await r.json()),
+        pulse: { to: "2026-12-01T10:00:00Z", days },
+      },
+    });
+  });
+/** What moves on the page, by the name of its motion. */
+const moving = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.playState === "running")
+      .map((a) => (a as CSSAnimation).animationName ?? "a transition")
+  );
+
+test.describe("Overview comes to rest, and answers the pointer", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("its motion plays as it comes, then ends: nothing runs once it's read, nor draws a frame", async ({
+    page,
+  }) => {
+    await busy(page);
+    await open(page, "#overview", "dark", undefined, undefined, false);
+    await page.mouse.move(720, 20);
+    await expect(page.locator(".skel")).toHaveCount(0);
+    await expect.poll(() => moving(page), { timeout: 12_000 }).toEqual([]);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Performance.enable");
+    const spent = async () =>
+      (await cdp.send("Performance.getMetrics")).metrics.find(
+        (m) => m.name === "TaskDuration"
+      )!.value;
+    const was = await spent();
+    await page.waitForTimeout(4000);
+    // A page whose dots beat spent 180 ms in these four seconds
+    expect((await spent()) - was).toBeLessThan(0.06);
+  });
+
+  test("with less motion asked for, its numbers and its map are there at once, and no light follows the pointer", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await busy(page);
+    await open(page, "#overview", "dark", undefined, undefined, false);
+    await expect(page.locator(".band .v").nth(1)).toHaveText("10");
+    await page.mouse.move(700, 180, { steps: 3 });
+    await page.waitForTimeout(100);
+    expect(
+      await page
+        .locator(".hero")
+        .evaluate((el) => getComputedStyle(el, "::after").opacity)
+    ).toBe("0");
+    expect(await moving(page)).toEqual([]);
+  });
+
+  test("the wave says the day under the pointer, and nothing over the words above it", async ({
+    page,
+  }) => {
+    await busy(page);
+    await open(page, "#overview");
+    const wave = page.locator(".hero-wave");
+    await expect(wave).toHaveAttribute(
+      "aria-label",
+      "162 commits on main in 90 days"
+    );
+    const r = (await page.locator(".hero").boundingBox())!;
+    const day = page.locator(".hw-day");
+    await page.mouse.move(r.x + r.width - 1, r.y + r.height - 6);
+    await expect(day).toHaveText("0 commits Dec 1");
+    await page.mouse.move(r.x + (r.width * 81) / 89, r.y + r.height - 6);
+    await expect(day).toHaveText("3 commits Nov 23");
+    expect(
+      await day.evaluate((el) => el.getBoundingClientRect().right)
+    ).toBeLessThan(1440);
+    await page.mouse.move(r.x + r.width / 2, r.y + 10);
+    await expect(day).toHaveCount(0);
+  });
+});
+
+test("a base that saw commits on a few days alone has no wave, a step at its end", async ({
+  page,
+}) => {
+  await open(page, "#overview");
+  await expect(page.locator(".band .skel")).toHaveCount(0);
+  await expect(page.locator(".hero-wave")).toHaveCount(0);
+});
+
+test("Overview's atlas: a doc dragged stays where it's dropped, and the room around the docs drags the whole map, over a reload; a press on a doc opens it in place, and one button puts all back", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "#overview");
+  const doc = page.locator(".mini-atlas .a-doc").last();
+  await doc.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  const at = () => doc.getAttribute("transform");
+  const own = await at();
+  const box = (await doc.locator(".disc").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  // Its name over it
+  await expect(page.locator(".ma-name")).toHaveText("Telling you it's ready");
+  await page.mouse.down();
+  await page.mouse.move(x + 30, y - 24, { steps: 4 });
+  await expect(doc).toHaveClass(/held/);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  // The drop is no press: nothing opened, the doc under the pointer
+  await expect(page.locator(".pk")).toHaveCount(0);
+  const moved = (await doc.locator(".disc").boundingBox())!;
+  expect(Math.abs(moved.x + moved.width / 2 - x - 30)).toBeLessThan(2);
+  expect(Math.abs(moved.y + moved.height / 2 - y + 24)).toBeLessThan(2);
+  const put = await at();
+  expect(put).not.toBe(own);
+  await page.reload();
+  await expect(doc).toHaveAttribute("transform", put!);
+
+  // The room around the docs moves the whole map, and let go it opens nothing; kept over a reload too
+  const map = page.locator(".mini-atlas > svg");
+  await map.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  const from = (await doc.locator(".disc").boundingBox())!;
+  const view = await map.getAttribute("viewBox");
+  const room = (await page.locator(".ma-room").boundingBox())!;
+  await page.mouse.move(room.x + 12, room.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(room.x + 72, room.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  await expect(page).toHaveURL(/#overview/);
+  const gone = (await doc.locator(".disc").boundingBox())!;
+  expect(Math.abs(gone.x - from.x - 60)).toBeLessThan(4);
+  expect(Math.abs(gone.y - from.y - 28)).toBeLessThan(4);
+  const panned = await map.getAttribute("viewBox");
+  expect(panned).not.toBe(view);
+  await page.reload();
+  await expect(map).toHaveAttribute("viewBox", panned!);
+
+  // The wheel zooms at the pointer, what's under it staying there, the page still; whole again, a wheel down is the page's
+  const wide = async () =>
+    Number((await map.getAttribute("viewBox"))!.split(" ")[2]);
+  const whole = await wide();
+  await map.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(900);
+  const spot = (await doc.locator(".disc").boundingBox())!;
+  const mid = [spot.x + spot.width / 2, spot.y + spot.height / 2] as const;
+  const scrolled = () =>
+    page.evaluate(() => document.scrollingElement!.scrollTop);
+  const stood = await scrolled();
+  await page.mouse.move(...mid);
+  await page.waitForTimeout(350);
+  await page.mouse.wheel(0, -400);
+  await expect.poll(wide).toBeLessThan(whole * 0.7);
+  await page.mouse.move(mid[0], mid[1] + 1);
+  await page.waitForTimeout(300);
+  const near = (await doc.locator(".disc").boundingBox())!;
+  expect(near.width).toBeGreaterThan(spot.width * 1.4);
+  expect(Math.abs(near.x + near.width / 2 - mid[0])).toBeLessThan(3);
+  expect(Math.abs(near.y + near.height / 2 - mid[1])).toBeLessThan(3);
+  expect(await scrolled()).toBe(stood);
+  await page.mouse.wheel(0, 2000);
+  await expect.poll(wide).toBe(whole);
+  expect(await scrolled()).toBe(stood);
+  await page.evaluate(() => scrollBy(0, -200));
+  const up = await scrolled();
+  await page.mouse.wheel(0, 100);
+  await expect.poll(scrolled).toBeGreaterThan(up);
+  await page.evaluate((to) => scrollTo(0, to), stood);
+  await page.waitForTimeout(300);
+  await page.locator(".ma-back").click();
+  await expect(doc).toHaveAttribute("transform", own!);
+  await expect(map).toHaveAttribute("viewBox", view!);
+  await expect(page.locator(".ma-back")).toHaveCount(0);
+  // A press opens it over the page, which stays as it is
+  const url = page.url();
+  await doc.locator(".disc").click();
+  await expect(page.locator(".pk")).toContainText("Telling you it's ready");
+  expect(page.url()).toBe(url);
+});

@@ -98,7 +98,7 @@ for (const [where, hash, code, link] of [
   });
 }
 
-test("Overview: a doc its line on the docs names opens in place, and Esc gives the page back as it was", async ({
+test("Overview: a doc its health names opens in place, and Esc gives the page back as it was", async ({
   page,
 }) => {
   const loose = join(tea(), "docs/cups.md");
@@ -108,8 +108,10 @@ test("Overview: a doc its line on the docs names opens in place, and Esc gives t
   );
   try {
     await open(page, "#overview");
-    await page.locator(".health summary").click();
-    const doc = page.locator(".health button", { hasText: "The cups" });
+    const doc = page.locator(".health button", { hasText: "docs/cups.md" });
+    await expect(page.locator(".hrow.bad")).toContainText(
+      "1 doc the root can't reach"
+    );
     const before = await page$(page);
     await doc.click();
     await expect(head(page)).toHaveText("The cups");

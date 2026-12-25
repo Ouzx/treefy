@@ -726,7 +726,7 @@ test.describe("Diff, its keys and its reads", () => {
   }) => {
     await open(page, views.diff);
     await page.keyboard.press("Digit1");
-    await page.locator(".ix").waitFor();
+    await page.locator(".hero").waitFor();
     await page.waitForTimeout(500);
     const reads: string[] = [];
     page.on("request", (r) => {
@@ -1595,7 +1595,7 @@ const TREEFY_BODY = [
 ].join("\n");
 
 /**
- * GitHub's PRs, as gh would give them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here.
+ * GitHub's PRs, as gh would give them, and its count of them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here.
  */
 async function fakePrs(
   page: Page,
@@ -1627,6 +1627,16 @@ async function fakePrs(
     ];
     await route.fulfill({ response: r, json: g });
   });
+  await page.route(/\/api\/about\?/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    await route.fulfill({
+      response: r,
+      json: { ...(await r.json()), prs: { open: 4, merged: 128, closed: 9 } },
+    });
+  });
 }
 
 /** Six PRs whose branches aren't here, made up: one with a long branch name and more lines, as a row's right side must hold. */
@@ -1648,10 +1658,10 @@ const AWAY = Array.from({ length: 6 }, (_, i) => ({
 }));
 
 for (const width of widths) {
-  test.describe(`Overview's rows, ${width}px (ADR-157)`, () => {
+  test.describe(`Overview's numbers and rows, ${width}px (ADR-160)`, () => {
     test.use({ viewport: { width, height: width < 900 ? 2400 : 1600 } });
 
-    test("what's next alone: no totals, no map, no lanes; a row is its title and what holds it, 5 a section at first", async ({
+    test("its name and the change next, its numbers, then each row: why it's there, where it merges, its size, its flows and what's next, all inside it; 5 a section at first", async ({
       page,
     }) => {
       await fakePrs(
@@ -1667,34 +1677,47 @@ for (const width of widths) {
         AWAY
       );
       await open(page, "#overview");
-      await expect(page.locator(".ix-row .skel")).toHaveCount(0);
+      await expect(page.locator(".ix-row .skel, .band .skel")).toHaveCount(0);
+      await expect(page.locator(".hero h1")).toHaveText("tea-timer");
+      await expect(page.locator(".hero-go")).toHaveText(
+        /^Review #1[23] wt\/(steep-alarm|big)$/
+      );
+      await expect(page.locator(".band .stat")).toHaveText([
+        "Tree docs3",
+        "Nodes10",
+        /^References\d+$/,
+        "Open changes2",
+        "Commits2",
+        "Pull requests41289",
+        "Branches3",
+        "Worktrees0",
+      ]);
       const yours = page.locator(".ix-sec.yours");
       await expect(yours.locator(".ix-row")).toHaveCount(5);
       // Seven PRs at least, the page's own reads deciding where the draft sorts
       const all = Number(await yours.locator(".ix-count").textContent());
       expect(all).toBeGreaterThan(5);
       await expect(yours.locator(".pager-at")).toHaveText(`1–5 of ${all}`);
-      for (const gone of [
-        ".hero",
-        ".band",
-        ".lanes",
-        ".atlas-stage",
-        ".mini-atlas",
-        ".chip",
-        "a[href]",
-      ]) {
-        await expect(page.locator(`main ${gone}`), gone).toHaveCount(0);
-      }
+      const row = page.locator(".ix-row", { hasText: "#13" });
+      await expect(row.locator(".ix-ref")).toHaveText("wt/big→wt/steep-alarm");
+      await expect(row.locator(".ix-nums")).toHaveText(/^\+7,274 −31 flag/);
+      await expect(row.locator(".ix-flow")).toHaveText("Brewing a cup");
+      await expect(row.locator(".ix-go")).toHaveText("Review it");
       const wrong = await page.evaluate(() => {
         const out: string[] = [];
         for (const row of document.querySelectorAll(".ix-row")) {
           const r = row.getBoundingClientRect();
           const name = row.querySelector(".ix-title")?.textContent;
           for (const part of row.querySelectorAll(
-            ".ix-body, .ix-nums, .ix-when, .ix-go"
+            ".ix-body, .ix-tag, .ix-flow, .ix-ref, .ix-when, .ix-go"
           )) {
             const p = part.getBoundingClientRect();
-            if (p.left < r.left || p.right > r.right || p.bottom > r.bottom) {
+            if (
+              p.left < r.left + 4 ||
+              p.right > r.right - 4 ||
+              p.top < r.top + 4 ||
+              p.bottom > r.bottom - 4
+            ) {
               out.push(`${part.className} past the edge of ${name}`);
             }
           }
@@ -1705,23 +1728,47 @@ for (const width of widths) {
       expect(await overflow(page)).toEqual([]);
     });
 
+    test("a flow on a row opens in place, over the page, which stays; Esc gives it back", async ({
+      page,
+    }) => {
+      await open(page, "#overview");
+      const flow = page.locator(".ix-flow", { hasText: "Brewing a cup" });
+      const at = page.url();
+      await flow.first().click();
+      await expect(page.locator(".pk")).toContainText("Brewing a cup");
+      expect(page.url()).toBe(at);
+      await page.keyboard.press("Escape");
+      await expect(page.locator(".pk")).toHaveCount(0);
+    });
+
     test("a row is pressed to its very edge, and nothing in it moves away from the pointer", async ({
       page,
     }) => {
       await fakePrs(page, {
         "wt/steep-alarm": { number: 12, state: "open", title: LONG_TITLE },
       });
-      await open(page, "#overview");
-      const row = page.locator(".ix-main", { hasText: "#12" });
-      await row.scrollIntoViewIfNeeded();
-      await page.waitForTimeout(500);
-      const r = (await row.boundingBox())!;
-      await page.mouse.move(r.x + 2, r.y + 2);
-      await page.mouse.down();
-      await page.waitForTimeout(200);
-      expect(await row.boundingBox()).toEqual(r);
-      await page.mouse.up();
-      await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
+      // Its top left, then its right end, over the card's round corner
+      for (const [x, y] of [
+        [2, 2],
+        [-2, -14],
+      ] as const) {
+        await open(page, "#overview");
+        const row = page.locator(".ix-row", { hasText: "#12" });
+        await row.scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        const r = (await row.boundingBox())!;
+        await page.mouse.move(
+          x > 0 ? r.x + x : r.x + r.width + x,
+          y > 0 ? r.y + y : r.y + r.height + y
+        );
+        await page.mouse.down();
+        await page.waitForTimeout(200);
+        expect(await row.boundingBox()).toEqual(r);
+        await page.mouse.up();
+        await expect(page).toHaveURL(
+          /#review\?entry=branch%3Awt%2Fsteep-alarm/
+        );
+      }
     });
   });
 }
@@ -1742,7 +1789,9 @@ for (const theme of ["light", "dark"] as const) {
         deviceScaleFactor: zoom,
       });
 
-      test("its rows, as they looked", async ({ page }) => {
+      test("its numbers, its rows and its cards, as they looked", async ({
+        page,
+      }) => {
         // As if you had opened none of them yet, whatever the tests before this one opened
         await page.route(/\/api\/marks\?/, (r) =>
           r.request().method() === "GET"
@@ -1764,8 +1813,10 @@ for (const theme of ["light", "dark"] as const) {
         await open(page, "#overview", theme);
         await expect(page.locator(".ix-row .skel")).toHaveCount(0);
         await expect(page.locator(".ix-row", { hasText: "#13" })).toBeVisible();
+        await expect(page.locator(".band .skel")).toHaveCount(0);
         expect(await overflow(page)).toEqual([]);
-        await page.waitForTimeout(400);
+        // Its numbers counted up, its lanes and its map drawn
+        await page.waitForTimeout(1500);
         await expect(page).toHaveScreenshot(
           `overview-prs-${Math.round(width * zoom)}-${zoom * 100}-${theme}.png`
         );
@@ -2507,16 +2558,25 @@ for (const width of [390, 1440]) {
     test.use({ viewport: { width, height: width < 900 ? 3000 : 1700 } });
 
     for (const theme of ["light", "dark"] as const) {
-      test(`${theme}: each page of recent commits loads with no hover`, async ({
+      test(`${theme}: each page of recent commits loads with no hover; its parent, its linked repo and who wrote it beside them`, async ({
         page,
       }) => {
         await serveHarbor(page);
         await open(page, "#overview", theme, "harbor-api");
-        const commits = page.locator(".ix-sec.recent");
+        const commits = page.locator(".recent");
         // Every row on the page read by itself: no skeleton waits on a hover
         await expect(commits.locator(".skel")).toHaveCount(0);
         await expect(commits.locator(".ix-row")).toHaveCount(5);
+        await expect(page.locator(".ov-row")).toHaveText([
+          /^Tteapot.*wt\/handle$/,
+          "harbor-rootsuperproject",
+          /^upstreamhttps:/,
+          "RRobin Ash8",
+          "SSam Lee7",
+          "KKit Moss3",
+        ]);
         expect(await overflow(page)).toEqual([]);
+        await page.waitForTimeout(1200);
         await expect(page).toHaveScreenshot(`history-${width}-${theme}.png`);
         await commits.getByRole("button", { name: "Next" }).click();
         await expect(commits.locator(".skel")).toHaveCount(0);
@@ -3424,7 +3484,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     const rows = card.locator(".mo-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toHaveText(
-      /^1The quay's bells rest between ten and six, but for a storm\.quay-api #12quay-web #5$/
+      /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5.*\+6 −2$/
     );
     // Every row as tall as the tallest
     const tall = await rows.evaluateAll((all) =>
@@ -3454,7 +3514,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       "1 of 2 checks failing"
     );
     // A draft last, said so
-    await expect(rows.nth(1)).toHaveText(/quay-api #14draft$/);
+    await expect(rows.nth(1)).toHaveText(/quay-api#14draft/);
     expect(await overflow(page)).toEqual([]);
     await rows.nth(1).locator(".mo-pr").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
@@ -3476,7 +3536,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#overview");
     const rows = page.locator(".mo-row");
     const card = page.locator(".mo");
-    await expect(card.locator(".mo-head .faint")).toHaveCount(0);
+    await expect(card.locator(".mo-head .faint")).toHaveText("by size so far");
     await expect(rows.nth(1)).toContainText("The quay's bells");
     try {
       arrange(store, ["wt/quiet-bells"]);
@@ -3484,6 +3544,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
         timeout: 15_000,
       });
       await expect(rows).toHaveCount(2);
+      await expect(card.locator(".mo-head .faint")).toHaveText(
+        "1 not placed yet"
+      );
     } finally {
       arrange(store, []);
     }
@@ -3622,8 +3685,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       row("feat: no bell between ten and six").locator(".ix-why")
     ).toHaveText("quay-web #5 is a draft");
     const tide = row("The tide table reads faster");
-    // Its press reviews it: no button says so again
-    await expect(tide.locator(".ix-go")).toHaveCount(0);
+    await expect(tide.locator(".ix-go")).toHaveText("Review it");
     await tide.locator(".ix-main").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Ftide-table/);
     await expect(
@@ -4755,7 +4817,7 @@ test.describe("each step back is in the project it was taken in", () => {
     await expect(page.locator(".chgpane")).toBeVisible();
     await page.goForward();
     await expect(projectOpen(page)).toHaveText("harbor-api");
-    await expect(page.locator(".ix h1")).toBeVisible();
+    await expect(page.locator(".hero h1")).toBeVisible();
     await page.goBack();
     await expect(change).toHaveText("wt/steep-alarm");
     await expect(page.locator(".chgpane")).toBeVisible();
@@ -4801,7 +4863,7 @@ test.describe("each step back is in the project it was taken in", () => {
       "harbor-web is no longer connected"
     );
     await expect(projectOpen(page)).toHaveText("tea-timer");
-    await expect(page.locator(".ix h1")).toBeVisible();
+    await expect(page.locator(".hero h1")).toBeVisible();
     await page.goBack();
     await page.goBack();
     await expect(page).toHaveURL(/#files/);
@@ -4809,13 +4871,17 @@ test.describe("each step back is in the project it was taken in", () => {
   });
 });
 
-test("another repo opens with none of the change open here: Review then has its own (ADR-119)", async ({
+test("a repo opened from Overview's cards opens with none of the change open here: Review then has its own (ADR-119)", async ({
   page,
 }) => {
   await serveHarbor(page);
   await open(page, "#overview?entry=branch%3Amain", "dark", "harbor-api");
   await switchTo(page, "harbor-web");
   await expect(projectOpen(page)).toHaveText("harbor-web");
+  await expect(page).toHaveURL(/#overview$/);
+  await switchTo(page, "harbor-api");
+  await page.locator(".ov-row", { hasText: "teapot" }).click();
+  await expect(projectOpen(page)).toHaveText("teapot");
   await expect(page).toHaveURL(/#overview$/);
 });
 
@@ -5125,7 +5191,7 @@ test("on a drawn tree's page, which holds no dialog, the keys that open one open
     await page.keyboard.press(key);
   }
   await page.getByRole("button", { name: "treefy, home" }).click();
-  await expect(page.locator(".ix h1")).toBeVisible();
+  await expect(page.locator(".hero h1")).toBeVisible();
   await expect(page.locator(".scrim, .dock")).toHaveCount(0);
 });
 

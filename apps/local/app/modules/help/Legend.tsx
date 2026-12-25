@@ -10,7 +10,7 @@ import { holds, wordsOf } from "../../shared/found";
 import { Check, PrIcon, Wand } from "../../shared/icons";
 import { helpOpen, route } from "../../store";
 import { tint } from "../graph/Graph";
-import { SECTION } from "../overview/Overview";
+import { SECTION } from "../overview/sections";
 import { LegendLine, LegendMark } from "../prs/GraphLegend";
 import { placeOf, PLACES } from "./places";
 import type { Place } from "./places";

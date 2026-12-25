@@ -10,7 +10,9 @@ import {
   summary,
 } from "./types";
 import type {
+  About,
   Commit,
+  Lanes,
   Linked,
   Note,
   Placed,
@@ -529,6 +531,8 @@ export function api(key?: string): Source {
         headers: { "content-type": "application/json" },
         body: "{}",
       }),
+    lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
+    about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
     recorded: () => json<Recorded>("/api/record"),
     setRecorded: (on) =>

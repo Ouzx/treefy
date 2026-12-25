@@ -51,6 +51,8 @@
 @import "./modules/review/since-commits.css";
 @import "./modules/prs/prs.css";
 @import "./modules/overview/inbox.css";
+@import "./modules/overview/lanes.css";
+@import "./modules/overview/mini-atlas.css";
 @import "./modules/overview/merge-order.css";
 @import "./modules/help/tour.css";
 @import "./shared/glass.css";

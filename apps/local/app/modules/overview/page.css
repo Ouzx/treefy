@@ -1,9 +1,263 @@
-/* Pages */
+/* Overview: the project's name over a wave of its commits, its numbers, then what's next beside the order to merge it, the docs, their
+   map and who is around. It's the one page to look at: what comes rises in once, what the pointer meets answers, and at rest nothing on it moves */
 .page {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 36px max(16px, env(safe-area-inset-right, 0px)) 80px
+  padding: 28px max(16px, env(safe-area-inset-right, 0px)) 80px
     max(16px, env(safe-area-inset-left, 0px));
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-2);
+}
+/* The grid behind it, and over it the same one lit, seen only round the pointer (light.ts) */
+.hero::before,
+.hero::after {
+  --line: var(--grid);
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--line) 1px, transparent 1px) -1px -1px / 44px 44px,
+    linear-gradient(90deg, var(--line) 1px, transparent 1px) -1px -1px / 44px
+      44px;
+  mask-image: radial-gradient(
+    ellipse 70% 90% at 20% 0%,
+    #000 30%,
+    transparent 75%
+  );
+}
+.hero::after {
+  --line: color-mix(in srgb, var(--accent) 62%, transparent);
+  mask-image: radial-gradient(
+    circle 190px at var(--mx, 50%) var(--my, 0%),
+    #000,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity var(--duration-medium) var(--ease-smooth-out);
+}
+/* What the base saw in 90 days, today at the right: it rises once, as it's read */
+.hero-wave {
+  position: absolute;
+  z-index: -1;
+  inset: auto 0 0;
+  height: 50%;
+  /* Clear of the words at the left */
+  mask-image: linear-gradient(90deg, transparent 18%, #000 52%);
+  transform-origin: bottom;
+  animation: wave-up 0.9s var(--ease-smooth-out) both;
+}
+@keyframes wave-up {
+  from {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+.hero-wave > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hw-fill {
+  fill: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+.hw-line {
+  fill: none;
+  stroke: color-mix(in srgb, var(--accent) 55%, transparent);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+/* The day under the pointer: a hairline, and what it saw beside it */
+.hw-day {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--at) * 100%);
+  border-left: 1px solid var(--accent);
+}
+.hw-day > span,
+.ma-name {
+  position: absolute;
+  padding: 3px 10px;
+  border: 1px solid var(--border-2);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  color: var(--fg);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hw-day > span {
+  top: 0;
+  left: 8px;
+}
+.hw-day.left > span {
+  right: 8px;
+  left: auto;
+}
+.hero-in {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 36px max(16px, env(safe-area-inset-right, 0px)) 32px
+    max(16px, env(safe-area-inset-left, 0px));
+}
+/* The project's name, and on its row, at its right, the change to review next */
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+}
+.hero h1 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+/* A long branch's name ends in an ellipsis rather than past the screen's edge */
+.hero-go {
+  max-width: 100%;
+  margin-left: auto;
+}
+.hero-lead {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hero-go > svg {
+  flex: none;
+}
+.hero-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 12px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+}
+.hero-sub > .mono {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-dirty {
+  color: var(--amber);
+}
+/* The project in numbers (ADR-122): one slim band, the docs' cluster then the repo's, each a small word over a modest number, a short
+   hairline between two numbers and a whole one between the clusters; it wraps a cluster, then a number, at a time. A line's first
+   divider sits past the band's left edge, which clips it, as the first cluster's does, so a wrapped line never starts with one */
+.band {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+  overflow: hidden;
+}
+.band-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  margin: -1px 0 0 -1px;
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+}
+/* A number wrapped to a line of its own has a whole hairline over it; on the band's first line that one is clipped too */
+.stat {
+  position: relative;
+  isolation: isolate;
+  flex: 1 0 auto;
+  margin-top: -1px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.stat::before {
+  content: "";
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: -1px;
+  border-left: 1px solid var(--border);
+}
+.stat .k {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.stat .v {
+  min-width: 2ch;
+  margin-top: 2px;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.stat .skel {
+  width: 40px;
+  vertical-align: middle;
+}
+/* Each number's icon, large and faint behind it in its cell's bottom right corner, partly past the cell and cut at its edge; under the
+   pointer it lifts and turns a little, and shows a shade more */
+.stat-ico {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.stat-ico svg {
+  position: absolute;
+  right: -4px;
+  bottom: -8px;
+  color: var(--fg);
+  stroke-width: 1.2;
+  opacity: 0.09;
+  transition:
+    transform var(--duration-medium) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.stat:hover .stat-ico svg {
+  opacity: 0.16;
+  transform: translate(-4px, -6px) rotate(-8deg);
+}
+/* The PRs as three small counts, each in its state's color beside its glyph, as the rows draw them */
+.band-prs {
+  display: inline-flex;
+  gap: 12px;
+}
+.band-prs > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--green);
+  font-size: var(--text-base);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.band-prs > [data-pr="merged"] {
+  color: var(--purple);
+}
+.band-prs > [data-pr="closed"] {
+  color: var(--red);
+}
+@media (max-width: 560px) {
+  .stat {
+    padding: 10px 16px;
+  }
+  /* No room beside a narrow cell's numbers */
+  .stat-ico {
+    display: none;
+  }
 }
 .grid-2 {
   display: grid;
@@ -11,24 +265,28 @@
       var(--side-w, clamp(340px, 28vw, 420px)),
       50%
     );
-  gap: 32px;
+  gap: 24px;
   align-items: start;
 }
-/* With no merge order beside it, the list alone, no wider than a line reads well */
-.page.solo {
-  max-width: 920px;
-}
-.solo > .grid-2 {
+.ov-main,
+.ov-side {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+}
+.ov-main {
+  gap: 24px;
+}
+.ov-side {
+  gap: 16px;
 }
 /* Its right column's line, in the middle of the gap beside it, its grip in the middle of the window as the page scrolls */
 @media (min-width: 1181px) {
-  .grid-2 > :is(.sideline, .mo) {
+  .grid-2 > :is(.sideline, .ov-side) {
     grid-area: 1 / 2;
   }
   .grid-2 > .sideline {
     align-self: stretch;
-    left: -16px;
+    left: -12px;
   }
   .grid-2 > .sideline::before {
     inset-inline: -6px;
@@ -40,13 +298,35 @@
     margin: 0 0 0 -1px;
   }
 }
-/* What's next and the merge order, their titles on one line */
-.ix-top > h1,
-.mo-head h2 {
+/* A title over a card, and what goes with it: What's next and the merge order beside it on one line */
+.ov-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+}
+.ov-title h2 {
   font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
-  line-height: 28px;
+  white-space: nowrap;
+}
+.ov-aside {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+}
+/* The tour offered once, in place of the words there, the row as tall as it is */
+.ov-title > .tour-offer {
+  margin-block: -12px;
+  margin-left: auto;
+}
+.ov-title:has(> .tour-offer) > .ov-aside {
+  display: none;
 }
 .card {
   background: var(--surface);
@@ -58,6 +338,35 @@
   font-size: var(--text-base);
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+/* An edge of light round the card under the pointer, brightest where the pointer is (light.ts) */
+.overview .card {
+  position: relative;
+}
+.overview .card::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  padding: 1px;
+  border-radius: calc(var(--radius-l) - 1px);
+  background: radial-gradient(
+    circle 260px at var(--mx, 50%) var(--my, 0%),
+    color-mix(in srgb, var(--accent) 70%, transparent),
+    transparent
+  );
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--duration-medium) var(--ease-smooth-out);
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .hero:hover::after,
+  .overview .card:hover::after {
+    opacity: 1;
+  }
 }
 /* Plain previous and next under a list shown a page at a time */
 .pager {
@@ -91,46 +400,177 @@
     background-position: -200% 0;
   }
 }
-/* The docs' health, a line at the page's foot, its docs under it once it's pressed */
+/* A card at the right: its title, and what goes with it at the row's end */
+.ov-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px 8px;
+}
+.ov-head > .btn {
+  flex: none;
+  margin: -4px -8px -4px auto;
+}
+.ov-head > .faint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+.ov-about {
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+/* How the docs stand, a row a thing checked */
 .health {
+  padding: 16px 20px 8px;
+}
+.hrow {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: var(--text-base);
+}
+.hrow:last-child {
+  border-bottom: 0;
+}
+.hrow > svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--green);
+}
+.hrow.warn > svg {
+  color: var(--amber);
+}
+.hrow.bad > svg {
+  color: var(--red);
+}
+.hrow > div {
+  min-width: 0;
+}
+.hrow b {
+  font-weight: 500;
+}
+.hsays {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 24px;
-  color: var(--fg-3);
+  gap: 2px 12px;
+  margin-top: 2px;
+  color: var(--fg-2);
   font-size: var(--text-md);
 }
-details.health {
-  display: block;
-}
-.health > summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  list-style: none;
-  cursor: pointer;
-}
-.health > summary:hover {
-  color: var(--fg);
-}
-.health[open] .ix-chev {
-  transform: rotate(90deg);
-}
-.health > ul {
-  display: grid;
-  margin: 8px 0 0 22px;
+/* A doc named there, as quiet as the words till the pointer is on it */
+.hdoc {
+  max-width: 100%;
   padding: 0;
-  list-style: none;
-}
-.health li button {
-  padding: 4px 0;
+  overflow-wrap: anywhere;
   border: 0;
   background: none;
-  color: var(--fg-2);
+  color: inherit;
   text-align: left;
 }
-.health li button:hover {
+.hdoc:hover {
+  color: var(--accent);
+}
+.hrow .init-now {
+  margin-top: 6px;
+}
+/* The repos around it and who writes it (ADR-119) */
+.ov-list {
+  display: grid;
+  padding: 0 8px 10px;
+}
+.ov-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-md);
+  text-align: left;
+}
+.ov-row > svg {
+  flex: none;
+}
+button.ov-row:hover {
+  background: var(--hover);
   color: var(--fg);
+}
+button.ov-row:active {
+  background: var(--active);
+}
+/* A name stays whole up to most of its row; what follows it gives way */
+.ov-name {
+  flex: 0 0 auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+  font-weight: 500;
+}
+.ov-sub {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  margin-left: auto;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ov-cut {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-chev {
+  color: var(--fg-3);
+  transition: transform var(--duration-fast) var(--ease-spring);
+}
+button.ov-row:hover .ov-chev {
+  transform: translateX(2px);
+}
+/* How much of it each wrote, a hairline under the row that draws out as it comes */
+.ov-share {
+  position: absolute;
+  inset: auto 12px 2px 42px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  transform: scaleX(var(--of));
+  transform-origin: left;
+  animation: share-out var(--duration-medium) var(--ease-smooth-out) backwards;
+  animation-delay: calc(var(--i) * var(--duration-stagger));
+}
+@keyframes share-out {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (max-width: 900px) {
+  .hero h1 {
+    font-size: var(--text-2xl);
+  }
+  .hero-in {
+    padding-block: 24px 28px;
+  }
+  .hero-wave {
+    height: 34%;
+    mask-image: linear-gradient(90deg, transparent 42%, #000 80%);
+  }
+  .ov-aside {
+    display: none;
+  }
 }

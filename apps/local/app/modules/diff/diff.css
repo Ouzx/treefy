@@ -101,6 +101,11 @@
 .filespane .xs > .cnt {
   order: 2;
 }
+/* No taller than the bar's other tools */
+.dbar .ptoggle {
+  width: 28px;
+  height: 28px;
+}
 /* What became of a file, in git's letter and the diff's colors */
 .gst {
   width: 12px;
