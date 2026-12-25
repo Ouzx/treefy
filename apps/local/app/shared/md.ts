@@ -2,7 +2,7 @@ import { isTree } from "@treefy/core";
 import { Marked } from "marked";
 import type { Token, Tokens, TokensList } from "marked";
 
-import { escape } from "./highlight";
+import { escape, seen } from "./highlight";
 
 /** Hrefs a section may link to: the web, mail, or a place on this page. Anything else (javascript:, data:) is dropped. */
 const safeHref = (href: string) =>
@@ -176,7 +176,7 @@ function orPlain<T>(draw: () => T, src: string, plain: (html: string) => T) {
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
   orPlain(
-    () => md.parse(src, { async: false }) as string,
+    () => seen(md.parse(src, { async: false }) as string),
     src,
     (html) => html
   );
@@ -190,7 +190,9 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
   let run: Token[] = [];
   const flush = () => {
     if (run.length) {
-      out.push({ html: m.parser(Object.assign(run, { links: all.links })) });
+      out.push({
+        html: seen(m.parser(Object.assign(run, { links: all.links }))),
+      });
     }
     run = [];
   };

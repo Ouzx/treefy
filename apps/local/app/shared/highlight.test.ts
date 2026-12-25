@@ -317,6 +317,19 @@ describe("paint: a line of tokens as HTML, its changed words marked", () => {
   });
 });
 
+test("a sign that turns the order of code, or draws nothing, is said by its number, and stays in the text", () => {
+  expect(
+    paint([
+      { text: "if (admin\u202E) \u2066{", style: "color:red" },
+      { text: "a\u200Bb" },
+    ])
+  ).toBe(
+    '<span style="color:red">if (admin<span class="unseen" data-is="U+202E">\u202E</span>) <span class="unseen" data-is="U+2066">\u2066</span>{</span>a<span class="unseen" data-is="U+200B">\u200B</span>b'
+  );
+  // An emoji's own joiner stays its own
+  expect(paint([{ text: "👩\u200D🔧" }])).toBe("👩\u200D🔧");
+});
+
 describe("color: a block held once for every view of it", () => {
   /** A block's lines as a view asking for them now is given them: the same ones while it's held. */
   const held = (code: string) => {

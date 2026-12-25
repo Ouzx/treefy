@@ -9,6 +9,19 @@
 :is(.cl, .fl, .pk-l, .ss-l) .src {
   color: var(--syn-fg);
 }
+/* A sign that turns the order of the words after it, or draws nothing, said by its number, and turning none (shared/highlight.ts#seen) */
+.unseen {
+  unicode-bidi: isolate;
+}
+.unseen::before {
+  content: attr(data-is);
+  margin: 0 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--red-soft);
+  color: var(--red);
+  font-size: 0.85em;
+}
 /* One column as wide as the longest line: each row's color runs the whole way when the code scrolls sideways */
 .lines {
   overflow-x: auto;

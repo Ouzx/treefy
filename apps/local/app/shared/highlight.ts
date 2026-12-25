@@ -40,6 +40,21 @@ export const escape = (s: string) =>
       ]!
   );
 
+/** Signs that turn the order of the words around them, or draw nothing at all: with them, code reads as other than it runs. */
+const UNSEEN =
+  "\\u061C\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069";
+const HOLDS = new RegExp(`[${UNSEEN}]`);
+const EACH = new RegExp(`<[^>]*>|[${UNSEEN}]`, "g");
+/** HTML with each such sign of its text said by its number, what it turns kept inside (shared/code.css); copied, the text is as it was. */
+export const seen = (html: string) =>
+  HOLDS.test(html)
+    ? html.replaceAll(EACH, (x) =>
+        x.length > 1
+          ? x
+          : `<span class="unseen" data-is="U+${x.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}">${x}</span>`
+      )
+    : html;
+
 /** The language a path's extension names, if one is colored. */
 export const langOf = (path: string) =>
   EXT[/\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? ""];
@@ -265,6 +280,7 @@ export function paint(
     }
     at = end;
   }
+  out = seen(out);
   if (!marks.length) {
     painted.set(line, out);
   }

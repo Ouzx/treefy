@@ -769,6 +769,7 @@ The app: review a change by its flows, from the local server in a window of its 
       sections as safe Markdown, code colored by Shiki off the page's thread, and the rest of the app's helpers
       (apps/local/app/shared/derive.ts, apps/local/app/shared/highlight.ts, apps/local/app/shared/md.ts, apps/local/app/shared/util.ts, apps/local/app/env.d.ts)
       a section's HTML shown as text, in a code span or after a tag too, its links only to the web, mail or the page (apps/local/app/shared/md.ts#render)
+      a sign that turns the order of what follows it, or draws nothing, is said by its number in code and in a doc's words, so neither reads as other than it is (apps/local/app/shared/highlight.ts#seen)
       code plain at once, then colored in a worker a chunk of lines at a time, the first a screen past where the view opens; a block held once, whatever number of views show it (apps/local/app/shared/highlight.ts#useTokens, apps/local/app/shared/highlight.ts#color, apps/local/app/worker.ts)
       a long block colored a chunk at a time as any other, as its views draw only the lines near their view; words in the code's own color carry no style
       so a row holds few elements; a tab as wide as the settings say (apps/local/app/shared/shiki.ts#highlight, apps/local/app/styles.css)

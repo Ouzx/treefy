@@ -177,6 +177,18 @@ describe("a PR's description (round 13)", () => {
   });
 });
 
+test("a sign that turns the order of words is said, in a doc's words and a PR's, never inside a tag", () => {
+  const src = "Not \u202Eever [x](https://a.example/\u202Eb)";
+  for (const html of [
+    render(src),
+    ...prParts(src).map((p) => ("html" in p ? p.html : "")),
+  ]) {
+    expect(html).toBe(
+      '<p>Not <span class="unseen" data-is="U+202E">\u202E</span>ever <a href="https://a.example/\u202Eb" target="_blank" rel="noreferrer noopener">x</a></p>\n'
+    );
+  }
+});
+
 test("a text nested thousands deep, or a long one of slashes, is shown as written, at once", () => {
   const deep = `${"> ".repeat(20_000)}x`;
   for (const html of [

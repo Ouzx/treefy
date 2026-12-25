@@ -1,7 +1,7 @@
 import { markers, merge } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
-import { escape } from "../../shared/highlight";
+import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
 import type { One, Pair, Part } from "./one";
 
@@ -414,12 +414,14 @@ function blocksOf(lines: readonly Line[]): Block[] {
       out.push({
         text: "",
         changed,
-        html: `<pre class="sd">${inside
-          .map(
-            (l) =>
-              `<span class="l ${l.op === "+" ? "add" : l.op === "-" ? "del" : ""}">${escape(l.text) || " "}</span>`
-          )
-          .join("")}</pre>`,
+        html: seen(
+          `<pre class="sd">${inside
+            .map(
+              (l) =>
+                `<span class="l ${l.op === "+" ? "add" : l.op === "-" ? "del" : ""}">${escape(l.text) || " "}</span>`
+            )
+            .join("")}</pre>`
+        ),
       });
       open = false;
       i = j;
@@ -556,13 +558,13 @@ export function prose(lines: readonly Line[], docOf: DocOf): Stretch[] {
     lines.map((l) => ({ ...l, text: l.text.replaceAll(MARKS, "") }))
   );
   const any = blocks.some((b) => b.changed);
-  const seen = (b: Block, i: number) =>
+  const shows = (b: Block, i: number) =>
     any ? b.changed || i === 0 : i < FIRST || blocks.length <= FIRST + 2;
   const out: Stretch[] = [];
   for (let i = 0; i < blocks.length;) {
     let j = i;
-    const on = seen(blocks[i]!, i);
-    while (j < blocks.length && seen(blocks[j]!, j) === on) {
+    const on = shows(blocks[i]!, i);
+    while (j < blocks.length && shows(blocks[j]!, j) === on) {
       j++;
     }
     const run = blocks.slice(i, j);
