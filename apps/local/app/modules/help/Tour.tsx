@@ -292,7 +292,7 @@ export function Tour() {
   );
 }
 
-/** Offered once, at the page's foot: a short tour. No says where to find it later, then goes for good. */
+/** Offered once, beside Overview's title, in the page and over nothing: a short tour. No says where to find it later, then goes for good. */
 export function TourOffer() {
   const [later, setLater] = useState(false);
   if (
@@ -311,7 +311,7 @@ export function TourOffer() {
     );
   }
   return (
-    <div class="tour-offer" role="dialog" aria-label="A tour of the app">
+    <div class="tour-offer" role="group" aria-label="A tour of the app">
       <span>Take a short tour?</span>
       <button
         type="button"

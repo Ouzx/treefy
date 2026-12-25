@@ -69,7 +69,7 @@ import { Draw, pasted } from "../draw/Draw";
 import { Files } from "../files/Files";
 import { FindBar, findKey } from "../find/FindBar";
 import { Help } from "../help/Help";
-import { Tour, TourOffer } from "../help/Tour";
+import { Tour } from "../help/Tour";
 import { Overview } from "../overview/Overview";
 import { nextYours } from "../overview/turns";
 import { Palette } from "../palette/Palette";
@@ -592,7 +592,6 @@ export function Shell() {
         <Submodules of={asking.value.of} list={asking.value.list} />
       )}
       <SessionDock />
-      <TourOffer />
       <Tour />
       <Mention />
       <PeekKeys />

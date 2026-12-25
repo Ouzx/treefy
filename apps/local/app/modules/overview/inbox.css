@@ -4,6 +4,19 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+/* The title, and the tour offered once beside it, which leaves the row as tall as it is */
+.ix-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+@media (min-width: 561px) {
+  .ix-top > .tour-offer {
+    margin-block: -12px;
+  }
+}
 .ix-sec {
   --ix: var(--accent);
 }

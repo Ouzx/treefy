@@ -7,8 +7,7 @@
 .dock,
 .tip,
 .keytip,
-.tour-card,
-.tour-offer {
+.tour-card {
   background: var(--glass);
   backdrop-filter: var(--blur);
 }

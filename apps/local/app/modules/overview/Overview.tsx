@@ -13,6 +13,7 @@ import { SideLine } from "../../shared/SideLine";
 import { pressKey } from "../../shared/Tip";
 import { paced, plural } from "../../shared/util";
 import { changes, loadReview, project, reviews, SETUP_ASK } from "../../store";
+import { TourOffer } from "../help/Tour";
 import { readPrs } from "../prs/Prs";
 import { AskButton } from "../session/Ask";
 import { CommitRow, InboxRow } from "./InboxRow";
@@ -158,7 +159,10 @@ export function Overview() {
     <div class={`page ${order ? "" : "solo"}`}>
       <div class="grid-2">
         <section class="ix">
-          <h1>What's next</h1>
+          <div class="ix-top">
+            <h1>What's next</h1>
+            <TourOffer />
+          </div>
           {paged.map(([s, rows, at]) => (
             <Part key={s} name={s} title={SECTION[s].title} count={rows.length}>
               {at.rows.map((row, i) => (

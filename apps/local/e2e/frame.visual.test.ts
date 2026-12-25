@@ -1333,6 +1333,60 @@ test("each stop of both tours points at a part the page has, and its words fit t
   }
 });
 
+test("a first run: the tour is offered on Overview, over nothing there, and never lies over another page's buttons", async ({
+  page,
+}) => {
+  const offer = page.locator(".tour-offer");
+  /** What a press at the middle of each control in view would land on, where that isn't the control. */
+  const covered = () =>
+    page.evaluate(() => {
+      const at = document.querySelector(".tour-offer");
+      return at
+        ? [...document.querySelectorAll("button, a, summary, input")].flatMap(
+            (el) => {
+              const r = el.getBoundingClientRect();
+              const top = document.elementFromPoint(
+                r.left + r.width / 2,
+                r.top + r.height / 2
+              );
+              return top && at.contains(top) && !at.contains(el)
+                ? [el.textContent || el.getAttribute("aria-label")]
+                : [];
+            }
+          )
+        : [];
+    });
+  const first = (hash: string) =>
+    open(page, hash, "dark", undefined, undefined, true, { toured: false });
+  for (const view of ["wizard", "review", "diff", "files", "docs", "prs"]) {
+    await first(`#${view}?entry=${commit("MUST")}`);
+    await expect(offer).toHaveCount(0);
+  }
+  for (const width of [390, 768, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await first("#overview");
+    await expect(offer).toBeVisible();
+    // Down the page, whatever passes under it
+    for (const y of [0, 200, 1e6]) {
+      await page.evaluate((y) => scrollTo(0, y), y);
+      expect(await covered()).toEqual([]);
+    }
+    await page.evaluate(() => scrollTo(0, 0));
+    // Declined, its words take no room from the rows once they go
+    const rows = () =>
+      page
+        .locator(".ix-sec")
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().top);
+    const before = await rows();
+    await offer.locator("button", { hasText: "No" }).click();
+    await expect(offer).toContainText("You can find it later");
+    if (width > 390) {
+      expect(await rows()).toBe(before);
+    }
+  }
+});
+
 test("Overview's line on the docs says what it looked at: the root tree's reach, not that all is in order", async ({
   page,
 }) => {

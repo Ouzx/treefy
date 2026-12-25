@@ -1,5 +1,5 @@
 /* The app's tour: a ring that glides to the part a step points at, a card that stays bottom right, clear of the review session's
-   window at the left; offered once, there too */
+   window at the left; offered once, beside Overview's title */
 .tour-ring {
   position: fixed;
   z-index: 95;
@@ -81,18 +81,14 @@
   font-variant-numeric: tabular-nums;
 }
 .tour-offer {
-  position: fixed;
-  right: max(16px, env(safe-area-inset-right, 0px));
-  bottom: max(16px, env(safe-area-inset-bottom, 0px));
-  z-index: 79;
   display: flex;
   gap: 8px;
   align-items: center;
-  max-width: min(360px, calc(calc(100 * var(--vw)) - 32px));
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  box-shadow: var(--shadow-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
   font-size: var(--text-md);
   transform-origin: right center;
   animation: pop-in var(--duration-fast) var(--ease-spring);
