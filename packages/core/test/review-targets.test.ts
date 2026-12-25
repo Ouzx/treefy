@@ -6,6 +6,7 @@ import {
   rmSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs";
 
 import { describe, expect, test } from "vitest";
@@ -413,6 +414,37 @@ describe("targets: a branch, a worktree, a commit", () => {
     ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
   });
 
+  test("a change of a letter that isn't UTF-8 is a new mark, though both read as one sign: committed, uncommitted or not tracked yet; the rest go by their lines", async () => {
+    const put = (path: string, letter: number) =>
+      writeFileSync(
+        `${dir}/${path}`,
+        Buffer.concat([Buffer.from("fiyat "), Buffer.from([letter, 0x0a])])
+      );
+    const marks = async (target: Target) =>
+      (await review(io, dir, target)).files.map((f) => changeMark(f, 0));
+    dir = repo({ "src/price.php": "price\n", "src/job.ts": JOB });
+    git(dir, "checkout", "-qb", "wt/price");
+    const here: Target = { kind: "worktree", path: dir };
+    const branched: Target = { kind: "branch", name: "wt/price" };
+    // ş, then ı, in Windows-1254
+    put("src/price.php", 0xfe);
+    put("src/new.php", 0xfe);
+    write(dir, { "src/job.ts": SEND });
+    const was = await marks(here);
+    commit(dir, {});
+    const wasIn = await marks(branched);
+    expect(wasIn.toSorted()).toEqual(was.toSorted());
+    put("src/price.php", 0xfd);
+    put("src/new.php", 0xfd);
+    commit(dir, {});
+    const same = (await marks(branched)).filter((m) => wasIn.includes(m));
+    expect(same.map((m) => m.split(":")[1])).toEqual(["src/job.ts"]);
+    put("src/price.php", 0xfe);
+    const [before] = await marks(here);
+    put("src/price.php", 0xf0);
+    expect(await marks(here)).not.toEqual([before]);
+  });
+
   test("an untracked file shown with no lines, past the first 300 or a link with nothing to read, is marked by more than its path: a change to it is a new mark", async () => {
     dir = base();
     const files: Files = {};
@@ -749,6 +781,31 @@ describe("targets: a branch, a worktree, a commit", () => {
         "src/job.ts",
       ]);
     }
+  });
+
+  test("a tree doc that is one no more, or a plain file that becomes one, has its lines read too: no tree holds what the plain file says", async () => {
+    const PLAIN = "# Notes\n\nWords, no tree.\n";
+    dir = repo({ "docs/job.md": doc(...NODES), "docs/notes.md": PLAIN });
+    git(dir, "checkout", "-qb", "wt/docs");
+    commit(dir, {
+      "docs/job.md": `# Uploads\n\nAll of it is deleted.\n`,
+      "docs/notes.md": doc(...NODES),
+      "docs/new.md": doc(...NODES),
+    });
+    const r = await wt("wt/docs");
+    expect(r.docs.map((d) => [d.path, d.status])).toEqual([
+      ["docs/job.md", "modified"],
+      ["docs/new.md", "added"],
+      ["docs/notes.md", "modified"],
+    ]);
+    const lines = new Map(
+      r.files.map((f) => [f.path, f.hunks.flatMap((h) => h.lines)])
+    );
+    expect([...lines.keys()]).toEqual(["docs/job.md", "docs/notes.md"]);
+    expect(lines.get("docs/job.md")).toContain("+All of it is deleted.");
+    expect(lines.get("docs/notes.md")).toContain("-Words, no tree.");
+    // As a plain doc's lines, they ask for no node
+    expect(r.flags.filter((f) => f.kind === "unexplained")).toEqual([]);
   });
 
   test("a file that became a link is one change, its lines and the link's in one hunk; one that became binary has none", async () => {

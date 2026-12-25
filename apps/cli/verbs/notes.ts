@@ -5,7 +5,6 @@ import { io } from "@treefy/local/shared/io";
 import {
   activate,
   active,
-  changeNote,
   deleteNote,
   forAgent,
   home,
@@ -13,6 +12,7 @@ import {
   markRead,
   noteById,
   notes as notesIn,
+  replyNote,
   resolveNote,
   saveNote,
   sessionList,
@@ -299,7 +299,7 @@ add leaves a note in the session the app shows, on the change here, for the pers
         ? resolveNote(store, id, reply)
         : reply === undefined
           ? noteById(store, id)!
-          : changeNote(store, id, (n) => ({ ...n, reply }))
+          : replyNote(store, id, reply)
     );
   },
 };

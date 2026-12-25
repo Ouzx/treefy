@@ -775,7 +775,11 @@ describe("an action gh never answered", () => {
       const dir = repo({ "src/a.ts": "a\n" });
       const run: Gh = async (args) => {
         if (args[1] === "view") {
-          return JSON.stringify({ id: "PR_7", headRefOid: sha });
+          return JSON.stringify({
+            id: "PR_7",
+            headRefOid: sha,
+            url: "https://github.com/o/shop/pull/7",
+          });
         }
         throw new NoAnswer("gh didn't answer in 120 s");
       };

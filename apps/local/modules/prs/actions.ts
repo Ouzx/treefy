@@ -111,8 +111,8 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
 }
 
 /**
- * A PR as GitHub has it now, read fresh as a verdict or Viewed is sent: its GraphQL id, once its head is the one you reviewed, else
- * refused, so nothing goes to a head you never saw (a push from another machine moves it, and nothing here fetches).
+ * A PR as GitHub has it now, read fresh as a verdict or Viewed is sent: its GraphQL id and its GitHub's host, once its head is the one
+ * you reviewed, else refused, so nothing goes to a head you never saw (a push from another machine moves it, and nothing here fetches).
  */
 async function reviewedHead(
   run: Gh,
@@ -121,10 +121,13 @@ async function reviewedHead(
   sha: string
 ) {
   const now = await run(
-    ["pr", "view", String(number), "--json", "id,headRefOid"],
+    ["pr", "view", String(number), "--json", "id,headRefOid,url"],
     root
   )
-    .then((out) => JSON.parse(out) as { id: string; headRefOid: string })
+    .then(
+      (out) =>
+        JSON.parse(out) as { id: string; headRefOid: string; url: string }
+    )
     .catch((e: unknown) => {
       throw new Refusal(502, said(e));
     });
@@ -134,13 +137,36 @@ async function reviewedHead(
       `#${number} on GitHub isn't at the head you reviewed: ${String(now.headRefOid).slice(0, 7)} there, ${sha.slice(0, 7)} here. Fetch or push it, and review that first`
     );
   }
-  return now.id;
+  return { id: now.id, host: new URL(now.url).hostname };
 }
 
+/** A mutation sent through `gh api graphql` to the GitHub a PR is on, which is no other one gh is signed in to, with its fields. */
+const mutate = (
+  run: Gh,
+  root: string,
+  number: number,
+  host: string,
+  fields: Record<string, string>
+) =>
+  run(
+    [
+      "api",
+      "graphql",
+      "--hostname",
+      host,
+      ...Object.entries(fields).flatMap(([k, v]) => ["-f", `${k}=${v}`]),
+    ],
+    root
+  ).catch(unsent(number));
+
+const REVIEWED =
+  "mutation($id: ID!, $sha: GitObjectID!, $event: PullRequestReviewEvent!, $body: String) { addPullRequestReview(input: {pullRequestId: $id, commitOID: $sha, event: $event, body: $body}) { clientMutationId } }";
+
 /**
- * Your verdict on a PR, sent to GitHub under your own name as gh is logged in: Approve, `gh pr review <n> --approve`, or Request
- * changes, `--request-changes` with your words, which GitHub needs. An open PR only, at the head you reviewed (`sha`), GitHub's
- * read fresh; gh's refusal comes back in its words. A review once sent stays on GitHub: taking a verdict back in treefy leaves it there.
+ * Your verdict on a PR, sent to GitHub under your own name as gh is logged in: Approve, or Request changes with your words, which
+ * GitHub needs: `gh pr review`'s own mutation, addPullRequestReview, and the commit it's said of, which that command can't be given
+ * and would leave to be the newest: one pushed a moment before. An open PR only, at the head you reviewed (`sha`), GitHub's read
+ * fresh; GitHub's refusal comes back in gh's words. A review once sent stays there: taking a verdict back in treefy leaves it.
  */
 export async function review(
   run: Gh,
@@ -185,24 +211,19 @@ export async function review(
       `#${number} is ${p.state}: only an open PR takes a review`
     );
   }
-  await reviewedHead(run, root, number, sha);
-  return (
-    await run(
-      [
-        "pr",
-        "review",
-        String(number),
-        ...(verdict === "approve"
-          ? ["--approve"]
-          : ["--request-changes", "--body", body!]),
-      ],
-      root
-    ).catch(unsent(number))
-  ).trim();
+  const { id, host } = await reviewedHead(run, root, number, sha);
+  await mutate(run, root, number, host, {
+    query: REVIEWED,
+    id,
+    sha,
+    event: verdict === "approve" ? "APPROVE" : "REQUEST_CHANGES",
+    ...(body !== undefined && { body }),
+  });
+  return { number, verdict };
 }
 
 const VIEWED = (mark: boolean) =>
-  `query=mutation($id: ID!, $path: String!) { ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`;
+  `mutation($id: ID!, $path: String!) { ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`;
 
 /**
  * A file of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
@@ -245,20 +266,8 @@ export async function viewed(
   if (!g.prs.some((q) => q.number === number)) {
     throw new Refusal(404, `no PR #${number}`);
   }
-  const id = await reviewedHead(run, root, number, sha);
-  await run(
-    [
-      "api",
-      "graphql",
-      "-f",
-      VIEWED(on),
-      "-f",
-      `id=${id}`,
-      "-f",
-      `path=${path}`,
-    ],
-    root
-  ).catch(unsent(number));
+  const { id, host } = await reviewedHead(run, root, number, sha);
+  await mutate(run, root, number, host, { query: VIEWED(on), id, path });
   return { number, path, viewed: on };
 }
 
@@ -775,7 +784,7 @@ async function actNow(
     return { said: await merge(run, root, g, input) };
   }
   if (action === "review") {
-    return { said: await review(run, root, g, input) };
+    return review(run, root, g, input);
   }
   if (action === "viewed") {
     return viewed(run, root, g, input);

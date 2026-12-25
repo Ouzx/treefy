@@ -11,7 +11,7 @@ import { branchesOf } from "@treefy/local/shared/tasks";
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
 import { changeAt, notYet, topOf } from "../shared/repo";
-import { readyOf } from "./ready";
+import { readyOf, waits } from "./ready";
 
 /** One thing to do now: what it is, in a line, and the command that settles it; ready's, in its line, as `treefy ready` words it. */
 export interface Step {
@@ -50,7 +50,7 @@ export async function nextOf(dir: string, word?: string) {
     .filter((n) => (n.entry ? own.has(n.entry) : n.session === shown))
     .map((n) => ({
       kind: "note",
-      ...(n.reply && { waits: true as const }),
+      ...(waits(n) && { waits: true as const }),
       text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${firstLine(n)}`,
       command: `treefy note set ${n.id} --resolve --reply "<what you did>"`,
       items: forAgent(store, n).images?.map((path) => `Image to open: ${path}`),

@@ -159,6 +159,7 @@ describe("a change's flags by their ids", () => {
         `${bin}/pr.json`,
         JSON.stringify({
           baseRefName: "main",
+          headRefName: "wt/send",
           body,
           comments: [],
           state: "OPEN",

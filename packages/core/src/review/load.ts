@@ -63,6 +63,16 @@ export async function load(io: Io, p: Part) {
     }
   }
   const changed = new Set(docs.map((d) => d.path));
+  // One that is a tree doc on one side alone is a plain file on the other, whose words no tree holds: its lines are read too
+  const plain = new Set(
+    touched.flatMap((f, i) =>
+      f.status !== "added" &&
+      f.status !== "deleted" &&
+      versions[i]!.filter(Boolean).length === 1
+        ? [f.path]
+        : []
+    )
+  );
   // A doc the change renamed is read at its new path alone: never again at its old one, which main's tip may still hold
   const moved = new Set(docs.flatMap((d) => d.from ?? []));
   const rest = found.filter((path) => !changed.has(path) && !moved.has(path));
@@ -78,7 +88,7 @@ export async function load(io: Io, p: Part) {
     at,
     files,
     docs: docs.map(walk),
-    code: p.changes.filter((f) => !changed.has(f.path)),
+    code: p.changes.filter((f) => !changed.has(f.path) || plain.has(f.path)),
     out: (path: string) => `${p.prefix}${path}`,
   };
 }

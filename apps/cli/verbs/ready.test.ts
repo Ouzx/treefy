@@ -210,7 +210,7 @@ describe("treefy notes and treefy tour", () => {
     const bin = fx.scratch();
     writeFileSync(
       `${bin}/gh`,
-      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,comments,state,url" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
+      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,comments,headRefName,state,url" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
       { mode: 0o755 }
     );
     const cli = (words: string[], at = cwd) => {
@@ -225,6 +225,49 @@ describe("treefy notes and treefy tour", () => {
       cli(["ready", ...words], at);
     return { bin, cli, ready };
   };
+
+  test("a PR gh couldn't read is left to read, never taken for none; with none, or off GitHub, nothing is said of one", () => {
+    const { wt } = workspace();
+    const { bin, ready } = faked(wt);
+    const says = (words: string) =>
+      writeFileSync(`${bin}/gh`, `#!/bin/sh\necho '${words}' >&2\nexit 1\n`, {
+        mode: 0o755,
+      });
+    says("error connecting to api.github.com");
+    expect(ready()[1]).not.toContain("GitHub");
+    fx.git(wt, "remote", "set-url", "origin", "https://github.com/o/lib.git");
+    expect(ready()).toEqual([
+      1,
+      expect.stringContaining(
+        `- Its PR couldn't be read from GitHub, so what its body lacks isn't known: gh said "error connecting to api.github.com": run treefy ready again once it answers\n`
+      ),
+    ]);
+    says('no pull requests found for branch "wt/send"');
+    expect(ready()[1]).not.toContain("GitHub");
+  });
+
+  test("a branch named by a number has its own PR read, never the PR of that number, as gh would take it", () => {
+    const { wt } = workspace();
+    fx.git(wt, "branch", "-m", "412");
+    const { bin, cli } = faked(wt);
+    const pr = (headRefName: string) =>
+      writeFileSync(
+        `${bin}/gh`,
+        `#!/bin/sh\ncat <<'EOF'\n${JSON.stringify({
+          baseRefName: "main",
+          headRefName,
+          body: "Theirs.",
+          comments: [],
+          state: "OPEN",
+          url: "https://github.com/o/lib/pull/412",
+        })}\nEOF\n`,
+        { mode: 0o755 }
+      );
+    pr("wt/other");
+    expect(cli(["ready"])[1]).not.toContain("The PR's flows");
+    pr("412");
+    expect(cli(["ready"])[1]).toContain("The PR's flows");
+  });
 
   test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {
     const { ws, wt, store } = workspace();
@@ -319,6 +362,7 @@ describe("treefy notes and treefy tour", () => {
         pr,
         JSON.stringify({
           baseRefName: base,
+          headRefName: "wt/send",
           body: text,
           comments: comments.map((x) => ({ body: x })),
           state: "OPEN",
@@ -456,6 +500,7 @@ describe("treefy notes and treefy tour", () => {
       `${bin}/${basename(dir)}.json`,
       JSON.stringify({
         baseRefName: "wt/base",
+        headRefName: "wt/send",
         body: "",
         comments: [],
         state: "OPEN",
@@ -514,6 +559,7 @@ describe("treefy notes and treefy tour", () => {
       `${bin}/app.json`,
       JSON.stringify({
         baseRefName: "main",
+        headRefName: "wt/send",
         body: `- ${APP} → a call only`,
         comments: [],
         state: "OPEN",
@@ -581,6 +627,7 @@ describe("treefy notes and treefy tour", () => {
         home,
         JSON.stringify({
           baseRefName: "main",
+          headRefName: "wt/send",
           body: text,
           comments: [],
           state: "OPEN",
@@ -636,6 +683,7 @@ describe("treefy notes and treefy tour", () => {
       `${bin}/lib.json`,
       JSON.stringify({
         baseRefName: "main",
+        headRefName: "wt/send",
         body: cli(["review", "--body"])[1],
         comments: [],
         state: "OPEN",

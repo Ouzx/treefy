@@ -41,7 +41,8 @@ export function changeMark(f: FileChange, i: number) {
         h.lines.length === lines.length &&
         h.lines.every((l, k) => l === lines[k])
     ).length;
-  return `c:${f.path}:${hash(lines.join("\n"))}${before ? `:${before + 1}` : ""}`;
+  // Lines that aren't UTF-8 are told apart by their file's blob
+  return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}`;
 }
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
@@ -219,8 +220,14 @@ export interface ReviewFile {
 
 /** The review file as read from disk (undefined: none yet). A version it doesn't know, or no JSON, is an error: never written over. */
 export function reviewFile(text: string | undefined, path: string): ReviewFile {
-  const f =
-    text === undefined ? { version: 1, projects: {} } : JSON.parse(text);
+  let f = { version: 1, projects: {} } as ReviewFile;
+  try {
+    f = text === undefined ? f : JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${path} can't be read: ${(e as Error).message}`, {
+      cause: e,
+    });
+  }
   if (f.version !== 1) {
     throw new Error(
       `${path} is version ${f.version}: this treefy reads version 1`

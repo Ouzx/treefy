@@ -244,59 +244,78 @@ export async function changeAt(dir: string, word?: string) {
 export const linkedAt = async (dir: string) =>
   linkedRepos((await home(io, dir)).store);
 
+/** What gh says where there is no PR to read: the branch has none, or no remote here is one it knows. */
+const NONE = /no pull requests found|no git remotes|none of the git remotes/i;
+
 /**
  * A branch's open PR, as gh reads it from GitHub: the branch it merges into, its URL, its body, and what shows its flows (ADR-128): the
- * body, then each comment they continue in; none without gh, GitHub or an open PR.
+ * body, then each comment they continue in; none without gh, GitHub or an open PR of that very branch, as gh takes a branch named
+ * `412` for the PR of that number. A repo on GitHub whose PR gh couldn't read has gh's words given to `unread`: it may have one.
  */
-export function prOf(top: string, branch: string) {
-  try {
-    const pr = JSON.parse(
-      execFileSync(
-        "gh",
-        ["pr", "view", branch, "--json", "baseRefName,body,comments,state,url"],
-        {
-          cwd: top,
-          encoding: "utf-8",
-          maxBuffer: Infinity,
-          stdio: ["ignore", "pipe", "ignore"],
-        }
-      )
-    ) as {
-      baseRefName: string;
-      body: string;
-      comments: { body: string }[];
-      state: string;
-      url: string;
-    };
-    const lf = (x: string) => x.replaceAll("\r\n", "\n");
-    return pr.state === "OPEN"
-      ? {
-          base: pr.baseRefName,
-          url: pr.url,
-          body: lf(pr.body),
-          texts: [
-            pr.body,
-            ...pr.comments
-              .map((c) => c.body)
-              .filter((x) => x.startsWith(CONTINUED)),
-          ].map(lf),
-        }
-      : undefined;
-  } catch {
+export function prOf(
+  top: string,
+  branch: string,
+  unread?: (why: string) => void
+) {
+  const { status, stdout, stderr } = spawnSync(
+    "gh",
+    [
+      "pr",
+      "view",
+      branch,
+      "--json",
+      "baseRefName,body,comments,headRefName,state,url",
+    ],
+    { cwd: top, encoding: "utf-8", maxBuffer: Infinity }
+  );
+  if (status !== 0) {
+    const [why = ""] = (stderr ?? "").trim().split("\n");
+    if (
+      why &&
+      !NONE.test(why) &&
+      git("-C", top, "remote", "-v").includes("github.com")
+    ) {
+      unread?.(why);
+    }
     return undefined;
   }
+  const pr = JSON.parse(stdout) as {
+    baseRefName: string;
+    body: string;
+    comments: { body: string }[];
+    headRefName: string;
+    state: string;
+    url: string;
+  };
+  const lf = (x: string) => x.replaceAll("\r\n", "\n");
+  return pr.state === "OPEN" && pr.headRefName === branch
+    ? {
+        base: pr.baseRefName,
+        url: pr.url,
+        body: lf(pr.body),
+        texts: [
+          pr.body,
+          ...pr.comments
+            .map((c) => c.body)
+            .filter((x) => x.startsWith(CONTINUED)),
+        ].map(lf),
+      }
+    : undefined;
 }
 
-/** Each repo's open PR for a branch, by the repo's path in the workspace at `root` (`prOf`); none with no branch. */
+/** Each repo's open PR for a branch, by the repo's path in the workspace at `root` (`prOf`); none with no branch. Why gh couldn't read one goes in `unread`, by the same path. */
 export const prsOf = (
   root: string,
   repos: readonly { path: string }[],
-  branch?: string
+  branch?: string,
+  unread?: Map<string, string>
 ) =>
   new Map(
     repos.map(({ path }) => [
       path,
-      branch ? prOf(join(root, path), branch) : undefined,
+      branch
+        ? prOf(join(root, path), branch, (why) => unread?.set(path, why))
+        : undefined,
     ])
   );
 

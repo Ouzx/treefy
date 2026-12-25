@@ -15,7 +15,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#changeTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
-│   ├── answers.json ......... the answers agents keep to their flags, the newest 500
+│   ├── answers.json ......... the answers agents keep to their flags, the newest 5,000
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/modules/repos/keep.ts#keep
@@ -63,6 +63,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │         an image by anything but a name the server gave, a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
 │   │         the views it knows the app's, Diff's too, and the tours (apps/local/modules/notes/notes.routes.ts#WRITTEN_IN)
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/shared/notes.ts#saveNote
+│   │     a reply its agent left on it stays, which the page doesn't send, and the note is marked edited: the person's answer, for the agent to act on (apps/cli/verbs/ready.ts#waits)
 │   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/shared/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/shared/notes.ts#activate
 │   │     named by a double-click on its name in the window, Enter keeping it, Esc leaving it; never F2, the settings': PUT /api/sessions/name (apps/local/shared/notes.ts#renameSession, apps/local/modules/notes/notes.routes.ts)
@@ -71,7 +72,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     on the description of PR app #7, or on the review message (treefy message) of its branch, so the agent knows which text to change (packages/core/src/notes.ts#placeText)
 │   │     an image as "Image to open: <its whole path>", in --mine, --json, treefy next, treefy mcp's notes and the copied prompt too (apps/local/shared/notes.ts#forAgent)
 │   │     --session names another, one that isn't there refused; --all every one, --json as JSON, --sessions lists them (apps/cli/verbs/notes.ts#sessionsFor, apps/local/shared/notes.ts#sessionList)
-│   │     each session it lists marked read, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
+│   │     each session it lists marked read, where the store can be written, so a note edited after says so: (edited since you read it) (apps/local/shared/notes.ts#markRead, apps/cli/verbs/notes.ts#notesText)
 │   │     --mine: the open notes on every change whose line in the merge order this Claude session wrote, or a branch of its task with none of its own, whichever review session they're in (apps/cli/verbs/notes.ts#mineText)
 │   ├── 5. ① Acted on → treefy notes --resolve <id> --reply <what was done> → apps/local/shared/notes.ts#resolveNote
 │   │     one an agent resolved with its reply already → refused, saying that reply, so a second agent handed the same note doesn't write over it
@@ -79,7 +80,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     the note resolved, the app's words its reply where it has none; Ctrl or ⌘+Z takes both back, the agent's reply kept → POST /api/suggestion (apps/local/modules/files/worktree.ts#worktreeFile, apps/local/shared/notes.ts#noteById, apps/local/app/modules/session/Session.tsx#Suggested)
 │   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   │     a file that isn't UTF-8 refused, to apply by hand; one already applied, 409, so a second press never adds its lines again
-│   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
+│   │     written whole or not at all, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   ├── One note by itself → read, answered and left open, changed, deleted, or left for another agent
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
@@ -135,7 +136,7 @@ Each by its flag's id and the piece of work it's said in, till the PR's body giv
 
 ## A write
 
-Several processes write the store, the app's server, `treefy mcp` and each command that writes, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links, the doubts, the answers and one step of a tour or a pre-review (apps/local/shared/notes.ts#changeTour) runs under the file's lock, `<file>.lock`, made only where none is (`wx`, apps/local/shared/notes.ts#hold): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. Waiters take a dead writer's lock over one at a time: each holds `<file>.stale.lock` while it looks at the lock's age again and removes it, so a second waiter that found it old too never removes the lock the first then made. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a whole tour or pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
+Several processes write the store, the app's server, `treefy mcp` and each command that writes, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links, the doubts, the answers and one step of a tour or a pre-review (apps/local/shared/notes.ts#changeTour) runs under the file's lock, `<file>.lock`, made only where none is (`wx`, apps/local/shared/notes.ts#hold): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. Waiters take a dead writer's lock over one at a time: each holds `<file>.stale.lock` while it looks at the lock's age again and removes it, so a second waiter that found it old too never removes the lock the first then made. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. A writer that lives but stood still that long, as while the computer slept, finds its lock taken over as it comes to write: it writes nothing and says so (apps/local/shared/notes.ts#inTurn), since what it read is old. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a whole tour or pre-review, the active session) needs no lock: the last one wins, whole. A file that isn't JSON any more, as a disk that failed leaves one, is named by its path in the error and never written over (apps/local/shared/notes.ts#got). The files keep their format, and the watcher passes over the locks.
 
 ## treefy notes
 
@@ -143,7 +144,7 @@ The session the app shows is the one `treefy notes` reads, so the person never p
 
 ## One note by itself
 
-`treefy note` (apps/cli/verbs/notes.ts#note), a note by its id. `note set <id> --resolve --reply` is what `notes --resolve` does. `--reply` alone leaves the note open, for an answer that asks back, and marks nothing as edited (apps/local/shared/notes.ts#changeNote); `treefy notes` then prints the reply under it. Its text and its kind change as an edit in the app does, while it's open.
+`treefy note` (apps/cli/verbs/notes.ts#note), a note by its id. `note set <id> --resolve --reply` is what `notes --resolve` does. `--reply` alone leaves the note open, for an answer that asks back, and marks nothing as edited; on one resolved with a reply it's refused, as a second `--resolve` is, that reply kept (apps/local/shared/notes.ts#replyNote); `treefy notes` then prints the reply under it. Its text and its kind change as an edit in the app does, while it's open.
 
 `note add` writes one in the session the app shows, on the change here, its places checked as a tour's are (apps/cli/verbs/tour.ts#placesOf). `treefy notes --resolved` lists the resolved ones, with their replies.
 

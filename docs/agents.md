@@ -101,8 +101,8 @@ Two nodes may have one name, and a link finds the first of them. So a node added
 
 `docOf` (apps/cli/verbs/doc.ts#docOf) and the others refuse these, nothing written: no tree or two, a diff tree, words for a label no node has, a name that would take another node's section, a path outside the repo by its real path (apps/cli/shared/repo.ts#inRepo). Then the review's stale, orphan and unreachable flags on the docs it wrote and on the links into them, each with its fix, read in the uncommitted change of the repo or worktree that holds them; a link from another repo of the workspace is said with the folder to run in. None of those refuses: a flow can come before its code (ADR-106).
 
-- **All of it or none** (apps/cli/verbs/doc.ts#save): the files are written beside their places, put there together, and what goes is deleted last. So a doc that can't be written where it moves is still where it was.
-- **One at a time in a folder** (apps/local/shared/notes.ts#hold): agents working in one checkout take turns, from the read to the write, by a lock in its git folder. Before it, half of a dozen nodes added at once were lost.
+- **All of it or none** (apps/cli/verbs/doc.ts#save): the files are written beside their places, put there together, and what goes is deleted last. So a doc that can't be written where it moves is still where it was. A doc that isn't UTF-8 is refused, itself or for a link in it: its other words would be lost.
+- **One at a time in a folder** (apps/local/shared/notes.ts#hold): agents working in one checkout take turns, from the read to the write, by a lock in its git folder. Before it, half of a dozen nodes added at once were lost. One whose lock was taken over, as it stood still for over five seconds, writes nothing and says so (apps/local/shared/notes.ts#inTurn).
 
 ## The docs' health
 

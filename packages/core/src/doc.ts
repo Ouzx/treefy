@@ -108,10 +108,18 @@ export function label(n: Node): string {
     .trim();
 }
 
+/** A changed legend's line in a diff tree. */
+const LEGEND = /^[-+]Legend: [①-⑳]/;
+/** A section's lines, without the title and the legend `docDiff` puts before the root's words: they're read with those, and are none of a flow's. */
+export const wordsIn = ({ heading, lines }: SectionChange) =>
+  heading ? lines : lines.filter((l) => !/^[-+]# /.test(l) && !LEGEND.test(l));
+
 /**
  * Two versions of a tree doc (undefined where there is none): the tree as Diff draws it, and each section,
  * paired by heading, added, removed, changed or the same, with its node in the diff tree: a section of the
  * version after finds its node among the lines not removed, a removed section among the lines not added.
+ * A new title, or other names for the markers, no node's line says: they go before the root's words, so a reader is shown them, and
+ * that must-read went.
  */
 export function docDiff(
   before: TreeDoc | undefined,
@@ -127,11 +135,11 @@ export function docDiff(
           ? label(n) === heading.replaceAll(/\s+/g, " ")
           : !id.includes("."))
     )?.[0];
-  const sections = merge(
+  const sections: SectionChange[] = merge(
     before?.sections ?? [],
     after?.sections ?? [],
     (x, y) => x.heading === y.heading
-  ).map((s): SectionChange => {
+  ).map((s) => {
     const lines = merge(
       s.a?.body.split("\n") ?? [],
       s.b?.body.split("\n") ?? [],
@@ -150,5 +158,24 @@ export function docDiff(
       lines,
     };
   });
+  const head =
+    before && after
+      ? [
+          ...(before.title === after.title
+            ? []
+            : [`-# ${before.title}`, `+# ${after.title}`]),
+          ...tree.split("\n").filter((l) => LEGEND.test(l)),
+        ]
+      : [];
+  if (head.length) {
+    const own = sections[0]?.heading === "" ? sections.shift()!.lines : [];
+    const node = find("", "-");
+    sections.unshift({
+      heading: "",
+      ...(node && { node }),
+      change: "~",
+      lines: [...head, ...(own.length ? [" ", ...own] : [])],
+    });
+  }
   return { tree, sections };
 }

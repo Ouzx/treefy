@@ -84,7 +84,7 @@ async function linesAt(dir: string, place = "") {
   return { file, line: first, lines: lines.slice(first - 1, last) };
 }
 
-/** Keeps a doubt on a place's lines, as the file reads now, and why; and whether the change here adds them yet. */
+/** Keeps a doubt on a place's lines, as the file reads now, and why; and whether the change here adds them yet, where it can be read. */
 async function addDoubt(dir: string, place?: string, why?: string) {
   if (!why?.trim()) {
     throw new Error(
@@ -99,8 +99,14 @@ async function addDoubt(dir: string, place?: string, why?: string) {
     created: new Date().toISOString(),
   };
   saveDoubt(store, d);
-  const { files } = await review(io, root, await targetOf(io, topOf(dir)));
-  return { doubt: d, shown: doubtsIn(files, [d]).length > 0 };
+  // Kept by now, whatever stops the review, as a clone with too little history: said as a failure, it would be added again
+  const shown = await targetOf(io, topOf(dir))
+    .then((t) => review(io, root, t))
+    .then(
+      ({ files }) => doubtsIn(files, [d]).length > 0,
+      () => undefined
+    );
+  return { doubt: d, shown };
 }
 
 /**
@@ -118,8 +124,8 @@ const inWords = (entry: string, list: readonly Doubted[]) =>
   list.length
     ? `${[`Doubts in ${entry}:`, ...list.map((d) => line(asRead(d.doubt, d)))].join("\n")}\n`
     : `No doubts in ${entry}.\n`;
-const saved = ({ doubt, shown }: { doubt: Doubt; shown: boolean }) =>
-  `Saved the doubt ${doubt.id}.${shown ? "" : " The change doesn't add those lines, so its review shows it once it does."}\n`;
+const saved = ({ doubt, shown }: { doubt: Doubt; shown?: boolean }) =>
+  `Saved the doubt ${doubt.id}.${shown === false ? " The change doesn't add those lines, so its review shows it once it does." : ""}\n`;
 
 /** Removes a doubt the agent has since settled. */
 export async function dropOf(dir: string, id: string) {

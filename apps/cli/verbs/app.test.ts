@@ -590,6 +590,29 @@ test("outside a git repo, treefy app serves the repos connected before; with non
   }
 });
 
+test("a start that fails for more than its port says why at once, as with a list of repos cut half way", () => {
+  const dir = fx.repo({ "src/a.ts": "export const a = 1\n" });
+  const config = fx.scratch();
+  const list = `${config}/treefy/repos.json`;
+  fx.write(config, { "treefy/repos.json": '["/x' });
+  const from = Date.now();
+  const { status, stderr } = spawnSync(
+    "bun",
+    [CLI, "app", "--no-open", "--port", "0"],
+    {
+      cwd: dir,
+      encoding: "utf-8",
+      env: { ...process.env, XDG_CONFIG_HOME: config },
+    }
+  );
+  expect([status, stderr]).toEqual([
+    1,
+    expect.stringContaining(`treefy: ${list} can't be read: `),
+  ]);
+  // Not after the ten seconds a launch beside this one would have to start
+  expect(Date.now() - from).toBeLessThan(8000);
+});
+
 test.skipIf(process.platform !== "linux")(
   "outside a git repo, a second treefy app only shows the running one's app, at the project it had open",
   async () => {

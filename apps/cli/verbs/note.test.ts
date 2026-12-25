@@ -47,6 +47,16 @@ describe("one note of a review session", () => {
     expect(await say(wt, ["ready"])).toContain(
       "n1: Why five? (you replied, so it waits on the person)"
     );
+    // The person's answer, an edit, is the agent's to act on, till it replies again
+    const waits = "you replied, so wait";
+    saveNote(store, { ...noteById(store, "n1")!, text: "Ten is fine." });
+    expect(await say(wt, ["notes"])).toContain(
+      "- n1 (question) (edited since you read it)"
+    );
+    expect(await say(wt, ["next"])).not.toContain(waits);
+    expect(await say(wt, ["ready"])).not.toContain("you replied");
+    await say(wt, ["note", "set", "n1", "--reply", "Ten, or nine?"]);
+    expect(await say(wt, ["next"])).toContain(waits);
     await say(wt, [
       "note",
       "set",
@@ -67,7 +77,11 @@ describe("one note of a review session", () => {
     await expect(
       say(wt, ["note", "set", "n1", "--resolve", "--reply", "Mine."])
     ).rejects.toThrow("resolved already, with the reply: Made it ten.");
-    await say(wt, ["note", "set", "n1", "--reopen"]);
+    await expect(
+      say(wt, ["note", "set", "n1", "--reply", "Mine."])
+    ).rejects.toThrow("resolved already, with the reply: Made it ten.");
+    await say(wt, ["note", "set", "n1", "--reopen", "--reply", "Ten still?"]);
+    expect(noteById(store, "n1")).toMatchObject({ reply: "Ten still?" });
     expect(noteById(store, "n1")?.resolved).toBeUndefined();
   });
 

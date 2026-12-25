@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
+  chmodSync,
   closeSync,
   existsSync,
   lstatSync,
@@ -52,17 +53,19 @@ export const STORE = 2;
 
 /** The stores a newer treefy wrote, by their folder, with the version each says: read as they are, never written. */
 const newer = new Map<string, string>();
-/** Each store opened, by its folder, with its version file as it was then: a newer treefy that stamps it later is seen. */
-const seen = new Map<string, string>();
-const stamp = (store: string) => {
-  const s = statSync(join(store, "version"), { throwIfNoEntry: false });
+/** A file as it was made: another once it's written anew; "" for none. */
+const stamp = (file: string) => {
+  const s = statSync(file, { throwIfNoEntry: false });
   return s ? `${s.ino}:${s.mtimeMs}` : "";
 };
+/** Each store opened, by its folder, with its version file as it was then: a newer treefy that stamps it later is seen. */
+const seen = new Map<string, string>();
+const versionOf = (store: string) => stamp(join(store, "version"));
 
 /** Refuses a write in a store a newer treefy wrote, saying to update treefy; a store whose version file changed is opened again. */
 export function writable(path: string) {
   for (const [store, was] of seen) {
-    if (`${path}/`.startsWith(`${store}/`) && stamp(store) !== was) {
+    if (`${path}/`.startsWith(`${store}/`) && versionOf(store) !== was) {
       opened(store);
     }
   }
@@ -80,7 +83,7 @@ export function writable(path: string) {
  * number, read as it is and never written (`writable`). A store not made yet is left alone.
  */
 export function opened(store: string) {
-  seen.set(store, stamp(store));
+  seen.set(store, versionOf(store));
   if (!existsSync(store)) {
     return;
   }
@@ -102,29 +105,64 @@ export async function home(io: Pick<Io, "git">, dir: string) {
   return found;
 }
 
-/** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one. */
+/** Writes a file whole or not at all: a temp file in the same folder, renamed over the old one, whose mode it keeps; never past its turn (`inTurn`). */
 export function putText(path: string, text: string | Uint8Array) {
   writable(path);
   const temp = `${path}.${process.pid}.tmp`;
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(temp, text);
-  renameSync(temp, path);
+  try {
+    writeFileSync(temp, text);
+    const was = statSync(path, { throwIfNoEntry: false });
+    if (was) {
+      chmodSync(temp, was.mode);
+    }
+    inTurn(path);
+    renameSync(temp, path);
+  } finally {
+    rmSync(temp, { force: true });
+  }
 }
 export const put = (path: string, data: unknown) =>
   putText(path, `${JSON.stringify(data, null, 2)}\n`);
 
-export const got = (path: string) =>
-  existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : undefined;
+/** A JSON file read, none when it isn't there; one that isn't JSON, as a disk that failed leaves one, said by its path, for you to mend or move. */
+export const got = (path: string) => {
+  if (!existsSync(path)) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(readFileSync(path, "utf-8"));
+  } catch (e) {
+    throw new Error(`${path} can't be read: ${(e as Error).message}`, {
+      cause: e,
+    });
+  }
+};
 
 /** How old a lock may grow before it is taken as left by a writer that died, and how long a writer waits for one in all. */
 const STALE = 5000;
 const WAIT = 10_000;
 const pause = new Int32Array(new SharedArrayBuffer(4));
 
+/** The locks this process holds, by the path each is for, each as it made it. */
+const holds = new Map<string, string>();
+const its = (path: string) => stamp(`${path}.lock`) === holds.get(path);
+/**
+ * Refuses a write whose lock another writer took over: one stopped for longer than STALE, as while the computer slept, passes for one
+ * that died, and what it read is no longer what's there. A path this process holds no lock for has no turn to miss.
+ */
+export function inTurn(path: string) {
+  if (holds.has(path) && !its(path)) {
+    throw new Error(
+      "another treefy wrote here meanwhile, so nothing is written: ask again"
+    );
+  }
+}
+
 /**
  * Holds `<path>.lock`, made only where none is, and gives what lets it go: a writer waits for it in steps of a few milliseconds, and
  * takes over one older than STALE, whose writer died: one waiter at a time, holding `<path>.stale.lock` and looking at its age again
- * there, so a second never removes the lock the first then made.
+ * there, so a second never removes the lock the first then made. Before it writes, the holder asks `inTurn`.
  */
 export function hold(path: string) {
   const lock = `${path}.lock`;
@@ -170,7 +208,13 @@ export function hold(path: string) {
     }
     Atomics.wait(pause, 0, 0, 2 + Math.random() * 8);
   }
-  return () => rmSync(lock, { force: true });
+  holds.set(path, stamp(lock));
+  return () => {
+    if (its(path)) {
+      rmSync(lock, { force: true });
+    }
+    holds.delete(path);
+  };
 }
 
 /**
@@ -289,12 +333,17 @@ export function renameSession(store: string, session: string, name: string) {
   );
 }
 
-/** Notes the sessions your agent just read (`treefy notes`): a note saved again after this is marked edited. */
+/**
+ * Notes the sessions your agent just read (`treefy notes`): a note saved again after this is marked edited. A store that can't be
+ * written, a newer treefy's or read-only in an agent's sandbox, is read all the same.
+ */
 export function markRead(store: string, sessions: readonly string[]) {
   const now = new Date().toISOString();
   for (const id of sessions) {
     if (existsSync(fileOf(store, id))) {
-      changeFile(store, id, (f) => ({ ...f, read: now }));
+      try {
+        changeFile(store, id, (f) => ({ ...f, read: now }));
+      } catch {}
     }
   }
 }
@@ -309,8 +358,8 @@ const ids = (store: string) =>
 
 /**
  * Creates a note in its session, or replaces the one with its id: a sent note edited back in the app, marked edited when your agent
- * read the session since it was sent or last edited, so `treefy notes` says it changed. One your agent resolved stays as it is: a
- * new note goes instead.
+ * read the session since it was sent or last edited, or replied to it, so `treefy notes` says it changed. That reply stays, as the page
+ * sends none. One your agent resolved stays as it is: a new note goes instead.
  */
 export function saveNote(store: string, note: Note) {
   const { edited: _, ...given } = note;
@@ -324,9 +373,16 @@ export function saveNote(store: string, note: Note) {
     }
     const since = was && Date.parse(was.edited ?? was.created);
     const read = f.read ? Date.parse(f.read) : Number.NaN;
+    const reply = given.reply ?? was?.reply;
     const edited =
-      was && read > since! ? new Date().toISOString() : was?.edited;
-    saved = { ...given, ...(edited && { edited }) };
+      was && (read > since! || was.reply !== undefined)
+        ? new Date().toISOString()
+        : was?.edited;
+    saved = {
+      ...given,
+      ...(reply !== undefined && { reply }),
+      ...(edited && { edited }),
+    };
     return { ...f, notes: [...f.notes.filter((n) => n.id !== note.id), saved] };
   });
   return saved;
@@ -417,17 +473,17 @@ export function changeNote(
   return done;
 }
 
-/**
- * Marks a note resolved now, in whichever session holds it, with the agent's reply. One an agent resolved with a reply already is
- * refused, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one.
- */
+/** Refuses another answer to a note an agent resolved with a reply, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one. */
+function unanswered({ id, resolved, reply }: Note) {
+  if (resolved && reply && reply !== APPLIED) {
+    throw new Error(`note ${id} is resolved already, with the reply: ${reply}`);
+  }
+}
+
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply (`unanswered`). */
 export function resolveNote(store: string, id: string, reply?: string) {
   return changeNote(store, id, (note) => {
-    if (note.resolved && note.reply && note.reply !== APPLIED) {
-      throw new Error(
-        `note ${id} is resolved already, with the reply: ${note.reply}`
-      );
-    }
+    unanswered(note);
     return {
       ...note,
       resolved: new Date().toISOString(),
@@ -435,6 +491,14 @@ export function resolveNote(store: string, id: string, reply?: string) {
     };
   });
 }
+
+/** An agent's reply to a note, which stays open if it is (`unanswered`): what the person changed of it before is read now, so it's marked edited no more. */
+export const replyNote = (store: string, id: string, reply: string) =>
+  changeNote(store, id, (note) => {
+    unanswered(note);
+    const { edited: _, ...rest } = note;
+    return { ...rest, reply };
+  });
 
 /** The app's Mark resolved, its undo and redo, and a suggestion applied and taken back: the agent's reply stays (app/types.ts#resolvedAs). */
 export const setResolved = (
@@ -632,14 +696,14 @@ export const changeDoubt = (
     all.map((d) => (d.id === id ? change(d) : d))
   );
 
-// The answers agents keep to their changes' flags, till a PR's body gives them (packages/core/src/answers.ts): one file, the newest 500
+// The answers agents keep to their changes' flags, till a PR's body gives them (packages/core/src/answers.ts): one file, the newest 5,000, as one change may have hundreds of flags
 const answersFile = (store: string) => join(store, "answers.json");
 export const answers = (store: string): Answer[] =>
   got(answersFile(store)) ?? [];
 export const changeAnswers = (
   store: string,
   change: (all: Answer[]) => Answer[]
-) => edit<Answer[]>(answersFile(store), (all = []) => change(all).slice(-500));
+) => edit<Answer[]>(answersFile(store), (all = []) => change(all).slice(-5000));
 
 /**
  * A tour as a repo served at `path` from its home's root reads it. The CLI writes a tour's places from the home's top, so a submodule

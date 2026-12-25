@@ -1,4 +1,4 @@
-import { patch } from "../git";
+import { garbled, patch } from "../git";
 import type { FileChange, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
 import {
@@ -27,6 +27,16 @@ export const idOf = (t: Target) =>
 const BIG = 2 ** 20;
 const MANY = 300;
 
+/** A file's blob id as it is, no filter run: one the repo's config names would run a command. */
+async function blobOf(io: Io, dir: string, path: string) {
+  const blob = (
+    await io
+      .git(["-C", dir, "hash-object", "--no-filters", "--", path])
+      .catch(() => "")
+  ).trim();
+  return blob ? { blob } : {};
+}
+
 /**
  * A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id, and a
  * link with no file inside the folder to read (one out of it, or dangling) by its own, as git would add it.
@@ -36,15 +46,6 @@ export async function untracked(
   dir: string,
   path: string
 ): Promise<FileChange> {
-  const id = async () => {
-    // As the file is, no filter run: one the repo's config names would run a command
-    const blob = (
-      await io
-        .git(["-C", dir, "hash-object", "--no-filters", "--", path])
-        .catch(() => "")
-    ).trim();
-    return blob ? { blob } : {};
-  };
   const big = ((await io.size?.(dir, path)) ?? 0) > BIG;
   const read = big ? "" : await io.read(dir, path);
   if (read === undefined) {
@@ -73,13 +74,19 @@ export async function untracked(
     return {
       path,
       status: "added",
-      ...(await id()),
+      ...(await blobOf(io, dir, path)),
       hunks: [],
       unread: "over 1 MB",
     };
   }
   if (text.includes("\0")) {
-    return { path, status: "added", binary: true, ...(await id()), hunks: [] };
+    return {
+      path,
+      status: "added",
+      binary: true,
+      ...(await blobOf(io, dir, path)),
+      hunks: [],
+    };
   }
   const lines = text.split("\n");
   const newline = text.endsWith("\n");
@@ -168,6 +175,10 @@ export async function parts(
               unread: `past the first ${MANY} untracked files`,
             }
       );
+    }
+    // git gives no blob for what isn't committed
+    for (const f of changes.filter(garbled)) {
+      Object.assign(f, await blobOf(io, dir, f.path));
     }
     // Its repo is the one that shares its git folder: the top repo or a submodule
     const common = (d: string) =>

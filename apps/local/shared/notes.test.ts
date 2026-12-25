@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   symlinkSync,
   utimesSync,
@@ -28,7 +29,11 @@ import { io } from "./io";
 import {
   activate,
   active,
+  answers,
+  changeAnswers,
+  changeNote,
   deleteNote,
+  edit,
   home,
   listing,
   markRead,
@@ -316,6 +321,25 @@ describe("the store", () => {
       expect(readdirSync(`${store}/sessions`)).toEqual(["s1.json"]);
     }
   );
+
+  test("a writer stopped so long that another took its lock over writes nothing over what that one wrote, and leaves it its lock", () => {
+    const dir = scratch();
+    const path = `${dir}/links.json`;
+    writeFileSync(path, "[1]");
+    expect(() =>
+      edit<number[]>(path, (all = []) => {
+        // What another process does meanwhile, once this one's lock is old
+        rmSync(`${path}.lock`);
+        writeFileSync(`${path}.lock`, "");
+        writeFileSync(path, "[1,2]");
+        return [...all, 3];
+      })
+    ).toThrow("another treefy wrote here meanwhile, so nothing is written");
+    expect([readFileSync(path, "utf-8"), readdirSync(dir)]).toEqual([
+      "[1,2]",
+      ["links.json", "links.json.lock"],
+    ]);
+  });
 
   test("a lock its writer left behind is taken over by one waiter at a time: two never both get in", async () => {
     const dir = scratch();
@@ -674,6 +698,54 @@ describe("a session's name, and what your agent has read of it (round 10)", () =
       /- seen \(edited since you read it\)[^\n]*\n {2}Retry three times\./
     );
     expect(listing(store, sessions(store))).not.toMatch(/fresh \(edited/);
+  });
+
+  test("a note your agent replied to and left open, edited in the app, keeps the reply, which the page doesn't send, and is marked edited", () => {
+    const store = `${scratch()}/treefy`;
+    const sent = note("n1", "s1", "2026-11-25T09:00:00.000Z", "Retry twice.");
+    saveNote(store, sent);
+    changeNote(store, "n1", (n) => ({ ...n, reply: "Twice in all?" }));
+    expect(saveNote(store, { ...sent, text: "Twice more." })).toMatchObject({
+      text: "Twice more.",
+      reply: "Twice in all?",
+      edited: expect.any(String),
+    });
+  });
+
+  test("the notes of a store that can't be written are read all the same, a newer treefy's as they are", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(store, note("n1", "s1", "2026-11-25T09:00:00.000Z"));
+    writeFileSync(`${store}/version`, "99\n");
+    opened(store);
+    const was = readFileSync(`${store}/sessions/s1.json`, "utf-8");
+    markRead(store, ["s1"]);
+    expect(readFileSync(`${store}/sessions/s1.json`, "utf-8")).toBe(was);
+  });
+
+  test("a change of a thousand flags keeps an answer to each", () => {
+    const store = `${scratch()}/treefy`;
+    const all = Array.from({ length: 1000 }, (_, i) => ({
+      id: `f${i}`,
+      of: "branch:wt/send",
+      flag: `src/${i}.ts: 1 hunk no node explains`,
+      why: "generated",
+      written: "2026-11-25T09:00:00.000Z",
+    }));
+    changeAnswers(store, () => all);
+    expect(answers(store)).toEqual(all);
+  });
+
+  test("a file of the store cut half way is named by its path, and never written over", () => {
+    const store = `${scratch()}/treefy`;
+    const cut = `${store}/sessions/s1.json`;
+    write(store, { "sessions/s1.json": '{"notes": [' });
+    for (const ask of [
+      () => sessions(store),
+      () => saveNote(store, note("n1", "s1", "2026-11-25T09:00:00.000Z")),
+    ]) {
+      expect(ask).toThrow(`${cut} can't be read: `);
+    }
+    expect(readFileSync(cut, "utf-8")).toBe('{"notes": [');
   });
 
   test("a note your agent resolved can't go back to a draft: it gets a new note instead", () => {

@@ -260,6 +260,50 @@ describe("docDiff: the tree diff, and each section added, removed or changed, ti
     ]);
   });
 
+  test("a new title and a legend that goes are changes too, said before the root's words, as no node's line has them", () => {
+    const doc = (title: string, legend: string[], ...words: string[]) =>
+      treeDoc(
+        t(
+          `# ${title}`,
+          "```text",
+          ...legend,
+          "Upload job",
+          "└── ① send it",
+          "```",
+          ...words
+        )
+      );
+    const LEGEND = "Legend: ① must read";
+    const was = doc("Uploads", [LEGEND], "", "Nightly.");
+    const root = (now: ReturnType<typeof doc>) => docDiff(was, now).sections;
+    expect(root(doc("Uploads", [LEGEND], "", "Nightly."))).toEqual([
+      { heading: "", node: "0", lines: [" Nightly."] },
+    ]);
+    expect(root(doc("Uploads", [], "", "Nightly."))).toEqual([
+      {
+        heading: "",
+        node: "0",
+        change: "~",
+        lines: [`-${LEGEND}`, " ", " Nightly."],
+      },
+    ]);
+    expect(root(doc("Never retried", ["Legend: ① later"]))).toEqual([
+      {
+        heading: "",
+        node: "0",
+        change: "~",
+        lines: [
+          "-# Uploads",
+          "+# Never retried",
+          `-${LEGEND}`,
+          "+Legend: ① later",
+          " ",
+          "-Nightly.",
+        ],
+      },
+    ]);
+  });
+
   test("a doc added or deleted: every section added or removed", () => {
     expect(
       docDiff(undefined, before).sections.map((s) => [s.change, s.node])

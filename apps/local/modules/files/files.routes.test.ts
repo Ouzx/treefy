@@ -1,7 +1,10 @@
 import {
   chmodSync,
+  closeSync,
   lstatSync,
   mkdirSync,
+  openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   statSync,
@@ -373,9 +376,9 @@ describe("suggestions applied", () => {
     expect(readFileSync(`${dir}/src/job.ts`, "utf-8")).toBe(JOB);
   });
 
-  test("a suggestion is written into its file in place: its mode kept, and through a link to the file it names in this workspace, the link kept", async () => {
+  test("a suggestion is written into its file whole or not at all: its mode kept, and through a link to the file it names in this workspace, the link kept", async () => {
     const dir = repo({ "src/job.ts": JOB, "run.sh": "#!/bin/sh\necho hi\n" });
-    chmodSync(`${dir}/run.sh`, 0o755);
+    chmodSync(`${dir}/run.sh`, 0o775);
     symlinkSync("job.ts", `${dir}/src/link.ts`);
     const { send, post } = await start(dir);
     await post(
@@ -389,11 +392,22 @@ describe("suggestions applied", () => {
         at: { file: "src/link.ts", lines: [2, 2] },
       })
     );
+    // The file as it was is never cut short on the way, as a full disk would leave it: who has it open still reads it all
+    const was = openSync(`${dir}/run.sh`, "r");
     expect([
       (await ask(send, { id: "n-mode" })).status,
       readFileSync(`${dir}/run.sh`, "utf-8"),
       statSync(`${dir}/run.sh`).mode & 0o777,
-    ]).toEqual([200, "#!/bin/sh\necho hello\n", 0o755]);
+      readFileSync(was, "utf-8"),
+      readdirSync(dir),
+    ]).toEqual([
+      200,
+      "#!/bin/sh\necho hello\n",
+      0o775,
+      "#!/bin/sh\necho hi\n",
+      [".git", "run.sh", "src"],
+    ]);
+    closeSync(was);
     expect((await ask(send, { id: "n-link" })).status).toBe(200);
     expect([
       lstatSync(`${dir}/src/link.ts`).isSymbolicLink(),
