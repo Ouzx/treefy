@@ -162,6 +162,8 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
+  /** The app opens in zen: the top bar and the tabs folded away till its key brings them back (modules/shell/zen.ts). */
+  zen: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
   sessionTab: boolean;
 }
@@ -179,6 +181,7 @@ export const DEFAULTS: Settings = {
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
+  zen: false,
   sessionTab: true,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */

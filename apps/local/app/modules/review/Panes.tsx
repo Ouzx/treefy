@@ -134,7 +134,7 @@ export function Panes({
   /** Where the reading ends: the verdict. */
   end: ComponentChildren;
   /** What's held in the page's corner. */
-  children?: ComponentChildren;
+  children: ComponentChildren;
 }) {
   const at = route.value;
   const p = project.value!;

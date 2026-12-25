@@ -1,9 +1,18 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { FlowTree } from "../../shared/FlowTree";
+import { Letter, X } from "../../shared/icons";
 import { prParts } from "../../shared/md";
+import { useLayer } from "../../shared/Modal";
 import { openRefAt } from "../../shared/named";
 import { PrRefs } from "../../shared/PrMark";
+import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { loadMessage, messages, name, reviews, src } from "../../store";
 import type { Anchor, Pr } from "../../types";
@@ -49,14 +58,57 @@ export function useMessage(entry: string, prs: readonly Pr[]): Told[] {
       : [{ own }];
 }
 
-/** The change's message, in Review's header: a part for each repo it has a PR in, a long one scrolling in its own room. */
-export function Message({ parts, entry }: { parts: Told[]; entry: string }) {
+/**
+ * The change's message, at the page's bottom right (ADR-159): a small handle there, beside what you read and over nothing of it, opens it
+ * over the page's corner, and it closes to the same spot, by the handle, its key or Esc, never by itself, nor opens so. A part for each
+ * repo the change has a PR in; a long one scrolls in its own room.
+ */
+export function Message({
+  parts,
+  entry,
+  open,
+  onOpen,
+}: {
+  parts: readonly Told[];
+  entry: string;
+  open: boolean;
+  onOpen: (open: boolean) => void;
+}) {
+  useLayer(open, () => onOpen(false));
+  return parts.length ? (
+    <aside class="rcorner" aria-label="The change's message">
+      <button
+        type="button"
+        class="iconbtn rtell"
+        aria-expanded={open}
+        aria-label={open ? "Close the message" : "Read the message"}
+        {...tip(
+          open
+            ? "Close the message"
+            : parts.some((x) => x.own === undefined)
+              ? "What the PR says"
+              : "What its agent says of it",
+          "description"
+        )}
+        onClick={() => onOpen(!open)}
+      >
+        {open ? <X size={15} /> : <Letter size={16} />}
+      </button>
+      {open && <Words parts={parts} entry={entry} />}
+    </aside>
+  ) : null;
+}
+
+function Words({ parts, entry }: { parts: readonly Told[]; entry: string }) {
   const texts = usePrBodies(
     parts.flatMap(({ pr, own }) => (pr && own === undefined ? [pr] : []))
   );
   let k = 0;
+  // Opened, the arrows scroll it, till a press or a key goes on elsewhere
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => box.current!.focus({ preventScroll: true }), []);
   return (
-    <div class="rmsg" tabIndex={-1}>
+    <div class="rmsg" tabIndex={-1} ref={box}>
       {parts.map(({ pr, own }, i) => (
         <div
           class="prd-body prose mdv"

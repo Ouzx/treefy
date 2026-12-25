@@ -542,6 +542,14 @@ function SystemTab() {
           )}
         />
       </Row>
+      <Row
+        label="Start in zen"
+        hint={
+          <Keyed text="The top bar and the tabs folded away till [[zen]] brings them back." />
+        }
+      >
+        {on("zen", "Start in zen")}
+      </Row>
       <h4>Code</h4>
       <Row
         label="Lines around a change"

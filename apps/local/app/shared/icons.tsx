@@ -374,6 +374,16 @@ export const Message = (p: P) =>
     p,
     "translateY(-1.5px) rotate(-5deg)"
   );
+/** A letter: what a PR says, never the bubble a note of yours is. */
+export const Letter = (p: P) =>
+  svg(
+    <>
+      <path d="M5.5 5h13A2.5 2.5 0 0 1 21 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 16.5v-9A2.5 2.5 0 0 1 5.5 5z" />
+      <path d="m3.8 7.3 6.7 5.2a2.5 2.5 0 0 0 3 0l6.7-5.2" />
+    </>,
+    p,
+    "translateY(-1.5px)"
+  );
 export const Gear = (p: P) =>
   svg(
     <>

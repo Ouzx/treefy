@@ -1,11 +1,11 @@
-import { doubtsIn, revOf } from "@treefy/core";
+import { doubtsIn, heldAt, revOf } from "@treefy/core";
 import type { Catalog, Doubt, Doubted, FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
-import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
+import { Empty, Loading } from "../../shared/bits";
 import { docView } from "../../shared/derive";
 import { bulk, checkedAll } from "../../shared/first";
-import { Alert, CheckAll, ChevronRight, Columns } from "../../shared/icons";
+import { Alert, Columns } from "../../shared/icons";
 import { caps, hit, inField, KEYS, which } from "../../shared/keys";
 import { filesDone } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
@@ -14,12 +14,10 @@ import { tally } from "../../shared/noise";
 import { hides, NoiseMenu, useGenerated } from "../../shared/NoiseMenu";
 import { outline } from "../../shared/outline";
 import type { OutlineRow } from "../../shared/outline";
-import { PrRefs } from "../../shared/PrMark";
 import { entryIn, prsHere } from "../../shared/prs";
 import { holdView } from "../../shared/scroll";
 import { chime } from "../../shared/sound";
-import { tip } from "../../shared/Tip";
-import { store as kept, plural } from "../../shared/util";
+import { plural } from "../../shared/util";
 import {
   doubts,
   errors,
@@ -38,17 +36,22 @@ import {
   toast,
 } from "../../store";
 import type { Entry } from "../../types";
-import { PrStack } from "../prs/PrStack";
 import { firstEntry } from "../shell/Shell";
 import { changesFor } from "./cards";
 import { Commits, pickerOpen } from "./Commits";
+import { FileCount, Head } from "./Head";
 import { tooNew, useUnits } from "./news";
 import { LOOSE } from "./one";
 import { Panes } from "./Panes";
 import { Message, useMessage } from "./PrText";
 import { Rounds } from "./Rounds";
-import { judgeKey, useLooked, useViewed, VerdictBar } from "./Verdict";
-import { ZenHead } from "./ZenHead";
+import {
+  judgeKey,
+  useLooked,
+  useViewed,
+  VerdictBar,
+  verdicts,
+} from "./Verdict";
 
 const doubtsSeen = new WeakMap<Review, [readonly Doubt[], Doubted[]]>();
 /** The doubts a review holds, each on the hunk that adds its lines; found again once the project's doubts are read again. */
@@ -307,58 +310,29 @@ export function check(
 }
 
 /**
- * A list's Check all: what's `shown` marked, the must-read left for their own check; or, once `all` of it is marked, what the filter
- * hides too, all of it unmarked, to start again. With only what the filter hides left, it says so.
+ * Check all: what's `shown` marked, the must-read left for their own check; or, once all the page shows is, `mine`, every mark of the
+ * change taken off, whatever a filter hides or another page alone shows, to start again. With only what the filter hides left, it says so.
  */
 export function checkAll(
-  all: readonly string[],
+  mine: readonly string[],
   shown: readonly string[],
   u: Units,
   titles: ReadonlyMap<string, string>
 ) {
-  const off = checkedAll(all, u.must, marks.value);
+  const off = checkedAll(mine, u.must, marks.value);
   // The must-read ones left are for their own checks, wherever they are
-  const left = all.filter((k) => !marks.value.has(k) && !u.must.has(k));
+  const left = mine.filter((k) => !marks.value.has(k) && !u.must.has(k));
   const seen = new Set(shown);
   if (left.length && !left.some((k) => seen.has(k))) {
     toast(`${plural(left.length, "change")} left, hidden by the filter`);
-  } else {
-    check(off ? all : shown, !off, u, titles, "code");
+  } else if (check(off ? u.all : shown, !off, u, titles, "code") && off) {
+    startedOver();
   }
 }
 
-/** Check all, or Uncheck all once everything is, in Review, Diff and the Wizard alike: its checks struck through as it turns. */
-export const AllButton = ({
-  done,
-  what,
-  held = 0,
-  keyed,
-  onClick,
-}: {
-  done: boolean;
-  /** Must-read changes not marked yet: Check all leaves them, and says how many. */
-  held?: number;
-  /** What it checks, in words: "every change listed". */
-  what: string;
-  /** Enter twice checks the same, and Backspace twice unchecks it: its tooltip says so. */
-  keyed?: boolean;
-  onClick: () => void;
-}) => (
-  <button
-    type="button"
-    class={`btn small ghost square ckall ${done ? "done" : ""}`}
-    aria-label={done ? "Uncheck all" : "Check all"}
-    {...tip(
-      done
-        ? `Uncheck all: mark ${what} not reviewed, to start again${held ? `. ${plural(held, "must-read change")} left, each for its own check` : ""}`
-        : `Check all: mark ${what} reviewed; a must-read one is left for its own check`,
-      ...(keyed ? [done ? ("unmarkNode" as const) : ("markNode" as const)] : [])
-    )}
-    onClick={onClick}
-  >
-    <CheckAll size={15} />
-  </button>
-);
+/** Said once everything is unchecked at once, as it's much to lose by a slip. */
+export const startedOver = () =>
+  toast("Nothing is marked reviewed any more: [[undo]] takes that back");
 
 /** A key that would leave a mark as it is says so: Space alone never unmarks, and Ctrl and Space never marks. */
 export const said = (on: boolean) =>
@@ -382,9 +356,6 @@ export const titlesOf = (cat: Catalog, r: Review) =>
     ...r.docs.map((d) => [d.path, d.title] as const),
     [LOOSE, "Everything else"],
   ]);
-
-/** What the header's message is: its agent's for this review, else its PRs', each repo's; none where it has neither. */
-const MESSAGE = "treefy:message";
 
 function Workspace({
   review,
@@ -417,29 +388,15 @@ function Workspace({
     () => void (revNow.value = revOf(whole ?? review)),
     [whole, review]
   );
-  // The PR's message, in the header: as you left it; at first shut, but where no flow explains the change, as it says all there is
+  // The PR's message, in the page's corner: shut till you ask for it, by its handle, its key, the box or a note's place in it
+  // (shared/from.ts#placeRoute), whose ask the route forgets at once, so each opens it again
   const message = useMessage(id, prs);
-  const [told, setTold] = useState(() =>
-    kept.get<boolean | null>(MESSAGE, null)
-  );
-  const open = message.length > 0 && (told ?? !review.links.length);
-  const tell = (on: boolean) => {
-    kept.set(MESSAGE, on);
-    setTold(on);
-  };
-  // Opened while the header is a line, it takes the focus, which lays the header whole over what you read (modules/shell/zen.ts)
-  const reach = () =>
-    requestAnimationFrame(() => {
-      if (document.documentElement.dataset.zen === "slim") {
-        document.querySelector<HTMLElement>(".rmsg")?.focus();
-      }
-    });
-  // Asked for by the box or a note's place in it (shared/from.ts#placeRoute): opened each time, so the route forgets it at once
+  const [told, tell] = useState(false);
+  const open = told && message.length > 0;
   useEffect(() => {
     if (r.mode === "pr") {
-      setTold(true);
+      tell(true);
       fill({ mode: undefined });
-      reach();
     }
   }, [r.mode]);
   // The filter, over all of the change
@@ -453,6 +410,21 @@ function Workspace({
         number,
       ]
   );
+  const titles = useMemo(
+    () => titlesOf(project.value!.catalog, review),
+    [project.value, review]
+  );
+  /** Every mark but those of the changes the filter hides. */
+  const shown = () => {
+    const away = new Set(
+      all.flatMap((x, i) =>
+        hides(...(noise[i]!.slice(0, 2) as [FileChange, boolean]), gen, x.i)
+          ? (u.change.get(x.key) ?? [])
+          : []
+      )
+    );
+    return u.all.filter((k) => !away.has(k));
+  };
   // R approves, Shift and R asks for changes, each pressed again taking it back; Shift and G opens its PR on GitHub, Shift and P the
   // PR's message, C the commits
   useEffect(() => {
@@ -480,7 +452,6 @@ function Workspace({
       } else if (k === "description") {
         if (message.length) {
           tell(!open);
-          reach();
         } else {
           toast("This change has no PR message");
         }
@@ -497,83 +468,41 @@ function Workspace({
   });
   const total = u.files.size;
   const over = total > 0 && done === total;
-  const [pr] = prs;
-  // A commit by itself goes by what it says
-  const lone = entry?.target.kind === "commit";
+  const verdict = verdicts.value[id];
   return (
     <div class="review">
-      <ZenHead review={review} entry={entry} done={done} total={total}>
-        <div class="rhead">
-          <div class="rtitle">
-            <h1>
-              {pr ? (
-                <>
-                  <span class="faint">
-                    <PrRefs prs={prs} size={16} />
-                  </span>{" "}
-                  {pr.title}
-                </>
-              ) : (
-                <>
-                  <EntryIcon entry={entry} size={16} />{" "}
-                  {(lone && entry.subject) || (entry?.label ?? what(review))}
-                </>
-              )}
-            </h1>
-            <div class="rfacts">
-              {pr ? (
-                <span class="mono">
-                  {pr.head} → {pr.base}
-                </span>
-              ) : (
-                <span>
-                  {entry?.target.kind === "worktree"
-                    ? "Uncommitted changes"
-                    : lone
-                      ? entry.label
-                      : entry?.subject}
-                </span>
-              )}
-              {entry?.target.kind === "branch" && <Commits entry={id} />}
-              {message.length > 0 && (
-                <button
-                  type="button"
-                  class="btn small ghost rtell"
-                  aria-expanded={open}
-                  {...tip(
-                    open ? "Fold the message" : "Read what the PR says",
-                    "description"
-                  )}
-                  onClick={() => tell(!open)}
-                >
-                  <ChevronRight size={13} /> Message
-                </button>
-              )}
-            </div>
-          </div>
-          <div class="tools">
-            <NoiseMenu
-              counts={tally(noise, gen)}
-              off={
-                noise.filter(([f, done, i]) => hides(f, done, gen, i)).length
-              }
-              what="changes"
-            />
-            <span
-              class="progress"
-              {...tip("Files reviewed: a file counts once all of it is")}
-            >
-              <Ring done={done} total={total} />
-              <span class="num">
-                {done}/{total}
+      <Head
+        review={review}
+        entry={entry}
+        count={
+          <>
+            {entry?.target.kind === "branch" && <Commits entry={id} />}
+            {whole && verdict && (
+              <span class={`csaid ${verdict.kind}`}>
+                {verdict.kind === "changes"
+                  ? "Changes asked for"
+                  : heldAt(verdict.rev, revOf(whole))
+                    ? "Approved"
+                    : "Approved before it changed"}
               </span>
-            </span>
-          </div>
-          <PrStack entry={entry?.id} />
-          {open && <Message parts={message} entry={id} />}
-          <Rounds review={review} />
-        </div>
-      </ZenHead>
+            )}
+            <FileCount
+              files={total}
+              done={done}
+              mine={u.all}
+              shown={shown}
+              u={u}
+              titles={titles}
+            />
+          </>
+        }
+      >
+        <NoiseMenu
+          counts={tally(noise, gen)}
+          off={noise.filter(([f, done, i]) => hides(f, done, gen, i)).length}
+          what="changes"
+        />
+      </Head>
       <Panes
         review={review}
         views={views}
@@ -591,11 +520,19 @@ function Workspace({
                     : "Nothing in it to check"}
                 </span>
               )}
-              <VerdictBar entry={id} r={whole} words />
+              <VerdictBar
+                entry={id}
+                r={whole}
+                words
+                of={r.commits ? entry?.label : undefined}
+              />
             </>
           )
         }
-      />
+      >
+        <Message parts={message} entry={id} open={open} onOpen={tell} />
+      </Panes>
+      <Rounds review={review} />
     </div>
   );
 }

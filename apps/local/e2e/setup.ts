@@ -519,7 +519,7 @@ export async function serve() {
     TREEFY_E2E_API: api,
     TREEFY_E2E_WEB: web,
     TREEFY_E2E_TEAPOT: teapot,
-    TREEFY_E2E_BAKEHOUSE: bakehouse(dir).dir,
+    TREEFY_E2E_BAKEHOUSE: bakehouse(dir),
   });
   const server = spawn(
     "bun",

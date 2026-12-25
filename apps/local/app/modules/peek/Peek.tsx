@@ -189,6 +189,7 @@ const PASS = [
   "forward",
   "peek",
   "uses",
+  "zen",
 ] as const;
 
 /** From what it opened at, and from the window's edges. */

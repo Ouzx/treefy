@@ -85,7 +85,7 @@ import { SettingsButton, SettingsDialog } from "../settings/Settings";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
-import { settle, slide, watchZen, zen } from "./zen";
+import { slide, zen } from "./zen";
 
 /**
  * The views, in the order of their number keys: the ones a review goes through at the left, the ones for looking around at the right
@@ -426,11 +426,11 @@ export function Shell() {
     };
   }, []);
 
-  // The frame folds away as you scroll down and comes back as you scroll up (ADR-120, ADR-156); another page or another change opens
-  // with it whole, before the paint
-  useEffect(() => watchZen(), []);
-  useLayoutEffect(() => zen.subscribe(slide), []);
-  useLayoutEffect(() => settle(), [r.view, r.entry]);
+  // Zen, by its key, the box or the setting it starts by: with it on, the page opens with no bars, before the paint
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("zen", zen.value);
+    return zen.subscribe(slide);
+  }, []);
   // A drawn tree's page is its own: treefy's mark and the tree, no header
   if (r.view === "draw") {
     return <Draw />;

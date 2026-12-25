@@ -30,7 +30,7 @@
 /* Held at the pane's top as its code goes by under it, it's glass (scroll-state, where the browser has it) */
 .ch {
   position: sticky;
-  top: calc(var(--stick, 0px) + var(--lift, 0px));
+  top: var(--stick, 0px);
   z-index: 3;
   container-type: scroll-state;
   display: flex;
@@ -215,7 +215,7 @@
    code beside it, never under it */
 .minimap {
   position: sticky;
-  top: calc(var(--stick, 0px) + var(--lift, 0px) + var(--ch) + 8px);
+  top: calc(var(--stick, 0px) + var(--ch) + 8px);
   z-index: 2;
   display: none;
   justify-content: flex-end;

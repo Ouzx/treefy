@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import { savePrereview } from "../shared/notes";
@@ -227,7 +227,7 @@ console.assert(again(old, "2026-11-27").from === "ada-1");
   }),
 });
 
-/** Makes the repo in a folder: main, and a stack of six branches, the one to read its fourth. Gives what the checks name. */
+/** Makes the repo in a folder: main, and a stack of six branches, the one to read its fourth. Gives its folder. */
 export function bakehouse(top: string) {
   const dir = join(top, "bakehouse");
   mkdirSync(dir);
@@ -298,14 +298,5 @@ export function bakehouse(top: string) {
       },
     ],
   });
-  return {
-    dir,
-    /** A commit your agent makes on the branch while you read it: a file's text turned into another. */
-    commits: (path: string, turn: (text: string) => string) => {
-      git("checkout", "-q", "wt/order-again");
-      write({ [path]: turn(readFileSync(join(dir, path), "utf-8")) });
-      commit(`fix: ${path}`);
-      git("checkout", "-q", "main");
-    },
-  };
+  return dir;
 }

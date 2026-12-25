@@ -14,11 +14,11 @@ import { aim, zoomOf } from "./util";
 export { scrollerOf, still } from "./camera";
 
 /**
- * Zen's slide (modules/shell/zen.ts#slide): the page it moves, each box of it that moves within the last; how far down from
- * where its layout puts it what's in the last stands as it starts and as it ends, in the page's pixels; how long, and its easing.
+ * Zen's slide (modules/shell/zen.ts#slide): the page it moves, how far down from where its layout puts it that stands as it starts and as
+ * it ends, in the page's pixels; how long, and its easing.
  */
 export interface Slide {
-  page: Element[];
+  page: Element;
   from: number;
   to: number;
   ms: number;

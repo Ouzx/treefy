@@ -407,7 +407,7 @@ test.describe("a note written in place", () => {
     }) => {
       await open(page, REVIEW);
       const line = page
-        .locator(".chgpane .cl .src", { hasText: "remind(tea" })
+        .locator(".chgpane .cl .src", { hasText: "function remind(tea" })
         .first();
       await line.scrollIntoViewIfNeeded();
       await page.waitForTimeout(200);
