@@ -7,6 +7,7 @@ import { ChevronRight } from "../../shared/icons";
 import { PrRefs } from "../../shared/PrMark";
 import { prsHere } from "../../shared/prs";
 import type { Entry } from "../../types";
+import { sizeHead } from "../shell/zen";
 import { what } from "./Review";
 
 /**
@@ -31,14 +32,9 @@ export function ZenHead({
   children: ComponentChildren;
 }) {
   const full = useRef<HTMLDivElement>(null);
-  // The header's height, for the bars held under it once it's back (zen-head.css)
   useLayoutEffect(() => {
-    const el = full.current!;
-    const view = el.parentElement!.parentElement!;
-    const sized = new ResizeObserver(() =>
-      view.style.setProperty("--zh", `${el.offsetHeight}px`)
-    );
-    sized.observe(el);
+    const sized = new ResizeObserver(sizeHead);
+    sized.observe(full.current!);
     return () => sized.disconnect();
   }, []);
   const prs = entry && prsHere().get(entry.id);

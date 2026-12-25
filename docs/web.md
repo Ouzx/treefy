@@ -394,6 +394,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/shared/NoiseMenu.tsx#useGenerated, apps/local/app/shared/noise.ts#tally)
 │   │   │     in its menu too, every change file by file in place of the picked node's (apps/local/app/modules/review/Panes.tsx#wide)
 │   │   │     slim, in zen, one line: the name and the count (apps/local/app/modules/review/ZenHead.tsx#ZenHead)
+│   │   │     its height said to what's held under it only while it lies over the code: said on an open page, every row of it is styled again (apps/local/app/modules/shell/zen.ts#sizeHead)
 │   │   ├── The one tree → the root tree with every doc in the place of the node that opens it, across a workspace's repos → apps/local/app/modules/review/one.ts#oneTree, apps/local/app/modules/review/Tree.tsx#Tree
 │   │   │     what the change touches unfolded, what it leaves alone quiet, two or more in a row folded to one line, as a diff folds the lines it leaves (apps/local/app/modules/review/one.ts#rowsOf)
 │   │   │     one button at its top unfolds all of it, and folds it back; the row picked stays where it was on screen (apps/local/app/modules/review/Panes.tsx#Panes)

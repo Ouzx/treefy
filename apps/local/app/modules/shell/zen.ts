@@ -83,6 +83,19 @@ type Head = "slim" | "peek" | "back";
 const HELD = ".chg > .ch";
 
 /**
+ * How tall the header is while it lies over what you read, set on its view as --zh for the bars held under it (zen-head.css): only then,
+ * as setting it styles every row of the page again, and an open page needs none.
+ */
+export function sizeHead() {
+  const full = document.querySelector<HTMLElement>(".zfull");
+  if (full && document.documentElement.dataset.zen === "peek") {
+    full
+      .closest<HTMLElement>(".review")!
+      .style.setProperty("--zh", `${full.offsetHeight}px`);
+  }
+}
+
+/**
  * Puts the header in a state, or whole for good. What you read never moves: the held bars go to their new places at once and
  * slide there from their old ones by a transform, as the bars do.
  */
@@ -101,6 +114,7 @@ function headTo(to: Head | undefined) {
   } else {
     delete root.dataset.zen;
   }
+  sizeHead();
   const z = zoomOf();
   const moved = bars
     .map(({ el, top, was }) => ({ el, by: (was - top()) / z }))
