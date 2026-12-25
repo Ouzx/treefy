@@ -123,11 +123,10 @@ export async function pathIn(root: string, top: string) {
 
 /**
  * A file, a doc's or code's, from its path as a command takes it: from the folder it runs in, else from the repo's top, else, as a flag
- * or a tour names it, from the workspace's. One that is nowhere is where it was typed.
+ * or a tour names it, from the workspace's. One that is nowhere is where it was typed. `top` is the repo's around the folder.
  */
-export async function pathAt(dir: string, path: string) {
+export async function pathAt(dir: string, path: string, top = topOf(dir)) {
   const typed = resolve(dir, path);
-  const top = topOf(dir);
   if (existsSync(typed) || existsSync(resolve(top, path))) {
     return existsSync(typed) ? typed : resolve(top, path);
   }
@@ -193,35 +192,29 @@ const asRun = async (t: Target, word?: string) =>
 export const targetIn = async (top: string, word?: string, from = ".") =>
   asRun(await targetOf(io, top, word && entryWord(word, from)), word);
 
-/** What a review of the branch here leaves out, in a line: what isn't committed yet, and the command that reads it. None when a word named the change, or there is none. */
-export async function notYet(
-  dir: string,
-  command: string,
-  target: Target,
-  word?: string
-) {
-  const top = topOf(dir);
-  const left =
-    word || target.kind !== "branch" ? [] : await uncommitted(io, top);
-  return left.length
+/** What a review of the branch here, in the repo at `top`, leaves out: the files not committed yet. None where a word named the change. */
+export const notRead = async (top: string, target: Target, word?: string) =>
+  word || target.kind !== "branch" ? [] : uncommitted(io, top);
+/** That in a line, with the command that reads them; none where nothing is left out. */
+export const notYet = (left: readonly unknown[], command: string) =>
+  left.length
     ? `Not read: ${plural(left.length, "file")} here not committed yet. treefy ${command} worktree:. reads what isn't.\n`
     : "";
-}
 
 /**
- * The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. A
+ * The home around a folder, its store, the repo's top there, and the change a word names for its notes and tours; with none, the one treefy review reads. A
  * branch or a worktree is any the home has; a commit is the one the checkout around the folder has, so HEAD in a worktree is its own.
  */
 export async function changeAt(dir: string, word?: string) {
   const { root, store } = await home(io, dir);
   const top = topOf(dir);
   if (!word) {
-    return { root, store, target: await targetOf(io, top) };
+    return { root, store, top, target: await targetOf(io, top) };
   }
   const entry = entryWord(word, dir);
   const found = await targetOf(io, root, entry).catch(() => undefined);
   if (found && found.kind !== "commit") {
-    return { root, store, target: await asRun(found, word) };
+    return { root, store, top, target: await asRun(found, word) };
   }
   const target = await named(io, top, entry);
   // The home's review reads its own commits: a submodule's it doesn't have, and its own of that name would be another change
@@ -237,7 +230,7 @@ export async function changeAt(dir: string, word?: string) {
       );
     }
   }
-  return { root, store, target };
+  return { root, store, top, target };
 }
 
 /** The repos linked to the project around a folder, by name: a link whose first folder is one's name resolves there. */

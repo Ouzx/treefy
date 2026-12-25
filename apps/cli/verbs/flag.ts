@@ -29,6 +29,7 @@ import type { Command } from "../shared/command";
 import {
   bodiesOf,
   changeAt,
+  notRead,
   notYet,
   prsFor,
   targetIn,
@@ -176,7 +177,9 @@ An answer is one an agent kept, one in the PR's body, or the reviewer's own.
       : all.length
         ? `No open flag: ${plural(all.length, "flag")} answered.\n`
         : "No flags.\n";
-    return said + (await notYet(ctx.dir, "flags", target, rest[0]));
+    return (
+      said + notYet(await notRead(topOf(ctx.dir), target, rest[0]), "flags")
+    );
   },
 };
 

@@ -19,7 +19,7 @@ export const docs: Command = {
       io,
       top,
       await Promise.all(
-        rest.map(async (p) => fromTop(top, await pathAt(ctx.dir, p)))
+        rest.map(async (p) => fromTop(top, await pathAt(ctx.dir, p, top)))
       )
     );
     return show(

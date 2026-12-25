@@ -25,6 +25,7 @@ import {
   bodiesOf,
   elsewhereOf,
   git,
+  notRead,
   notYet,
   pathIn,
   prsFor,
@@ -81,13 +82,17 @@ export async function reviewText(dir: string, word?: string) {
   const root = topOf(dir);
   const { store } = await home(io, root);
   const linked = linkedRepos(store);
-  const r = await review(io, root, await targetIn(root, word, dir), linked);
+  const target = await targetIn(root, word, dir);
+  const [r, left] = await Promise.all([
+    review(io, root, target, linked),
+    notRead(root, target, word),
+  ]);
   return (
     reviewMarkdown(
       r,
       git("-C", root, "rev-parse", "--short", r.repos[0]!.base).trim(),
       unlinkedOf(r, root, linked, dismissedRepos(store))
-    ) + (await notYet(root, "review", r.target, word))
+    ) + notYet(left, "review")
   );
 }
 
@@ -96,9 +101,11 @@ export async function reviewHere(dir: string, word?: string) {
   const top = topOf(dir);
   const { root, store } = await home(io, top);
   const target = await targetIn(top, word, dir);
-  const r = await review(io, top, target, linkedRepos(store));
-  const of = await workOf(io, top, target);
-  const at = await pathIn(root, top);
+  const [r, of, at] = await Promise.all([
+    review(io, top, target, linkedRepos(store)),
+    workOf(io, top, target),
+    pathIn(root, top),
+  ]);
   return {
     top,
     store,

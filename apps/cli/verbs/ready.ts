@@ -47,9 +47,9 @@ import {
   changeAt,
   elsewhereOf,
   git,
+  notRead,
   notYet,
   prsOf,
-  topOf,
 } from "../shared/repo";
 
 /** What each kind of code that needs no node is, counted. */
@@ -198,15 +198,19 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; the links it broke in repos it isn't in; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
  * in the merge order; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
- * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, and the code that needs no node (`spared`).
+ * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, the files here it doesn't hold yet, and
+ * the code that needs no node (`spared`).
  */
 export async function readyOf(dir: string, word?: string) {
-  const { root, store, target } = await changeAt(dir, word);
+  const { root, store, top, target } = await changeAt(dir, word);
   // The whole change and each repo's part ask git much the same
   const io = once(disk);
   const entry = idOf(target);
   const linked = linkedRepos(store);
-  const whole = await review(io, root, target, linked);
+  const [whole, unseen] = await Promise.all([
+    review(io, root, target, linked),
+    notRead(top, target, word),
+  ]);
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
   const unread = new Map<string, string>();
@@ -217,7 +221,7 @@ export async function readyOf(dir: string, word?: string) {
   const bodies = Object.fromEntries(
     [...prs].flatMap(([p, x]) => (x ? [[p, x.body]] : []))
   );
-  const [all, of] = [answers(store), await workOf(io, topOf(dir), target)];
+  const [all, of] = [answers(store), await workOf(io, top, target)];
   const parts = await Promise.all(
     repos.map(async ({ path }) => {
       const at = join(root, path);
@@ -404,7 +408,16 @@ export async function readyOf(dir: string, word?: string) {
       )
     ),
   ];
-  return { entry, left, nothing, target, whole, spare: spared(whole, bodies) };
+  return {
+    entry,
+    left,
+    nothing,
+    store,
+    top,
+    whole,
+    unseen,
+    spare: spared(whole, bodies),
+  };
 }
 
 export const ready: Command = {
@@ -414,11 +427,10 @@ export const ready: Command = {
   more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), and spare (the code that needs no node).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
-    const { entry, left, nothing, spare, target } = await readyOf(
+    const { entry, left, nothing, spare, unseen } = await readyOf(
       ctx.dir,
       rest[0]
     );
-    const unread = await notYet(ctx.dir, "ready", target, rest[0]);
     return {
       code: left.length ? 1 : 0,
       text: show(
@@ -434,7 +446,7 @@ export const ready: Command = {
                     : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
                 ]),
             ...spare,
-          ].join("\n")}\n${unread}`
+          ].join("\n")}\n${notYet(unseen, "ready")}`
       ),
     };
   },
