@@ -29,7 +29,7 @@ describe("reviewFile: the store's review.json as every part reads it", () => {
     expect(() => reviewFile('{"version":2}', path)).toThrow(
       `${path} is version 2`
     );
-    expect(() => reviewFile("nope", path)).toThrow();
+    expect(() => reviewFile("nope", path)).toThrow(`${path} can't be read: `);
   });
 });
 

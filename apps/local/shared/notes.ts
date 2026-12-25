@@ -125,8 +125,19 @@ export function putText(path: string, text: string | Uint8Array) {
 export const put = (path: string, data: unknown) =>
   putText(path, `${JSON.stringify(data, null, 2)}\n`);
 
-export const got = (path: string) =>
-  existsSync(path) ? JSON.parse(readFileSync(path, "utf-8")) : undefined;
+/** A JSON file read, none when it isn't there; one that isn't JSON, as a disk that failed leaves one, said by its path, for you to mend or move. */
+export const got = (path: string) => {
+  if (!existsSync(path)) {
+    return undefined;
+  }
+  try {
+    return JSON.parse(readFileSync(path, "utf-8"));
+  } catch (e) {
+    throw new Error(`${path} can't be read: ${(e as Error).message}`, {
+      cause: e,
+    });
+  }
+};
 
 /** How old a lock may grow before it is taken as left by a writer that died, and how long a writer waits for one in all. */
 const STALE = 5000;
@@ -322,12 +333,17 @@ export function renameSession(store: string, session: string, name: string) {
   );
 }
 
-/** Notes the sessions your agent just read (`treefy notes`): a note saved again after this is marked edited. */
+/**
+ * Notes the sessions your agent just read (`treefy notes`): a note saved again after this is marked edited. A store that can't be
+ * written, a newer treefy's or read-only in an agent's sandbox, is read all the same.
+ */
 export function markRead(store: string, sessions: readonly string[]) {
   const now = new Date().toISOString();
   for (const id of sessions) {
     if (existsSync(fileOf(store, id))) {
-      changeFile(store, id, (f) => ({ ...f, read: now }));
+      try {
+        changeFile(store, id, (f) => ({ ...f, read: now }));
+      } catch {}
     }
   }
 }

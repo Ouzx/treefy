@@ -219,8 +219,14 @@ export interface ReviewFile {
 
 /** The review file as read from disk (undefined: none yet). A version it doesn't know, or no JSON, is an error: never written over. */
 export function reviewFile(text: string | undefined, path: string): ReviewFile {
-  const f =
-    text === undefined ? { version: 1, projects: {} } : JSON.parse(text);
+  let f = { version: 1, projects: {} } as ReviewFile;
+  try {
+    f = text === undefined ? f : JSON.parse(text);
+  } catch (e) {
+    throw new Error(`${path} can't be read: ${(e as Error).message}`, {
+      cause: e,
+    });
+  }
   if (f.version !== 1) {
     throw new Error(
       `${path} is version ${f.version}: this treefy reads version 1`

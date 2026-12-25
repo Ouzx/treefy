@@ -710,6 +710,29 @@ describe("a session's name, and what your agent has read of it (round 10)", () =
     });
   });
 
+  test("the notes of a store that can't be written are read all the same, a newer treefy's as they are", () => {
+    const store = `${scratch()}/treefy`;
+    saveNote(store, note("n1", "s1", "2026-11-25T09:00:00.000Z"));
+    writeFileSync(`${store}/version`, "99\n");
+    opened(store);
+    const was = readFileSync(`${store}/sessions/s1.json`, "utf-8");
+    markRead(store, ["s1"]);
+    expect(readFileSync(`${store}/sessions/s1.json`, "utf-8")).toBe(was);
+  });
+
+  test("a file of the store cut half way is named by its path, and never written over", () => {
+    const store = `${scratch()}/treefy`;
+    const cut = `${store}/sessions/s1.json`;
+    write(store, { "sessions/s1.json": '{"notes": [' });
+    for (const ask of [
+      () => sessions(store),
+      () => saveNote(store, note("n1", "s1", "2026-11-25T09:00:00.000Z")),
+    ]) {
+      expect(ask).toThrow(`${cut} can't be read: `);
+    }
+    expect(readFileSync(cut, "utf-8")).toBe('{"notes": [');
+  });
+
   test("a note your agent resolved can't go back to a draft: it gets a new note instead", () => {
     const store = `${scratch()}/treefy`;
     saveNote(store, note("done", "s1", "2026-11-25T09:00:00.000Z"));
