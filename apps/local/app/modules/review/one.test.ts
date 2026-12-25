@@ -975,7 +975,11 @@ describe("since your last check: what's new to you, as the tree and the page hav
   const marked = Object.fromEntries(
     before.u.all.map((k) => [
       k,
-      { rev: "r1", at: "2026-12-01T10:00:00Z", ...remember(before.u)(k) },
+      {
+        rev: "r1",
+        at: "2026-12-01T10:00:00Z",
+        ...remember(before.u, new Set())(k),
+      },
     ])
   );
   const old = new Set(before.u.all);

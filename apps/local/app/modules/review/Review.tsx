@@ -233,7 +233,8 @@ export function check(
         : files === 1
           ? "file"
           : "all";
-  mark(keys, on, remember(u), undefined, by);
+  const told = remember(u, new Set([...before, ...keys]));
+  mark(keys, on, told, undefined, by);
   const after = marks.value;
   // Of what the change holds: a mark of what it held before is taken off without a word
   const live = new Set(u.all);
@@ -259,7 +260,7 @@ export function check(
     mark(
       keys.filter((k) => before.has(k)),
       true,
-      remember(u),
+      told,
       was,
       by
     ),
@@ -280,11 +281,7 @@ export function check(
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
   if (fresh.length || also) {
-    step(
-      text,
-      back,
-      () => (also?.(true), mark(keys, on, remember(u), undefined, by))
-    );
+    step(text, back, () => (also?.(true), mark(keys, on, told, undefined, by)));
   }
   // Steps are quiet; one that left must-read changes open says so
   if (held) {

@@ -34,13 +34,14 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
     Object.values(v).every(
       (m) =>
         object(m) &&
-        only(m, ["rev", "at", "file", "lines"]) &&
+        only(m, ["rev", "at", "file", "lines", "whole"]) &&
         string(m.rev) &&
         date(m.at) &&
         (m.file === undefined || (string(m.file) && safe(m.file))) &&
         (m.lines === undefined ||
           (Array.isArray(m.lines) &&
-            m.lines.every((l) => typeof l === "string")))
+            m.lines.every((l) => typeof l === "string"))) &&
+        (m.whole === undefined || (Number.isInteger(m.whole) && +m.whole! > 0))
     );
   const answers = (v: unknown) =>
     object(v) &&
@@ -59,7 +60,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
     checks.find(([ok]) => !ok())?.[1];
   const MARKS = "marks are at most 20000, each 1 to 5000 characters";
   const MARKED =
-    "what a mark remembers is {rev, at, file?, lines?}: its revision, an ISO 8601 date and time, a path in the repo, its lines";
+    "what a mark remembers is {rev, at, file?, lines?, whole?}: its revision, an ISO 8601 date and time, a path in the repo, its lines, how many things its file held once read whole";
   const ANSWERS =
     "answers are {<flag>: <answer>}, at most 20000, each at most 20000 characters";
   const VERDICT =

@@ -13,11 +13,10 @@ import {
   marks,
   marksFrom,
   name,
-  reviewed,
   route,
   toast,
 } from "../../store";
-import type { Marked, Verdict } from "../../types";
+import type { Marked } from "../../types";
 import { pairAt } from "./one";
 import { wordsNow } from "./prose";
 
@@ -29,13 +28,29 @@ export interface News {
   was: ReadonlyMap<string, Marked>;
 }
 
-/** What a mark remembers of what it marks, for a later check to show what moved since: a hunk's lines, a node's words. */
-export const remember = (u: Units) => (k: string) => {
-  const at = u.lines.get(k);
-  const node = at ? undefined : u.words.get(k);
-  const pair = node && pairAt(node.v, node.id);
-  return at ?? (pair && { lines: wordsNow(pair) });
-};
+/**
+ * What a mark remembers of what it marks, for a later check to show what moved since: a hunk's lines, a node's words; and, with the marks
+ * there are once it's made, `now`, whether its file is read whole.
+ */
+export function remember(u: Units, now: ReadonlySet<string>) {
+  const whole = new Map(
+    [...u.files.values()].flatMap((keys) =>
+      keys.every((k) => now.has(k))
+        ? keys.map((k) => [k, keys.length] as const)
+        : []
+    )
+  );
+  return (k: string) => {
+    const at = u.lines.get(k);
+    const node = at ? undefined : u.words.get(k);
+    const pair = node && pairAt(node.v, node.id);
+    const held = whole.get(k);
+    return {
+      ...(at ?? (pair && { lines: wordsNow(pair) })),
+      ...(held !== undefined && { whole: held }),
+    };
+  };
+}
 
 /** A mark of a node's words by the node alone: what it hashes, their text, left out. */
 const nodeOf = (mark: string) => mark.slice(0, mark.lastIndexOf(":"));
@@ -43,7 +58,7 @@ const nodeOf = (mark: string) => mark.slice(0, mark.lastIndexOf(":"));
 /**
  * What you checked and has moved since, by its mark now: a hunk by the lines it shares with one you checked, a node's words by its name.
  * `had` is what you had checked, `of` what each mark remembers. What no mark remembers is new to you, and never here; and each mark says
- * what one thing was, as lines you read are new to you where they're pasted.
+ * what one thing was, as lines you read are new to you where they're pasted: one you've checked again since is that one's.
  */
 export function movedIn(
   u: Units,
@@ -66,6 +81,21 @@ export function movedIn(
       const its = files.get(m.file) ?? new Set();
       its.add(m as Marked & { lines: string[] });
       files.set(m.file, its);
+    }
+  }
+  for (const k of u.all) {
+    const again = had.has(k) ? of[k] : undefined;
+    const now = u.lines.get(k);
+    if (again && now) {
+      const its = files.get(now.file);
+      its?.delete(
+        lastReviewed(
+          now.lines,
+          [...its].filter((m) => m.at < again.at)
+        ) as Marked & { lines: string[] }
+      );
+    } else if (again && (words.get(nodeOf(k))?.at ?? "~") < again.at) {
+      words.delete(nodeOf(k));
     }
   }
   const out = new Map<string, Marked>();
@@ -92,32 +122,40 @@ export function movedIn(
 }
 
 /**
- * Whether something you checked has moved since, at the revision `rev`: what you checked reads otherwise now, a file you checked some of
- * holds more, or something came after what you said of the change.
+ * Whether something you checked has moved since, at the revision `rev`: what you checked reads otherwise now; or, as you last checked its
+ * file, a node's words its doc, something of it is gone or the file, read whole then, holds more. What you hadn't read then says nothing.
  */
 export function movedOn(
   u: Units,
   had: ReadonlySet<string>,
   of: Readonly<Record<string, Marked>>,
   moved: ReadonlyMap<string, Marked>,
-  rev: string | undefined,
-  said?: Verdict
+  rev: string | undefined
 ) {
   if (moved.size) {
     return true;
   }
-  const before = (at: string | undefined) => !!at && !!rev && !heldAt(at, rev);
-  const more = (keys: readonly string[]) => keys.some((k) => !had.has(k));
-  if (before(said?.rev) && more(u.all) && u.all.some((k) => had.has(k))) {
-    return true;
-  }
-  // Each file you checked something in at an earlier revision, though the change holds none of that any more; a node's words, its doc
-  const read = new Set(
-    Object.entries(of).flatMap(([k, m]) =>
-      before(m.rev) ? [m.file ?? k.slice(2, k.indexOf("#"))] : []
-    )
+  const live = new Set(u.all);
+  const by = Map.groupBy(
+    Object.entries(of),
+    ([k, m]) => m.file ?? k.slice(2, k.indexOf("#"))
   );
-  return [...u.files].some(([path, keys]) => read.has(path) && more(keys));
+  return [...u.files].some(([path, keys]) => {
+    const its = by.get(path);
+    if (!its || !rev || keys.every((k) => had.has(k))) {
+      return false;
+    }
+    const last = its.reduce((a, b) => (b[1].at > a[1].at ? b : a))[1].rev;
+    return (
+      !!last &&
+      !heldAt(last, rev) &&
+      its.some(
+        ([k, m]) =>
+          m.rev === last &&
+          (!live.has(k) || keys.length > (m.whole ?? Infinity))
+      )
+    );
+  });
 }
 
 /** How many lines around what moved are shown with it, as git shows them. */
@@ -260,14 +298,7 @@ export function useSince(
     const was = movedIn(u, at.marks, all);
     return {
       was,
-      there: movedOn(
-        u,
-        at.marks,
-        all,
-        was,
-        whole && revOf(whole),
-        reviewed.peek()[id]?.verdict
-      ),
+      there: movedOn(u, at.marks, all, was, whole && revOf(whole)),
     };
   }, [at?.marks, u, whole]);
   const there = !!at && (!!at.there || !!facts?.there);

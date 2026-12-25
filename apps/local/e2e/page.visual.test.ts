@@ -852,6 +852,32 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
     }
   });
 
+  test("a commit that lands on a doc half read brings no switch; on one read whole, what it adds does", async ({
+    page,
+  }) => {
+    const more = {
+      "docs/round.md": (t: string) =>
+        t.replace("└── Last House", "├── New Mews → by foot\n└── Last House"),
+    };
+    await read(page);
+    await row(page, "Mill Lane").locator(".ck").click();
+    await expect(row(page, "Mill Lane").locator(".ck")).toHaveClass(/done/);
+    let undo = commits(more);
+    try {
+      await again(page);
+      await expect(row(page, "New Mews")).toHaveCount(1);
+      await expect(since(page)).toHaveCount(0);
+      undo();
+      await checked(page);
+      undo = commits(more);
+      await again(page);
+      await expect(since(page)).toHaveAttribute("aria-pressed", "true");
+      expect(await names(page)).toEqual(["the round", "New Mews"]);
+    } finally {
+      undo();
+    }
+  });
+
   test("its state is one for Review, Diff and the Wizard; what you check there stays till you turn it", async ({
     page,
   }) => {
