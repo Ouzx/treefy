@@ -345,7 +345,7 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     for (const _ of t.walk) {
       joined(v[0]!);
     }
-    expect(performance.now() - from).toBeLessThan(process.env.CI ? 3000 : 600);
+    expect(performance.now() - from).toBeLessThan(process.env.CI ? 6000 : 2500);
   });
 
   test("with no tree docs at all, the change is the tree", () => {

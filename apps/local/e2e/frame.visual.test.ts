@@ -113,6 +113,12 @@ async function committed(
     await then();
   } finally {
     git("reset", "-q", "--hard", was);
+    // Read again by the server before the next test on it opens: else its page starts on this one's commit
+    const link = new URL(process.env.TREEFY_E2E_URL!);
+    await fetch(
+      `${link.origin}/api/review?project=tea-timer&entry=${big}&again=1`,
+      { headers: { authorization: `Bearer ${link.searchParams.get("key")}` } }
+    );
   }
 }
 
@@ -967,10 +973,11 @@ test.describe("your agent commits while you read", () => {
     const read = page.locator(".chgpane");
     await expect(row).toContainText("steep");
     await expect(card).toContainText("export function remind");
-    const top = () => read.evaluate((el) => el.scrollTop);
+    // Where it is on screen, not how far the pane is scrolled: a card above it may grow as its file comes
+    const top = () => card.evaluate((el) => el.getBoundingClientRect().top);
     await page.waitForTimeout(700);
     const was = await top();
-    expect(was).toBeGreaterThan(0);
+    expect(await read.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await committed(
       {
         "docs/brew.md": pot,
@@ -1056,6 +1063,28 @@ test.describe("your agent commits while you read", () => {
       await expect(page.locator(".onerow.sel")).toContainText("steep");
       await expect(page.locator(".oneread > h2")).toContainText("steep");
     });
+  });
+
+  test("Review: code a node names anew is said under its words, but where its card is right below", async ({
+    page,
+  }) => {
+    await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2`);
+    const names = page.locator(".oneread .saysof");
+    await expect(page.locator(".oneread")).toContainText("its record kept");
+    await expect(names).toHaveCount(0);
+    await committed(
+      {
+        "docs/brew.md": (text) =>
+          text.replace(
+            "src/timer.ts#steep\n",
+            "src/timer.ts#steep, src/teas.ts#teaOf\n"
+          ),
+      },
+      async () => {
+        await expect(names).toHaveText("Its code: teaOf", { timeout: 15_000 });
+        await expect(names.locator("ins")).toHaveText("teaOf");
+      }
+    );
   });
 
   test("the Wizard: the step you read stays the one you read, with one put before it", async ({
@@ -1194,7 +1223,8 @@ test.describe("words that read as they're meant", () => {
         .replaceAll(/&(after|have)=[^&]*/g, "");
       const res = await route.fetch({ url });
       const json = await res.json();
-      for (const s of json.docs[0].sections) {
+      // The page reads the change listed first too, which may hold no doc
+      for (const s of json.docs[0]?.sections ?? []) {
         s.lines.push(` ${long}`);
       }
       return route.fulfill({ response: res, json });

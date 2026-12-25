@@ -76,7 +76,7 @@ const docNamed = (cat: Catalog, from: string, link: string) => {
 /**
  * What a node says, to read: its line after its name, its notes and its section as one text, the words the change added and took away
  * marked in place, what it left alone folded between them. A reference is a word: pressed, what it names opens right there, over the
- * page (shared/named.ts#peek). With no change of its own code under it (`has`), or other code named than before, the code it names, last.
+ * page (shared/named.ts#peek). With no change of its own code under it (`has`), the code it names, last; with one, only what it names anew or no longer that isn't there.
  */
 export function NodeWords({ says, has }: { says: Says; has: boolean }) {
   const review = reviews.value.get(active.value ?? "");
@@ -96,23 +96,31 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
     () => prose(linesOf(o), (to) => cat && docNamed(cat, doc, to)),
     [o, cat]
   );
-  const refs = useMemo(() => {
-    const all = refsOf(o);
-    // Its own changes under it show its code; not that the change has it name another
-    return has && all.every((r) => r.op === " ") ? [] : all;
-  }, [o, has]);
   const listed = repoFiles();
-  const named = useMemo(
-    () => [
+  const named = useMemo(() => {
+    const all = refsOf(o).map((r) => ({
+      ...r,
+      at: fileNamed(doc, r.path, review),
+    }));
+    // Its changes under it show its code; not that the change has it name a file they aren't in, or one no longer
+    const under = new Set(
+      review?.links.flatMap((l) =>
+        o.pairs.some((p) =>
+          [p.now, p.was].some((x) => x?.v.doc.path === l.doc && x.id === l.node)
+        )
+          ? [l.file]
+          : []
+      )
+    );
+    const shows = has
+      ? all.filter((r) => r.op === "-" || (r.op === "+" && !under.has(r.at)))
+      : all;
+    return [
       ...new Map(
-        refs.map((r) => {
-          const path = fileNamed(doc, r.path, review);
-          return [`${path}#${r.symbol ?? r.line ?? ""}`, r];
-        })
+        shows.map((r) => [`${r.at}#${r.symbol ?? r.line ?? ""}`, r])
       ).values(),
-    ],
-    [refs, review, listed]
-  );
+    ];
+  }, [o, has, review, listed]);
   if (!text.length && !named.length) {
     return null;
   }
