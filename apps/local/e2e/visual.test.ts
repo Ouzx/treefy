@@ -1006,6 +1006,7 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     expect(await at()).toBe(was);
     // A note on its words, then folded away
     await said.locator("strong").dblclick();
+    await expect(page.locator(".mpop")).toBeVisible();
     await page.keyboard.press("KeyF");
     await page.keyboard.type("Why one?");
     await page.keyboard.press("Enter");
