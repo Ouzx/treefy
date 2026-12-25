@@ -47,6 +47,7 @@ export {
 } from "./follow";
 export {
   home,
+  modeSaid,
   patch,
   unquote,
   type FileChange,

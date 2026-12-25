@@ -60,6 +60,17 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
     expect(lastReviewed(now, [few, half])).toBe(half);
   });
 
+  test("a hunk whose lines are all as you reviewed them has nothing since, though its mark is another, as its file was made executable", () => {
+    const lines = ["-a", "+b"];
+    const marked = {
+      "c:a.sh:x": { file: "a.sh", lines, rev: "r1", at: at(9) },
+    };
+    expect(priorOf(new Set(), marked, "a.sh", [...lines])).toBeUndefined();
+    expect(priorOf(new Set(), marked, "a.sh", ["-a", "+b", "+c"])).toBe(
+      marked["c:a.sh:x"]
+    );
+  });
+
   test("each mark is compared with a hunk's lines once: a check elsewhere, which keeps both, diffs neither again", () => {
     const now = ["+one", "+two", "+three", "+four"];
     const a = {

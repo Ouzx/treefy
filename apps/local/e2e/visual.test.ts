@@ -2815,6 +2815,7 @@ test.describe("a file with no change of lines, and a card that can't be drawn", 
       for (const says of [
         "renamed from docs/guide.md",
         "renamed from src/rooms/tea/leaf.ts",
+        "now executable",
         "binary",
       ]) {
         await expect(

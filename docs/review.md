@@ -22,6 +22,7 @@ Legend: ① must read
 │   └── Its PR's base, given per repo → the newest commit it shares with origin's copy of that branch, else the local one → packages/core/src/review/target.ts#prBase
 │         a base neither has, or none given, reads as without one
 ├── 3. The changes, file by file → packages/core/src/git.ts
+│     a file made executable, or no longer, is one of them, though no line says it, and a check of its own or with its first change (packages/core/src/git.ts#patch, packages/core/src/marks.ts#changeMark)
 │     lines that aren't UTF-8 read as signs that stand for any letter, so their file's blob tells one from another, uncommitted too (packages/core/src/git.ts#garbled, packages/core/src/git.ts#patch, packages/core/src/review/target.ts#blobOf, packages/core/src/marks.ts#changeMark)
 ├── 4. The tree docs → packages/core/src/review/load.ts#load
 │     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), and what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)

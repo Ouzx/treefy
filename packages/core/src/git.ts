@@ -68,6 +68,7 @@ export interface Hunk {
  * an untracked file past the ones read keeps its size instead, where the `Io` gives one. One whose lines aren't UTF-8 (`garbled`) keeps
  * its blob id too. `unread` says why an untracked file's
  * lines weren't read. `retyped`, a file that became a link or the other way: its one hunk is all of both, no change of lines to undo.
+ * `executable`, one git's mode made a program, or a program no longer.
  */
 export interface FileChange {
   path: string;
@@ -75,11 +76,20 @@ export interface FileChange {
   status: Status;
   binary?: true;
   retyped?: true;
+  executable?: boolean;
   blob?: string;
   size?: number;
   hunks: Hunk[];
   unread?: string;
 }
+
+/** What a change did to its file's mode, in words; none where it left it. */
+export const modeSaid = ({ executable }: Pick<FileChange, "executable">) =>
+  executable === undefined
+    ? undefined
+    : executable
+      ? "now executable"
+      : "no longer executable";
 
 /** Whether a change's lines hold a sign that stands for a byte that isn't UTF-8: two such lines read alike whatever letters they hold, so only the file's blob tells them apart. */
 export const garbled = ({ hunks }: Pick<FileChange, "hunks">) =>
@@ -166,6 +176,8 @@ export function patch(text: string): FileChange[] {
       file.status = "added";
     } else if (line.startsWith("deleted file mode")) {
       file.status = "deleted";
+    } else if (line.startsWith("new mode ")) {
+      file.executable = line.endsWith("755");
     } else if (line.startsWith("index ")) {
       blob = /\.\.(0*[1-9a-f][0-9a-f]*)/.exec(line)?.[1];
     } else if (line.startsWith("Binary files ")) {

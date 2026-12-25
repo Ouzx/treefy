@@ -27,11 +27,14 @@ export const hash = (s: string) => {
 /**
  * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
  * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
- * hunks is marked by its new blob id when it has one (a binary), else by its status, and its size when it has one.
+ * hunks is marked by its new blob id when it has one (a binary), else by its status, and its size when it has one. What was done to the
+ * file's mode is checked with its first change, so one made executable after you checked it is to check again.
  */
 export function changeMark(f: FileChange, i: number) {
+  const mode =
+    i > 0 || f.executable === undefined ? "" : f.executable ? ":+x" : ":-x";
   if (i < 0) {
-    return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}`;
+    return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}${mode}`;
   }
   const { lines } = f.hunks[i]!;
   const before = f.hunks
@@ -42,7 +45,7 @@ export function changeMark(f: FileChange, i: number) {
         h.lines.every((l, k) => l === lines[k])
     ).length;
   // Lines that aren't UTF-8 are told apart by their file's blob
-  return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}`;
+  return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}${mode}`;
 }
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
@@ -394,7 +397,7 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
 }
 
 /**
- * The earlier version of a hunk you reviewed, when the hunk changed since: of the marks in its file that mark no hunk of the change
+ * The earlier version of a hunk you reviewed, when its lines changed since: of the marks in its file that mark no hunk of the change
  * now (`live`), the one whose lines share most of its own. Undefined when there is none.
  */
 export function priorOf(
@@ -408,5 +411,7 @@ export function priorOf(
       ? [m as Marked & { lines: string[] }]
       : []
   );
-  return was.length ? lastReviewed(lines, was) : undefined;
+  const last = was.length ? lastReviewed(lines, was) : undefined;
+  // The same lines still, as of a file only made executable since: nothing moved in them
+  return last && last.lines.join("\n") === lines.join("\n") ? undefined : last;
 }

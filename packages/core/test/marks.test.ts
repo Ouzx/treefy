@@ -67,6 +67,18 @@ describe("changeMark: a code change's mark, by its file and what it says", () =>
     ]);
   });
 
+  test("a file made executable after its lines were checked is to check again: with its first change, or alone", () => {
+    const f = file(hunk(" a", "-b", "+c"), hunk(" x", "-y", "+z"));
+    const now = { ...f, executable: true };
+    expect([changeMark(now, 0), changeMark(now, 1)]).toEqual([
+      "c:src/a.ts:zea519:+x",
+      "c:src/a.ts:u45ryu",
+    ]);
+    expect(changeMark({ ...file(), executable: false }, -1)).toBe(
+      "c:src/a.ts:modified:-x"
+    );
+  });
+
   test("a binary's mark follows its content: a hash of its new blob id; with none, its status", () => {
     const png = (blob?: string): FileChange => ({
       path: "logo.png",

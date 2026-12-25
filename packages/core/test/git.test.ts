@@ -116,6 +116,52 @@ describe("patch reads git diff output, file by file", () => {
     });
   });
 
+  test("a file made executable, or no longer, with other changes or none", () => {
+    const mode = (
+      name: string,
+      was: string,
+      now: string,
+      ...more: string[]
+    ) => [
+      `diff --git a/${name} b/${name}`,
+      `old mode ${was}`,
+      `new mode ${now}`,
+      ...more,
+    ];
+    const out = t(
+      ...mode("run.sh", "100644", "100755"),
+      ...mode("old.sh", "100755", "100644"),
+      ...mode(
+        "both.sh",
+        "100644",
+        "100755",
+        "index 1111111..2222222",
+        "--- a/both.sh",
+        "+++ b/both.sh",
+        "@@ -1 +1 @@",
+        "-a",
+        "+b"
+      ),
+      ...mode(
+        "new.sh",
+        "100644",
+        "100755",
+        "similarity index 100%",
+        "rename from was.sh",
+        "rename to new.sh"
+      ),
+      ""
+    );
+    expect(
+      patch(out).map((f) => [f.path, f.status, f.executable, f.hunks.length])
+    ).toEqual([
+      ["run.sh", "modified", true, 0],
+      ["old.sh", "modified", false, 0],
+      ["both.sh", "modified", true, 1],
+      ["new.sh", "renamed", true, 0],
+    ]);
+  });
+
   test("a hunk's lines are counted, so a line that reads like a header is content", () => {
     const out = t(
       "diff --git a/x.md b/x.md",

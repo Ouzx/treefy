@@ -1,3 +1,4 @@
+import { modeSaid } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -177,7 +178,7 @@ function Card({
   }, [hs]);
   const { dir, name: base } = splitPath(f.path);
   // An untracked file the review didn't read says why: over 1 MB, or past the first few hundred
-  const status = f.from
+  const kind = f.from
     ? `renamed from ${f.from}`
     : f.unread
       ? `${f.status}, not read: ${f.unread}`
@@ -188,6 +189,10 @@ function Card({
           : f.status === "modified"
             ? ""
             : f.status;
+  // Its mode once, on the card whose check holds it (packages/core/src/marks.ts#changeMark)
+  const status = [kind, its[0]!.i <= 0 && modeSaid(f)]
+    .filter(Boolean)
+    .join(", ");
   const at =
     parts.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane

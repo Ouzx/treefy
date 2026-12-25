@@ -3,6 +3,7 @@ import {
   flows,
   header,
   label,
+  modeSaid,
   mustRead,
   nodes,
   parse,
@@ -55,7 +56,9 @@ export function reviewMarkdown(
   );
   const must = new Map(r.docs.map((d) => [d.path, mustRead(parse(d.tree))]));
   for (const f of r.files) {
-    out.push(`- ${f.path} (${f.status}${f.from ? ` from ${f.from}` : ""})`);
+    out.push(
+      `- ${f.path} (${[`${f.status}${f.from ? ` from ${f.from}` : ""}`, modeSaid(f)].filter(Boolean).join(", ")})`
+    );
     const units = f.hunks.length
       ? f.hunks.map((h, i) => [i, header(h)] as const)
       : ([
