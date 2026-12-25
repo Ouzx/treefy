@@ -988,7 +988,11 @@ function Context({
   }, [v]);
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
-    calls: nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
+    // The one node of a step has its call by the step's title
+    calls:
+      shown.length === 1 && x === shown[0]
+        ? []
+        : nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,

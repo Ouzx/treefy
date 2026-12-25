@@ -1,10 +1,11 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
+import { savePrereview } from "../shared/notes";
 import { open } from "./open";
 import { test } from "./test";
 
@@ -582,6 +583,37 @@ test.describe("the Wizard keeps you in it", () => {
       "Ask for a tour",
       "Ask for a pre-review",
     ]);
+  });
+
+  test("your agent's call on a step's node is by its title, not on the row under it too", async ({
+    page,
+  }) => {
+    const store = join(
+      process.env.TREEFY_E2E_TEAPOT!,
+      "../tea-timer/.git/treefy"
+    );
+    savePrereview(store, {
+      entry: "branch:wt/big",
+      steps: [
+        {
+          at: { doc: "docs/brew.md", node: "steep" },
+          call: "?",
+          text: "Is the record kept twice?",
+          title: "The record",
+        },
+      ],
+      title: "Pre-review",
+      written: "2026-12-01T10:00:00Z",
+    });
+    try {
+      await open(page, `#wizard?entry=${big}&step=0`);
+      await expect(page.locator(".wcard > h2 .cpw")).toHaveCount(1);
+      await expect(page.locator(".wctx .cpw")).toHaveCount(0);
+    } finally {
+      rmSync(
+        join(store, "prereviews", `${encodeURIComponent("branch:wt/big")}.json`)
+      );
+    }
   });
 
   test("a node's words are read once, under its flow, which says its name alone there; no count of what its cards count, no path in a title", async ({
