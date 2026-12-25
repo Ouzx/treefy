@@ -81,9 +81,12 @@ describe("the tour's words: keys drawn as keys, and the idea treefy is built on"
   });
 
   test("a step for the review session says it's how you talk to your agent; Review and the Wizard carry the idea", () => {
-    const session = STEPS.find((s) => s.target === ".dockfab")!;
+    const session = STEPS.find((s) => s.target === ".edgetab")!;
     expect(session.text).toMatch(/talk to your agent/i);
     expect(session.text).toMatch(/treefy notes/);
+    // A note is written where you are; the window is for changing one
+    expect(keysOf(session)).toEqual(["note"]);
+    expect(session.text).toMatch(/must-fix/);
     const review = STEPS.find((s) => s.target === ".flowpane")!;
     expect(review.text).toMatch(/A to Z|alphabetical/i);
     const wizard = STEPS.find((s) => s.target === ".wside")!;
@@ -93,14 +96,14 @@ describe("the tour's words: keys drawn as keys, and the idea treefy is built on"
 
 describe("the review session's parts, walked with it open", () => {
   test("after the step that introduces it, the tour opens the session and points at its header, notes, kinds, field and copy, in order", () => {
-    const at = STEPS.findIndex((s) => s.target === ".dockfab");
+    const at = STEPS.findIndex((s) => s.target === ".edgetab");
     const parts = STEPS.slice(at + 1).filter((s) => s.session);
     expect(parts.map((s) => s.target)).toEqual([
       ".dockh",
       ".dockl",
       ".nkinds",
       ".dockc textarea",
-      ".dockf .vivid",
+      '.dockh [data-keys="copyNotes"]',
     ]);
     expect(STEPS.slice(at + 1, at + 1 + parts.length)).toEqual(parts);
     expect(STEPS.filter((s) => s.session)).toHaveLength(parts.length);
@@ -111,9 +114,9 @@ describe("the review session's parts, walked with it open", () => {
     expect(kinds.text).toMatch(/must-fix/i);
     expect(kinds.text).toMatch(/question/i);
     expect(kinds.text).toMatch(/FYI/);
-    expect(STEPS.find((s) => s.target === ".dockf .vivid")!.text).toMatch(
-      /one prompt/
-    );
+    expect(
+      STEPS.find((s) => s.target === '.dockh [data-keys="copyNotes"]')!.text
+    ).toMatch(/one prompt/);
   });
 });
 

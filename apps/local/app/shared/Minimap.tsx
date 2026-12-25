@@ -35,7 +35,7 @@ const COLOR: Record<Mark["kind"], string> = {
  * A card's minimap (the setting Minimap: Auto on a card longer than about two screens, On on every card, Off on none): a thin strip
  * held at the card's right edge as you read down it, the card's changes on it, removed red and added green, a selection's other
  * matches beside them in its highlight's accent, your agent's marks by call at its right, and the view's place drawn; a press or a
- * drag there scrolls that part of the card to the view's middle. Its foot stays put, 88 px over the pane's foot, wherever its top
+ * drag there scrolls that part of the card to the view's middle. Its foot stays put, at the pane's foot, wherever its top
  * sits (shared/minimap.ts#reach); it goes up with the card's end. Drawn on a canvas, again as the card's size, the theme or the color
  * theme changes, and only while its card is near the view, so a card of thousands of lines costs a few rectangles and a PR of
  * hundreds of cards only the ones in sight. As wide as the setting Minimap size says.
@@ -72,11 +72,12 @@ export function Minimap({
     if (!el || !pane || !w || !c || !v) {
       return;
     }
-    // The strip's drawn length, none while it shows none; the card body's height; where it's held, down the pane; whether the card
-    // is near the view
+    // The strip's drawn length, none while it shows none; the card body's height; where it's held, down the pane; what's held over the
+    // pane's foot, as the Wizard's bar; whether the card is near the view
     let strip = 0;
     let height = 0;
     let held = 0;
+    let bar = 0;
     let frame = 0;
     let near = false;
     // Zen's slide under way: the strip's own motion, in step with the page's
@@ -91,10 +92,9 @@ export function Minimap({
       const top = p.top / z + pane.clientTop + dy;
       // The pane's part in sight: zen's slide moves the page by a transform, its foot past the window's a moment
       const sight = Math.min(pane.clientHeight, innerHeight / z - top);
-      // Its foot over the pane's foot, its marks clear of the review session's button; shorter while its top is lower, by scale, so
-      // nothing lays out again as you scroll. Up with the card's end once it is in view, a few pixels over it, whole: the card would
+      // Its foot at the pane's foot; shorter while its top is lower, by scale, so nothing lays out again as you scroll. Up with the card's end once it is in view, a few pixels over it, whole: the card would
       // cut the strip's foot off, a change near the file's end with it
-      const shown = reach(Math.max(held, at - top), sight, height);
+      const shown = reach(Math.max(held, at - top), sight - bar, height);
       const k = shown / strip;
       const up = lift(at, shown, b.bottom / z + dy - 4);
       const box = viewBox(b.top / z + dy, height, top, sight, strip);
@@ -127,10 +127,12 @@ export function Minimap({
         w.classList.remove("on");
         return;
       }
-      // Under the card's header where it sticks, down to above the review session's button, which floats over the window's foot: a
-      // change near a long file's end is marked there; a short card's as long as the card
+      // Under the card's header where it sticks, down to the pane's foot: a change near a long file's end is marked there; a short
+      // card's as long as the card
       const hold = heldAt();
-      const next = reach(hold, pane.clientHeight, height);
+      bar =
+        pane.querySelector<HTMLElement>(":scope > .wnav")?.offsetHeight ?? 0;
+      const next = reach(hold, pane.clientHeight - bar, height);
       const z = zoomOf();
       const top = el.getBoundingClientRect().top;
       const els = [...el.querySelectorAll<HTMLElement>(".hpart")];

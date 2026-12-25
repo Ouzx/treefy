@@ -269,7 +269,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
     });
 
   for (const size of [1, 1.2]) {
-    test(`at ${size * 100}%: 88 px over the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
+    test(`at ${size * 100}%: at the pane's foot, the card's top in sight or its header held, in zen and while it slides`, async ({
       page,
     }) => {
       // On the browser's own frames, which place the strip as the page scrolls
@@ -290,7 +290,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
           .evaluate((p, y) => (p.scrollTop = y), top);
         // Settled: as the page opens, the card still grows as its file is read and colored, and its strip is placed again
         await expect
-          .poll(async () => Math.abs((await foot(page)) - 88), {
+          .poll(async () => Math.abs((await foot(page)) - 4), {
             message: `at ${top}`,
             timeout: 3000,
           })
@@ -377,7 +377,7 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         );
         if (
           Math.max(
-            ...feet.filter((x) => !Number.isNaN(x)).map((x) => Math.abs(x - 88))
+            ...feet.filter((x) => !Number.isNaN(x)).map((x) => Math.abs(x - 4))
           ) >= 2 ||
           feet.some(Number.isNaN)
         ) {
@@ -387,10 +387,10 @@ test.describe("a long card's strip ends in one place (round 15)", () => {
         expect(read.length).toBeGreaterThan(5);
         expect(feet.length - read.length).toBeLessThan(2);
         expect(
-          Math.max(...read.map((x) => Math.abs(x - 88))),
+          Math.max(...read.map((x) => Math.abs(x - 4))),
           feet.map((x) => Math.round(x)).join(" ")
         ).toBeLessThan(2);
-        expect(Math.abs((await foot(page)) - 88)).toBeLessThan(1);
+        expect(Math.abs((await foot(page)) - 4)).toBeLessThan(1);
       };
       await slide(async () => {}, true);
       await slide(async () => {}, true);

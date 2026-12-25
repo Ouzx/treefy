@@ -29,7 +29,6 @@
     .btn[aria-label],
     .flowpane .phead .btn,
     .cm,
-    .dockfab,
     .flowopen,
     .shapes,
     .sx-mode
@@ -49,10 +48,6 @@
 }
 .show-keys .sx-mode[data-cap]::after {
   right: 13px;
-}
-.show-keys .dockfab[data-cap]::after {
-  right: 2px;
-  bottom: 2px;
 }
 /* In a menu, at the end of the row's words, in their column; in a field, at its end */
 .show-keys .mi[data-cap] > :nth-child(2),

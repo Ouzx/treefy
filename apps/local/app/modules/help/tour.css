@@ -1,5 +1,5 @@
-/* The app's tour: a ring that glides to the part a step points at, a card that stays bottom left; offered once beside the review
-   session's button */
+/* The app's tour: a ring that glides to the part a step points at, a card that stays bottom right, clear of the review session's
+   window at the left; offered once, there too */
 .tour-ring {
   position: fixed;
   z-index: 95;
@@ -17,7 +17,7 @@
 .tour-card {
   position: fixed;
   z-index: 96;
-  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
   bottom: max(16px, env(safe-area-inset-bottom, 0px));
   width: min(360px, calc(calc(100 * var(--vw)) - 32px));
   display: grid;
@@ -91,13 +91,13 @@
 }
 .tour-offer {
   position: fixed;
-  right: calc(max(18px, env(safe-area-inset-right, 0px)) + 66px);
-  bottom: calc(max(18px, env(safe-area-inset-bottom, 0px)) + 7px);
+  right: max(16px, env(safe-area-inset-right, 0px));
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
   z-index: 79;
   display: flex;
   gap: 8px;
   align-items: center;
-  max-width: min(360px, calc(calc(100 * var(--vw)) - 100px));
+  max-width: min(360px, calc(calc(100 * var(--vw)) - 32px));
   padding: 8px 8px 8px 16px;
   border: 1px solid var(--border);
   border-radius: 999px;

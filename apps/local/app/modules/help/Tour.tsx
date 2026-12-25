@@ -136,7 +136,7 @@ export async function endTour(finished = false) {
 }
 
 /**
- * The tour on screen: a ring that moves to the part a step points at, and a card that stays in one place, bottom left, with back,
+ * The tour on screen: a ring that moves to the part a step points at, and a card that stays in one place, bottom right, with back,
  * next and close and their keys. A key a step shows works there as in the app, and the card notices it quietly.
  */
 export function Tour() {
@@ -306,7 +306,7 @@ export function Tour() {
   );
 }
 
-/** Offered once, beside the review session's button: a short tour. No says where to find it later, then goes for good. */
+/** Offered once, at the page's foot: a short tour. No says where to find it later, then goes for good. */
 export function TourOffer() {
   const [later, setLater] = useState(false);
   if (
