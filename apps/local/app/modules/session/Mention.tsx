@@ -5,10 +5,12 @@ import { appWindow } from "../../shared/appwin";
 import { CopyIcon, External, Message, Search } from "../../shared/icons";
 import { hit } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
+import { peek } from "../../shared/named";
 import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
 import { go, noting, project, route, toast, writeNote } from "../../store";
 import type { Anchor } from "../../types";
+import { findable } from "../find/FindBar";
 import { peekableAt, peekWord } from "../peek/Peek";
 import { anchorWords } from "./Session";
 
@@ -92,6 +94,30 @@ export function notePicked() {
   }
   writeNote(wordsPicked);
   return true;
+}
+
+/** The file a place names, at its line: right there over a change you read, else in Files. */
+function openFile({ at, on }: { at: Anchor; on: Element }) {
+  const { entry, side = "head" } = route.value;
+  const line = at.lines?.[0];
+  if (entry && findable()) {
+    peek(
+      {
+        path: at.file!,
+        line,
+        at: { entry, side: on.closest(".cl.del") ? "base" : "head" },
+      },
+      on
+    );
+  } else {
+    go({
+      view: "files",
+      file: at.file,
+      line,
+      symbol: undefined,
+      ...(entry && { entry, side }),
+    });
+  }
 }
 
 /**
@@ -312,22 +338,8 @@ export function Mention() {
             </button>
           )}
           {menu.at.file && (
-            // The file in Files, at the line: from a change, after it; from a peek or the file itself, where it was
-            <button
-              type="button"
-              onClick={done(() =>
-                go({
-                  view: "files",
-                  file: menu.at.file,
-                  line: menu.at.lines?.[0],
-                  symbol: undefined,
-                  entry: route.value.entry,
-                  side: route.value.entry
-                    ? (route.value.side ?? "head")
-                    : undefined,
-                })
-              )}
-            >
+            // The file at the line: over a change you read, as after it or, on a line it took away, before it; elsewhere in Files
+            <button type="button" onClick={done(() => openFile(menu))}>
               <External size={14} /> Open the file
               {menu.at.lines ? ` at line ${menu.at.lines[0]}` : ""}
             </button>

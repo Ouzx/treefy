@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import {
   useEffect,
   useLayoutEffect,
@@ -15,6 +16,7 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import { ArrowLeft, Check, FileIcon } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   inField,
   keyName,
   stepTo,
@@ -43,6 +45,7 @@ import {
   toast,
   writeNote,
 } from "../../store";
+import type { Route } from "../../store";
 import { findOpen } from "../find/FindBar";
 import { MISSING } from "../wizard/walk";
 import { cardsOf, changesFor } from "./cards";
@@ -57,11 +60,13 @@ import {
   partsOf,
   placeOf,
   rowsOf,
+  sameIn,
   shows,
 } from "./one";
-import type { One } from "./one";
+import type { One, OneTree } from "./one";
 import {
   allRead,
+  cardInView,
   check,
   flipSince,
   hunkIn,
@@ -72,7 +77,7 @@ import {
 import { folded, Tree } from "./Tree";
 import { useAltWheel, wheelStop } from "./wheel";
 
-/** Every change of the review beside the tree, file by file, in place of the picked node's; the filter's menu turns it. */
+/** Every change of the review beside the tree, file by file, in place of the picked node's; the filter's menu turns it, for that visit. */
 export const wide = signal(false);
 
 /** A node beside the tree as it's read: itself, or one of those a pick shows together, with its changes the filter lets through. */
@@ -93,18 +98,21 @@ export function Panes({
   views,
   u,
   gen,
+  end,
 }: {
   review: Review;
   views: DocView[];
   u: Units;
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
+  /** What's next once all of it is read: the verdict, after words of its own, so a second press where the button was judges nothing. */
+  end: ComponentChildren;
 }) {
-  const r = route.value;
+  const at = route.value;
   const p = project.value!;
   const m = marks.value;
-  const excused = excusedIn(r.entry ?? "", review);
-  const pre = prereviews.value.get(r.entry ?? "");
+  const excused = excusedIn(at.entry ?? "", review);
+  const pre = prereviews.value.get(at.entry ?? "");
   // What it calls fine to skim has no mark
   const calls = useMemo(
     () => pre?.steps.filter((s) => s.call && s.call !== "✓") ?? [],
@@ -116,6 +124,14 @@ export function Panes({
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const { walk } = tree;
+  // The change read again, as its agent commits, may have put a node or a change before the ones you're on: those stay the ones you're on
+  const stood = useRef<{ at: Route; tree: OneTree; pick: One; mark?: string }>(
+    undefined
+  );
+  const r = useMemo(
+    () => stayedAt(at, tree, review, u, stood.current),
+    [at, tree, review, u]
+  );
   const left = (o: One) => o.own.some((k) => !marks.value.has(k));
 
   // What's folded and unfolded by hand; all of it unfolded at once, and back
@@ -160,6 +176,12 @@ export function Panes({
       fill(placeOf(pick));
     }
   }, [asked, pick]);
+  useLayoutEffect(() => {
+    stood.current = { at, tree, pick, mark: u.change.get(change ?? "") };
+    if (r !== at) {
+      fill(r);
+    }
+  });
 
   // What's read beside it, node by node, and every change in it once, as the keys walk them
   const reads = useMemo<Read[]>(() => {
@@ -190,6 +212,8 @@ export function Panes({
   const items = cards.flat();
   const item = items.find((x) => x.key === change);
   const cardOf = (it: Item) => cards.find((c) => c.includes(it)) ?? [it];
+
+  useEffect(() => () => void (wide.value = false), []);
 
   const panes = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
@@ -272,7 +296,7 @@ export function Panes({
     const marked = cardEl(acted.current);
     const quiet = pressed();
     acted.current = undefined;
-    if (!quiet && change) {
+    if (!quiet && change && r === at) {
       revealCard(cardEl(change), marked, change);
     }
   }, [change]);
@@ -410,19 +434,13 @@ export function Panes({
         );
       }
     };
-    here.read = () => read.current;
+    // The message open over the code, by its key, before it
+    here.read = () => document.querySelector(".rmsg:focus") ?? read.current;
     return () => void ((here.note = undefined), (here.read = undefined));
   });
   // The card heading the pane: the change the keys start from when none is picked
   const inView = () => {
-    const box = read.current;
-    if (!box) {
-      return;
-    }
-    const top = box.getBoundingClientRect().top;
-    const card = [...box.querySelectorAll<HTMLElement>(".chg[data-hunk]")].find(
-      (c) => c.getBoundingClientRect().bottom > top + 1
-    );
+    const card = cardInView(read.current);
     return card && items.find((x) => x.key === card.dataset.hunk);
   };
   // At the first change or the last: what's picked blinks, and it says where to go from there; before the first, the node's words again
@@ -517,6 +535,9 @@ export function Panes({
       if (!k) {
         return;
       }
+      if (stillDown(e, k)) {
+        return e.preventDefault();
+      }
       // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
       pressed();
       acted.current = undefined;
@@ -581,10 +602,9 @@ export function Panes({
         const keys = at
           ? items.map((x) => u.change.get(x.key) ?? "")
           : marksOf(covers(pick, shut(pick)));
-        // All of it reviewed already, Space goes on to the next with something left; held down, it doesn't
+        // All of it reviewed already, Space goes on to the next with something left
         if (
           k === "act" &&
-          !e.repeat &&
           !wide.value &&
           keys.every((x) => marks.value.has(x))
         ) {
@@ -779,9 +799,8 @@ export function Panes({
             })
           }
         >
-          <h2 class={!wide.value && pick.kind === "del" ? "k-del" : ""}>
-            {wide.value ? "Every change, file by file" : pick.name}
-            {!wide.value && <How o={pick} />}
+          <h2>
+            {wide.value ? "Every change, file by file" : <Called o={pick} />}
           </h2>
           {!wide.value &&
             wordsOf(pick, alone && itemsOf(pick, review).length > 0)}
@@ -792,9 +811,8 @@ export function Panes({
                   <div key={x.o.key}>{cardsIn(x)}</div>
                 ) : (
                   <section class="onepart" key={x.o.key}>
-                    <h3 class={x.o.kind === "del" ? "k-del" : ""}>
-                      {x.o.name}
-                      <How o={x.o} />
+                    <h3>
+                      <Called o={x.o} />
                     </h3>
                     {wordsOf(x.o, x.items.length + x.off > 0)}
                     {cardsIn(x)}
@@ -828,18 +846,60 @@ export function Panes({
               {next && <span class="faint">{next.name}</span>}
             </div>
           )}
+          {end && <div class="onenext">{end}</div>}
         </article>
       </section>
     </div>
   );
 }
 
-/** What the change did to a node, in a word, where its marked words don't say it: new, removed, or moved. */
-const How = ({ o }: { o: One }) =>
-  o.kind === "add" ? (
-    <span class="onesaid add">new</span>
-  ) : o.kind === "del" ? (
-    <span class="onesaid del">removed</span>
-  ) : o.from ? (
-    <span class="onesaid">moved from {o.from}</span>
-  ) : null;
+/**
+ * The route, in the change read again since `was`: the node and the change picked where they are now, each the one it was; the change
+ * gone, another of its file that the node explains, else none.
+ */
+function stayedAt(
+  at: Route,
+  tree: OneTree,
+  review: Review,
+  u: Units,
+  was: { at: Route; tree: OneTree; pick: One; mark?: string } | undefined
+): Route {
+  if (!was || was.at !== at || was.tree === tree || at.doc === undefined) {
+    return at;
+  }
+  // Reworded, it's no longer that name: the one in its place is it
+  const same = sameIn(tree, was.pick) ?? tree.at(at.doc, at.node);
+  if (!same) {
+    return at;
+  }
+  const { doc, node } = placeOf(same);
+  const { file } = at;
+  const its = changesFor("file", review, undefined, undefined, file).filter(
+    (x) => u.change.get(x.key) === was.mark
+  );
+  const to =
+    at.hunk === undefined
+      ? undefined
+      : (its.find((x) => x.i === at.hunk) ??
+        its[0] ??
+        covers(same, true)
+          .flatMap((o) => itemsOf(o, review))
+          .find((x) => x.f.path === file));
+  return doc === at.doc && node === at.node && to?.i === at.hunk
+    ? at
+    : { ...at, doc, node, hunk: to?.i, file: to && file };
+}
+
+/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
+const Called = ({ o }: { o: One }) => (
+  <>
+    <span class={o.kind === "del" ? "k-del" : ""}>{o.name}</span>
+    {o.kind === "add" ? (
+      <span class="onesaid add">new</span>
+    ) : o.kind === "del" ? (
+      <span class="onesaid del">removed</span>
+    ) : (
+      o.from && <span class="onesaid">moved from {o.from}</span>
+    )}
+  </>
+);

@@ -1,5 +1,4 @@
-/* A phone's width: Help's rows one under another and its sub-tabs scrolled sideways, the PRs' map without its own legend, which H
-   and the box's Legend show */
+/* A phone's width: Help's rows one under another and its sub-tabs scrolled sideways */
 @media (max-width: 560px) {
   .modal .mb,
   .modal .mb > .lgd {
@@ -15,8 +14,5 @@
   }
   .tours-pick .seg button {
     flex: none;
-  }
-  .atlas-wrap .legend {
-    display: none;
   }
 }

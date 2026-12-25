@@ -68,6 +68,8 @@
   overflow: hidden;
 }
 .prose {
+  /* A word longer than its line goes on under it, never past the page's edge; a table's columns stay as wide as their words */
+  overflow-wrap: break-word;
   margin-top: 32px;
   font-size: var(--text-lg);
   line-height: calc(1.7 * var(--space, 1));

@@ -29,6 +29,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   keyName,
   stepTo,
   twice,
@@ -73,6 +74,8 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { NamedCode, NodeCard } from "../review/NodeCard";
 import {
   AllButton,
+  allRead,
+  cardInView,
   check,
   docRows,
   doubtsOf,
@@ -89,7 +92,16 @@ import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
-import { autoTour, fromTour, HEAD, marksOf, stepId, wasOf } from "./steps";
+import {
+  autoTour,
+  fromTour,
+  HEAD,
+  marksOf,
+  stayedOn,
+  stepId,
+  turnOf,
+  wasOf,
+} from "./steps";
 import type { Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
@@ -220,8 +232,24 @@ function Walk({
   }, [review, steps]);
   const seenKey = `treefy:seen:${name.value}:${id}`;
   const seen = seenAt(seenKey);
-  const i = Math.max(0, Math.min(steps.length - 1, route.value.step ?? 0));
+  // The walk made again, as its agent commits or writes a tour, may have put a step before the one you read: that one stays the one
+  const { step: asked } = route.value;
+  const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
+  const i = useMemo(() => {
+    const at = Math.max(0, Math.min(steps.length - 1, asked ?? 0));
+    const was = read.current;
+    return was && was.steps !== steps && was.asked === asked
+      ? stayedOn(steps, was.step, at)
+      : at;
+  }, [steps, asked]);
   const step = steps[i];
+  const me = step && turnOf(steps, i);
+  useLayoutEffect(() => {
+    read.current = step && { asked, steps, step };
+    if (i !== (asked ?? 0)) {
+      fill({ step: i });
+    }
+  });
   const calls =
     step?.v && step.node !== undefined
       ? nodeCalls(
@@ -303,11 +331,13 @@ function Walk({
       to(i + 1);
     }
   };
-  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next
+  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next, its keys said to a
+  // press that had nothing left to mark
   const finish = () => {
     if (!step) {
       return;
     }
+    const was = over;
     markStep(i, true);
     const skipped = steps.findIndex((_, k) => !doneAt(k));
     if (i < steps.length - 1) {
@@ -315,6 +345,8 @@ function Walk({
     } else if (skipped !== -1) {
       to(skipped);
       toast(`Back to step ${skipped + 1}, which you skipped`, "edge");
+    } else if (was) {
+      allRead();
     }
   };
   // F, anywhere, adds the step to the review session
@@ -326,7 +358,7 @@ function Walk({
   });
   useLayoutEffect(
     () => document.querySelector(".wmain")?.scrollTo({ top: 0 }),
-    [i]
+    [me]
   );
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
@@ -382,7 +414,7 @@ function Walk({
     const go = into.current;
     into.current = false;
     setPick(go ? HEAD : undefined);
-  }, [i]);
+  }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
@@ -487,6 +519,7 @@ function Walk({
         "down",
         "out",
         "in",
+        ...(pick === undefined ? [] : (["close"] as const)),
         "uncheck",
         "fold",
         "sinceWhole",
@@ -502,6 +535,9 @@ function Walk({
       ]);
       if (!k) {
         return;
+      }
+      if (stillDown(e, k)) {
+        return e.preventDefault();
       }
       const last = first.current;
       first.current = undefined;
@@ -556,7 +592,7 @@ function Walk({
             stops.find((x) => x.key === left.current.get(i))?.key ?? HEAD
           );
         }
-      } else if (k === "out") {
+      } else if (k === "out" || k === "close") {
         if (pick !== undefined) {
           left.current.set(i, pick);
           setPick(undefined);
@@ -597,7 +633,11 @@ function Walk({
       } else if (k === "sinceWhole") {
         flipSince(cardEl(pick));
       } else if (k === "moreUp" || k === "moreDown") {
-        openMore(cardEl(pick), main.current, k === "moreUp");
+        openMore(
+          cardEl(pick) ?? cardInView(main.current),
+          main.current,
+          k === "moreUp"
+        );
       } else if (k === "jumpUp" || k === "jumpDown") {
         jump(k === "jumpDown");
       } else if (k === "fold") {
@@ -611,8 +651,8 @@ function Walk({
       } else {
         // Space, or Ctrl and Space, on the card picked, else on the step: Space alone only marks
         const on = k !== "uncheck";
-        // All of the step reviewed already, Space goes on into the next; held down, it doesn't
-        if (card && on && !e.repeat && step?.keys.length && doneAt(i)) {
+        // All of the step reviewed already, Space goes on into the next
+        if (card && on && step?.keys.length && doneAt(i)) {
           into.current = true;
           finish();
         } else if (card) {
@@ -779,9 +819,9 @@ function Walk({
         </ol>
       </aside>
       <SideLine name="steps" keys />
-      <main class="wmain" ref={main}>
+      <section class="wmain" ref={main} aria-label="The step">
         {step ? (
-          <div class="wcard" key={i} data-at={JSON.stringify(step.at)}>
+          <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
               {step.title}
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
@@ -907,7 +947,7 @@ function Walk({
             </button>
           </div>
         )}
-      </main>
+      </section>
     </div>
   );
 }
@@ -955,13 +995,19 @@ function Context({
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,
+    // Said whole under the tree: the step's own, and one pressed
+    read: x === look || shown.includes(x),
   });
+  // A flow's first node is most often its title; where it isn't, the doc's is over it
+  const [root = ""] = v.m.names.values();
+  const { path, title } = v.doc;
   return (
     <div class="wctx">
-      <div class="wch">
-        <span>{v.doc.title}</span>
-        <span class="mono faint">{v.doc.path}</span>
-      </div>
+      {!root.toLowerCase().startsWith(title.toLowerCase()) && (
+        <div class="wch" title={path}>
+          {title}
+        </div>
+      )}
       <FlowTree
         tree={v.m.tree}
         doc={v.doc.path}

@@ -25,6 +25,8 @@ export interface Decor {
   hidden?: number;
   /** The pre-review's calls on it, behind your agent's mark: the worst one's, which shows them hovered and opens them pressed. */
   calls?: readonly TourStep[];
+  /** What it says is read beside the tree: its name alone here, on its one line. */
+  read?: boolean;
 }
 
 type Place = { path: string; line?: number; symbol?: string };
@@ -160,6 +162,7 @@ function Block({
             pills={pills}
             full={full}
             root={g.depth === 0}
+            brief={d.read && !full}
           />
         </span>
         <span class="gside">
@@ -202,6 +205,7 @@ function Words({
   pills,
   full,
   root,
+  brief,
 }: {
   spans: Span[];
   words: (s: Span[]) => ComponentChildren;
@@ -210,6 +214,8 @@ function Words({
   full: boolean;
   /** A tree's root: on one line, its title alone sets the tree's width, what follows its colon fills what's left (shared/tree.ts#titled). */
   root: boolean;
+  /** Its name alone. */
+  brief?: boolean;
 }) {
   const fix = (list: Span[]) =>
     list.flatMap((s, j): Span[] =>
@@ -234,9 +240,18 @@ function Words({
       <span class="nm">
         {words(named.slice(0, lead))}
         {pills(marks)}
-        {words(cut?.[0] ?? named.slice(lead))}
+        {words(
+          cut
+            ? cut[0].map((s) =>
+                brief && s.kind === "text"
+                  ? { ...s, text: s.text.replace(/:$/, "") }
+                  : s
+              )
+            : named.slice(lead)
+        )}
       </span>
       {said.length > 0 &&
+        !brief &&
         (full ? (
           <span class="desc">{words(said)}</span>
         ) : (
@@ -360,7 +375,7 @@ export function Guides({
 
 /**
  * Your round check: empty, filled as far as it is reviewed (share, 0 to 1), or done; its tooltip says it's yours, as your agent's
- * marks say they're its (bits.tsx#CallMark).
+ * marks say they're its (shared/calls.tsx#CallMark).
  */
 export function CheckButton({
   state,

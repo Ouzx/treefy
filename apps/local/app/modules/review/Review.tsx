@@ -182,6 +182,14 @@ export const hunkIn = (root: ParentNode | null | undefined, key: string) =>
     (e) => e.dataset.hunk === key
   );
 
+/** The card heading a pane, by its top: the one the keys start from when none is picked. */
+export const cardInView = (pane: Element | null | undefined) => {
+  const top = pane?.getBoundingClientRect().top ?? 0;
+  return [
+    ...(pane?.querySelectorAll<HTMLElement>(".chg[data-hunk]") ?? []),
+  ].find((c) => c.getBoundingClientRect().bottom > top + 1);
+};
+
 export const what = (r: Review) =>
   r.target.kind === "branch"
     ? `the branch ${r.target.name}`
@@ -278,7 +286,7 @@ export function check(
     : flow
       ? `Flow reviewed: ${titles.get(flow[0]) ?? flow[0]}`
       : fresh.length || !held
-        ? `${on ? "Marked" : "Unmarked"} ${plural(fresh.length, kind === "code" ? "change" : "mark")} reviewed`
+        ? `Marked ${kind === "code" ? plural(fresh.length, "change") : "a node"} ${on ? "" : "not "}reviewed`
         : "Nothing marked";
   const text = held ? `${said} · ${held} must-read to check one by one` : said;
   if (fresh.length || also) {
@@ -419,10 +427,19 @@ function Workspace({
     kept.set(MESSAGE, on);
     setTold(on);
   };
-  // A note's place in the message opens it (shared/from.ts#placeRoute)
+  // Opened while the header is a line, it takes the focus, which lays the header whole over what you read (modules/shell/zen.ts)
+  const reach = () =>
+    requestAnimationFrame(() => {
+      if (document.documentElement.dataset.zen === "slim") {
+        document.querySelector<HTMLElement>(".rmsg")?.focus();
+      }
+    });
+  // Asked for by the box or a note's place in it (shared/from.ts#placeRoute): opened each time, so the route forgets it at once
   useEffect(() => {
-    if (r.mode === "pr" && !open) {
+    if (r.mode === "pr") {
       setTold(true);
+      fill({ mode: undefined });
+      reach();
     }
   }, [r.mode]);
   // The filter, over all of the change
@@ -466,6 +483,7 @@ function Workspace({
       } else if (k === "description") {
         if (message.length) {
           tell(!open);
+          reach();
         } else {
           toast("This change has no PR message");
         }
@@ -481,6 +499,7 @@ function Workspace({
     return () => document.removeEventListener("keydown", keys);
   });
   const total = u.files.size;
+  const over = total > 0 && done === total;
   const [pr] = prs;
   // A commit by itself goes by what it says
   const lone = entry?.target.kind === "commit";
@@ -570,8 +589,8 @@ function Workspace({
                 {done}/{total}
               </span>
             </span>
-            {/* All read, what's left is to say so */}
-            {whole && (done === total || verdicts.value[id]) && (
+            {/* What was said of it, and with nothing in it to check, what to say; all read, that comes where the reading ends (Panes) */}
+            {whole && !over && (!total || verdicts.value[id]) && (
               <VerdictBar entry={id} r={whole} />
             )}
           </div>
@@ -580,7 +599,25 @@ function Workspace({
           <Rounds review={review} />
         </div>
       </ZenHead>
-      <Panes review={review} views={views} u={u} gen={gen} />
+      <Panes
+        review={review}
+        views={views}
+        u={u}
+        gen={gen}
+        end={
+          whole &&
+          over && (
+            <>
+              <span class="faint">
+                {r.commits
+                  ? "These commits are reviewed"
+                  : "All of it is reviewed"}
+              </span>
+              <VerdictBar entry={id} r={whole} words />
+            </>
+          )
+        }
+      />
     </div>
   );
 }

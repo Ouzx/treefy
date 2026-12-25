@@ -112,8 +112,8 @@ const gap = (key: string, h: number) => (
  * once; the rest stand as empty room of their height. A row is measured once drawn; one not drawn yet is a line high, or, where
  * lines wrap, as many lines as its text (`lens`, in characters) fills. Rows are drawn on the scroll itself, past the view either way
  * by more than a fast frame scrolls (shared/stretch.ts#stretchFor), never a frame late; a list the view left far behind draws none, so a
- * long page read to its end holds no more rows than its top. A short list draws whole while near the view. A row a peek hangs in
- * stays drawn. The list scrolls in the pane around it, else, `own`, it is its own pane.
+ * long page read to its end holds no more rows than its top. A short list draws whole while near the view. The list scrolls in the
+ * pane around it, else, `own`, it is its own pane.
  */
 export function VList({
   count,
@@ -159,10 +159,8 @@ export function VList({
     tops: new Float64Array(1),
     check: () => {},
   }));
-  // Each row's height once drawn; the rows a peek hangs in, kept drawn; and each row drawn, as last drawn, so Preact passes over it
-  // and a scroll draws only the rows it brings
+  // Each row's height once drawn; and each row drawn, as last drawn, so Preact passes over it and a scroll draws only the rows it brings
   const heights = useMemo(() => new Float64Array(count), [count]);
-  const keep = useMemo(() => new Set<number>(), [count]);
   const made = useMemo(() => new Map<number, VNode>(), [count, row]);
   const tops = useMemo(
     () =>
@@ -195,10 +193,6 @@ export function VList({
       const z = zoomIn(pane, p);
       top = (p.top + pane.clientTop * z - el.getBoundingClientRect().top) / z;
     }
-    // A row a peek was opened in since it drew stays drawn, wherever the view goes (modules/peek/Peek.tsx#openPeek)
-    for (const host of el.querySelectorAll(":scope > [data-vi] > .pk-host")) {
-      keep.add(Number((host.parentElement as HTMLElement).dataset.vi));
-    }
     if (onTop) {
       const [i] = rowsIn(st.tops, top, top + 1);
       if (i !== st.top) {
@@ -230,7 +224,7 @@ export function VList({
     return off;
   }, []);
 
-  // Each row drawn, measured: a height that changed redraws the room around them; a row a peek hangs in is kept drawn
+  // Each row drawn, measured: a height that changed redraws the room around them
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) {
@@ -255,12 +249,6 @@ export function VList({
         moved = true;
       }
       heights[i] = h;
-      // A peek hangs as a row's last child (modules/peek/Peek.tsx#openPeek)
-      if (r.lastElementChild?.classList.contains("pk-host")) {
-        keep.add(i);
-      } else {
-        keep.delete(i);
-      }
     }
     if (least < Infinity && least !== st.base) {
       st.base = least;
@@ -323,36 +311,29 @@ export function VList({
     vlists.set(box.current!, it);
   });
 
-  // The rows to draw: the stretch's, all of a short list's, and those kept; empty room of their height between them
+  // The rows to draw: the stretch's, or all of a short list's; empty room of the others' height before and after them
   const out: ComponentChildren[] = [];
   if (drawn) {
     const [a, b] = whole ? [0, count] : rowsIn(tops, drawn[0], drawn[1]);
-    const rows = [...keep].filter((i) => i < count && (i < a || i >= b));
-    for (let i = a; i < b; i++) {
-      rows.push(i);
+    if (b > a && tops[a]! > 0) {
+      out.push(gap(`g${a}`, tops[a]!));
     }
-    rows.sort((x, y) => x - y);
-    let at = 0;
-    for (const i of rows) {
-      if (tops[i]! > at) {
-        out.push(gap(`g${i}`, tops[i]! - at));
-      }
+    for (let i = a; i < b; i++) {
       let v = made.get(i);
       if (!v) {
         v = <Row key={keyOf ? keyOf(i) : i} i={i} row={row} />;
         made.set(i, v);
       }
       out.push(v);
-      at = tops[i + 1]!;
     }
-    if (total > at) {
-      out.push(gap("end", total - at));
+    const left = total - (b > a ? tops[b]! : 0);
+    if (left > 0) {
+      out.push(gap("end", left));
     }
     // Rows drawn no more are forgotten
-    if (made.size > rows.length * 2) {
-      const on = new Set(rows);
+    if (made.size > (b - a) * 2) {
       for (const i of made.keys()) {
-        if (!on.has(i)) {
+        if (i < a || i >= b) {
           made.delete(i);
         }
       }

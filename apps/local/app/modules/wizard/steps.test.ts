@@ -16,7 +16,7 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { autoTour, fromTour } = await import("./steps");
+const { autoTour, fromTour, stayedOn, turnOf } = await import("./steps");
 
 const file = (path: string): FileChange => ({
   path,
@@ -123,4 +123,19 @@ test("a node the change reworded is one step, with the marks of its words before
       "src/card.ts",
     ]);
   }
+});
+
+test("the step read is the same one in the walk made again: by what it is, else by its place, else where it was", () => {
+  const step = (title: string, node?: string) =>
+    ({ title, at: node ? { doc: "docs/a.md", node } : {} }) as never;
+  const was = [step("Paid", "Paid"), step("Sent", "Sent"), step("The rest")];
+  const now = [step("Kept", "Kept"), ...was];
+  expect(was.map((s, i) => stayedOn(now, s, i))).toEqual([1, 2, 3]);
+  // A tour written meanwhile names it its own way
+  const tour = [step("First, the post", "Sent"), step("Then the card", "Paid")];
+  expect(was.map((s, i) => stayedOn(tour, s, i))).toEqual([1, 0, 2]);
+  // Two of one name and place are two steps, each the same wherever it is
+  const twice = [step("Look"), step("Look")];
+  expect(turnOf(twice, 0)).not.toBe(turnOf(twice, 1));
+  expect(turnOf([step("Kept", "Kept"), ...twice], 2)).toBe(turnOf(twice, 1));
 });

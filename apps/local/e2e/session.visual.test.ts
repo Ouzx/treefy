@@ -481,6 +481,97 @@ test.describe("a button that asks your agent", () => {
   });
 });
 
+test("an ask not saved after you left its page says so where you are", async ({
+  page,
+}) => {
+  await open(page, "#wizard?entry=branch%3Awt%2Fbig");
+  await page.route("**/api/notes?*", async (route) => {
+    if (route.request().method() !== "POST") {
+      return route.continue();
+    }
+    await new Promise((done) => setTimeout(done, 600));
+    return route.fulfill({ json: { error: "the disk is full" }, status: 500 });
+  });
+  await page.locator(".wasks button").first().click();
+  await page.keyboard.press("Digit2");
+  await expect(page.locator(".oneread")).toBeVisible();
+  await expect(page.locator(".toast")).toContainText(
+    "Your ask wasn't saved: the disk is full"
+  );
+});
+
+test("a note's box has the keys till it's gone: pressed at its edge too; the key that opened it, held, writes nothing in it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, REVIEW);
+  const row = page.locator(".onerow.sel");
+  await expect(row).toContainText("steep");
+  for (const key of ["KeyF", "Slash", "KeyT"]) {
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(i ? 30 : 300);
+    }
+    await page.keyboard.up(key);
+    const at = page.locator(
+      ":is(.notebox textarea, .palette input, .dockc textarea)"
+    );
+    await expect(at, key).toBeFocused();
+    await expect(at, key).toHaveValue("");
+    // Let go, it's a letter like any other, and held then as well
+    await page.keyboard.down("KeyF");
+    await page.keyboard.down("KeyF");
+    await page.keyboard.up("KeyF");
+    await expect(at, key).toHaveValue("ff");
+    await at.fill("");
+    await page.keyboard.press("Escape");
+    await expect(at, key).toHaveCount(0);
+  }
+  await page.keyboard.press("KeyF");
+  const r = (await box(page).boundingBox())!;
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height - 2);
+  // An R of the page's would approve the change
+  await page.keyboard.type("Read it");
+  await expect(field(page)).toHaveValue("Read it");
+  await expect(page.locator(".toast")).toHaveCount(0);
+});
+
+test("changes asked for go on as a must-fix in the session's window, with no word written yet", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, REVIEW);
+  await page.keyboard.press("Shift+KeyR");
+  await expect(box(page)).toHaveClass(/must/);
+  await page.keyboard.press("F4");
+  await expect(
+    page.locator(".dock .nkinds").getByRole("button", { name: "Must-fix" })
+  ).toHaveAttribute("aria-pressed", "true");
+  // As it came
+  await page.keyboard.press("F4");
+  await page.keyboard.press("Shift+KeyR");
+});
+
+for (const [name, at, css] of [
+  ["Review", `${REVIEW}&file=src%2Ftimer.ts&hunk=0`, ".chg.sel .src"],
+  ["the Wizard", WIZARD, ".wmain .chg .src"],
+  ["Diff", DIFF, ".chg .src"],
+] as const) {
+  test(`${name}: a right-click's Open the file opens it over the page, at its line, and leaves you on the change`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, at);
+    const url = page.url();
+    await page.locator(css).nth(3).click({ button: "right" });
+    await page.getByRole("button", { name: /^Open the file/ }).click();
+    await expect(page.locator(".pk .pk-l.hit")).toBeVisible();
+    expect(page.url()).toBe(url);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pk")).toHaveCount(0);
+  });
+}
+
 test.describe("the session's tab at the window's left edge", () => {
   const tab = (page: Page) => page.locator(".edgetab");
   const shown = (page: Page) =>

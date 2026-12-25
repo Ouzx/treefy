@@ -50,6 +50,7 @@ import {
   Refresh,
 } from "../../shared/icons";
 import { byRank } from "../../shared/inbox";
+import { noRepeats } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { codeOf } from "../../shared/named";
@@ -78,6 +79,7 @@ import {
   COLORS,
   cycleColors,
   cycleTheme,
+  fill,
   go,
   helpOpen,
   home,
@@ -85,7 +87,6 @@ import {
   names,
   open as openProject,
   paletteOpen,
-  patch,
   project,
   readFile,
   reviews,
@@ -504,7 +505,7 @@ export function Palette() {
       act(
         "PR: what it says, in the header",
         <PullRequest />,
-        () => patch({ mode: "pr" }),
+        () => fill({ mode: "pr" }),
         "description"
       );
       // Its PR on GitHub, as Shift and G opens it (ADR-116)
@@ -939,6 +940,7 @@ export function Palette() {
     const i = input.current;
     i?.focus();
     i?.setSelectionRange(i.value.length, i.value.length);
+    return noRepeats();
   }, []);
   useEffect(() => setAt(0), [q]);
   useEffect(

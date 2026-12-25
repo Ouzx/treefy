@@ -67,7 +67,7 @@ export function CallPop({
 }
 
 /**
- * Your agent's calls and doubts on a place behind one mark, its own (bits.tsx#CallMark): the one that weighs most's. Hovering it
+ * Your agent's calls and doubts on a place behind one mark, its own (shared/calls.tsx#CallMark): the one that weighs most's. Hovering it
  * shows them, pressing it opens them until a press outside or Esc closes them, as the browser closes a popover; it is a button, so the
  * keys reach it too. They open from the mark, down and to the right, on a plain surface edged in your agent's color, never tinted by
  * the line under it: each one's mark, whose it is ("Your agent's call: …", "Your agent's doubt") in that color, where it is, its title
@@ -99,7 +99,7 @@ function Pop({
   const show = (pin: boolean) => {
     clearTimeout(timer.current);
     held.current ||= pin;
-    // Shown by a hover, it leaves the page its keys (bits.tsx#covered)
+    // Shown by a hover, it leaves the page its keys (shared/Modal.tsx#covered)
     pop.current?.classList.toggle("cpeek", !held.current);
     if (pop.current && !pop.current.matches(":popover-open")) {
       pop.current.showPopover();

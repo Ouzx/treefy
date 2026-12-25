@@ -156,7 +156,7 @@ export function Tree({
     return v;
   };
   return (
-    <div class="onetree ftree" role="tree" ref={box}>
+    <div class="onetree ftree" ref={box}>
       <div class="onehead">
         <button
           type="button"
@@ -170,7 +170,9 @@ export function Tree({
         </button>
       </div>
       <div class="onepill" ref={pill} aria-hidden="true" />
-      {rows.map(line)}
+      <div role="tree" aria-label="What the change touches, by its flows">
+        {rows.map(line)}
+      </div>
     </div>
   );
 }
@@ -205,6 +207,8 @@ function Line({
         class="onerow grp quiet same"
         style={{ "--d": at.depth }}
         data-key={r.key}
+        role="treeitem"
+        aria-level={r.depth + 1}
         aria-expanded={false}
         title={r.same.map((o) => o.name).join("\n")}
         onClick={() => acts.current!.fold(r.key, true)}

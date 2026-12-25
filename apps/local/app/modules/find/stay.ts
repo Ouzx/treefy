@@ -2,8 +2,9 @@ import { placeRoute } from "../../shared/from";
 import { peek } from "../../shared/named";
 import type { Peeked } from "../../shared/named";
 import { model } from "../../shared/tree";
-import { go, project, reviews, route, shown } from "../../store";
+import { fill, go, project, reviews, route, shown } from "../../store";
 import type { Route } from "../../store";
+import { wide } from "../review/Panes";
 import { showFile } from "./FindBar";
 
 /** Opens something over the page, in its middle, as no control on the page named it. */
@@ -40,6 +41,11 @@ export function stay(to: Route): void {
     }
     return;
   }
+  // The change's message, in Review's own header
+  if (view === "review" && to.mode === "pr") {
+    fill({ mode: "pr" });
+    return;
+  }
   if (!doc) {
     go(to);
     return;
@@ -50,6 +56,7 @@ export function stay(to: Route): void {
   const tree = to.view === "docs" ? flow?.tree : (changed ?? flow)?.tree;
   const node = to.node && tree ? model(tree).names.get(to.node) : undefined;
   if (view === "review" && changed) {
+    wide.value = false;
     go(placeRoute({ doc, node }, entry, { review }));
   } else {
     over({ doc, node, at });

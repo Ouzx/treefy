@@ -35,9 +35,9 @@ export const KEYS = {
   close: ["Escape"],
   // A card's lines, the whole file or around the changes, as V and Shift and V set how its code reads (round 17)
   wholeFile: ["Alt+V"],
-  // The PR's description: Diff's message card folded or open; Review's PR view opened, or closed to the view before (round 17)
+  // The PR's description: Diff's message card folded or open, and the message in Review's header (round 17)
   description: ["Shift+P"],
-  // Zen mode: the top bar and the tabs folded away (ADR-120); Z and Shift and Z fold a review's panels, so Alt and Z the app's bars
+  // Zen mode: the top bar and the tabs folded away (ADR-120)
   zen: ["Alt+Z"],
   // Pressed twice: the box at prs:, to switch to a PR by its name; a third, at projects:
   switchPr: ["`"],
@@ -205,6 +205,32 @@ export const which = <A extends Action>(e: KeyboardEvent, of: readonly A[]) =>
   of.find(
     (a) => hit(e, a) && !(e.repeat && (a === "approve" || a === "changes"))
   );
+
+/** A check's key still down: it marks what was picked as it was pressed, never what comes after, which you haven't read. */
+export const stillDown = (e: KeyboardEvent, a: Action) =>
+  e.repeat && (a === "act" || a === "uncheck");
+
+/**
+ * For what opens with a field: the key that opened it, still down, is no word in it, nor the press again. Till it's let go or another
+ * is pressed; gives the way to stop it.
+ */
+export function noRepeats() {
+  const on = (e: KeyboardEvent) => {
+    if (e.repeat) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    } else {
+      off();
+    }
+  };
+  const off = () => {
+    removeEventListener("keydown", on, true);
+    removeEventListener("keyup", off, true);
+  };
+  addEventListener("keydown", on, true);
+  addEventListener("keyup", off, true);
+  return off;
+}
 
 /** A key press in a field (text, a list box, editable text) is the field's: no key of the app's fires there. */
 export const inField = (e: Event) => {

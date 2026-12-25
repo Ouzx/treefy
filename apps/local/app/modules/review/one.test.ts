@@ -16,8 +16,17 @@ import type { TourStep } from "../../types";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { covers, itemsOf, LOOSE, marksOf, oneTree, placeOf, rowsOf, shows } =
-  await import("./one");
+const {
+  covers,
+  itemsOf,
+  LOOSE,
+  marksOf,
+  oneTree,
+  placeOf,
+  rowsOf,
+  sameIn,
+  shows,
+} = await import("./one");
 const { linesOf, prose } = await import("./prose");
 type One = ReturnType<typeof oneTree>["root"];
 
@@ -253,6 +262,40 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     expect(marksOf(covers(nights, false))).toEqual([]);
     // One on code the change holds reads on the nodes that explain it (Tree.tsx), not here
     expect(t.walk.flatMap(said)).not.toContain("paid");
+  });
+
+  test("a change read again has each node by its name, wherever its agent moved it; one reworded or gone, none", () => {
+    const later = ORDERS[1]
+      .replace("├── Paid", "├── Picked → from the shelf\n├── Paid")
+      .replace("Sent", "Posted");
+    const again: Review = {
+      ...review,
+      docs: [
+        {
+          ...review.docs[0]!,
+          ...docDiff(treeDoc(ORDERS[0]), treeDoc(later)),
+        },
+      ],
+    };
+    const made = (r: Review) => {
+      const vs = r.docs.map((d) => docView(r, d));
+      return oneTree(catalog, r, vs, units(r, vs), new Map(), "shop");
+    };
+    const [was, now] = [made(review), made(again)];
+    const find = (t: typeof was, name: string) =>
+      t.at("docs/orders.md")!.kids.find((k) => k.name === name)!;
+    for (const name of ["Paid", "Packed", "Kept"]) {
+      const to = sameIn(now, find(was, name));
+      expect(to).toBe(find(now, name));
+      expect(placeOf(to!)).not.toEqual(placeOf(find(was, name)));
+    }
+    expect(sameIn(now, was.at("docs/orders.md")!)).toBe(
+      now.at("docs/orders.md")
+    );
+    expect(sameIn(now, was.at("docs/staff.md", "0.1")!)).toBe(
+      now.at("docs/staff.md", "0.1")
+    );
+    expect(sameIn(now, find(was, "Sent"))).toBeUndefined();
   });
 
   test("with no tree docs at all, the change is the tree", () => {

@@ -56,7 +56,7 @@ export function Message({ parts, entry }: { parts: Told[]; entry: string }) {
   );
   let k = 0;
   return (
-    <div class="rmsg">
+    <div class="rmsg" tabIndex={-1}>
       {parts.map(({ pr, own }, i) => (
         <div
           class="prd-body prose mdv"

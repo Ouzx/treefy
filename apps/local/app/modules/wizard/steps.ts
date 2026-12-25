@@ -83,6 +83,19 @@ function changesOf(r: Review, v: DocView, id: string) {
 export const stepId = ({ title, at }: Pick<Step, "title" | "at">) =>
   JSON.stringify([title, at]);
 
+/** A step apart from every other of its walk, one of the same title and place too, wherever it is in it. */
+export const turnOf = (steps: readonly Step[], i: number) => {
+  const id = stepId(steps[i]!);
+  return `${steps.slice(0, i).filter((s) => stepId(s) === id).length}${id}`;
+};
+/** Where the step read is in the walk made again: the same one, else one on its place, as a tour just written has its own titles; else `at`. */
+export function stayedOn(steps: readonly Step[], was: Step, at: number) {
+  const place = JSON.stringify(was.at);
+  const same = steps.findIndex((s) => stepId(s) === stepId(was));
+  const near = steps.findIndex((s) => JSON.stringify(s.at) === place);
+  return same === -1 ? (near === -1 ? at : near) : same;
+}
+
 /** A step's read-first marks: the pre-review's call on its node or its changes, a doubt in them, a must-read change among them. */
 function firstOf(
   items: Item[],
@@ -205,8 +218,8 @@ const hunksOf = (items: Item[]) =>
 /**
  * With no tour written (R11): every node with something to review, and the code no node explains by file. The pre-review's ✗ first,
  * then its ?, then the steps with a doubt or a must-read change, then the rest by weight (the core, the step whose code changed most
- * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (shared/first.ts#byReading); each step says why
- * it sits where it does. Ties keep the flows' order, as the root tree draws them.
+ * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (shared/first.ts#byReading); its chapter says
+ * why it sits where it does. Ties keep the flows' order, as the root tree draws them.
  */
 export function autoTour(
   r: Review,
@@ -240,7 +253,7 @@ export function autoTour(
       });
       out.push({
         title: short(label),
-        text: w.why,
+        text: "",
         at: { doc: v.doc.path, node: label },
         v,
         node: id,
@@ -261,7 +274,7 @@ export function autoTour(
     const first = firstOf(items, keys, u, pre, doubted);
     out.push({
       title: `${path.split("/").pop()}: code with no node`,
-      text: `${w.why} No tree doc names this code.`,
+      text: "",
       at: { file: path },
       items,
       keys,

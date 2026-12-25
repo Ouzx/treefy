@@ -8,8 +8,6 @@ import { sideWidth, store as kept, zoomOf } from "./util";
 
 /** Each side panel's least and most width in pixels, by its name: what its line, dragged or moved by the keys, keeps it within. */
 const SIDES = {
-  // Diff's changed files
-  files: [180, 640],
   // The atlases' side: the PRs', the docs' list, a doc read there
   prs: [260, 900],
   docs: [260, 900],

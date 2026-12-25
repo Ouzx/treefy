@@ -29,10 +29,19 @@ import { tip } from "../../shared/Tip";
 import { useSearched } from "../../shared/used";
 import { splitPath } from "../../shared/util";
 import { vlists } from "../../shared/VList";
-import { go, patch, reviews, route, shown, loadMessage } from "../../store";
+import {
+  fill,
+  go,
+  patch,
+  reviews,
+  route,
+  shown,
+  loadMessage,
+} from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
+import { wide } from "../review/Panes";
 import {
   cursorTo,
   find,
@@ -584,6 +593,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   if (wizard) {
     patch({ step: l.step });
   } else if (s.kind === "node") {
+    wide.value = false;
     patch({
       mode: "split",
       doc: s.doc,
@@ -697,7 +707,7 @@ const textBox = (a: Anchor) =>
 
 /**
  * Goes to a note's place in a PR's description or a review message: its card opened when folded, then the words it quotes, else its node
- * of a tree there, else the text itself brought into view and lit a moment. A description whose place in Review's PR view a review
+ * of a tree there, else the text itself brought into view and lit a moment. A description whose place in Review's header a review
  * message took since is shown in Diff, which always has the PR's.
  */
 async function showText(a: Anchor) {
@@ -707,6 +717,10 @@ async function showText(a: Anchor) {
   if (entry) {
     await loadMessage(entry);
     await drawn();
+  }
+  // Folded in Review's header, it opens there
+  if (route.value.view === "review" && !textBox(a)) {
+    fill({ mode: "pr" });
   }
   let box = await until(() => textBox(a));
   if (!box && a.text === "description" && me === walking) {
@@ -804,6 +818,7 @@ export async function showPlace(a: Anchor) {
     if (id === undefined) {
       return;
     }
+    wide.value = false;
     if (r.doc !== a.doc || r.node !== id) {
       patch({ doc: a.doc, node: id, file: undefined, hunk: undefined });
       await drawn();

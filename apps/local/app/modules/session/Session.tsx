@@ -14,7 +14,7 @@ import {
   Trash,
   X,
 } from "../../shared/icons";
-import { which } from "../../shared/keys";
+import { noRepeats, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
 import { covered, useLayer } from "../../shared/Modal";
 import { PrMark } from "../../shared/PrMark";
@@ -336,7 +336,10 @@ export function SessionDock() {
           text: [was.text, d.text].filter(Boolean).join("\n"),
           images: [...was.images, ...d.images],
         });
-        nextKind.value = d.must ? "must-fix" : nextKind.value;
+      }
+      // Asked for as one, or made one with its words
+      if (d ? d.must : n.must) {
+        nextKind.value = "must-fix";
       }
     });
   }, [sessionOpen.value]);
@@ -458,6 +461,7 @@ function Dock() {
   };
   const box = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => noRepeats(), []);
   // Its name: a double-click on it turns it into a field, Enter keeps it, Esc or a press outside leaves it; never F2, the settings'
   const [naming, setNaming] = useState(false);
   const [nameText, setNameText] = useState("");

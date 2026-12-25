@@ -22,6 +22,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  stillDown,
   keyName,
   stepTo,
   twice,
@@ -346,6 +347,9 @@ function Cards({
         return;
       }
       e.preventDefault();
+      if (stillDown(e, k)) {
+        return;
+      }
       // What a key picks comes into view, whatever a press picked before it; a press only counts twice with no key between
       pressed();
       acted.current = undefined;
@@ -592,7 +596,7 @@ function Cards({
   );
 }
 
-/** Its PR's message over the cards, as Review's PR view draws a description, folded and opened on its header (round 17). */
+/** Its PR's message over the cards, drawn as Review's header draws one, folded and opened on its header (round 17). */
 function PrMessage({
   pr,
   named,

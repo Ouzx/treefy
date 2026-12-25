@@ -184,18 +184,11 @@
   overflow: hidden;
 }
 .wch {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
   padding: 8px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--bg-2);
   font-size: var(--text-md);
   font-weight: 500;
-}
-.wch .mono {
-  font-size: var(--text-sm);
-  font-weight: 400;
 }
 /* Its rows run to the card's edges, the one picked filling to them: a sliver of card between its fill and the edge would be a
    second frame inside the first */

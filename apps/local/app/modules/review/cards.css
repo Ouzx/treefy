@@ -209,7 +209,7 @@
 }
 /* A card's minimap (shared/Minimap.tsx): a thin strip held at its right edge under its header as you read down it;
    its changes down its left, a selection's matches beside them, your agent's marks down its right, the view's place a frame over
-   it. Shorter by scale from its top while its foot holds its place. As wide as its setting says (--mmw, store.ts), the
+   it. Shorter by scale from its top while its foot holds its place. As wide as --mmw (shared/base.css), the
    code beside it, never under it */
 .minimap {
   position: sticky;

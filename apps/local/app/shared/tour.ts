@@ -128,7 +128,7 @@ export const STEPS: TourStop[] = [
 export const KEY_STEPS: TourStop[] = [
   {
     title: "Tree motions",
-    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of the tree, then a node's changes a card at a time, its description first. The two keys that step this tour go into a node's changes, where you left them, else at its description, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, the side it moves lights up, and what it picks comes into view.",
+    text: "Your left hand moves what's picked, as in a game, and the same way on every page: [[up]] and [[down]] walk the nodes of the tree, then a node's changes a card at a time. The two keys that step this tour go into a node's changes, where you left them, and back out to the tree, on the node you were at. [[nextNode]] goes on to the next node, [[prevNode]] back; [[prevFlow]] and [[nextFlow]] change flows. After a key, the side it moves lights up, and what it picks comes into view.",
     route: { view: "review", entry: BRANCH, doc: "docs/brew.md" },
     target: ".flowpane",
   },

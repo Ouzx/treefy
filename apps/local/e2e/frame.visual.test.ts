@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -83,6 +87,32 @@ async function wheel(page: Page, pane: string, notches: number, dy: number) {
     await page.waitForTimeout(60);
   }
   await page.waitForTimeout(700);
+}
+
+/** A commit of the agent's on wt/big, checked out in the sample, taken back once the test is done with it. */
+async function committed(
+  edits: Record<string, (text: string) => string>,
+  then: () => Promise<void>
+) {
+  const repo = join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      // prettier-ignore
+      ["-C", repo, "-c", "user.name=Sample", "-c", "user.email=sample@example.com", ...args],
+      { encoding: "utf-8" }
+    ).trim();
+  const was = git("rev-parse", "HEAD");
+  try {
+    for (const [path, edit] of Object.entries(edits)) {
+      const at = join(repo, path);
+      writeFileSync(at, edit(readFileSync(at, "utf-8")));
+    }
+    git("commit", "-qam", "feat: a warm pot first");
+    await then();
+  } finally {
+    git("reset", "-q", "--hard", was);
+  }
 }
 
 test.describe("a page scrolls to its foot and stays there, the bars folding or not", () => {
@@ -554,6 +584,32 @@ test.describe("the Wizard keeps you in it", () => {
     ]);
   });
 
+  test("a node's words are read once, under its flow, which says its name alone there; no count of what its cards count, no path in a title", async ({
+    page,
+  }) => {
+    await open(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    const step = page.locator(".wcard");
+    const times = async (words: string) =>
+      (await step.textContent()).split(words).length - 1;
+    await expect(step.locator("h2")).toHaveText("steep");
+    expect(await times("a timer for the tea's time")).toBe(1);
+    expect(await times("in 2 changes")).toBe(0);
+    // Its flow is named by its own first node, not over it as well
+    expect(await times("Brewing a cup")).toBe(1);
+    // The others of its flow keep theirs, till one is pressed and says it whole
+    const root = page.locator(".wctx .grp").first();
+    await expect(root).toContainText("the tea picked");
+    await root.click();
+    await expect(page.locator(".wlook")).toContainText("the tea picked");
+    expect(await times("the tea picked")).toBe(1);
+    // A flow's step says each of its nodes the same way
+    await open(page, `#wizard?entry=${big}&step=0`);
+    await expect(step.locator(".wpart").first()).toBeVisible();
+    expect(await times("a timer for the tea's time")).toBe(1);
+    // Its title, its first node, and that node's own words and code
+    expect(await times("Brewing a cup")).toBe(3);
+  });
+
   test("a node of its flow pressed says what it says right there; pressed again, or Esc, all is where it was", async ({
     page,
   }) => {
@@ -575,6 +631,33 @@ test.describe("the Wizard keeps you in it", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".wlook")).toHaveCount(0);
     expect(page.url()).toBe(at);
+  });
+
+  test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({
+    page,
+  }) => {
+    await go(page, `#wizard?entry=${steep}&step=0`);
+    const wizard = page.locator(".wizard");
+    await page.keyboard.press("KeyD");
+    await expect(wizard).toHaveAttribute("data-keys", "change");
+    await page.keyboard.press("Escape");
+    await expect(wizard).toHaveAttribute("data-keys", "node");
+    // The key its row's tooltip names, on the card in view
+    await go(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    const more = page.locator(".wmain .chg").first().locator(".cmore.up");
+    await expect(more).toHaveCount(1);
+    await page.keyboard.press("Alt+Shift+KeyW");
+    await expect(more).toHaveCount(0);
+    for (let i = 0; i < 2; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(80);
+    }
+    await expect(page.locator(".wprog .num")).toHaveText("2/2");
+    await expect(
+      page.locator(".toast", { hasText: "approves it" })
+    ).toHaveCount(0);
+    await page.keyboard.press("Space");
+    await expect(page.locator(".toast").last()).toContainText(/approves it/);
   });
 
   test("a key right behind another acts on the step that one went to", async ({
@@ -705,6 +788,65 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await expect(page).toHaveURL(/#wizard/);
   });
 
+  test("Review by the mouse alone, on a laptop and a phone: what comes after its last node is the verdict, in sight, never under the pointer", async ({
+    page,
+  }) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 700 });
+      await go(page, `#review?entry=${steep}`);
+      if (width === 390) {
+        await page.locator(".onerow").nth(1).click();
+      }
+      const next = page.locator(".onenext .btn.primary", {
+        hasText: "Reviewed",
+      });
+      for (let left = 3; left; left--) {
+        await next.scrollIntoViewIfNeeded();
+        await next.click();
+      }
+      await expect(read(page)).toHaveText("5/5");
+      const approve = page.getByRole("button", { name: "Approve" });
+      await expect(approve).toHaveCount(1);
+      await expect(approve).toBeInViewport();
+      expect(
+        await page.evaluate(() =>
+          document.querySelector(":is(.vbtn, .vbtn *):hover")
+        )
+      ).toBeNull();
+      await approve.click();
+      await expect(approve).toHaveText(/Approved/);
+      // Some of it to read again, and what was said of it is in the header, beside the count
+      await page.locator(".chg .ch .ck").first().click();
+      await expect(page.locator(".rhead .vbtn.ok")).toHaveClass(/on/);
+      await expect(approve).toHaveCount(1);
+      // As it came, for the next
+      await approve.click();
+      for (const back of [0, 1, 2, 3, 4]) {
+        await page.keyboard.press("Control+KeyZ");
+        await page.waitForTimeout(back ? 80 : 200);
+      }
+      await expect(read(page)).toHaveText("0/5");
+    }
+  });
+
+  for (const view of ["review", "wizard", "diff"]) {
+    test(`${view}: Space held down marks what's picked once, never the rest you haven't read`, async ({
+      page,
+    }) => {
+      await open(page, `#${view}?entry=${steep}`);
+      // A key held comes again and again, as Playwright's does while it's down
+      for (let i = 0; i < 20; i++) {
+        await page.keyboard.down("Space");
+        await page.waitForTimeout(i ? 30 : 400);
+      }
+      await page.keyboard.up("Space");
+      await expect(read(page)).toHaveText(/^1\/[45]$/);
+      // Let go, it's a press again
+      await page.keyboard.press("Space");
+      await expect(read(page)).not.toHaveText(/^1\//);
+    });
+  }
+
   test("a note on code no node explains opens by it, not in the middle of nowhere, and says where it was", async ({
     page,
   }) => {
@@ -724,6 +866,293 @@ test.describe("a change read by Space alone, to its verdict", () => {
       "Review › Code no node explains"
     );
   });
+});
+
+test("some of a branch's commits read whole say so, not that all of it is", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#review?entry=${big}`);
+  await page.keyboard.press("KeyC");
+  await page.locator(".cpick", { hasText: "a reminder a minute" }).click();
+  await expect(page.locator(".cbtn")).toContainText("Commit 1 of 2");
+  const next = page.locator(".onenext");
+  await expect(next).toContainText("Reviewed, next");
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(80);
+  }
+  await expect(next).toContainText("These commits are reviewed");
+});
+
+test("every change, file by file, is a view of the change you turned it on for: a node gone to is read in its place, another change opens on its tree", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0`);
+  const head = page.locator(".oneread > h2");
+  const every = async () => {
+    await page.keyboard.press("Shift+KeyF");
+    await page.getByRole("menuitemradio", { name: /file by file/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(head).toHaveText("Every change, file by file");
+  };
+  await every();
+  // The one picked before it too
+  for (const [words, name] of [
+    ["the water heated", /brewing a cup/i],
+    ["turns bitter", /steep/],
+  ] as const) {
+    await page.keyboard.press("Control+KeyF");
+    await page.keyboard.type(words);
+    await page.keyboard.press("Enter");
+    await expect(head).toHaveText(name);
+    await page.keyboard.press("Escape");
+    await every();
+  }
+  await page.keyboard.press("Digit3");
+  await expect(page.locator(".wizard")).toBeVisible();
+  await page.keyboard.press("Digit2");
+  await expect(head).toHaveText(/brewing a cup/i);
+});
+
+test.describe("your agent commits while you read", () => {
+  test.use({ viewport: { width: 1440, height: 700 } });
+
+  /** A node put before the others, so each one's place moves on by one. */
+  const pot = (text: string) =>
+    text.replace("├── 1.", "├── a warm pot first → by the kettle\n├── 1.");
+
+  test("Review: the node and the card you're on stay the ones you're on, where you scrolled them, with one of each put before them", async ({
+    page,
+  }) => {
+    await go(
+      page,
+      `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2&file=src%2Fnotify.ts&hunk=0`
+    );
+    const row = page.locator(".onerow.sel");
+    const card = page.locator(".chg.sel");
+    const read = page.locator(".chgpane");
+    await expect(row).toContainText("steep");
+    await expect(card).toContainText("export function remind");
+    const top = () => read.evaluate((el) => el.scrollTop);
+    await page.waitForTimeout(700);
+    const was = await top();
+    expect(was).toBeGreaterThan(0);
+    await committed(
+      {
+        "docs/brew.md": pot,
+        // Far enough above to be a change of its own
+        "src/notify.ts": (text) => `// How a cup calls you\n${text}`,
+      },
+      async () => {
+        await expect(
+          page.locator(".onerow", { hasText: "a warm pot first" })
+        ).toBeVisible({ timeout: 15_000 });
+        await expect(row).toContainText("steep");
+        await expect(card).toContainText("export function remind");
+        await expect(page).toHaveURL(/node=0\.3&file=src%2Fnotify\.ts&hunk=1/);
+        expect(await top()).toBe(was);
+      }
+    );
+  });
+
+  test("Review: with no card picked, the node stays", async ({ page }) => {
+    await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2`);
+    await committed({ "docs/brew.md": pot }, async () => {
+      await expect(
+        page.locator(".onerow", { hasText: "a warm pot first" })
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator(".onerow.sel")).toContainText("steep");
+      await expect(page.locator(".oneread > h2")).toContainText("steep");
+    });
+  });
+
+  test("the Wizard: the step you read stays the one you read, with one put before it", async ({
+    page,
+  }) => {
+    await go(page, `#wizard?entry=${big}&step=1`);
+    const step = page.locator(".wi.on .wt");
+    await expect(step).toHaveText("Code no node explains");
+    // Its foot in view, on a screen too low for all of it
+    await page.setViewportSize({ width: 1440, height: 320 });
+    const main = page.locator(".wmain");
+    const top = () => main.evaluate((el) => el.scrollTop);
+    await main.evaluate((el) => (el.scrollTop = 20));
+    expect(await top()).toBe(20);
+    // A flow the change left alone so far: its step comes before
+    await committed(
+      {
+        "docs/notify.md": (text) =>
+          text.replace(
+            /^(├──|└──) /m,
+            "├── a word first → so you hear it\n$1 "
+          ),
+      },
+      async () => {
+        await expect(page.locator(".wi")).toHaveCount(3, { timeout: 15_000 });
+        await expect(step).toHaveText("Code no node explains");
+        await expect(page).toHaveURL(/step=2/);
+        expect(await top()).toBe(20);
+      }
+    );
+  });
+});
+
+test.describe("words that read as they're meant", () => {
+  test("what the change did to a node is said beside its name, not struck through with it", async ({
+    page,
+  }) => {
+    // Laid out by itself in a line, it takes no line struck through the words around it
+    const struck = (el: Element) => {
+      let out = "";
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const css = getComputedStyle(at);
+        out += css.textDecorationLine;
+        if (css.display.startsWith("inline-")) {
+          break;
+        }
+      }
+      return out.includes("line-through");
+    };
+    await committed(
+      {
+        "docs/brew.md": (text) =>
+          text
+            .split("\n")
+            .filter((l) => !l.includes("2. heat the water"))
+            .join("\n"),
+      },
+      async () => {
+        await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md`);
+        await page.locator(".onerow", { hasText: "heat the water" }).click();
+        const head = page.locator(".oneread > h2");
+        await expect(head).toHaveText("2. heat the waterremoved");
+        expect(await head.locator(".onesaid").evaluate(struck)).toBe(false);
+        expect(await head.locator("span").first().evaluate(struck)).toBe(true);
+      }
+    );
+  });
+
+  test("what an undo took back is said in the page's words: a node, or how many changes", async ({
+    page,
+  }) => {
+    const said = page.locator(".toast").last();
+    for (const [keys, words] of [
+      [["Space"], "Undone: Marked a node reviewed"],
+      [["KeyD", "Space"], "Undone: Marked 1 change reviewed"],
+      [
+        ["Space", "KeyW", "Control+Space"],
+        "Undone: Marked a node not reviewed",
+      ],
+    ] as const) {
+      await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`);
+      await expect(page.locator(".onerow.sel .ck")).toHaveClass(/todo/);
+      for (const key of keys) {
+        await page.keyboard.press(key);
+        await page.waitForTimeout(100);
+      }
+      await page.keyboard.press("Control+KeyZ");
+      await expect(said).toHaveText(words);
+      // Kept, both halves of it, before the page is opened again
+      await page.waitForTimeout(400);
+    }
+  });
+
+  test("a word longer than its line goes on under it, in a doc, a card over the page and a node's words, on a phone and a laptop", async ({
+    page,
+  }) => {
+    const long = `Değiştirilemeyeceklerdenmişsinizcesine${"uzun".repeat(40)}`;
+    const text = `# Demleme\n\n\`\`\`tree\nDemleme\n└── çayı bekletmek → süresi kadar\n\`\`\`\n\n## çayı bekletmek\n\n${long} ile başlar.\n`;
+    await page.route(/\/api\/file\?/, (route) =>
+      route.request().url().includes("brew.md")
+        ? route.fulfill({ contentType: "text/plain", body: text })
+        : route.continue()
+    );
+    await page.route(/\/api\/review\?/, async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replaceAll(/&(after|have)=[^&]*/g, "");
+      const res = await route.fetch({ url });
+      const json = await res.json();
+      for (const s of json.docs[0].sections) {
+        s.lines.push(` ${long}`);
+      }
+      return route.fulfill({ response: res, json });
+    });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [hash, css] of [
+        ["#docs?doc=docs%2Fbrew.md", ".docpanel .says"],
+        [`#wizard?entry=${steep}&step=2`, ".wcard .says"],
+        [
+          `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`,
+          ".oneread .says",
+        ],
+      ] as const) {
+        await go(page, hash);
+        if (width === 390 && hash.startsWith("#review")) {
+          await page.locator(".onerow", { hasText: "steep" }).last().click();
+        }
+        const says = page
+          .locator(css, { hasText: "Değiştirilemeyecek" })
+          .last();
+        await expect(says).toBeVisible();
+        expect(
+          await says.evaluate((el) => el.scrollWidth - el.clientWidth),
+          `${hash} at ${width}`
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("a note's place says its PR's mark before its words, not over them", async ({
+    page,
+  }) => {
+    await go(page, "#overview");
+    const css = await page.evaluate(() => {
+      const chip = document.createElement("button");
+      chip.className = "anchor linkish";
+      chip.innerHTML =
+        '<span class="prmk wait"><svg width="12" height="12"></svg></span><span>Review</span>';
+      const box = document.createElement("div");
+      box.className = "dplaces";
+      box.append(chip);
+      document.body.append(box);
+      const [mark, words] = [...chip.children].map((x) =>
+        x.getBoundingClientRect()
+      );
+      box.remove();
+      return words!.left - mark!.right;
+    });
+    // Its dot stands 3 px past it
+    expect(css).toBeGreaterThanOrEqual(4);
+  });
+});
+
+test("a screen reader hears Review's tree as one: every row a node of it, how deep and whether it's folded, and nothing else in it", async ({
+  page,
+}) => {
+  await go(page, `#review?entry=${steep}`);
+  const tree = page.getByRole("tree");
+  await expect(tree).toHaveCount(1);
+  const rows = await tree.evaluate((el) =>
+    [...el.children].map((x) => [
+      x.getAttribute("role"),
+      x.getAttribute("aria-level") !== null,
+    ])
+  );
+  expect(rows.length).toBeGreaterThan(4);
+  for (const row of rows) {
+    expect(row).toEqual(["treeitem", true]);
+  }
+  await expect(
+    tree.getByRole("treeitem", { name: /untouched/, expanded: false })
+  ).toHaveCount(1);
+  // And one main part a page
+  await go(page, `#wizard?entry=${steep}`);
+  await expect(page.getByRole("main")).toHaveCount(1);
 });
 
 test("each stop of both tours points at a part the page has, and its words fit the card", async ({
