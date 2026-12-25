@@ -605,7 +605,13 @@ export function Panes({
       return;
     }
     const near = api.current.near();
-    const to = wheelStop(read.current, near, change, down);
+    const to = wheelStop(
+      read.current,
+      near.map((x) => x.its),
+      change,
+      down,
+      (k) => near[k]!.top
+    );
     if (!to) {
       if (down) {
         atEnd(cardEl(change));

@@ -275,6 +275,40 @@ test.describe("a pick brings the page to it", () => {
     expect((await stands(page)).top).toBe(at.top);
   });
 
+  test("Alt and S stops at every change, those not drawn yet too, and Alt and W at the same ones back", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await read(page);
+    const walk = async (key: string) => {
+      const out: string[] = [];
+      for (;;) {
+        await page.keyboard.press(key);
+        await rest(page, 90);
+        const at = new URLSearchParams(page.url().split("?").at(-1));
+        const now = `${at.get("file")} ${at.get("hunk")}`;
+        if (out.at(-1) === now || out.length > 60) {
+          return out;
+        }
+        out.push(now);
+      }
+    };
+    await row(page, "1. placed").click();
+    await rest(page);
+    const down = await walk("Alt+KeyS");
+    // Every change there is, as Diff lists them
+    const files = new Set(down.map((x) => x.split(" ")[0]));
+    expect([...files].filter((f) => f!.startsWith("src/round/"))).toHaveLength(
+      12
+    );
+    expect(files).toContain("test/again.test.ts");
+    const up = await walk("Alt+KeyW");
+    expect(up.toReversed()).toEqual([
+      "src/orders/order.ts 0",
+      ...down.slice(0, -1),
+    ]);
+  });
+
   test("from its first node to its verdict by S alone, no pane is empty, and past the last node comes the verdict", async ({
     page,
   }) => {

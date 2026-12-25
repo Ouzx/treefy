@@ -826,6 +826,9 @@ test.describe("a change read by Space alone, to its verdict", () => {
         await page.locator(".onerow").nth(1).click();
         await page.waitForTimeout(500);
       }
+      // From its top: it opens where it was left, and what's over that isn't drawn
+      await page.locator(".chgpane").evaluate((pane) => pane.scrollTo(0, 0));
+      await page.waitForTimeout(400);
       const checks = page.locator(".onetitle .ck");
       for (let i = 0; i < 3; i++) {
         const check = page.locator(".onetitle .ck.todo").first();

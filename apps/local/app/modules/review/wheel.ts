@@ -51,13 +51,14 @@ export function wheelTo(
 /**
  * Alt and the wheel, or Alt and W or S, in a pane of cards, Review's, Diff's or a step's (round 15): the change after or before the one picked or in view, in
  * `cards` (the list's, each its changes) as the keys walk them, its first change for a folded card; none past the ends. Picked, it
- * lands as a change the keys pick does.
+ * lands as a change the keys pick does. A card not drawn yet is a stop too, where `topOf` its place in `cards` says it will be.
  */
 export function wheelStop(
   box: Element,
   cards: readonly (readonly Item[])[],
   picked: string | undefined,
-  down: boolean
+  down: boolean,
+  topOf?: (card: number) => number
 ) {
   const z = zoomOf();
   const b = box.getBoundingClientRect();
@@ -72,25 +73,42 @@ export function wheelStop(
         : [];
     })
   );
-  // The first of a change drawn twice is where it's read, and picked: an algorithm's card further on shows it too (one.ts#Piece)
-  const els = new Map(
-    [...box.querySelectorAll<HTMLElement>(".chg[data-hunk], .hpart")]
-      .map((e) => [e.dataset.hunk, e] as const)
-      .reverse()
-  );
+  // Each change's lines in its card, else its folded card; of one drawn twice, where it's read and picked, as an algorithm's card further
+  // on shows it too (one.ts#Piece)
+  const els = new Map<string | undefined, HTMLElement>();
+  for (const e of box.querySelectorAll<HTMLElement>(
+    ".chg[data-hunk], .hpart"
+  )) {
+    if (els.get(e.dataset.hunk)?.contains(e) !== false) {
+      els.set(e.dataset.hunk, e);
+    }
+  }
   // Each change of an open card a stop, a folded card's changes one
-  const stops = cards.flatMap((its) => {
+  const stops = cards.flatMap((its, k) => {
     const open = its.flatMap((it) => {
       const el = els.get(it.key);
-      return el?.classList.contains("hpart") ? [{ its: [it], el }] : [];
+      return el?.classList.contains("hpart")
+        ? [{ its: [it], r: el.getBoundingClientRect() }]
+        : [];
     });
     const card = els.get(its[0]!.key)?.closest(".chg");
-    return open.length ? open : card ? [{ its, el: card }] : [];
+    if (open.length || card) {
+      return open.length ? open : [{ its, r: card!.getBoundingClientRect() }];
+    }
+    // Come up to, one not drawn yet is read from its last
+    return topOf
+      ? [
+          {
+            its: down ? its : its.toReversed(),
+            r: new DOMRect(0, topOf(k), 0, HEAD * z),
+          },
+        ]
+      : [];
   });
-  const at = stops.map((s) => {
-    const r = s.el.getBoundingClientRect();
-    return { top: (r.top - line) / z, bottom: (r.bottom - line) / z };
-  });
+  const at = stops.map(({ r }) => ({
+    top: (r.top - line) / z,
+    bottom: (r.bottom - line) / z,
+  }));
   const sight = (b.bottom - line) / z;
   const i = stops.findIndex((s) => s.its.some((x) => x.key === picked));
   const j = wheelTo(

@@ -58,8 +58,11 @@ export interface PageApi {
   sight: () => Spot[];
   /** Puts back the first of them the page still has where it was; false where it has none. */
   keep: (at: readonly Spot[]) => boolean;
-  /** The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. */
-  near: () => Item[][];
+  /**
+   * The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. Each with where
+   * its block's top is on screen, drawn or not.
+   */
+  near: () => { its: Item[]; top: number }[];
 }
 
 /** How far under the pane's top a node picked has its title. */
@@ -671,7 +674,10 @@ export function Page({
         do {
           b += 1;
         } while (b < blocks.length && !cards(blocks[b]!).length);
-        return blocks.slice(Math.max(0, a), b + 1).flatMap(cards);
+        return blocks.slice(Math.max(0, a), b + 1).flatMap((x, k) => {
+          const top = topAt(Math.max(0, a) + k);
+          return cards(x).map((its) => ({ its, top }));
+        });
       },
     };
   });
