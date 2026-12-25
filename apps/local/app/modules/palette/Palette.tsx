@@ -78,6 +78,7 @@ import {
   COLORS,
   cycleColors,
   cycleTheme,
+  fill,
   go,
   helpOpen,
   home,
@@ -85,7 +86,6 @@ import {
   names,
   open as openProject,
   paletteOpen,
-  patch,
   project,
   readFile,
   reviews,
@@ -504,7 +504,7 @@ export function Palette() {
       act(
         "PR: what it says, in the header",
         <PullRequest />,
-        () => patch({ mode: "pr" }),
+        () => fill({ mode: "pr" }),
         "description"
       );
       // Its PR on GitHub, as Shift and G opens it (ADR-116)

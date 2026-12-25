@@ -114,6 +114,8 @@ function headTo(to: Head | undefined) {
   }
 }
 
+/** What of a header is read, not pressed: with the focus in it, however it came there, the header stays whole. */
+const TEXT = ".rmsg";
 /** A page's main scrolling area, what you read: Review's and Diff's cards, the Wizard's, a file in Files, a doc in Docs. */
 const MAIN = ".chgpane, .vbody, .wmain, .docpanel";
 const atTop = () =>
@@ -470,7 +472,9 @@ export function watchZen() {
         leaving = undefined;
         if (
           root.dataset.zen === "peek" &&
-          !document.querySelector(".zhead .menu, .kb .zhead :focus")
+          !document.querySelector(
+            `.zhead .menu, .kb .zhead :focus, .zhead ${TEXT}:focus`
+          )
         ) {
           headTo("slim");
         }
@@ -519,7 +523,10 @@ export function watchZen() {
     (e) => {
       if (zen.value && (e.target as Element).closest?.(".topbar")) {
         zen.value = false;
-      } else if (root.classList.contains("kb")) {
+      } else if (
+        root.classList.contains("kb") ||
+        (e.target as Element).matches?.(TEXT)
+      ) {
         peek(e.target, true);
       }
     },

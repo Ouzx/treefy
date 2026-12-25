@@ -970,6 +970,71 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     await expect(said).toBeVisible();
   });
 
+  test("read far down the change, it opens over what you read by its key, the box or a note's place, as often as it's asked for, and never on another page", async ({
+    page,
+  }) => {
+    await fakePrs(page, {
+      "wt/steep-alarm": {
+        number: 12,
+        state: "open",
+        title: "A reminder a minute before",
+      },
+    });
+    await page.route(/\/api\/pr\?/, (route) =>
+      route.fulfill({
+        json: { body: "A reminder **a minute** before the tea is ready.\n" },
+      })
+    );
+    await page.setViewportSize({ width: 1440, height: 600 });
+    await open(page, steep, "dark", undefined, undefined, false, {});
+    await expect(page.locator(".rhead h1")).toContainText("#12");
+    const said = page.locator(".rmsg");
+    const down = async () => {
+      const r = (await page.locator(".chgpane").boundingBox())!;
+      await page.mouse.move(r.x + 400, r.y + 200);
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.wheel(0, 120);
+        await page.waitForTimeout(60);
+      }
+      await expect(page.locator("html")).toHaveAttribute("data-zen", "slim");
+    };
+    await down();
+    const at = () => page.locator(".chgpane").evaluate((el) => el.scrollTop);
+    const was = await at();
+    await page.keyboard.press("Shift+KeyP");
+    await expect(said).toBeInViewport({ ratio: 0.9 });
+    expect(await at()).toBe(was);
+    // A note on its words, then folded away
+    await said.locator("strong").dblclick();
+    await page.keyboard.press("KeyF");
+    await page.keyboard.type("Why one?");
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".notebox")).toHaveCount(0);
+    await page.keyboard.press("Shift+KeyP");
+    await expect(said).toHaveCount(0);
+    for (const how of ["the box", "the box again", "its note"]) {
+      await down();
+      if (how === "its note") {
+        await page.keyboard.press("KeyT");
+        await page.locator(".dnote .anchor").last().click();
+      } else {
+        await page.keyboard.press("Control+Shift+KeyP");
+        await page.keyboard.type("PR:");
+        await expect(page.locator(".palette .pi.on .pl")).toHaveText(/^PR: /);
+        await page.keyboard.press("Enter");
+      }
+      await expect(said, how).toBeInViewport({ ratio: 0.9 });
+      await expect(page).toHaveURL(/#review\?/);
+      // The pointer on its way elsewhere leaves it there to read
+      await page.mouse.move(900, 500);
+      await page.waitForTimeout(500);
+      await expect(said, how).toBeInViewport({ ratio: 0.9 });
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Shift+KeyP");
+      await expect(said, how).toHaveCount(0);
+    }
+  });
+
   test("a change with no PR and no message has no button for one", async ({
     page,
   }) => {

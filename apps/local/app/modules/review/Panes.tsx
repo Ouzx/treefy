@@ -431,7 +431,8 @@ export function Panes({
         );
       }
     };
-    here.read = () => read.current;
+    // The message open over the code, by its key, before it
+    here.read = () => document.querySelector(".rmsg:focus") ?? read.current;
     return () => void ((here.note = undefined), (here.read = undefined));
   });
   // The card heading the pane: the change the keys start from when none is picked

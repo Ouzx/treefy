@@ -2,7 +2,7 @@ import { placeRoute } from "../../shared/from";
 import { peek } from "../../shared/named";
 import type { Peeked } from "../../shared/named";
 import { model } from "../../shared/tree";
-import { go, project, reviews, route, shown } from "../../store";
+import { fill, go, project, reviews, route, shown } from "../../store";
 import type { Route } from "../../store";
 import { showFile } from "./FindBar";
 
@@ -38,6 +38,11 @@ export function stay(to: Route): void {
         (has) => has || here()
       );
     }
+    return;
+  }
+  // The change's message, in Review's own header
+  if (view === "review" && to.mode === "pr") {
+    fill({ mode: "pr" });
     return;
   }
   if (!doc) {

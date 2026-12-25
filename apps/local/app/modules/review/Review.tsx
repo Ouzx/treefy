@@ -419,10 +419,19 @@ function Workspace({
     kept.set(MESSAGE, on);
     setTold(on);
   };
-  // A note's place in the message opens it (shared/from.ts#placeRoute)
+  // Opened while the header is a line, it takes the focus, which lays the header whole over what you read (modules/shell/zen.ts)
+  const reach = () =>
+    requestAnimationFrame(() => {
+      if (document.documentElement.dataset.zen === "slim") {
+        document.querySelector<HTMLElement>(".rmsg")?.focus();
+      }
+    });
+  // Asked for by the box or a note's place in it (shared/from.ts#placeRoute): opened each time, so the route forgets it at once
   useEffect(() => {
-    if (r.mode === "pr" && !open) {
+    if (r.mode === "pr") {
       setTold(true);
+      fill({ mode: undefined });
+      reach();
     }
   }, [r.mode]);
   // The filter, over all of the change
@@ -466,6 +475,7 @@ function Workspace({
       } else if (k === "description") {
         if (message.length) {
           tell(!open);
+          reach();
         } else {
           toast("This change has no PR message");
         }
