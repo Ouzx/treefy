@@ -58,6 +58,10 @@
   flex-wrap: wrap;
   justify-content: space-between;
 }
+/* The two beside the count on one row */
+.whead .csince + .ckall svg {
+  display: none;
+}
 .whead .csince .wide {
   display: none;
 }

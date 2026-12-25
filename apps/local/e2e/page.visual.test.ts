@@ -956,6 +956,10 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
         expect(await lit(page), name).toMatchObject({ case: name, seen: true });
         expect((await lit(page)).lines[0], name).toBe(lines[0]);
         await expect(of(name)).toBeInViewport();
+        // With the pointer on its lines too, which lights it
+        await page.locator(".algoc .cl.mine .src").first().hover();
+        await expect(of(name)).toHaveClass(/lit/);
+        await expect(of(name)).toBeInViewport();
       }
       // The other way: a press on a line picks the case it's of
       await page.locator('.algoc .cl[data-line="29"] .src').click();

@@ -522,7 +522,7 @@
 .case.lit h4 {
   color: var(--accent);
 }
-.case.holds[data-on] {
+.case[data-holds="true"][data-on] {
   position: sticky;
   top: var(--stick, 0px);
   z-index: 4;
@@ -560,7 +560,7 @@
     overflow-y: auto;
     scrollbar-width: thin;
   }
-  .case.holds[data-on] {
+  .case[data-holds="true"][data-on] {
     position: relative;
     top: 0;
     z-index: auto;

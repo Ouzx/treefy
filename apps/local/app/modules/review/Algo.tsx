@@ -147,7 +147,8 @@ export function Algo({
     if (!el) {
       return;
     }
-    el.classList.toggle("holds", holds);
+    // As attributes no drawing sets: its class is written again as the pointer comes to its lines
+    el.dataset.holds = String(holds);
     el.dataset.on = "node";
     // Beside the code, cases too many for the pane scroll by themselves
     if (scrollerOf(el)?.classList.contains("algow")) {
