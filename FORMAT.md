@@ -185,7 +185,7 @@ A hunk links to the nodes whose code it changes; each node's references are on i
 
 Each flag has an id (`flagIds`), a short hash of its kind and what it is about, so it stays while a count or a reason changes, and is the same from a workspace's top and in the flag's own repo. An answer an agent keeps to one (`treefy flag set`) is found by that id in the same piece of work, and holds while the flag's words do (`keptAnswers`).
 
-What there is to check in a change is each run of changed lines and each node whose change is in its doc alone, by a mark that follows its words (`checksOf`).
+What there is to check in a change is each run of changed lines and each node whose words changed, its line, its notes or its section, whatever code of it changed too, each by a mark that follows what it says (`checksOf`, `wordMarks`).
 
 ## Model
 

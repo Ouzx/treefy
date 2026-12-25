@@ -113,7 +113,7 @@ The store's own words are in [[docs/notes]]. One note by its id, a reply that le
 
 ## What the reviewer said
 
-`treefy verdict` (apps/cli/verbs/verdict.ts): their verdict and whether it holds, when they looked, each thing to check with whether they did, their own answers, and whose move it is, by the core's rules the app draws them with (packages/core/src/marks.ts#checksOf, packages/core/src/marks.ts#turnOf). A stacked branch is read from its PR's base, as the app reads it, so the marks are of the same changes.
+`treefy verdict` (apps/cli/verbs/verdict.ts): their verdict and whether it holds, when they looked, each thing to check with whether they did, their own answers, and whose move it is, by the core's rules the app draws them with (packages/core/src/marks.ts#checksOf, packages/core/src/marks.ts#wordMarks, packages/core/src/marks.ts#turnOf). A stacked branch is read from its PR's base, as the app reads it, so the marks are of the same changes.
 
 No command sets any of it, on purpose: a check, a verdict and what they have seen are their signature, and an agent that could write one would make the review worth nothing.
 

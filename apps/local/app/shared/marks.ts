@@ -1,16 +1,10 @@
-import { changeMark, hash, mustReads, nodeMark, span } from "@treefy/core";
+import { changeMark, hash, mustReads, span, wordMarks } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
 import type { DocView } from "./derive";
 
 export { changeMark, hash, span };
-
-/** The mark of a doc's words that no node holds, once some of them changed: they're read with its first node. */
-const looseMark = (v: DocView) =>
-  v.loose.some((s) => s.change)
-    ? `n:${v.doc.path}#:${hash(v.loose.flatMap((s) => [s.heading, ...s.lines]).join("\n"))}`
-    : undefined;
 
 /** What there is to review in a change, as marks: each code change, and each change of a node's words in its doc. */
 export interface Units {
@@ -50,7 +44,8 @@ export function units(r: Review, views: DocView[]): Units {
   const doc = new Map<string, string[]>();
   for (const v of views) {
     const mine = new Set<string>();
-    const [first] = v.m.order;
+    // Words are read too, whatever other node their code was read and checked under
+    const words = wordMarks(v.doc, v.m.tree);
     for (const id of v.m.order) {
       const keys = [
         ...new Set(
@@ -59,16 +54,9 @@ export function units(r: Review, views: DocView[]): Units {
             .flatMap((l) => change.get(hk(l.file, l.hunk)) ?? [])
         ),
       ];
-      // Its words are read too, whatever other node its code was read and checked under
-      const words = [
-        v.changed.includes(id)
-          ? nodeMark(v.doc, id, v.m.byId.get(id)!)
-          : undefined,
-        id === first ? looseMark(v) : undefined,
-      ].filter((k) => k !== undefined);
-      for (const k of words) {
-        keys.push(k);
-        put(v.doc.path, k);
+      for (const { mark } of words.filter((w) => w.node === id)) {
+        keys.push(mark);
+        put(v.doc.path, mark);
       }
       if (!keys.length) {
         continue;
