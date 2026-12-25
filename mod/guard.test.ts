@@ -541,7 +541,7 @@ test("a change with no open flags stops at once", async ($, on) => {
 });
 
 const DOC_NO = (file: string) =>
-  `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>; or treefy's MCP tools doc and section.`;
+  `treefy: ${file} is a tree doc, written through treefy, not as a file: its tree with treefy doc edit ${file} (the tree on stdin; --title <title> for its title), a node's section with treefy section set ${file}#<label> (the words on stdin; no label for the root's words), a new doc with treefy doc add <path> <title>, one node alone with treefy node (treefy node --help); or the same through treefy's MCP tools.`;
 const STORE_NO = (file: string) =>
   `treefy: ${file} is in treefy's store, which only treefy writes: use treefy notes, tour, prereview and doubt instead.`;
 

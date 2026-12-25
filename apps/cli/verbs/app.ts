@@ -3,9 +3,15 @@ import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
+import { idOf, targetOf } from "@treefy/core";
 import { shareBy } from "@treefy/local/modules/app/share";
+import { io } from "@treefy/local/shared/io";
+import { home } from "@treefy/local/shared/notes";
 
 import pkg from "../package.json";
+import { read } from "../shared/command";
+import type { Command } from "../shared/command";
+import { topOf } from "../shared/repo";
 import { freed, ours, stopApp, taken } from "./aside";
 
 /** A --port value: 8733 when none, else a whole number up to 65535 (0 picks a free one). */
@@ -145,3 +151,34 @@ export async function handOver(
     return undefined;
   }
 }
+
+export const app: Command = {
+  name: "app",
+  does: "the app the person reviews in, on the outermost repo around here",
+  use: ["app [--review] [--port <n>] [--no-open]"],
+  more: "--review opens it at the change here. --no-open serves it and shows no window.",
+  async run(words, { dir }) {
+    const { values } = read(
+      words,
+      {
+        port: { type: "string" },
+        "no-open": { type: "boolean" },
+        review: { type: "boolean" },
+      },
+      0
+    );
+    // The outermost repo around here: a submodule's or a worktree's workspace, whose store the agents' notes and tours share; none
+    // outside a repo, as from a menu
+    const here = await home(io, dir).then(
+      (h) => h.root,
+      () => undefined
+    );
+    const port = portOf(values.port);
+    // --review: the app opens at the change treefy review reads here, a branch's own commits, else the uncommitted changes
+    const route =
+      values.review && here
+        ? `review?entry=${encodeURIComponent(idOf(await targetOf(io, topOf(dir))))}`
+        : undefined;
+    return `${(await appAt(port, here, !values["no-open"], route)).url}\n`;
+  },
+};

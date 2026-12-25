@@ -8,10 +8,12 @@ import {
 } from "@treefy/local/shared/notes";
 import { branchesOf } from "@treefy/local/shared/tasks";
 
+import { read, show } from "../shared/command";
+import type { Command } from "../shared/command";
 import { changeAt, topOf } from "../shared/repo";
 import { readyOf } from "./ready";
 
-/** One thing to do now: what it is, in a line, and the command that settles it; ready's, the line as `treefy ready` words it. */
+/** One thing to do now: what it is, in a line, and the command that settles it; ready's, in its line, as `treefy ready` words it. */
 export interface Step {
   kind: "note" | "doubt" | "ready";
   text: string;
@@ -47,7 +49,7 @@ export async function nextOf(dir: string, word?: string) {
     .map((n) => ({
       kind: "note",
       text: `Note ${n.id}${n.kind ? ` (${kindWord(n.kind)})` : ""}: ${firstLine(n)}`,
-      command: `treefy notes --resolve ${n.id} --reply "<what you did>"`,
+      command: `treefy note set ${n.id} --resolve --reply "<what you did>"`,
       items: forAgent(store, n).images?.map((path) => `Image to open: ${path}`),
     }));
   const others = open.filter(
@@ -65,24 +67,22 @@ export async function nextOf(dir: string, word?: string) {
     steps.push({
       kind: "doubt",
       text: `Doubt ${d.doubt.id} at ${d.file}:${b > a ? `${a}-${b}` : a}: ${d.doubt.why}`,
-      command: `settle it, then treefy doubt --drop ${d.doubt.id}`,
+      command: `settle it, then treefy doubt delete ${d.doubt.id}`,
     });
   }
-  // Ready's lines: each "- " a step, the "  - " under it its items; its open notes on the change were said above
-  for (const line of left) {
-    if (line.startsWith("  - ")) {
-      steps.at(-1)?.items?.push(line.slice(4));
-    } else {
-      steps.push({ kind: "ready", text: line.slice(2), items: [] });
+  // Its open notes on the change were said above
+  for (const { text, how, items } of left) {
+    if (!/ open notes? on it$/.test(text)) {
+      steps.push({
+        kind: "ready",
+        text: how ? `${text}: ${how}` : text,
+        items,
+      });
     }
   }
   return {
     entry,
-    next: steps
-      .filter(
-        (s) => !(s.kind === "ready" && / open notes? on it: /.test(s.text))
-      )
-      .map(({ items, ...s }) => (items?.length ? { ...s, items } : s)),
+    next: steps.map(({ items, ...s }) => (items?.length ? { ...s, items } : s)),
   };
 }
 
@@ -92,8 +92,21 @@ export const nextText = (entry: string, next: readonly Step[]) =>
     ? `${[
         `Next in ${entry}:`,
         ...next.flatMap((s) => [
-          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy notes --") ? `act on it, then ${s.command}` : s.command}` : ""}`,
+          `- ${s.text}${s.command ? ` → ${s.command.startsWith("treefy note set") ? `act on it, then ${s.command}` : s.command}` : ""}`,
           ...(s.items ?? []).map((x) => `  - ${x}`),
         ]),
       ].join("\n")}\n`
     : `Nothing to do now in ${entry}: no open note, no doubt, nothing left before it's ready.\n`;
+
+export const next: Command = {
+  name: "next",
+  does: "what to do now: the open notes, the doubts, then what ready lists, each with its command",
+  use: ["next [<change>] [--json]"],
+  async run(words, ctx) {
+    const { values, rest } = read(words, {});
+    const { entry, next: steps } = await nextOf(ctx.dir, rest[0]);
+    return show(values.json, { entry, next: steps }, () =>
+      nextText(entry, steps)
+    );
+  },
+};

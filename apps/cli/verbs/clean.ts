@@ -7,6 +7,9 @@ import type { Stale } from "@treefy/local/shared/clean";
 import { io } from "@treefy/local/shared/io";
 import { home, sessions } from "@treefy/local/shared/notes";
 
+import { has, read, show } from "../shared/command";
+import type { Command } from "../shared/command";
+
 const lines = (list: Stale[]) => list.map((s) => `- ${s.path}: ${s.why}`);
 
 /**
@@ -80,3 +83,31 @@ export async function terminal(question: string) {
     line.close();
   }
 }
+
+export const clean: Command = {
+  name: "clean",
+  does: "what's stale in the store, of changes that are gone, and why; --yes deletes it",
+  use: ["clean [--yes] [--json]"],
+  more: "Tours, pre-reviews, review messages, lines of the merge order, task links and copies of changes that are gone, doubts, emptied sessions and images no note holds. Never marks or notes.",
+  writes: (words) => has(words, "--yes"),
+  async run(words, ctx) {
+    const { values } = read(words, { yes: { type: "boolean" } }, 0);
+    if (values.json && !values.yes) {
+      const { root, store } = await home(io, ctx.dir);
+      return show(true, await stale(store, root), String);
+    }
+    return cleanOf(ctx.dir, !!values.yes);
+  },
+};
+
+export const remove: Command = {
+  name: "remove",
+  does: "deletes treefy's store, asking first; never a tree doc",
+  use: ["remove [--yes]"],
+  writes: () => true,
+  async run(words, ctx) {
+    const { values } = read(words, { yes: { type: "boolean" } }, 0);
+    // With neither a terminal nor --yes, it refuses
+    return removeOf(ctx.dir, !!values.yes, ctx.terminal ? terminal : undefined);
+  },
+};

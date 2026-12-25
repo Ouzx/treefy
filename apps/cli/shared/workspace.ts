@@ -4,6 +4,7 @@ import * as fx from "@treefy/core/test/fixture";
 import { t } from "@treefy/core/test/shape";
 import type { Note } from "@treefy/local/app/types";
 
+import { run as command } from "../commands";
 import { CLI } from "./fixture";
 
 export const JOB =
@@ -128,3 +129,12 @@ export const PRE = t(
   "Callers read a count.",
   ""
 );
+
+/** Runs a command as treefy does, in this process, `text` on its stdin: what it says; one that ends in another code than 0 says so. */
+export const say = async (dir: string, words: string[], text = "") => {
+  const said = await command(words, { dir, stdin: async () => text });
+  return said.code ? `[${said.code}] ${said.text}` : said.text;
+};
+/** The same with --json, read. */
+export const data = async (dir: string, words: string[], text?: string) =>
+  JSON.parse(await say(dir, [...words, "--json"], text));

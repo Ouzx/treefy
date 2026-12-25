@@ -1,25 +1,11 @@
-import { existsSync } from "node:fs";
-import { isAbsolute, resolve } from "node:path";
+import { isAbsolute } from "node:path";
 import { createInterface } from "node:readline";
 
-import { io } from "@treefy/local/shared/io";
-import { home, resolveNote } from "@treefy/local/shared/notes";
-
+import { run, writes } from "../commands";
 import pkg from "../package.json";
-import { fromTop, topOf } from "../shared/repo";
-import { docOf, sectionOf } from "./doc";
-import { docs } from "./docs";
-import { doubtOf, dropOf } from "./doubt";
-import { linkOf } from "./link";
+import { topOf } from "../shared/repo";
 import { TOOLS } from "./mcp.tools";
 import type { ToolInput } from "./mcp.tools";
-import { messageOf } from "./message";
-import { nextOf, nextText } from "./next";
-import { notesText } from "./notes";
-import { orderText } from "./order";
-import { reviewText } from "./review";
-import { taskText } from "./task";
-import { tourOf } from "./tour";
 
 /** The versions of the protocol whose handshake is `initialize`, all alike for a server of tools; the last is the one it speaks itself. */
 const VERSIONS = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"];
@@ -95,80 +81,40 @@ export async function mcp() {
   }
 }
 
-/** A tool's answer, as treefy mcp gives it: each verb on the repo it names. */
+/** A tool's answer: what the command its words are says, run at the top of the repo it names, so each path is from there. */
 export async function tool(
   name: string,
-  a: Partial<ToolInput>
+  { repo, words, text }: Partial<ToolInput>
 ): Promise<string> {
   if (!TOOLS.some((t) => t.name === name)) {
     throw new Error(`no tool ${name}`);
   }
-  if (typeof a.repo !== "string" || !isAbsolute(a.repo)) {
+  if (typeof repo !== "string" || !isAbsolute(repo)) {
     throw new Error("repo: the absolute path of a folder in a repo");
   }
-  const dir = a.repo;
-  if (name === "notes") {
-    return notesText(
-      dir,
-      a,
-      "treefy's resolve tool, with the note's id and what you did"
+  if (!Array.isArray(words) || !words.every((w) => typeof w === "string")) {
+    throw new Error(
+      'words: a command and its arguments, as ["docs", "src/a.ts"]'
     );
   }
-  if (name === "resolve") {
-    resolveNote((await home(io, dir)).store, a.id ?? "", a.reply);
-    return `Resolved ${a.id}.`;
+  if (name === "read" && writes(words)) {
+    throw new Error("that changes something: call it with the write tool");
   }
-  if (name === "tour" || name === "prereview") {
-    return tourOf(dir, a.target, a.markdown, name === "prereview");
-  }
-  if (name === "message") {
-    return messageOf(dir, a.target, a.markdown);
-  }
-  if (name === "task") {
-    return taskText(dir, a.target, {
-      says: a.says,
-      after: a.after,
-      repos: a.repos,
-    });
-  }
-  if (name === "order") {
-    return orderText(dir, a.branches);
-  }
-  if (name === "doubt") {
-    return a.drop ? dropOf(dir, a.drop) : doubtOf(dir, a.place, a.why);
-  }
-  if (name === "review") {
-    return reviewText(dir, a.target);
-  }
-  if (name === "next") {
-    const { entry, next } = await nextOf(dir, a.target);
-    return nextText(entry, next);
-  }
-  if (name === "link") {
-    return linkOf(dir, a.name, a.path, a.remove);
-  }
-  const top = topOf(dir);
-  if (name === "doc") {
-    // A title makes a new doc where there's none, and sets the title of one that's there
-    const path = resolve(top, a.path ?? "");
-    return docOf(
-      dir,
-      path,
-      a.tree ?? "",
-      a.title,
-      a.title !== undefined && !existsSync(path)
-    );
-  }
-  if (name === "section") {
-    return sectionOf(
-      dir,
-      resolve(top, a.path ?? ""),
-      a.label ?? "",
-      a.words ?? ""
-    );
-  }
-  return docs(
-    top,
-    (a.paths ?? []).map((p) => fromTop(top, resolve(top, p)))
+  const said = await run(
+    words,
+    {
+      dir: topOf(repo),
+      terminal: text === undefined,
+      stdin: async () => {
+        if (text === undefined) {
+          throw new Error(
+            "no text: what the command takes on stdin goes there"
+          );
+        }
+        return text;
+      },
+    },
+    false
   );
+  return said.text || "Done.\n";
 }
