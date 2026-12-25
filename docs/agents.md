@@ -103,7 +103,7 @@ packages/core/src/follow.ts gives every file the change writes, and the command 
 
 ## Flags and their answers
 
-A flag's id is a hash of its kind and its place, so it stays while a count or a reason changes, and is the same from the workspace's top and in its own repo (packages/core/src/answers.ts). `treefy flag set` keeps an answer in the store's answers.json by that id and the piece of work, a branch from its first uncommitted line to its PR; it holds while the flag says the same (apps/cli/verbs/flag.ts).
+A flag's id is a hash of its kind and its place, so it stays while a count or a reason changes, and is the same from the workspace's top and in its own repo (packages/core/src/answers.ts): the repo's path comes off where a path of the review stands, never off a folder in it of the same name, whose flags are their own. `treefy flag set` keeps an answer in the store's answers.json by that id and the piece of work, a branch from its first uncommitted line to its PR, a lone commit by its hash; it holds while the flag says the same (apps/cli/verbs/flag.ts).
 
 `treefy review --body` writes the answers in, the ones the open PR's body gives already too, so a body built again loses none; `treefy check` reads the body it's given (apps/cli/verbs/check.ts), and one still empty as the one those answers will be in. On the integration branch an answer holds for what's on top of its commit alone: the next change there is another.
 

@@ -48,6 +48,21 @@ describe("a flag's id", () => {
     expect(ids(of(flags()), "lib")).toEqual(whole);
     expect(ids(of(flags("app/"), "app"))).not.toEqual(whole);
   });
+
+  test("is its own where a folder in the repo has the repo's name: one answer never closes the other's flag", () => {
+    const both = [...flags("app/src/app/"), ...flags("app/src/")];
+    const whole = of(both, "app");
+    expect(new Set(ids(whole)).size).toBe(4);
+    const own = of([...flags("src/app/"), ...flags("src/")]);
+    expect(ids(own, "app")).toEqual(ids(whole));
+    const kept = answerTo(whole, both[0]!, "branch:wt/x", "a debug line");
+    expect(keptAnswers(whole, [kept], "branch:wt/x")).toEqual({
+      [both[0]!.text]: "a debug line",
+    });
+    expect(keptAnswers(own, [kept], "branch:wt/x", "app")).toEqual({
+      "src/app/src/log.ts: 1 hunk no node explains": "a debug line",
+    });
+  });
 });
 
 describe("the answers an agent keeps", () => {
@@ -106,6 +121,10 @@ test("a piece of work goes by its branch, from its first uncommitted line to its
   expect(await range(tip)).toBe("branch:wt/x");
   expect(await range(head)).toBe(`commit:main..${head}`);
   expect(await workOf(io, dir, { kind: "commit", rev: tip })).toBe(
+    `commit:${tip}`
+  );
+  // HEAD is another commit after the next one
+  expect(await workOf(io, dir, { kind: "commit", rev: "HEAD" })).toBe(
     `commit:${tip}`
   );
   expect(await workOf(io, dir, { kind: "branch", name: "wt/y" })).toBe(

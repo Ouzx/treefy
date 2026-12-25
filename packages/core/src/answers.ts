@@ -4,6 +4,7 @@ import { hash } from "./marks";
 import { headBranch, integration } from "./review/repo";
 import { idOf } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
+import { escapeRegExp } from "./view";
 
 // A flag by an id, and the answer an agent keeps to it till the PR body gives it (`treefy flag set`, `treefy review --body`)
 
@@ -29,9 +30,17 @@ const repoOf = (r: Pick<Review, "repos">, f: Flag) => {
       .sort((a, b) => b.length - a.length)[0] ?? ""
   );
 };
-/** A flag's words, or its place, as its own repo's review has them. */
+/**
+ * A flag's words, or its place, as the review of its own repo, at `repo` in this one, has them: that path off where a path of the
+ * review stands (flags.ts), never in a reference as its doc has it, nor in a folder of the repo that has the repo's name.
+ */
 const own = (words: string, repo: string) =>
-  repo ? words.replaceAll(`${repo}/`, "") : words;
+  repo
+    ? words.replaceAll(
+        new RegExp(`(^|: the root tree, | in )${escapeRegExp(repo)}/`, "g"),
+        "$1"
+      )
+    : words;
 
 /** What a flag is about, without what may change while it stays: how many hunks, or why a reference names nothing. */
 const about = (f: Flag) =>
@@ -50,8 +59,9 @@ const about = (f: Flag) =>
 export const flagIds = (r: Pick<Review, "repos" | "flags">, at = "") =>
   new Map(
     r.flags.map((f) => {
-      const repo = at || repoOf(r, f);
-      return [f.text, hash(`${repo} ${f.kind} ${own(about(f), repo)}`)];
+      const repo = repoOf(r, f);
+      const whole = [at, repo].filter(Boolean).join("/");
+      return [f.text, hash(`${whole} ${f.kind} ${own(about(f), repo)}`)];
     })
   );
 
@@ -75,7 +85,7 @@ export function keptAnswers(
   const ids = flagIds(r, at);
   return Object.fromEntries(
     r.flags.flatMap((f) => {
-      const words = own(f.text, at || repoOf(r, f));
+      const words = own(f.text, repoOf(r, f));
       const a = all.findLast(
         (x) => x.of === of && x.id === ids.get(f.text) && x.flag === words
       );
@@ -94,7 +104,7 @@ export const answerTo = (
 ): Answer => ({
   id: flagIds(r, at).get(f.text)!,
   of,
-  flag: own(f.text, at || repoOf(r, f)),
+  flag: own(f.text, repoOf(r, f)),
   why,
   written: new Date().toISOString(),
 });
@@ -124,9 +134,9 @@ export async function workOf(
   if (from && (await asked(`refs/heads/${rev}`))) {
     return `branch:${rev}`;
   }
-  return from &&
-    here &&
-    (await asked(`${rev}^{commit}`)) === (await asked("HEAD"))
+  // By its hash: HEAD, or a short name, is another commit later
+  const whole = await asked(`${rev}^{commit}`);
+  return from && here && whole === (await asked("HEAD"))
     ? `branch:${here}`
-    : idOf(target);
+    : idOf({ ...target, rev: whole || rev });
 }
