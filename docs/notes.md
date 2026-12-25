@@ -144,7 +144,7 @@ The session the app shows is the one `treefy notes` reads, so the person never p
 
 ## One note by itself
 
-`treefy note` (apps/cli/verbs/notes.ts#note), a note by its id. `note set <id> --resolve --reply` is what `notes --resolve` does. `--reply` alone leaves the note open, for an answer that asks back, and marks nothing as edited (apps/local/shared/notes.ts#changeNote); `treefy notes` then prints the reply under it. Its text and its kind change as an edit in the app does, while it's open.
+`treefy note` (apps/cli/verbs/notes.ts#note), a note by its id. `note set <id> --resolve --reply` is what `notes --resolve` does. `--reply` alone leaves the note open, for an answer that asks back, and marks nothing as edited; on one resolved with a reply it's refused, as a second `--resolve` is, that reply kept (apps/local/shared/notes.ts#replyNote); `treefy notes` then prints the reply under it. Its text and its kind change as an edit in the app does, while it's open.
 
 `note add` writes one in the session the app shows, on the change here, its places checked as a tour's are (apps/cli/verbs/tour.ts#placesOf). `treefy notes --resolved` lists the resolved ones, with their replies.
 

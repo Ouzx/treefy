@@ -473,17 +473,17 @@ export function changeNote(
   return done;
 }
 
-/**
- * Marks a note resolved now, in whichever session holds it, with the agent's reply. One an agent resolved with a reply already is
- * refused, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one.
- */
+/** Refuses another answer to a note an agent resolved with a reply, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one. */
+function unanswered({ id, resolved, reply }: Note) {
+  if (resolved && reply && reply !== APPLIED) {
+    throw new Error(`note ${id} is resolved already, with the reply: ${reply}`);
+  }
+}
+
+/** Marks a note resolved now, in whichever session holds it, with the agent's reply (`unanswered`). */
 export function resolveNote(store: string, id: string, reply?: string) {
   return changeNote(store, id, (note) => {
-    if (note.resolved && note.reply && note.reply !== APPLIED) {
-      throw new Error(
-        `note ${id} is resolved already, with the reply: ${note.reply}`
-      );
-    }
+    unanswered(note);
     return {
       ...note,
       resolved: new Date().toISOString(),
@@ -491,6 +491,14 @@ export function resolveNote(store: string, id: string, reply?: string) {
     };
   });
 }
+
+/** An agent's reply to a note, which stays open if it is (`unanswered`): what the person changed of it before is read now, so it's marked edited no more. */
+export const replyNote = (store: string, id: string, reply: string) =>
+  changeNote(store, id, (note) => {
+    unanswered(note);
+    const { edited: _, ...rest } = note;
+    return { ...rest, reply };
+  });
 
 /** The app's Mark resolved, its undo and redo, and a suggestion applied and taken back: the agent's reply stays (app/types.ts#resolvedAs). */
 export const setResolved = (

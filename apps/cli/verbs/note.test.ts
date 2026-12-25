@@ -77,7 +77,11 @@ describe("one note of a review session", () => {
     await expect(
       say(wt, ["note", "set", "n1", "--resolve", "--reply", "Mine."])
     ).rejects.toThrow("resolved already, with the reply: Made it ten.");
-    await say(wt, ["note", "set", "n1", "--reopen"]);
+    await expect(
+      say(wt, ["note", "set", "n1", "--reply", "Mine."])
+    ).rejects.toThrow("resolved already, with the reply: Made it ten.");
+    await say(wt, ["note", "set", "n1", "--reopen", "--reply", "Ten still?"]);
+    expect(noteById(store, "n1")).toMatchObject({ reply: "Ten still?" });
     expect(noteById(store, "n1")?.resolved).toBeUndefined();
   });
 
