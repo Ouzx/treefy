@@ -108,6 +108,18 @@ test("Approve and Request changes are icons alone, each named for what it does, 
   }
 });
 
+test("a key held on Approve is one press: the bar takes none of its repeats", () => {
+  const bar = VerdictBar({ entry: ENTRY, r }) as VNode<{
+    onKeyDown: (e: { repeat: boolean; preventDefault: () => void }) => void;
+  }>;
+  const taken = [false, true].map((repeat) => {
+    let gone = false;
+    bar.props.onKeyDown({ repeat, preventDefault: () => (gone = true) });
+    return gone;
+  });
+  expect(taken).toEqual([false, true]);
+});
+
 test("the verdict is the change's, kept by its entry: given in Diff, it is Review's, and taken back in Review, Diff's", () => {
   // Diff and Review both press through judgeKey on the change's entry, and both bars read verdicts by it
   judgeKey("approve", ENTRY, r);
@@ -287,6 +299,43 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     expect(said().at(-1)).toBe(
       "Not sent to GitHub: #7 on GitHub isn't at the head you reviewed: ccccccc there, d516cd0 here. Fetch or push it, and review that first. Your verdict is kept here"
     );
+  });
+
+  test("given, taken back and given again while it's on its way, GitHub gets it once; taken back for good, it says what stays there", async () => {
+    let arrive = () => {};
+    answer = () => new Promise((ok) => (arrive = () => ok({})));
+    for (let i = 0; i < 3; i++) {
+      judgeKey("approve", ENTRY, r);
+    }
+    await settle();
+    expect(posted).toHaveLength(1);
+    judgeKey("approve", ENTRY, r);
+    arrive();
+    await settle();
+    expect(posted).toHaveLength(1);
+    expect(said().at(-1)).toBe(
+      "Sent to GitHub as your review: #7 approved; taken back here since: dismiss it there"
+    );
+    // Arrived, the next is another
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toHaveLength(2);
+    arrive();
+  });
+
+  test("taken back before the PRs were read, nothing goes to GitHub; given again meanwhile, it goes once", async () => {
+    graph.value = undefined;
+    judgeKey("approve", ENTRY, r);
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toEqual([]);
+    graph.value = undefined;
+    judgeKey("approve", ENTRY, r);
+    judgeKey("approve", ENTRY, r);
+    await new Promise((ok) => setTimeout(ok, 5));
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toHaveLength(1);
   });
 
   test("one gh never answered isn't said unsent, as GitHub may have it", async () => {

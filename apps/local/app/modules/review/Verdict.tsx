@@ -59,27 +59,36 @@ const prWord = (p: GhPr) => `${p.name ? `${p.name} ` : ""}#${p.number}`;
 /** A verdict waiting for your yes before it goes to GitHub, with what will be posted. */
 export const askingVerdict = signal<GhVerdict | undefined>(undefined);
 
-/** The changes whose verdict went to GitHub: taking one back here says GitHub keeps it. */
+/** The changes whose verdict went to GitHub, each with its project, as two may have a branch of one name: taking one back here says GitHub keeps it. */
 const SENT = "treefy:sent-verdicts";
+const sentAs = (at: string, entry: string) => `${at} ${entry}`;
+
+/** The verdicts on their way to GitHub: the same one given again meanwhile, taken back in between, is that one. */
+const going = new Map<string, Promise<unknown>>();
 
 /**
- * Sends a verdict to GitHub as your review, in the project it was given in, for the head you reviewed: gh pr review, Approve, or
- * Request changes with its words (ADR-113). A PR whose head on GitHub moved is refused, and why is said, as gh's refusal is; the
- * verdict stays here either way.
+ * Sends a verdict to GitHub as your review, in the project it was given in, on the commit you reviewed: Approve, or Request changes
+ * with its words (ADR-113). A PR whose head on GitHub moved is refused, and why is said, as gh's refusal is; the verdict stays here
+ * either way. One taken back while it was on its way is there all the same, and is said so.
  */
 export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
   const sent: string[] = [];
   for (const p of prs) {
     const { number, sha, repo } = p;
     try {
-      await src.value!.act!(
-        at,
-        "review",
-        kind === "approved"
-          ? { number, verdict: "approve", sha }
-          : { number, verdict: "changes", body: words, sha },
-        repo
-      );
+      const what = JSON.stringify([at, repo, number, sha, kind, words]);
+      const post =
+        going.get(what) ??
+        src.value!.act!(
+          at,
+          "review",
+          kind === "approved"
+            ? { number, verdict: "approve", sha }
+            : { number, verdict: "changes", body: words, sha },
+          repo
+        ).finally(() => going.delete(what));
+      going.set(what, post);
+      await post;
       sent.push(prWord(p));
     } catch (e) {
       toast(
@@ -88,17 +97,20 @@ export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
     }
   }
   if (sent.length) {
-    kept.set(SENT, [...new Set([...kept.get<string[]>(SENT, []), entry])]);
+    kept.set(SENT, [
+      ...new Set([...kept.get<string[]>(SENT, []), sentAs(at, entry)]),
+    ]);
+    const back = name.value === at && verdicts.value[entry]?.kind !== kind;
     toast(
-      `Sent to GitHub as your review: ${sent.join(", ")} ${kind === "approved" ? "approved" : "changes requested"}`
+      `Sent to GitHub as your review: ${sent.join(", ")} ${kind === "approved" ? "approved" : "changes requested"}${back ? "; taken back here since: dismiss it there" : ""}`
     );
   }
 }
 
 /**
  * A verdict given or taken back on a PR's change, at the head reviewed, as the setting says: asked first (the default), sent at once,
- * or kept here alone; the PRs read first when nothing has read them yet, and nothing done if another project opened meanwhile. A
- * worktree's or a commit's change has none.
+ * or kept here alone; the PRs read first when nothing has read them yet, and nothing done if another project opened meanwhile, or
+ * another verdict was given or this one taken back. A worktree's or a commit's change has none.
  */
 async function onPr(
   entry: string,
@@ -106,12 +118,13 @@ async function onPr(
   r: Pick<Review, "repos">
 ) {
   const at = name.value;
+  const given = verdicts.value[entry]?.at;
   // A workspace's own may be read before those of the repos in it
   const read = graph.value?.at === at && inside.value?.at === at;
   if (!read && src.value?.act) {
     await readPrs().catch(() => {});
   }
-  if (name.value !== at) {
+  if (name.value !== at || verdicts.value[entry]?.at !== given) {
     return;
   }
   // Each repo's still open, at the head this review read there
@@ -134,7 +147,12 @@ async function onPr(
     return;
   }
   if (!kind) {
-    if (kept.get<string[]>(SENT, []).includes(entry)) {
+    // By its name alone, as treefy 0.44 and before kept it
+    if (
+      kept
+        .get<string[]>(SENT, [])
+        .some((x) => x === sentAs(at, entry) || x === entry)
+    ) {
       toast(
         "Taken back here; the review you sent stays on GitHub: dismiss it there"
       );
@@ -434,7 +452,8 @@ export function VerdictBar({
   const v = verdicts.value[entry];
   const approved = v?.kind === "approved" && heldAt(v.rev, revOf(r));
   return (
-    <span class="verdict">
+    // A key held down on either is one press, as R's is: the ask it opened, sent, gives the keys back to it
+    <span class="verdict" onKeyDown={(e) => e.repeat && e.preventDefault()}>
       <button
         type="button"
         class={`btn ${words ? (v ? "" : "primary") : "small square"} vbtn ok ${approved ? "on" : ""}`}
