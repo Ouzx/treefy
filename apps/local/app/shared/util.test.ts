@@ -5,7 +5,6 @@ import {
   autoSize,
   CODE_SIZES,
   codeSize,
-  flowDrag,
   inView,
   popRoom,
   runs,
@@ -68,27 +67,6 @@ describe("autoSize: the app's size by the screen's width, unless one is picked",
     expect(sizeOf(1.3, 2560)).toBe(1.3);
     expect(sizeOf("auto", 2560)).toBe(1.2);
     expect(sizeOf("auto", 1280)).toBe(1);
-  });
-});
-
-describe("flowDrag: where Review's line between the flow's tree and the code goes as it's dragged", () => {
-  test("between the two panes' least widths, the tree takes its share of the width, as a fraction of the code's", () => {
-    expect(flowDrag(600, 600)).toEqual({ fr: 1 });
-    expect(flowDrag(300, 900)).toEqual({ fr: 1 / 3 });
-  });
-
-  test("from its strip, the edge dragged back out opens it at that width, as any drag past the tree's least width does", () => {
-    expect(flowDrag(44 + 300, 1000)).toEqual({ fr: 344 / 1000 });
-  });
-
-  test("dragged all the way narrow, it snaps to the folded strip", () => {
-    expect(flowDrag(120, 1100)).toEqual({ fold: true });
-    expect(flowDrag(0, 1200)).toEqual({ fold: true });
-  });
-
-  test("between the snap and the tree's least width, and past the code's least width, it stays where it was", () => {
-    expect(flowDrag(180, 1000)).toEqual({});
-    expect(flowDrag(1000, 200)).toEqual({});
   });
 });
 

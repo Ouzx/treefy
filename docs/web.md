@@ -278,7 +278,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the views a review goes through at the left of the tabs, Overview, Review, Wizard and Diff; the ones for looking around at the right, PRs, Files and Docs; their number keys as they stand, 1 to 7 (ADR-141)
 │   │     a control with a key says it in its tooltip, on glass, as the pointer rests or the keyboard focuses it, a tab what its view is for too; a sentence names a key's first way alone, the keys' dialog the others (apps/local/app/shared/Tip.tsx#Tip, apps/local/app/shared/Tip.tsx#tip)
 │   │     Esc and a click outside close the top layer alone, whatever opened it: the tour, a dialog, settings, the box, a peek, a menu, the session
-│   │     (apps/local/app/shared/layers.ts#layers, apps/local/app/shared/Modal.tsx#useLayer, apps/local/app/shared/Modal.tsx#pushLayer)
+│   │     (apps/local/app/shared/layers.ts#layers, apps/local/app/shared/Modal.tsx#useLayer)
 │   │     closed, it gives the focus back to what had it before it opened, unless it led to another page; Tab goes round inside a dialog, never to the page under it (apps/local/app/shared/Modal.tsx#useLayer, apps/local/app/shared/Modal.tsx#Modal)
 │   │     the press that closes one, or a popover pressed open, does only that: its click never reaches what's under it; its opener still toggles it (apps/local/app/shared/bits.tsx)
 │   │     Refresh, or Alt and R, on every page: every repo fetched and the PRs read again, no file of yours touched; it turns while one runs, ticks as it's over, and says when the last was, or which repo wasn't fetched, a dot on it (apps/local/app/modules/shell/Shell.tsx#SyncButton)
@@ -730,7 +730,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     in prose, both by one handler of its clicks (apps/local/app/shared/named.ts#openRefAt)
 │   │     a name in any code, by Ctrl or Cmd and a click, F12 or our right-click menu: where it's defined; with Shift, its uses, listed beside the picked one's file (apps/local/app/modules/peek/Peek.tsx#peekableAt, apps/local/app/modules/peek/Peek.tsx#peekWord, apps/local/app/modules/peek/Code.tsx#Named, apps/local/app/modules/peek/Code.tsx#Places, apps/local/app/modules/peek/ScrollMarks.tsx#ScrollMarks)
 │   │     a reference in it goes a step on in it, A a step back; W and S scroll it, or walk the places listed; F notes what it shows (apps/local/app/modules/peek/Peek.tsx#Peek)
-│   │     under what was pressed, else over it, never on it; Esc or a press outside closes it, the focus back where it was
+│   │     under what was pressed, else over it, never on it, and along with it as the page scrolls or the bars fold; Esc or a press outside closes it, the focus back where it was
 │   │     from Files, Docs, PRs and Overview, Enter or its arrow opens the page of what it shows; from a change being read, nothing leaves
 │   ├── Open where you'd edit → . opens VS Code at the line you're on, the change or the node picked; the box opens it on GitHub too → apps/local/app/shared/where.ts#openInEditor
 │   │     the line the pointer was on in Files, a change's first changed line, a node's first code place (apps/local/app/shared/where.ts#placeHere)
@@ -746,7 +746,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         overview's (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/inbox.css)
 │         prs's (apps/local/app/modules/prs/atlas.css, apps/local/app/modules/prs/atlas-side.css, apps/local/app/modules/prs/prs.css, apps/local/app/modules/prs/lanes.css)
 │         graph's (apps/local/app/modules/graph/graph.css)
-│         review's (apps/local/app/modules/review/review.css, apps/local/app/modules/review/panels.css, apps/local/app/modules/review/cards.css, apps/local/app/modules/review/one.css, apps/local/app/modules/review/files-map.css, apps/local/app/modules/review/verdict.css, apps/local/app/modules/review/since-commits.css, apps/local/app/modules/review/left-out.css)
+│         review's (apps/local/app/modules/review/review.css, apps/local/app/modules/review/panels.css, apps/local/app/modules/review/cards.css, apps/local/app/modules/review/one.css, apps/local/app/modules/review/verdict.css, apps/local/app/modules/review/since-commits.css, apps/local/app/modules/review/left-out.css)
 │         files's (apps/local/app/modules/files/binary.css, apps/local/app/modules/files/viewer.css, apps/local/app/modules/files/unnamed.css, apps/local/app/modules/files/open.css, apps/local/app/modules/files/sticky.css, apps/local/app/modules/files/blame.css, apps/local/app/modules/files/search.css)
 │         help's (apps/local/app/modules/help/legend.css, apps/local/app/modules/help/tour.css, apps/local/app/modules/help/tours-end.css, apps/local/app/modules/help/shortcuts.css)
 │         session's (apps/local/app/modules/session/session.css, apps/local/app/modules/session/kinds.css, apps/local/app/modules/session/fix.css)

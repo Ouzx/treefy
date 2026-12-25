@@ -196,8 +196,9 @@ const EDGE = 8;
 
 /** The edges of what a peek opened at: a word's or a reference's last line; undefined once it's drawn no more. */
 function edgesOf(on: Element | Range | undefined) {
-  const r = [...(on?.getClientRects() ?? [])].at(-1);
-  return r?.width
+  // A name that fills its span ends at the next text's start, an empty box after its own
+  const r = [...(on?.getClientRects() ?? [])].findLast((x) => x.width);
+  return r
     ? { left: r.left, top: r.top, bottom: Math.min(r.bottom, r.top + 40) }
     : undefined;
 }

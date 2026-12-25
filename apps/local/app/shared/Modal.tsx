@@ -60,9 +60,6 @@ if (typeof window !== "undefined") {
   );
 }
 
-/** Puts a layer on top, for what opens outside a component's life (a peek); the function returned takes it off. */
-export const pushLayer = (l: Layer) => LAYERS.open(l);
-
 /**
  * Puts what floats on the layers while `open`: Esc closes it when it's on top, and so does a press outside `ref`'s element (or
  * elements: a menu and its trigger), when given. Whatever opened later sits above it. Closed, the keys go back where they were before

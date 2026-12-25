@@ -5,7 +5,6 @@ import { describe, expect, test } from "vitest";
 
 import {
   caps,
-  enterOpens,
   controlOf,
   findKeys,
   HELP,
@@ -14,7 +13,6 @@ import {
   keyed,
   KEYS,
   matches,
-  stepFrom,
   stepTo,
   takesText,
   ticks,
@@ -238,28 +236,6 @@ describe("the keys, as a game lays them out", () => {
     expect(caps("Shift+Backspace", false)).toEqual(["Shift", "Backspace"]);
   });
 
-  test("Enter opens a row only while the keys focused it, and is then the row's alone; after a click it is the page's", () => {
-    const ring = new Set<string>();
-    let opened = 0;
-    let stopped = 0;
-    const e = {
-      key: "Enter",
-      currentTarget: {
-        ownerDocument: {
-          documentElement: {
-            classList: { contains: (c: string) => ring.has(c) },
-          },
-        },
-      },
-      stopPropagation: () => stopped++,
-    } as unknown as KeyboardEvent;
-    enterOpens(e, () => opened++);
-    expect([opened, stopped]).toEqual([0, 0]);
-    ring.add("kb");
-    enterOpens(e, () => opened++);
-    expect([opened, stopped]).toEqual([1, 1]);
-  });
-
   test("each of those buttons draws its key: the app's source names the action in a tip", () => {
     const ui = ["../modules", "."]
       .flatMap((d) =>
@@ -382,24 +358,6 @@ describe("a key pressed twice, as Enter for a whole node: the second soon after 
     expect(twice(first, "src/a.ts#0", 1401)).toBe(false);
     expect(twice(first, "src/b.ts#0", 1100)).toBe(false);
     expect(twice(undefined, "src/a.ts#0", 1100)).toBe(false);
-  });
-});
-
-describe("from a node the walk leaves out, as one pressed with nothing to review, the walk goes on from where it sits in the tree", () => {
-  const order = ["0", "0.0", "0.1", "0.2", "0.3"];
-  const walk = ["0", "0.2", "0.3"];
-
-  test("down to the walk's next after it, up to the one before it; in the walk, a step as before", () => {
-    expect(stepFrom(walk, order, "0.1", true)).toBe(1);
-    expect(stepFrom(walk, order, "0.1", false)).toBe(0);
-    expect(stepFrom(walk, order, "0.2", true)).toBe(2);
-    expect(stepFrom(walk, order, "0", false)).toBeUndefined();
-  });
-
-  test("past the walk's last, nowhere; nothing picked, its first or last", () => {
-    expect(stepFrom(["0", "0.1"], order, "0.3", true)).toBeUndefined();
-    expect(stepFrom(walk, order, "", true)).toBe(0);
-    expect(stepFrom(walk, order, "", false)).toBe(2);
   });
 });
 

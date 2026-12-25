@@ -1,7 +1,6 @@
-import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
-import type { Entry, Note, Pr, PrGraph } from "../types";
+import type { Entry, Pr, PrGraph } from "../types";
 
 // prs.ts reads the project open from the store, which sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -23,10 +22,7 @@ const {
   viewOn,
   withWorktrees,
   titleOf,
-  asked,
-  explainAsk,
   headsOf,
-  prAsk,
   stackIn,
   stackOf,
   inside,
@@ -107,117 +103,6 @@ describe("headsOf: the head a review read in each repo, which marks and an appro
       headsOf({ repos: [{ path: "", base: "h0", head: "" }] }),
       headsOf(undefined),
     ]).toEqual([{}, {}]);
-  });
-});
-
-describe("prAsk: the note that asks your agent to finish the PR body and open or update the PR", () => {
-  const flags = [
-    { kind: "unexplained", text: "src/a.ts changes code no node explains" },
-    { kind: "orphan", text: "docs/b.md › Send changed with no code behind it" },
-  ] as Review["flags"];
-  const r = { flags } as Review;
-
-  test("it names each open flag to answer, carries your answers so far, and asks for the PR as the treefy skill says", () => {
-    const t = prAsk(r, {
-      "src/a.ts changes code no node explains": "a helper, its node next",
-    });
-    expect(t).toContain(
-      "- src/a.ts changes code no node explains → a helper, its node next"
-    );
-    expect(t).toContain("- docs/b.md › Send changed with no code behind it");
-    expect(t).not.toContain(
-      "docs/b.md › Send changed with no code behind it →"
-    );
-    expect(t).toMatch(/treefy review --body/);
-    expect(t).toMatch(/open or update the PR/i);
-    expect(t).toMatch(/treefy skill/);
-  });
-
-  test("with every flag answered, it asks for the PR alone; with none, it says so", () => {
-    expect(
-      prAsk(r, {
-        "src/a.ts changes code no node explains": "x",
-        "docs/b.md › Send changed with no code behind it": "y",
-      })
-    ).toMatch(/every flag is answered/i);
-    expect(prAsk({ flags: [] } as unknown as Review, {})).toMatch(/no flags/i);
-  });
-});
-
-describe("explainAsk: the note that asks your agent to explain the code no node explains", () => {
-  const flags = (...files: string[]): Pick<Review, "flags"> => ({
-    flags: [
-      ...files.map((file) => ({
-        kind: "unexplained" as const,
-        file,
-        hunks: [0],
-        text: `${file}: 1 hunk no node explains`,
-      })),
-      {
-        kind: "unbacked" as const,
-        doc: "docs/a.md",
-        node: "0",
-        text: "docs/a.md › A: added, with no code change behind it",
-      },
-    ],
-  });
-
-  test("a must-fix that names each file once, sorted, and asks for a node pointed at it or added", () => {
-    const ask = explainAsk(flags("src/b.ts", "src/a.ts", "src/b.ts"))!;
-    expect(ask.kind).toBe("must-fix");
-    expect(ask.text).toMatch(/point a tree doc's node at it, or add the node/i);
-    expect(ask.text).toContain("treefy review");
-    expect(ask.text.split("\n").filter((l) => l.startsWith("- "))).toEqual([
-      "- src/a.ts",
-      "- src/b.ts",
-    ]);
-    expect(ask.text).not.toContain("docs/a.md");
-  });
-
-  test("past 20 files, the first 20 and how many more, so it stays a note the server takes", () => {
-    const files = Array.from({ length: 23 }, (_, i) => `src/${10 + i}.ts`);
-    const lines = explainAsk(flags(...files))!
-      .text.split("\n- ")
-      .slice(1);
-    expect(lines).toEqual([
-      ...files.slice(0, 20),
-      "and 3 more: `treefy review` lists them",
-    ]);
-  });
-
-  test("none when every change has a node", () => {
-    expect(explainAsk(flags())).toBeUndefined();
-  });
-
-  test("asked: the same request, open in this change's notes, is not sent twice; another change's, or one resolved, is no matter", () => {
-    const ask = explainAsk(flags("src/a.ts"))!;
-    const note = (more: Partial<Note>): Note => ({
-      id: "n1",
-      session: "s1",
-      entry: "branch:x",
-      at: {},
-      text: ask.text,
-      created: "2026-11-30T10:00:00.000Z",
-      ...more,
-    });
-    expect(asked([note({})], "branch:x", ask.text)).toBe(true);
-    expect(asked([note({ entry: "branch:y" })], "branch:x", ask.text)).toBe(
-      false
-    );
-    expect(
-      asked(
-        [note({ resolved: "2026-11-30T11:00:00.000Z" })],
-        "branch:x",
-        ask.text
-      )
-    ).toBe(false);
-    expect(
-      asked(
-        [note({})],
-        "branch:x",
-        explainAsk(flags("src/a.ts", "src/c.ts"))!.text
-      )
-    ).toBe(false);
   });
 });
 

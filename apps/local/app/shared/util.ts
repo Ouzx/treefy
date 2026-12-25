@@ -180,18 +180,6 @@ export const rowOf = (code: number, zoom: number, dpr: number) =>
 export const sizeOf = (size: number | "auto", width: number) =>
   size === "auto" ? autoSize(width) : size;
 
-/**
- * Where Review's line between the flow's tree and the code goes, `a` pixels from the tree's left and `b` from the code's right: past
- * both panes' least widths, the tree's share as a fraction of the code's; dragged all the way narrow, the tree folds to its strip;
- * between, it stays where it was.
- */
-export function flowDrag(a: number, b: number): { fr?: number; fold?: true } {
-  if (a < 140) {
-    return { fold: true };
-  }
-  return a > 220 && b > 280 ? { fr: Math.min(3, Math.max(0.3, a / b)) } : {};
-}
-
 /** A side panel's width as its inner edge is dragged or moved by the keys: a whole pixel, between the panel's least and most. */
 export const sideWidth = (w: number, min: number, max: number) =>
   Math.round(Math.min(max, Math.max(min, w)));
@@ -250,12 +238,3 @@ export function popRoom(
     ? { at: "over", room: over }
     : { at: end > mark.bottom ? "under" : "end", room: under };
 }
-
-/** A list as an ask of an agent names it: its first 20, then how many more and the command that lists them all, as a note has a longest length. */
-export const few = (items: readonly string[], command: string) =>
-  items.length > 20
-    ? [
-        ...items.slice(0, 20),
-        `and ${items.length - 20} more: \`${command}\` lists them`,
-      ]
-    : [...items];

@@ -86,17 +86,7 @@
   initial-value: 0px;
 }
 :root:not(.zen)
-  :is(
-    .topbar,
-    main,
-    .fd,
-    .review,
-    .split2,
-    .wizard,
-    .atlas-wrap,
-    .mapwrap,
-    .ix-main
-  ) {
+  :is(.topbar, main, .fd, .review, .split2, .wizard, .atlas-wrap, .ix-main) {
   --top: var(--bars);
 }
 .topbar {

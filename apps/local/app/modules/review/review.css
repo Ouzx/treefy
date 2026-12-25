@@ -140,11 +140,6 @@
   gap: 12px;
   align-items: flex-start;
 }
-.callout .ic {
-  color: var(--amber);
-  flex: none;
-  margin-top: 1px;
-}
 .callout b {
   font-weight: 600;
 }

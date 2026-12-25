@@ -38,8 +38,6 @@ export const Logo = (p: P) =>
   );
 export const ChevronRight = (p: P) =>
   svg(<path d="m9 6 6 6-6 6" />, p, "translateX(2px)");
-export const ChevronsRight = (p: P) =>
-  svg(<path d="m6 6 6 6-6 6m7-12 6 6-6 6" />, p, "translateX(2px)");
 export const UpDown = (p: P) =>
   svg(<path d="m7 15 5 5 5-5M7 9l5-5 5 5" />, p, "scaleY(1.2)");
 export const Search = (p: P) =>
@@ -295,26 +293,6 @@ export const Columns = (p: P) =>
     </>,
     p,
     "scaleX(1.14)"
-  );
-export const Grid = (p: P) =>
-  svg(
-    <>
-      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
-    </>,
-    p,
-    "rotate(90deg)"
-  );
-export const PanelLeft = (p: P) =>
-  svg(
-    <>
-      <rect x="3" y="4" width="18" height="16" rx="2.5" />
-      <path d="M9 4v16" />
-    </>,
-    p,
-    "translateX(-1.5px)"
   );
 export const Alert = (p: P) =>
   svg(

@@ -1,4 +1,3 @@
-import type { Flag } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Note } from "../../types";
@@ -14,7 +13,6 @@ import { onGitHub, viewedTurns, wordsOf } from "./github";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { explainAsk, prAsk } = await import("../../shared/prs");
 
 describe("your verdict on GitHub, for a PR's change (ADR-113)", () => {
   test("asked each time by default; always sends, unless Request changes has no words to send; never sends nothing; taking back sends nothing", () => {
@@ -52,18 +50,11 @@ describe("your verdict on GitHub, for a PR's change (ADR-113)", () => {
   });
 
   test("the app's own asks to your agent, a pre-review, a tour, a setup, a PR body, code to explain, aren't Request changes' words", () => {
-    const flags: Flag[] = [
-      {
-        kind: "unexplained",
-        file: "src/a.ts",
-        hunks: [0],
-        text: "src/a.ts: 1 hunk no node explains",
-      },
-    ];
     const asks = [
-      prAsk({ flags }, {}),
-      prAsk({ flags: [] }, {}),
-      explainAsk({ flags })!.text,
+      // Written by the app before its Flags left, and still in a session's file
+      "Answer the open flags of this change in its PR body, or fix what they point at: one is still open. …, as the treefy skill's pull-request steps say: …",
+      "This change has no flags. Open or update the PR for this change with the body treefy writes, as the treefy skill's pull-request steps say: …",
+      "No node in any tree doc explains this code. For each file, point a tree doc's node at it, or add the node to the flow it belongs to, as the treefy skill says, …",
       "Have a fresh agent, one that didn't write this change, pre-review it as the treefy skill says: …",
       "Write a review tour for this change with `treefy tour --write <tour.md>`, as the treefy skill says: …",
       "Set treefy up in this repo, as the treefy skill's “Setting treefy up in a repo” says: …",

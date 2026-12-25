@@ -232,22 +232,6 @@ export const controlOf = (t: EventTarget | null, root: Element) =>
       null)
     : null;
 
-/**
- * Enter on a row that opens what it names, as a button's would: only while the keys focused it (the ring shows), and then the row's
- * alone. After a click left the focus there, Enter is the page's: Enter twice marks the node picked.
- */
-export function enterOpens(e: KeyboardEvent, open: () => void) {
-  if (
-    e.key === "Enter" &&
-    (
-      e.currentTarget as Element
-    ).ownerDocument.documentElement.classList.contains("kb")
-  ) {
-    e.stopPropagation();
-    open();
-  }
-}
-
 /** Whether a press on `what` at `at` (ms) is the second of two, the first `last`: on the same node, step or list, within 400 ms. */
 export const twice = (
   last: { what: string; at: number } | undefined,
@@ -271,27 +255,6 @@ export const ticks = (
 export const stepTo = (n: number, i: number, down: boolean) => {
   const j = i === -1 ? (down ? 0 : n - 1) : i + (down ? 1 : -1);
   return j >= 0 && j < n ? j : undefined;
-};
-
-/**
- * A step along a walk (the nodes with something to review) from a node it may leave out, as one pressed with nothing to review: from
- * one in it, as `stepTo`; from one out of it, the walk's next after it in the tree's `order`, or the one before; none past the ends.
- */
-export const stepFrom = (
-  walk: readonly string[],
-  order: readonly string[],
-  at: string,
-  down: boolean
-) => {
-  const i = walk.indexOf(at);
-  const pos = order.indexOf(at);
-  if (i !== -1 || pos === -1) {
-    return stepTo(walk.length, i, down);
-  }
-  const j = down
-    ? walk.findIndex((x) => order.indexOf(x) > pos)
-    : walk.findLastIndex((x) => order.indexOf(x) < pos);
-  return j === -1 ? undefined : j;
 };
 
 /** A sentence's keys, written [[action]] in it: the words between them, and each action, in order. */

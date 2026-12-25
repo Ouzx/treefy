@@ -82,9 +82,6 @@
   .split2[data-mobile="list"] > :not(aside.side, .mbar) {
     display: none;
   }
-  .flags-in {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .modal .mb {
     grid-template-columns: 1fr;
   }

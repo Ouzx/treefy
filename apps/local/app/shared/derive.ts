@@ -99,16 +99,6 @@ export function docView(r: Review, doc: DocChange): DocView {
 export const repoShown = ({ repos }: Pick<Review, "repos">) =>
   repos.find((x) => x.base !== x.head) ?? repos[0];
 
-/** What each kind of code that needs no node is, for people. */
-export const NEEDLESS: Record<NeedlessKind, string> = {
-  tests: "a test",
-  docs: "words alone",
-  submodules: "a submodule's pointer",
-  styles: "styles",
-  generated: "generated",
-  versions: "versions alone",
-  imports: "imports alone",
-};
 const spared = new WeakMap<Review, Map<string, NeedlessKind>>();
 /** Why each change that needs no node needs none, by the change's key. */
 export function needlessOf(r: Review) {

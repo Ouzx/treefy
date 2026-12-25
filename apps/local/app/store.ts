@@ -750,9 +750,6 @@ export const marks = computed<ReadonlySet<string>>(
 export const marked = computed<Readonly<Record<string, Marked>>>(
   () => mine.value?.marked ?? {}
 );
-export const answers = computed<Readonly<Record<string, string>>>(
-  () => mine.value?.answers ?? {}
-);
 /** The revision of the change on screen: a branch's head commits, or a hash of what a worktree changed. */
 export const revNow = signal("");
 
@@ -848,8 +845,6 @@ export function mark(
       : { unmark: [...keys] }
   );
 }
-export const setAnswer = (flag: string, text: string) =>
-  changeReview({ answers: { [flag]: text } });
 /** What is marked reviewed in any entry, the one shown or not. */
 export const marksIn = (entry: string): ReadonlySet<string> =>
   new Set(reviewed.value[entry]?.marks);

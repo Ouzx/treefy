@@ -4,9 +4,9 @@ import type { Bodies, Review } from "@treefy/core";
 
 import { name, project, reviewed } from "../store";
 import type { Route, View } from "../store";
-import type { Entry, Note, Pr, PrGraph, Project } from "../types";
+import type { Entry, Pr, PrGraph, Project } from "../types";
 import { benched, folder, holds, perRepo, reviewOf } from "./inbox";
-import { ago, few } from "./util";
+import { ago } from "./util";
 
 const live = (p: Pr) => p.state !== "merged" && p.state !== "closed";
 
@@ -65,64 +65,6 @@ export function stackIn(all: readonly PrGraph[], entry: string) {
   return mine
     .flatMap((x) => (x.chain && x.on === open ? [x.chain] : []))
     .sort((a, b) => b.length - a.length)[0];
-}
-
-/**
- * The note the PR body's panel adds to the review session: your agent answers the flags still open, keeping your answers, and opens
- * the change's PR, or updates it, with the body treefy writes, as the treefy skill's pull-request steps say.
- */
-/**
- * The note that asks your agent to explain the code no node explains, as a must-fix naming each of its files once; none when every
- * change has a node.
- */
-export function explainAsk(r: Pick<Review, "flags">) {
-  const files = [
-    ...new Set(
-      r.flags.flatMap((f) => (f.kind === "unexplained" ? [f.file] : []))
-    ),
-  ].sort();
-  return files.length
-    ? {
-        kind: "must-fix" as const,
-        text: [
-          "No node in any tree doc explains this code. For each file, point a tree doc's node at it, or add the node to the flow it belongs to, as the treefy skill says, so the review reads it by its flow. Then `treefy review` flags none of it.",
-          "",
-          ...few(files, "treefy review").map((f) => `- ${f}`),
-        ].join("\n"),
-      }
-    : undefined;
-}
-
-/** Whether this change's notes already hold this request, still open: then it isn't sent again. */
-export const asked = (notes: readonly Note[], entry: string, text: string) =>
-  notes.some((n) => n.entry === entry && !n.resolved && n.text === text);
-
-export function prAsk(
-  r: Pick<Review, "flags">,
-  answers: Record<string, string>
-) {
-  const said = r.flags.filter((f) => answers[f.text]?.trim());
-  const open = r.flags.filter((f) => !answers[f.text]?.trim());
-  const pr =
-    "Then open or update the PR for this change with the body treefy writes, as the treefy skill's pull-request steps say: `treefy review --body`, each flag answered on its line, `treefy check`, then `treefy files` under `## Changed files`.";
-  if (!r.flags.length) {
-    return `This change has no flags. ${pr.replace("Then open", "Open")}`;
-  }
-  return [
-    open.length
-      ? `Answer the open flags of this change in its PR body, or fix what they point at: ${open.length === 1 ? "one is" : `${open.length} are`} still open.`
-      : "Every flag is answered.",
-    ...(open.length ? ["", "Open:", ...open.map((f) => `- ${f.text}`)] : []),
-    ...(said.length
-      ? [
-          "",
-          "My answers so far, to keep:",
-          ...said.map((f) => `- ${f.text} → ${answers[f.text]!.trim()}`),
-        ]
-      : []),
-    "",
-    open.length ? pr : pr.replace("Then open", "Open"),
-  ].join("\n");
 }
 
 /** Each change's PRs, by its review entry: one in each repo it has one in, the open ones first. */

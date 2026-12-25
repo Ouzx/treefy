@@ -1,6 +1,5 @@
 /* An icon keeps its size whatever the words beside it: a long PR title gives way, never the icon */
-.switch > svg,
-.rtitle .l1 > svg {
+.switch > svg {
   flex: none;
 }
 .avatar {
@@ -236,10 +235,6 @@
 .badge.purple {
   background: var(--purple-soft);
   color: var(--purple);
-}
-.badge.teal {
-  background: var(--teal-soft);
-  color: var(--teal);
 }
 .badge.outline {
   background: none;

@@ -418,6 +418,62 @@ test.describe("the side the keys act on, in a neon light", () => {
   }
 });
 
+test("the light follows Review's panes: D lights the code, A the tree", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`);
+  const lit = () =>
+    page.locator(".onepanes").evaluate((el) =>
+      (["::before", "::after"] as const).map((x) => {
+        const css = getComputedStyle(el, x);
+        return [Math.round(Number(css.width.replace("px", ""))), css.opacity];
+      })
+    );
+  const wide = (css: string) =>
+    page.locator(css).evaluate((el) => Math.round(el.clientWidth));
+  await page.keyboard.press("KeyD");
+  await page.waitForTimeout(1400);
+  const [tree, code] = await lit();
+  expect([tree![1], code![1]]).toEqual(["0", "0.32"]);
+  expect(
+    Math.abs(code![0]! - (await wide(".onepanes > .chgpane")))
+  ).toBeLessThan(16);
+  await page.keyboard.press("KeyA");
+  await page.waitForTimeout(1400);
+  expect((await lit()).map(([, on]) => on)).toEqual(["0.32", "0"]);
+  expect(
+    Math.abs(tree![0]! - (await wide(".onepanes > .flowpane")))
+  ).toBeLessThan(16);
+});
+
+test("what a reference opened stays by it as the bars fold away and come back under it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 700 });
+  const many = encodeURIComponent(`commit:${process.env.TREEFY_E2E_MANY}`);
+  await go(page, `#diff?entry=${many}`);
+  const word = page.locator(".chg .src span", { hasText: /^cup1x59$/ });
+  const at = (await word.boundingBox())!;
+  await page.mouse.move(at.x + 8, at.y + at.height / 2);
+  await page.keyboard.press("F12");
+  const card = page.locator(".pk");
+  await expect(card).toBeVisible();
+  await page.waitForTimeout(400);
+  const apart = async () => {
+    const [a, b] = [(await word.boundingBox())!, (await card.boundingBox())!];
+    return Math.round(b.y - a.y);
+  };
+  const was = await apart();
+  const top = (await card.boundingBox())!.y;
+  // The page under it, scrolled: the bars fold too, and slide it further than the wheel did
+  await page.mouse.move(800, 640);
+  await page.mouse.wheel(0, 60);
+  await page.waitForTimeout(700);
+  expect((await card.boundingBox())!.y).toBeLessThan(top - 120);
+  expect(Math.abs((await apart()) - was)).toBeLessThanOrEqual(1);
+});
+
 test.describe("glass on what's stuck, an icon that answers the pointer", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -517,4 +573,55 @@ test.describe("the Wizard keeps you in it", () => {
     await expect(page.locator(".wlook")).toHaveCount(0);
     expect(page.url()).toBe(at);
   });
+
+  test("a key right behind another acts on the step that one went to", async ({
+    page,
+  }) => {
+    await open(page, `#wizard?entry=${steep}&step=0`);
+    await expect(page.locator(".wi")).toHaveCount(5);
+    // Both in one frame, as fast hands press them: on to the second step, then into its changes
+    const cdp = await page.context().newCDPSession(page);
+    const down = (code: string, key: string) =>
+      cdp.send("Input.dispatchKeyEvent", { type: "keyDown", code, key });
+    await Promise.all([
+      down("KeyS", "s"),
+      down("KeyS", "s"),
+      down("KeyD", "d"),
+    ]);
+    await expect(page).toHaveURL(/step=2/);
+    await expect(page.locator(".wizard")).toHaveAttribute(
+      "data-keys",
+      "change"
+    );
+  });
+});
+
+test("each stop of both tours points at a part the page has, and its words fit the card", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, "#overview");
+  for (const tour of [0, 1]) {
+    await page.keyboard.press("F1");
+    await page.locator(".dtabs .tab", { hasText: "Tours" }).click();
+    await page.locator(".tours-pick button").nth(tour).click();
+    await page.locator(".tours button").first().click();
+    const n = page.locator(".tour-card .tour-h .tour-n");
+    await expect(n).toHaveText(/^1 of /);
+    const all = Number((await n.textContent())!.split(" ").at(-1));
+    for (let i = 1; i <= all; i++) {
+      await expect(n).toHaveText(`${i} of ${all}`);
+      const title = (await page.locator(".tour-card h3").textContent())!;
+      await expect(page.locator(".tour-ring"), title).toBeVisible();
+      const card = (await page.locator(".tour-card").boundingBox())!;
+      expect(card.y, title).toBeGreaterThanOrEqual(0);
+      if (i < all) {
+        await page.keyboard.press("KeyD");
+      }
+    }
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".tour-card")).toHaveCount(0);
+  }
 });

@@ -218,11 +218,11 @@ test("your review shows at once, and goes to the Source in order; a read a chang
   store.mark(["m1"], true, () => ({ file: "a.ts", lines: ["+a"] }));
   store.mark(["m1"], false);
   store.mark(["m2"], true);
-  store.setAnswer("Why?", "so");
+  store.changeReview({ answers: { "Why?": "so" } });
   expect([
     [...store.marks.value],
     Object.keys(store.marked.value),
-    store.answers.value,
+    store.reviewed.value["branch:open"]?.answers,
   ]).toEqual([["m2"], ["m2"], { "Why?": "so" }]);
   go();
   await sleep(10);
