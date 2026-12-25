@@ -402,7 +402,8 @@ export async function leftAsks(
                 ]
               : []),
           ].join("\n"),
-          left: left.join("\n"),
+          // How much isn't committed yet is no reason to hold a stop again
+          left: left.filter((l) => !l.startsWith("Not read: ")).join("\n"),
           of,
         },
       ];

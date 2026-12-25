@@ -17,13 +17,22 @@ describe("treefy's help", () => {
   test("a line a command, on stdout; a command's own help says each way to call it", async () => {
     const [code, all] = run(["--help"], ".");
     expect([code, all]).toEqual([0, help()]);
-    expect(NAMES).toHaveLength(33);
+    expect(NAMES).toHaveLength(34);
     expect(all.split("\n").every((l) => l.length <= 130)).toBe(true);
     for (const name of NAMES) {
       const own = await say(".", [name, "--help"]);
       expect(own).toMatch(new RegExp(`^usage: treefy ${name}`));
       expect(await say(".", ["help", name])).toBe(own);
     }
+  });
+
+  test("the server for MCP clients is a shell's to start, its help a command's like any", async () => {
+    expect(run(["mcp", "--help"], ".")).toEqual([
+      0,
+      await say(".", ["help", "mcp"]),
+    ]);
+    expect(await say(".", ["help", "mcp"])).toMatch(/^usage: treefy mcp\n/);
+    await expect(say(".", ["mcp", "now"])).rejects.toThrow(Misused);
   });
 
   test("no command, or none by that name, is misuse: exit 2, saying where the commands are", () => {

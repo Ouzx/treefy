@@ -128,6 +128,8 @@ No command sets any of it, on purpose: a check, a verdict and what they have see
 
 `treefy next` (apps/cli/verbs/next.ts, apps/cli/verbs/next.ts#nextOf): the open notes of the session the app shows, the change's doubts, then what `treefy ready` lists (apps/cli/verbs/ready.ts), its notes on the change said once, each with the command that settles it (ADR-115). A note its agent replied to and left open waits on the person, and says so.
 
+Both say when files here aren't committed yet, as a branch is read by its commits and the reviewer sees none of those (apps/cli/shared/repo.ts#notYet). The guard tells it with what's left (mod/guard.ts#leftAsks), and holds no stop again for it.
+
 ## Names of code
 
 `treefy symbol` (apps/cli/verbs/symbol.ts): the definitions the app's peek shows, and every line that uses the name, in the working tree or as a change leaves it.

@@ -10,7 +10,7 @@ import { branchesOf } from "@treefy/local/shared/tasks";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
-import { changeAt, topOf } from "../shared/repo";
+import { changeAt, notYet, topOf } from "../shared/repo";
 import { readyOf } from "./ready";
 
 /** One thing to do now: what it is, in a line, and the command that settles it; ready's, in its line, as `treefy ready` words it. */
@@ -31,7 +31,7 @@ export interface Step {
  * change left out as said.
  */
 export async function nextOf(dir: string, word?: string) {
-  const { entry, left, whole } = await readyOf(dir, word);
+  const { entry, left, target, whole } = await readyOf(dir, word);
   const { store } = await changeAt(dir, word);
   const shown = active(store);
   const own = new Set([
@@ -85,6 +85,7 @@ export async function nextOf(dir: string, word?: string) {
   }
   return {
     entry,
+    target,
     next: steps.map(({ items, ...s }) => (items?.length ? { ...s, items } : s)),
   };
 }
@@ -108,9 +109,12 @@ export const next: Command = {
   more: "--json: entry (the change), and next, each step's kind (note, doubt or ready), text, command, items, and waits, true on a note you replied to and left open.",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
-    const { entry, next: steps } = await nextOf(ctx.dir, rest[0]);
-    return show(values.json, { entry, next: steps }, () =>
-      nextText(entry, steps)
+    const { entry, next: steps, target } = await nextOf(ctx.dir, rest[0]);
+    const unread = await notYet(ctx.dir, "next", target, rest[0]);
+    return show(
+      values.json,
+      { entry, next: steps },
+      () => nextText(entry, steps) + unread
     );
   },
 };

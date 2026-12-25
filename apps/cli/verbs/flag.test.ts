@@ -100,6 +100,27 @@ describe("a change's flags by their ids", () => {
     expect(await say(wt, ["node", "get", one.at])).toBe("Refused → again\n");
   });
 
+  test("a link the change broke in a repo it isn't in: named as any flag, and left till it's fixed or answered", async () => {
+    const { wt } = workspace();
+    await say(wt, ["node", "set", "docs/job.md#send it", "Ship it → out"]);
+    await say(wt, ["doc", "move", "docs/job.md", "docs/send.md"]);
+    fx.commit(wt, {}, "rename");
+    const [one] = await data(wt, ["flags"]);
+    expect(one).toMatchObject({
+      kind: "stale",
+      at: "docs/index.md#uploads",
+      text: "docs/index.md › uploads: [[lib/docs/job]]: no tree doc lib/docs/job",
+    });
+    const ready = async () =>
+      JSON.parse(
+        (await say(wt, ["ready", "--json"])).replace(/^\[1\] /, "")
+      ).left.map((l: { text: string }) => l.text);
+    expect((await ready())[0]).toBe("1 open flag in repos the change isn't in");
+    expect(await say(wt, ["next"])).toContain(`  - ${one.id} ${one.text}\n`);
+    await say(wt, ["flag", "set", one.id, "its own change follows"]);
+    expect((await ready())[0]).toBe("No tour");
+  });
+
   test("on a branch with commits of its own, what isn't committed yet isn't read, and is said, with what reads it", async () => {
     const { wt } = flagged();
     fx.write(wt, { "scripts/late.ts": "late()\n" });
@@ -108,6 +129,10 @@ describe("a change's flags by their ids", () => {
       `${NOT}flags worktree:. reads what isn't.\n`
     );
     expect(await say(wt, ["review"])).toContain(`${NOT}review worktree:.`);
+    // Nor is it in what's left, or what to do now
+    expect(await say(wt, ["ready"])).toContain(`${NOT}ready worktree:.`);
+    expect(await say(wt, ["next"])).toContain(`${NOT}next worktree:.`);
+    expect(await say(wt, ["ready", "wt/send"])).not.toContain("Not read");
     const late = await say(wt, ["flags", "worktree:."]);
     expect(late).toMatch(/^- \w+ lib\/scripts\/late\.ts: [^\n]*\n$/);
   });

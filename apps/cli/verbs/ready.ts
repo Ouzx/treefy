@@ -42,7 +42,14 @@ import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
-import { changeAt, elsewhereOf, git, prsOf, topOf } from "../shared/repo";
+import {
+  changeAt,
+  elsewhereOf,
+  git,
+  notYet,
+  prsOf,
+  topOf,
+} from "../shared/repo";
 
 /** What each kind of code that needs no node is, counted. */
 const KIND: Record<NeedlessKind, string> = {
@@ -184,7 +191,7 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
  * as the core reviews it from the home's top: a branch in every repo that has it. A flow for its code, where none explains any. In each repo, the flags its own open PR's body
  * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers), the ones an answer is kept
  * to (`treefy flag set`) only once the PR is open and its body lacks them, and its flows once that PR doesn't show them all as they are now, in its body
- * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; one tour and one pre-review for all of
+ * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; the links it broke in repos it isn't in; one tour and one pre-review for all of
  * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
  * in the merge order; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
  * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, and the code that needs no node (`spared`).
@@ -269,6 +276,15 @@ export async function readyOf(dir: string, word?: string) {
       ];
     })
   );
+  // Links it broke in repos it isn't in: no PR of it gives an answer to one, so one kept is all it takes
+  const beyond = openFlags(whole, bodies, keptAnswers(whole, all, of)).filter(
+    (f) =>
+      !repos.some(
+        ({ path }) =>
+          !path ||
+          (f.kind === "unexplained" ? f.file : f.doc).startsWith(`${path}/`)
+      )
+  );
   // The change's last commit, in ms; none for uncommitted changes
   const last = Math.max(
     0,
@@ -321,6 +337,11 @@ export async function readyOf(dir: string, word?: string) {
   const left: Left[] = [
     ...bareLeft(whole, root),
     ...parts.flat(),
+    ...list(
+      `${plural(beyond.length, "open flag")} in repos the change isn't in`,
+      'fix each link there, or keep an answer to it with treefy flag set <id> "<why>"',
+      beyond.map((f) => `${flagIds(whole).get(f.text)} ${quiet(f.text)}`)
+    ),
     ...(nothing
       ? []
       : [
@@ -373,7 +394,7 @@ export async function readyOf(dir: string, word?: string) {
       )
     ),
   ];
-  return { entry, left, nothing, whole, spare: spared(whole, bodies) };
+  return { entry, left, nothing, target, whole, spare: spared(whole, bodies) };
 }
 
 export const ready: Command = {
@@ -383,7 +404,11 @@ export const ready: Command = {
   more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), and spare (the code that needs no node).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
-    const { entry, left, nothing, spare } = await readyOf(ctx.dir, rest[0]);
+    const { entry, left, nothing, spare, target } = await readyOf(
+      ctx.dir,
+      rest[0]
+    );
+    const unread = await notYet(ctx.dir, "ready", target, rest[0]);
     return {
       code: left.length ? 1 : 0,
       text: show(
@@ -399,7 +424,7 @@ export const ready: Command = {
                     : `Nothing left in ${entry}: no open flag, its tour and pre-review current, its place in the merge order said, no open note.`,
                 ]),
             ...spare,
-          ].join("\n")}\n`
+          ].join("\n")}\n${unread}`
       ),
     };
   },

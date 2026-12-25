@@ -1,4 +1,4 @@
-import { Misused } from "./shared/command";
+import { Misused, misused } from "./shared/command";
 import type { Command, Ctx, Said } from "./shared/command";
 import { app } from "./verbs/app";
 import { check } from "./verbs/check";
@@ -27,6 +27,16 @@ import { verdict } from "./verbs/verdict";
 
 // Every command, by what it's about: treefy --help prints this list, a line each, and treefy mcp gives it to its client
 
+/** treefy mcp, which treefy.ts starts: here for its help alone. */
+const server: Command = {
+  name: "mcp",
+  does: "the same commands for any MCP client, over stdio",
+  use: ["mcp"],
+  more: `Two tools, read and write, each called with repo, a folder in it, words, a command and its arguments, and text, what the command takes on stdin.
+A client starts it as the command treefy with the argument mcp.`,
+  run: () => misused(),
+};
+
 /** The commands, in groups as the help lists them. */
 const GROUPS: readonly (readonly [string, readonly Command[]])[] = [
   ["The tree docs", [docs, doc, nodes, node, section, health, link, init]],
@@ -36,12 +46,12 @@ const GROUPS: readonly (readonly [string, readonly Command[]])[] = [
   ],
   ["For its reviewer", [notes, note, tour, prereview, message]],
   ["Its pull request", [check, filesCommand, prs, pr, task, order]],
-  ["The app, and the rest", [app, draw, diffCommand, clean, remove]],
+  ["The app, and the rest", [app, draw, diffCommand, clean, remove, server]],
 ];
 const ALL = GROUPS.flatMap(([, list]) => list);
 
-/** The commands that show a window, wait on a person or delete the whole store: a shell's alone. */
-const SHELL: readonly Command[] = [app, draw, remove];
+/** The commands that show a window, wait on a person, delete the whole store or serve a client: a shell's alone. */
+const SHELL: readonly Command[] = [app, draw, remove, server];
 
 /** How the commands go together, over their list. */
 const GRAMMAR = `A plural lists; its singular reads or changes one: get, add, set, move, delete. What get prints, set takes back.
@@ -69,7 +79,6 @@ export const help = () =>
 ${GRAMMAR}
 
 ${list()}
-  treefy mcp        the same commands for any MCP client, over stdio
 `;
 
 /** treefy <command> --help. */
@@ -89,7 +98,7 @@ function commandOf(name: string, shell: boolean) {
   if (!c || (!shell && SHELL.includes(c))) {
     throw new Misused(
       c
-        ? `treefy ${name} is a shell's: it opens a window or asks a person`
+        ? `treefy ${name} is a shell's to run`
         : `no command ${name}: treefy --help lists them`
     );
   }

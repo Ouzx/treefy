@@ -9,6 +9,7 @@ import {
   parse,
   plural,
   review,
+  treeDoc,
   workOf,
 } from "@treefy/core";
 import type { Answer, Flag } from "@treefy/core";
@@ -78,8 +79,25 @@ export async function flagsOf(dir: string, word?: string) {
   const names = new Map(
     r.docs.map((d) => [d.path, namesOf(parse(d.tree))] as const)
   );
+  // A doc the change left alone isn't in the review: read where it is, its node named only when it's still the one the flag says
+  const others = new Map<string, Map<string, string>>();
+  for (const f of r.flags) {
+    if ("node" in f && !names.has(f.doc) && !others.has(f.doc)) {
+      const doc = treeDoc((await io.read(top, f.doc)) ?? "");
+      others.set(f.doc, doc ? namesOf(parse(doc.tree)) : new Map());
+    }
+  }
+  const nameIn = (f: Extract<Flag, { node: string }>) => {
+    const there = others.get(f.doc)?.get(f.node);
+    return (
+      names.get(f.doc)?.get(f.node) ??
+      (there && f.text.startsWith(`${f.doc} › ${there.split(" › ").at(-1)}: `)
+        ? there
+        : undefined)
+    );
+  };
   const flags = r.flags.map((f): Flagged => {
-    const name = "node" in f && names.get(f.doc)?.get(f.node);
+    const name = "node" in f && nameIn(f);
     const by = (["agent", "pr", "reviewer"] as const).find((x) =>
       said[x][f.text]?.trim()
     );
