@@ -313,10 +313,3 @@ export const rootOf = (order: readonly string[]) => {
   const tops = order.filter((id) => !id.includes("."));
   return tops.length === 1 ? tops[0] : undefined;
 };
-
-/** The links a node lists: the root's, its whole flow's; any other node's, its own line's, none of the nodes under it. */
-export const nodeLinks = <L extends { node: string }>(
-  links: readonly L[],
-  order: readonly string[],
-  id: string
-) => (id === rootOf(order) ? [...links] : links.filter((l) => l.node === id));

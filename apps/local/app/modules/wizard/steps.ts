@@ -6,7 +6,7 @@ import type { Units } from "../../shared/marks";
 import { weigh } from "../../shared/weigh";
 import type { Weight } from "../../shared/weigh";
 import type { Anchor, Call, Doubted, Tour } from "../../types";
-import { changesFor } from "../review/cards";
+import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { joined } from "../review/one";
 import type { Joined } from "../review/one";
@@ -67,16 +67,11 @@ export function marksOf(v: DocView, id: string, u: Units) {
 /** The code changes of a node, those its line before named with them. */
 function changesOf(r: Review, v: DocView, id: string) {
   const was = wasOf(v).get(id);
-  const now = changesFor("node", r, v, id, undefined, true);
+  const now = changesAt(r, v, id);
   const have = new Set(now.map((x) => x.key));
   return was === undefined
     ? now
-    : [
-        ...now,
-        ...changesFor("node", r, v, was, undefined, true).filter(
-          (x) => !have.has(x.key)
-        ),
-      ];
+    : [...now, ...changesAt(r, v, was).filter((x) => !have.has(x.key))];
 }
 
 /** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */
@@ -145,12 +140,10 @@ export function fromTour(
       items = changesOf(r, v, node);
     } else if (s.at.file) {
       const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY];
-      items = changesFor("file", r, undefined, undefined, s.at.file).filter(
-        (x) => {
-          const h = x.i >= 0 ? x.f.hunks[x.i] : undefined;
-          return !h || (h.new <= b && h.new + Math.max(h.newLines, 1) - 1 >= a);
-        }
-      );
+      items = changesFor("file", r, s.at.file).filter((x) => {
+        const h = x.i >= 0 ? x.f.hunks[x.i] : undefined;
+        return !h || (h.new <= b && h.new + Math.max(h.newLines, 1) - 1 >= a);
+      });
     }
     const keys =
       v && node !== undefined
@@ -266,7 +259,7 @@ export function autoTour(
     }
   }
   for (const [path, items] of Map.groupBy(
-    changesFor("loose", r, undefined, undefined, undefined),
+    changesFor("loose", r),
     (x) => x.f.path
   )) {
     const w = weigh(hunksOf(items), false);

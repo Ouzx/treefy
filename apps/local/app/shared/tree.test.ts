@@ -6,7 +6,6 @@ import {
   filtered,
   groups,
   model,
-  nodeLinks,
   parts,
   rootOf,
   titled,
@@ -126,25 +125,10 @@ describe("markers: drawn as pills before a line's words, and a legend's filters"
   });
 });
 
-describe("the root and the rest", () => {
-  const links = [
-    { node: "0", file: "a.ts" },
-    { node: "0.1", file: "b.ts" },
-    { node: "0.1.2", file: "c.ts" },
-  ];
-
-  test("a lone root stands for its whole flow", () => {
+describe("the root", () => {
+  test("a lone one stands for its whole flow; of several, none does", () => {
     expect(rootOf(["0", "0.1", "0.1.2"])).toBe("0");
-    expect(nodeLinks(links, ["0", "0.1", "0.1.2"], "0")).toEqual(links);
-  });
-
-  test("any other node, for what its own line explains, none under it", () => {
-    expect(nodeLinks(links, ["0", "0.1", "0.1.2"], "0.1")).toEqual([links[1]]);
-  });
-
-  test("a tree with several roots has none that stands for it", () => {
     expect(rootOf(["0", "1", "1.0"])).toBeUndefined();
-    expect(nodeLinks(links, ["0", "1"], "0")).toEqual([links[0]]);
   });
 });
 

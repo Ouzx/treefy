@@ -80,9 +80,7 @@ describe("a card's check marks what Review's does, so reviewing in either counts
     for (const { its } of cards) {
       const path = its[0]!.f.path;
       expect(keysOf(its, u)).toEqual(u.files.get(path));
-      expect(keysOf(its, u)).toEqual(
-        keysOf(changesFor("file", r, undefined, undefined, path), u)
-      );
+      expect(keysOf(its, u)).toEqual(keysOf(changesFor("file", r, path), u));
     }
   });
 

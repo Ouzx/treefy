@@ -29,8 +29,14 @@ export function units(r: Review, views: DocView[]): Units {
   const change = new Map<string, string>();
   const lines = new Map<string, { file: string; lines: string[] }>();
   const files = new Map<string, string[]>();
-  const put = (path: string, key: string) =>
-    files.set(path, [...(files.get(path) ?? []), key]);
+  const put = (path: string, key: string) => {
+    const keys = files.get(path);
+    if (keys) {
+      keys.push(key);
+    } else {
+      files.set(path, [key]);
+    }
+  };
   for (const f of r.files) {
     for (const i of f.hunks.length ? f.hunks.map((_, i) => i) : [-1]) {
       change.set(hk(f.path, i), changeMark(f, i));
@@ -46,16 +52,16 @@ export function units(r: Review, views: DocView[]): Units {
   for (const v of views) {
     const mine = new Set<string>();
     // Words are read too, whatever other node their code was read and checked under
-    const words = wordMarks(v.doc, v.m.tree);
+    const words = Map.groupBy(wordMarks(v.doc, v.m.tree), (w) => w.node);
     for (const id of v.m.order) {
       const keys = [
         ...new Set(
-          v.links
-            .filter((l) => l.node === id)
-            .flatMap((l) => change.get(hk(l.file, l.hunk)) ?? [])
+          (v.links.get(id) ?? []).flatMap(
+            (l) => change.get(hk(l.file, l.hunk)) ?? []
+          )
         ),
       ];
-      for (const { mark } of words.filter((w) => w.node === id)) {
+      for (const { mark } of words.get(id) ?? []) {
         keys.push(mark);
         put(v.doc.path, mark);
         if (v.must.has(id)) {

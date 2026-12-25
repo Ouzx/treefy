@@ -9,7 +9,7 @@ import { outline } from "../../shared/outline";
 import type { TourStep } from "../../types";
 import { REST, walkOf } from "../wizard/walk";
 import type { Fold } from "../wizard/walk";
-import { changesFor } from "./cards";
+import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { nameOf } from "./prose";
 
@@ -306,9 +306,9 @@ export function oneTree(
     const { v, id } = now;
     return v.m.byId.get(id)!.diff === "+"
       ? "add"
-      : v.changed.includes(id)
+      : v.changed.has(id)
         ? "chg"
-        : v.links.some((l) => l.node === id)
+        : v.links.has(id)
           ? "code"
           : "";
   };
@@ -538,7 +538,7 @@ function restOf(
   u: Units,
   excused: ReadonlyMap<string, string>
 ) {
-  const items = changesFor("loose", review, undefined, undefined, undefined);
+  const items = changesFor("loose", review);
   if (!items.length) {
     return undefined;
   }
@@ -596,9 +596,7 @@ export function itemsOf(o: One, review: Review): Item[] {
   }
   const seen = new Set<string>();
   return partsOf(o).flatMap(({ v, id }) =>
-    changesFor("node", review, v, id, undefined, true).filter(
-      (x) => !seen.has(x.key) && seen.add(x.key)
-    )
+    changesAt(review, v, id).filter((x) => !seen.has(x.key) && seen.add(x.key))
   );
 }
 

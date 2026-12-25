@@ -13,7 +13,7 @@ import {
 import { CallPop } from "../../shared/AgentCall";
 import { Empty, Loading, Ring, useSlide } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
-import { docView, hk, needlessOf } from "../../shared/derive";
+import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
 import { FlowTree } from "../../shared/FlowTree";
@@ -979,13 +979,6 @@ function Context({
     }
     return ids;
   }, [v, shown.join(",")]);
-  const codes = useMemo(() => {
-    const out = new Map<string, Set<string>>();
-    for (const l of v.links) {
-      out.set(l.node, (out.get(l.node) ?? new Set()).add(hk(l.file, l.hunk)));
-    }
-    return out;
-  }, [v]);
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
     // The one node of a step has its call by the step's title
@@ -994,8 +987,8 @@ function Context({
         ? []
         : nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
     state: stateOf(marksOf(v, x, u), m),
-    changed: v.changed.includes(x),
-    codes: codes.get(x)?.size,
+    changed: v.changed.has(x),
+    codes: v.links.get(x)?.length,
     // Said whole under the tree: the step's own, and one pressed
     read: x === look || shown.includes(x),
   });

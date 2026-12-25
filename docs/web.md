@@ -411,6 +411,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     what no word of it says is said too: a marker put on or taken off, by the legend's name for it, first; other code named, last, but where its card is right below; moved among the nodes beside it, by its name (apps/local/app/modules/review/one.ts#joined)
 │   │   │     a doc's new title and legend, and its sections no node holds, are read with its first node (apps/local/app/shared/derive.ts#docView)
 │   │   │     paragraphs it leaves alone folded between them, three or more in a row; with no word changed, all past the first six
+│   │   │     its changes found by its name, never by going over all of the change's, as a tree of thousands asks for each (apps/local/app/modules/review/cards.ts#changesAt)
 │   │   │     the code its line only points at left out: it's in the cards below, or, where the change leaves it alone, named last (apps/local/app/modules/review/prose.ts#refsOf, apps/local/app/modules/review/prose.ts)
 │   │   │     a reference in its words is a word, code by its symbol or file, a doc by its node or title; pressed, what it names opens right there, over the page, Esc puts it away (apps/local/app/shared/named.ts#openRefAt, apps/local/app/modules/review/NodeCard.tsx)
 │   │   │     a heading, or a node folded, reads as all under it, one node after another, each change once

@@ -450,10 +450,7 @@ function Workspace({
   }, [r.mode]);
   // The filter, over all of the change
   const gen = useGenerated(review);
-  const all = useMemo(
-    () => changesFor("all", review, undefined, undefined, undefined),
-    [review]
-  );
+  const all = useMemo(() => changesFor("all", review), [review]);
   const noise = all.map(
     (x) =>
       [x.f, m.has(u.change.get(x.key) ?? ""), x.i] as [

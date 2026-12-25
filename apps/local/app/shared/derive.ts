@@ -60,8 +60,9 @@ export interface DocView {
   sections: Map<string, SectionChange>;
   loose: SectionChange[];
   /** Nodes whose line, notes or section changed. */
-  changed: string[];
-  links: Link[];
+  changed: ReadonlySet<string>;
+  /** The code changes each node explains, by its id. */
+  links: ReadonlyMap<string, readonly Link[]>;
   /** Its must-read nodes' ids: a marker the legend names must read, and every node under it. */
   must: Set<string>;
 }
@@ -91,8 +92,10 @@ export function docView(r: Review, doc: DocChange): DocView {
       sections.set(node, s);
     }
   }
-  const changed = m.order.filter(
-    (id) => touched(m.byId.get(id)!) || !!sections.get(id)?.change
+  const changed = new Set(
+    m.order.filter(
+      (id) => touched(m.byId.get(id)!) || !!sections.get(id)?.change
+    )
   );
   return {
     doc,
@@ -100,7 +103,10 @@ export function docView(r: Review, doc: DocChange): DocView {
     sections,
     loose,
     changed,
-    links: r.links.filter((l) => l.doc === doc.path),
+    links: Map.groupBy(
+      r.links.filter((l) => l.doc === doc.path),
+      (l) => l.node
+    ),
     must: mustRead(m.tree),
   };
 }

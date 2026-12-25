@@ -196,9 +196,7 @@ export function Panes({
       return { o, items, off: list.length - items.length };
     };
     if (wide.value) {
-      return [
-        read(pick, changesFor("all", review, undefined, undefined, undefined)),
-      ];
+      return [read(pick, changesFor("all", review))];
     }
     const seen = new Set<string>();
     return covers(pick, shut(pick)).map((o) =>
@@ -865,7 +863,7 @@ function stayedAt(
   }
   const { doc, node } = placeOf(same);
   const { file } = at;
-  const its = changesFor("file", review, undefined, undefined, file).filter(
+  const its = changesFor("file", review, file).filter(
     (x) => u.change.get(x.key) === was.mark
   );
   const to =

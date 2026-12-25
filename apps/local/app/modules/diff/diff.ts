@@ -17,7 +17,7 @@ export function diffItems(r: Review): Item[] {
   const at = new Map(
     listed(fileTree(r.files.map((f) => f.path))).map((p, i) => [p, i])
   );
-  return changesFor("all", r, undefined, undefined, undefined).sort(
+  return changesFor("all", r).sort(
     (a, b) => at.get(a.f.path)! - at.get(b.f.path)!
   );
 }
