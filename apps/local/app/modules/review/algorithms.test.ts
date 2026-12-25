@@ -2,7 +2,7 @@ import type { Link, Part } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { docView } from "../../shared/derive";
-import { algosOf } from "./algo";
+import { algosOf } from "./algorithms";
 import type { Joined } from "./one";
 
 /** The algorithms of a doc's tree, each as its first node's name with its function, and its cases, a dash a level. */

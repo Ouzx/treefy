@@ -8,7 +8,7 @@ import {
   reach,
   seek,
   viewBox,
-} from "./minimap";
+} from "./mapMarks";
 
 describe("a long card's minimap", () => {
   // A card 1000 px high: a hunk at 400 (two lines kept, two removed, three added), a strip 100 px high

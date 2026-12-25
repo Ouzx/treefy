@@ -18,7 +18,7 @@ import { units } from "../../shared/marks";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const { cardsOf, changesFor } = await import("../review/cards");
-const { diffItems, keysOf } = await import("./diff");
+const { diffItems, keysOf } = await import("./items");
 
 /** A hunk of one added line. */
 const hunk = (at: number) => ({

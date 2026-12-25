@@ -13,8 +13,8 @@ import {
   reach,
   seek,
   viewBox,
-} from "./minimap";
-import type { MapPart, Mark } from "./minimap";
+} from "./mapMarks";
+import type { MapPart, Mark } from "./mapMarks";
 import { scrollerOf, sliding } from "./scroll";
 import type { Slide } from "./scroll";
 import { zoomOf } from "./util";
@@ -35,7 +35,7 @@ const COLOR: Record<Mark["kind"], string> = {
  * held at the card's right edge as you read down it, the card's changes on it, removed red and added green, a selection's other
  * matches beside them in its highlight's accent, your agent's marks by call at its right, and the view's place drawn; a press or a
  * drag there scrolls that part of the card to the view's middle. Its foot stays put, at the pane's foot, wherever its top
- * sits (shared/minimap.ts#reach); it goes up with the card's end. Drawn on a canvas, again as the card's size, the theme or the color
+ * sits (shared/mapMarks.ts#reach); it goes up with the card's end. Drawn on a canvas, again as the card's size, the theme or the color
  * theme changes, and only while its card is near the view, so a card of thousands of lines costs a few rectangles and a PR of
  * hundreds of cards only the ones in sight.
  */

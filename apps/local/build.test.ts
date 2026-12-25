@@ -134,3 +134,12 @@ test("the dev server: Vite serves the page and the highlighter's worker from the
     server.stop(true);
   }
 });
+
+test("no two modules side by side differ only by capitals: where a file system knows none, as a Mac's, one is loaded for the other", () => {
+  const names = readdirSync(join(import.meta.dirname, "app"), {
+    recursive: true,
+    encoding: "utf-8",
+  }).flatMap((f) => (/\.tsx?$/.test(f) ? [f.replace(/\.tsx?$/, "")] : []));
+  const same = [...Map.groupBy(names, (x) => x.toLowerCase()).values()];
+  expect(same.filter((x) => x.length > 1)).toEqual([]);
+});

@@ -6,7 +6,7 @@ import type { Units } from "../../shared/marks";
 import { weigh } from "../../shared/weigh";
 import type { Weight } from "../../shared/weigh";
 import type { Anchor, Call, Doubted, Tour } from "../../types";
-import { algosOf } from "../review/algo";
+import { algosOf } from "../review/algorithms";
 import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { covers, joined, marksOf as marksIn, partsOf } from "../review/one";
@@ -35,7 +35,7 @@ export interface Step {
   must?: boolean;
   /** A flow's step (walk.ts): its nodes read in it, by id, each with its own changes, and its cases. */
   parts?: { node: string; items: Item[]; cases?: readonly string[] }[];
-  /** The cases of the algorithm its node names the function of, by their ids: read with it as one (review/algo.ts). */
+  /** The cases of the algorithm its node names the function of, by their ids: read with it as one (review/algorithms.ts). */
   cases?: readonly string[];
   /** What the tour says of the same algorithm in the steps after, read here with it. */
   more?: { title: string; text: string }[];
