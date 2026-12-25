@@ -5,7 +5,7 @@ import { spans } from "@treefy/core";
 import { expect, test } from "vitest";
 
 import { chipped, DEL, DEL_, INS, INS_ } from "./chips";
-import { render } from "./md";
+import { prParts, render } from "./md";
 
 const as = (text: string) => `<span class="s-as">${text}</span>`;
 const chip = (is: string, says: string, v: string, html = v) =>
@@ -127,4 +127,23 @@ test("each kind of chip has its sign, the same in the app, on the site and in th
     const drawn = new RegExp(`\\b${kind}: \`(.+)\``).exec(mod)?.[1];
     expect(paths(rule), kind).toEqual(paths(drawn));
   }
+});
+
+test("a bare reference in a doc's words is a chip as one in backticks is, one changed in part its words; in a PR's description it stays as written", () => {
+  const code = (text: string, path: string, lead: string, value: string) =>
+    `<span class="s-chip" role="button" tabindex="0" data-is="code" data-v="${text}" title="${text}" data-path="${path}"${text.includes("#") ? ` data-symbol="${value}"` : ""}>${as(lead)}${value}</span>`;
+  const send = code("src/job.ts#send", "src/job.ts", "src/job.ts#", "send");
+  expect(
+    render("In (src/job.ts#send), `src/job.ts#send` and src/a_b.ts.")
+  ).toBe(
+    `<p>In (${send}), ${send} and ${code("src/a_b.ts", "src/a_b.ts", "src/", "a_b.ts")}.</p>\n`
+  );
+  expect(chipped(`${INS}by src/job.ts#send now${INS_}`, true)).toBe(
+    `${INS}by ${INS_}${send.replace("src/job.ts#<", `${INS}src/job.ts#${INS_}<`).replace(">send<", `>${INS}send${INS_}<`)}${INS} now${INS_}`
+  );
+  const half = `src/job.ts#${DEL}send${DEL_}${INS}post${INS_}`;
+  expect(chipped(half, true)).toBe(half);
+  expect(prParts("In src/job.ts#send.")).toEqual([
+    { html: "<p>In src/job.ts#send.</p>\n" },
+  ]);
 });

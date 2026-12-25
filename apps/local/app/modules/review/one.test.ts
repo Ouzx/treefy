@@ -736,12 +736,19 @@ describe("stretches: the rows laid out as they come near the view", () => {
 
 describe("an algorithm: its function's node and its cases, one thing to read (ADR-164)", () => {
   const [before, after] = [
-    ["a coin bent → weighed", "a note torn → nothing"],
+    [
+      "a coin bent → weighed",
+      "a note torn → nothing",
+      "a cheque → kept",
+      "> unsigned → sent back",
+    ],
     [
       "a coin bent → weighed",
       "a note torn → taped",
       "> twice → glued",
       "a button → the cat's",
+      "a cheque → kept",
+      "> unsigned → signed here",
     ],
   ].map((cases) =>
     doc(
@@ -773,7 +780,7 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
       file: `src/${ref.split("#")[0]}`,
       hunk: 0,
       doc: "docs/till.md",
-      node: i ? "0.0.4" : "0.0",
+      node: i ? "0.0.5" : "0.0",
       ref: `src/${ref}`,
       by: "symbol" as const,
       lines: { side: "+" as const, first: 1, last: 40 },
@@ -799,9 +806,13 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
     );
   const counted = tree.walk.find((o) => o.name === "counted")!;
 
-  test("the cases are read with it, one the change leaves alone too, and none by itself; one that names other code is", () => {
+  test("the cases are read with it, one the change leaves alone too, and none by itself, nor as a heading of what comes after; one that names other code is", () => {
     expect(rows()).toEqual([
-      ["counted", "a coin bent ·, a note torn, twice, a button", "src/till.ts"],
+      [
+        "counted",
+        "a coin bent ·, a note torn, twice, a button, a cheque, unsigned",
+        "src/till.ts",
+      ],
       ["short", "", "src/people.ts"],
     ]);
   });
@@ -812,6 +823,7 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
       "a note torn",
       "twice",
       "a button",
+      "unsigned",
     ]);
     const torn = tree.walk.find((o) => o.name === "a note torn")!;
     expect(covers(torn, false)).toEqual([torn]);
@@ -826,6 +838,8 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
       ["a coin bent", undefined],
       ["a note torn", 1],
       ["a button", undefined],
+      ["a cheque", undefined],
+      ["unsigned", undefined],
     ]);
     expect(rows(new Map([[counted.key, false]]))).toEqual([
       ["counted", "", "src/till.ts"],
@@ -1051,6 +1065,19 @@ describe("since your last check: what's new to you, as the tree and the page hav
       "Everything else",
       "Code no node explains src/new.ts",
     ]);
+  });
+
+  test("a node the change took away says so still, though you read that it went", () => {
+    const { r, views, u } = at(ORDERS[1].replace("├── Sent → by post\n", ""));
+    const tree = oneTree(catalog, r, views, u, new Map(), "shop", [], {
+      old: new Set(u.all),
+      was: new Map(),
+    });
+    const { names, byId } = views[0]!.m;
+    const [sent] = [...names].find(
+      ([i, n]) => n === "Sent" && byId.get(i)!.diff === "-"
+    )!;
+    expect(tree.at("docs/orders.md", sent)!.kind).toBe("del");
   });
 
   test("nothing of it moved: nothing to read", () => {

@@ -12,12 +12,13 @@ export const INS_ = "\u{FEFF}\u{E001}";
 export const DEL = "\u{E002}";
 export const DEL_ = "\u{FEFF}\u{E003}";
 
-/** A stretch of words, or a chip in them. */
+/** A stretch of words, or a chip or a reference to code in them. */
 export interface Piece {
   text: string;
   chip?: true;
+  ref?: CodeRef;
 }
-/** A text's chips, as the core reads them in a tree's line (packages/core/src/spans.ts), and the words between. */
+/** A text's chips and bare references to code, as the core reads them in a tree's line (packages/core/src/spans.ts), and the words between. */
 export function pieces(text: string): Piece[] {
   const out: Piece[] = [];
   const walk = (list: readonly Span[]) => {
@@ -26,9 +27,12 @@ export function pieces(text: string): Piece[] {
         walk(s.spans);
       } else if (s.kind === "chip") {
         out.push({ text: s.text, chip: true });
+      } else if (s.kind === "coderef") {
+        const { text, path, line, symbol } = s;
+        out.push({ text, ref: { path, line, symbol } });
       } else {
         const last = out.at(-1);
-        if (last && !last.chip) {
+        if (last && !last.chip && !last.ref) {
           last.text += textOf([s]);
         } else {
           out.push({ text: textOf([s]) });
@@ -62,19 +66,24 @@ export interface CodeRef {
 /** A reference as a doc writes it. */
 export const written = ({ path, line, symbol }: CodeRef) =>
   `${path}${symbol ? `#${symbol}` : line ? `:${line}` : ""}`;
+/** What a chip of a reference to code opens with. */
+const codeTag = (ref: CodeRef, text: string) =>
+  `<span class="s-chip" role="button" tabindex="0" data-is="code" data-v="${escape(text)}" title="${escape(text)}"${(
+    ["path", "line", "symbol"] as const
+  )
+    .map((k) => (ref[k] ? ` data-${k}="${escape(`${ref[k]}`)}"` : ""))
+    .join("")}>`;
 /** A reference to code as a chip, as HTML (bits.tsx#CodeChip draws the same). */
 export function codeChip(ref: CodeRef, text = written(ref)) {
   const c = codeOf(text);
   const as = (words: string) =>
     words && `<span class="s-as">${escape(words)}</span>`;
-  const at = (["path", "line", "symbol"] as const)
-    .map((k) => (ref[k] ? ` data-${k}="${escape(`${ref[k]}`)}"` : ""))
-    .join("");
-  return `<span class="s-chip" role="button" tabindex="0" data-is="code" data-v="${escape(text)}" title="${escape(text)}"${at}>${as(c.lead)}${escape(c.value)}${as(c.tail)}</span>`;
+  return `${codeTag(ref, text)}${as(c.lead)}${escape(c.value)}${as(c.tail)}</span>`;
 }
 
-/** Whether HTML may hold a chip at all: a word, `#` and more. */
+/** Whether HTML may hold a chip at all: a word, `#` and more; and whether it may hold a reference to code, by a file's extension. */
 const MAY = /[a-z]#[^\s<]/;
+const MAY_NAME = /[\w-]\.[A-Za-z]/;
 /** The elements whose words are drawn as they are: code, and what's pressed. */
 const KEEP = /^<(\/?)(?:code|pre|kbd|a|button)\b/i;
 const CHARS: Record<string, string> = {
@@ -126,12 +135,14 @@ const apart = (html: string) =>
     return on === DEL ? come + old : old + come;
   });
 
-/** HTML with the chips of its words drawn, the marks of a change in them kept, no tag across another. */
-export function chipped(html: string): string {
-  if (!MAY.test(html)) {
+/** HTML with the chips of its words drawn, and with `refs` its bare references to code, the marks of a change in them kept, no tag across another. */
+export function chipped(html: string, refs = false): string {
+  if (!MAY.test(html) && !(refs && MAY_NAME.test(html))) {
     return html;
   }
   let kept = 0;
+  // How deep in a chip drawn already, a reference in backticks
+  let within = 0;
   // The mark open where a text starts, opened before a tag it goes on past
   let outer = "";
   return html
@@ -140,10 +151,14 @@ export function chipped(html: string): string {
       if (i % 2) {
         const tag = KEEP.exec(part);
         kept += tag ? (tag[1] ? -1 : 1) : 0;
+        if (within || part.startsWith('<span class="s-chip"')) {
+          within += part.startsWith("</") ? -1 : 1;
+        }
         return part;
       }
-      const letters = (kept > 0 ? part : apart(part)).match(LETTER) ?? [];
-      const drawn = kept > 0 ? part : words(letters, outer);
+      const asIs = kept > 0 || within > 0;
+      const letters = (asIs ? part : apart(part)).match(LETTER) ?? [];
+      const drawn = asIs ? part : words(letters, outer, refs);
       for (const l of letters) {
         outer =
           l === INS || l === DEL ? l : l === INS_ || l === DEL_ ? "" : outer;
@@ -154,7 +169,7 @@ export function chipped(html: string): string {
 }
 
 /** A text between two tags, `outer` the mark it is in from before it. */
-function words(letters: readonly string[], outer: string) {
+function words(letters: readonly string[], outer: string, refs: boolean) {
   // The words without their marks; between what went and what came in its place, a space, so neither runs into the other
   let text = "";
   const from: { letter: string; at: number }[] = [];
@@ -168,9 +183,14 @@ function words(letters: readonly string[], outer: string) {
     text += mark ? "" : (CHARS[letter] ?? letter);
   });
   const all = pieces(text);
-  if (!all.some((p) => p.chip)) {
+  if (!all.some((p) => p.chip || (refs && p.ref))) {
     return letters.join("");
   }
+  // A reference whose words changed in part is its words, as half a name opens nothing
+  const cut = (at: number, end: number) =>
+    from.some(
+      (l) => l.at > at && l.at < end && /[\u{E000}-\u{E003}]$/u.test(l.letter)
+    );
   let out = "";
   // The mark the words are in, and the one written: apart at each edge of a piece, so that both nest
   let [want, open] = ["", ""];
@@ -214,13 +234,16 @@ function words(letters: readonly string[], outer: string) {
     }
   };
   for (const p of all) {
-    if (!p.chip) {
+    const ref = refs && !cut(end, end + p.text.length) && p.ref;
+    if (!p.chip && !ref) {
       go(p.text);
       continue;
     }
-    const c = chipOf(p.text);
+    const c = ref ? codeOf(p.text) : chipOf(p.text);
     close();
-    out += `<span class="s-chip${isRoute(c.parts) ? " s-http" : ""}" data-is="${c.is}" data-v="${escape(c.value)}" title="${escape(c.says)}">`;
+    out += ref
+      ? codeTag(ref, p.text)
+      : `<span class="s-chip${isRoute(c.parts) ? " s-http" : ""}" data-is="${c.is}" data-v="${escape(c.value)}" title="${escape(c.says)}">`;
     go(c.lead, "s-as");
     for (const x of c.parts) {
       go(x.text, classOf(x), x.is === "method" ? ` data-is="${x.text}"` : "");

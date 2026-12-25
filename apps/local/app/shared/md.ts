@@ -192,7 +192,7 @@ function orPlain<T>(draw: () => T, src: string, plain: (html: string) => T) {
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
   orPlain(
-    () => seen(chipped(md.parse(src, { async: false }) as string)),
+    () => seen(chipped(md.parse(src, { async: false }) as string, true)),
     src,
     (html) => html
   );
@@ -207,7 +207,10 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
   const flush = () => {
     if (run.length) {
       out.push({
-        html: seen(chipped(m.parser(Object.assign(run, { links: all.links })))),
+        // A bare path in a PR's description is its author's words; in a doc it's a reference, as on a tree's line (FORMAT.md)
+        html: seen(
+          chipped(m.parser(Object.assign(run, { links: all.links })), m === md)
+        ),
       });
     }
     run = [];

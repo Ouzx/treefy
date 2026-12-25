@@ -445,15 +445,18 @@ export function oneTree(
     const read = had?.some(Boolean);
     const kinds = pairs.map((p, i): Kind => {
       const kind = kindOf(p);
-      return !own.length && news
-        ? ""
-        : had?.[i] === true
-          ? p.now?.v.links.has(p.now.id)
-            ? "code"
-            : ""
-          : had?.[i]
-            ? "chg"
-            : kind;
+      // One the change took away is no node of now, though you read that it went
+      return kind === "del"
+        ? kind
+        : !own.length && news
+          ? ""
+          : had?.[i] === true
+            ? p.now?.v.links.has(p.now.id)
+              ? "code"
+              : ""
+            : had?.[i]
+              ? "chg"
+              : kind;
     });
     const said = main ? kinds[0]! : "";
     return {
@@ -1052,9 +1055,12 @@ export function pageOf(
         ? []
         : [away ? { ...c, away } : c];
     });
-    // One that only leads to a node that isn't a case is that node's heading as well
+    // One that says nothing new itself and leads to a node that isn't a case is that node's heading as well
+    const cased = new Set(all.map((c) => c.o));
+    const leads = (x: One): boolean =>
+      x.kids.some((k) => k.touched && (!cased.has(k) || leads(k)));
     for (const c of its) {
-      if (!c.o.touched || c.o.own.length || c.o.said.length) {
+      if (c.o.own.length || c.o.said.length || !leads(c.o)) {
         read.add(c.o);
       }
     }

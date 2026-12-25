@@ -21,7 +21,15 @@ export const Called = ({ o }: { o: One }) => (
       <span class="onesaid del">removed</span>
     ) : (
       (o.from || o.turned) && (
-        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
+        <span class="onesaid">
+          moved
+          {o.from && (
+            <>
+              {" "}
+              from <Words text={o.from} />
+            </>
+          )}
+        </span>
       )
     )}
   </>
@@ -42,7 +50,7 @@ export const ReadUnder = <T extends { key: string; name: string }>({
         <Fragment key={x.key}>
           {i > 0 && (i === at.length - 1 ? " and " : ", ")}
           <button type="button" class="hereref" onClick={() => goTo(x)}>
-            {x.name}
+            <Words text={x.name} />
           </button>
         </Fragment>
       ))}
