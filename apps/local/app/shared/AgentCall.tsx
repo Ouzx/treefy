@@ -4,18 +4,24 @@ import { useEffect, useId, useRef, useState } from "preact/hooks";
 import { CALL_WORDS, CallGlyph, CallMark, DOUBT } from "./calls";
 import { callPlace, worst } from "./first";
 import { render as md } from "./md";
-import { inView, plural, popRoom, zoomOf } from "./util";
+import { inView, plural, popRoom, splitPath, zoomOf } from "./util";
 
 /** Where lines are: "line 4" or "lines 4–9". */
 const onLines = ([a, b]: readonly [number, number]) =>
   a === b ? `line ${a}` : `lines ${a}–${b}`;
 
-/** Where a call is, in a few words: its lines, its symbol, its whole file, or its node. */
-const whereOf = (at: TourStep["at"]) =>
-  at.lines
-    ? onLines(at.lines)
-    : at.symbol ||
-      (at.file ? "the whole file" : at.node ? `the node ${at.node}` : "");
+/** Where a call is, in a few words: its lines, its symbol, its whole file, or its node; `away` from its file, the file's name first. */
+const whereOf = (at: TourStep["at"], away: boolean) => {
+  const name = splitPath(at.file ?? at.doc ?? "").name;
+  const place = at.lines ? onLines(at.lines) : at.symbol;
+  return at.file
+    ? away
+      ? [name, place].filter(Boolean).join(", ")
+      : place || "the whole file"
+    : at.node
+      ? `the node ${at.node}`
+      : name;
+};
 
 /**
  * What a mark opens (`el`, right after its mark), kept inside the window: on the side with room for it (shared/util.ts#popRoom), no
@@ -71,11 +77,14 @@ function Pop({
   calls,
   doubts,
   cls = "",
+  away = false,
   onHover,
 }: {
   calls: readonly TourStep[];
   doubts: readonly Doubted[];
   cls?: string;
+  /** Not on the file's card, so a call on code names its file: in a tree. */
+  away?: boolean;
   onHover?: (on: boolean, el: Element) => void;
 }) {
   const id = useId().replaceAll(":", "");
@@ -204,7 +213,7 @@ function Pop({
             <div>
               <div class="cpop-at">
                 Your agent's call: {CALL_WORDS[c.call!][0]}
-                {whereOf(c.at) ? ` · ${whereOf(c.at)}` : ""}
+                {whereOf(c.at, away) ? ` · ${whereOf(c.at, away)}` : ""}
               </div>
               <b>{c.title}</b>
               {c.text && (

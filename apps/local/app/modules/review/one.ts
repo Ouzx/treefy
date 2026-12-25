@@ -2,8 +2,10 @@ import type { Attach, Catalog, NeedlessKind, Node, Review } from "@treefy/core";
 
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
+import { codeCalls } from "../../shared/first";
 import type { Units } from "../../shared/marks";
 import { outline } from "../../shared/outline";
+import type { TourStep } from "../../types";
 import { REST, walkOf } from "../wizard/walk";
 import type { Fold } from "../wizard/walk";
 import { changesFor } from "./cards";
@@ -44,7 +46,9 @@ export interface One {
   must: boolean;
   /** The marks of its own words and code. */
   own: readonly string[];
-  /** Whether there's something to review in it or under it. */
+  /** Your agent's ✗ and ? on it, or on its whole doc; on the tree's first node, those on nothing of the change too. */
+  said: readonly TourStep[];
+  /** Whether there's something to review in it or under it, or a call of your agent's to read. */
   touched: boolean;
   up?: One;
   /** What hangs under it, made as it's first asked for: a workspace's untouched docs are read only once unfolded. */
@@ -138,7 +142,7 @@ export function joined(v: DocView): Joined[] {
 
 export interface OneTree {
   root: One;
-  /** The nodes with something of their own to review, in the tree's order: what W and S walk. */
+  /** The nodes with something of their own to review, or a call on them, in the tree's order: what W and S walk. */
   walk: readonly One[];
   /** The node that stands for a doc's node, or for the whole doc; in Everything else, a group by its title. */
   at: (doc: string, node?: string) => One | undefined;
@@ -158,7 +162,9 @@ export function oneTree(
   u: Units,
   excused: ReadonlyMap<string, string>,
   /** What the tree is called where no doc is its root. */
-  title: string
+  title: string,
+  /** Your agent's ✗ and ? on the change (treefy prereview). */
+  calls: readonly TourStep[] = []
 ): OneTree {
   // The docs as the change leaves them: the review's own over the working tree's
   const mine = new Map(views.map((v) => [v.doc.path, v]));
@@ -217,10 +223,25 @@ export function oneTree(
     const place = `${parent}#${id}`;
     hung.set(place, [...(hung.get(place) ?? []), row.path]);
   }
-  // The docs that hold something to review, and those over them
+  // Your agent's calls by the node they're on, or the whole doc
+  const saidAt = Map.groupBy(
+    calls.filter(({ at: { doc, node } }) => {
+      const has = doc !== undefined && (flows.has(doc) || mine.has(doc));
+      return has && (!node || [...viewOf(doc).m.names.values()].includes(node));
+    }),
+    ({ at }) => `${at.doc}#${at.node ?? ""}`
+  );
+  const saidOn = ({ v, id }: Part) =>
+    saidAt.get(`${v.doc.path}#${v.m.names.get(id) ?? id}`) ?? [];
+  // The docs that hold something to review or a call, and those over them
   const busy = new Set<string>();
-  for (const v of views) {
-    let at = u.doc.get(v.doc.path)?.length ? v.doc.path : undefined;
+  for (const doc of [
+    ...views.flatMap((v) =>
+      u.doc.get(v.doc.path)?.length ? [v.doc.path] : []
+    ),
+    ...[...saidAt.values()].map(([c]) => c!.at.doc!),
+  ]) {
+    let at: string | undefined = doc;
     while (at !== undefined && !busy.has(at)) {
       busy.add(at);
       at = homes.get(at)?.v.doc.path;
@@ -285,6 +306,7 @@ export function oneTree(
   const live = (v: DocView, x: Joined): boolean =>
     busy.has(v.doc.path) &&
     (ownOf([pairOf(v, x)]).length > 0 ||
+      partsOf({ pairs: [pairOf(v, x)] }).some((p) => saidOn(p).length > 0) ||
       docsAt(v, x).some((d) => busy.has(d)) ||
       x.kids.some((k) => live(v, k)));
   const node = (v: DocView, x: Joined): One => {
@@ -324,6 +346,7 @@ export function oneTree(
           : said,
       must: partsOf({ pairs }).some(mustAt),
       own: ownOf(pairs),
+      said: [...new Set(partsOf({ pairs }).flatMap(saidOn))],
       touched,
     };
   };
@@ -336,13 +359,15 @@ export function oneTree(
       ...(root ? [pairOf(v, root)] : []),
       ...(place ? [pairOf(place.v, place.x)] : []),
     ];
+    const facts = factsOf(pairs, {
+      title: v.doc.title,
+      touched: busy.has(path) || (!!place && live(place.v, place.x)),
+    });
     const one = made(
       {
-        ...factsOf(pairs, {
-          title: v.doc.title,
-          touched: busy.has(path) || (!!place && live(place.v, place.x)),
-        }),
+        ...facts,
         key: `${path}#`,
+        said: [...(saidAt.get(`${path}#`) ?? []), ...facts.said],
       },
       () => [
         ...(place?.x.kids.map((k) => node(place.v, k)) ?? []),
@@ -361,6 +386,14 @@ export function oneTree(
       ? [made(rest.facts, () => rest.groups.map((g) => made(g, () => [])))]
       : []),
   ];
+  // On nothing the change holds: a file it leaves alone, lines past its changes, a node gone since
+  const lost = calls.filter(
+    (c) =>
+      ![...saidAt.values()].some((list) => list.includes(c)) &&
+      !review.files.some(
+        (f) => codeCalls({ steps: [c] }, f.path, f.hunks).length
+      )
+  );
   const [first] = tops;
   const main = first === undefined ? undefined : whole(first);
   const root = made(
@@ -373,6 +406,7 @@ export function oneTree(
         must: false,
         own: [],
       }),
+      said: [...(main?.said ?? []), ...lost],
       touched: true,
     },
     () => [...(main?.kids ?? []), ...more()]
@@ -384,7 +418,7 @@ export function oneTree(
   const walk: One[] = [];
   const homeOf = new Map<string, One>();
   const go = (o: One) => {
-    if (o.own.length) {
+    if (o.own.length || (o.said.length && o !== root)) {
       walk.push(o);
       for (const x of itemsOf(o, review)) {
         if (!homeOf.has(x.key)) {
@@ -478,6 +512,7 @@ function restOf(
     kind: "" as const,
     must: false,
     pairs: [],
+    said: [],
     touched: true,
   };
   return {

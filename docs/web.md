@@ -429,11 +429,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     what the change touches unfolded, what it leaves alone quiet, two or more in a row folded to one line, as a diff folds the lines it leaves (apps/local/app/modules/review/one.ts#rowsOf)
 │   │   │     one button at its top unfolds all of it, and folds it back; the row picked stays where it was on screen (apps/local/app/modules/review/Panes.tsx#Panes)
 │   │   │     a row: its fold and how it changed in one mark, its words, a must-read node's stop sign, your agent's ✗ or ?, its check; no code, doc or count (apps/local/app/modules/review/Tree.tsx)
+│   │   │     a call on what the change leaves alone keeps its node's row, W and S stopping at it; one on nothing of the change, a file it doesn't touch, sits on the tree's first row (apps/local/app/modules/review/one.ts)
 │   │   │     anything left of the words folds it; the sign on the node that sets it alone, never on the nodes under it (apps/local/app/shared/bits.tsx#MustMark)
 │   │   │     a node the change reworded or moved is one row, by its name, its line before the change with it (apps/local/app/modules/review/one.ts#joined)
 │   │   │     last, Everything else: code no node explains, then what needs none, grouped as the Wizard's closing step groups it (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/review/one.ts#LOOSE)
 │   │   │     a check marks what's read beside the tree with the row picked: the node; folded, or a heading with nothing of its own, all under it (apps/local/app/modules/review/one.ts#covers)
 │   │   │     a workspace's untouched docs are read as they're unfolded; a row that says what it said isn't drawn again, so W and S answer at once in a tree of 1,600 rows
+│   │   │     the change read again, as an agent commits, leaves the pick, the tree and what you read where they were
 │   │   ├── The node picked → its name, what it says and its section as one text, then its code → apps/local/app/modules/review/Panes.tsx#Panes, apps/local/app/modules/review/NodeCard.tsx#NodeWords
 │   │   │     the words the change added and took away marked in place, word by word; a new node's read plain, and said new (apps/local/app/modules/review/prose.ts#linesOf, apps/local/app/modules/review/prose.ts#prose)
 │   │   │     paragraphs it leaves alone folded between them, three or more in a row; with no word changed, all past the first six
