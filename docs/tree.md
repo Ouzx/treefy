@@ -59,3 +59,5 @@ A section's heading is its node's label: the node's words before its leader dots
 ## Changed in one place, the rest byte for byte
 
 The tree, the title, the legend, a section or a link (packages/core/src/edit.ts); one node, with its section (packages/core/src/nodes.ts); and what others link to, the links after it (packages/core/src/follow.ts).
+
+A section is read by its heading, the first node's with that label, so a change that would hand one to another node is refused, and two sections under one label are read, written and taken away as one.

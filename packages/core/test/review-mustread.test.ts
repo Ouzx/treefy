@@ -123,4 +123,35 @@ describe("must read: the changes a must-read node explains", () => {
       },
     ]);
   });
+
+  test("a node with two sections under its label is a check when either changed", async () => {
+    const doc = (first: string) =>
+      t(
+        "# Pay",
+        "",
+        "```tree",
+        "Pay",
+        "├── charge",
+        "└── log",
+        "```",
+        "",
+        "## charge",
+        "",
+        first,
+        "",
+        "## log",
+        "",
+        "A line.",
+        "",
+        "## charge",
+        "",
+        "In cents.",
+        ""
+      );
+    dir = repo({ "docs/pay.md": doc("Once.") });
+    branch(dir, "wt/twice", { "docs/pay.md": doc("Twice at most.") });
+    expect(checksOf(await wt("wt/twice")).map((c) => c.nodes)).toEqual([
+      ["docs/pay.md#charge"],
+    ]);
+  });
 });

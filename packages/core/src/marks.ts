@@ -60,7 +60,7 @@ const nodeMark = (doc: DocChange, id: string, n: Node) => {
   const text = [
     `${n.diff ?? " "}${textOf(n.spans)}`,
     ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
-    ...(doc.sections.findLast((s) => s.node === id)?.lines ?? []),
+    ...doc.sections.flatMap((s) => (s.node === id ? s.lines : [])),
   ].join("\n");
   return `n:${doc.path}#${name(n)}:${hash(text)}`;
 };
@@ -78,7 +78,7 @@ export function wordMarks(
     const changed =
       !!n.diff ||
       n.notes.some((x) => x.diff) ||
-      !!doc.sections.findLast((s) => s.node === id)?.change;
+      doc.sections.some((s) => s.node === id && s.change);
     return [
       ...(changed ? [{ node: id, mark: nodeMark(doc, id, n) }] : []),
       ...(i === 0 && loose.some((s) => s.change)

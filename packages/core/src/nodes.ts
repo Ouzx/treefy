@@ -418,7 +418,7 @@ export function setNode(
       x.spans[0]?.kind === "step" || x.spans[0]?.kind === "option";
     node.spans =
       number(node) && !number(one!)
-        ? spans(`${textOf(node.spans.slice(0, 2))}${textOf(one!.spans)}`, true)
+        ? spans(`${textOf(node.spans.slice(0, 1))} ${textOf(one!.spans)}`, true)
         : one!.spans;
     node.notes = one!.notes;
     if (one!.children.length) {
@@ -435,18 +435,23 @@ export function setNode(
   }
   const now = label(node);
   const moved = before.get(was) === node && was !== now && !!now;
-  const other = before.get(now);
+  const next = moved ? rehead(md, was, now) : md;
+  const after = firsts(tree);
+  const heads = docOf(next).sections;
+  // Those under it may have been written anew, and take the sections of the ones they replace by their labels
+  const here = new Set(nodes(tree).map(([, n]) => n));
   if (
-    moved &&
-    other &&
-    docOf(md).sections.some((s) => [was, now].includes(key(s.heading)))
+    docOf(md).sections.some(({ heading }, i) => {
+      const its = before.get(key(heading));
+      return its && here.has(its) && after.get(key(heads[i]!.heading)) !== its;
+    })
   ) {
     throw new Error(
       `another node is named "${now}", and a section is found by its node's name: name this one apart`
     );
   }
   return {
-    md: drawn(moved ? rehead(md, was, now) : md, tree),
+    md: drawn(next, tree),
     names: namesAfter(tree, [node]),
     lost,
     ...(moved && { was, now }),

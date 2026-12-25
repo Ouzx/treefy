@@ -142,7 +142,8 @@ function oneSection(text: string) {
  * A tree doc whose node, named by its label, has these words as its section, `## <label>`: a section it has keeps its heading line,
  * a new one goes before the first section of a node that comes after it in the tree, else at the end. No words remove the section,
  * one whose heading names no node too; words for a label no node has are refused, and so are words that are more than one section
- * (`oneSection`). No label: the root's words, between the tree and the first section.
+ * (`oneSection`). Two sections under the label are read as one, so the first takes the words and the others go. No label: the root's
+ * words, between the tree and the first section.
  */
 export function setSection(md: string, name: string, words: string) {
   const doc = docOf(md);
@@ -183,10 +184,13 @@ export function setSection(md: string, name: string, words: string) {
       : md.slice(0, start(k)) + section + eol + md.slice(start(k));
   }
   const last = i === heads.length - 1;
-  if (!text) {
-    return last
-      ? md.slice(0, start(i)).replace(/[\r\n]+$/, eol)
-      : md.slice(0, start(i)) + md.slice(start(i + 1));
+  const again = heads.findLastIndex((h) => key(h.heading) === want);
+  if (!text || again > i) {
+    const less =
+      again === heads.length - 1
+        ? md.slice(0, start(again)).replace(/[\r\n]+$/, eol)
+        : md.slice(0, start(again)) + md.slice(start(again + 1));
+    return again > i ? setSection(less, name, words) : less;
   }
   const heading = md.split(LINE)[heads[i]!.line]!;
   return `${md.slice(0, start(i))}${heading}${eol}${eol}${lined(text, eol)}${eol}${last ? "" : eol}${md.slice(start(i + 1))}`;
@@ -205,17 +209,14 @@ export function setLegend(md: string, names: string) {
   return setTree(md, tidy({ ...tree, legend }));
 }
 
-/** A tree doc whose section headed by a node's label is headed by its new one, its words as they were. */
-export function rehead(md: string, from: string, to: string) {
-  const head = headings(md).find(
-    (h) => h.heading.replaceAll(/\s+/g, " ").trim() === from
-  );
-  if (!head) {
-    return md;
-  }
-  const at = starts(md)[head.line]!;
-  return `${md.slice(0, at)}## ${headed(to)}${md.slice(at + md.split(LINE)[head.line]!.length)}`;
-}
+/** A tree doc whose section headed by a node's label, each of them where there are more, is headed by its new one, its words as they were. */
+export const rehead = (md: string, from: string, to: string) =>
+  headings(md)
+    .filter((h) => h.heading.replaceAll(/\s+/g, " ").trim() === from)
+    .reduce((text, { line }) => {
+      const at = starts(text)[line]!;
+      return `${text.slice(0, at)}## ${headed(to)}${text.slice(at + text.split(LINE)[line]!.length)}`;
+    }, md);
 
 /** What a link is written as in place of its words, by what it names. */
 export type Relink = (

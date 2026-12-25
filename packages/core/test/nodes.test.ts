@@ -13,6 +13,7 @@ import {
   sectionLabel,
   setLegend,
   setNode,
+  setSection,
   treeDoc,
 } from "../src";
 import { t } from "./shape";
@@ -227,6 +228,10 @@ describe("a node changed", () => {
       )
     ).toBe("└── 4. Nightly retry");
     expect(setNode(DOC, "Nightly retry", { label: "Nights" }).lost).toEqual([]);
+    // Its words right after the number, one piece of the line with the space between
+    const plain = setNode(DOC, "Nightly retry", { text: "At night → later" });
+    expect(tree(plain.md).at(-2)).toBe("└── 3. At night → later");
+    expect(plain).toMatchObject({ was: "Nightly retry", now: "At night" });
   });
 
   test("a label that isn't words alone, two nodes for one, or a name whose section is another's: refused", () => {
@@ -239,6 +244,17 @@ describe("a node changed", () => {
     expect(() => setNode(DOC, "Fast pool", { label: "Slow tier" })).toThrow(
       'another node is named "Slow tier"'
     );
+  });
+
+  test("one that would come before the node whose name it takes, and be read with its section: refused", () => {
+    // The second Failed, which no section and no link means
+    expect(() =>
+      setNode(
+        DOC.replace("Nightly retry", "Later").replace("## Send it", "## Later"),
+        "Failed:2",
+        { label: "Later" }
+      )
+    ).toThrow('another node is named "Later"');
   });
 
   test("the second of two with a label has no section and no links to take along", () => {
@@ -312,6 +328,22 @@ describe("a node moved or taken out", () => {
     const one = t("# A", "", "```tree", "a", "└── b", "```", "");
     expect(() => deleteNode(one, "b")).toThrow("delete the doc instead");
   });
+});
+
+test("two sections under one heading are one: read, set, renamed, moved and taken out together", () => {
+  const twice = `${DOC}\n## Slow tier\n\nAt night too.\n`;
+  const said = sectionIn(twice, "Slow tier");
+  expect(said).toBe("It costs more.\n\nAt night too.");
+  const set = setSection(twice, "Slow tier", said);
+  expect(sectionIn(set, "Slow tier")).toBe(said);
+  expect(heads(set)).toEqual(["", "Slow tier", "Send it"]);
+  expect(heads(setSection(twice, "Slow tier", ""))).toEqual(["", "Send it"]);
+  const named = setNode(twice, "Slow tier", { label: "Cold tier" }).md;
+  expect(sectionIn(named, "Cold tier")).toBe(said);
+  expect(heads(deleteNode(twice, "Slow tier").md)).toEqual(["", "Send it"]);
+  const moved = moveNode(twice, "Slow tier", { under: "Nightly retry" }).md;
+  expect(sectionIn(moved, "Slow tier")).toBe(said);
+  expect(heads(moved)).toEqual(["", "Send it", "Slow tier"]);
 });
 
 test("a section's node by a name that says where it is, when a heading can name it", () => {
