@@ -58,7 +58,8 @@ export function useWidth(ref: RefObject<HTMLElement | null>) {
 /** The changes turned old beside new, or back, by hand (v), by key; the rest are side by side when rewritten in a wide pane. */
 export const sides = signal<ReadonlyMap<string, boolean>>(new Map());
 export const sideOf = (key: string, h: Hunk) =>
-  sides.value.get(key) ?? (paneWide.value && rewritten(body(h.lines)));
+  // The pane's width last: a change it says nothing of isn't drawn again as the width is known
+  sides.value.get(key) ?? (rewritten(body(h.lines)) && paneWide.value);
 /** Whether a hunk has lines before the change and after it, so it turns old beside new: an added or deleted file's never does. */
 export const twoSided = (h: Hunk) => h.oldLines > 0 && h.newLines > 0;
 

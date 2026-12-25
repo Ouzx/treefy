@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, VNode } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 /**
@@ -59,4 +59,27 @@ export function Grow({
 }) {
   const range = useGrow(count, at, of, { first, step });
   return <>{children(...range)}</>;
+}
+
+/**
+ * What a long list has drawn, kept: gives an item's as it was while all it's drawn `from` is the same, and draws it again only then. A
+ * list of 1,500 cards drawn again as one is picked, or as it grows, draws that one or those. What a press in one does is asked of
+ * the list as it is then (a ref), not of when it was drawn.
+ */
+export function useKept() {
+  const { current: kept } = useRef(
+    new Map<string, { from: readonly unknown[]; v: VNode }>()
+  );
+  return (key: string, from: readonly unknown[], draw: () => VNode) => {
+    const was = kept.get(key);
+    if (
+      was?.from.length === from.length &&
+      from.every((x, i) => x === was.from[i])
+    ) {
+      return was.v;
+    }
+    const v = draw();
+    kept.set(key, { from, v });
+    return v;
+  };
 }

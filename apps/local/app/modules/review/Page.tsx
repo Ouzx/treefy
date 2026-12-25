@@ -8,6 +8,7 @@ import {
   useState,
 } from "preact/hooks";
 
+import { Words } from "../../shared/bits";
 import { byHand, glide } from "../../shared/camera";
 import type { Units } from "../../shared/marks";
 import { hidden } from "../../shared/NoiseMenu";
@@ -519,14 +520,19 @@ export function Page({
     const on = new Set(card ? [pick] : [pick, ...covered]);
     for (const el of lit.current) {
       el.removeAttribute("data-on");
+      el.removeAttribute("data-joins");
     }
     // A case picked is lit alone, in its algorithm, by that
     lit.current = els.current.filter((_, k) => {
       const b = blocks[from[k]!]!;
       return has(b) && on.has(b.p.o);
     });
+    let before: Element | undefined;
     for (const el of lit.current) {
       el.dataset.on = card ? "card" : "node";
+      // Its line goes on from the one over it: said here, as a rule by the block before (+) has all that's drawn styled at each block
+      el.toggleAttribute("data-joins", el.previousElementSibling === before);
+      before = el;
     }
   });
 
@@ -728,7 +734,7 @@ function Node({
               class="hereref"
               onClick={() => acts.current!.goTo(x)}
             >
-              {x.name}
+              <Words text={x.name} />
             </button>
           ))}
         </p>

@@ -11,7 +11,7 @@ import {
 import { Empty, Loading } from "../../shared/bits";
 import { docView, hk, stats } from "../../shared/derive";
 import { checkedAll } from "../../shared/first";
-import { Grow } from "../../shared/grow";
+import { Grow, useKept } from "../../shared/grow";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
   Alert,
@@ -254,6 +254,10 @@ function Cards({
       pick(next);
     }
   };
+  // Each card is drawn again for what it shows alone, not as another is picked; its check goes by the list as it is then
+  const drawn = useKept();
+  const acts = useRef(checkCard);
+  acts.current = checkCard;
   // The card heading the pane, under its held header: where the keys start when none is picked
   const inView = () => {
     const box = pane.current;
@@ -523,27 +527,40 @@ function Cards({
                 {...TURN}
               >
                 {(from, to) =>
-                  cards
-                    .slice(from, to)
-                    .map(({ its, lead }) => (
-                      <ChangeCard
-                        key={its[0]!.key}
-                        its={its}
-                        review={review}
-                        u={u}
-                        news={news}
-                        sel={its.some((x) => x.key === sel)}
-                        lead={lead}
-                        must
-                        onPick={() => pick(its[0]!)}
-                        onCheck={() =>
-                          checkCard(
-                            its,
-                            !keysOf(its, u).every((k) => marks.value.has(k))
-                          )
-                        }
-                      />
-                    ))
+                  cards.slice(from, to).map(({ its, lead }) => {
+                    const { key } = its[0]!;
+                    const on = its.some((x) => x.key === sel);
+                    return drawn(
+                      key,
+                      [
+                        review,
+                        u,
+                        news,
+                        on,
+                        lead,
+                        its.map((x) => x.i).join(","),
+                      ],
+                      () => (
+                        <ChangeCard
+                          key={key}
+                          its={its}
+                          review={review}
+                          u={u}
+                          news={news}
+                          sel={on}
+                          lead={lead}
+                          must
+                          onPick={() => pick(its[0]!)}
+                          onCheck={() =>
+                            acts.current(
+                              its,
+                              !keysOf(its, u).every((k) => marks.value.has(k))
+                            )
+                          }
+                        />
+                      )
+                    );
+                  })
                 }
               </Grow>
             </div>

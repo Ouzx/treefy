@@ -66,9 +66,10 @@ export function Menu({
   }, [open]);
   // A trigger far along the bar (a phone's second switcher) leaves the menu running past the screen: slide it back in, a gutter from the edge
   useLayoutEffect(() => {
-    const at = ref.current?.getBoundingClientRect();
+    // Asked where it is only once it's open: shut, a header's few had a page of 1,500 cards laid out before it was whole
+    const at = open && ref.current?.getBoundingClientRect();
     const m = box.current;
-    if (open && at && m) {
+    if (at && m) {
       m.style.translate = "";
       const [w, z] = [m.offsetWidth, zoomOf()];
       const x = inView(

@@ -79,7 +79,8 @@ export function Tree({
     new Map<string, { sig: string; of: unknown; v: VNode }>()
   );
   const pill = useRef<HTMLDivElement>(null);
-  // The pick's ground slides from the row before it to its own
+  // The pick's ground slides from the row before it to its own; asked where that is once the frame is laid out, as asked before, each
+  // pick a scroll makes had the page laid out for it alone
   useLayoutEffect(() => {
     const row = box.current?.querySelector<HTMLElement>(".onerow.sel");
     const at = pill.current;
@@ -87,7 +88,10 @@ export function Tree({
       return;
     }
     at.classList.toggle("on", !!row);
-    if (row) {
+    if (!row) {
+      return;
+    }
+    const laid = new ResizeObserver(() => {
       // From its stretch's top, and that from the tree's; on a phone the tree isn't shown while a node is read
       const from = row.offsetParent as HTMLElement | null;
       const down = from && from !== box.current ? from.offsetTop : 0;
@@ -95,7 +99,9 @@ export function Tree({
       at.style.height = `${row.offsetHeight}px`;
       // It never slides in as the page opens
       requestAnimationFrame(() => at.classList.add("slid"));
-    }
+    });
+    laid.observe(row);
+    return () => laid.disconnect();
   });
   // How far each row is reviewed and what your agent says of it: read again as a mark or a fold changes, not as the pick moves
   const facts = useMemo(

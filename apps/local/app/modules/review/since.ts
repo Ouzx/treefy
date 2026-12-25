@@ -249,22 +249,28 @@ interface Came {
   /** You've pressed or scrolled in it already: written in place, as a page drawn again in the middle of a key loses the key. */
   read?: boolean;
 }
-const came = signal<Came | undefined>(undefined);
+let came: Came | undefined;
+/** Told as `came` is turned: a page that only writes down how it was come to has drawn it so already, and isn't drawn again. */
+const turns = signal(0);
+const turn = (to: Came) => {
+  came = to;
+  turns.value = turns.peek() + 1;
+};
 /** What the page shows holds now, while the switch is on. */
 let shown: News | undefined;
 /** All of the change back, where a change asked for by its mark isn't there whole: a line the find or a note's place goes to. */
 export function wholeFor(mark: string) {
-  if (came.value && (shown?.old.has(mark) || shown?.was.has(mark))) {
-    came.value = { ...came.value, on: false };
+  if (came && (shown?.old.has(mark) || shown?.was.has(mark))) {
+    turn({ ...came, on: false });
   }
 }
 /** For every mark taken off to start again (`did`): nothing is old or new to you any more. Taken back, it's all as you came to it. */
 export function afresh() {
-  const was = came.peek();
+  const was = came;
   return (did: boolean) => {
     // Taken back on another change's pages, those stay as they are
-    if (was && came.peek()?.of === was.of) {
-      came.value = did ? { of: was.of, marks: new Set(), on: false } : was;
+    if (was && came?.of === was.of) {
+      turn(did ? { of: was.of, marks: new Set(), on: false } : was);
     }
   };
 }
@@ -290,7 +296,8 @@ export function useSince(
 ): { since?: SinceSwitch; news?: News } {
   const of = `${name.value} ${id} ${route.value.commits ?? ""}`;
   const ready = marksFrom.value === name.value && active.value === id;
-  const kept = came.value;
+  void turns.value;
+  const kept = came;
   const at = useMemo<Came | undefined>(
     () =>
       kept?.of === of ? kept : ready ? { of, marks: marks.peek() } : undefined,
@@ -317,8 +324,8 @@ export function useSince(
   const there = !!at && (!!at.there || !!facts?.there);
   const on = there && (at.on ?? !at.read);
   useLayoutEffect(() => {
-    if (at && (at !== came.peek() || (there && !at.there))) {
-      came.value = there ? { ...at, there: true, on } : at;
+    if (at && (at !== came || (there && !at.there))) {
+      came = there ? { ...at, there: true, on } : at;
     }
   });
   // Read already as it was, it stays so
@@ -368,13 +375,13 @@ export function useSince(
       since: {
         on,
         flip: () => {
-          came.value = {
+          turn({
             ...at,
             there: true,
             on: !on,
             // On again, it's since your last check: what you've checked meanwhile is out too
             ...(!on && { marks: marks.peek() }),
-          };
+          });
         },
       },
     }),

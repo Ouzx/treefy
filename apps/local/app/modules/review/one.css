@@ -292,7 +292,7 @@
 .blk:not(.code)::before {
   top: var(--room);
 }
-.blk[data-on] + .blk[data-on]:not(.flow)::before {
+.blk[data-joins]:not(.flow)::before {
   top: 0;
 }
 .blk[data-on]::before {

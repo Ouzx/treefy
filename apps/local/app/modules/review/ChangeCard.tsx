@@ -388,15 +388,9 @@ function Card({
             <div class={`cscroll ${side ? "split" : ""}`}>
               {parts.map(({ it, at, h: x }, k) => {
                 // The lines the node it's read under names: lit, their numbers saying what it names
-                const link = review.links.find(
-                  (l) =>
-                    l.file === f.path &&
-                    l.hunk === it.i &&
-                    l.lines &&
-                    under?.some(
-                      (p) => p.v.doc.path === l.doc && p.id === l.node
-                    )
-                );
+                const link = under
+                  ?.flatMap((p) => p.v.links.get(p.id) ?? [])
+                  .find((l) => l.file === f.path && l.hunk === it.i && l.lines);
                 const focus: Focus | undefined =
                   // By the lines before the change, none are named in what moved since
                   link?.lines &&
