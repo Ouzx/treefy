@@ -56,6 +56,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/time ....... how long you read a change, kept on this computer alone (ADR-162): POST adds the stretches a page saw, GET says how long in all; /api/timesheet the days between two, every project's → apps/local/modules/time/time.routes.ts#timeRoutes
 │   │   │     a file a day in treefy's data folder (apps/local/shared/yours.ts#yours), only yours to read: the changes by their names and PRs, each stretch by its change (apps/local/shared/time.ts#addTime)
 │   │   │     a moment another stretch has is never counted again, two windows on two changes too; one over midnight is each day's own part (apps/local/shared/time.ts#addTime)
+│   │   │     a day written under its lock, as two treefy apps may count at once; one whose file can't be read is put aside as it is, .broken after its name, and costs no other day (apps/local/shared/time.ts#read)
 │   │   │     nothing else keeps it: a branch merged or deleted since has its time, by the name it had last (apps/local/shared/time.ts#sheet)
 │   │   │     beside the recorder's file and never in it, as this one holds names; it counts whether that one is on or not
 │   │   ├── /api/picture .... your picture behind the app (ADR-161): GET gives it, 204 with none; PUT keeps one in place of the one before; DELETE takes it away → apps/local/modules/background/background.routes.ts#backgroundRoutes
@@ -346,7 +347,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the one page to look at, not to review on, so it holds more than the others (ADR-160); what it names, a doc or a flow, opens in place, over the page (apps/local/app/shared/named.ts#peek)
 │   │     its name over a wave of its base's commits in 90 days, the day under the pointer said, and on its row Review and the change next (ADR-160, apps/local/app/modules/overview/Hero.tsx#Hero, apps/local/app/modules/overview/wave.ts#wave)
 │   │     no wave where fewer than six days saw a commit; repos its docs link into that aren't linked, said there, a press from Settings (apps/local/app/modules/settings/LinkedRepos.tsx#goLink)
-│   │     its numbers one slim band (ADR-122): tree docs, nodes and references from the catalog (packages/core/src/review/health.ts#factsOf), then its open changes, its base's commits, PRs by state, branches and worktrees from the server, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     its numbers one slim band (ADR-122): tree docs, nodes and references, a section's too, from the catalog, as treefy health counts them (packages/core/src/review/health.ts#factsOf, packages/core/src/review/health.ts#Facts), then its open changes, its base's commits, PRs by state, branches and worktrees from the server, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
 │   │     each counts up the first time it's seen, and on from what it was as it changes (apps/local/app/shared/Count.tsx#Count)
 │   │     the rows are drawn first: the docs' count and their map come once those show, and what the server told last is there as the page opens again (apps/local/app/modules/overview/Overview.tsx)
 │   │     at rest nothing on it moves: its motion plays as things come, as they change and under the pointer, then ends (ADR-160, apps/local/app/modules/overview/inbox.css)
@@ -593,7 +594,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a step's place is said over it only where two in a row share it, never its own name again
 │   │     a node the change reworded is one step and one row, with the marks of its words before and after and of the code either names; a tour's step that names it finds it as the change leaves it (apps/local/app/modules/wizard/steps.ts#wasOf, apps/local/app/modules/wizard/steps.ts#marksOf, apps/local/app/modules/wizard/steps.ts#fromTour)
 │   │     a press on the way down to its node, or X, lays the whole tree over the page, Review's own, the step's node picked (apps/local/app/modules/wizard/WholeTree.tsx#WholeTree)
-│   │     walked there as in Review, a node pressed goes to the step that reads it (apps/local/app/modules/wizard/steps.ts#stepOf); X, Esc or a press outside closes it, the step as it was
+│   │     walked there as in Review, a node pressed goes to the step that reads it (apps/local/app/modules/wizard/steps.ts#stepOf); for one no step reads, 2 opens Review at it (apps/local/app/modules/wizard/WholeTree.tsx#Drawer); X, Esc or a press outside closes it, the step as it was
 │   │     a group's line folds it all along, its edges too, and its right end is its check; it never moves under a press (apps/local/app/modules/wizard/folds.css)
 │   │     the pre-review's ✗, then its ?, then doubts and must-read changes, then by weight, its ✓ last and not drawn (apps/local/app/shared/first.ts#byReading)
 │   │     an agent's tour keeps its order, the calls on its steps shown; with no tour or no pre-review, a quiet button each asks for one (apps/local/app/modules/wizard/steps.ts#firstOf)
@@ -673,12 +674,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     it counts while the window is in front and a change is open in Review, the Wizard or Diff (apps/local/app/shared/front.ts#front)
 │   │     by the signs of you, a key, the wheel, the pointer: a pause between two of them of up to five minutes is reading, a longer one none of it (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/time/clock.ts#PAUSE)
 │   │     so no timer runs for it: a sign more than a minute after the last telling tells the server, and the minutes shown change with a small rise
-│   │     told as the window goes behind, as another change opens and as the page goes, so at most a minute is lost with the browser
+│   │     told as the window goes behind, as another change opens and as the page goes, so at most a minute is lost with the browser, or with a clock set back
 │   │     none on a page with no change, on a phone's bar, nor where nothing keeps it: a snapshot, the tour's sample
 │   │   └── The timesheet → #time, a page with no tab, by the timer or the box: a week, its days as bars and a row for each change read in it, every project's → apps/local/app/modules/time/Sheet.tsx#Sheet
 │   │         a bar's part and a row's edge in the change's own color; a day or a change pointed at, the rest dims
-│   │         a row is its PRs' title, its repo and its branch, its time under each day's bar and in all; a press opens it to review, its project with it (apps/local/app/shared/openRepo.ts#openRepo)
-│   │         a branch of this project that's gone keeps its row, which opens nothing; narrow, a row has its time in all
+│   │         a row is its PRs' title, its repo and its branch, its time under each day's bar and in all; a press opens it to review, its repo with it, found by its folder, whatever it's called now (apps/local/app/modules/time/Sheet.tsx#Change, apps/local/app/shared/openRepo.ts#openRepo)
+│   │         one only glanced at, under a minute in the week, has no row (apps/local/app/modules/time/Sheet.tsx#rowsOf, apps/local/app/modules/time/Sheet.tsx#told, apps/local/app/modules/time/Sheet.tsx#MINUTE); a branch of this project that's gone keeps its row, which opens nothing; narrow, a row has its time in all
 │   │         a day is yours, from midnight to midnight here, a week from its Monday (apps/local/app/modules/time/words.ts#weekOf, apps/local/app/modules/time/words.ts#long)
 │   │         Q and E turn the weeks, W and S walk the rows; under them twelve weeks, a bar each, a press going there
 │   │         what it counts is said where there's nothing yet; no goal, no reminder, no judgment

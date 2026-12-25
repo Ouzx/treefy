@@ -1,11 +1,16 @@
-import { chmodSync, existsSync, mkdirSync, readdirSync } from "node:fs";
-import { dirname } from "node:path";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+} from "node:fs";
 
 import { dayAt } from "../app/modules/time/words";
 import { sumOf } from "../app/shared/stretches";
 import type { Span } from "../app/shared/stretches";
 import type { Timed, TimedDay } from "../app/types";
-import { got, put } from "./notes";
+import { got, locked, put } from "./notes";
 import { yours } from "./yours";
 
 // The time spent reading each change (ADR-162), a file a day in treefy's data folder, on this computer alone. It holds names, so the
@@ -20,8 +25,14 @@ interface Kept {
 const HOUR = 3_600_000;
 
 const file = (day: string) => yours("time", `${day}.json`);
-const read = (day: string): Kept =>
-  got(file(day)) ?? { changes: [], spans: [] };
+/** A day as its file has it; undefined for one that can't be read, as a disk that failed leaves it, which costs no other day. */
+const read = (day: string): Kept | undefined => {
+  try {
+    return got(file(day)) ?? { changes: [], spans: [] };
+  } catch {
+    return undefined;
+  }
+};
 
 /** The day a moment is in, here: 2026-12-25. */
 export const dayOf = (ms: number) => dayAt(new Date(ms));
@@ -66,30 +77,39 @@ export function addTime(
     }),
     ([from]) => dayOf(from)
   );
+  mkdirSync(yours("time"), { recursive: true, mode: 0o700 });
   for (const [day, own] of byDay) {
-    const { changes, spans: taken } = read(day);
-    const had = changes.findIndex(
-      (c) => c.top === change.top && c.entry === change.entry
-    );
-    const at = had === -1 ? changes.length : had;
-    changes[at] = change;
-    for (const span of own) {
-      for (const [from, to] of free(
-        span,
-        taken.map(([a, b]) => [a, b] as const)
-      )) {
-        // On from the last, one stretch
-        const on = taken.find((x) => x[1] === from && x[2] === at);
-        if (on) {
-          on[1] = to;
-        } else {
-          taken.push([from, to, at]);
+    // Under its lock, as another treefy app counts too
+    locked(file(day), () => {
+      let kept = read(day);
+      if (!kept) {
+        // Put aside as it is, to mend; the day goes on in a new one
+        renameSync(file(day), `${file(day)}.broken`);
+        kept = { changes: [], spans: [] };
+      }
+      const { changes, spans: taken } = kept;
+      const had = changes.findIndex(
+        (c) => c.top === change.top && c.entry === change.entry
+      );
+      const at = had === -1 ? changes.length : had;
+      changes[at] = change;
+      for (const span of own) {
+        for (const [from, to] of free(
+          span,
+          taken.map(([a, b]) => [a, b] as const)
+        )) {
+          // On from the last, one stretch
+          const on = taken.find((x) => x[1] === from && x[2] === at);
+          if (on) {
+            on[1] = to;
+          } else {
+            taken.push([from, to, at]);
+          }
         }
       }
-    }
-    mkdirSync(dirname(file(day)), { recursive: true, mode: 0o700 });
-    put(file(day), { changes, spans: taken } satisfies Kept);
-    chmodSync(file(day), 0o600);
+      put(file(day), { changes, spans: taken } satisfies Kept);
+      chmodSync(file(day), 0o600);
+    });
   }
 }
 
@@ -101,7 +121,7 @@ export function sheet(from: string, to: string): TimedDay[] {
     .filter((day) => day >= from && day <= to)
     .sort()
     .map((day) => {
-      const { changes, spans } = read(day);
+      const { changes, spans } = read(day) ?? { changes: [], spans: [] };
       const of = (at: number) =>
         sumOf(
           spans.filter((s) => s[2] === at).map(([a, b]) => [a, b] as const)

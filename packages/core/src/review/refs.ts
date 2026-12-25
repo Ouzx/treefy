@@ -1,4 +1,5 @@
 import { label, wordsIn } from "../doc";
+import type { TreeDoc } from "../doc";
 import { blocks } from "../fences";
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
@@ -49,13 +50,31 @@ const refsIn = (list: Span[], sides: Diff[]): Ref[] =>
     return [];
   });
 
+/** What a line that names anything holds: a file's extension, a link or a part's sign. Most lines hold none, and are read no further. */
+const MAY = /\.[A-Za-z]|\[\[|#`/;
 /** The references in a section's words, outside its fenced blocks. */
 const refsOf = (body: string, sides: Diff[]) =>
   blocks(body).flatMap((b) =>
     b.code === undefined
-      ? b.source.split("\n").flatMap((line) => refsIn(spans(line), sides))
+      ? b.source
+          .split("\n")
+          .flatMap((line) => (MAY.test(line) ? refsIn(spans(line), sides) : []))
       : []
   );
+
+/**
+ * The code places a doc's sections name, by their paths as written, each time one does: what `walk` finds in them, with no diff made. A
+ * section no node holds names none.
+ */
+export function namedIn(
+  { sections }: Pick<TreeDoc, "sections">,
+  all: readonly [string, Node][]
+): string[] {
+  const labels = new Set(sections.length ? all.map(([, n]) => label(n)) : []);
+  return sections
+    .filter((s) => !s.heading || labels.has(s.heading.replaceAll(/\s+/g, " ")))
+    .flatMap((s) => refsOf(s.body, ["+"]).flatMap((r) => r.path ?? []));
+}
 
 const SIDES = (d?: Diff): Diff[] => (d ? [d] : ["+", "-"]);
 

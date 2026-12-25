@@ -225,15 +225,17 @@ export function symbolLines(
   return [lead(lines, at!) + 1, end(lines, at!) + 1];
 }
 
-/** A line that closes a block and opens its next branch, as `} else {` or `} catch (e) {` does; a do's `} while` only closes it. */
-const BRANCH = /^\s*\}\s*(?!while\b)[A-Za-z_]/;
+/** A line that closes a block and opens its next branch, as `} else {` or `} catch (e) {` does; a do's `} while` or an object's `} as const` only closes it. */
+const BRANCH = /^\s*\}\s*(?:else|elseif|elsif|catch|finally)\b/;
 /** What may stand before a statement on its line: the closers of the one before. */
 const CLOSERS = /^[\s})\];,]*/;
+/** A line of a comment, which may say the words of the code it's about. */
+const COMMENT = /^\s*(?:\/\/|\/\*|\*\s|#\s|--\s)/;
 
 /**
  * Where code's own words are, from one line to another, both in it and from 1: the lines of each statement, or block, that starts with
- * them, a block to where its next branch begins; with none that starts so, of each line that holds them. More than one is no answer, and
- * none is found inside a longer name. Spaces and line breaks don't count, as a formatter moves them.
+ * them, a block to where its next branch begins; with none that starts so, of each line of code that holds them. More than one is no
+ * answer, and none is found inside a longer name. Spaces and line breaks don't count, as a formatter moves them.
  */
 export function partLines(
   text: string,
@@ -269,8 +271,13 @@ export function partLines(
     k !== -1;
     k = flat.indexOf(want, k + 1)
   ) {
-    if (!inName(k) && !inName(k + want.length)) {
-      at.push({ i: line[k]!, start: starts.has(k) });
+    const start = starts.has(k);
+    if (
+      !inName(k) &&
+      !inName(k + want.length) &&
+      (start || !COMMENT.test(lines[line[k]!]!))
+    ) {
+      at.push({ i: line[k]!, start });
     }
   }
   const first = at.some((x) => x.start) ? at.filter((x) => x.start) : at;

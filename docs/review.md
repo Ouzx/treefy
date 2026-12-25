@@ -45,7 +45,7 @@ Legend: ① must read
 ├── Parts: a case's own lines, in the function it's of → packages/core/src/review/parts.ts#partsOf, packages/core/src/symbols.ts#partLines
 │     a case names them by the words its code starts with, in backticks after a `#`, on its line, a note or its section, as a line number moves
 │     looked for in the function or the file its own node names, else, as its section may name code beside its function, in what the nodes above it name, to the nearest that names any on its line or in a note, and never past it (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
-│     the one statement or block that starts so, to where its next branch begins; spaces and line breaks don't count
+│     the one statement or block that starts so, to where its next branch begins, else the one line of code that holds them, never a comment about it; spaces and line breaks don't count
 │     in the file after the change, a removed node's before it, with whether the change touches them (packages/core/src/review/types.ts#Part)
 │   ├── Gone, or in two places → no lines, never a guess, and a stale flag with why
 │   └── None named → listed once a function for its agent, by next and ready, and no flag, as some cases have no one place (packages/core/src/review/parts.ts#unplaced)
@@ -73,6 +73,7 @@ Legend: ① must read
 │   ├── Each worktree with uncommitted changes
 │   └── Every flow, with its tree, what it attaches and the variants that change it, loose when its root can't reach it
 │         and the tree shown first, and each repo's root
+│         and the code its sections name, read again only for a doc whose words changed (packages/core/src/review/refs.ts#namedIn, packages/core/src/review/catalog.ts#said)
 ├── 8. treefy review prints it → apps/cli/verbs/review.ts
 │     `--json` adds the catalog; the CLI passes git and the files on disk (apps/local/shared/io.ts)
 └── 9. What the person is pointed at, before they read

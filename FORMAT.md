@@ -154,7 +154,8 @@ Review ... target, repos, docs, files, links, flags
 
 Catalog ... root?, variants, flows
 ├── Variant ... id, target, label, repos, docs: a branch with changes (across the repo and its submodules), or a worktree with uncommitted changes
-└── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
+└── Flow ...... path, title, tree, attach, named?, variants (ids): every tree doc in the working trees, and the ones only a variant has
+                 (named: the code its sections name, by the paths as written, each time one does; left out when none does)
 ```
 
 The docs' own state, whatever changed, is `standing(io, root, linked?)`, what the working trees' docs hold and name, and every reference and section of theirs that names nothing, and `factsOf(catalog)`, the ones a root can't reach and the ones changed in more than one place; `treefy health` prints both.

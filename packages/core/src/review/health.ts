@@ -9,12 +9,12 @@ import type { Catalog, Flag, Flow } from "./types";
 import { linkedDocs, shelve } from "./workspace";
 
 // How a repo's tree docs stand, whatever changed: their agent's to keep. `factsOf` is of a catalog alone, as the app holds one, whose
-// flows have no sections; `standing` reads the docs whole
+// flows say only which code their sections name; `standing` reads the docs whole
 
 /** The tree docs in numbers, the ones their root can't reach, and the ones changed in more than one place. */
 export interface Facts {
   nodes: number;
-  /** The code places the nodes name, on a line or a note, in how many files, and each file's flows by title. */
+  /** The code places the nodes name, on a line, a note or in a section, in how many files, and each file's flows by title. */
   refs: number;
   files: number;
   byFile: Map<string, string[]>;
@@ -42,12 +42,10 @@ export function factsOf(
       attach: [],
     });
     count += all.all.length;
-    for (const r of [...all.refs.values()].flat()) {
-      if (r.path === undefined) {
-        continue;
-      }
+    const onLines = [...all.refs.values()].flat().flatMap((r) => r.path ?? []);
+    for (const path of [...onLines, ...(f.named ?? [])]) {
       refs++;
-      const at = fileOf(f.path, r.path);
+      const at = fileOf(f.path, path);
       const list = byFile.get(at) ?? [];
       if (!list.includes(f.title)) {
         byFile.set(at, [...list, f.title]);

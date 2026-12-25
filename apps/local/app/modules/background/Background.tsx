@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { Seg } from "../../shared/bits";
 import { set, settings, src, toast } from "../../store";
+import { pasted } from "../session/Images";
 import { Groups, Row } from "../settings/rows";
 import { hasOwn, keepPicture, readOwn } from "./picture";
 
@@ -31,23 +32,19 @@ export function Background() {
     setBusy(false);
   };
   useEffect(() => void readOwn(), []);
-  // Before the page's own: a picture let go or pasted here is this one, never a note's
+  // Before the page's own: a file let go or pasted here is this picture, never a note's
   useEffect(() => {
     if (!mayKeep) {
       return;
     }
-    const take = (e: Event, from: DataTransfer | null) => {
-      const f = [...(from?.files ?? [])].find((x) =>
-        x.type.startsWith("image/")
-      );
+    const drop = (e: DragEvent) => {
+      const [f] = e.dataTransfer?.files ?? [];
       if (f) {
         e.preventDefault();
-        e.stopPropagation();
         void keep(f);
       }
     };
-    const drop = (e: DragEvent) => take(e, e.dataTransfer);
-    const paste = (e: ClipboardEvent) => take(e, e.clipboardData);
+    const paste = (e: ClipboardEvent) => void keep(pasted(e)[0]);
     document.addEventListener("drop", drop, true);
     document.addEventListener("paste", paste, true);
     return () => {

@@ -116,6 +116,8 @@ export interface Flow {
   title: string;
   tree: string;
   attach: Attach[];
+  /** The code places its sections name, by their paths as written, each time one does; left out when none does. */
+  named?: string[];
   variants: string[];
   /** Its root, its own repo's root doc or the nearest one's around it, can't reach it. */
   loose?: true;

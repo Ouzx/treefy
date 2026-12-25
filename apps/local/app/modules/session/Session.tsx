@@ -315,7 +315,8 @@ export function SessionDock() {
     const drop = (e: DragEvent) => {
       over.value = false;
       const files = [...(e.dataTransfer?.files ?? [])];
-      if (files.length) {
+      // Not one taken already, as Settings takes a picture for behind the app
+      if (files.length && !e.defaultPrevented) {
         e.preventDefault();
         if (project.value) {
           dropped.value = files;
