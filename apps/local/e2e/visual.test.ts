@@ -3016,6 +3016,25 @@ test.describe("the change switcher, hybrid: here, origin or both (round 13)", ()
 const wide = (file: string) =>
   `#diff?entry=commit%3A${process.env.TREEFY_E2E_WIDE}&file=${encodeURIComponent(file)}&hunk=0`;
 
+test("at a phone's width a card cuts its file's folders before any of its name", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`);
+  const paths = await page.locator(".chg > .ch .fp").evaluateAll((all) =>
+    all.map((el) => {
+      const [dir, name] = [...el.children] as [HTMLElement, HTMLElement];
+      return {
+        name: name.textContent,
+        cut: name.scrollWidth > name.clientWidth + 1,
+        folders: dir.clientWidth,
+      };
+    })
+  );
+  expect(paths.length).toBeGreaterThan(10);
+  expect(paths.filter((x) => x.cut && x.folders > 0)).toEqual([]);
+});
+
 test.describe("a file with no change of lines, and a card that can't be drawn", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
@@ -5767,6 +5786,35 @@ test.describe("what a view reads itself follows the files as the server tells a 
     await tell(".oneread");
     await word.click();
     await expect(line).toHaveAttribute("data-line", "3");
+  });
+
+  test("Review: a change read again leaves you where you read, its tree and the code scrolled as they were", async ({
+    page,
+  }) => {
+    await told(page, "none", "");
+    let more = "";
+    await page.route(/\/api\/review\?/, async (route) => {
+      // Read whole each time, whatever copy the page holds
+      const url = route
+        .request()
+        .url()
+        .replaceAll(/&(after|have)=[^&]*/g, "");
+      const res = await route.fetch({ url });
+      const json = await res.json();
+      json.docs[0].tree += more;
+      return route.fulfill({ response: res, json });
+    });
+    await open(page, views.review);
+    const read = page.locator(".oneread").locator("..");
+    await expect(page.locator(".onerow.sel")).toContainText("steep");
+    await read.evaluate((el) => (el.scrollTop = 900));
+    more = "\n+└── a biscuit with it";
+    await page.evaluate(() => dispatchEvent(new Event("told")));
+    await expect(
+      page.locator(".onerow", { hasText: "a biscuit with it" })
+    ).toBeVisible();
+    await expect(page.locator(".onerow.sel")).toContainText("steep");
+    expect(await read.evaluate((el) => el.scrollTop)).toBe(900);
   });
 
   test("Files: the file open is the one on disk now, blame too, where you scrolled it, and an unchanged one is left as drawn", async ({

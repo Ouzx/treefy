@@ -36,6 +36,7 @@ import {
   marks,
   name,
   patch,
+  prereviews,
   project,
   route,
   sessionOpen,
@@ -95,9 +96,15 @@ export function Panes({
   const p = project.value!;
   const m = marks.value;
   const excused = excusedIn(r.entry ?? "", review);
+  const pre = prereviews.value.get(r.entry ?? "");
+  // What it calls fine to skim has no mark
+  const calls = useMemo(
+    () => pre?.steps.filter((s) => s.call && s.call !== "✓") ?? [],
+    [pre]
+  );
   const tree = useMemo(
-    () => oneTree(p.catalog, review, views, u, excused, name.value),
-    [p.catalog, review, views, u, excused]
+    () => oneTree(p.catalog, review, views, u, excused, name.value, calls),
+    [p.catalog, review, views, u, excused, calls]
   );
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   const { walk } = tree;
@@ -207,7 +214,7 @@ export function Panes({
   useLayoutEffect(() => {
     coming.current = true;
     uncover(pick);
-  }, [pick]);
+  }, [pick.key]);
   // All of the tree unfolded or folded back, the row picked, else the first in view, stays where it was on screen
   const held = useRef<{ key: string; top: number }>(undefined);
   useLayoutEffect(() => {
@@ -224,7 +231,7 @@ export function Panes({
       coming.current = false;
       reveal(treeRow(), false);
     }
-  }, [pick, rows]);
+  }, [pick.key, rows]);
   const unfoldAll = () => {
     const pane = treeBox.current?.parentElement?.getBoundingClientRect();
     const seen = [
@@ -248,7 +255,7 @@ export function Panes({
       unreveal(read.current);
       read.current.scrollTop = 0;
     }
-  }, [pick, wide.value]);
+  }, [pick.key, wide.value]);
   const cardEl = (key?: string) =>
     key === undefined ? undefined : hunkIn(read.current, key)?.closest(".chg");
   useLayoutEffect(() => {
@@ -677,6 +684,7 @@ export function Panes({
           rows={rows}
           sel={wide.value ? undefined : pick}
           review={review}
+          calls={calls}
           acts={acts}
           all={all}
           onAll={unfoldAll}

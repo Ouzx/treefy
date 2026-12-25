@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { docView } from "../../shared/derive";
 import { units } from "../../shared/marks";
+import type { TourStep } from "../../types";
 
 // The store, which the changes read, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -221,6 +222,37 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     expect(covers(kept, false)).toEqual([kept]);
     expect(covers(kept, true).map((o) => o.name)).toEqual(["Kept", "Late"]);
     expect(new Set(marksOf(covers(tree.root, false)))).toEqual(new Set(u.all));
+  });
+
+  test("your agent's calls each have a row, on what the change leaves alone too: a node, a whole doc; the rest on the tree's first", () => {
+    const call = (title: string, at: TourStep["at"]): TourStep => ({
+      call: "✗",
+      title,
+      text: "",
+      at,
+    });
+    const steps = [
+      call("nights", { doc: "docs/staff.md", node: "Nights" }),
+      call("stock", { doc: "docs/stock.md" }),
+      call("paid", { file: "src/pay.ts" }),
+      call("elsewhere", { file: "src/till.ts" }),
+      call("past it", { file: "src/pack.ts", lines: [40, 42] }),
+      call("gone", { doc: "docs/staff.md", node: "Evenings" }),
+    ];
+    const t = oneTree(catalog, review, views, u, new Map(), "shop", steps);
+    const said = (o: One) => o.said.map((c) => c.title);
+    expect(said(t.root)).toEqual(["elsewhere", "past it", "gone"]);
+    expect(said(t.at("docs/stock.md")!)).toEqual(["stock"]);
+    const nights = t.at("docs/staff.md", "0.1")!;
+    expect(said(nights)).toEqual(["nights"]);
+    // Its row is there with nothing unfolded by hand, and W and S stop at it
+    const rows = rowsOf(t.root, new Map(), false);
+    expect(rows.some((r) => "one" in r && r.one === nights)).toBe(true);
+    expect(t.walk).toContain(nights);
+    // Nothing of it is there to check
+    expect(marksOf(covers(nights, false))).toEqual([]);
+    // One on code the change holds reads on the nodes that explain it (Tree.tsx), not here
+    expect(t.walk.flatMap(said)).not.toContain("paid");
   });
 
   test("with no tree docs at all, the change is the tree", () => {

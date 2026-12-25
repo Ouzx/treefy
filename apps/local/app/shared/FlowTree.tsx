@@ -163,7 +163,7 @@ function Block({
           />
         </span>
         <span class="gside">
-          {d.calls && <CallPop calls={d.calls} />}
+          {d.calls && <CallPop calls={d.calls} away />}
           {d.state && p.onCheck && (
             <CheckButton
               state={d.state}

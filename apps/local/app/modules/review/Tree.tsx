@@ -4,14 +4,14 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { MustMark } from "../../shared/bits";
-import { codeCalls, nodeCalls } from "../../shared/first";
+import { codeCalls } from "../../shared/first";
 import { CheckButton, Guides } from "../../shared/FlowTree";
 import { FoldAll, UnfoldAll } from "../../shared/icons";
 import { shareOf, stateOf } from "../../shared/marks";
 import type { State } from "../../shared/marks";
 import { tip } from "../../shared/Tip";
-import { active, marks, prereviews } from "../../store";
-import type { Tour, TourStep } from "../../types";
+import { marks } from "../../store";
+import type { TourStep } from "../../types";
 import { covers, itemsOf, marksOf, partsOf } from "./one";
 import type { One, Row } from "./one";
 
@@ -22,23 +22,26 @@ export interface Acts {
   check: (o: One) => void;
 }
 
-const callsOf = new WeakMap<One, { pre: unknown; calls: TourStep[] }>();
+const callsOf = new WeakMap<One, readonly TourStep[]>();
 /** Your agent's ✗ and ? on a node, on its own words or on the code it names. */
-function weighed(o: One, review: Review, pre: Tour | null | undefined) {
+function weighed(o: One, review: Review, calls: readonly TourStep[]) {
   let known = callsOf.get(o);
-  if (!known || known.pre !== pre) {
-    const all = [
-      ...partsOf(o).flatMap(({ v, id }) =>
-        nodeCalls(pre, v.doc.path, v.m.names.get(id) ?? id)
-      ),
-      ...itemsOf(o, review).flatMap((x) =>
-        codeCalls(pre, x.f.path, x.i < 0 ? undefined : [x.f.hunks[x.i]!])
-      ),
+  if (!known) {
+    known = [
+      ...new Set([
+        ...o.said,
+        ...itemsOf(o, review).flatMap((x) =>
+          codeCalls(
+            { steps: calls },
+            x.f.path,
+            x.i < 0 ? undefined : [x.f.hunks[x.i]!]
+          )
+        ),
+      ]),
     ];
-    known = { pre, calls: [...new Set(all)].filter((c) => c.call !== "✓") };
     callsOf.set(o, known);
   }
-  return known.calls;
+  return known;
 }
 
 /** Whether a row hides something to review: its check stands for that too. */
@@ -55,6 +58,7 @@ export function Tree({
   rows,
   sel,
   review,
+  calls: said,
   acts,
   all,
   onAll,
@@ -63,6 +67,8 @@ export function Tree({
   rows: Row[];
   sel?: One;
   review: Review;
+  /** Your agent's ✗ and ? on the change, as the rows' tree was made with. */
+  calls: readonly TourStep[];
   acts: Acts;
   /** Every fold open. */
   all: boolean;
@@ -91,7 +97,6 @@ export function Tree({
       requestAnimationFrame(() => at.classList.add("slid"));
     }
   });
-  const pre = prereviews.value.get(active.value ?? "");
   // How far each row is reviewed and what your agent says of it: read again as a mark or a fold changes, not as the pick moves
   const facts = useMemo(
     () =>
@@ -108,13 +113,13 @@ export function Tree({
               {
                 state,
                 share: state === "part" ? shareOf(keys, m) : undefined,
-                calls: r.one.own.length ? weighed(r.one, review, pre) : [],
+                calls: weighed(r.one, review, said),
               },
             ] as const,
           ];
         })
       ),
-    [rows, m, pre, review]
+    [rows, m, said, review]
   );
   const was = drawn.current;
   drawn.current = new Map();
@@ -239,7 +244,7 @@ function Line({
         {o.must && <MustMark />}
       </span>
       <span class="oneside">
-        <CallPop calls={calls} />
+        <CallPop calls={calls} away />
         {state && !top && (
           <CheckButton
             size={16}

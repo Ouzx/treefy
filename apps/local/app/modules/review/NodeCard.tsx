@@ -217,7 +217,7 @@ export function NamedCode({
           <PathIcon path={place.path} size={14} />
           <span class="fp" title={place.path}>
             <span class="dir">{splitPath(place.path).dir}</span>
-            {splitPath(place.path).name}
+            <span>{splitPath(place.path).name}</span>
           </span>
           <span class="where">
             {place.symbol

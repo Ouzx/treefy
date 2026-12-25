@@ -139,8 +139,22 @@
   min-width: 0;
   flex: 0 1 auto;
 }
+/* With no room for both, its folder is cut, never its name */
+.ch .fp:has(.dir) {
+  display: flex;
+}
 .ch .fp .dir {
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--fg-3);
+}
+.ch .fp .dir + span {
+  flex: none;
+  max-width: 100%;
+}
+.ch .fp > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 /* What happened to the file, where it wasn't only edited */
 .ch .where {

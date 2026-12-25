@@ -271,7 +271,7 @@ function Card({
           <PathIcon path={f.path} size={14} />
           <span class="fp" title={f.path}>
             <span class="dir">{dir}</span>
-            {base}
+            <span>{base}</span>
           </span>
           {must && keys.some((k) => u.must.has(k)) && <MustMark />}
           {status && <span class={`where ${f.status}`}>{status}</span>}
