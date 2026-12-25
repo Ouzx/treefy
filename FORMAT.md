@@ -154,7 +154,7 @@ Catalog ... root?, variants, flows
 └── Flow ...... path, title, tree, attach, variants (ids): every tree doc in the working trees, and the ones only a variant has
 ```
 
-The docs' own state, whatever changed, is `factsOf(catalog)`, their numbers, the ones a root can't reach and the ones changed in more than one place, and `broken(io, root, linked?)`, every reference and section of theirs that names nothing; `treefy health` prints both.
+The docs' own state, whatever changed, is `standing(io, root, linked?)`, what the working trees' docs hold and name, and every reference and section of theirs that names nothing, and `factsOf(catalog)`, the ones a root can't reach and the ones changed in more than one place; `treefy health` prints both.
 
 `docsNaming(io, root, paths)` lists the tree docs the working trees hold, across the repo and its submodules, and given files (paths from the top) only the docs whose nodes name one, with those nodes and references, read as the review reads them; `treefy docs` prints it.
 

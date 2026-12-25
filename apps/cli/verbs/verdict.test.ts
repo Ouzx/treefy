@@ -35,7 +35,7 @@ describe("what the reviewer said of a change", () => {
         `No verdict yet on ${ENTRY}.`,
         "The reviewer's move: not reviewed yet.",
         "They haven't opened it.",
-        "They checked 0 of 1 change; not yet:",
+        "They checked 0 of 1 place; not yet:",
         "- lib/src/job.ts:1-3 (lib/docs/job.md#send it)",
         ""
       )
@@ -52,7 +52,7 @@ describe("what the reviewer said of a change", () => {
         `The reviewer approved ${ENTRY} at ${AT}.`,
         "Nobody's move: approved.",
         `They last looked at ${AT}.`,
-        "They checked 1 of 1 change.",
+        "They checked 1 of 1 place.",
         ""
       )
     );

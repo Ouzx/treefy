@@ -81,14 +81,20 @@ const TURN = {
 };
 
 const inWords = (v: Verdict) => {
-  const left = v.checks.filter((c) => !c.done);
-  // A node reworded is two checks, its line before and after, in one place
-  const places = new Set(
-    left.map(
-      (c) =>
-        `- ${place(c)}${c.must ? ", must read" : ""}${c.gone && !left.some((x) => !x.gone && place(x) === place(c)) ? ", removed" : ""}`
-    )
-  );
+  // A node reworded is two checks, its line before and after, in one place: checked once both are
+  const places = new Map<
+    string,
+    { done: boolean; must: boolean; gone: boolean }
+  >();
+  for (const c of v.checks) {
+    const was = places.get(place(c));
+    places.set(place(c), {
+      done: c.done && (was?.done ?? true),
+      must: !!c.must || !!was?.must,
+      gone: !!c.gone && (was?.gone ?? true),
+    });
+  }
+  const left = [...places].filter(([, p]) => !p.done);
   const said =
     v.verdict?.kind === "approved" ? "approved" : "asked for changes";
   return `${[
@@ -99,8 +105,11 @@ const inWords = (v: Verdict) => {
     v.seen
       ? `They last looked at ${v.seen.at}${v.seen.holds ? "" : ", and it changed since"}.`
       : "They haven't opened it.",
-    `They checked ${v.checks.length - left.length} of ${plural(v.checks.length, "change")}${left.length ? "; not yet:" : "."}`,
-    ...places,
+    `They checked ${places.size - left.length} of ${plural(places.size, "place")}${left.length ? "; not yet:" : "."}`,
+    ...left.map(
+      ([at, p]) =>
+        `- ${at}${p.must ? ", must read" : ""}${p.gone ? ", removed" : ""}`
+    ),
     ...(Object.keys(v.answers).length ? ["Their answers to its flags:"] : []),
     ...Object.entries(v.answers).map(([f, why]) => `- ${f} → ${why}`),
   ].join("\n")}\n`;
@@ -110,7 +119,8 @@ export const verdict: Command = {
   name: "verdict",
   does: "what the reviewer said of a change: approved or not, what they checked, whose move it is",
   use: ["verdict [<change>] [--json]"],
-  more: "Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them.",
+  more: `Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them. A must-read node covers all under it, the ones the change removes too.
+--json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, checks (done, must, gone, file, lines, nodes by their names), answers (the reviewer's, by the flag's words).`,
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const v = await verdictOf(ctx.dir, rest[0]);

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 import * as fx from "@treefy/core/test/fixture";
@@ -6,6 +7,7 @@ import { describe, expect, test } from "vitest";
 
 import { help, list, writes } from "./commands";
 import { Misused } from "./shared/command";
+import { CLI } from "./shared/fixture";
 import { data, PRE, run, say, TOUR, workspace } from "./shared/workspace";
 
 /** Every command, as treefy --help lists it. */
@@ -109,12 +111,13 @@ test("which calls change something, so a client asks before them: never one that
 test("every command that reads says it in words, and with --json as data", async () => {
   const { wt } = workspace();
   fx.commit(wt, { "scripts/job.ts": "send([1])\n" }, "send one");
+  // The commits first: a tour written in the second before one is older than it
+  await say(wt, ["section", "set", "docs/job.md#send it", "Only full ones."]);
+  fx.commit(wt, {}, "say why");
   await say(wt, ["tour", "set"], TOUR);
   await say(wt, ["prereview", "set"], PRE);
   await say(wt, ["message", "set", "Read the guard first."]);
   await say(wt, ["task", "set", "--says", "Empty batches stay."]);
-  await say(wt, ["section", "set", "docs/job.md#send it", "Only full ones."]);
-  fx.commit(wt, {}, "say why");
   const note = await data(wt, ["note", "add", "Why?", "--at", "src/job.ts"]);
   const doubt = await data(wt, ["doubt", "add", "src/job.ts:2", "One?"]);
   const [flag] = await data(wt, ["flags"]);
@@ -178,4 +181,65 @@ test("the files a PR changes and a tree that changed, in the folder the command 
   expect(readFileSync(body, "utf-8")).toContain(tree.trimEnd());
   const changed = t("```diff", " A", "-└── b", "+└── c", "```", "");
   expect(await say(dir, ["diff", "main:a.md", "a.md"])).toBe(changed);
+});
+
+describe("in a pipe", () => {
+  /** A repo with a doc whose nodes are more than a pipe holds (64 KB); `piped`, a line of bash there, `$T` the CLI: what it prints, and its errors. */
+  const made = () => {
+    const dir = fx.repo({
+      "big.md": t(
+        "# Big",
+        "",
+        "```tree",
+        "Big",
+        ...Array.from(
+          { length: 3000 },
+          (_, i) => `├── step ${i} of a flow with a good many of them`
+        ),
+        "└── last",
+        "```",
+        ""
+      ),
+      "small.md": t("# Small", "", "```tree", "Small", "└── a", "```", ""),
+    });
+    return (line: string) => {
+      const done = spawnSync("bash", ["-c", line], {
+        cwd: dir,
+        encoding: "utf-8",
+        env: { ...process.env, T: CLI },
+      });
+      return [done.stdout, done.stderr];
+    };
+  };
+
+  test("a reader that has enough ends the command quietly, its exit code its own, however long its output", () => {
+    const piped = made();
+    const codes = 'echo "${PIPESTATUS[0]}"';
+    for (const doc of ["small.md", "big.md"]) {
+      expect(piped(`bun "$T" nodes ${doc} | head -1`)[1]).toBe("");
+      // One gone before the first word
+      expect(piped(`bun "$T" nodes ${doc} --json | true; ${codes}`)).toEqual([
+        "0\n",
+        "",
+      ]);
+    }
+    expect(piped(`bun "$T" ready | true; ${codes}`)).toEqual(["0\n", ""]);
+    expect(piped(`bun "$T" nope 2>&1 | true; ${codes}`)).toEqual(["2\n", ""]);
+  });
+
+  test("a slow reader gets all of it", () => {
+    const piped = made();
+    const [size] = piped('bun "$T" nodes big.md > out; wc -c < out');
+    expect(Number(size)).toBeGreaterThan(2 * 65_536);
+    expect(piped('bun "$T" nodes big.md | (sleep 1; cat) | cmp - out')).toEqual(
+      ["", ""]
+    );
+  });
+
+  test("a disk that is full is an error, said", () => {
+    expect(made()('bun "$T" nodes big.md > /dev/full; echo $?')).toEqual([
+      "1\n",
+      expect.stringMatching(/^treefy: ENOSPC/),
+    ]);
+  });
 });

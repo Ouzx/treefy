@@ -39,8 +39,14 @@ describe("one note of a review session", () => {
       ...note("n1", "s1", 1, { text: "Why five?", kind: "question" }),
       reply: "-1 was too slow; is ten fine?",
     });
-    // The list an agent reads says so
+    // The lists an agent reads say so, and that it waits on the person now
     expect(await say(wt, ["notes"])).toContain("Replied, still open: -1");
+    expect(await say(wt, ["next"])).toContain(
+      "Why five? → you replied, so wait for the person's word, then treefy note set n1"
+    );
+    expect(await say(wt, ["ready"])).toContain(
+      "n1: Why five? (you replied, so it waits on the person)"
+    );
     await say(wt, [
       "note",
       "set",

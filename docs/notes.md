@@ -15,6 +15,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#changeTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
+│   ├── answers.json ......... the answers agents keep to their flags, the newest 500
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/modules/repos/keep.ts#keep
@@ -79,6 +80,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │     a CRLF file's lines read without their \r, and written back with the file's own line end (apps/local/modules/files/files.routes.ts#filesRoutes)
 │   │     a file that isn't UTF-8 refused, to apply by hand; one already applied, 409, so a second press never adds its lines again
 │   │     written in place, its mode kept; through a link, into the file it names in its worktree, the link kept; never in git's own folder, a worktree's .git file included, named straight or through a link; else 400 (apps/local/modules/files/files.routes.ts#filesRoutes)
+│   ├── One note by itself → read, answered and left open, changed, deleted, or left for another agent
 │   ├── 6. The app shows each note with its reply, read again while the window is open → GET /api/sessions, GET /api/notes; DELETE removes one
 │   │     a snapshot page keeps its sessions in the browser, in memory where it has no storage (apps/local/app/source.ts#snapshot)
 │   │     ⇧T goes back where the next open note was written, in the order written, and says what it asks (apps/local/app/modules/session/Session.tsx#nextNote)
@@ -96,7 +98,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   ├── Each anchor checked against the entry's review and the catalog → a tree doc, a node by its label, a file
 │   │   └── Any problem → every one listed, nothing saved
 │   ├── 2. Saved under its entry → apps/local/shared/notes.ts#saveTour
-│   ├── 3. treefy tour → printed back, each path from the root, to edit and write again → packages/core/src/notes.ts#tourText
+│   ├── 3. One step, or the whole → read, and written again
 │   └── 4. The Wizard plays it → GET /api/tour, or the tours a snapshot page holds → apps/local/snapshot.ts
 │         read again as the server tells a change: one written while the Wizard is open shows in it (apps/local/app/store.ts#listen)
 │         a submodule served on its own told too, as the store sits outside its git folder (apps/local/modules/live/watch.ts#watchStore)
@@ -109,13 +111,13 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │         each call your agent's mark beside what it's about, its words on hover, never a block in the page (apps/local/app/shared/AgentCall.tsx#CallPop)
 ├── 5. Review messages: what the agent tells its reviewer of the whole change → treefy message --write <message.md>, or - on stdin → apps/cli/verbs/message.ts#messageOf
 │   ├── Markdown, its words kept as written, an empty one refused; never sent to GitHub → apps/local/shared/notes.ts#saveMessage
-│   ├── treefy message → printed back, to edit and write again; treefy mcp's message tool the same → apps/cli/verbs/mcp.ts
+│   ├── treefy message → printed back, written again, or deleted
 │   └── The app reads it → GET /api/message, or the ones a snapshot page holds → apps/local/snapshot.ts
 │         Review's PR view shows it in place of the PR's description, said so; Diff shows the PR's (ADR-130) ← see [[docs/web]]
 └── 6. Doubts: where the agent was unsure as it worked, for the reviewer → treefy doubt <file>:<first>[-<last>] <why> → apps/cli/verbs/doubt.ts#doubtOf
     ├── The lines kept as they read, so it follows them from the uncommitted changes to the branch and its PR → apps/local/shared/notes.ts#saveDoubt
     ├── In a change: on the first hunk whose new side holds its lines, one of them added → packages/core/src/notes.ts#doubtsIn
-    ├── treefy doubt → the change's doubts, each with its id; --drop <id> removes one settled since → apps/cli/verbs/doubt.ts#dropOf
+    ├── One doubt → its words or its place changed, or taken away once it's settled
     ├── The PR body → the doubts it holds, after its flags → packages/core/src/body.ts#parts
     └── The app reads them → GET /api/doubts, or the ones a snapshot page holds: only those its reviews hold → apps/local/snapshot.ts
           each your agent's mark, ~, at the first of its lines, its dashed edge in your agent's color down them, its why on hover (apps/local/app/shared/AgentCall.tsx#LineCall)
@@ -127,13 +129,23 @@ The home is the outermost repo around a folder, from `git rev-parse --git-common
 
 Anchors' paths start at the home's root, which `treefy app` serves.
 
+## answers.json
+
+Each by its flag's id and the piece of work it's said in, till the PR's body gives it (apps/local/shared/notes.ts#answers, apps/local/shared/notes.ts#changeAnswers); what an answer holds for is in [[docs/agents#Flags and their answers]]. It goes with that work: a branch that's gone, or, on the integration branch, a commit no checkout is at any more (packages/core/src/review/gone.ts#gone, apps/local/shared/clean.ts#stale).
+
 ## A write
 
-Four kinds of process write the store: the app's server, `treefy notes --resolve`, `treefy mcp` and `treefy doubt`, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links and the doubts runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. Waiters take a dead writer's lock over one at a time: each holds `<file>.stale.lock` while it looks at the lock's age again and removes it, so a second waiter that found it old too never removes the lock the first then made. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
+Several processes write the store, the app's server, `treefy mcp` and each command that writes, each reading a file whole, changing it and writing it whole. Each change of a session's file, the review file, the PR links, the doubts and the answers runs under the file's lock, `<file>.lock`, made only where none is (`wx`): a writer that finds one waits in steps of a few milliseconds, takes over a lock older than five seconds, whose writer died, and gives up after ten. Waiters take a dead writer's lock over one at a time: each holds `<file>.stale.lock` while it looks at the lock's age again and removes it, so a second waiter that found it old too never removes the lock the first then made. A lock's age is its own, never what it links to: a link to nothing left there is taken over too, never waited on forever. In one process the calls are synchronous, so two of its own never meet. A whole-file write with nothing read first (a tour, a pre-review, the active session) needs no lock: the last one wins, whole. The files keep their format, and the watcher passes over the locks.
 
 ## treefy notes
 
 The session the app shows is the one `treefy notes` reads, so the person never passes an id: opening another session in the app, or a new one, points the agent there. A session is one JSON file in the store's sessions folder, named by its id, which an agent may be given whole; `--session <id>` reads another. A note says where it points, if anywhere, and the change it was written on, if any.
+
+## One note by itself
+
+`treefy note` (apps/cli/verbs/notes.ts#note), a note by its id. `note set <id> --resolve --reply` is what `notes --resolve` does. `--reply` alone leaves the note open, for an answer that asks back, and marks nothing as edited (apps/local/shared/notes.ts#changeNote); `treefy notes` then prints the reply under it. Its text and its kind change as an edit in the app does, while it's open.
+
+`note add` writes one in the session the app shows, on the change here, its places checked as a tour's are (apps/cli/verbs/tour.ts#placesOf). `treefy notes --resolved` lists the resolved ones, with their replies.
 
 ## Written as Markdown
 
@@ -143,13 +155,13 @@ The session the app shows is the one `treefy notes` reads, so the person never p
 <intro: optional Markdown>
 
 ## <step title>
-at: <doc path> › <node label>
+at: <doc path>#<node label>
 code: <path>[:<a>[-<b>] | #<symbol>]
 
 <the step's words: Markdown>
 ````
 
-The `at:` and `code:` lines are optional, each once, right under the step's heading; `at:` may name a doc alone. A fenced block is words, whatever its lines say, so a `##` in a code sample starts no step.
+The `at:` and `code:` lines are optional, each once, right under the step's heading; `at:` may name a doc alone, and `<doc path> › <node label>`, as flags print it, reads the same. A fenced block is words, whatever its lines say, so a `##` in a code sample starts no step.
 
 ## Each anchor checked against the entry's review and the catalog
 
@@ -163,6 +175,18 @@ Meant like Claude Code's `/btw`: a question on the side. The agent answers it br
 
 A note's places say what it is about, for the agent; where it was written says where you were, for you. Each place keeps it as it is added to the composer (a key, a menu, words picked), and the note as it is saved: the view, the change open and its mode, the doc and node picked, the file and hunk, the side and lines in Files, the Wizard's step, the PR, or, during one of the app's tours, the tour and its step; and the part in a few words, which the note shows. Pressing a place goes back there: the same route, kept as it was, never worked out again from what the place points at, so a note written in the middle of a review takes you back into that review, not to a file in Files you weren't reading. There, on Review's flows or in the Wizard, it goes on to the place itself: its lines brought a third down the pane by the list that draws them, however far off, and lit a moment; with no lines, the words it quotes, else its card; its change picked under its node first when that view doesn't list it, and a node picked and lit. A note from before kept none: it goes where it points, on its own change, so its lines open on that change's head side, where the file is, never on the working tree, which may not have it.
 
+## One step, or the whole
+
+`treefy tour` prints the whole, each path from the root, and `treefy tour set` takes it back (packages/core/src/notes.ts#tourText). A step goes by its title, or its number: `get`, `add`, `set`, `move` and `delete` take one alone (apps/cli/verbs/tour.ts#stepsOf, packages/core/src/notes.ts#stepIn). Only the step given is checked, so an old one whose place is gone stops nothing: it's said. A pre-review's steps the same, by `treefy prereview`. Deleted whole, its file goes (apps/local/shared/notes.ts#dropFile).
+
+## treefy message
+
+apps/cli/verbs/message.ts#message: `treefy message get`, `set` and `delete`.
+
 ## Doubts: where the agent was unsure as it worked, for the reviewer
 
 `treefy doubt <file>:12-14 "I guessed five is the batch's size"` keeps the lines as the file reads them now, from the repo's top, and why. A doubt is matched by its words, not its line numbers: indents and blank lines don't count, so a later edit above it, a commit, or a worktree that becomes a branch keeps it in place. Its lines must be added by the change for the review to show it; on lines the change doesn't add, it is kept and shows once they are. The app shows it as your agent's mark, a dashed square with ~ and the agent's spark, at the first of its lines, which it tints; hovered, the mark says whose it is and why, as a call's does.
+
+## One doubt
+
+`treefy doubts` lists the change's, each with its id (apps/cli/verbs/doubt.ts#doubtOf); `treefy doubt set <id>` changes its words, or with `--at` its place, read again as the file is now (apps/local/shared/notes.ts#changeDoubt); `treefy doubt delete <id>` removes it (apps/cli/verbs/doubt.ts#dropOf).

@@ -23,6 +23,7 @@ import {
   summary,
 } from "@treefy/core";
 import type {
+  Answer,
   Doubt,
   Io,
   ReviewFile,
@@ -388,8 +389,12 @@ export function noteById(store: string, id: string) {
     .find((n) => n.id === id);
 }
 
-/** Changes one note, in whichever session holds it, as its file holds it when the lock is taken: what another process wrote stays. */
-function update(store: string, id: string, fn: (note: Note) => Note) {
+/** Changes one note, in whichever session holds it, as its file holds it when the lock is taken: what another process wrote stays. It isn't marked edited, as `saveNote` does. */
+export function changeNote(
+  store: string,
+  id: string,
+  fn: (note: Note) => Note
+) {
   const found = noteById(store, id);
   let done: Note | undefined;
   if (found) {
@@ -410,7 +415,7 @@ function update(store: string, id: string, fn: (note: Note) => Note) {
  * refused, that reply kept: two agents may have been handed the same note. The app's own words are no answer, and give way to one.
  */
 export function resolveNote(store: string, id: string, reply?: string) {
-  return update(store, id, (note) => {
+  return changeNote(store, id, (note) => {
     if (note.resolved && note.reply && note.reply !== APPLIED) {
       throw new Error(
         `note ${id} is resolved already, with the reply: ${note.reply}`
@@ -430,7 +435,7 @@ export const setResolved = (
   id: string,
   on: boolean,
   reply?: string
-) => update(store, id, (note) => resolvedAs(note, on, reply));
+) => changeNote(store, id, (note) => resolvedAs(note, on, reply));
 
 /** Sessions with files, newest first: when each began, its first note's first line, how many notes, how many still open. */
 function kept(store: string): Session[] {
@@ -529,6 +534,20 @@ export const saveReviewed = (
 const tourFile = (store: string, entry: string, kind = "tours") =>
   join(store, kind, `${encodeURIComponent(entry)}.json`);
 
+/** Deletes what a change has a file of, by the folder it's in; false when there was none. */
+export const dropFile = (
+  store: string,
+  entry: string,
+  kind: "tours" | "prereviews" | "messages" | "lines"
+) => {
+  const path = tourFile(store, entry, kind);
+  return locked(path, () => {
+    const was = existsSync(path);
+    rmSync(path, { force: true });
+    return was;
+  });
+};
+
 /** The tour an agent wrote for an entry, if any. */
 export const tour = (store: string, entry: string): Tour | undefined =>
   got(tourFile(store, entry));
@@ -587,6 +606,25 @@ export function dropDoubt(store: string, id: string) {
     return all.filter((d) => d.id !== id);
   });
 }
+
+/** Changes a doubt, the others kept. */
+export const changeDoubt = (
+  store: string,
+  id: string,
+  change: (d: Doubt) => Doubt
+) =>
+  edit<Doubt[]>(doubtFile(store), (all = []) =>
+    all.map((d) => (d.id === id ? change(d) : d))
+  );
+
+// The answers agents keep to their changes' flags, till a PR's body gives them (packages/core/src/answers.ts): one file, the newest 500
+const answersFile = (store: string) => join(store, "answers.json");
+export const answers = (store: string): Answer[] =>
+  got(answersFile(store)) ?? [];
+export const changeAnswers = (
+  store: string,
+  change: (all: Answer[]) => Answer[]
+) => edit<Answer[]>(answersFile(store), (all = []) => change(all).slice(-500));
 
 /**
  * A tour as a repo served at `path` from its home's root reads it. The CLI writes a tour's places from the home's top, so a submodule

@@ -6,8 +6,10 @@ import {
   CONTINUED,
   headBranch,
   nodeIn,
+  plural,
   submodules,
   targetOf,
+  uncommitted,
 } from "@treefy/core";
 import type { Bodies, Review, Target } from "@treefy/core";
 import { CONFIG, io } from "@treefy/local/shared/io";
@@ -131,9 +133,11 @@ export async function nodeAt(dir: string, word: string) {
 export const folder = (word?: string, from = ".") =>
   word && /^[./]/.test(word) ? resolve(from, word).replaceAll("\\", "/") : word;
 
-/** A word for a review, its notes and its tour: a path to a worktree (it starts with . or /), any submodule's included, else a name. */
-export const entryWord = (word: string, from = ".") =>
-  /^[./]/.test(word) ? `worktree:${folder(word, from)}` : word;
+/** A word for a review, its notes and its tour: a path to a worktree (it starts with . or /), any submodule's included, else a name; after `worktree:` too, a path is from the folder it's said in. */
+export const entryWord = (word: string, from = ".") => {
+  const path = word.replace(/^worktree:/, "");
+  return /^[./]/.test(path) ? `worktree:${folder(path, from)}` : word;
+};
 
 /** A worktree a word names by its path or folder, read as treefy run in it reads it: its branch once it has commits of its own. worktree:<path> keeps its uncommitted changes. */
 const asRun = async (t: Target, word?: string) =>
@@ -144,6 +148,21 @@ const asRun = async (t: Target, word?: string) =>
 /** What a word names in the repo at `top`, a path from the folder `from`: a worktree as treefy run in it reads it. */
 export const targetIn = async (top: string, word?: string, from = ".") =>
   asRun(await targetOf(io, top, word && entryWord(word, from)), word);
+
+/** What a review of the branch here leaves out, in a line: what isn't committed yet, and the command that reads it. None when a word named the change, or there is none. */
+export async function notYet(
+  dir: string,
+  command: string,
+  target: Target,
+  word?: string
+) {
+  const top = topOf(dir);
+  const left =
+    word || target.kind !== "branch" ? [] : await uncommitted(io, top);
+  return left.length
+    ? `Not read: ${plural(left.length, "file")} here not committed yet. treefy ${command} worktree:. reads what isn't.\n`
+    : "";
+}
 
 /**
  * The home around a folder, its store, and the change a word names for its notes and tours; with none, the one treefy review reads. A

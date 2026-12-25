@@ -13,6 +13,7 @@ export const docs: Command = {
   name: "docs",
   does: "every tree doc; given files, the docs and nodes that name them, to read before you change them",
   use: ["docs [<file>...] [--json]"],
+  more: "--json: each doc's path and title, and given files its nodes that name one: at (the node's name), refs (how), and must, true when it's must-read.",
   async run(words, ctx) {
     const { values, rest } = read(words, {}, Infinity);
     const top = topOf(ctx.dir);
@@ -21,6 +22,14 @@ export const docs: Command = {
       top,
       rest.map((p) => fromTop(top, resolve(ctx.dir, p)))
     );
-    return show(values.json, found, () => docsMarkdown(found));
+    return show(
+      values.json,
+      found.map(({ path, title, nodes }) => ({
+        path,
+        title,
+        ...(rest.length > 0 && { nodes }),
+      })),
+      () => docsMarkdown(found)
+    );
   },
 };

@@ -2,11 +2,13 @@ import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { gone, ID, idOf, unheld } from "@treefy/core";
-import type { Review } from "@treefy/core";
+import type { Answer, Review } from "@treefy/core";
 
 import { io } from "./io";
 import {
   active,
+  answers,
+  changeAnswers,
   doubts,
   dropDoubts,
   got,
@@ -21,13 +23,14 @@ import { aloneTask, joined } from "./tasks";
 // Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
 // Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
 
-/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id, a link by its branch. */
+/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id, a link by its branch, an answer to a flag by the flag's id and its piece of work. */
 export interface Stale {
   path: string;
   why: string;
   at: number;
   doubt?: string;
   link?: string;
+  answer?: Pick<Answer, "id" | "of">;
 }
 
 /** How long the app leaves what's stale before it prunes it: last written this long ago. */
@@ -55,7 +58,7 @@ const maybe = <T>(read: () => T) => {
 
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
- * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; a session with no note that isn't
+ * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; an answer to a flag of work that's gone; a session with no note that isn't
  * the active one; an image no note holds, a day after it was pasted; a temp file its writer left, a day after; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
  * own task. What's gone is the core's (`gone`, `unheld`).
  */
@@ -103,8 +106,10 @@ export async function stale(
     }
   }
   const links = joined(store);
+  const said = answers(store).filter((a) => Date.parse(a.written) < before);
   const lost = await gone(io, root, [
     ...[...files, ...copies].map((f) => f.entry),
+    ...said.map((a) => a.of),
     ...Object.entries(links)
       .flat()
       .map((b) => `branch:${b}`),
@@ -136,6 +141,18 @@ export async function stale(
               doubt: d.id,
               why: `doubt ${d.id} on ${d.file}:${d.line}, which no change here holds`,
               at: Date.parse(d.created),
+            },
+          ]
+        : []
+    ),
+    ...said.flatMap(({ id, of: work, flag, written }) =>
+      lost.has(work)
+        ? [
+            {
+              path: "answers.json",
+              answer: { id, of: work },
+              why: `the answer to "${flag}" on ${work}, ${work.endsWith("..") ? "a commit no checkout is at any more" : `${KIND[work.slice(0, work.indexOf(":"))]} that's gone`}`,
+              at: Date.parse(written),
             },
           ]
         : []
@@ -195,7 +212,7 @@ const empty = (path: string) =>
 
 /**
  * Deletes what `stale` listed, and gives what it deleted: an image only while no note holds it still; a session only while it's still
- * empty and not the active one, read again under its lock; doubts dropped from doubts.json and links from tasks.json under theirs, the others kept. A store a newer treefy
+ * empty and not the active one, read again under its lock; doubts dropped from doubts.json, answers from answers.json and links from tasks.json under theirs, the others kept. A store a newer treefy
  * wrote is never touched.
  */
 export function prune(store: string, list: Stale[]): Stale[] {
@@ -204,9 +221,15 @@ export function prune(store: string, list: Stale[]): Stale[] {
   if (dropped.size) {
     dropDoubts(store, dropped);
   }
+  const loose = list.flatMap((s) => s.answer ?? []);
+  if (loose.length) {
+    changeAnswers(store, (all) =>
+      all.filter((a) => !loose.some((x) => x.id === a.id && x.of === a.of))
+    );
+  }
   const held = maybe(() => imagesHeld(store));
   return list.filter((s) => {
-    if (s.doubt) {
+    if (s.doubt || s.answer) {
       return true;
     }
     if (s.link) {
