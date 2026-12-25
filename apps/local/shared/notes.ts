@@ -688,14 +688,14 @@ export const changeDoubt = (
     all.map((d) => (d.id === id ? change(d) : d))
   );
 
-// The answers agents keep to their changes' flags, till a PR's body gives them (packages/core/src/answers.ts): one file, the newest 500
+// The answers agents keep to their changes' flags, till a PR's body gives them (packages/core/src/answers.ts): one file, the newest 5,000, as one change may have hundreds of flags
 const answersFile = (store: string) => join(store, "answers.json");
 export const answers = (store: string): Answer[] =>
   got(answersFile(store)) ?? [];
 export const changeAnswers = (
   store: string,
   change: (all: Answer[]) => Answer[]
-) => edit<Answer[]>(answersFile(store), (all = []) => change(all).slice(-500));
+) => edit<Answer[]>(answersFile(store), (all = []) => change(all).slice(-5000));
 
 /**
  * A tour as a repo served at `path` from its home's root reads it. The CLI writes a tour's places from the home's top, so a submodule

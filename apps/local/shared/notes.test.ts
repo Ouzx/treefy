@@ -29,6 +29,8 @@ import { io } from "./io";
 import {
   activate,
   active,
+  answers,
+  changeAnswers,
   changeNote,
   deleteNote,
   edit,
@@ -718,6 +720,19 @@ describe("a session's name, and what your agent has read of it (round 10)", () =
     const was = readFileSync(`${store}/sessions/s1.json`, "utf-8");
     markRead(store, ["s1"]);
     expect(readFileSync(`${store}/sessions/s1.json`, "utf-8")).toBe(was);
+  });
+
+  test("a change of a thousand flags keeps an answer to each", () => {
+    const store = `${scratch()}/treefy`;
+    const all = Array.from({ length: 1000 }, (_, i) => ({
+      id: `f${i}`,
+      of: "branch:wt/send",
+      flag: `src/${i}.ts: 1 hunk no node explains`,
+      why: "generated",
+      written: "2026-11-25T09:00:00.000Z",
+    }));
+    changeAnswers(store, () => all);
+    expect(answers(store)).toEqual(all);
   });
 
   test("a file of the store cut half way is named by its path, and never written over", () => {

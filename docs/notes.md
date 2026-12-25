@@ -15,7 +15,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   ├── lines/<entry> ........ what a branch's agent says of it for the merge order, one each ← see [[docs/tasks]] → apps/local/shared/notes.ts#changeTaskLine
 │   ├── tasks.json ........... the branches linked by hand into one task: each, and the task's name → apps/local/shared/tasks.ts#joined ← see [[docs/tasks]]
 │   ├── doubts.json .......... every doubt, the newest 500 → apps/local/shared/notes.ts#doubts
-│   ├── answers.json ......... the answers agents keep to their flags, the newest 500
+│   ├── answers.json ......... the answers agents keep to their flags, the newest 5,000
 │   ├── linked.json .......... the repos linked to the project, by the first folder of the links into them (treefy link), and the ones dismissed in the app → apps/local/shared/links.ts#linkedRepos, apps/local/shared/links.ts#dismissedRepos
 │   ├── notes.json ........... notes from before sessions, moved into the session "earlier" as a version 0 store opens → apps/local/shared/notes.ts#migrate
 │   ├── cache/<version>/ ..... the server's copies of projects, reviews and PRs, by the version of its code; other versions' removed → apps/local/modules/repos/keep.ts#keep
