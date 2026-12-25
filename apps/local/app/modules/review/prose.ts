@@ -39,21 +39,32 @@ const onlyRefs = (list: readonly Span[]): boolean =>
 const refsIn = (list: readonly Span[]): Ref[] =>
   list.flatMap((s) => ("spans" in s ? refsIn(s.spans) : (refOf(s) ?? [])));
 
-/** A stretch of a line with its markers and the brackets that only hold code taken out, that code put in `refs`. */
-const cleaned = (list: readonly Span[], refs: Ref[]): Span[] =>
-  list.flatMap((s): Span[] => {
-    if (s.kind === "marker") {
-      return [];
+/** What goes on with a sign, as a comma or a closing bracket, not a word, a space or a bracket that opens. */
+const SIGN = /^[^\s\p{L}\p{N}\p{Ps}\p{Pi}]/u;
+/**
+ * A stretch of a line with its markers and the brackets that only hold code taken out, that code put in `refs`; the space before one
+ * goes with it where a sign follows.
+ */
+const cleaned = (list: readonly Span[], refs: Ref[]): Span[] => {
+  const out: Span[] = [];
+  let took = false;
+  for (const s of list) {
+    if (s.kind === "marker" || (s.kind === "aside" && onlyRefs(s.spans))) {
+      refs.push(...refsIn([s]));
+      took = true;
+      continue;
     }
-    if (!("spans" in s)) {
-      return [s];
+    const last = out.at(-1);
+    if (took && last?.kind === "text" && s.kind === "text") {
+      const before = SIGN.test(s.text) ? last.text.trimEnd() : last.text;
+      out[out.length - 1] = { ...last, text: before + s.text };
+    } else {
+      out.push("spans" in s ? { ...s, spans: cleaned(s.spans, refs) } : s);
     }
-    if (s.kind === "aside" && onlyRefs(s.spans)) {
-      refs.push(...refsIn(s.spans));
-      return [];
-    }
-    return [{ ...s, spans: cleaned(s.spans, refs) }];
-  });
+    took = false;
+  }
+  return out;
+};
 
 /** A line's words as they read on a row or in a title. */
 const plain = (list: readonly Span[]): string =>

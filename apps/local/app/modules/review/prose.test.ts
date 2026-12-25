@@ -207,6 +207,23 @@ describe("a node's name and words, with no code, doc or marker in them", () => {
     });
   });
 
+  test("brackets taken out leave no space before the sign that followed them", () => {
+    const text = (line: string) => says(`Paid → ${line}`).text[0];
+    expect(text("asked for again (src/a.ts), once")).toBe(
+      "asked for again, once"
+    );
+    for (const sign of [".", ";", ":", "!", "?", "…", "%"]) {
+      expect(text(`asked (src/a.ts)${sign}`)).toBe(`asked${sign}`);
+    }
+    expect(text("asked (src/a.ts) (src/b.ts), once")).toBe("asked, once");
+    // A word, a dash or a bracket after one keeps its space
+    expect(text("asked (src/a.ts) once")).toBe("asked once");
+    expect(text("asked (src/a.ts) – once (at night)")).toBe(
+      "asked – once (at night)"
+    );
+    expect(says("Asked again (src/a.ts), once").name).toBe("Asked again, once");
+  });
+
   test("a note's too, after its arrow or by itself", () => {
     expect(
       says(
