@@ -496,10 +496,13 @@ function blocksOf(lines: readonly Line[]): Block[] {
     if (breaks) {
       open = false;
     }
-    const whole = (l: Said, on: string, off: string) => {
+    /** `alone`, with no line of the other side's beside it, it's in the paragraph it's written in, however many lines that is. */
+    const whole = (l: Said, on: string, off: string, alone: boolean) => {
       put(allOf(l.text, on, off), true);
       // A table's rows are one, whatever is beside it
-      if (isRow(l.text) ? l.last : apart || !started(l.text)[0].trim()) {
+      if (
+        alone || isRow(l.text) ? l.last : apart || !started(l.text)[0].trim()
+      ) {
         open = false;
       }
     };
@@ -510,7 +513,7 @@ function blocksOf(lines: readonly Line[]): Block[] {
         [news, INS, INS_],
       ] as const) {
         for (const l of side) {
-          whole(l, on, off);
+          whole(l, on, off, true);
         }
         open &&= !(side.length && side === olds && news.length);
       }
@@ -526,10 +529,10 @@ function blocksOf(lines: readonly Line[]): Block[] {
         continue;
       }
       if (a) {
-        whole(a, DEL, DEL_);
+        whole(a, DEL, DEL_, !b);
       }
       if (b) {
-        whole(b, INS, INS_);
+        whole(b, INS, INS_, !a);
       }
     }
     i = j - 1;

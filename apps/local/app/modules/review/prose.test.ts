@@ -31,6 +31,23 @@ describe("a section's changed words, marked where they are", () => {
     );
   });
 
+  test("a new paragraph is one, however many lines its writer broke it in", () => {
+    expect(html("+One press,", "+and a day.", "+", "+A new number.")).toBe(
+      "<p><ins>One press,</ins>\n<ins>and a day.</ins></p>\n<p><ins>A new number.</ins></p>"
+    );
+    // After a line that took another's place, too
+    expect(
+      html("-By hand.", "+Asked for again", "+", "+One press,", "+and a day.")
+    ).toBe(
+      "<p><del>By hand.</del></p>\n<p><ins>Asked for again</ins></p>\n<p><ins>One press,</ins>\n<ins>and a day.</ins></p>"
+    );
+    expect(
+      html(" It's asked", "+for the day,", "+no more.", " ", " Then.")
+    ).toBe(
+      "<p>It&#39;s asked\n<ins>for the day,</ins>\n<ins>no more.</ins></p><p>Then.</p>"
+    );
+  });
+
   test("marks never cross what Markdown reads as one piece: code, links and bold keep their tags", () => {
     expect(html("-Run `a b` now", "+Run `a c` now")).toBe(
       "<p>Run <del><code>a b</code></del><ins><code>a c</code></ins> now</p>"
