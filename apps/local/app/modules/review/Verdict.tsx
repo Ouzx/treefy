@@ -356,6 +356,9 @@ export const turnIn = (entry: string, r: Review) =>
     }
   );
 
+/** Lets go of a verdict that waits for its must-fix to be written before its PR hears of it. */
+let forget = () => {};
+
 /** Says a change is approved at its revision, or takes it back; or asks for changes, a must-fix to write there on what's picked. */
 export function judge(
   entry: string,
@@ -371,15 +374,24 @@ export function judge(
     entry
   );
   used({ t: "verdict", change: entry, to: kind ?? "none" });
-  void onPr(entry, kind, r);
+  forget();
   if (kind === "changes") {
     // What to change is written right there, on what's picked; in the session's window while that's open
     (here.note ?? writeNote)();
-    if (noting.value) {
-      noting.value = { ...noting.value, must: true };
-    } else {
-      nextKind.value = "must-fix";
-    }
+    nextKind.value = noting.value ? nextKind.value : "must-fix";
+  }
+  const box = kind === "changes" ? noting.value : undefined;
+  if (box) {
+    noting.value = { ...box, must: true };
+    // Its PR hears of it once the box is gone, with the words written in it
+    forget = noting.subscribe((n) => {
+      if (n?.id !== box.id) {
+        forget();
+        void onPr(entry, kind, r);
+      }
+    });
+  } else {
+    void onPr(entry, kind, r);
   }
   toast(
     kind === "approved"

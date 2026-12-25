@@ -47,7 +47,7 @@ for (const lit of [false, true]) {
     const frames = await page.evaluate(
       () =>
         new Promise<number[]>((done) => {
-          const pane = document.querySelector<HTMLElement>(".chgpane")!;
+          const pane = document.querySelector<HTMLElement>(".oneread")!;
           const out: number[] = [];
           let last = performance.now();
           const end = last + 3000;
@@ -74,7 +74,7 @@ test("zen's slide moves the bars and the page on the compositor: the page restyl
   page,
 }) => {
   await open(page, LONG);
-  await page.locator(".chgpane").evaluate((el) => el.scrollBy(0, 30_000));
+  await page.locator(".oneread").evaluate((el) => el.scrollBy(0, 30_000));
   await page.waitForTimeout(500);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");

@@ -493,7 +493,6 @@ test.describe("the session's tab at the window's left edge", () => {
       for (const hash of [
         "#overview",
         REVIEW,
-        `${REVIEW}&mode=map`,
         WIZARD,
         DIFF,
         "#prs",
