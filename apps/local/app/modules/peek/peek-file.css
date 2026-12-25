@@ -1,3 +1,59 @@
+/* A file whole in a window of its own, as tall as the place it's at: the rest of the file a scroll away, quieter till you read on */
+.pk-file {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.pk-file.fit {
+  flex: 0 1 calc(var(--rows) * var(--row) + 16px);
+}
+.pk-lines {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-2) transparent;
+}
+.pk-file.fit > .pk-lines {
+  padding-block: 8px;
+}
+.pk-lines > :is(.pk-l, .vgap) {
+  width: max-content;
+  min-width: max(100%, calc(76px + var(--vn, 0) * 1ch));
+}
+.pk-l {
+  display: flex;
+  line-height: var(--row);
+}
+.pk-l > * {
+  flex: none;
+}
+.pk-l .ln {
+  width: 56px;
+  padding-right: 16px;
+  color: var(--fg-3);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+.pk-l .src {
+  white-space: pre;
+  padding-right: 20px;
+  transition: opacity var(--duration-medium) var(--ease-smooth-out);
+}
+.pk-file:not(.read) .pk-l:not(.hit) .src {
+  opacity: 0.55;
+}
+.pk-l.lit {
+  background: var(--accent-soft);
+}
+.pk-l .wd,
+.pk-t mark {
+  background: var(--amber-soft);
+  color: inherit;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--amber-soft);
+}
 /* A file's places on the scrollbar of its pane, each a press away (modules/peek/ScrollMarks.tsx); the track takes no press of its own */
 .smarks {
   position: absolute;
@@ -20,37 +76,4 @@
 .smk:hover,
 .smk.on {
   background: var(--accent);
-}
-/* A peek's file whole, in a scroll of its own as thin as the app's that never hands on to the page; its places lit, the picked
-   one edged, the name lit in them */
-.pk-file {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-.pk-lines {
-  height: 100%;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-2) transparent;
-}
-.pk-lines > :is(.pk-l, .vgap) {
-  width: max-content;
-  min-width: max(100%, calc(72px + var(--vn, 0) * 1ch));
-}
-.pk-l.hit {
-  background: var(--accent-soft);
-}
-.pk-l:is(.lit, .here) {
-  box-shadow: inset 2px 0 0 var(--accent);
-}
-.pk-l .wd {
-  background: var(--amber-soft);
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px var(--amber-soft);
-}
-.pk-uses.alone {
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr);
 }

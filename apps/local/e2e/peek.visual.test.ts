@@ -1,0 +1,183 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { open, overflow } from "./open";
+import { test } from "./test";
+
+const card = (page: Page) => page.locator(".pk");
+const head = (page: Page) => page.locator(".pk-h");
+/** What a peek must leave as it was: where the page is, what it scrolled to, and what has the keys. */
+const page$ = (page: Page) =>
+  page.evaluate(() => ({
+    at: location.hash,
+    scrolls: [...document.querySelectorAll("*")].flatMap((x) =>
+      x.scrollTop && !x.closest(".pk") ? [x.scrollTop] : []
+    ),
+    focus: document.activeElement?.textContent?.slice(0, 40),
+  }));
+
+/** The sample's own checkout, a doc of it with references in its words, put back after. */
+const tea = () => join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
+const brew = () => join(tea(), "docs/brew.md");
+let was = "";
+
+test.beforeEach(() => {
+  was = readFileSync(brew(), "utf-8");
+  writeFileSync(
+    brew(),
+    `${was.trimEnd()} It runs in \`src/timer.ts#steep\` for as long as \`src/teas.ts#teaOf\` says, and what it says then is [[docs/notify]], above all [[docs/notify#a chime]]; an old name, \`src/timer.ts#boil\`, is gone.\n`
+  );
+});
+
+test.afterEach(() => writeFileSync(brew(), was));
+
+for (const [where, hash] of [
+  ["Docs", "#docs?doc=docs%2Fbrew.md"],
+  ["Files", "#files?file=docs%2Fbrew.md"],
+] as const) {
+  test(`${where}: a code reference opens in place at its symbol, and Esc gives the page back as it was`, async ({
+    page,
+  }) => {
+    await open(page, hash);
+    const ref = page.locator(".prose .s-coderef", {
+      hasText: "timer.ts#steep",
+    });
+    await ref.scrollIntoViewIfNeeded();
+    const before = await page$(page);
+    await ref.click();
+    await expect(head(page)).toHaveText("src/timer.tssteep");
+    // The symbol's own lines at full strength, colored, the first in sight
+    const own = page.locator(".pk-l.hit");
+    await expect(own.first()).toContainText("function steep");
+    await expect(own.first()).toBeInViewport();
+    await expect(own.locator(".src span[style]").first()).toBeVisible();
+    expect(await overflow(page)).toEqual([]);
+    // Never over what was pressed, which stays lit under it
+    const [a, b] = [
+      (await ref.boundingBox())!,
+      (await card(page).boundingBox())!,
+    ];
+    expect(a.y + a.height <= b.y || b.y + b.height <= a.y).toBe(true);
+    // The page's keys do nothing under it
+    for (const k of ["s", "w", "d", "ArrowDown", "Shift+ArrowDown"]) {
+      await page.keyboard.press(k);
+    }
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    expect(await page$(page)).toEqual(before);
+  });
+
+  test(`${where}: a link opens the doc's words and its tree in place; a node, then its code, a step further each, and A back`, async ({
+    page,
+  }) => {
+    await open(page, hash);
+    const before = await page$(page);
+    await page.locator(".prose .s-wiki", { hasText: /^docs\/notify$/ }).click();
+    await expect(head(page)).toHaveText("Telling you it's ready");
+    await expect(card(page)).toContainText("a chime and a note on the screen");
+    await card(page).locator(".grp", { hasText: "a chime" }).click();
+    await expect(card(page).locator("h3")).toHaveText("a chime");
+    await card(page).locator(".pk-code-of button").click();
+    await expect(head(page)).toHaveText("src/notify.tschime");
+    await page.keyboard.press("a");
+    await expect(card(page).locator("h3")).toHaveText("a chime");
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(card(page)).toContainText("a chime and a note on the screen");
+    // A press outside closes it alone
+    await page.mouse.click(600, 78);
+    await expect(card(page)).toHaveCount(0);
+    expect((await page$(page)).at).toBe(before.at);
+  });
+}
+
+test("a link to a node opens at that node; a symbol that's gone says so over its file", async ({
+  page,
+}) => {
+  await open(page, "#files?file=docs%2Fbrew.md");
+  await page.locator(".prose .s-wiki", { hasText: "a chime" }).click();
+  await expect(card(page).locator("h3")).toHaveText("a chime");
+  await page.keyboard.press("Escape");
+  await page.locator(".prose .s-coderef", { hasText: "#boil" }).click();
+  await expect(card(page)).toContainText("boil isn't in this file now.");
+  // One opened as the last one leaves is its own, never on its way out with it
+  await expect(card(page)).not.toHaveClass(/out/);
+  await expect(card(page).locator(".pk-l").first()).toBeVisible();
+});
+
+test("the rest of its file is a scroll away, at full strength once you scroll; the page under it stays", async ({
+  page,
+}) => {
+  await open(page, "#files?file=docs%2Fbrew.md");
+  await page.locator(".prose .s-coderef", { hasText: "#teaOf" }).click();
+  const other = page.locator(".pk-l:not(.hit) .src", { hasText: /\S/ }).first();
+  const shown = () => other.evaluate((x) => getComputedStyle(x).opacity);
+  expect(Number(await shown())).toBeLessThan(1);
+  await card(page).locator(".pk-lines").hover();
+  await page.mouse.wheel(0, -400);
+  await expect.poll(shown).toBe("1");
+  await expect(page.locator(".pk-l").first()).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+});
+
+test("a name in code: its definition by Ctrl and a click, its uses, W and S down them, Enter to the one picked", async ({
+  page,
+}) => {
+  await open(page, "#files?file=src%2Fbrew.ts");
+  await page
+    .locator(".vbody .fl .src span", { hasText: /^teaOf$/ })
+    .last()
+    .click({ modifiers: ["Control"] });
+  await expect(page.locator(".pk-l.hit").first()).toContainText("teaOf");
+  await page.getByRole("button", { exact: true, name: "Uses" }).click();
+  const on = page.locator('.pk-rl[aria-selected="true"]');
+  await expect(on).toHaveCount(1);
+  const first = await on.textContent();
+  await page.keyboard.press("s");
+  await expect(on).not.toHaveText(first!);
+  await page.keyboard.press("Enter");
+  await expect(card(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/#files\?file=[^&]+&line=\d+/);
+});
+
+test("F in a peek notes what it shows; the note's box closes before it", async ({
+  page,
+}) => {
+  await open(page, "#files?file=docs%2Fbrew.md");
+  await page.locator(".prose .s-coderef", { hasText: "#steep" }).click();
+  await expect(page.locator(".pk-l.hit").first()).toBeVisible();
+  await page.keyboard.press("f");
+  await expect(page.locator(".notebox textarea")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".notebox")).toHaveCount(0);
+  await expect(card(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toHaveCount(0);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const width of [390, 1024, 1440, 2560]) {
+    test(`${width}px ${theme}: a peek on code and on a doc, inside the window`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 900, width });
+      await open(page, "#files?file=docs%2Fbrew.md", theme);
+      await page.locator(".prose .s-coderef", { hasText: "#steep" }).click();
+      await page.waitForTimeout(400);
+      expect(await overflow(page)).toEqual([]);
+      await expect(card(page)).toHaveScreenshot(
+        `peek-code-${width}-${theme}.png`
+      );
+      await page.keyboard.press("Escape");
+      await page.locator(".prose .s-wiki").first().click();
+      await page.waitForTimeout(400);
+      expect(await overflow(page)).toEqual([]);
+      await expect(card(page)).toHaveScreenshot(
+        `peek-doc-${width}-${theme}.png`
+      );
+    });
+  }
+}
