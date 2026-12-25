@@ -107,7 +107,10 @@ describe("treefy mcp", () => {
         ),
       ],
       [false, "Wrote docs/job.md.\n"],
-      [true, 'docs/job.md: no node "nope" in its tree'],
+      [
+        true,
+        'docs/job.md: no node "nope" in its tree: treefy nodes lists them',
+      ],
       [false, "Wrote docs/job.md.\n"],
       [false, "Wrote docs/job.md.\n"],
     ]);

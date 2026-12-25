@@ -388,7 +388,10 @@ describe("treefy doc add, treefy doc edit and treefy section set", () => {
     expect(read(dir, "docs/job.md")).toBe(done);
     expect(
       run(["section", "set", "docs/job.md#nope"], dir, "Words.\n")
-    ).toEqual([1, 'treefy: docs/job.md: no node "nope" in its tree\n']);
+    ).toEqual([
+      1,
+      'treefy: docs/job.md: no node "nope" in its tree: treefy nodes lists them\n',
+    ]);
     expect(
       run(["section", "set", "notes.md#send it"], dir, "Words.\n")
     ).toEqual([
