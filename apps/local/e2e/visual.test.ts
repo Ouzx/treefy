@@ -968,13 +968,13 @@ test.describe("Review's header: its PR's message a press away (ADR-153)", () => 
     await expect(said.locator("strong")).toHaveText("a minute");
     const tree = said.locator(".treecard .ftree");
     await expect(tree).toBeVisible();
-    // What it names opens under the tree, the page where it was; Esc puts it away
+    // What it names opens right there, the page where it was; Esc puts it away
     const hash = await page.evaluate(() => location.hash);
     await tree.locator(".grp", { hasText: "a minute before" }).click();
     await tree.locator("button.s-coderef").click();
-    await expect(said.locator(".here")).toContainText("SOON");
+    await expect(page.locator(".pk")).toContainText("SOON");
     await page.keyboard.press("Escape");
-    await expect(said.locator(".here")).toHaveCount(0);
+    await expect(page.locator(".pk")).toHaveCount(0);
     expect(await page.evaluate(() => location.hash)).toBe(hash);
     await page.keyboard.press("Shift+KeyP");
     await expect(said).toHaveCount(0);
@@ -4093,9 +4093,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     // The node pressed reads in full, its code with it
     await page.locator(".docpanel .grp", { hasText: "bells" }).first().click();
     await page.locator(".docpanel button.s-coderef").first().click();
-    await expect(page).toHaveURL(/#files\?.*file=quay-web%2Fsrc%2Fbells\.ts/);
+    await expect(page.locator(".pk-h")).toContainText("quay-web/src/bells.ts");
     await expect(
-      page.locator(".fl .src", { hasText: "function bells" })
+      page.locator(".pk-l", { hasText: "function bells" })
     ).toBeVisible();
   });
 
@@ -4787,6 +4787,23 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     await expect(row).toHaveText(next!);
     await page.keyboard.press("KeyW");
     await expect(row).toHaveText(first!);
+    // S and D in one frame: D goes in to the node S went to
+    await page.evaluate(async () => {
+      for (const code of ["KeyS", "KeyD"]) {
+        document.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: code.at(-1)!.toLowerCase(),
+            code,
+            bubbles: true,
+          })
+        );
+        for (let i = 0; i < 20; i++) {
+          await Promise.resolve();
+        }
+      }
+    });
+    await expect(page.locator(".oneread .chg.sel")).toBeVisible();
+    await expect(row).toHaveText(next!);
   });
 
   test("Shift and W or S scroll what ↑ and ↓ do, wherever the keys are: Review's changes from its tree, Diff, a dialog", async ({
@@ -5729,7 +5746,7 @@ async function told(page: Page, path: string, says: string) {
 test.describe("what a view reads itself follows the files as the server tells a change", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("Review: the code a node names is the branch's now, read once a change, and drawn again only when it says something else", async ({
+  test("Review: the code a node names is the branch's now, each time it opens; the page reads none of it", async ({
     page,
   }) => {
     const teas = (line: string) =>
@@ -5739,17 +5756,17 @@ test.describe("what a view reads itself follows the files as the server tells a 
       page,
       "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0.0"
     );
-    // A node the change leaves alone names its code last: a word, which opens it there
-    await page.locator(".oneread .hereref", { hasText: "teaOf" }).click();
-    const first = page.locator(".oneread .named-code .ln").first();
-    await expect(first).toHaveText("1");
-    // Its colors in, which draw it once more
-    await page.locator(".oneread .named-code .src [style]").first().waitFor();
-    await page.waitForTimeout(500);
-    expect(await tell(".named-code")).toEqual({ reads: 1, drawn: 0 });
+    expect(await tell(".oneread")).toEqual({ reads: 0, drawn: 0 });
+    // A node the change leaves alone names its code last: a word, which opens it right there
+    const word = page.locator(".oneread .hereref", { hasText: "teaOf" });
+    const line = page.locator(".pk-l", { hasText: "function teaOf" });
+    await word.click();
+    await expect(line).toHaveAttribute("data-line", "1");
+    await page.keyboard.press("Escape");
     file.says = teas("// Every tea we have\n\n");
-    expect((await tell(".named-code")).reads).toBe(1);
-    await expect(first).toHaveText("3");
+    await tell(".oneread");
+    await word.click();
+    await expect(line).toHaveAttribute("data-line", "3");
   });
 
   test("Files: the file open is the one on disk now, blame too, where you scrolled it, and an unchanged one is left as drawn", async ({

@@ -35,7 +35,7 @@ export interface TreeProps {
   doc?: string;
   closed?: ReadonlySet<string>;
   keep?: (id: string) => boolean;
-  /** The node picked; left out with `onPress`, the tree keeps its own pick, a press on a node turning it. */
+  /** The node lit; left out, the one pressed last. */
   sel?: string;
   decor?: (id: string) => Decor;
   onPress?: (id: string) => void;
@@ -43,17 +43,20 @@ export interface TreeProps {
   onCheck?: (id: string) => void;
   onRef?: (p: Place) => void;
   onWiki?: (l: { doc: string; node?: string }) => void;
-  /** Beside what says a node in full, so the picked one stays on its line too. */
+  /** Beside what says a node in full, so the one pressed stays on its line too. */
   dense?: boolean;
 }
 
 /**
- * A tree as blocks: each level's line, a dot a node, a node on one line, its name first. The one picked reads in full, what it says, its
- * notes and its code, unless it's drawn `dense`, beside what says it.
+ * A tree as blocks: each level's line, a dot a node, a node on one line, its name first. The one pressed reads in full, what it says, its
+ * notes and its code, till it's pressed again, unless the tree is drawn `dense`, beside what says it. One lit from elsewhere stays on
+ * its line, so nothing moves under a pointer that only passes.
  */
 export function FlowTree(props: TreeProps) {
   const list = groups(props.tree, props.closed, props.keep);
-  const [own, setOwn] = useState<string>();
+  const at = props.doc ?? props.tree;
+  const [own, setOwn] = useState<{ at: unknown; id: string }>();
+  const open = own?.at === at ? own.id : undefined;
   // The node unfolded last: the nodes it shows now grow in under it, a beat apart; another tree starts still
   const grew = useRef<string | undefined>(undefined);
   const drawn = useRef(props.tree);
@@ -61,13 +64,14 @@ export function FlowTree(props: TreeProps) {
     drawn.current = props.tree;
     grew.current = undefined;
   }
-  const { onFold } = props;
+  const { onFold, onPress } = props;
   const p: TreeProps = {
     ...props,
-    ...(!props.onPress && {
-      sel: own,
-      onPress: (id: string) => setOwn((was) => (was === id ? undefined : id)),
-    }),
+    sel: "sel" in props ? props.sel : open,
+    onPress: (id: string) => {
+      setOwn(id === open ? undefined : { at, id });
+      onPress?.(id);
+    },
     ...(onFold && {
       onFold: (id: string) => ((grew.current = id), onFold(id)),
     }),
@@ -84,6 +88,7 @@ export function FlowTree(props: TreeProps) {
           key={g.id}
           g={g}
           p={p}
+          full={g.id === open && !props.dense}
           grow={
             grew.current && g.id.startsWith(`${grew.current}.`)
               ? k++
@@ -98,9 +103,18 @@ export function FlowTree(props: TreeProps) {
 const tone = (d?: string) => (d === "+" ? "add" : d === "-" ? "del" : "");
 const sign = (d?: string) => (d === "+" ? "+" : d === "-" ? "−" : "");
 
-function Block({ g, p, grow }: { g: Group; p: TreeProps; grow?: number }) {
+function Block({
+  g,
+  p,
+  full,
+  grow,
+}: {
+  g: Group;
+  p: TreeProps;
+  full: boolean;
+  grow?: number;
+}) {
   const d = p.decor?.(g.id) ?? {};
-  const full = p.sel === g.id && !p.dense;
   const cls = [
     "grp press",
     g.gap && "gap",
@@ -130,9 +144,9 @@ function Block({ g, p, grow }: { g: Group; p: TreeProps; grow?: number }) {
       style={{ "--d": g.depth, "--i": grow, "--o": g.hue }}
       role="treeitem"
       aria-selected={p.sel === g.id}
-      // A press on what its words name, or what that opened in it, is that one's; one that picks words picks them alone
+      // A press on what its words name is that one's; one that picks words picks them alone
       onClick={(e) =>
-        !(e.target as Element).closest("[data-path], [data-doc], .here") &&
+        !(e.target as Element).closest("[data-path], [data-doc]") &&
         getSelection()?.isCollapsed !== false &&
         p.onPress!(g.id)
       }

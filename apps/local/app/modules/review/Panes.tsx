@@ -339,7 +339,8 @@ export function Panes({
   };
 
   // F, anywhere, adds what's picked to the review session; the arrows scroll what's read, whichever side the keys are on
-  useEffect(() => {
+  // With the draw, not after it: a key right behind another acts on what that one picked
+  useLayoutEffect(() => {
     here.note = () => {
       const part = partsOf(pick)[0];
       const h = item && item.i >= 0 ? item.f.hunks[item.i] : undefined;
@@ -432,7 +433,7 @@ export function Panes({
       "edge"
     );
   };
-  useEffect(() => {
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       if (inField(e) || covered()) {
         return;

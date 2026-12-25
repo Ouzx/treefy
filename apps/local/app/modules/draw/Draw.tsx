@@ -77,7 +77,6 @@ export function Draw() {
 function Drawn({ src }: { src: string }) {
   const m = useMemo(() => model(src), [src]);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  const [sel, setSel] = useState<string>();
   const [marker, setMarker] = useState<string>();
   const title = titleOf(src);
   const { legend, shown } = filtered(m, marker);
@@ -119,13 +118,11 @@ function Drawn({ src }: { src: string }) {
         tree={m.tree}
         closed={closed}
         keep={shown && ((id) => shown.has(id))}
-        sel={sel}
         decor={(id) => ({
           hidden: closed.has(id)
             ? m.order.filter((x) => x.startsWith(`${id}.`)).length
             : 0,
         })}
-        onPress={(id) => setSel((s) => (s === id ? undefined : id))}
         onFold={(id) => setClosed((c) => toggle(c, id))}
       />
     </section>
