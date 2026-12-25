@@ -732,6 +732,8 @@ const casesBy = new WeakMap<One, readonly Case[]>();
 export interface Case {
   o: One;
   depth: number;
+  /** How many nodes with something to review its row has folded away under it. */
+  away?: number;
 }
 /** The cases of the algorithm a node names the function of, in the tree's order, those the change leaves alone too. */
 export function casesOf(o: One): readonly Case[] {
@@ -998,14 +1000,20 @@ export function pageOf(
   const casesAt = (i: number, o: One): Case[] => {
     const all = casesOf(o);
     const { depth } = rows[i]!;
-    const shown = new Set<One>();
+    const shown = new Map<One, number>();
     for (let j = i + 1; all.length && (rows[j]?.depth ?? 0) > depth; j++) {
       const r = rows[j]!;
       if ("one" in r) {
-        shown.add(r.one);
+        const under = folded(r) ? covers(r.one, true) : [];
+        shown.set(r.one, under.filter((x) => x !== r.one).length);
       }
     }
-    const its = all.filter((c) => !c.o.touched || shown.has(c.o));
+    const its = all.flatMap((c) => {
+      const away = shown.get(c.o);
+      return c.o.touched && away === undefined
+        ? []
+        : [away ? { ...c, away } : c];
+    });
     // One that only leads to a node that isn't a case is that node's heading as well
     for (const c of its) {
       if (!c.o.touched || c.o.own.length || c.o.said.length) {

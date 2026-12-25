@@ -735,14 +735,21 @@ describe("stretches: the rows laid out as they come near the view", () => {
 describe("an algorithm: its function's node and its cases, one thing to read (ADR-164)", () => {
   const [before, after] = [
     ["a coin bent → weighed", "a note torn → nothing"],
-    ["a coin bent → weighed", "a note torn → taped", "a button → the cat's"],
+    [
+      "a coin bent → weighed",
+      "a note torn → taped",
+      "> twice → glued",
+      "a button → the cat's",
+    ],
   ].map((cases) =>
     doc(
       "Till",
       [
         "Till: counted at noon",
         "├── counted → once → src/till.ts#count",
-        ...cases.map((c) => `│   ├── ${c}`),
+        ...cases.map((c) =>
+          c.replace(/^(> )?/, (under) => (under ? "│   │   └── " : "│   ├── "))
+        ),
         "│   └── short → asked → src/people.ts#ask",
         "└── notes → by face",
       ].join("\n")
@@ -792,7 +799,7 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
 
   test("the cases are read with it, one the change leaves alone too, and none by itself; one that names other code is", () => {
     expect(rows()).toEqual([
-      ["counted", "a coin bent ·, a note torn, a button", "src/till.ts"],
+      ["counted", "a coin bent ·, a note torn, twice, a button", "src/till.ts"],
       ["short", "", "src/people.ts"],
     ]);
   });
@@ -801,10 +808,23 @@ describe("an algorithm: its function's node and its cases, one thing to read (AD
     expect(covers(counted, false).map((o) => o.name)).toEqual([
       "counted",
       "a note torn",
+      "twice",
       "a button",
     ]);
     const torn = tree.walk.find((o) => o.name === "a note torn")!;
     expect(covers(torn, false)).toEqual([torn]);
+    // A case folded in the tree says what's folded under it
+    const [algo] = pageOf(
+      rowsOf(tree.root, new Map([[torn.key, false]]), false),
+      r,
+      new Set(),
+      () => true
+    );
+    expect(algo!.cases.map((c) => [c.o.name, c.away])).toEqual([
+      ["a coin bent", undefined],
+      ["a note torn", 1],
+      ["a button", undefined],
+    ]);
     expect(rows(new Map([[counted.key, false]]))).toEqual([
       ["counted", "", "src/till.ts"],
     ]);

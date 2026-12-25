@@ -6,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { follow, glide, scrollerOf } from "../../shared/camera";
 import type { Units } from "../../shared/marks";
 import { fileNamed, repoFiles } from "../../shared/named";
-import { zoomOf } from "../../shared/util";
+import { plural, zoomOf } from "../../shared/util";
 import { marks } from "../../store";
 import type { Item } from "./cards";
 import { ChangeCard } from "./ChangeCard";
@@ -23,6 +23,8 @@ export interface AlgoActs {
   pick: (o: One, it?: Item) => void;
   check: (o: One) => void;
   checkCard: (it: Item) => void;
+  /** Shows what a case has folded away under it, where the tree folds. */
+  unfold?: (o: One) => void;
 }
 
 /** Where a node is, for a note on it. */
@@ -158,7 +160,7 @@ export function Algo({
       <div class="algos" ref={box}>
         <div class="algow">
           {children}
-          {cases.map(({ o: c, depth }) => (
+          {cases.map(({ o: c, depth, away }) => (
             <div
               key={c.key}
               class={`case ${c.touched ? "" : "quiet"} ${over?.code && over.o === c ? "lit" : ""}`}
@@ -182,9 +184,23 @@ export function Algo({
                 <h4>
                   <Called o={c} />
                 </h4>
-                {c.touched && <Side o={c} onCheck={() => acts.check(c)} />}
+                {c.touched && (
+                  <Side o={c} all={!!away} onCheck={() => acts.check(c)} />
+                )}
               </div>
               <NodeWords says={c} has />
+              {away && (
+                <p class="onehint">
+                  {plural(away, "node")} folded away under it.{" "}
+                  <button
+                    type="button"
+                    class="linkish"
+                    onClick={() => acts.unfold?.(c)}
+                  >
+                    Unfold
+                  </button>
+                </p>
+              )}
             </div>
           ))}
         </div>

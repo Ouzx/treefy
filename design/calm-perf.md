@@ -184,6 +184,8 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 - **Review's page draws a block as it comes near** (apps/local/app/modules/review/Page.tsx#Page), and what it asks where it is is what's in view, a dozen by halves (`apps/local/app/modules/review/eye.ts#lastAt`). What a block shows goes into its signature there, as a row's does.
 - **A card on a page of hundreds is drawn again for its own marks alone** (apps/local/app/modules/review/ChangeCard.tsx): read all the marks in it, and each check draws them all.
 - **No rule of the stylesheet names any sibling after any** (`* + *`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame.
+- **A long list comes from what's in view outward** (apps/local/app/shared/grow.tsx#Grow): Review's tree as it opens, and Diff's cards and a Wizard's long step as Since your last check turns, a few a frame, each by itself, so what's around isn't drawn again with them.
+- **An algorithm is one block of the page**, so it's capped at 60 cases (apps/local/app/modules/review/algo.ts#algosOf): past that each is a node by itself, drawn as it comes near.
 
 ## Tried and dropped
 

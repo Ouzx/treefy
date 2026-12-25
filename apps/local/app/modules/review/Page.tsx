@@ -237,6 +237,7 @@ export function Page({
             [p.over, p.under, p.cases.map((c) => c.o)].map((list) =>
               list.map((o) => o.key)
             ),
+            p.cases.map((c) => c.away),
             [p.cases.length && p.items.map((x) => x.key), inIt?.key, on],
           ]
     );
@@ -275,6 +276,7 @@ export function Page({
               pick: (o, it) => now.current.pick(o, it),
               check: (o) => now.current.check(o),
               checkCard: (it) => now.current.checkCard(p.o, it),
+              unfold: (o) => now.current.unfold(o),
             }}
           >
             <Node p={p} asked acts={now} />
