@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { useMemo } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
@@ -25,6 +26,29 @@ export const Called = ({ o }: { o: One }) => (
     )}
   </>
 );
+
+/** Where a node's changes are read, those another holds: each by its name, a press away. */
+export const ReadUnder = <T extends { key: string; name: string }>({
+  at,
+  goTo,
+}: {
+  at: readonly T[];
+  goTo: (x: T) => void;
+}) =>
+  at.length > 0 && (
+    <p class="onehint">
+      Its {at.length > 1 ? "changes are" : "change is"} read under{" "}
+      {at.map((x, i) => (
+        <Fragment key={x.key}>
+          {i > 0 && (i === at.length - 1 ? " and " : ", ")}
+          <button type="button" class="hereref" onClick={() => goTo(x)}>
+            {x.name}
+          </button>
+        </Fragment>
+      ))}
+      .
+    </p>
+  );
 
 /** What a node's title has at its end, as its row does: must-read's sign, your agent's call, your check. */
 export const Side = ({

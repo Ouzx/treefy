@@ -101,6 +101,7 @@ import {
   useSince,
   useStill,
 } from "../review/since";
+import { ReadUnder } from "../review/Title";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -112,6 +113,8 @@ import {
   fromTour,
   HEAD,
   marksOf,
+  placesOf,
+  readUnder,
   readWith,
   stayedOn,
   stepId,
@@ -119,7 +122,7 @@ import {
   turnOf,
   wasOf,
 } from "./steps";
-import type { Step } from "./steps";
+import type { ReadAt, Step } from "./steps";
 import { walkOf } from "./walk";
 import type { Fold } from "./walk";
 import { WholeTree, wholeTree } from "./WholeTree";
@@ -868,6 +871,36 @@ function Walk({
     items.length > 0 && (
       <div class="chglist">{cardsOf(items).map((c) => cardOn(c, node))}</div>
     );
+  // A change is read in one step: another that explains it says which, as Review does
+  const places = useMemo(() => placesOf(steps), [steps]);
+  const goRead = ({ key, step: k, fold }: ReadAt) => {
+    if (fold !== undefined) {
+      unfold(fold, true);
+    }
+    if (k === i) {
+      setPick(key);
+    } else {
+      landOn.current = key;
+      to(k);
+    }
+  };
+  /** A node's words by themselves, where the changes it has elsewhere are said under them. */
+  const words = (node: string, items: Item[], sel?: boolean) => {
+    const under = readUnder(review, step!.v!, node, items, places);
+    return (
+      <>
+        <NodeCard
+          v={step!.v!}
+          id={node}
+          u={u}
+          news={news}
+          has={items.length + under.length > 0}
+          sel={sel}
+        />
+        <ReadUnder at={under} goTo={goRead} />
+      </>
+    );
+  };
   /** The step's algorithm, where its node names one's function. */
   const mine = algoAt(step?.node, step?.cases);
   return (
@@ -1004,16 +1037,10 @@ function Walk({
               </Grow>
             )}
             {mine && algo(mine, step.node!, codeIn(mine))}
-            {step.v && step.node !== undefined && !mine && (
-              <NodeCard
-                v={step.v}
-                id={step.node}
-                u={u}
-                news={news}
-                has={step.items.length > 0}
-                sel={pick === HEAD}
-              />
-            )}
+            {step.v &&
+              step.node !== undefined &&
+              !mine &&
+              words(step.node, step.items, pick === HEAD)}
             {step.parts && (
               <Grow {...grow}>
                 {(a, b) =>
@@ -1026,13 +1053,7 @@ function Walk({
                         algo(algoAt(x.node, x.cases)!, x.node, x.items)
                       ) : (
                         <>
-                          <NodeCard
-                            v={step.v!}
-                            id={x.node}
-                            u={u}
-                            news={news}
-                            has={x.items.length > 0}
-                          />
+                          {words(x.node, x.items)}
                           {listed(x.items, x.node)}
                         </>
                       )}

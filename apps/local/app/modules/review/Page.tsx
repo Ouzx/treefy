@@ -1,5 +1,4 @@
 import type { Review } from "@treefy/core";
-import { Fragment } from "preact";
 import type { ComponentChildren, RefObject, VNode } from "preact";
 import {
   useEffect,
@@ -24,7 +23,7 @@ import { NodeWords } from "./NodeCard";
 import { partsOf } from "./one";
 import type { One, Piece } from "./one";
 import type { News } from "./since";
-import { Called, Side } from "./Title";
+import { Called, ReadUnder, Side } from "./Title";
 
 /** What a press on the page does. */
 export interface PageActs {
@@ -748,24 +747,7 @@ function Node({
         ) : (
           <NodeWords says={o} has={code.length + off + under.length > 0} />
         ))}
-      {under.length > 0 && (
-        <p class="onehint">
-          Its {under.length > 1 ? "changes are" : "change is"} read under{" "}
-          {under.map((x, i) => (
-            <Fragment key={x.key}>
-              {i > 0 && (i === under.length - 1 ? " and " : ", ")}
-              <button
-                type="button"
-                class="hereref"
-                onClick={() => acts.current!.goTo(x)}
-              >
-                {x.name}
-              </button>
-            </Fragment>
-          ))}
-          .
-        </p>
-      )}
+      <ReadUnder at={under} goTo={(x) => acts.current!.goTo(x)} />
       {off > 0 && (
         <p class="onehint">
           {plural(off, "change")} hidden by the filter.{" "}

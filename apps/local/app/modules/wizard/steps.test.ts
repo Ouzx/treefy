@@ -16,8 +16,17 @@ import { units } from "../../shared/marks";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { autoTour, fromTour, stayedOn, stepOf, stepsSince, turnOf } =
-  await import("./steps");
+const {
+  autoTour,
+  fromTour,
+  placesOf,
+  readUnder,
+  stayedOn,
+  stepOf,
+  stepsSince,
+  turnOf,
+} = await import("./steps");
+const { walkOf } = await import("./walk");
 
 const file = (path: string): FileChange => ({
   path,
@@ -281,4 +290,71 @@ test("a node of the whole tree goes to its own step, else to the one with its co
   // A case of an algorithm, to that one's step
   expect(stepOf(steps, one("0.2.0", []))).toBe(3);
   expect(stepOf(steps, one("0.6.1", []))).toBe(4);
+});
+
+test("a node whose change another reads says which, in another step or its own; one the walk leaves out, nothing", () => {
+  const walk = (must: string) => {
+    const tree = (words: string) =>
+      treeDoc(
+        `# Till\n\n\`\`\`tree\n${must && "Legend: ① must read\n"}Till\n├── ${must}coins → ${words} (src/count.ts, src/tin.ts)\n└── notes → ${words} (src/count.ts)\n\`\`\`\n`
+      )!;
+    const review = {
+      files: [file("src/count.ts"), file("src/tin.ts")],
+      docs: [
+        {
+          path: "docs/till.md",
+          title: "The till",
+          status: "modified",
+          attach: [],
+          ...docDiff(tree("weighed"), tree("measured")),
+        },
+      ],
+      links: [],
+      flags: [],
+    } as unknown as Review;
+    const { names, byId } = docView(review, review.docs[0]!).m;
+    const id = (name: string) =>
+      [...names].find(([i, n]) => n === name && byId.get(i)!.diff !== "-")![0];
+    review.links = [
+      ["coins", "src/count.ts"],
+      ["coins", "src/tin.ts"],
+      ["notes", "src/count.ts"],
+    ].map(([name, path]) => ({
+      file: path!,
+      hunk: 0,
+      doc: "docs/till.md",
+      node: id(name!),
+      ref: path!,
+      by: "path" as const,
+    }));
+    const v = docView(review, review.docs[0]!);
+    const u = units(review, [v]);
+    const steps = walkOf({
+      auto: autoTour(review, [v], u, new Map(), null, []),
+      needless: new Map(),
+      excused: new Map(),
+      keyOf: (x) => u.change.get(x.key),
+    });
+    const items = (node: string) =>
+      steps
+        .flatMap((s) => s.parts ?? [{ node: s.node, items: s.items }])
+        .find((p) => p.node === node)!.items;
+    const under = (name: string, places = placesOf(steps)) =>
+      readUnder(review, v, id(name), items(id(name)), places).map((x) => [
+        x.step,
+        x.name,
+        x.key.split("\0")[0],
+      ]);
+    return { titles: steps.map((s) => s.title), under };
+  };
+  // A must-read change is a step of its own, and any node that names it
+  const apart = walk("① ");
+  expect(apart.titles).toEqual(["coins", "notes"]);
+  expect(apart.under("notes")).toEqual([[0, "coins", "src/count.ts"]]);
+  expect(apart.under("coins")).toEqual([]);
+  expect(apart.under("notes", new Map())).toEqual([]);
+  // Else a flow is one step, its nodes by their names in it
+  const one = walk("");
+  expect(one.titles).toEqual(["The till"]);
+  expect(one.under("notes")).toEqual([[0, "coins", "src/count.ts"]]);
 });

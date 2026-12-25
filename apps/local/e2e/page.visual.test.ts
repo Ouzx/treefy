@@ -1057,7 +1057,12 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
       git("checkout", "-q", "-B", "wt/till-apart", "main");
       made("docs/till.md", (t) =>
         t
-          .replace("by their size", "by their weight → src/till/count.ts#count")
+          .replace("```tree\n", "```tree\nLegend: ① must read\n")
+          .replace(
+            "coins → by their size",
+            "① coins → by their weight → src/till/count.ts#count"
+          )
+          .replace("by their face", "by their back → src/till/count.ts#count")
           .replace("weighed, not measured", "weighed twice")
           .replace("goes to the cat", "goes to the dog")
           .replace("kept apart", "kept apart, in a tin")
@@ -1116,6 +1121,7 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
         await rest(page, 500);
       }
       expect(names).toEqual([
+        "the till",
         "coins",
         "counted",
         "a coin bent",
@@ -1125,10 +1131,27 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
         "the rider",
         "anyone else",
         "still short",
+        "notes",
       ]);
       await counted!.locator(".ch .ck").click();
       await rest(page);
       await expect(page.locator(".blk.code .chg").first()).toHaveClass(/done/);
+
+      // In the Wizard, a step whose code another reads says which, a press away
+      await page.keyboard.press("3");
+      const step = page.locator(".wi.on .wt");
+      await expect(step).toHaveText("coins");
+      await page.locator(".wi", { hasText: /notes$/ }).click();
+      const notes = page.locator(".wcard");
+      await expect(notes.locator(".chg[data-hunk]")).toHaveCount(0);
+      await expect(notes.locator(".onehint")).toHaveText(
+        "Its change is read under coins."
+      );
+      await notes.locator(".hereref", { hasText: "coins" }).click();
+      await expect(step).toHaveText("coins");
+      const card = page.locator(".wmain .chg.sel[data-hunk]");
+      await expect(card.locator(".fp")).toHaveText("src/till/count.ts");
+      await expect(card.locator(".ch")).toBeInViewport();
     } finally {
       git("checkout", "-q", "main");
       git("branch", "-qD", "wt/till-apart");
