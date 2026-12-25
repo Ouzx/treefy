@@ -16,7 +16,7 @@ Review was rebuilt around one tree, and the app cut to what a reviewer needs (AD
 
 ## What it costs
 
-One laptop of 24 cores with an idle desktop, nothing else of treefy running: v0.44.1 and this branch, the same bench on the same made-up workspace, the median of five runs. The middle number is the overhaul before its speed-up, from an earlier run. To measure again, on any checkout:
+One laptop of 24 cores with its desktop in light use, nothing else of treefy running: v0.44.1 and this branch, the same bench on the same made-up workspace, the median of five runs, all of one afternoon. The middle number is the branch before its second round (719bf425), with Review a node at a time, Overview cut short, and no picture, no timer and no list of files in Diff. To measure again, on any checkout:
 
 ```sh
 cd apps/local && pnpm build
@@ -27,99 +27,112 @@ pnpm bench --compare before.json after.json
 
 `large` at the end of the second line measures the last table alone.
 
-| The page | v0.44.1 | the overhaul as it was | now | |
+| The page | v0.44.1 | before round two | now | |
 | --- | ---: | ---: | ---: | ---: |
-| Address opened to Overview's rows | 241 ms | 162 ms | 153 ms | −37 % |
-| Main thread used by the start | 356 ms | 156 ms | 135 ms | −62 % |
-| Review opened | 46 ms | 59 ms | 57 ms | +25 % |
-| Review opened again | 40 ms | 30 ms | 31 ms | −21 % |
-| Review of 150 files opened | 73 ms | 117 ms | 76 ms | +4 % |
-| Review of 150 files opened again | 62 ms | 84 ms | 39 ms | −37 % |
-| Diff opened | 38 ms | 36 ms | 25 ms | −33 % |
-| Diff opened again | 48 ms | 35 ms | 32 ms | −34 % |
-| Diff of 150 files opened | 596 ms | 455 ms | 368 ms | −38 % |
-| Diff of 150 files opened again | 588 ms | 448 ms | 334 ms | −43 % |
-| Wizard opened | 56 ms | 52 ms | 53 ms | −5 % |
-| Wizard opened again | 28 ms | 23 ms | 32 ms | +14 % |
-| Files opened | 179 ms | 55 ms | 53 ms | −70 % |
-| Files opened again | 150 ms | 31 ms | 31 ms | −79 % |
-| Files, 20,000 lines opened | 63 ms | 44 ms | 44 ms | −30 % |
-| Docs opened | 61 ms | 44 ms | 39 ms | −36 % |
-| PRs opened | 60 ms | 24 ms | 28 ms | −53 % |
+| Address opened to Overview's rows | 251 ms | 146 ms | 209 ms | −17 % |
+| Main thread used by the start | 363 ms | 137 ms | 380 ms | +5 % |
+| Review opened | 48 ms | 47 ms | 66 ms | +39 % |
+| Review opened again | 39 ms | 32 ms | 41 ms | +6 % |
+| Review of 150 files opened | 69 ms | 65 ms | 81 ms | +17 % |
+| Review of 150 files opened again | 56 ms | 39 ms | 56 ms | = |
+| Diff opened | 41 ms | 26 ms | 33 ms | −20 % |
+| Diff opened again | 47 ms | 28 ms | 41 ms | −14 % |
+| Diff of 150 files opened | 587 ms | 368 ms | 340 ms | −42 % |
+| Diff of 150 files opened again | 583 ms | 334 ms | 330 ms | −43 % |
+| Wizard opened | 60 ms | 48 ms | 52 ms | −13 % |
+| Wizard opened again | 33 ms | 31 ms | 28 ms | −15 % |
+| Files opened | 180 ms | 52 ms | 56 ms | −69 % |
+| Files opened again | 143 ms | 30 ms | 45 ms | −68 % |
+| Files, 20,000 lines opened | 60 ms | 44 ms | 47 ms | −22 % |
+| Docs opened | 64 ms | 40 ms | 38 ms | −40 % |
+| PRs opened | 58 ms | 27 ms | 28 ms | −51 % |
 | 150 files' cards scrolled, a slow frame (95th percentile) | 17 ms | 17 ms | 17 ms | = |
-| A card folded | 11 ms | 11 ms | 11 ms | = |
-| A card unfolded | 13 ms | 14 ms | 12 ms | = |
-| Nine letters in the box, listed | 73 ms | 72 ms | 79 ms | +8 % |
-| Heap after twelve rounds of the views | 40 MB | 38 MB | 38 MB | −3 % |
-| Nodes after twelve rounds | 4,076 | 2,545 | 2,548 | −37 % |
+| A card folded | 11 ms | 10 ms | 14 ms | +29 % |
+| A card unfolded | 13 ms | 13 ms | 9.5 ms | −25 % |
+| Nine letters in the box, listed | 70 ms | 84 ms | 72 ms | +4 % |
+| Heap after twelve rounds of the views | 39 MB | 38 MB | 51 MB | +28 % |
+| Nodes after twelve rounds | 4,076 | 2,548 | 5,412 | +33 % |
 
 A view "opened again" was open before in the same window. Times come in steps of a frame, 17 ms, and those under 60 ms move by one from run to run.
 
-| A change of a size nobody reads at once | v0.44.1 | the overhaul as it was | now | |
+| A change of a size nobody reads at once | v0.44.1 | before round two | now | |
 | --- | ---: | ---: | ---: | ---: |
-| 1,500 files: Review opened | 1,458 ms | 666 ms | 138 ms | −91 % |
-| 1,500 files: Review opened, the page's work | 1,918 ms | 936 ms | 206 ms | −89 % |
-| 1,500 files: S to the next node | 71 ms | 18 ms | 14 ms | −80 % |
-| 1,500 files: Space, marked and on to the next | 81 ms | 23 ms | 20 ms | −75 % |
-| 1,500 files: Space, the page's work | 265 ms | 100 ms | 39 ms | −85 % |
-| 1,500 files: the whole tree unfolded, the page's work | – | 24 ms | 4.6 ms | new |
-| 1,500 files: the whole tree folded, the page's work | – | 54 ms | 4.4 ms | new |
-| 1,500 files: a letter of a note | 17 ms | 4.6 ms | 1.8 ms | −89 % |
-| 1,500 files: the Wizard opened | 1,039 ms | 841 ms | 762 ms | −27 % |
-| 1,500 files: a step of the Wizard marked | 332 ms | 350 ms | 311 ms | −6 % |
-| 1,500 files: Diff opened | 1,413 ms | 900 ms | 697 ms | −51 % |
-| 1,500 files: Diff scrolled, a slow frame (95th percentile) | 50 ms | 50 ms | 33 ms | −33 % |
-| 2,000 nodes: Review opened | 1,387 ms | 556 ms | 152 ms | −89 % |
-| 2,000 nodes: Review opened, the page's work | 1,616 ms | 619 ms | 216 ms | −87 % |
-| 2,000 nodes: S to the next node | 127 ms | 17 ms | 15 ms | −88 % |
-| 2,000 nodes: Space, marked and on to the next | 138 ms | 23 ms | 19 ms | −87 % |
-| 2,000 nodes: Space, the page's work | 448 ms | 78 ms | 27 ms | −94 % |
-| 2,000 nodes: the whole tree unfolded, the page's work | – | 25 ms | 4.7 ms | new |
-| 2,000 nodes: the whole tree folded, the page's work | – | 28 ms | 4.0 ms | new |
-| 2,000 nodes: a letter of a note | 32 ms | 4.1 ms | 1.7 ms | −95 % |
-| 2,000 nodes: the Wizard opened | 2,048 ms | 653 ms | 516 ms | −75 % |
-| 2,000 nodes: a step of the Wizard marked | 1,468 ms | 426 ms | 451 ms | −69 % |
-| 20,000 lines: Review opened | 69 ms | 82 ms | 79 ms | +14 % |
-| 20,000 lines: Review opened, the page's work | 284 ms | 305 ms | 285 ms | = |
-| 20,000 lines: scrolled, a slow frame (95th percentile) | 17 ms | 17 ms | 17 ms | = |
-| 20,000 lines: a letter of a note | 2.2 ms | 2.0 ms | 2.3 ms | = |
-| 20,000 lines: the Wizard opened | 73 ms | 64 ms | 72 ms | −1 % |
+| 1,500 files: Review opened | 1,408 ms | 137 ms | 120 ms | −92 % |
+| 1,500 files: Review opened, the page's work | 1,858 ms | 205 ms | 357 ms | −81 % |
+| 1,500 files: S to the next node | 72 ms | 16 ms | 21 ms | −71 % |
+| 1,500 files: S, the page's work | 145 ms | 20 ms | 59 ms | −59 % |
+| 1,500 files: Space, marked and on to the next | 76 ms | 19 ms | 25 ms | −67 % |
+| 1,500 files: Space, the page's work | 257 ms | 39 ms | 127 ms | −50 % |
+| 1,500 files: the whole tree unfolded, the page's work | – | 4.8 ms | 44 ms | new |
+| 1,500 files: the whole tree folded, the page's work | – | 4.3 ms | 14 ms | new |
+| 1,500 files: Review's whole page opened | – | 905 ms | 28 ms | new |
+| 1,500 files: Review's whole page scrolled, a slow frame (95th percentile) | – | 50 ms | 17 ms | new |
+| 1,500 files: a letter of a note | 17 ms | 9.8 ms | 4.4 ms | −74 % |
+| 1,500 files: the Wizard opened | 994 ms | 752 ms | 765 ms | −23 % |
+| 1,500 files: a step of the Wizard marked | 333 ms | 309 ms | 294 ms | −12 % |
+| 1,500 files: Diff opened | 1,384 ms | 696 ms | 672 ms | −51 % |
+| 1,500 files: Diff opened, the page's work | 1,875 ms | 1,077 ms | 1,040 ms | −45 % |
+| 1,500 files: Diff scrolled, a slow frame (95th percentile) | 50 ms | 34 ms | 50 ms | = |
+| 1,500 files: Since your last check turned off in Diff | – | – | 23 ms | new |
+| 2,000 nodes: Review opened | 1,362 ms | 153 ms | 129 ms | −91 % |
+| 2,000 nodes: Review opened, the page's work | 1,586 ms | 216 ms | 342 ms | −78 % |
+| 2,000 nodes: S to the next node | 121 ms | 12 ms | 12 ms | −90 % |
+| 2,000 nodes: S, the page's work | 257 ms | 12 ms | 30 ms | −88 % |
+| 2,000 nodes: Space, marked and on to the next | 130 ms | 19 ms | 24 ms | −82 % |
+| 2,000 nodes: Space, the page's work | 416 ms | 27 ms | 58 ms | −86 % |
+| 2,000 nodes: the whole tree unfolded, the page's work | – | 4.6 ms | 12 ms | new |
+| 2,000 nodes: the whole tree folded, the page's work | – | 4.1 ms | 13 ms | new |
+| 2,000 nodes: Review's whole page opened | – | 239 ms | 19 ms | new |
+| 2,000 nodes: Review's whole page scrolled, a slow frame (95th percentile) | – | 17 ms | 17 ms | new |
+| 2,000 nodes: a letter of a note | 30 ms | 1.8 ms | 3.4 ms | −89 % |
+| 2,000 nodes: the Wizard opened | 1,986 ms | 518 ms | 579 ms | −71 % |
+| 2,000 nodes: a step of the Wizard marked | 3,205 ms | 453 ms | 439 ms | −86 % |
+| 20,000 lines: Review opened | 68 ms | 78 ms | 82 ms | +20 % |
+| 20,000 lines: Review opened, the page's work | 283 ms | 293 ms | 303 ms | +7 % |
+| 20,000 lines: Review's whole page opened | – | 61 ms | 38 ms | new |
+| 20,000 lines: Review's whole page scrolled, a slow frame (95th percentile) | – | 17 ms | 17 ms | new |
+| 20,000 lines: a letter of a note | 2.1 ms | 1.9 ms | 2.1 ms | = |
+| 20,000 lines: the Wizard opened | 76 ms | 71 ms | 66 ms | −13 % |
+| 20,000 lines: Diff opened | 62 ms | 53 ms | 53 ms | −14 % |
+| 20,000 lines: Diff opened, the page's work | 283 ms | 266 ms | 276 ms | = |
+| 20,000 lines: Diff scrolled, a slow frame (95th percentile) | 17 ms | 17 ms | 17 ms | = |
+| 20,000 lines: Since your last check turned off in Diff | – | – | 38 ms | new |
 
-"The page's work" is what the page's own thread did for it, to the end; the time beside it is up to the first frame that shows it.
+"The page's work" is what the page's own thread did for it in the second after, most often all of it; the time beside it is up to the first frame that shows it. "Review's whole page" is its first node picked, with all of the change on the page: before round two that was the one way to see it all, and every node was drawn at once.
 
 | At rest, and beside an agent that saves a file | v0.44.1 | now | |
 | --- | ---: | ---: | ---: |
-| A page open for a minute: its own work | 2,638 ms | 54 ms | −98 % |
-| A page open for a minute: the server's work | 75 ms | 75 ms | = |
+| A page open for a minute: its own work | 2,688 ms | 34 ms | −99 % |
+| A page open for a minute: the server's work | 75 ms | 60 ms | −20 % |
 | A page open for a minute: processes | 0 | 0 | = |
-| The server's memory | 77 MB | 78 MB | = |
-| A file saved, Overview open: the page's work | 265 ms | 21 ms | −92 % |
-| A file saved, Overview open: processes | 206 | 182 | −12 % |
-| A file saved, Review open: the page's work | 14 ms | 16 ms | +15 % |
-| A file saved, Review open: the server and its git | 350 ms | 350 ms | = |
-| A file saved, Review open: processes | 54 | 54 | = |
+| The server's memory | 76 MB | 82 MB | +7 % |
+| A file saved, Overview open: the page's work | 237 ms | 25 ms | −89 % |
+| A file saved, Overview open: processes | 118 | 118 | = |
+| A file saved, Review open: the page's work | 18 ms | 12 ms | −31 % |
+| A file saved, Review open: the server and its git | 350 ms | 360 ms | = |
+| A file saved, Review open: processes | 54 | 52 | −4 % |
 | A file saved, the tab in the background: processes | 2 | 2 | = |
 
-| The command as installed, in a worktree of a submodule | v0.44.1 | the overhaul as it was | now |
+| The command as installed, in a worktree of a submodule | v0.44.1 | before round two | now |
 | --- | ---: | ---: | ---: |
-| `treefy --version` | 10 ms | 10 ms | 10 ms |
-| `treefy docs <file>` | 19 ms | 21 ms | 21 ms |
-| `treefy review` | 151 ms | 172 ms | 156 ms |
-| `treefy check /dev/null` | 150 ms | 160 ms | 154 ms |
-| `treefy ready` | 564 ms | 580 ms | 560 ms |
-| `treefy next` | 575 ms | 585 ms | 560 ms |
-| `treefy task` | 35 ms | 34 ms | 35 ms |
-| `treefy notes --json` | 16 ms | 16 ms | 17 ms |
+| `treefy --version` | 10 ms | 9 ms | 9 ms |
+| `treefy docs <file>` | 18 ms | 19 ms | 19 ms |
+| `treefy review` | 141 ms | 143 ms | 144 ms |
+| `treefy check /dev/null` | 137 ms | 138 ms | 140 ms |
+| `treefy ready` | 523 ms | 523 ms | 528 ms |
+| `treefy next` | 538 ms | 527 ms | 532 ms |
+| `treefy task` | 32 ms | 32 ms | 32 ms |
+| `treefy notes --json` | 13 ms | 15 ms | 15 ms |
 
 | The page's own files | v0.44.1 | now | |
 | --- | ---: | ---: | ---: |
-| JS at the start | 791 KB | 707 KB | −11 % |
-| JS at the start, gzipped | 260 KB | 235 KB | −10 % |
-| CSS at the start | 218 KB | 179 KB | −18 % |
-| CSS at the start, gzipped | 42 KB | 36 KB | −15 % |
-| JS in all | 2,025 KB | 1,941 KB | −4 % |
+| JS at the start | 791 KB | 787 KB | = |
+| JS at the start, gzipped | 260 KB | 267 KB | +3 % |
+| CSS at the start | 218 KB | 204 KB | −7 % |
+| CSS at the start, gzipped | 42 KB | 41 KB | −3 % |
+| JS in all | 2,025 KB | 2,021 KB | = |
 
-The commands were timed in turns, the three versions one after another, fifteen times each, with another program's browser beside them. The server's start and its requests are as they were. What it holds once every change was read twice is one reading a run, and went from 175 to 326 MB on v0.44.1 and from 200 to 344 here, so it can't be told whether that grew.
+The commands were timed in turns, the three versions one after another, fifteen times each. The server's start and its requests are as they were. What it holds once every change was read twice is one reading a run, 174 MB on v0.44.1 and 274 here this time; earlier runs had it from 175 to 326 on v0.44.1 alone, so it can't be told whether that grew.
 
 **Glass and neon at 2560 by 1440**, scrolled for three seconds on the integrated graphics: 180 frames of 180, with them and without. The glass takes some 0.5 ms of the processor a frame and nothing measurable of the graphics card; the neon 0.6 to 2.5 ms of the graphics card's 9 to 12. Drawn by the processor alone, as where a browser has no graphics card, the two take 5 ms a frame of 22 and still lose none. So neither was touched.
 
@@ -138,6 +151,11 @@ The commands were timed in turns, the three versions one after another, fifteen 
 | Cards are blocks, not rows of a grid; a pane is asked once where it is, not once a list of lines | Each line drawn in one of 1,500 cards had all of them measured again |
 | Overview's line on the docs comes from the catalog alone | It went over every node of every doc for counts it no longer shows |
 | The commands ask git side by side for what doesn't wait on another answer | What `review`, `ready` and `next` say since the overhaul had each waited its turn |
+| A line down the pick's blocks is said on each block, not by a rule on the block before it | Every block of Review's page was styled again at each one that came near: 1.6 s of three seconds' scroll |
+| The ground of the tree's pick asks where its row is once the frame is laid out | Each pick a scroll makes had the page laid out for it alone |
+| A card of Diff is kept while what it shows is the same (`useKept`) | As the pane's width was known, the list of files came, a card was picked or a long list grew, all 1,500 were drawn again |
+| The switch's record is written with no second drawing, and a shut menu asks nothing of where it is | Each had the page drawn or laid out once more before its first frame |
+| A form of date is made as it's first asked for | Every command of the CLI made four as it started, 4 ms of `treefy --version`'s 15 |
 
 No look, key, word or default changed for it, and no package was added.
 
@@ -165,10 +183,15 @@ Four small things were seen after them, and are fixed: the offer of a tour lay o
 
 | What | How much | Why |
 | --- | --- | --- |
-| Review opened for the first time on a small change | 57 ms, from 46 | Less than a frame, and v0.44.1's own ran from 46 to 54 from one run to the next. Opened again it takes 31, from 40 |
-| A 20,000-line file opened first in Review | 79 ms, from 69 | The page does the same work, 285 ms in all; v0.44.1 drew the card in two goes and showed it after the first |
-| `treefy review`, `check` and `docs` | 2 to 5 ms | They ask git for two things v0.44.1 never said: the files not committed yet, and the answers an agent keeps |
-| Diff of 1,500 files, scrolled | 33 ms a slow frame, from 50: not 60 a second | Every card is on the page, and each scroll goes over all of them. At 150 files it holds 60 |
+| Review opened on a small change | 66 ms, from 48; opened again 41, from 39 | A frame: the page has the change's nodes one after another, where it had one. A change of 150 files takes 81 ms, from 69, and one of 1,500 is there in 120, from 1,408 |
+| The start | 380 ms of the page's work, from 363, and 137 before round two | Overview has its numbers, its maps and its rows again, and the picture is drawn. Its rows are there in 209 ms, from 251; 146 before round two |
+| Heap and nodes | 51 MB and 5,412, from 39 and 4,076 | The same Overview, and the pages of Review kept |
+| S and Space on a change of 1,500 files | 59 and 127 ms of the page's work, from 20 and 39 before round two; the press itself 21 and 25 ms, from 16 and 19 | The page goes along to the node, a glide of some frames, and draws what comes near. v0.44.1 took 72 and 76 |
+| The whole tree unfolded on 1,500 files | 44 ms of the page's work, from 5 before round two; new since v0.44.1 | What the change leaves alone comes to the page too, and what was read there stays drawn |
+| The Wizard opened on 2,000 nodes | 579 ms, from 518 before round two; v0.44.1 took 1,986 | The same nodes, a fourth longer to style and lay out. Which rule of the stylesheet does it wasn't looked for |
+| A 20,000-line file opened first in Review | 82 ms, from 68 | The page does nearly the same work, 303 ms in all, from 283; v0.44.1 drew the card in two goes and showed it after the first |
+| `treefy review`, `check` and `ready` | 3 to 5 ms | They ask git for two things v0.44.1 never said: the files not committed yet, and the answers an agent keeps |
+| Diff of 1,500 files, scrolled | 50 ms a slow frame, as on v0.44.1; 34 before round two, when the same work ended just under a frame sooner | Every card is on the page, and each scroll goes over all of them: the page is at work all the way, in all three. At 150 files it holds 60 a second. To win it back, Diff has to draw its cards as they come near, as Review's page does |
 
 ## What keeps it fast
 
@@ -183,8 +206,9 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 - **Cards aren't hidden from layout** as the rows are: it was tried, and a long step opened six times slower.
 - **Review's page draws a block as it comes near** (apps/local/app/modules/review/Page.tsx#Page), and what it asks where it is is what's in view, a dozen by halves (`apps/local/app/modules/review/eye.ts#lastAt`). What a block shows goes into its signature there, as a row's does.
 - **A card on a page of hundreds is drawn again for its own marks alone** (apps/local/app/modules/review/ChangeCard.tsx): read all the marks in it, and each check draws them all.
-- **No rule of the stylesheet names any sibling after any** (`* + *`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame.
+- **No rule of the stylesheet goes by the block before** in a list that's drawn as you scroll, neither any sibling after any (`* + *`) nor one with an attribute (`.blk[data-on] + .blk`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame, and Review's page the same. Say it on the block itself.
 - **A long list comes from what's in view outward** (apps/local/app/shared/grow.tsx#Grow): Review's tree as it opens, and Diff's cards and a Wizard's long step as Since your last check turns, a few a frame, each by itself, so what's around isn't drawn again with them.
+- **A card of Diff goes by what it's drawn from** (apps/local/app/shared/grow.tsx#useKept): what a card shows goes into that list, and what a press in it does is asked of the page as it is then.
 - **An algorithm is one block of the page**, so it's capped at 60 cases (apps/local/app/modules/review/algorithms.ts#algosOf): past that each is a node by itself, drawn as it comes near.
 
 ## Tried and dropped
@@ -196,6 +220,8 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 | Taking the colors that came since the last frame in one go | 5 % less work a frame over 1,500 cards, no frame faster |
 | Reading all of a sliding pill's place before setting any of it | Nothing |
 | Leaving the repo's list of files unread till it's asked for | Files opened first in 110 ms, from 55; it's read ahead again |
+| Cards of Diff that hold their layout and style to themselves (`contain`), headers that don't stick, the list of files away | A slow frame of 1,500 files stayed at 50 ms |
+| Review's first screen drawn from the heights guessed, with no second drawing | 5 ms of 65, no more than two runs differ |
 
 ## Not checked
 
