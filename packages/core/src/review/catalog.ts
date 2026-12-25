@@ -202,7 +202,12 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     here.map((h) => h.shelved),
     await selfOf(io, root)
   );
-  const flow = (path: string, doc: TreeDoc, all: [string, Node][]) => {
+  const flow = (
+    path: string,
+    doc: TreeDoc,
+    all: [string, Node][],
+    attach: Attach[]
+  ): Flow => {
     const at = `${root}\0${path}`;
     const words = JSON.stringify(doc);
     const was = said.get(at);
@@ -212,6 +217,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       path,
       title: doc.title,
       tree: doc.tree,
+      attach,
       ...(named.length && { named }),
       variants: [],
     };
@@ -220,8 +226,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     here.map(({ shelved: { path, all }, doc }) => [
       path,
       {
-        ...flow(path, doc, all),
-        attach: ws.graph.get(path)!.attach,
+        ...flow(path, doc, all, ws.graph.get(path)!.attach),
         ...(ws.rootFor(path) && !ws.reaches(path) && { loose: true as const }),
       },
     ])
@@ -239,10 +244,15 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
             .filter((pre) => path.startsWith(pre))
             .sort((a, b) => b.length - a.length)[0] ?? "";
         const all = nodes(parse(doc.tree));
-        flows.set(path, {
-          ...flow(path, doc, all),
-          attach: attachOf({ path, prefix, all }, [...ws.paths, path], ws.self),
-        });
+        flows.set(
+          path,
+          flow(
+            path,
+            doc,
+            all,
+            attachOf({ path, prefix, all }, [...ws.paths, path], ws.self)
+          )
+        );
       }
       flows.get(path)!.variants.push(v.id);
     }
