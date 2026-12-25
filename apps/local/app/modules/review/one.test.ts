@@ -19,6 +19,7 @@ import type { TourStep } from "../../types";
 const {
   covers,
   itemsOf,
+  joined,
   LOOSE,
   marksOf,
   oneTree,
@@ -296,6 +297,55 @@ describe("oneTree: every doc in the root tree's place for it", () => {
       now.at("docs/staff.md", "0.1")
     );
     expect(sameIn(now, find(was, "Sent"))).toBeUndefined();
+  });
+
+  test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", () => {
+    const n = 2000;
+    const many = (word: string) =>
+      doc(
+        "Many",
+        [
+          "Many",
+          ...Array.from(
+            { length: n },
+            (_, i) => `├── part ${i} → ${word} ${i}`
+          ),
+          "└── end",
+        ].join("\n")
+      );
+    const d = docDiff(treeDoc(many("does")), treeDoc(many("did")));
+    const files = Array.from({ length: n }, (_, i) => file(`src/${i}.ts`));
+    const at = (id: string, i: number): Link => ({
+      ...link("src/pay.ts", "+Paid"),
+      file: `src/${i}.ts`,
+      doc: "docs/many.md",
+      node: id,
+    });
+    const r: Review = {
+      ...review,
+      files,
+      docs: [
+        {
+          path: "docs/many.md",
+          title: "Many",
+          status: "modified",
+          attach: [],
+          ...d,
+        },
+      ],
+    };
+    const { order, byId } = docView(r, r.docs[0]!).m;
+    r.links = order.filter((id) => byId.get(id)!.diff === "+").map(at);
+    const v = r.docs.map((x) => docView(r, x));
+    const all = units(r, v);
+    const cat = { ...catalog, roots: [], flows: [] };
+    const from = performance.now();
+    const t = oneTree(cat, r, v, all, new Map(), "shop");
+    expect(t.walk).toHaveLength(n);
+    for (const _ of t.walk) {
+      joined(v[0]!);
+    }
+    expect(performance.now() - from).toBeLessThan(process.env.CI ? 3000 : 600);
   });
 
   test("with no tree docs at all, the change is the tree", () => {

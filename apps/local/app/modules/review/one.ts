@@ -77,11 +77,17 @@ export interface Joined {
   kids: Joined[];
 }
 
+const joinedBy = new WeakMap<DocView, Joined[]>();
 /**
  * A doc's nodes, a node the change reworded or moved as one: its removed line and its added line, by their name, in the same place first,
- * else the only two of that name in the doc. What still hangs under the removed line goes with it.
+ * else the only two of that name in the doc. What still hangs under the removed line goes with it. Worked out once a doc, as each node
+ * of it drawn asks.
  */
 export function joined(v: DocView): Joined[] {
+  const had = joinedBy.get(v);
+  if (had) {
+    return had;
+  }
   const { m } = v;
   const upOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf(".")));
   const removed = m.order.filter((id) => m.byId.get(id)!.diff === "-");
@@ -148,6 +154,7 @@ export function joined(v: DocView): Joined[] {
     }
   };
   settle(roots);
+  joinedBy.set(v, roots);
   return roots;
 }
 

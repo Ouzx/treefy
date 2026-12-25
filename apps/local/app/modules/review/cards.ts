@@ -46,7 +46,8 @@ export function changesFor(
       key: hk(f.path, i),
     }));
   const fromLinks = (list: Link[]) => {
-    const order = new Map(cur?.m.order.map((id, k) => [id, k]));
+    // One node's own are in their order already: a doc of thousands asks for each
+    const order = new Map(own ? [] : cur?.m.order.map((id, k) => [id, k]));
     const seen = new Set<string>();
     const out: Item[] = [];
     for (const l of [...list].sort(
