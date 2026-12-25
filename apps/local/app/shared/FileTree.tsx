@@ -62,25 +62,20 @@ export function FileTree({
   current,
   onPick,
   side,
-  rowClass,
   all,
   folded,
   shown = [],
-  title,
 }: {
   paths: readonly string[];
   current?: string;
   onPick: (path: string) => void;
   /** What a file's row shows at its end. */
   side?: (path: string) => ComponentChildren;
-  rowClass?: (path: string) => string;
   /** Every folder open, as while filtering. */
   all?: boolean;
   /** Folders start closed, as in a whole repo, but the ones that hold `shown`. */
   folded?: boolean;
   shown?: readonly string[];
-  /** A slim title on the row that holds its fold: a panel's own, as "4 files". */
-  title?: ComponentChildren;
 }) {
   const tree = useMemo(() => fileTree(paths), [paths]);
   // Its folders, and how many deep they go
@@ -181,7 +176,7 @@ export function FileTree({
     } else {
       return;
     }
-    // The tree's alone: the view around it (Review's, Diff's) walks its own list on the same keys
+    // The tree's alone: the view around it walks its own list on the same keys
     e.preventDefault();
     e.stopPropagation();
   };
@@ -193,21 +188,18 @@ export function FileTree({
       style={{ "--deep": deep }}
       onKeyDown={keys}
     >
-      {/* One fold, as its folders stand: any open, it folds them all; all folded, it opens them; beside its title, if it has one */}
-      {(title || fold) && (
+      {/* One fold, as its folders stand: any open, it folds them all; all folded, it opens them */}
+      {fold && (
         <div class="xbar">
-          {title && <span class="xtitle">{title}</span>}
-          {fold && (
-            <button
-              type="button"
-              class="iconbtn"
-              title={open ? "Fold all folders" : "Unfold all folders"}
-              aria-label={open ? "Fold all folders" : "Unfold all folders"}
-              onClick={() => foldAll(!open)}
-            >
-              {open ? <FoldAll size={14} /> : <UpDown size={14} />}
-            </button>
-          )}
+          <button
+            type="button"
+            class="iconbtn"
+            title={open ? "Fold all folders" : "Unfold all folders"}
+            aria-label={open ? "Fold all folders" : "Unfold all folders"}
+            onClick={() => foldAll(!open)}
+          >
+            {open ? <FoldAll size={14} /> : <UpDown size={14} />}
+          </button>
         </div>
       )}
       {rows.map((r, j) =>
@@ -235,7 +227,7 @@ export function FileTree({
             key={r.path}
             data-path={r.path}
             data-at={JSON.stringify({ file: r.path })}
-            class={`xr file ${r.path === current ? "on" : ""} ${grows[j] === undefined ? "" : "grow"} ${rowClass?.(r.path) ?? ""}`}
+            class={`xr file ${r.path === current ? "on" : ""} ${grows[j] === undefined ? "" : "grow"}`}
             style={{ "--d": r.depth, "--i": grows[j] }}
             role="treeitem"
             aria-level={r.depth + 1}

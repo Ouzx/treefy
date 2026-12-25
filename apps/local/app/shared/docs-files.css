@@ -67,16 +67,6 @@
   background: var(--bg-2);
   overflow: hidden;
 }
-.treecard .tch {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--border);
-  font-size: var(--text-sm);
-  color: var(--fg-2);
-  background: var(--surface);
-}
 .prose {
   margin-top: 32px;
   font-size: var(--text-lg);

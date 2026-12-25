@@ -685,54 +685,31 @@ test.describe("Diff's bar at a phone's width (round 15)", () => {
 test.describe("Diff, its keys and its reads", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("W and S in its files' list walk the list alone, not the cards too", async ({
+  test("a key right behind another acts on the card that one picked", async ({
     page,
   }) => {
     await open(page, views.diff);
-    const rows = page.locator(".filespane .xtree [data-path]");
-    await rows.first().focus();
-    const at = await page.evaluate(() => location.hash);
+    const cards = page.locator(".chgpane .chg");
+    await expect(cards.nth(1)).toBeVisible();
     await page.keyboard.press("KeyS");
-    await page.waitForTimeout(200);
-    await expect(rows.nth(1)).toBeFocused();
-    expect(await page.evaluate(() => location.hash)).toBe(at);
-  });
-
-  test("a file's circle in its files' list checks all of its changes, as Review's tree checks a node, and unchecks them (round 12)", async ({
-    page,
-  }) => {
-    await open(page, views.diff);
-    let saved = 0;
-    page.on("response", (r) => {
-      if (r.url().includes("/api/marks?") && r.request().method() === "POST") {
-        saved++;
-      }
-    });
-    const row = page.locator(".filespane .xtree .xr.file").first();
-    const circle = row.locator(".ck");
-    const path = (await row.getAttribute("data-path"))!;
-    // Its cards, each done or not
-    const cards = () =>
-      page.evaluate(
-        (p) =>
-          [...document.querySelectorAll<HTMLElement>(".chgpane .chg")]
-            .filter((c) => c.dataset.hunk?.startsWith(`${p}\0`))
-            .map((c) => c.classList.contains("done")),
-        path
-      );
-    expect(await cards()).toContain(false);
-    await expect(circle).toHaveAttribute("aria-pressed", "false");
-    await circle.click();
-    await expect(circle).toHaveAttribute("aria-pressed", "true");
-    await expect(row).toHaveClass(/done/);
-    await expect.poll(cards).not.toContain(false);
-    // The press is the circle's: the file isn't picked for it
-    expect(await page.evaluate(() => location.hash)).not.toContain("file=");
-    await circle.click();
-    await expect(circle).toHaveAttribute("aria-pressed", "false");
-    await expect.poll(cards).not.toContain(true);
-    // Both saved before the page goes, or the next check opens on the check still there
-    await expect.poll(() => saved).toBe(2);
+    await expect(cards.nth(0)).toHaveClass(/sel/);
+    // Both in one task: no paint, and no effect after one, between them
+    const press = (codes: string[]) =>
+      page.evaluate((all) => {
+        for (const code of all) {
+          document.body.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              bubbles: true,
+              cancelable: true,
+              code,
+              key: code === "Space" ? " " : code.slice(3).toLowerCase(),
+            })
+          );
+        }
+      }, codes);
+    await press(["KeyS"]);
+    await press(["KeyS"]);
+    await expect(cards.nth(2)).toHaveClass(/sel/);
   });
 
   test("opened again, it reads none of its files again: each is read once for the change shown", async ({
@@ -740,7 +717,7 @@ test.describe("Diff, its keys and its reads", () => {
   }) => {
     await open(page, views.diff);
     await page.keyboard.press("Digit1");
-    await page.locator(".hero").waitFor();
+    await page.locator(".ix").waitFor();
     await page.waitForTimeout(500);
     const reads: string[] = [];
     page.on("request", (r) => {
@@ -787,7 +764,6 @@ test.describe("side panels resize as Review's tree does: dragged, put back by a 
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const sides = [
-    ["Diff's files", views.diff, ".diffpanes", ".filespane"],
     ["the PRs' side", views.prs, ".atlas-wrap", ".atlas-side"],
     ["the docs' side", "#docs", ".atlas-wrap", ".atlas-side"],
     ["a doc read", views.docs, ".atlas-wrap", ".atlas-side"],
@@ -1042,7 +1018,7 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
   test.use({ viewport: { width: 1440, height: 900 } });
 
   const WHY =
-    "## Why\n\nA reminder **a minute** before the tea is ready.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n\n```diff\n Ringing\n-├── a bell\n+├── a sand timer\n └── the cup is ready\n```\n";
+    "## Why\n\nA reminder **a minute** before the tea is ready, by `src/timer.ts#SOON`.\n\n```tree\nBrewing\n└── a minute before → src/timer.ts#SOON\n```\n\n```diff\n Ringing\n-├── a bell\n+├── a sand timer\n └── the cup is ready\n```\n";
   const withPr = async (page: Page) => {
     await fakePrs(page, {
       "wt/steep-alarm": {
@@ -1056,7 +1032,7 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
     );
   };
 
-  test("Approve, Request changes and Check all are icons alone, each named; a button opens the PR in a new tab", async ({
+  test("Approve, Request changes and Check all are icons alone, each named; its message opens the PR in a new tab", async ({
     page,
   }) => {
     await withPr(page);
@@ -1073,11 +1049,32 @@ test.describe("Diff with a PR: its bar's buttons icons alone, its PR a press awa
         return null;
       };
     });
-    await bar.getByRole("button", { name: "Open its PR in a new tab" }).click();
+    await page
+      .locator(".dmsg")
+      .getByRole("button", { name: "Open its PR in a new tab" })
+      .click();
     await expect(page.locator("body")).toHaveAttribute(
       "data-opened",
       "https://example.com/12"
     );
+  });
+
+  test("a node's code in the message opens in place, and Esc gives the page back as it was", async ({
+    page,
+  }) => {
+    await withPr(page);
+    await open(page, views.diff);
+    const pane = page.locator(".chgpane");
+    await expect(page.locator(".dmsg h2")).toBeVisible();
+    await pane.evaluate((p) => (p.scrollTop = 60));
+    const at = page.url();
+    await page.locator(".dmsg .s-coderef").first().click();
+    await expect(page.locator(".pk-h")).toContainText("src/timer.ts");
+    await expect(page.locator(".pk-l").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".pk")).toHaveCount(0);
+    expect(page.url()).toBe(at);
+    expect(await pane.evaluate((p) => p.scrollTop)).toBe(60);
   });
 
   test("its PR's message over the cards, as Markdown, its trees drawn, the pane at its top; folded, it stays folded", async ({
@@ -1523,8 +1520,7 @@ const TREEFY_BODY = [
 ].join("\n");
 
 /**
- * GitHub's PRs, as gh would give them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here;
- * the repo's PR counts with them.
+ * GitHub's PRs, as gh would give them: the branches here named in `by` as those PRs, and `extra`, PRs whose branches aren't here.
  */
 async function fakePrs(
   page: Page,
@@ -1556,16 +1552,6 @@ async function fakePrs(
     ];
     await route.fulfill({ response: r, json: g });
   });
-  await page.route(/\/api\/about\?/, async (route) => {
-    const r = await route.fetch();
-    if (r.status() !== 200) {
-      return route.fulfill({ response: r });
-    }
-    await route.fulfill({
-      response: r,
-      json: { ...(await r.json()), prs: { open: 4, merged: 128, closed: 9 } },
-    });
-  });
 }
 
 /** Six PRs whose branches aren't here, made up: one with a long branch name and more lines, as a row's right side must hold. */
@@ -1587,10 +1573,10 @@ const AWAY = Array.from({ length: 6 }, (_, i) => ({
 }));
 
 for (const width of widths) {
-  test.describe(`Overview's band and rows, ${width}px (round 13)`, () => {
+  test.describe(`Overview's rows, ${width}px (ADR-157)`, () => {
     test.use({ viewport: { width, height: width < 900 ? 2400 : 1600 } });
 
-    test("each row's right side three lines, centred against its left, no pill touching or crossing the row's edge; 5 rows a section at first", async ({
+    test("what's next alone: no totals, no map, no lanes; a row is its title and what holds it, 5 a section at first", async ({
       page,
     }) => {
       await fakePrs(
@@ -1613,137 +1599,54 @@ for (const width of widths) {
       const all = Number(await yours.locator(".ix-count").textContent());
       expect(all).toBeGreaterThan(5);
       await expect(yours.locator(".pager-at")).toHaveText(`1–5 of ${all}`);
-      await expect(page.locator(".band .ix-state")).toHaveText([
-        "4",
-        "128",
-        "9",
-      ]);
-      const wrong = await page.evaluate((wide) => {
+      for (const gone of [
+        ".hero",
+        ".band",
+        ".lanes",
+        ".atlas-stage",
+        ".mini-atlas",
+        ".chip",
+        "a[href]",
+      ]) {
+        await expect(page.locator(`main ${gone}`), gone).toHaveCount(0);
+      }
+      const wrong = await page.evaluate(() => {
         const out: string[] = [];
         for (const row of document.querySelectorAll(".ix-row")) {
           const r = row.getBoundingClientRect();
-          const name = row.querySelector(".ix-name")?.textContent;
-          for (const pill of row.querySelectorAll<HTMLElement>(
-            ".badge, .ptag, .btn, .chip"
+          const name = row.querySelector(".ix-title")?.textContent;
+          for (const part of row.querySelectorAll(
+            ".ix-body, .ix-nums, .ix-when, .ix-go"
           )) {
-            const p = pill.getBoundingClientRect();
-            if (
-              p.top < r.top + 4 ||
-              p.bottom > r.bottom - 4 ||
-              p.left < r.left + 4 ||
-              p.right > r.right - 4
-            ) {
-              out.push(`${pill.textContent} in ${name}`);
+            const p = part.getBoundingClientRect();
+            if (p.left < r.left || p.right > r.right || p.bottom > r.bottom) {
+              out.push(`${part.className} past the edge of ${name}`);
             }
           }
-          const side = row.querySelector(".ix-side")!;
-          const lines = [...side.children].filter(
-            (x) => x.getBoundingClientRect().height
-          );
-          if (lines.length !== (row.querySelector(".ix-ref") ? 3 : 2)) {
-            out.push(`${lines.length} lines on the right of ${name}`);
-          }
-          const s = side.getBoundingClientRect();
-          if (wide && Math.abs(s.top + s.bottom - r.top - r.bottom) > 2) {
-            out.push(`the right of ${name} off centre`);
-          }
-        }
-        return out;
-      }, width > 900);
-      expect(wrong).toEqual([]);
-      expect(await overflow(page)).toEqual([]);
-    });
-
-    test("a row's time sits right before its next action, on that line; a long title wraps to three lines at most, whole in its tooltip (round 14)", async ({
-      page,
-    }) => {
-      await fakePrs(
-        page,
-        {
-          "wt/steep-alarm": { number: 12, state: "open", title: LONG_TITLE },
-          "wt/big": { number: 13, state: "open", title: "A big record" },
-        },
-        AWAY.slice(0, 2)
-      );
-      await open(page, "#overview");
-      await expect(page.locator(".ix-row .skel")).toHaveCount(0);
-      const wrong = await page.evaluate(() => {
-        const out: string[] = [];
-        for (const row of document.querySelectorAll(".ix-row")) {
-          const name = row.querySelector(".ix-name")?.textContent;
-          const when = row.querySelector(".ix-when")!.getBoundingClientRect();
-          const go = row.querySelector(".ix-go")?.getBoundingClientRect();
-          if (row.querySelector(".ix-nums .ix-when")) {
-            out.push(`the time of ${name} beside its lines`);
-          }
-          if (
-            go &&
-            (when.right > go.left ||
-              go.left - when.right > 16 ||
-              Math.abs(when.top + when.bottom - go.top - go.bottom) > 2)
-          ) {
-            out.push(`the time of ${name} not right before its action`);
-          }
-        }
-        return out;
-      });
-      expect(wrong).toEqual([]);
-      // The long title: more than a line, three at most, cut; its tooltip whole once the pointer is on it. A short one, one line, none
-      const long = page.locator(".ix-title", { hasText: /^A reminder/ });
-      const short = page.locator(".ix-title", { hasText: "A big record" });
-      // In lines, as tall as its number beside it
-      const lines = (el: HTMLElement) =>
-        Math.round(
-          el.getBoundingClientRect().height /
-            el.previousElementSibling!.getBoundingClientRect().height
-        );
-      expect(await long.evaluate(lines)).toBe(3);
-      expect(await short.evaluate(lines)).toBe(1);
-      await long.hover();
-      await expect(long).toHaveAttribute("title", LONG_TITLE);
-      await short.hover();
-      await expect(short).not.toHaveAttribute("title");
-      expect(await overflow(page)).toEqual([]);
-    });
-
-    test("each number's icon sits faint behind it in its cell's corner, cut at the cell's edge (round 14)", async ({
-      page,
-    }) => {
-      await fakePrs(page, {});
-      await open(page, "#overview");
-      await expect(page.locator(".band .stat")).toHaveCount(8);
-      await expect(page.locator(".band .skel")).toHaveCount(0);
-      const wrong = await page.evaluate(() => {
-        const out: string[] = [];
-        for (const stat of document.querySelectorAll(".band .stat")) {
-          const k = stat.querySelector(".k")!.textContent;
-          const cell = stat.getBoundingClientRect();
-          const clip = stat.querySelector(".stat-ico")!;
-          const c = clip.getBoundingClientRect();
-          const icon = clip.querySelector("svg")!.getBoundingClientRect();
-          if (
-            getComputedStyle(clip).overflow !== "hidden" ||
-            Math.abs(c.left - cell.left) + Math.abs(c.right - cell.right) > 1 ||
-            Math.abs(c.top - cell.top) + Math.abs(c.bottom - cell.bottom) > 1
-          ) {
-            out.push(`${k}: its icon isn't cut at its cell`);
-          }
-          if (icon.right <= cell.right && icon.bottom <= cell.bottom) {
-            out.push(`${k}: its icon is all inside its cell`);
-          }
-          if (icon.left < cell.left + cell.width / 3 || icon.top < cell.top) {
-            out.push(`${k}: its icon isn't in its corner`);
-          }
-          if (
-            Number(getComputedStyle(clip.querySelector("svg")!).opacity) > 0.15
-          ) {
-            out.push(`${k}: its icon isn't faint`);
-          }
         }
         return out;
       });
       expect(wrong).toEqual([]);
       expect(await overflow(page)).toEqual([]);
+    });
+
+    test("a row is pressed to its very edge, and nothing in it moves away from the pointer", async ({
+      page,
+    }) => {
+      await fakePrs(page, {
+        "wt/steep-alarm": { number: 12, state: "open", title: LONG_TITLE },
+      });
+      await open(page, "#overview");
+      const row = page.locator(".ix-main", { hasText: "#12" });
+      await row.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(500);
+      const r = (await row.boundingBox())!;
+      await page.mouse.move(r.x + 2, r.y + 2);
+      await page.mouse.down();
+      await page.waitForTimeout(200);
+      expect(await row.boundingBox()).toEqual(r);
+      await page.mouse.up();
+      await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
     });
   });
 }
@@ -1764,9 +1667,7 @@ for (const theme of ["light", "dark"] as const) {
         deviceScaleFactor: zoom,
       });
 
-      test("its band, its header and its rows, as they looked", async ({
-        page,
-      }) => {
+      test("its rows, as they looked", async ({ page }) => {
         // As if you had opened none of them yet, whatever the tests before this one opened
         await page.route(/\/api\/marks\?/, (r) =>
           r.request().method() === "GET"
@@ -1787,11 +1688,7 @@ for (const theme of ["light", "dark"] as const) {
         );
         await open(page, "#overview", theme);
         await expect(page.locator(".ix-row .skel")).toHaveCount(0);
-        await expect(page.locator(".hero-top .hero-go")).toHaveText(
-          /^Review #1[23] wt\/(steep-alarm|big)/
-        );
-        await expect(page.locator(".hero")).not.toContainText("root");
-        await expect(page.locator(".hero")).not.toContainText("atlas");
+        await expect(page.locator(".ix-row", { hasText: "#13" })).toBeVisible();
         expect(await overflow(page)).toEqual([]);
         await page.waitForTimeout(400);
         await expect(page).toHaveScreenshot(
@@ -1817,7 +1714,7 @@ test.describe("Diff's header, one slim bar (round 13)", () => {
           "title",
           /^[0-9a-f]{7} → [0-9a-f]{7}$/
         );
-        await expect(bar.locator(".dfacts")).toHaveText(/^\+\d+ −\d+4 files$/);
+        await expect(bar.locator(".dfacts")).toHaveText(/^\+\d+ −\d+$/);
         await expect(bar.locator(".progress .num")).toHaveText("0/4");
         for (const name of ["Approve", "Request changes"]) {
           await expect(bar.getByRole("button", { name })).toBeVisible();
@@ -1831,28 +1728,11 @@ test.describe("Diff's header, one slim bar (round 13)", () => {
         const h = (await bar.boundingBox())!.height;
         expect(h).toBeLessThanOrEqual(width < 900 ? 84 : 45);
         expect(await overflow(page)).toEqual([]);
-        if (width > 900) {
-          // The files' panel: a slim title and one fold, its filter and its toggle the bar's
-          const files = page.locator(".filespane");
-          await expect(files.locator(".xbar .xtitle")).toHaveText("4 files");
-          await expect(files.locator(".xbar button")).toHaveCount(1);
-          await expect(
-            files.getByRole("button", { name: "Fold all folders" })
-          ).toBeVisible();
-          await files.getByRole("button", { name: "Fold all folders" }).click();
-          await expect(
-            files.getByRole("button", { name: "Unfold all folders" })
-          ).toBeVisible();
-          await expect(files.locator(".xr.file")).toHaveCount(0);
-          await files
-            .getByRole("button", { name: "Unfold all folders" })
-            .click();
-          await expect(files.locator(".xr.file")).toHaveCount(4);
-          await expect(files.locator(".nfilt")).toHaveCount(0);
-          await expect(
-            files.getByRole("button", { name: "Hide the files" })
-          ).toHaveCount(0);
-        }
+        // The cards alone: no list of files beside them, nor a button for one
+        await expect(page.locator(".diffpanes > *")).toHaveCount(1);
+        await expect(bar.getByRole("button", { name: /files/i })).toHaveCount(
+          0
+        );
       });
     });
   }
@@ -1871,24 +1751,21 @@ test.describe("Diff's header, one slim bar (round 13)", () => {
   });
 });
 
-test.describe("Files with no hint row (round 13)", () => {
+test.describe("Files says what the code is, not which docs name it (ADR-157)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("no row over the code to hover a blue bar; a hovered line's nodes float over it, and the code never moves", async ({
+  test("no word of a doc over the code, beside it or in the files' list; a hovered line shows nothing, and the code never moves", async ({
     page,
   }) => {
     await open(page, views.files);
-    await expect(page.locator(".viewer .covtip")).toHaveCount(0);
-    await expect(page.locator(".viewer")).not.toContainText("Hover a line");
     const line = page.locator('.vbody .fl[data-line="8"]');
     const y = (await line.boundingBox())!.y;
     await line.hover();
-    await expect(page.locator(".covfloat .chip")).toContainText(
-      "Brewing a cup"
-    );
+    await page.waitForTimeout(300);
     expect((await line.boundingBox())!.y).toBe(y);
-    await page.mouse.move(150, 880);
-    await expect(page.locator(".covfloat")).toHaveCount(0);
+    for (const said of ["Brewing a cup", "named by", "no node"]) {
+      await expect(page.locator("main"), said).not.toContainText(said);
+    }
   });
 });
 
@@ -2159,7 +2036,7 @@ test.describe("slim headers in zen (ADR-135)", () => {
 
   for (const [name, view, full] of [
     ["Review", "#review", { full: 55, file: 99 }],
-    ["Diff", "#diff", { full: 45, file: 89 }],
+    ["Diff", "#diff", { full: 44, file: 88 }],
   ] as const) {
     test(`${name}: one line and a file bar of 29 px; the pointer at the top brings the whole header back, no line of code moving`, async ({
       page,
@@ -2686,40 +2563,6 @@ test.describe("round 19's frame (ADR-141)", () => {
   });
 });
 
-test.describe("the changed files' panel at its own width (ADR-135)", () => {
-  test.use({ viewport: { width: 1920, height: 1080 } });
-
-  for (const view of ["diff"]) {
-    test(`${view}: every file's name reads, however deep`, async ({ page }) => {
-      await open(
-        page,
-        `#${view}?entry=commit%3A${process.env.TREEFY_E2E_DEEP}`
-      );
-      await page.locator(".filespane .xr.file").first().waitFor();
-      const seen = await page.evaluate(() => {
-        const pane = document.querySelector(".filespane")!;
-        const { left } = pane.getBoundingClientRect();
-        const right =
-          left +
-          (pane.clientWidth + 1) *
-            Number(document.documentElement.style.zoom || 1);
-        return [...pane.querySelectorAll(".xr.file")].map((row) => {
-          const n = row.querySelector(".xn")!;
-          return {
-            name: n.textContent,
-            // Whole, or a good part of it: ten letters or more
-            reads: n.scrollWidth <= n.clientWidth || n.clientWidth >= 72,
-            check:
-              row.querySelector(".ck")!.getBoundingClientRect().right <= right,
-          };
-        });
-      });
-      expect(seen.length).toBeGreaterThan(20);
-      expect(seen.filter((x) => !(x.reads && x.check))).toEqual([]);
-    });
-  }
-});
-
 /** The run's key and the server's origin, from the link the server printed (e2e/setup.ts). */
 function server() {
   const link = new URL(process.env.TREEFY_E2E_URL!);
@@ -2752,20 +2595,20 @@ for (const width of [390, 1440]) {
     test.use({ viewport: { width, height: width < 900 ? 3000 : 1700 } });
 
     for (const theme of ["light", "dark"] as const) {
-      test(`${theme}: each page of recent commits loads with no hover; its numbers, parent, linked repo and contributors`, async ({
+      test(`${theme}: each page of recent commits loads with no hover`, async ({
         page,
       }) => {
         await serveHarbor(page);
         await open(page, "#overview", theme, "harbor-api");
-        const commits = page.locator(".entries");
+        const commits = page.locator(".ix-sec.recent");
         // Every row on the page read by itself: no skeleton waits on a hover
         await expect(commits.locator(".skel")).toHaveCount(0);
-        await expect(commits.locator(".entry")).toHaveCount(5);
+        await expect(commits.locator(".ix-row")).toHaveCount(5);
         expect(await overflow(page)).toEqual([]);
         await expect(page).toHaveScreenshot(`history-${width}-${theme}.png`);
         await commits.getByRole("button", { name: "Next" }).click();
         await expect(commits.locator(".skel")).toHaveCount(0);
-        await expect(commits.locator(".entry")).toHaveCount(10);
+        await expect(commits.locator(".ix-row")).toHaveCount(10);
         await page.waitForTimeout(400);
         await expect(commits).toHaveScreenshot(
           `history-commits-2-${width}-${theme}.png`
@@ -3344,9 +3187,9 @@ test.describe("keys and a pointer react-doctor asked for", () => {
           layered: layered.map((x) => x.target!.getAttribute("class")),
         };
       });
-    await open(page, "#docs");
-    // Another shape's lines come in, as the first one's did
-    await page.locator(".shapes button").nth(1).click();
+    await open(page, "#overview");
+    await page.evaluate(() => (location.hash = "#docs"));
+    await page.locator(".atlas-stage .g-node").first().waitFor();
     expect((await moving()).layered).toEqual([]);
     await page.waitForTimeout(1200);
     // One in sight, tied to a few of the others
@@ -3663,12 +3506,12 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       "pr:quay-web:5": { checks },
     });
     await openQuay(page, "#overview");
-    const card = page.locator(".grid-2 > .stack").nth(1).locator("> *").first();
+    const card = page.locator(".mo");
     await expect(card.locator("h2")).toHaveText("Merge order");
     const rows = card.locator(".mo-row");
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0)).toHaveText(
-      /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5\d*\+\d+−\d+$/
+      /^1The quay's bells rest between ten and six, but for a storm\.quay-api #12quay-web #5$/
     );
     // Every row as tall as the tallest
     const tall = await rows.evaluateAll((all) =>
@@ -3698,7 +3541,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
       "1 of 2 checks failing"
     );
     // A draft last, said so
-    await expect(rows.nth(1)).toHaveText(/quay-api#14draft\d*\+\d+−\d+$/);
+    await expect(rows.nth(1)).toHaveText(/quay-api #14draft$/);
     expect(await overflow(page)).toEqual([]);
     await rows.nth(1).locator(".mo-pr").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
@@ -3720,18 +3563,14 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#overview");
     const rows = page.locator(".mo-row");
     const card = page.locator(".mo");
-    await expect(card.locator(".mo-head")).toContainText("by size so far");
+    await expect(card.locator(".mo-head .faint")).toHaveCount(0);
     await expect(rows.nth(1)).toContainText("The quay's bells");
     try {
       arrange(store, ["wt/quiet-bells"]);
       await expect(rows.nth(0)).toContainText("The quay's bells", {
         timeout: 15_000,
       });
-      await expect(card.locator(".mo-head")).toContainText("1 not placed yet");
-      arrange(store, ["wt/quiet-bells", "wt/empty-berth"]);
-      await expect(card.locator(".mo-head .faint")).toHaveCount(0, {
-        timeout: 15_000,
-      });
+      await expect(rows).toHaveCount(2);
     } finally {
       arrange(store, []);
     }
@@ -3863,13 +3702,14 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     const row = (text: string) => page.locator(".ix-row", { hasText: text });
     await expect(row("feat: no bell between ten and six")).toHaveCount(1);
     await expect(
-      row("feat: no bell between ten and six").locator(".ix-prs > span")
+      row("feat: no bell between ten and six").locator(".ix-pr")
     ).toHaveText(["quay-api #12", "quay-web #5draft"]);
     await expect(
       row("feat: no bell between ten and six").locator(".ix-why")
     ).toHaveText("quay-web #5 is a draft");
     const tide = row("The tide table reads faster");
-    await expect(tide.locator(".ix-go")).toHaveText(/Review it/);
+    // Its press reviews it: no button says so again
+    await expect(tide.locator(".ix-go")).toHaveCount(0);
     await tide.locator(".ix-main").click();
     await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Ftide-table/);
     await expect(
@@ -3912,13 +3752,11 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
   }) => {
     await quayPrs(page);
     await openQuay(page, "#prs");
-    await expect(page.locator(".pgroup b")).toHaveText([
-      "quay-api",
-      "quay-web",
-    ]);
-    const map = page.locator(".atlas-repo");
+    await expect(page.locator(".pgroup")).toHaveText(["quay-api", "quay-web"]);
+    // Whose map it is reads from the list: its repo's name lit there
+    const map = page.locator(".pgroup.on");
     await expect(map).toHaveText("quay-api");
-    await expect(page.locator(".g-nodes > [data-id^='pr:']")).toHaveCount(3);
+    await expect(page.locator(".g-nodes > [data-id^='pr:']")).toHaveCount(2);
     await page.locator(".pgroup", { hasText: "quay-web" }).click();
     await expect(map).toHaveText("quay-web");
     await expect(page.locator(".g-nodes > [data-id^='pr:']")).toHaveCount(1);
@@ -3957,7 +3795,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await said(mark(".mo-pr", "#12"), "ok", READY);
     await said(mark(".mo-pr", "#5"), "bad", BAD);
     await said(mark(".mo-pr", "#14"), "wait", HELD);
-    await said(mark(".ix-prs > span", "#5"), "bad", BAD);
+    await said(mark(".ix-pr", "#5"), "bad", BAD);
     // One icon for a change of several: the one that holds the others, each in its words
     await said(
       page
@@ -3975,6 +3813,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await said(mark(".dtitle .prr", "#5"), "bad", BAD);
     await openQuay(page, "#prs");
     await said(mark(".pitem", "#14"), "wait", HELD);
+    // The merged ones once they're asked for
+    await expect(page.locator(".pitem", { hasText: "#9" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Show merged and closed" }).click();
     await said(mark(".pitem", "#9"), "merged", "quay-api #9: merged");
     expect(await overflow(page)).toEqual([]);
   });
@@ -4036,15 +3877,19 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
         .map((y) => `${y.className}: ${y.textContent}`);
     });
     expect(past).toEqual([]);
-    await expect(
-      card.locator(".chip", { hasText: deep }).first()
-    ).toBeVisible();
-    // A short one is as it was, a line high
-    const short = card.locator(".pclash .chip", {
-      hasText: /^src\/berths.ts$/,
-    });
-    expect((await short.boundingBox())!.height).toBe(20);
+    // Each a word that opens the file in place, whole over the lines it needs
+    const file = card.locator(".pword", { hasText: deep }).first();
+    await expect(file).toBeVisible();
     expect(await overflow(page)).toEqual([]);
+    // One of them opens in place, the PR still picked under it once a press outside closes it
+    const at = page.url();
+    await card.locator(".pword", { hasText: /^src\/berths.ts$/ }).click();
+    await expect(page.locator(".pk-h")).toContainText("quay-api/src/berths.ts");
+    await expect(page.locator(".pk-l").first()).toBeVisible();
+    await page.mouse.click(300, 700);
+    await expect(page.locator(".pk")).toHaveCount(0);
+    await expect(card).toContainText("#14");
+    expect(page.url()).toBe(at);
   });
 
   test("Refresh, at the top right of every page: a press or its key fetches every repo and reads the PRs again; it turns meanwhile, and says a repo that couldn't be fetched", async ({
@@ -4095,14 +3940,12 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
-  test("Files with none picked opens a file its docs name, in the repo that has it", async ({
+  test("Files with none picked opens the workspace's own root tree, where it has no readme", async ({
     page,
   }) => {
     await openQuay(page, "#files");
-    await expect(page.locator(".fl .src").first()).toBeVisible();
-    await expect(page.locator(".vbody, .viewer").first()).not.toContainText(
-      "isn't on disk"
-    );
+    await expect(page.locator(".viewer .prose h1")).toBeVisible();
+    await expect(page.locator(".viewer")).not.toContainText("isn't on disk");
   });
 
   test("a code reference in an inner repo's doc opens that repo's file, though another has one of its name; from its tree and from the code it names", async ({
@@ -4111,7 +3954,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await openQuay(page, "#docs?doc=quay-web%2Fdocs%2Findex.md");
     // The node pressed reads in full, its code with it
     await page.locator(".docpanel .grp", { hasText: "bells" }).first().click();
-    await page.locator(".docpanel button.s-coderef").first().click();
+    await page.locator(".pk button.hereref").first().click();
     await expect(page.locator(".pk-h")).toContainText("quay-web/src/bells.ts");
     await expect(
       page.locator(".pk-l", { hasText: "function bells" })
@@ -4220,102 +4063,6 @@ test("a change no tree doc explains opens on its PR's message, its trees drawn, 
     page.locator(".onerow", { hasText: "Everything else" })
   ).toBeVisible();
   await expect(page.locator(".oneread .chg").first()).toContainText("names.ts");
-});
-
-test("Overview's atlas: a doc dragged stays where it's dropped, and the room around the docs drags the whole map, over a reload; a press on a doc still opens it, and one button puts all back", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await open(page, "#overview");
-  const doc = page.locator(".mini-atlas .a-doc").last();
-  await doc.scrollIntoViewIfNeeded();
-  const at = () => doc.getAttribute("transform");
-  const own = await at();
-  const box = (await doc.locator(".disc").boundingBox())!;
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x + 30, y - 24, { steps: 4 });
-  await expect(doc).toHaveClass(/held/);
-  await page.mouse.up();
-  // The drop is no press: the page is still Overview, the doc under the pointer
-  await expect(page.locator(".mini-atlas")).toBeVisible();
-  const moved = (await doc.locator(".disc").boundingBox())!;
-  expect(Math.abs(moved.x + moved.width / 2 - x - 30)).toBeLessThan(2);
-  expect(Math.abs(moved.y + moved.height / 2 - y + 24)).toBeLessThan(2);
-  const put = await at();
-  expect(put).not.toBe(own);
-  await page.reload();
-  await expect(doc).toHaveAttribute("transform", put!);
-
-  // The room around the docs moves the whole map, and let go it opens nothing; kept over a reload too
-  const map = page.locator(".mini-atlas > svg");
-  const view = await map.getAttribute("viewBox");
-  const room = (await page.locator(".ma-room").boundingBox())!;
-  await page.mouse.move(room.x + 12, room.y + 12);
-  await page.mouse.down();
-  await page.mouse.move(room.x + 72, room.y + 40, { steps: 4 });
-  await page.mouse.up();
-  await page.waitForTimeout(200);
-  await expect(page).toHaveURL(/#overview/);
-  const gone = (await doc.locator(".disc").boundingBox())!;
-  expect(Math.abs(gone.x - moved.x - 60)).toBeLessThan(4);
-  expect(Math.abs(gone.y - moved.y - 28)).toBeLessThan(4);
-  const panned = await map.getAttribute("viewBox");
-  expect(panned).not.toBe(view);
-  await page.reload();
-  await expect(map).toHaveAttribute("viewBox", panned!);
-
-  // The wheel zooms at the pointer, what's under it staying there, the page still; whole again, a wheel down is the page's
-  const wide = async () =>
-    Number((await map.getAttribute("viewBox"))!.split(" ")[2]);
-  const whole = await wide();
-  // The card slid in with the page: where it rests is what counts
-  await page.waitForTimeout(600);
-  const spot = (await doc.locator(".disc").boundingBox())!;
-  const mid = [spot.x + spot.width / 2, spot.y + spot.height / 2] as const;
-  const scrolled = () =>
-    page.evaluate(() => document.scrollingElement!.scrollTop);
-  const stood = await scrolled();
-  await page.mouse.move(...mid);
-  await page.waitForTimeout(350);
-  await page.mouse.wheel(0, -400);
-  await expect.poll(wide).toBeLessThan(whole * 0.7);
-  const near = (await doc.locator(".disc").boundingBox())!;
-  expect(near.width).toBeGreaterThan(spot.width * 1.4);
-  expect(Math.abs(near.x + near.width / 2 - mid[0])).toBeLessThan(3);
-  expect(Math.abs(near.y + near.height / 2 - mid[1])).toBeLessThan(3);
-  expect(await scrolled()).toBe(stood);
-  await page.mouse.wheel(0, 2000);
-  await expect.poll(wide).toBe(whole);
-  expect(await scrolled()).toBe(stood);
-  await page.evaluate(() => scrollBy(0, -200));
-  const up = await scrolled();
-  await page.mouse.wheel(0, 100);
-  await expect.poll(scrolled).toBeGreaterThan(up);
-  await page.evaluate((to) => scrollTo(0, to), stood);
-  const rested = await map.getAttribute("viewBox");
-  // A press that only closed a menu leaves nothing held: the map doesn't follow the pointer
-  await page.locator(".topbar [aria-label='Switch project']").click();
-  await page.mouse.move(room.x + 12, room.y + 12);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(page.locator(".menu")).toHaveCount(0);
-  await page.mouse.move(room.x + 90, room.y + 60, { steps: 4 });
-  await expect(map).toHaveAttribute("viewBox", rested!);
-  // The button lies over a doc dragged into its corner
-  const corner = (await page.locator(".ma-back").boundingBox())!;
-  const held = (await doc.locator(".disc").boundingBox())!;
-  await page.mouse.move(held.x + held.width / 2, held.y + held.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(corner.x + 8, corner.y + 8, { steps: 6 });
-  await page.mouse.up();
-  await page.locator(".ma-back").click();
-  await expect(doc).toHaveAttribute("transform", own!);
-  await expect(map).toHaveAttribute("viewBox", view!);
-  await expect(page.locator(".ma-back")).toHaveCount(0);
-  await doc.locator(".disc").click();
-  await expect(page).toHaveURL(/#docs\?.*doc=/);
 });
 
 test("the atlas: a doc dropped somewhere is there after a reload, until Unpin", async ({
@@ -4730,7 +4477,6 @@ test.describe("the tree motions, everywhere (round 19)", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   for (const [name, hash, line] of [
-    ["Diff", views.diff, ".diffpanes > .sideline"],
     ["the Wizard", views.wizard, ".wizard > .sideline"],
     ["Files", views.files, ".split2 > .sideline"],
     ["Overview", views.overview, ".grid-2 > .sideline"],
@@ -4740,6 +4486,10 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     test(`${name}: Shift and ← moves its line left, Shift and → right, that one alone; kept as the page opens again`, async ({
       page,
     }) => {
+      // Overview has its second column once a PR is open
+      await fakePrs(page, {
+        "wt/big": { number: 13, state: "open", title: "A big record" },
+      });
       await open(page, hash);
       await page.locator(line).waitFor({ state: "attached" });
       const all = () =>
@@ -5134,7 +4884,7 @@ test.describe("each step back is in the project it was taken in", () => {
     await expect(page.locator(".chgpane")).toBeVisible();
     await page.goForward();
     await expect(projectOpen(page)).toHaveText("harbor-api");
-    await expect(page.locator(".hero h1")).toHaveText("harbor-api");
+    await expect(page.locator(".ix h1")).toBeVisible();
     await page.goBack();
     await expect(change).toHaveText("wt/steep-alarm");
     await expect(page.locator(".chgpane")).toBeVisible();
@@ -5180,7 +4930,7 @@ test.describe("each step back is in the project it was taken in", () => {
       "harbor-web is no longer connected"
     );
     await expect(projectOpen(page)).toHaveText("tea-timer");
-    await expect(page.locator(".hero h1")).toHaveText("tea-timer");
+    await expect(page.locator(".ix h1")).toBeVisible();
     await page.goBack();
     await page.goBack();
     await expect(page).toHaveURL(/#files/);
@@ -5188,13 +4938,13 @@ test.describe("each step back is in the project it was taken in", () => {
   });
 });
 
-test("a repo opened from Overview's cards opens with none of the change open here: Review then has its own (ADR-119)", async ({
+test("another repo opens with none of the change open here: Review then has its own (ADR-119)", async ({
   page,
 }) => {
   await serveHarbor(page);
   await open(page, "#overview?entry=branch%3Amain", "dark", "harbor-api");
-  await page.locator(".ov-row", { hasText: "teapot" }).click();
-  await expect(projectOpen(page)).toHaveText("teapot");
+  await switchTo(page, "harbor-web");
+  await expect(projectOpen(page)).toHaveText("harbor-web");
   await expect(page).toHaveURL(/#overview$/);
 });
 
@@ -5366,8 +5116,9 @@ test.describe("the keys stay where they were", () => {
   test("the box, a menu or a dialog closed by Esc gives the focus back to the row it was on", async ({
     page,
   }) => {
+    await fakePrs(page, {}, AWAY.slice(0, 2));
     await open(page, "#overview");
-    const rows = page.locator(".ix-main, .entries .entry");
+    const rows = page.locator(".ix-main");
     await expect(rows.nth(2)).toBeVisible();
     await page.keyboard.press("KeyS");
     await page.keyboard.press("KeyS");
@@ -5498,7 +5249,7 @@ test("on a drawn tree's page, which holds no dialog, the keys that open one open
     await page.keyboard.press(key);
   }
   await page.getByRole("button", { name: "treefy, home" }).click();
-  await expect(page.locator(".hero h1")).toBeVisible();
+  await expect(page.locator(".ix h1")).toBeVisible();
   await expect(page.locator(".scrim, .dock")).toHaveCount(0);
 });
 
@@ -5585,12 +5336,11 @@ test.describe("Files beside a review: what the review says of a file, on the sid
     await open(page, `${at}&side=head&line=1`);
     await expect(marks.first()).toBeVisible();
     await open(page, `${at}&line=1`);
-    await expect(page.locator(".vhead")).toContainText("working tree");
     await expect(page.locator(".fl").first()).toBeVisible();
     await expect(marks).toHaveCount(0);
   });
 
-  test("the search by nodes reads each side's own lines: a hit after the change stays under its node, wherever you searched before", async ({
+  test("the search reads the side picked: a hit after the change is on its line there, wherever you searched before", async ({
     page,
   }) => {
     // The branch puts eight lines over the symbol the node names
@@ -5617,12 +5367,9 @@ test.describe("Files beside a review: what the review says of a file, on the sid
       })
     );
     await open(page, "#files?entry=branch%3Awt%2Fsteep-alarm&find=pour");
-    const group = page.locator(".sx-gh");
-    await page.locator(".sx-sum button", { hasText: "Nodes" }).click();
-    await expect(group).toContainText("steep");
+    await expect(page.locator(".sx-h .ln")).toHaveText("2");
     await page.locator(".sx-q button", { hasText: "After" }).click();
     await expect(page.locator(".sx-h .ln")).toHaveText("10");
-    await expect(group).toContainText("steep");
   });
 
   test("a hit before the change, in a file it moved, opens the file as it was there", async ({
@@ -5679,7 +5426,7 @@ test("Review's tree by the keys and a screen reader: a row is a button named by 
   await expect.poll(left).toBe(all);
 });
 
-test("with less motion asked for, a doc's section picked is there at once, not scrolled to", async ({
+test("with less motion asked for, a doc's node asked for is there at once, not scrolled to", async ({
   page,
 }) => {
   const parts = Array.from({ length: 12 }, (_, i) => `part ${i}`);
@@ -5691,11 +5438,16 @@ test("with less motion asked for, a doc's section picked is there at once, not s
   );
   await page.emulateMedia({ reducedMotion: "reduce" });
   await open(page, views.docs);
-  await page.locator(".rail .li", { hasText: "part 9" }).waitFor();
+  await page.locator(".dsec", { hasText: "part 9" }).waitFor();
   const tops = await page.evaluate(async () => {
     const pane = document.querySelector(".docpanel")!;
-    const pick = [...document.querySelectorAll<HTMLElement>(".rail .li")];
-    pick.find((x) => x.textContent === "part 9")!.click();
+    const all = [...document.querySelectorAll<HTMLElement>(".dsec")];
+    const { sec } = all.find((x) =>
+      x.textContent!.startsWith("part 9")
+    )!.dataset;
+    location.hash += `&node=${sec}`;
+    // The page's own scroll, once it has read the address
+    await new Promise((done) => setTimeout(done, 300));
     const seen = new Set<number>();
     for (let i = 0; i < 30; i++) {
       await new Promise((done) => requestAnimationFrame(done));

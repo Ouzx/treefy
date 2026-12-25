@@ -403,7 +403,6 @@ export function GraphDraw({
   const at = hover && p.pos.has(hover) ? hover : undefined;
   const bright = at ? new Set([at, ...(around.get(at) ?? [])]) : near;
   const lead = at ?? (near ? sel : undefined);
-  const look = docs ? "star" : "dot";
   // What a node is, for the review session to mention
   const at$ = (id: string) => JSON.stringify(docs ? { doc: id } : { pr: id });
   // Each node's line color: a metro line and join take their station's
@@ -412,7 +411,7 @@ export function GraphDraw({
     [nodes]
   );
   return (
-    <g ref={root} class={`graph ${shape} ${look}s ${at ? "hovering" : ""}`}>
+    <g ref={root} class={`graph ${shape} ${at ? "hovering" : ""}`}>
       <g class="g-ground" key={shape}>
         {p.ground.map((g, i) => {
           if (g.kind === "ring") {
@@ -457,7 +456,7 @@ export function GraphDraw({
           if (!l) {
             return null;
           }
-          const cls = `a-doc g-node ${look} ${docs ? "doc" : "pr"} ${n.state} ${sel === n.id ? "sel" : ""} ${at === n.id ? "hot" : ""} ${bright && !bright.has(n.id) ? "dim" : ""}`;
+          const cls = `a-doc g-node ${docs ? "doc" : "pr"} ${n.state} ${sel === n.id ? "sel" : ""} ${at === n.id ? "hot" : ""} ${bright && !bright.has(n.id) ? "dim" : ""}`;
           return (
             <g
               key={n.id}
