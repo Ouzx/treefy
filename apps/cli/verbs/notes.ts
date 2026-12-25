@@ -299,7 +299,7 @@ add leaves a note in the session the app shows, on the change here, for the pers
         ? resolveNote(store, id, reply)
         : reply === undefined
           ? noteById(store, id)!
-          : changeNote(store, id, (n) => ({ ...n, reply }))
+          : changeNote(store, id, ({ edited: _, ...n }) => ({ ...n, reply }))
     );
   },
 };

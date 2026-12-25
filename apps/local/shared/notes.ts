@@ -342,8 +342,8 @@ const ids = (store: string) =>
 
 /**
  * Creates a note in its session, or replaces the one with its id: a sent note edited back in the app, marked edited when your agent
- * read the session since it was sent or last edited, so `treefy notes` says it changed. One your agent resolved stays as it is: a
- * new note goes instead.
+ * read the session since it was sent or last edited, or replied to it, so `treefy notes` says it changed. That reply stays, as the page
+ * sends none. One your agent resolved stays as it is: a new note goes instead.
  */
 export function saveNote(store: string, note: Note) {
   const { edited: _, ...given } = note;
@@ -357,9 +357,16 @@ export function saveNote(store: string, note: Note) {
     }
     const since = was && Date.parse(was.edited ?? was.created);
     const read = f.read ? Date.parse(f.read) : Number.NaN;
+    const reply = given.reply ?? was?.reply;
     const edited =
-      was && read > since! ? new Date().toISOString() : was?.edited;
-    saved = { ...given, ...(edited && { edited }) };
+      was && (read > since! || was.reply !== undefined)
+        ? new Date().toISOString()
+        : was?.edited;
+    saved = {
+      ...given,
+      ...(reply !== undefined && { reply }),
+      ...(edited && { edited }),
+    };
     return { ...f, notes: [...f.notes.filter((n) => n.id !== note.id), saved] };
   });
   return saved;

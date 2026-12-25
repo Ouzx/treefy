@@ -27,6 +27,7 @@ import type {
   Left,
   NeedlessKind,
   Review,
+  ReviewNote,
   Tour,
 } from "@treefy/core";
 import { io as disk } from "@treefy/local/shared/io";
@@ -81,6 +82,9 @@ export function spared(whole: Review, bodies: Bodies) {
       ]
     : [];
 }
+
+/** Whether an open note waits on the person: its agent replied, and they haven't changed it since. */
+export const waits = (n: ReviewNote) => !!n.reply && !n.edited;
 
 const list = (text: string, how: string, items: string[]): Left[] =>
   items.length ? [{ text, how, items }] : [];
@@ -396,7 +400,7 @@ export async function readyOf(dir: string, word?: string) {
       'act on each, then treefy note set <id> --resolve --reply "<what you did>"',
       notesOn.map(
         (n) =>
-          `${n.id}: ${firstLine(n)}${n.reply ? " (you replied, so it waits on the person)" : ""}`
+          `${n.id}: ${firstLine(n)}${waits(n) ? " (you replied, so it waits on the person)" : ""}`
       )
     ),
   ];

@@ -29,6 +29,7 @@ import { io } from "./io";
 import {
   activate,
   active,
+  changeNote,
   deleteNote,
   edit,
   home,
@@ -695,6 +696,18 @@ describe("a session's name, and what your agent has read of it (round 10)", () =
       /- seen \(edited since you read it\)[^\n]*\n {2}Retry three times\./
     );
     expect(listing(store, sessions(store))).not.toMatch(/fresh \(edited/);
+  });
+
+  test("a note your agent replied to and left open, edited in the app, keeps the reply, which the page doesn't send, and is marked edited", () => {
+    const store = `${scratch()}/treefy`;
+    const sent = note("n1", "s1", "2026-11-25T09:00:00.000Z", "Retry twice.");
+    saveNote(store, sent);
+    changeNote(store, "n1", (n) => ({ ...n, reply: "Twice in all?" }));
+    expect(saveNote(store, { ...sent, text: "Twice more." })).toMatchObject({
+      text: "Twice more.",
+      reply: "Twice in all?",
+      edited: expect.any(String),
+    });
   });
 
   test("a note your agent resolved can't go back to a draft: it gets a new note instead", () => {

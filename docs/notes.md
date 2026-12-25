@@ -63,6 +63,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │         an image by anything but a name the server gave, a suggestion not on lines of a file, a place in the app with a view, a pick or words it doesn't know or out of bounds; not sent as JSON → 415
 │   │         the views it knows the app's, Diff's too, and the tours (apps/local/modules/notes/notes.routes.ts#WRITTEN_IN)
 │   ├── 2. Saved by id in its session: a new one added, a known one replaced whole → apps/local/shared/notes.ts#saveNote
+│   │     a reply its agent left on it stays, which the page doesn't send, and the note is marked edited: the person's answer, for the agent to act on (apps/cli/verbs/ready.ts#waits)
 │   │     resolved in the app, or opened again, only that changes, as the file holds the note under its lock: an agent's reply written since stays → POST /api/notes/resolve (apps/local/shared/notes.ts#setResolved, apps/local/app/types.ts#resolvedAs)
 │   ├── 3. The session shown is the agent's → a new one, or one resumed, moves the pointer: PUT /api/sessions/active → apps/local/shared/notes.ts#activate
 │   │     named by a double-click on its name in the window, Enter keeping it, Esc leaving it; never F2, the settings': PUT /api/sessions/name (apps/local/shared/notes.ts#renameSession, apps/local/modules/notes/notes.routes.ts)
