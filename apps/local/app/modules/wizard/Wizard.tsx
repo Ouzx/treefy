@@ -36,7 +36,7 @@ import {
   inField,
   which,
 } from "../../shared/keys";
-import { stateOf, units } from "../../shared/marks";
+import { stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered, useLayer } from "../../shared/Modal";
@@ -71,6 +71,7 @@ import { findOpen, walked } from "../find/FindBar";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
 import {
   AllButton,
@@ -190,7 +191,7 @@ function Walk({
     () => review.docs.map((d) => docView(review, d)),
     [review]
   );
-  const u = useMemo(() => units(review, views), [review, views]);
+  const u = useUnits(review, views);
   // A PR's files checked whole here marked Viewed on GitHub; read here, it's looked at, as in Review
   useViewed(entry?.id, u.files);
   useLooked(id, review);
@@ -290,7 +291,7 @@ function Walk({
   };
   /**
    * A step done, or not again: everything in it marked, its must-read changes too, as you read it whole; one with nothing to mark, read
-   * or not. Whether it wasn't so already.
+   * or not. False where it was so already, or can't be, as it just changed (Review.tsx#check).
    */
   const markStep = (k: number, on: boolean) => {
     const s = steps[k]!;
@@ -302,8 +303,7 @@ function Walk({
     if (on ? s.keys.every(has) : !s.keys.some(has)) {
       return false;
     }
-    check(s.keys, on, u, titles, s.v ? "tree" : "code", true);
-    return true;
+    return check(s.keys, on, u, titles, s.v ? "tree" : "code", true);
   };
   // Every step done, or, once all are, none, at once, as one step undo takes back: their changes, and the steps with nothing to mark
   const checkSteps = (on: boolean) => {
@@ -338,7 +338,9 @@ function Walk({
       return;
     }
     const was = over;
-    markStep(i, true);
+    if (!markStep(i, true) && !doneAt(i)) {
+      return;
+    }
     const skipped = steps.findIndex((_, k) => !doneAt(k));
     if (i < steps.length - 1) {
       next();
@@ -444,15 +446,8 @@ function Walk({
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
-    check(
-      [...keys, ...(on ? wordsWith(keys) : [])],
-      on,
-      u,
-      titles,
-      "code",
-      true
-    );
-    if (!on) {
+    const all = [...keys, ...(on ? wordsWith(keys) : [])];
+    if (!check(all, on, u, titles, "code", true) || !on) {
       return;
     }
     const at = stops.indexOf(c);
@@ -625,7 +620,7 @@ function Walk({
             450
           );
         } else {
-          if (step && !markStep(i, on)) {
+          if (step && !markStep(i, on) && doneAt(i) === on) {
             said(on);
           }
           flash(row());

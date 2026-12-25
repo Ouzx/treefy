@@ -484,6 +484,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     it rings on the click: a press wakes the sound's way out first, kept awake a minute after the last one (apps/local/app/shared/sound.ts#wake, apps/local/app/main.tsx)
 │   │   │     each check a step that undoes instead of asking first: Ctrl or ⌘+Z takes it back, goes back where it was, says what came back and lights it (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
 │   │   │     one the server doesn't take isn't shown as read: what it last had is, and why it wasn't saved (apps/local/app/store.ts#changeReview)
+│   │   │     a press marks and approves nothing that landed as it was made, the change read again as your agent works; it says so, and stays there (apps/local/app/modules/review/news.ts#tooNew)
 │   │   │     an unmark undone leaves each mark as it was, remembering when, at what revision and what lines it marked
 │   │   │     and with Shift, or Ctrl or ⌘+Y, takes it again, there, lit; a new step ends what's left to redo (apps/local/app/store.ts#redo)
 │   │   │     a node's words are marked beside its code, so code read and checked under one node still brings you to the words of the next (ADR-153, packages/core/src/marks.ts#nodeMark)

@@ -957,6 +957,64 @@ test.describe("your agent commits while you read", () => {
     );
   });
 
+  for (const [view, hash, file, press] of [
+    ["Review", "review?node=0", "src/brew.ts", ".onerow.sel .ck"],
+    ["Review, by its key", "review?node=0", "src/brew.ts", undefined],
+    ["Wizard", "wizard?step=0", "src/meta/snapshot.json", ".wnav .primary"],
+    [
+      "Wizard, by its key",
+      "wizard?step=0",
+      "src/meta/snapshot.json",
+      undefined,
+    ],
+    ["Diff", "diff?hunk=0", "src/brew.ts", ".chg.sel .chz"],
+    ["Diff, by its key", "diff?hunk=0", "src/brew.ts", undefined],
+  ] as const) {
+    test(`${view}: what lands as you press is not marked by that press, which says so and leaves you there; the next marks it`, async ({
+      page,
+    }) => {
+      const open = hash.startsWith("diff")
+        ? `file=${encodeURIComponent(file)}`
+        : "doc=docs%2Fbrew.md";
+      await go(page, `#${hash}&entry=${big}&${open}`);
+      const line = page.locator(".cl.add", { hasText: "never called" }).first();
+      const done = () =>
+        page.evaluate(() => document.querySelectorAll(".chg.done").length);
+      const at = press && (await page.locator(press).first().boundingBox());
+      if (at) {
+        await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+        await page.mouse.down();
+      }
+      await committed(
+        {
+          [file]: (text) => text.replace("\n", "\n// never called\n"),
+        },
+        async () => {
+          await page.waitForFunction(
+            () =>
+              [...document.querySelectorAll(".cl.add")].some((x) =>
+                x.textContent?.includes("never called")
+              ),
+            undefined,
+            { polling: "raf", timeout: 15_000 }
+          );
+          await (at ? page.mouse.up() : page.keyboard.press("Space"));
+          await expect(page.locator(".toasts")).toContainText(
+            "This just changed: read it, then mark it"
+          );
+          expect(await done()).toBe(0);
+          await expect(line).toBeVisible();
+          await page.waitForTimeout(700);
+          await page.keyboard.press("Space");
+          await expect
+            .poll(async () => (await done()) > 0 || !(await line.isVisible()))
+            .toBe(true);
+          await page.keyboard.press("Control+KeyZ");
+        }
+      );
+    });
+  }
+
   test("Review: with no card picked, the node stays", async ({ page }) => {
     await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md&node=0.2`);
     await committed({ "docs/brew.md": pot }, async () => {

@@ -346,8 +346,7 @@ export function Panes({
     if (on ? done : !keys.some((k) => marks.value.has(k))) {
       return said(on);
     }
-    check(keys, on, u, titles, o.group ? "code" : "tree", true);
-    return on;
+    return check(keys, on, u, titles, o.group ? "code" : "tree", true) && on;
   };
   /**
    * The words of the nodes shown whose code is all read once `keys` are: they're read over it, so its last card marks them too, or a node
@@ -373,15 +372,8 @@ export function Panes({
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
-    check(
-      [...keys, ...(on ? wordsWith(keys) : [])],
-      on,
-      u,
-      titles,
-      "code",
-      true
-    );
-    if (!on) {
+    const all = [...keys, ...(on ? wordsWith(keys) : [])];
+    if (!check(all, on, u, titles, "code", true) || !on) {
       return;
     }
     const i = items.indexOf(card.at(-1)!);
@@ -834,10 +826,9 @@ export function Panes({
                   "act"
                 )}
                 onClick={() => {
-                  if (!done) {
-                    checkNode(pick, true);
+                  if (done || checkNode(pick, true)) {
+                    goOn(pick);
                   }
-                  goOn(pick);
                 }}
               >
                 {!done && <Check size={14} />}

@@ -29,6 +29,7 @@ import { MAYBE } from "../../types";
 import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
+import { tooNew } from "./news";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** How an action on GitHub that failed is led in: as not done, unless gh never answered and it may be. */
@@ -383,17 +384,15 @@ export function judge(
  */
 export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
   const v = verdicts.value[entry];
-  judge(
-    entry,
-    r,
+  const back =
     k === "approve"
       ? v?.kind === "approved" && heldAt(v.rev, revOf(r))
-        ? undefined
-        : "approved"
-      : v?.kind === "changes"
-        ? undefined
-        : "changes"
-  );
+      : v?.kind === "changes";
+  // Never an approval of what came as it was pressed
+  if (k === "approve" && !back && tooNew()) {
+    return;
+  }
+  judge(entry, r, back ? undefined : k === "approve" ? "approved" : k);
 }
 
 /** Remembers that you looked at a change now, at its revision: what changes after this is new to you. Done as you leave it. */

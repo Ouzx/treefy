@@ -29,7 +29,7 @@ import {
   inField,
   which,
 } from "../../shared/keys";
-import { filesDone, filesOf, span, units } from "../../shared/marks";
+import { filesDone, filesOf, span } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { tally } from "../../shared/noise";
 import {
@@ -72,6 +72,7 @@ import { findOpen } from "../find/FindBar";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { useUnits } from "../review/news";
 import {
   descriptionOf,
   PrText,
@@ -152,7 +153,7 @@ function Cards({
     [review]
   );
   // Review's marks: a card's check here marks what Review's does
-  const u = useMemo(() => units(review, views), [review, views]);
+  const u = useUnits(review, views);
   const titles = useMemo(() => titlesOf(p.catalog, review), [p, review]);
   // A look here is a look at the change, and marks made here remember its revision, as in Review
   useLooked(id, review);
@@ -232,8 +233,7 @@ function Cards({
     if (on ? keys.every(has) : !keys.some(has)) {
       return said(on);
     }
-    check(keys, on, u, titles, "code", true);
-    if (!on) {
+    if (!check(keys, on, u, titles, "code", true) || !on) {
       return;
     }
     const i = items.indexOf(its.at(-1)!);

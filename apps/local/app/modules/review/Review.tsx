@@ -7,7 +7,7 @@ import { docView } from "../../shared/derive";
 import { bulk, checkedAll } from "../../shared/first";
 import { Alert, CheckAll, ChevronRight, Columns } from "../../shared/icons";
 import { caps, hit, inField, KEYS, which } from "../../shared/keys";
-import { filesDone, units } from "../../shared/marks";
+import { filesDone } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { tally } from "../../shared/noise";
@@ -42,6 +42,7 @@ import { PrStack } from "../prs/PrStack";
 import { firstEntry } from "../shell/Shell";
 import { changesFor } from "./cards";
 import { Commits, pickerOpen } from "./Commits";
+import { tooNew, useUnits } from "./news";
 import { LOOSE } from "./one";
 import { Panes, wide } from "./Panes";
 import { Message, useMessage } from "./PrText";
@@ -217,6 +218,7 @@ export function docRows(cat: Catalog, r: Review): OutlineRow[] {
 /**
  * Marks these reviewed or not, a step ⌘Z takes back; a check rings, a tree's (a node, a flow) unlike code's, and brighter when it
  * finishes a flow or the whole change; an uncheck is quiet. Marking many leaves the must-read changes to their own check (shared/first.ts#bulk).
+ * None is marked where one came as the press did (news.ts#tooNew): then it gives false, so what called it stays there.
  */
 export function check(
   asked: readonly string[],
@@ -229,6 +231,9 @@ export function check(
   /** What else the press changed, taken back and made again in the same step: the Wizard's steps with nothing to mark. */
   also?: (on: boolean) => void
 ) {
+  if (on && tooNew(asked)) {
+    return false;
+  }
   const before = marks.value;
   const was = marked.value;
   const { keys, held } = own
@@ -304,6 +309,7 @@ export function check(
   if (on && s.sound && keys.length) {
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
   }
+  return true;
 }
 
 /**
@@ -401,7 +407,7 @@ function Workspace({
     () => review.docs.map((d) => docView(review, d)),
     [review]
   );
-  const u = useMemo(() => units(review, views), [review, views]);
+  const u = useUnits(review, views);
   const prs = (entry && prsHere().get(entry.id)) ?? [];
   // Files, as the header counts them (a tree doc whose changes no code backs among them): each one once every change in it is marked
   const done = filesDone(u.files, m);
