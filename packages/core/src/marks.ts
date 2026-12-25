@@ -376,7 +376,7 @@ const sharedBy = new WeakMap<object, WeakMap<readonly string[], number>>();
 
 /**
  * The earlier version of a hunk you reviewed, of the hunks reviewed in its file: the one sharing most of its lines after the change,
- * half of them at least, the newest on a tie.
+ * half of them at least, or all it had, as one that has grown since; the newest on a tie.
  */
 export function lastReviewed<T extends { lines: string[]; at: string }>(
   now: readonly string[],
@@ -387,10 +387,10 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
   let best: { r: T; shared: number } | undefined;
   for (const r of reviewed) {
     const theirs = after(r.lines);
-    // They share the shorter one's lines at most
+    // They share the shorter one's lines at most, and one of a line or two says little by being there
     if (
-      Math.min(theirs.length, mine.length) * 2 <
-      Math.max(theirs.length, mine.length)
+      mine.length * 2 < theirs.length ||
+      (theirs.length * 2 < mine.length && theirs.length < 3)
     ) {
       continue;
     }
@@ -400,7 +400,11 @@ export function lastReviewed<T extends { lines: string[]; at: string }>(
       known.get(now) ??
       merge(theirs, mine, (a, b) => a === b).filter((s) => s.op === " ").length;
     known.set(now, shared);
-    if (shared * 2 < Math.max(theirs.length, mine.length) || !shared) {
+    if (
+      !shared ||
+      (shared * 2 < Math.max(theirs.length, mine.length) &&
+        shared < theirs.length)
+    ) {
       continue;
     }
     if (

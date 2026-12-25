@@ -90,6 +90,22 @@ describe("movedIn and movedOn: what you checked and has moved since", () => {
     expect(movedOn(u, had, marked, moved, "r2")).toBe(true);
   });
 
+  test("what you checked speaks for one hunk alone: its lines pasted elsewhere are new to you", () => {
+    const twice = changed([
+      [5, ["five"]],
+      [20, ["twenty", "and one"]],
+      [33, ["thirty"]],
+    ]).f;
+    // The lines you checked at 20, again at 33
+    twice.hunks[2] = {
+      ...twice.hunks[2]!,
+      lines: was.f.hunks[1]!.lines.map((l) =>
+        l === "+twenty" ? "+twenty, twice" : l
+      ),
+    };
+    expect(movedIn(of([twice]), had, marked).size).toBe(1);
+  });
+
   test("nothing moved: no switch, whatever you haven't checked", () => {
     const other = changed([[9, ["nine"]]], "src/b.ts").f;
     const u = of([was.f, other]);
@@ -109,6 +125,9 @@ describe("movedIn and movedOn: what you checked and has moved since", () => {
       ]).f,
     ]);
     const none = new Map<string, Marked>();
+    // What you checked in it gone altogether, too
+    const other = of([changed([[33, ["new"]]]).f]);
+    expect(movedOn(other, had, marked, none, "r2")).toBe(true);
     expect(movedOn(more, had, marked, none, "r2")).toBe(true);
     // At the same revision it was there, and you left it for later
     expect(movedOn(more, had, marked, none, "r1")).toBe(false);

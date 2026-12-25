@@ -42,7 +42,8 @@ const nodeOf = (mark: string) => mark.slice(0, mark.lastIndexOf(":"));
 
 /**
  * What you checked and has moved since, by its mark now: a hunk by the lines it shares with one you checked, a node's words by its name.
- * `had` is what you had checked, `of` what each mark remembers. What no mark remembers is new to you, and never here.
+ * `had` is what you had checked, `of` what each mark remembers. What no mark remembers is new to you, and never here; and each mark says
+ * what one thing was, as lines you read are new to you where they're pasted.
  */
 export function movedIn(
   u: Units,
@@ -50,7 +51,7 @@ export function movedIn(
   of: Readonly<Record<string, Marked>>
 ): Map<string, Marked> {
   const live = new Set(u.all);
-  const files = new Map<string, (Marked & { lines: string[] })[]>();
+  const files = new Map<string, Set<Marked & { lines: string[] }>>();
   const words = new Map<string, Marked>();
   for (const [k, m] of Object.entries(of)) {
     if (live.has(k) || !m.lines) {
@@ -62,8 +63,8 @@ export function movedIn(
         words.set(at, m);
       }
     } else {
-      const its = files.get(m.file) ?? [];
-      its.push(m as Marked & { lines: string[] });
+      const its = files.get(m.file) ?? new Set();
+      its.add(m as Marked & { lines: string[] });
       files.set(m.file, its);
     }
   }
@@ -73,9 +74,15 @@ export function movedIn(
       continue;
     }
     const now = u.lines.get(k);
+    const its = now && files.get(now.file);
     const m = now
-      ? lastReviewed(now.lines, files.get(now.file) ?? [])
+      ? lastReviewed(now.lines, [...(its ?? [])])
       : words.get(nodeOf(k));
+    if (m && now) {
+      its!.delete(m as Marked & { lines: string[] });
+    } else if (m) {
+      words.delete(nodeOf(k));
+    }
     // The same lines still, as of a file only made executable since: nothing moved in them
     if (m && now?.lines.join("\n") !== m.lines!.join("\n")) {
       out.set(k, m);
@@ -100,12 +107,17 @@ export function movedOn(
     return true;
   }
   const before = (at: string | undefined) => !!at && !!rev && !heldAt(at, rev);
-  const some = (keys: readonly string[], since: (k: string) => boolean) =>
-    keys.some((k) => !had.has(k)) && keys.some((k) => had.has(k) && since(k));
-  return (
-    (before(said?.rev) && some(u.all, () => true)) ||
-    [...u.files.values()].some((keys) => some(keys, (k) => before(of[k]?.rev)))
+  const more = (keys: readonly string[]) => keys.some((k) => !had.has(k));
+  if (before(said?.rev) && more(u.all) && u.all.some((k) => had.has(k))) {
+    return true;
+  }
+  // Each file you checked something in at an earlier revision, though the change holds none of that any more; a node's words, its doc
+  const read = new Set(
+    Object.entries(of).flatMap(([k, m]) =>
+      before(m.rev) ? [m.file ?? k.slice(2, k.indexOf("#"))] : []
+    )
   );
+  return [...u.files].some(([path, keys]) => read.has(path) && more(keys));
 }
 
 /** How many lines around what moved are shown with it, as git shows them. */

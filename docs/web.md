@@ -513,7 +513,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     what you had checked as you came, and nobody has touched since, is out of the pages and folded in the tree, as what the change leaves alone is (apps/local/app/modules/review/one.ts#oneTree, apps/local/app/modules/wizard/steps.ts#stepsSince)
 │   │   │     what you check while you read stays till you turn it off and on, as your last check is that one then
 │   │   │     a changed file is read as a diff from what it was when you checked it: its line numbers, colors and gaps are a card's own (apps/local/app/modules/review/since.ts#fileSince, packages/core/src/marks.ts#movedSince)
-│   │   │     a hunk is known by the lines it shares with one you checked, half of them or more, a node by its name; each pair compared once (apps/local/app/modules/review/since.ts#movedIn, packages/core/src/marks.ts#lastReviewed)
+│   │   │     a hunk is known by the lines it shares with one you checked, half of them or all it had, a node by its name; one check says what one thing was, so lines you read are new where they're pasted (apps/local/app/modules/review/since.ts#movedIn, packages/core/src/marks.ts#lastReviewed)
 │   │   │     a node's words say what moved in them since you read them; as you left them, they're plain (apps/local/app/modules/review/one.ts#hadOf, apps/local/app/modules/review/prose.ts#linesOf)
 │   │   │     turned, what you read stays where it is on screen, or gives way to the nearest that's new to you (apps/local/app/modules/review/Panes.tsx, apps/local/app/modules/review/since.ts#useStill)
 │   │   │     at once on 1,500 files: what's in view first, the rest of a long list a few a frame (apps/local/app/shared/grow.tsx#Grow)

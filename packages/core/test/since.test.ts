@@ -53,6 +53,15 @@ describe("movedSince: a hunk as a diff from what it was when you checked it", ()
 });
 
 describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
+  test("one that has grown to many times what you read, all of that still in it", () => {
+    const read = { lines: [" a", "-x", "+b", " c"], at: "2026-12-01" };
+    const more = Array.from({ length: 20 }, (_, i) => `+${i}`);
+    expect(lastReviewed([" a", "-x", "+b", " c", ...more], [read])).toBe(read);
+    expect(
+      lastReviewed([" a", "-x", "+B", " c", ...more], [read])
+    ).toBeUndefined();
+  });
+
   const at = (h: number) =>
     `2026-11-28T${String(h).padStart(2, "0")}:00:00.000Z`;
 
@@ -67,12 +76,17 @@ describe("lastReviewed: the earlier version of a hunk you reviewed", () => {
     expect(lastReviewed(now, [])).toBeUndefined();
   });
 
-  test("a mark that can't share half the longer of the two is passed over by its length alone", () => {
+  test("a mark of a line or two is passed over by its length alone, as is one of more than twice the lines", () => {
     const now = Array.from({ length: 9 }, (_, i) => `+${i}`);
-    const few = { lines: now.slice(0, 4), rev: "r1", at: at(9) };
+    const few = { lines: now.slice(0, 2), rev: "r1", at: at(9) };
+    const many = {
+      lines: [...now, ...now.map((l) => `${l}!`), "+x"],
+      rev: "r3",
+      at: at(10),
+    };
     const half = { lines: now.slice(0, 5), rev: "r2", at: at(8) };
     vi.mocked(merge).mockClear();
-    expect(lastReviewed(now, [few])).toBeUndefined();
+    expect(lastReviewed(now, [few, many])).toBeUndefined();
     expect(merge).not.toHaveBeenCalled();
     expect(lastReviewed(now, [few, half])).toBe(half);
   });

@@ -70,6 +70,8 @@ const TITLE = 16;
 /** What the page is made of: a node's title and words, or a card under them. */
 interface Block {
   id: string;
+  /** What it was drawn by: a card by any of its changes, as its first may go. */
+  by: readonly string[];
   p: Piece;
   its?: Item[];
   /** Its file's first card there: the calls on the whole file are read on it. */
@@ -84,11 +86,13 @@ function blocksOf(page: readonly Piece[], u: Units): Block[] {
   return page.flatMap((p) => [
     {
       id: p.o.key,
+      by: [p.o.key],
       p,
       high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
     },
     ...cardsOf(p.items).map(({ its, lead }) => ({
       id: `${p.o.key}\n${its[0]!.key}`,
+      by: its.map((x) => `${p.o.key}\n${x.key}`),
       p,
       its,
       lead,
@@ -179,16 +183,18 @@ export function Page({
 
   // The blocks drawn, by their ids, so they stay drawn as the page changes around them: the pick's always, for the keys to go to
   const [drawn] = useState(() => new Set(start && [start.id]));
+  const has = (b: Block) => b.by.some((k) => drawn.has(k));
+  const put = (b: Block) => b.by.forEach((k) => drawn.add(k));
   const [, redraw] = useState(0);
   const own = at.get(pick.key);
   for (let i = firstOf(pick) ?? 0; own !== undefined && i <= own; i++) {
-    drawn.add(blocks[i]!.id);
+    put(blocks[i]!);
   }
   const held = (b: Block) =>
     b.p.o === pick && b.its?.some((x) => x.key === change);
   const card = change === undefined ? undefined : blocks.find(held);
   if (card) {
-    drawn.add(card.id);
+    put(card);
   }
 
   // A block that says what it said is passed over, as a change read to its end has hundreds of cards
@@ -259,7 +265,7 @@ export function Page({
     }
   };
   for (const [i, b] of blocks.entries()) {
-    if (drawn.has(b.id)) {
+    if (has(b)) {
       shut();
       from.push(i);
       out.push(draw(b));
@@ -285,7 +291,7 @@ export function Page({
   const blockAt = (y: number) => {
     const k = lastAt(els.current.length, (i) => topOf(els.current[i]!), y);
     let i = from[k]!;
-    if (!drawn.has(blocks[i]!.id)) {
+    if (!has(blocks[i]!)) {
       const z = zoomOf();
       const end = from[k + 1] ?? blocks.length;
       let top = topOf(els.current[k]!);
@@ -319,9 +325,8 @@ export function Page({
     const last = blockAt(pane.top + pane.high + past * 1.2);
     let more = false;
     for (let i = blockAt(pane.top - past); i <= last; i++) {
-      const { id } = blocks[i]!;
-      more ||= !drawn.has(id);
-      drawn.add(id);
+      more ||= !has(blocks[i]!);
+      put(blocks[i]!);
     }
     if (more) {
       redraw((n) => n + 1);
@@ -342,7 +347,7 @@ export function Page({
       };
     }
   };
-  const isDrawn = (i: number) => drawn.has(blocks[i]!.id);
+  const isDrawn = (i: number) => has(blocks[i]!);
   /**
    * Tells what's read once the page is scrolled by hand; `anew`, by where the page stands alone: after a jump into what wasn't drawn, or
    * a change of the page under what was read.
@@ -455,7 +460,7 @@ export function Page({
     }
     lit.current = els.current.filter((_, k) => {
       const b = blocks[from[k]!]!;
-      return drawn.has(b.id) && on.has(b.p.o);
+      return has(b) && on.has(b.p.o);
     });
     for (const el of lit.current) {
       el.dataset.on = card ? "card" : "node";
@@ -466,7 +471,8 @@ export function Page({
     /** Brings a block's top, `off` px under it, to the pane's. */
     const go = (id: string, off: number, cut: boolean) => {
       const pane = paneOf();
-      if (!pane || !at.has(id) || !drawn.has(id)) {
+      const el = els.current[from.indexOf(at.get(id) ?? -1)];
+      if (!pane || !el || !has(blocks[at.get(id)!]!)) {
         return false;
       }
       line.current = undefined;
@@ -474,7 +480,6 @@ export function Page({
       const under =
         pane.el.querySelector<HTMLElement>(":scope > .totree")?.offsetHeight ??
         0;
-      const el = els.current[from.indexOf(at.get(id)!)]!;
       glide(
         pane.el,
         () =>
@@ -545,7 +550,6 @@ export function Page({
         if (!spot || i === undefined) {
           return false;
         }
-        drawn.add(blocks[i]!.id);
         const el = els.current[from.indexOf(i)];
         // A card may be far shorter now than where it was read to
         const high = (el?.getBoundingClientRect().height ?? 0) / zoomOf();
