@@ -789,6 +789,37 @@ test.describe("a change read by Space alone, to its verdict", () => {
   });
 });
 
+test("every change, file by file, is a view of the change you turned it on for: a node gone to is read in its place, another change opens on its tree", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0`);
+  const head = page.locator(".oneread > h2");
+  const every = async () => {
+    await page.keyboard.press("Shift+KeyF");
+    await page.getByRole("menuitemradio", { name: /file by file/ }).click();
+    await page.keyboard.press("Escape");
+    await expect(head).toHaveText("Every change, file by file");
+  };
+  await every();
+  // The one picked before it too
+  for (const [words, name] of [
+    ["the water heated", /brewing a cup/i],
+    ["turns bitter", /steep/],
+  ] as const) {
+    await page.keyboard.press("Control+KeyF");
+    await page.keyboard.type(words);
+    await page.keyboard.press("Enter");
+    await expect(head).toHaveText(name);
+    await page.keyboard.press("Escape");
+    await every();
+  }
+  await page.keyboard.press("Digit3");
+  await expect(page.locator(".wizard")).toBeVisible();
+  await page.keyboard.press("Digit2");
+  await expect(head).toHaveText(/brewing a cup/i);
+});
+
 test.describe("your agent commits while you read", () => {
   test.use({ viewport: { width: 1440, height: 700 } });
 

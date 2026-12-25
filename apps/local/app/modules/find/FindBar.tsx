@@ -41,6 +41,7 @@ import {
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
+import { wide } from "../review/Panes";
 import {
   cursorTo,
   find,
@@ -592,6 +593,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
   if (wizard) {
     patch({ step: l.step });
   } else if (s.kind === "node") {
+    wide.value = false;
     patch({
       mode: "split",
       doc: s.doc,
@@ -816,6 +818,7 @@ export async function showPlace(a: Anchor) {
     if (id === undefined) {
       return;
     }
+    wide.value = false;
     if (r.doc !== a.doc || r.node !== id) {
       patch({ doc: a.doc, node: id, file: undefined, hunk: undefined });
       await drawn();

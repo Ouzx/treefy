@@ -76,7 +76,7 @@ import {
 import { folded, Tree } from "./Tree";
 import { useAltWheel, wheelStop } from "./wheel";
 
-/** Every change of the review beside the tree, file by file, in place of the picked node's; the filter's menu turns it. */
+/** Every change of the review beside the tree, file by file, in place of the picked node's; the filter's menu turns it, for that visit. */
 export const wide = signal(false);
 
 /** A node beside the tree as it's read: itself, or one of those a pick shows together, with its changes the filter lets through. */
@@ -211,6 +211,8 @@ export function Panes({
   const items = cards.flat();
   const item = items.find((x) => x.key === change);
   const cardOf = (it: Item) => cards.find((c) => c.includes(it)) ?? [it];
+
+  useEffect(() => () => void (wide.value = false), []);
 
   const panes = useRef<HTMLDivElement>(null);
   const treeBox = useRef<HTMLDivElement>(null);
