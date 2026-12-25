@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals";
 import type { Review } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import {
   useEffect,
   useLayoutEffect,
@@ -96,12 +97,15 @@ export function Panes({
   views,
   u,
   gen,
+  end,
 }: {
   review: Review;
   views: DocView[];
   u: Units;
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
+  /** What's next once all of it is read: the verdict. */
+  end: ComponentChildren;
 }) {
   const at = route.value;
   const p = project.value!;
@@ -845,6 +849,13 @@ export function Panes({
                 {done ? "Next" : next ? "Reviewed, next" : "Reviewed"}
               </button>
               {next && <span class="faint">{next.name}</span>}
+            </div>
+          )}
+          {/* After words of its own, so a second press where the button was judges nothing */}
+          {end && (
+            <div class="onenext">
+              <span class="faint">All of it is reviewed</span>
+              {end}
             </div>
           )}
         </article>

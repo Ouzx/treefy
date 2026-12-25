@@ -709,6 +709,47 @@ test.describe("a change read by Space alone, to its verdict", () => {
     await expect(page).toHaveURL(/#wizard/);
   });
 
+  test("Review by the mouse alone, on a laptop and a phone: what comes after its last node is the verdict, in sight, never under the pointer", async ({
+    page,
+  }) => {
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 700 });
+      await go(page, `#review?entry=${steep}`);
+      if (width === 390) {
+        await page.locator(".onerow").nth(1).click();
+      }
+      const next = page.locator(".onenext .btn.primary", {
+        hasText: "Reviewed",
+      });
+      for (let left = 3; left; left--) {
+        await next.scrollIntoViewIfNeeded();
+        await next.click();
+      }
+      await expect(read(page)).toHaveText("5/5");
+      const approve = page.getByRole("button", { name: "Approve" });
+      await expect(approve).toHaveCount(1);
+      await expect(approve).toBeInViewport();
+      expect(
+        await page.evaluate(() =>
+          document.querySelector(":is(.vbtn, .vbtn *):hover")
+        )
+      ).toBeNull();
+      await approve.click();
+      await expect(approve).toHaveText(/Approved/);
+      // Some of it to read again, and what was said of it is in the header, beside the count
+      await page.locator(".chg .ch .ck").first().click();
+      await expect(page.locator(".rhead .vbtn.ok")).toHaveClass(/on/);
+      await expect(approve).toHaveCount(1);
+      // As it came, for the next
+      await approve.click();
+      for (const back of [0, 1, 2, 3, 4]) {
+        await page.keyboard.press("Control+KeyZ");
+        await page.waitForTimeout(back ? 80 : 200);
+      }
+      await expect(read(page)).toHaveText("0/5");
+    }
+  });
+
   for (const view of ["review", "wizard", "diff"]) {
     test(`${view}: Space held down marks what's picked once, never the rest you haven't read`, async ({
       page,

@@ -481,6 +481,7 @@ function Workspace({
     return () => document.removeEventListener("keydown", keys);
   });
   const total = u.files.size;
+  const over = total > 0 && done === total;
   const [pr] = prs;
   // A commit by itself goes by what it says
   const lone = entry?.target.kind === "commit";
@@ -570,8 +571,8 @@ function Workspace({
                 {done}/{total}
               </span>
             </span>
-            {/* All read, what's left is to say so */}
-            {whole && (done === total || verdicts.value[id]) && (
+            {/* What was said of it, and with nothing in it to check, what to say; all read, that comes where the reading ends (Panes) */}
+            {whole && !over && (!total || verdicts.value[id]) && (
               <VerdictBar entry={id} r={whole} />
             )}
           </div>
@@ -580,7 +581,13 @@ function Workspace({
           <Rounds review={review} />
         </div>
       </ZenHead>
-      <Panes review={review} views={views} u={u} gen={gen} />
+      <Panes
+        review={review}
+        views={views}
+        u={u}
+        gen={gen}
+        end={whole && over && <VerdictBar entry={id} r={whole} words />}
+      />
     </div>
   );
 }

@@ -349,6 +349,7 @@
 /* What comes after it, where its code ends */
 .onenext {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
   margin-top: 24px;
@@ -357,6 +358,12 @@
 @media (max-width: 900px) {
   .oneread {
     padding-inline: 16px;
+  }
+}
+/* On a line of its own, the verdict keeps to the right: at the left was the button that led to it, the finger still there */
+@media (max-width: 560px) {
+  .onenext .verdict {
+    margin-left: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {
