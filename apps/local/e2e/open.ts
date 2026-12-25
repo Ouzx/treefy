@@ -3,8 +3,8 @@ import type { Page } from "@playwright/test";
 /**
  * Opens the app at a route, in a theme, with its tour offered already and the review session folded, at a time that never moves, or
  * not `fixed`, on the browser's own timers: a fixed clock runs each frame's callbacks as timers of its own, apart from the frame; on a
- * project the server serves, else the one it started with; in a color theme, else treefy's; with `more` settings, the whole file's by
- * default.
+ * project the server serves, else the one it started with; in a color theme, else treefy's; with no picture behind it, and with `more`
+ * settings, the whole file's by default.
  */
 export async function open(
   page: Page,
@@ -27,7 +27,13 @@ export async function open(
     ([theme, colors, more]) => {
       localStorage.setItem(
         "treefy:settings",
-        JSON.stringify({ toured: true, theme, colors, ...more })
+        JSON.stringify({
+          toured: true,
+          theme,
+          colors,
+          picture: "none",
+          ...more,
+        })
       );
       localStorage.setItem("treefy:session-open", "false");
     },

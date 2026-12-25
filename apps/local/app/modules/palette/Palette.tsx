@@ -26,6 +26,7 @@ import { Kind } from "../../shared/Crumbs";
 import {
   Book,
   Branch,
+  Clock,
   Code,
   Columns,
   Commit as CommitIcon,
@@ -43,11 +44,11 @@ import {
   PullRequest,
   Pulse,
   Question,
+  Refresh,
   Search,
   Swatches,
   Tree,
   Wand,
-  Refresh,
 } from "../../shared/icons";
 import { byRank } from "../../shared/inbox";
 import { noRepeats } from "../../shared/keys";
@@ -438,6 +439,11 @@ export function Palette() {
       () => (zen.value = !zen.value),
       "zen"
     );
+    if (src.value.timesheet) {
+      act("Timesheet: how long you read each change", <Clock />, () =>
+        go({ view: "time" })
+      );
+    }
     act("Filter the files", <Code />, filterFiles, "filter");
     act("Settings", <Gear />, () => (settingsOpen.value = true), "settings");
     act(

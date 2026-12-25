@@ -51,6 +51,21 @@ export interface Link {
   lines?: { side: Diff; first: number; last: number };
 }
 
+/**
+ * The lines a node's part is (FORMAT.md, Part), as the code it names by its own words resolves them, in the file after the change ('+'),
+ * a removed node's in the file before it ('-'); and whether the change touches them. One that fits no place, or two, is a flag instead.
+ */
+export interface Part {
+  doc: string;
+  node: string;
+  ref: string;
+  file: string;
+  side: Diff;
+  first: number;
+  last: number;
+  changed: boolean;
+}
+
 /** What a machine can tell before anyone reads; `text` says it in a line. */
 export type Flag =
   | {
@@ -81,7 +96,8 @@ export interface Review {
   files: FileChange[];
   links: Link[];
   flags: Flag[];
-  /** Left out when there is none. */
+  /** Each case's own lines, by the docs' order; this and what's under it left out when there are none. */
+  parts?: Part[];
   needless?: Needless[];
 }
 

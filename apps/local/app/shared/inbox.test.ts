@@ -1,10 +1,12 @@
 import { describe, expect, test } from "vitest";
 
-import type { Entry, Note, Pr } from "../types";
+import type { Entry, Lane, Note, Pr } from "../types";
 import {
   benched,
   echoes,
   groupOf,
+  laneEntry,
+  OVERVIEW,
   LATELY,
   rowsOf,
   sortOf,
@@ -644,6 +646,51 @@ describe("groupOf: the sections in order, the empty ones left out, each newest f
   });
 });
 
+describe("laneEntry: the change a lane of where work stands opens, and whose section it shows", () => {
+  const lane = (more: Partial<Lane> = {}): Lane => ({
+    name: "feat-b",
+    tip: {
+      rev: "c1",
+      short: "c1",
+      subject: "b",
+      author: "a",
+      date: before(HOUR),
+    },
+    fork: "c0",
+    at: 0,
+    ahead: 2,
+    behind: 0,
+    ...more,
+  });
+  const dirty = new Set(["/repo/worktrees/wt-b"]);
+
+  test("its branch's, ahead of the base; its worktree's when only uncommitted changes there show it, as a fresh agent's worktree has", () => {
+    expect(laneEntry(lane(), dirty)).toBe("branch:feat-b");
+    expect(laneEntry(lane({ worktree: "/repo/worktrees/wt-b" }), dirty)).toBe(
+      "branch:feat-b"
+    );
+    expect(
+      laneEntry(lane({ ahead: 0, worktree: "/repo/worktrees/wt-b" }), dirty)
+    ).toBe("worktree:/repo/worktrees/wt-b");
+    expect(
+      laneEntry(lane({ ahead: 0, worktree: "/repo/worktrees/wt-c" }), dirty)
+    ).toBe("branch:feat-b");
+  });
+});
+
+describe("OVERVIEW: what's next, in the order Overview shows it", () => {
+  test("the sections waiting on someone first, Your turn at the top; then where work stands; then merged lately", () => {
+    expect(OVERVIEW).toEqual([
+      "yours",
+      "agent",
+      "merge",
+      "writing",
+      "lanes",
+      "merged",
+    ]);
+  });
+});
+
 describe("rowsOf and a branch that moved past its PR", () => {
   test("a merged or closed PR is a branch's only while the branch is where it was; moved on, its row is the branch's alone", () => {
     const e: Entry = {
@@ -673,28 +720,20 @@ describe("rowsOf and a branch that moved past its PR", () => {
 });
 
 describe("echoes: a row's why that only says what its section's title does", () => {
-  test("not reviewed yet under Your turn, approved with its checks passing under Ready to merge, a worktree's uncommitted changes, which its name says, merged under Merged lately; any why that says more stays", () => {
-    for (const [section, why] of [
-      ["yours", "waiting on your review"],
-      ["yours", "not reviewed yet"],
-      ["merge", "approved"],
-      ["merge", "approved on GitHub, checks passing"],
-      ["merge", "every change reviewed, checks passing"],
-      ["writing", "uncommitted changes"],
-      ["merged", "merged"],
-    ] as const) {
-      expect(echoes({ section, why }), why).toBe(true);
-    }
+  test("waiting on your review under Your turn, merged under Merged lately; any why that says more stays", () => {
+    expect(echoes({ section: "yours", why: "waiting on your review" })).toBe(
+      true
+    );
+    expect(echoes({ section: "merged", why: "merged" })).toBe(true);
     for (const [section, why] of [
       ["yours", "new changes since you looked"],
+      ["yours", "not reviewed yet"],
       ["yours", "changed since you looked"],
       ["agent", "1 must-fix open"],
-      ["merge", "approved, checks running"],
-      ["merge", "every change reviewed, no PR yet"],
       ["merged", "merged; its branch is still here"],
       ["writing", "a draft PR"],
     ] as const) {
-      expect(echoes({ section, why }), why).toBe(false);
+      expect(echoes({ section, why })).toBe(false);
     }
   });
 });

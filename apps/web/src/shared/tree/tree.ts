@@ -44,11 +44,14 @@ export interface Row {
 
 type Ref = Extract<Span, { kind: "coderef" }>;
 
-/** Spans with the code references taken out, into `refs`; a group left with nothing but brackets and spaces goes too. */
+/** Spans with the code references taken out, into `refs`, and the words of a part of the code; a group left with nothing but brackets and spaces goes too. */
 const strip = (list: Span[], refs: Ref[]): Span[] =>
   list.flatMap((s): Span[] => {
     if (s.kind === "coderef") {
       return (refs.push(s), []);
+    }
+    if (s.kind === "part") {
+      return [];
     }
     if (!("spans" in s)) {
       return [s];

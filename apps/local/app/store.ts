@@ -33,9 +33,10 @@ export type View =
   | "prs"
   | "files"
   | "diff"
-  | "draw";
-/** The views with a tab and a key: all but a drawn tree's page, which is reached by a paste or a link. */
-export type Tab = Exclude<View, "draw">;
+  | "draw"
+  | "time";
+/** The views with a tab and a key: all but a drawn tree's page, reached by a paste or a link, and the timesheet, by its timer or the box. */
+export type Tab = Exclude<View, "draw" | "time">;
 export type Mode = "split" | "pr";
 const VIEWS: View[] = [
   "overview",
@@ -46,6 +47,7 @@ const VIEWS: View[] = [
   "docs",
   "diff",
   "draw",
+  "time",
 ];
 
 /** Where the app stands: the view, and what it shows. */
@@ -136,6 +138,9 @@ export interface Settings {
   theme: "system" | "light" | "dark";
   /** The color theme, a palette the theme picks the light or the dark of. */
   colors: (typeof COLORS)[number]["id"];
+  /** The picture behind the app: treefy's own, yours, or none; and its blur, in pixels (modules/background, ADR-161). */
+  picture: "ours" | "yours" | "none";
+  blur: number;
   sound: boolean;
   volume: number;
   wrap: boolean;
@@ -170,6 +175,8 @@ export interface Settings {
 export const DEFAULTS: Settings = {
   theme: "system",
   colors: "treefy",
+  picture: "ours",
+  blur: 8,
   sound: true,
   volume: 0.6,
   wrap: false,

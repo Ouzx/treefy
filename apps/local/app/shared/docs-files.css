@@ -15,7 +15,7 @@
 }
 .side {
   border-right: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
   min-height: 0;
   display: flex;
   flex-direction: column;

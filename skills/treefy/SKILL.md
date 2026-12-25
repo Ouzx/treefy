@@ -73,6 +73,8 @@ To set treefy up in a repo: `treefy init`; then find the processes a person woul
 
 1. Before: `treefy docs <file>...` lists the nodes that name those files. Read them first; the plugin hands them to you on your first edit of a file.
 2. In the same change, update what it makes wrong; a process you touch with no tree doc gets one, on a branch with no docs at all too: the person reviews by the trees, so a change with none shows them an empty page, and a tree in the PR's description doesn't stand in for it. Where you guess (an assumption, a case you didn't try), say so: `treefy doubt add <file>:<first>[-<last>] "<why>"`, always in must-read code, and delete it once it's settled.
+   - The person reads the nodes your change touches as one page, top to bottom, each node's words with its code under them. So each says, in a sentence or two in its section, what is different now and why, and names that code: a bare title over a diff leaves them to work it out.
+   - Put code where it's explained: a file no node names lands at the page's end, under no words at all.
 3. After: `treefy review` shows each flow the change touches beside its code, and flags what doesn't match. Fix what each points at. What is right as it is (a rename, a doc catching up with old code, another worktree changing the same doc), answer by its id in `treefy flags`: `treefy flag set <id> "<why>"` keeps it for the PR's body. Say why the code needs no node; that no doc covers it yet is no answer, and beside must-read code there is none. The plugin holds your stop once while flags are open.
 
 ## Pull requests

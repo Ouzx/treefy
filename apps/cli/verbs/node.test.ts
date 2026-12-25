@@ -162,6 +162,27 @@ describe("one node of a tree doc", () => {
     expect(at(dir, "docs/upload.md")).toContain("├── 1. Send it → sent\n");
   });
 
+  test("a case's part of the code that fits two places there is flagged as it's written, with how to mend it", async () => {
+    const dir = fx.repo({
+      "src/job.ts":
+        "export function send() {\n  if (a) {\n    return 1;\n  }\n  return 2;\n}\n",
+      "docs/index.md":
+        "# Jobs\n\n```tree\njobs → src/job.ts#send\n└── none\n```\n",
+    });
+    expect(
+      await say(dir, ["node", "set", "docs/index.md#none", "none #`return`"])
+    ).toBe(
+      `${t(
+        "Wrote docs/index.md; the review flags it, each with its fix:",
+        "- docs/index.md › none: #`return`: starts 2 places in send of src/job.ts, lines 3 and 5 → copy the words its one place starts with, a few more where two start so, or drop it",
+        "docs/index.md#none"
+      )}\n`
+    );
+    expect(
+      await say(dir, ["node", "set", "docs/index.md#none", "none #`return 1`"])
+    ).toBe("Wrote docs/index.md.\ndocs/index.md#none\n");
+  });
+
   test("deleted, its sections said; a link left to it is named with its fix, in whatever doc", async () => {
     const dir = made();
     expect(await say(dir, ["node", "delete", "docs/upload.md#Send it"])).toBe(

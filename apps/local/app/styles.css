@@ -51,9 +51,13 @@
 @import "./modules/review/since-commits.css";
 @import "./modules/prs/prs.css";
 @import "./modules/overview/inbox.css";
+@import "./modules/overview/lanes.css";
+@import "./modules/overview/mini-atlas.css";
+@import "./modules/time/time.css";
 @import "./modules/overview/merge-order.css";
 @import "./modules/help/tour.css";
 @import "./shared/glass.css";
+@import "./modules/background/background.css";
 @import "./shared/calls.css";
 @import "./shared/line-calls.css";
 @import "./shared/glow.css";

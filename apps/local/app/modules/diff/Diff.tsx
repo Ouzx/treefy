@@ -20,6 +20,7 @@ import {
   Diff as DiffIcon,
   External,
   FileIcon,
+  PanelRight,
 } from "../../shared/icons";
 import {
   controlOf,
@@ -49,6 +50,7 @@ import {
   revealCard,
   unreveal,
 } from "../../shared/scroll";
+import { SideLine } from "../../shared/SideLine";
 import { pressKey, tip } from "../../shared/Tip";
 import { plural, store as kept } from "../../shared/util";
 import {
@@ -94,6 +96,7 @@ import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
+import { FilesPane } from "./FilesPane";
 
 /** Diff: a plain review of a change, file by file as GitHub's Files changed, with Review's cards and keys; no tree docs needed. */
 export function DiffView() {
@@ -133,7 +136,7 @@ export function DiffView() {
   return <Cards key={id} id={id} review={review} entry={entryIn(p, id)} />;
 }
 
-/** The change's cards, a file each; the keys walk them as they walk Review's changes. */
+/** The change's cards, a file each, beside the list of its files; the keys walk the cards as they walk Review's changes. */
 function Cards({
   id,
   review,
@@ -186,6 +189,18 @@ function Cards({
   const selItem = items.find((x) => x.key === sel);
   const cardOf = (it: Item) =>
     cards.find((c) => c.its.includes(it))?.its ?? [it];
+  // The files' list beside the cards: on at first, kept as you leave it
+  const [showFiles, setShowFiles] = useState(() =>
+    kept.get("treefy:diff-files", true)
+  );
+  // In a change of many files, a frame after the cards: they never wait for it
+  const [listed, setListed] = useState(byFile.size < 60);
+  useEffect(() => {
+    const t = setTimeout(() => setListed(true), 0);
+    return () => clearTimeout(t);
+  }, []);
+  const flipFiles = () =>
+    setShowFiles((was) => (kept.set("treefy:diff-files", !was), !was));
   const pane = useRef<HTMLElement>(null);
   // A rewritten change opens old beside new where the pane is wide enough
   useWidth(pane);
@@ -351,6 +366,7 @@ function Cards({
         "split",
         "space",
         "filter",
+        "rightPanel",
         "approve",
         "changes",
         "github",
@@ -467,6 +483,8 @@ function Cards({
         } else {
           toast("This change has no PR message");
         }
+      } else if (k === "rightPanel") {
+        flipFiles();
       } else if (k === "approve" || k === "changes") {
         // The verdict, Review's: R approves, Shift and R asks for changes, each pressed again taking it back
         judgeKey(k, id, review);
@@ -507,8 +525,21 @@ function Cards({
           off={fresh.length - items.length}
           what="changes"
         />
+        <button
+          type="button"
+          class="iconbtn ptoggle"
+          onClick={flipFiles}
+          aria-pressed={showFiles}
+          aria-label="The list of files"
+          {...tip(
+            showFiles ? "Hide the list of files" : "Show the list of files",
+            "rightPanel"
+          )}
+        >
+          <PanelRight />
+        </button>
       </Head>
-      <div class="diffpanes">
+      <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
           {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}
           {src.value.prBody &&
@@ -590,6 +621,30 @@ function Cards({
             </Empty>
           )}
         </section>
+        {showFiles && <SideLine name="files" keys />}
+        {showFiles && (
+          <aside class="pane filespane" aria-label="The changed files">
+            {listed && (
+              <FilesPane
+                review={review}
+                u={u}
+                titles={titles}
+                gen={gen}
+                current={r.file}
+                onPick={(path) => {
+                  const it = all.find((x) => x.f.path === path);
+                  // Whatever a press on a card picked before it, its card comes up, the one picked already too
+                  pressed();
+                  if (it && it.f.path === r.file) {
+                    revealCard(cardEl(sel), undefined, sel);
+                  } else if (it) {
+                    pick(it);
+                  }
+                }}
+              />
+            )}
+          </aside>
+        )}
       </div>
     </div>
   );

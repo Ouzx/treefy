@@ -21,6 +21,7 @@ import { build, fresh, sources } from "./build";
 import { appRoutes } from "./modules/app/app.routes";
 import { asset, built, embedded } from "./modules/app/assets";
 import { openFile, showApp } from "./modules/app/open";
+import { backgroundRoutes } from "./modules/background/background.routes";
 import { codeRoutes } from "./modules/code/code.routes";
 import { drawRoutes } from "./modules/draw/draw.routes";
 import { filesRoutes } from "./modules/files/files.routes";
@@ -28,6 +29,7 @@ import { linkedRoutes } from "./modules/linked/linked.routes";
 import { liveRoutes } from "./modules/live/live.routes";
 import { marksRoutes } from "./modules/marks/marks.routes";
 import { notesRoutes } from "./modules/notes/notes.routes";
+import { overviewRoutes } from "./modules/overview/overview.routes";
 import { gh as ghCli } from "./modules/prs/prs";
 import type { Gh } from "./modules/prs/prs";
 import { prsRoutes } from "./modules/prs/prs.routes";
@@ -39,6 +41,7 @@ import { reposRoutes } from "./modules/repos/repos.routes";
 import { fetchRemote } from "./modules/repos/sync";
 import { reviewRoutes } from "./modules/review/review.routes";
 import { tasksRoutes } from "./modules/tasks/tasks.routes";
+import { timeRoutes } from "./modules/time/time.routes";
 import { pruneOld } from "./shared/clean";
 import { safe } from "./shared/data";
 import { fail, hashOf, message } from "./shared/http";
@@ -344,6 +347,8 @@ export async function serve({
       liveRoutes,
       drawRoutes,
       recordRoutes,
+      timeRoutes,
+      backgroundRoutes,
     ]) {
       const answer = await routes(ask, served);
       if (answer) {
@@ -375,6 +380,7 @@ export async function serve({
       prsRoutes,
       tasksRoutes,
       linkedRoutes,
+      overviewRoutes,
     ]) {
       const answer = await routes(ask, repo, served);
       if (answer) {

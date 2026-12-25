@@ -285,7 +285,7 @@ test.describe("a press never moves what it's on from under the pointer", () => {
 test.describe("the frame holds what a review needs, and no more", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the top bar: treefy, the project, the change, the search, Refresh, Settings, Help", async ({
+  test("the top bar: treefy, the project, the change, the search, the time on it, Refresh, Settings, Help", async ({
     page,
   }) => {
     await open(page, `#wizard?entry=${steep}&step=0`);
@@ -299,6 +299,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Ttea-timer",
       "wt/steep-alarm",
       "Search and run commands",
+      "0m on this change: the timesheet",
       "Refresh: fetch every repo, and read the PRs again",
       "Settings",
       "Help",
@@ -345,6 +346,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Colors",
       "Size",
       "Start in zen",
+      "Picture",
       "Lines around a change",
       "Minimap",
       "Text size",
@@ -397,12 +399,12 @@ test.describe("the side the keys act on, in a neon light", () => {
       );
 
   for (const motion of ["no-preference", "reduce"] as const) {
-    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a glow"}; a press puts it out`, async ({
+    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a trace"}; a press puts it out`, async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: motion });
       await go(page, `#wizard?entry=${steep}&step=0`);
-      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.32);
+      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.12);
       await page.keyboard.press("KeyD");
       if (motion === "no-preference") {
         await expect
@@ -410,10 +412,10 @@ test.describe("the side the keys act on, in a neon light", () => {
           .toBeGreaterThan(0.9);
       }
       await page.waitForTimeout(motion === "reduce" ? 60 : 1300);
-      expect(await lights(page)).toEqual([0, 0.32]);
+      expect(await lights(page)).toEqual([0, 0.12]);
       await page.keyboard.press("KeyA");
       await page.waitForTimeout(motion === "reduce" ? 60 : 1400);
-      expect(await lights(page)).toEqual([0.32, 0]);
+      expect(await lights(page)).toEqual([0.12, 0]);
       // It takes no press, and a press puts it out
       await page.locator(".wmain .chg .ch").first().click();
       await expect(page.locator("html")).not.toHaveClass(/keyed/);
@@ -438,13 +440,13 @@ test("the light follows Review's panes: D lights the code, A the tree", async ({
   await page.keyboard.press("KeyD");
   await page.waitForTimeout(1400);
   const [tree, code] = await lit();
-  expect([tree![1], code![1]]).toEqual(["0", "0.32"]);
+  expect([tree![1], code![1]]).toEqual(["0", "0.12"]);
   expect(
     Math.abs(code![0]! - (await wide(".onepanes > .chgpane")))
   ).toBeLessThan(16);
   await page.keyboard.press("KeyA");
   await page.waitForTimeout(1400);
-  expect((await lit()).map(([, on]) => on)).toEqual(["0.32", "0"]);
+  expect((await lit()).map(([, on]) => on)).toEqual(["0.12", "0"]);
   expect(
     Math.abs(tree![0]! - (await wide(".onepanes > .flowpane")))
   ).toBeLessThan(16);
@@ -1391,7 +1393,7 @@ test("a first run: the tour is offered on Overview, over nothing there, and neve
   }
 });
 
-test("Overview's line on the docs says what it looked at: the root tree's reach, not that all is in order", async ({
+test("Overview's health says what it looked at: the root tree's reach, and that no two changes write one doc", async ({
   page,
 }) => {
   await page.route("**/api/project?*", async (r) => {
@@ -1402,7 +1404,9 @@ test("Overview's line on the docs says what it looked at: the root tree's reach,
     await r.fulfill({ json: project });
   });
   await open(page, "#overview");
-  await expect(page.locator(".health")).toHaveText(
-    "The root tree reaches every doc."
-  );
+  await expect(page.locator(".hrow")).toHaveText([
+    "Root treedocs/index.md reaches 3 of 3 tree docs.",
+    "Every doc is reachableEvery tree doc hangs under the root tree.",
+    "No overlapping changesNo two branches or worktrees change the same tree doc.",
+  ]);
 });

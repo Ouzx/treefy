@@ -281,11 +281,15 @@ const joined = (list: Span[]): Span[] => {
   );
 };
 
-/** Spans without their markers, which draw as badges, kept in `into`; a group left with no words goes. */
+/** Spans without their markers, which draw as badges, kept in `into`, nor the words of a part of the code; a group left with no words goes. */
 const unmarked = (list: Span[], into: string[]): Span[] =>
   list.flatMap((s): Span[] => {
     if (s.kind === "marker") {
       return (into.push(s.text), []);
+    }
+    // Where in the code its part is says nothing with no code beside it
+    if (s.kind === "part") {
+      return [];
     }
     if (!("spans" in s)) {
       return [s];

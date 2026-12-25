@@ -33,8 +33,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     every answer's tag in x-treefy-tag; an ask after a tag builds anew when nothing is building, so a change since shows
 │   │     an ask while one builds waits for the build after it, as that one read the repo before the change the page was told of
 │   │     the copies kept on disk too, under the code's version, each with its stamp, so a server started later answers at once, and builds only what moved since ← see [[docs/notes]]
-│   │     one repo after another as it starts or is connected, watched meanwhile: its project, its PRs, then each review it lists that is someone's turn, where no copy on disk holds it; a done branch's and a commit's as they're opened (apps/local/modules/repos/repo.ts#repoAt)
-│   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (apps/local/shared/emoji.ts#emojify, apps/local/shared/emojis.json, apps/local/modules/code/code.ts)
+│   │     one repo after another as it starts or is connected, watched meanwhile: its project, its PRs and lanes, then each review it lists that is someone's turn, where no copy on disk holds it; a done branch's and a commit's as they're opened (apps/local/modules/repos/repo.ts#repoAt)
+│   │     a commit's subject and a PR's title as GitHub shows them, their :shortcodes: as emoji (apps/local/shared/emoji.ts#emojify, apps/local/shared/emojis.json, apps/local/modules/prs/lanes.ts, apps/local/modules/code/code.ts)
 │   │   ├── /api/projects ... the repos it serves, the one it started with first; two of one name told apart by a number → apps/local/modules/repos/repos.routes.ts#reposRoutes
 │   │   │     POST connects the repo whose top folder holds a folder, a submodule as itself; a folder in no repo → 400
 │   │   │     or a GitHub link: gh clones its repo once into $XDG_DATA_HOME/treefy/repos, else ~/.local/share/treefy/repos, then connects it
@@ -53,6 +53,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one file for every app of yours, usage.jsonl in treefy's data folder, only yours to read; past 5 MB the oldest lines go (apps/local/modules/record/record.ts#record, apps/local/modules/record/record.ts#CAP)
 │   │   │     while it records, GET gives the page the secret its ids are made with, usage.key beside the file, deleted with it (apps/local/modules/record/record.ts#recorded, apps/local/modules/record/record.ts#dropRecorded)
 │   │   │     off, a POST is refused; on, only events of a known shape: no key more, no text that could be a path or a sentence (apps/local/modules/record/record.ts#isUsed, apps/local/modules/record/record.ts, apps/local/app/types.ts#Used)
+│   │   ├── /api/time ....... how long you read a change, kept on this computer alone (ADR-162): POST adds the stretches a page saw, GET says how long in all; /api/timesheet the days between two, every project's → apps/local/modules/time/time.routes.ts#timeRoutes
+│   │   │     a file a day in treefy's data folder (apps/local/shared/yours.ts#yours), only yours to read: the changes by their names and PRs, each stretch by its change (apps/local/shared/time.ts#addTime)
+│   │   │     a moment another stretch has is never counted again, two windows on two changes too; one over midnight is each day's own part (apps/local/shared/time.ts#addTime)
+│   │   │     nothing else keeps it: a branch merged or deleted since has its time, by the name it had last (apps/local/shared/time.ts#sheet)
+│   │   │     beside the recorder's file and never in it, as this one holds names; it counts whether that one is on or not
+│   │   ├── /api/picture .... your picture behind the app (ADR-161): GET gives it, 204 with none; PUT keeps one in place of the one before; DELETE takes it away → apps/local/modules/background/background.routes.ts#backgroundRoutes
+│   │   │     one for every project, in treefy's data folder, only yours to read; a PNG, JPEG, GIF or WebP by its bytes, 10 MB at most, as a note's image is (apps/local/shared/notes.ts#saveImage, apps/local/shared/http.ts#imageIn)
 │   │   ├── /api/draw ....... POST keeps a text that holds a tree for the run, the newest 50, by a hash of it; GET gives it back by id, else 404 → apps/local/modules/draw/draw.routes.ts#drawRoutes
 │   │   │     JSON only, at most 1 MB; the Draw page reads it (apps/local/app/modules/draw/Draw.tsx#Draw)
 │   │   ├── /api/project .... where HEAD is (none in a repo with no commit yet, or on an orphan branch), the catalog, and what there is to review → apps/local/shared/data.ts#project
@@ -150,6 +157,16 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── /api/pr ......... a PR's description as its author wrote it: gh pr view <number> --json body, kept a minute as the PRs are, then read again behind the copy (ADR-118) → apps/local/modules/repos/repo.ts#repoAt
 │   │   │     one in a repo inside a workspace, by repo=<its path>, one of the submodules here, else 400, gh asked there (ADR-136, apps/local/modules/prs/prs.routes.ts#holdsRepo)
 │   │   │     the number a PR's, digits alone, else 400; gh's failure → 500 (apps/local/modules/prs/prs.routes.ts#prsRoutes)
+│   │   ├── /api/lanes where the work stands: the base's newest commits, and each branch against it, as git log --graph has them → apps/local/modules/prs/lanes.ts#lanes, apps/local/modules/prs/prs.routes.ts#prsRoutes
+│   │   │     where it left the base, how far ahead and behind, the branch whose tip it was built on, its worktree; the thirty with the newest commits
+│   │   │     where a branch stands asked of git once for its commit and the base's, and where a shallow clone is cut
+│   │   │     the base as the PRs read it (apps/local/modules/prs/prs.ts#baseOf); kept as a project is, and read ahead with the PRs
+│   │   ├── /api/about what Overview tells of a repo beyond its tree docs: its base's commits, its branches, its worktrees but its own folder, its PRs by state → apps/local/modules/overview/about.ts#aboutOf, apps/local/modules/overview/overview.routes.ts#overviewRoutes
+│   │   │     the PRs as GitHub counts them, one GraphQL ask through gh, its count kept a minute; none when gh can't (apps/local/modules/overview/about.ts#prCounts)
+│   │   │     in a workspace, the PRs, branches and worktrees of every repo inside it too, and how many repos; the PRs of those gh could read (ADR-142, apps/local/modules/overview/about.ts#sumPrs)
+│   │   │     the repos linked to it, each with the branch it has out and its name when served; the repo it's a submodule of, and its upstream remote's URL, no password in it (apps/local/shared/data.ts#superOf)
+│   │   │     on the base, in the 90 days to its newest, the five who made the most commits, by name, no emails, and how many each day saw; kept as a project is (apps/local/modules/overview/about.ts#daysOf)
+│   │   │     the two that walk its history run once a tip of it: read again with the base where it was, neither runs (apps/local/modules/overview/about.ts#tallied)
 │   │   ├── /api/sync ....... POST syncs the repo with its remote: git fetch --prune, then the PRs read again however young the graph kept, one sync at a time (ADR-117) → apps/local/modules/repos/sync.ts#fetchRemote, apps/local/modules/repos/repo.ts#repoAt
 │   │   │     and each repo inside it with its own, six at once: one that fails stops no other, and the answer names it with git's words (ADR-142, apps/local/app/types.ts#Synced)
 │   │   │     a repo's fetch never twice at once, its submodules left to theirs (apps/local/modules/repos/sync.ts#fetching, apps/local/modules/repos/sync.ts#fetchFrom)
@@ -292,7 +309,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a merged or closed PR a branch's only while the branch is where it was; moved on, the branch reads as one with no PR yet (apps/local/app/shared/inbox.ts#holds)
 │   │     one ring, inside the edge and on its corners, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
 │   │     shown only on what a key moved focus to, Tab or W and S down a list; never after a click, a shortcut, or a script's focus (apps/local/app/modules/shell/ring.ts#watchRing)
-│   │     after a key, until the pointer presses, the side the tree motions act on, Review's tree or code, the Wizard's steps or cards, in a neon light: bright all round its pane as it comes on, then a glow along its top (ADR-156, apps/local/app/shared/keyside.css)
+│   │     after a key, until the pointer presses, the side the tree motions act on, Review's tree or code, the Wizard's steps or cards, in a neon light: bright all round its pane as it comes on, then hardly there, to be found when you look for it (ADR-156, ADR-160, apps/local/app/shared/keyside.css)
 │   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them
 │   │     (apps/local/app/modules/review/Commits.tsx, apps/local/app/modules/review/Rounds.tsx, apps/local/app/modules/help/Tour.tsx, apps/local/app/shared/tour.ts)
 │   ├── The box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/modules/palette/Palette.tsx#Palette
@@ -325,26 +342,36 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     none, or one the server no longer keeps: a box to paste one in
 │   │     no dialog, box or session over it, so their keys do nothing there (apps/local/app/modules/shell/Shell.tsx#OVER)
 │   │     its legend's markers as filters, as the plugin's: All, then each a line uses; one picked keeps its lines and the lines above them, opened (apps/local/app/shared/tree.ts#filtered, apps/local/app/modules/draw/Draw.tsx#Drawn)
-│   ├── Overview → what waits on you: every branch, worktree and PR by whose move it is, then the recent commits; beside them the merge order → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx, apps/local/app/modules/overview/page.css
-│   │     no totals, no map, no links to other repos: the switcher has those, and the CLI the counts (ADR-157)
+│   ├── Overview → the project at a look: its name and numbers, what's next by whose move it is, where each branch stands, the recent commits; beside them the merge order, the docs' health and map, the repos and people around → apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/overview/InboxRow.tsx, apps/local/app/modules/overview/page.css
+│   │     the one page to look at, not to review on, so it holds more than the others (ADR-160); what it names, a doc or a flow, opens in place, over the page (apps/local/app/shared/named.ts#peek)
+│   │     its name over a wave of its base's commits in 90 days, the day under the pointer said, and on its row Review and the change next (ADR-160, apps/local/app/modules/overview/Hero.tsx#Hero, apps/local/app/modules/overview/wave.ts#wave)
+│   │     no wave where fewer than six days saw a commit; repos its docs link into that aren't linked, said there, a press from Settings (apps/local/app/modules/settings/LinkedRepos.tsx#goLink)
+│   │     its numbers one slim band (ADR-122): tree docs, nodes and references from the catalog (packages/core/src/review/health.ts#factsOf), then its open changes, its base's commits, PRs by state, branches and worktrees from the server, each a skeleton until read (apps/local/app/modules/overview/Overview.tsx#Overview)
+│   │     each counts up the first time it's seen, and on from what it was as it changes (apps/local/app/shared/Count.tsx#Count)
+│   │     the rows are drawn first: the docs' count and their map come once those show, and what the server told last is there as the page opens again (apps/local/app/modules/overview/Overview.tsx)
+│   │     at rest nothing on it moves: its motion plays as things come, as they change and under the pointer, then ends (ADR-160, apps/local/app/modules/overview/inbox.css)
+│   │     a light round the pointer, on the grid behind the name and on the edge of the card it's on; none with less motion asked for (apps/local/app/modules/overview/light.ts#lightAt)
 │   │     every list 5 at first, then 10 a page, plain previous and next (apps/local/app/modules/overview/pager.tsx#pageOf, apps/local/app/modules/overview/pager.tsx#Pager)
 │   │     every row on screen has its review read by itself, two at a time, in the order shown; a page shown reads its rows
-│   │     the recent commits folded while something waits on someone (apps/local/app/modules/overview/Overview.tsx#Part)
-│   │     one quiet line at its foot: that the root tree reaches every doc, or the docs it doesn't and the ones two changes write, pressed, each opening in place; what a doc names that isn't there is their agent's, by treefy health alone (apps/local/app/modules/overview/Overview.tsx#Health)
-│   │     with no root tree, that line asks your agent to set treefy up as the skill says (apps/local/app/store.ts#SETUP_ASK)
-│   │     with no PR to merge, one column (apps/local/app/modules/overview/MergeOrder.tsx#ordered)
-│   │   ├── The merge order → beside what's next, its title on the same line: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]
+│   │     the recent commits after them, each its words, who made it, whether you reviewed it, its flows by number, its size and flags (apps/local/app/modules/overview/InboxRow.tsx#CommitRow, apps/local/app/modules/overview/turns.ts#markedAll)
+│   │     the docs' health: a root tree and how many it reaches, the docs it can't, the ones two changes write, each opening in place; what a doc names that isn't there is their agent's, by treefy health alone (apps/local/app/modules/overview/Health.tsx#Health)
+│   │     with no root tree, it asks your agent to set treefy up as the skill says (apps/local/app/store.ts#SETUP_ASK)
+│   │     their map, small: the docs strewn around their root so that many fill the card, none over another, lit along the way to the change next; laid out once, and it comes in as one (apps/local/app/modules/overview/MiniAtlas.tsx, apps/local/app/modules/overview/galaxy.ts, apps/local/app/modules/overview/mini-atlas.css)
+│   │     a doc or the whole map dragged stays there, kept by project, till a button puts all back; the wheel zooms at the pointer, a doc's nodes showing as it comes closer; whole again, the wheel is the page's
+│   │     a doc pressed opens in place, and Open leads to the Docs page
+│   │     the repos around it, each only with something to say: the linked ones, opened here by a press; its parent and its upstream; who wrote most on its base (apps/local/app/modules/overview/Around.tsx#Around)
+│   │   ├── The merge order → beside what's next, its title on the same line: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge, its commits and lines (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]
 │   │   │     its place large behind the row's left edge, cut by it (apps/local/app/modules/overview/merge-order.css)
-│   │   │     each PR its mark, its repo and its number, a draft said so, its checks only while they fail or run (apps/local/app/modules/prs/PrRef.tsx#PrRef); a press on it opens its review, one on the row its first PR's; one with none opens on the PRs page (apps/local/app/shared/prs.ts#routeTo)
-│   │   │     every row as tall as the page's tallest, its PRs at its foot; a sentence asks for two lines, and goes on over the free ones of a row made taller, to four (apps/local/app/modules/overview/merge-order.css)
-│   │   │     Arrange, in its head, asks your agent for the order (apps/local/app/modules/overview/MergeOrder.tsx)
+│   │   │     each PR a chip in its repo's color: its mark, the repo, then its number on a deeper tint, its checks' dot, a draft said so (apps/local/app/modules/overview/MergeOrder.tsx#PrChip); a press on it opens its review, one on the row its first PR's; one with none opens on the PRs page (apps/local/app/shared/prs.ts#routeTo)
+│   │   │     every row as tall as the page's tallest, its PRs and size at its foot; a sentence asks for two lines, and goes on over the free ones of a row made taller, to four (apps/local/app/modules/overview/merge-order.css)
+│   │   │     Arrange, in its head, asks your agent for the order; beside it how many have no place yet (apps/local/app/modules/overview/MergeOrder.tsx)
 │   │   │     what a row waits for in its tooltip alone, with its sentence whole where its row cuts it
 │   │   │     read with the PRs, and again as the server tells a change, so an agent's new line moves its row by itself (apps/local/app/modules/prs/Prs.tsx#readPrs)
 │   │   │     a row slides to its new place by a transform, one that merged fades where it stood; at once with reduced motion (apps/local/app/modules/overview/MergeOrder.tsx#useReorder)
 │   │   │     10 a page; W and S walk it after the recent commits
 │   │   │     the column 340 px to 420, with the window, so a sentence reads in two lines (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/merge-order.css)
 │   │   │     none open says so; with no GitHub to list any, it isn't there (apps/local/app/modules/overview/MergeOrder.tsx)
-│   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row its title, its size and its age, and under them only what its section doesn't say → apps/local/app/shared/inbox.ts#sortOf
+│   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
 │   │   │     in a workspace, a branch with PRs in several repos is one row, each named under its title with its checks; one with none, its repos (ADR-142, apps/local/app/shared/inbox.ts#perRepo, apps/local/app/modules/prs/PrRef.tsx#PrRef)
 │   │   │     its section by them all: ready to merge only when each is, and what holds it names the PR it's on: "but app #12's checks fail"
 │   │   │     Merge there is the next of them in the order they merge, one a press (apps/local/app/modules/overview/InboxRow.tsx)
@@ -353,8 +380,10 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     how merging a PR stands, on its mark, beside every mention of it in the app: its state's glyph as GitHub draws it, green with nothing in the way, amber behind its base or held, red in conflict, a dot on these two, so no color says it alone (apps/local/app/shared/PrMark.tsx#PrMark, apps/local/app/shared/icons.tsx#PrIcon, apps/local/app/shared/pr-mark.css)
 │   │   │     GitHub's word, and a conflict git finds here before it; what holds it in its tooltip: a check, a review, its base (apps/local/app/shared/prs.ts#standingOf)
 │   │   │     here, in the merge order, the change's own bar and switcher, the box, the PRs' side, a note's places and a tree's pr#42@branch (apps/local/app/shared/PrMark.tsx#PrRefs, apps/local/app/shared/prs.ts#prCalled); several PRs under one mark show the one that holds the others
-│   │   │     the whole row opens its review, to its edges; a button beside it only for another action: merge, clean up, a worktree (apps/local/app/modules/overview/InboxRow.tsx#Line, apps/local/app/modules/overview/InboxRow.tsx#NextAction)
-│   │   │     under its title: why it's there, the base it's on where that's another PR's, checks that fail or run, a conflict, a base it's behind (apps/local/app/modules/overview/InboxRow.tsx#InboxRow)
+│   │   │     the whole row opens its review, to its edges, but for what opens something of its own: its flows, each in place, and its next action (apps/local/app/modules/overview/InboxRow.tsx#InboxRow, apps/local/app/modules/overview/InboxRow.tsx#NextAction)
+│   │   │     under its title why it's there and the flows it touches; at its right three lines: source → target, a long branch cut short; its size, its flags, what holds it and its checks; its age beside its next action
+│   │   │     its flags the open ones alone: those neither the PR's body in each of its repos nor you answered (apps/local/app/shared/prs.ts#openIn, apps/local/app/shared/prs.ts#bodiesOf)
+│   │   │     in Overview's order: the sections waiting on someone, then where work stands, then merged lately; the empty ones in a line (apps/local/app/shared/inbox.ts#OVERVIEW, apps/local/app/modules/overview/sections.ts#SECTION)
 │   │   │     a why that only says what its section's title does left out: not reviewed yet, approved with its checks passing, merged (apps/local/app/shared/inbox.ts#echoes)
 │   │   │     W and S walk the rows shown
 │   │   │     yours: ready, or new since you looked; the agent's: a must-fix open or changes requested, or what keeps an approved one from merging
@@ -363,7 +392,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     Merge when ready only for the head GitHub would merge: the one the review here read in its repo, unless GitHub approved it (apps/local/app/shared/prs.ts#headsOf)
 │   │   │     in progress: with no verdict and nothing looked at as it is, a draft, uncommitted changes or a commit in the last five minutes (apps/local/app/shared/inbox.ts#WRITING)
 │   │   │     none: a branch no longer anyone's turn, unless an open PR or its worktree's changes say it's live; it stays in the atlas and the picker
-│   │   │     each branch and worktree here with its PRs, each branch origin has a PR for, then each PR with neither (apps/local/app/shared/inbox.ts#rowsOf); a section with none isn't there (apps/local/app/shared/inbox.ts#groupOf)
+│   │   │     each branch and worktree here with its PRs, each branch origin has a PR for, then each PR with neither (apps/local/app/shared/inbox.ts#rowsOf); a section with none is a word in that line (apps/local/app/shared/inbox.ts#groupOf)
 │   │   │     a change the server tells reads its rows' reviews again, a pass at most every three seconds, so an agent writing fast isn't a rebuild a second (apps/local/app/store.ts#listen)
 │   │   │     and the PRs, as often (apps/local/app/modules/overview/Overview.tsx#Overview)
 │   │   │     Merge when ready, Clean up and Review in a worktree go through the PR side's confirms (apps/local/app/modules/prs/actions.tsx#askMerge, apps/local/app/modules/prs/actions.tsx#askCleanup, apps/local/app/modules/prs/actions.tsx#askCheckout)
@@ -371,9 +400,15 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     no Clean up offered for a branch other PRs merge into (apps/local/app/shared/inbox.ts#Change)
 │   │   │     and the rest of its file, its imports among them (apps/local/app/shared/inbox.ts)
 │   │   │     a change the server tells reads the rows' reviews and the PRs again (apps/local/app/store.ts#reread, apps/local/app/modules/prs/Prs.tsx#readPrs)
+│   │   ├── Where work stands → the base and a lane for each branch ahead of it, or with uncommitted changes, git log --graph on its side → apps/local/app/modules/overview/Lanes.tsx#LaneGraph
+│   │   │     each leaving the base where they part, or the tip of the branch it was built on; how far ahead and behind beside its name
+│   │   │     its tip in its inbox section's color, the section beside it with why; a dashed ring for its uncommitted changes (apps/local/app/modules/overview/lanes.css)
+│   │   │     the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
+│   │   │     a lane there for uncommitted changes alone stands for its worktree: its section, its review read ahead and opened (apps/local/app/shared/inbox.ts#laneEntry)
+│   │   │     with no branch ahead, it isn't there (apps/local/app/modules/overview/Lanes.tsx)
 │   │   └── Read ahead on intent → a row the pointer rests on 65 ms has its review read, as instant.page waits, so pressing it opens at once; leaving first cancels it → apps/local/app/shared/intent.ts#intent
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
-│   │         the inbox's rows, the merge order's and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview)
+│   │         the inbox's rows, the lanes', the merge order's and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview, apps/local/app/modules/overview/Lanes.tsx#LaneGraph)
 │   ├── Review → everything the change says and does as one page, beside the tree of it, start to end (ADR-153, ADR-158) → apps/local/app/modules/review/Review.tsx#ReviewView, apps/local/app/modules/review/Review.tsx#Workspace
 │   │     no link leads off it: what a word names opens at the word, over the page, and closes to the same spot
 │   │     opened on the first change with an open or draft PR, else the first branch the inbox doesn't leave out, else a commit (apps/local/app/shared/prs.ts#leadEntry)
@@ -542,7 +577,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     left out of the tour, excused by its agent with why, then tests, docs, styles, generated files, versions, imports, submodules; a flow's step draws its nodes one under another
 │   │     W and S stop at each group, D or Shift and Space opens it, Space checks it all; a match or a note's place in one opens it
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
-│   │     its bar held at the bottom of the screen, its counter and its arrows the only ones; a step picked shows at once (apps/local/app/modules/wizard/wizard.css)
+│   │     its bar held at the bottom of the screen, its buttons with room round them, on the cards' edges; its counter and its arrows the only ones; a step picked shows at once (apps/local/app/modules/wizard/wizard.css)
 │   │     W and S walk the steps, D goes into the step's changes and A back out, attached before the paint, so a key right behind another acts on the step that one went to; the arrows scroll the step; F adds it to the session
 │   │     Mark reviewed, next, Space on a step, Enter twice and its circle mark everything in it, its must-read changes too, as you read it whole; Check all, over many steps, leaves those (ADR-156, apps/local/app/modules/wizard/Wizard.tsx#Walk)
 │   │     at its last step, one skipped before it comes next; with all of it reviewed, the verdict is beside its button, in words, R and ⇧R anywhere in it (apps/local/app/modules/review/Verdict.tsx#VerdictBar)
@@ -576,7 +611,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/modules/find/find.ts#rowOf, apps/local/app/shared/VList.tsx#vlists, apps/local/app/modules/find/FindBar.tsx#goTo, apps/local/app/modules/find/FindBar.tsx#linesIn)
 │   ├── The review session → how you talk to your agent from treefy: a note written where you read, and a window that lists them, its answers beside them → apps/local/app/modules/session/Session.tsx ← see [[docs/notes]]
 │   │     the window stays shut till T, F4, the box or its tab opens it, at the window's left, on a phone at its foot: to change a note, delete or resolve one, or write one on several places (apps/local/app/modules/session/Session.tsx#SessionDock)
-│   │     its tab nearly all past the window's left edge, 5 px in sight, over no word; the pointer or the keys' focus slides it out, with how many notes are open and its key in the tooltip; a drag passes it by; off in the settings (apps/local/app/modules/session/Session.tsx#SessionTab)
+│   │     its tab at the window's left edge, 14 px of it in sight, as much as a page's narrowest margin leaves: its sign, and how many notes are open; over no word, scrollbar or minimap; the pointer or the keys' focus slides out the rest, its key in the tooltip; a drag passes it by; off in the settings (apps/local/app/modules/session/Session.tsx#SessionTab)
 │   │     Alt+T or Alt+N starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │     what a note asks on one row; Suggest a fix on the field's foot, one whole with it, while its first place is lines (apps/local/app/modules/session/Session.tsx#Dock)
 │   │     each note, and each place in it, keeps where in the app it was written, and goes back there (apps/local/app/modules/session/Session.tsx#goBack)
@@ -598,7 +633,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── Settings → in tabs, each a group of what it holds: System, the app as this browser keeps it, and Project, the project open's → apps/local/app/modules/settings/Settings.tsx#SettingsDialog, apps/local/app/shared/bits.tsx#Tabs
 │   │     a search on a line of its own under the title finds in both tabs as you type: the rows whose title, words, options or keys, or whose group's title, hold every word, one with a letter or two left out too, under their groups, the words lit; "Nothing called that" with none (ADR-141, ADR-147) (apps/local/app/shared/found.ts#found, apps/local/app/shared/found.ts#wordsOf, apps/local/app/shared/found.ts#holds)
 │   │     it has the keys as the dialog opens, so you type at once, but on a touch screen; empty, ← and → turn the tabs; Enter or ↓ on to the first row left, where the dialog's keys work, / or any other letter back to it; Esc empties it, back where the tab was, then closes the dialog; Help's search is the same field (apps/local/app/shared/SearchField.tsx#SearchField)
-│   │     System: the look, the code, your agent, GitHub, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab)
+│   │     System: the look, the picture behind the app, the code, your agent, GitHub, the sound, and a reset (apps/local/app/modules/settings/Settings.tsx#SystemTab, apps/local/app/modules/settings/rows.tsx#Row)
 │   │     the look: the theme, the color theme, each a swatch of its palette, and the app's size; the code: the lines around a change or the whole file, the minimap, its size, a tab's width, long lines wrapped; the chime of a check
 │   │     what every review settled is no setting (ADR-156): the lines' space, a tree's step in and the minimap's width are tokens (apps/local/app/shared/base.css)
 │   │     each group's title over its rows, plain to see: a step larger than their words, bolder, in the text's own colour (apps/local/app/modules/settings/settings.css)
@@ -612,6 +647,30 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     the size is CSS zoom: a place taken from the pointer is divided by it (apps/local/app/shared/util.ts#zoomOf), and the viewport's units too, as --vh and --vw
 │   │     auto by default, by the screen's width: 100% on a laptop's, 120% on a 2560-wide one (apps/local/app/shared/util.ts#autoSize, apps/local/app/shared/util.ts#sizeOf)
 │   │     the code's size in whole pixels, 12 to 15; one kept from before on a half pixel reads as the one above it (apps/local/app/shared/util.ts#codeSize)
+│   ├── The picture behind the app → treefy's own or yours, blurred once and held to the light its words need, in the frame and the gaps, never under code (ADR-161) → apps/local/app/modules/background/picture.ts#watchPicture, apps/local/app/modules/background/background.css
+│   │     treefy's own is a wood in the mist, drawn in code in the colors of the theme in use, light and dark (apps/local/app/modules/background/wood.ts#wood)
+│   │     made once for a picture, a blur and a theme, after the first page's rows: drawn, blurred, its light held; then a still layer that no scroll, page or window's size makes again
+│   │     as many pixels as its blur leaves to see, so 8 px of blur takes a quarter of the screen's; a large one is made some rows at a time (apps/local/app/modules/background/picture.ts)
+│   │     each pixel's light goes in the band between the page's darkest and the ground of a row under the pointer, as every palette is measured there, its hue kept (apps/local/app/modules/background/tone.ts#tone, apps/local/app/modules/background/tone.ts#bandOf)
+│   │     over it, each a flat color with no blur of its own: what a change is read on, a tree's side, a card of Overview, the bars (apps/local/app/shared/base.css); a card of code and Files' code solid
+│   │     so words read on it have at least the contrast they have on a card, a side or the page without one, over a white, a black and a loud picture, in each palette (apps/local/app/modules/background/tone.test.ts)
+│   │     none where the system asks for less transparency or for its own colors
+│   │   └── Yours → from Settings, Background: a file, a drop or a paste, seen at once → apps/local/app/modules/background/Background.tsx#Background, apps/local/app/modules/background/picture.ts#keepPicture
+│   │         made at most 3,840 px across in the page and written anew, so nothing of where it was taken is kept; it never leaves this computer
+│   │         the blur from 0 to 40 px, seen as it's dragged; a picture is one for all projects, which one is shown and its blur this browser's, as every look is
+│   ├── Time on a change → how long you read the one open, in the top bar, and a timesheet behind it (ADR-162) → apps/local/app/modules/time/clock.ts#watchTime, apps/local/app/modules/time/Timer.tsx#Timer
+│   │     it counts while the window is in front and a change is open in Review, the Wizard or Diff (apps/local/app/shared/front.ts#front)
+│   │     by the signs of you, a key, the wheel, the pointer: a pause between two of them of up to five minutes is reading, a longer one none of it (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/time/clock.ts#PAUSE)
+│   │     so no timer runs for it: a sign more than a minute after the last telling tells the server, and the minutes shown change with a small rise
+│   │     told as the window goes behind, as another change opens and as the page goes, so at most a minute is lost with the browser
+│   │     none on a page with no change, on a phone's bar, nor where nothing keeps it: a snapshot, the tour's sample
+│   │   └── The timesheet → #time, a page with no tab, by the timer or the box: a week, its days as bars and a row for each change read in it, every project's → apps/local/app/modules/time/Sheet.tsx#Sheet
+│   │         a bar's part and a row's edge in the change's own color; a day or a change pointed at, the rest dims
+│   │         a row is its PRs' title, its repo and its branch, its time under each day's bar and in all; a press opens it to review, its project with it (apps/local/app/shared/openRepo.ts#openRepo)
+│   │         a branch of this project that's gone keeps its row, which opens nothing; narrow, a row has its time in all
+│   │         a day is yours, from midnight to midnight here, a week from its Monday (apps/local/app/modules/time/words.ts#weekOf, apps/local/app/modules/time/words.ts#long)
+│   │         Q and E turn the weeks, W and S walk the rows; under them twelve weeks, a bar each, a press going there
+│   │         what it counts is said where there's nothing yet; no goal, no reminder, no judgment
 │   ├── The recorder → how you use the app, told to the server while it's on, every four seconds and as the window hides (ADR-138) → apps/local/app/modules/record/recorder.ts#start, apps/local/app/modules/record/recorder.ts#turn
 │   │     off, no listener and nothing kept; a snapshot page has none, as its Source can't record (apps/local/app/modules/record/recorder.ts#load, apps/local/app/shared/used.ts#used)
 │   │     a control pressed by the name it has in the code, its key's action or its class, never its words; a link in an author's text by none (apps/local/app/modules/record/names.ts#nameOf)
@@ -619,7 +678,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a change, a node or a file by an id, the same every day and unreadable without the secret kept beside the file, made in the page before a line waits (apps/local/app/modules/record/names.ts#idOf); a step's place
 │   │     a change opened, its size once read: its files, lines, flows and open flags, as numbers
 │   │     what its review came to (ADR-143): marks turned, how many and by a node's check, a change's, a file's or one over several (apps/local/app/store.ts#mark); a verdict given or taken back (apps/local/app/modules/review/Verdict.tsx#judge); a note written, what it asks, the kind of place it's on and how many images, never its words (apps/local/app/modules/record/names.ts#notedOn)
-│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/modules/record/names.ts#Spent)
+│   │     the time on each page and change, a minute with no sign of you or a hidden window left out (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/record/names.ts#IDLE)
 │   │     a menu closed, with whether anything was picked (apps/local/app/shared/Menu.tsx#Menu); a search's scope, length, results and pick (apps/local/app/shared/used.ts#useSearched), a row the box offers when it found nothing not counted: one by its letters alone, a branch for a PR, another search (apps/local/app/modules/palette/Palette.tsx#Palette); a step back or forward (apps/local/app/main.tsx)
 │   │     a failure of the page by the error's name and its place in the built page; the browser's own notices, which bring no error, none (apps/local/app/modules/record/names.ts#thrown)
 │   ├── Links into other repos → a wikilink whose first folder names a repo linked to the project opens that repo's doc over the page, the repo connected first when it isn't yet → apps/local/app/modules/settings/LinkedRepos.tsx#openLinked, apps/local/app/modules/settings/linked.ts#whereTo
@@ -688,7 +747,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a snapshot, which holds no list, shows the files its docs name and the ones changed; with none asked for, the change's first opens, else the readme, else the root tree (apps/local/app/shared/named.ts#useRepoFiles)
 │   │     which file a doc's reference names, asked in one place by all of the app: in the doc's own repo, from its top, from the doc's folder, or by the end of its path, as the review reads it; in a review, among the files its change adds too; one that's nowhere, where the doc's repo would have it (apps/local/app/shared/named.ts#fileNamed, apps/local/app/shared/named.ts#codeOf, apps/local/app/shared/named.ts#openRef, packages/core/src/review/paths.ts#resolve)
 │   │     over a file, a row only while the blame has something to say (apps/local/app/modules/files/Viewer.tsx#Viewer)
-│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's changed or open; W A S D walk them, and only them, not the view's list too (apps/local/app/shared/FileTree.tsx, apps/local/app/shared/files.ts#fileTree, apps/local/app/shared/keys.ts#KEYS)
+│   │     folders first, a chain of lone folders as one, each folding, a whole repo's closed but around what's changed or open; W A S D walk them, and only them, not the view's list too; its rows laid out as they come near the view, so a list of thousands scrolls as one of ten (apps/local/app/shared/FileTree.tsx, apps/local/app/shared/files.ts#fileTree, apps/local/app/shared/keys.ts#KEYS)
 │   │     a file read once draws at once, and one is read as the pointer rests on it; its lines drawn only near the view, as a change's are (apps/local/app/store.ts#readFile, apps/local/app/shared/VList.tsx#VList)
 │   │     the one open read again as the server tells a change, and its blame once its text changed; the view stays where you scrolled it (apps/local/app/shared/text.ts#useText)
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
@@ -712,10 +771,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each an <img> of /api/image's bytes, never inlined, with its kind, size and pixels; an SVG's source a press away; over 10 MB its size alone
 │   ├── Diff → a plain review: a change file by file, as GitHub's Files changed, with Review's cards, marks and keys, no tree docs needed → apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/diff/diff.ts#diffItems
 │   │     the last tab, 7; its change picked as Review's, the card picked the route's file and hunk, a note written there saying Diff (apps/local/app/shared/prs.ts#viewOn, apps/local/app/shared/from.ts#fromRoute)
-│   │     its cards alone, no list of files beside them, in the order a file tree lists them, folders first (ADR-157); each Review's change card whole, its check Review's marks, so reviewing in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
-│   │     Review's header over them, one low row (ADR-159): the change in its chain, its lines, the files reviewed, Check all, Approve, Request changes and Review's noise filter (apps/local/app/modules/review/Head.tsx#Head)
+│   │     its cards in the order a file tree lists them, folders first, beside the list of its files (ADR-160); each Review's change card whole, its check Review's marks, so reviewing in either counts in both (apps/local/app/modules/diff/diff.ts#keysOf, apps/local/app/modules/review/ChangeCard.tsx#ChangeCard)
+│   │     Review's header over them, one low row (ADR-159): the change in its chain, its lines, the files reviewed, Check all, Approve, Request changes, Review's noise filter and the list's own button (apps/local/app/modules/review/Head.tsx#Head)
 │   │     Approve and Request changes icons alone, each named in its tooltip and for a screen reader (ADR-130)
 │   │     Check all, here and in the Wizard, turns into Uncheck all once it has nothing left to mark, what the filter hides too; must-read changes left don't hold it, as only their own checks mark them: a press takes every mark of the change off, the words of its docs too, one step undo takes back (ADR-140, ADR-159, apps/local/app/modules/review/Head.tsx#FileCount, apps/local/app/modules/review/Review.tsx#checkAll)
+│   │     that list, at the right: each file's lines, git's letter for what became of it and its check, all of the file as its card's is; a press brings its card up; what the filter hides of the cards it hides there (apps/local/app/modules/diff/FilesPane.tsx#FilesPane)
+│   │     X or its button puts the list away, kept so; Shift and ← or → moves its line; on a phone the cards alone; a change of sixty files or more has it a frame after its cards
 │   │     nothing past the window's edge on a phone, a long title, a commit's whole SHA, cut short (apps/local/app/modules/prs/prs.css)
 │   │     its PR's message over the cards, as Review's header draws a description, folded on its header and kept so, its PR on GitHub from there or by Shift and G; open, the pane opens at its top, the message first (apps/local/app/modules/diff/Diff.tsx#PrMessage)
 │   │     a table in it as wide as the card, its words kept to the prose's measure (apps/local/app/modules/diff/diff.css)
@@ -746,7 +807,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         and (apps/local/app/shared/tree-rows.css, apps/local/app/shared/narrow.css, apps/local/app/shared/icons.css, apps/local/app/shared/hunks.css, apps/local/app/shared/crumbs.css, apps/local/app/shared/file-outline.css, apps/local/app/shared/history.css, apps/local/app/shared/side-by-side.css)
 │         and (apps/local/app/shared/since.css, apps/local/app/shared/glass.css, apps/local/app/shared/calls.css, apps/local/app/shared/line-calls.css, apps/local/app/shared/glow.css, apps/local/app/shared/agent-call.css, apps/local/app/shared/phone.css, apps/local/app/shared/keyside.css, apps/local/app/shared/palettes.css)
 │         shell's (apps/local/app/modules/shell/topbar.css, apps/local/app/modules/shell/views.css, apps/local/app/modules/shell/unreached.css, apps/local/app/modules/shell/switcher.css, apps/local/app/modules/shell/bars.css)
-│         overview's (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/inbox.css)
+│         overview's (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/inbox.css, apps/local/app/modules/overview/lanes.css, apps/local/app/modules/overview/mini-atlas.css)
 │         prs's (apps/local/app/modules/prs/atlas.css, apps/local/app/modules/prs/atlas-side.css, apps/local/app/modules/prs/prs.css)
 │         graph's (apps/local/app/modules/graph/graph.css)
 │         review's (apps/local/app/modules/review/review.css, apps/local/app/modules/review/panels.css, apps/local/app/modules/review/cards.css, apps/local/app/modules/review/one.css, apps/local/app/modules/review/verdict.css, apps/local/app/modules/review/since-commits.css, apps/local/app/modules/review/left-out.css)
@@ -757,7 +818,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         wizard's (apps/local/app/modules/wizard/wizard.css, apps/local/app/modules/wizard/step-check.css, apps/local/app/modules/wizard/folds.css)
 │         perf's (apps/local/app/modules/perf/perf.css)
 │         peek's (apps/local/app/modules/peek/peek.css, apps/local/app/modules/peek/peek-file.css)
-│         palette's (apps/local/app/modules/palette/palette.css)
+│         palette's (apps/local/app/modules/palette/palette.css); background's (apps/local/app/modules/background/background.css); time's (apps/local/app/modules/time/time.css)
 │         draw's (apps/local/app/modules/draw/draw.css)
 │         find's (apps/local/app/modules/find/find.css)
 │         diff's (apps/local/app/modules/diff/diff.css)
@@ -765,11 +826,12 @@ The app: review a change by its flows, from the local server in a window of its 
 │         one type scale, 11px to 34px, body text at 14px; space on a 4px grid; the colors measured in both themes
 │         text at 4.5:1 and icons at 3:1 or more on every surface, the diff's rows too; a fill that carries white in its own darker color
 │         color themes, each a palette in light and dark: treefy's own, the tokens', and Kiln, Tarn, Sage and Ink, the app's alone (apps/local/app/shared/palettes.css, apps/local/app/store.ts#COLORS)
-│         each sets every color token and the code's roles as light-dark(), measured to the tokens' contrast, green adding and red deleting in each (apps/local/app/shared/palettes.test.ts)
+│         each sets every color token and the code's roles as light-dark(), measured to the tokens' contrast, green adding and red deleting in each (apps/local/app/shared/palettes.test.ts, apps/local/app/shared/palettes.fixture.ts)
 │         picked in Settings or by the box's Switch color theme, the page cross-fading to it, at once with less motion (apps/local/app/store.ts#pickColors, apps/local/app/store.ts#cycleColors)
 │         a changed row tinted quietly, a tree's and the code's alike, the sign and the edge carrying its color, so a file or a flow added whole isn't a wall of green
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)
 │         the review session in the app's own blue, a quiet emphasis: its tab, its header, the button that sends, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
+│         a switch between two or more is a line of words high, 26 px, and pressed from 6 px past its edge too (ADR-160, apps/local/app/shared/bits.tsx#Seg)
 │         one set of motion: controls ease, pills slide, checks draw in, folds ease, overlays open from their anchors; still with less motion
 │         a press: an icon alone gives a little; what's as wide as its words, or as a row, darkens and never moves, as its edge would leave the pointer and the press be no click (ADR-156, apps/local/app/shared/base.css)
 │         an icon takes a pose of its own while the pointer is on its control, as Refresh turns; a list's rows never do (apps/local/app/shared/icons.tsx)

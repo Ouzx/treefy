@@ -197,15 +197,17 @@ const trimEnd = (list: Span[]): Span[] => {
 };
 
 /**
- * Spans with their markers taken out, which draw as pills before a line's words, in the order written; a group left with no
- * words goes, and a marker taken out between two spaces leaves one, as the plugin does (mod/view.tsx#unmarked).
+ * Spans with their markers taken out, which draw as pills before a line's words, in the order written, and the words of its part of the
+ * code, which a review points at in the code itself; a group left with no words goes, and a marker taken out between two spaces leaves one, as the plugin does (mod/view.tsx#unmarked).
  */
 export function unmarked(list: Span[], marks: string[] = []) {
   const out: Span[] = [];
   let cut = false;
   for (const s of list) {
-    if (s.kind === "marker") {
-      marks.push(s.text);
+    if (s.kind === "marker" || s.kind === "part") {
+      if (s.kind === "marker") {
+        marks.push(s.text);
+      }
       cut = true;
       continue;
     }

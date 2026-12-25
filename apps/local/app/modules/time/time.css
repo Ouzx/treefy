@@ -1,0 +1,308 @@
+/* The time spent on the change open, in the top bar: words and a clock, no frame, till the pointer is on it (ADR-162) */
+.timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg-3);
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+.timer:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.timer > .num {
+  animation: minute-in var(--duration-medium) var(--ease-smooth-out);
+}
+@keyframes minute-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+/* The timesheet: a week as bars, the changes read in it a row each with their time each day, and the weeks before */
+.timesheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  max-width: 1080px;
+}
+.ts-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.ts-head h1 {
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+.ts-head p {
+  margin: 6px 0 0;
+}
+/* A day's bar stands over its column in the rows under it */
+.ts-week,
+.ts-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(7, 66px) 72px;
+  column-gap: 8px;
+  padding-inline: 20px;
+}
+.ts-week {
+  padding-block: 20px;
+}
+.ts-head .iconbtn:disabled {
+  opacity: 0.35;
+}
+.ts-all {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+.ts-all .k {
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.ts-all .v {
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.ts-all small {
+  margin-left: 2px;
+  color: var(--fg-3);
+  font-size: var(--text-lg);
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.ts-day {
+  display: grid;
+  grid-template-rows: 18px 148px auto;
+  justify-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+.ts-name {
+  white-space: nowrap;
+}
+.ts-day.today .ts-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+.ts-ms {
+  align-self: end;
+  white-space: nowrap;
+}
+/* A bar on its own ground, its height the time, its changes each a part of it; they rise as the week comes, a day after another */
+.ts-bar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  width: min(100%, 52px);
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-s);
+  background: linear-gradient(var(--hover), var(--hover)) bottom / 100% 2px
+    no-repeat;
+}
+.ts-week .ts-bar::before {
+  content: "";
+  flex: none;
+  height: calc((1 - var(--of)) * 100%);
+}
+/* A change's color, its own hue, as bright as each theme's ground asks */
+.ts-bar > i,
+.ts-hue {
+  background: light-dark(
+    oklch(from var(--hue) 0.6 0.15 h),
+    oklch(from var(--hue) 0.74 0.12 h)
+  );
+}
+.ts-bar > i {
+  display: block;
+  min-height: 2px;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.ts-week .ts-bar > i {
+  flex: 1 1 0;
+  border-top: 1px solid var(--surface);
+  transform-origin: bottom;
+  animation: bar-up 0.6s var(--ease-smooth-out) backwards;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.ts-week .ts-bar > i:first-of-type {
+  border-radius: var(--radius-s) var(--radius-s) 0 0;
+  border-top: 0;
+}
+@keyframes bar-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+.timesheet .dim {
+  opacity: 0.32;
+}
+.ts-day,
+.ts-row,
+.ts-cell {
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.ts-none {
+  margin: 0;
+  max-width: 60ch;
+}
+.ts-rows {
+  overflow: hidden;
+}
+.ts-row {
+  position: relative;
+  align-items: center;
+  width: 100%;
+  padding-block: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font-size: var(--text-md);
+  text-align: left;
+  animation: ix-in var(--duration-medium) var(--ease-smooth-out) both;
+  animation-delay: calc(var(--i) * var(--duration-stagger) / 2);
+}
+.ts-row:last-child {
+  border-bottom: 0;
+}
+.ts-row.ts-open:hover {
+  background: var(--bg-2);
+}
+.ts-row.ts-open:active {
+  background: var(--active);
+}
+.ts-hue {
+  position: absolute;
+  inset: 12px auto 12px 8px;
+  width: 4px;
+  border-radius: 2px;
+}
+.ts-what {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.ts-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-base);
+  font-weight: 500;
+}
+/* What has no room on its one line is out of sight whole, never cut in two */
+.ts-where {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  height: 18px;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+.ts-where > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+/* A day's time, on a ground as deep as it is of the change's longest day */
+.ts-cell {
+  height: 24px;
+  border-radius: var(--radius-xs);
+  background: color-mix(
+    in srgb,
+    var(--accent) calc(var(--of) * 22%),
+    transparent
+  );
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+  line-height: 24px;
+  text-align: center;
+  white-space: nowrap;
+}
+.ts-row > b {
+  font-weight: 600;
+  text-align: right;
+}
+.ts-before h2 {
+  margin: 8px 0 12px;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.ts-weeks {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 8px;
+}
+.ts-weeks > button {
+  display: grid;
+  grid-template-rows: 56px auto;
+  justify-items: center;
+  gap: 6px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+.ts-weeks > button:hover,
+.ts-weeks > button.on {
+  background: var(--hover);
+}
+.ts-weeks .ts-bar {
+  width: 60%;
+}
+.ts-weeks .ts-bar > i {
+  height: calc(var(--of) * 100%);
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
+.ts-weeks > .on .ts-bar > i {
+  background: var(--accent);
+}
+/* Narrow, a change's days give way to its total, or to the day picked in the bars over them */
+@media (max-width: 900px) {
+  .ts-week {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 16px 6px;
+  }
+  .ts-all {
+    grid-column: 1 / -1;
+  }
+  .ts-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ts-cell {
+    display: none;
+  }
+  .ts-weeks {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .ts-ms {
+    font-size: 0;
+  }
+  .ts-day.today .ts-ms {
+    font-size: var(--text-xs);
+  }
+}

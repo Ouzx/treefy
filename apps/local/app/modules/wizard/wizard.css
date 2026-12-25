@@ -6,7 +6,7 @@
 }
 .wside {
   border-right: 1px solid var(--border);
-  background: var(--bg-2);
+  background: var(--side);
   overflow: auto;
 }
 .whead {
@@ -209,6 +209,7 @@
   margin: 0;
   padding: 0;
 }
+/* Its buttons with room around them, on the cards' edges, and clear of the window's rounded corners */
 .wnav {
   position: sticky;
   bottom: 0;
@@ -216,11 +217,8 @@
   display: flex;
   gap: 8px;
   align-items: center;
-  padding: 5px 32px;
+  padding: 12px 32px max(12px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
-}
-.wnav .btn {
-  height: 28px;
 }
 /* A node of the flow pressed: what it says, right under the tree it's in, until it's pressed again */
 .wlook {

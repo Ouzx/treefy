@@ -10,8 +10,9 @@ import { mustRead } from "../view";
 import type { Loaded } from "./load";
 import { generated, needless } from "./needless";
 import type { Needless, NeedlessKind } from "./needless";
+import { placed } from "./parts";
 import { resolve } from "./paths";
-import { name, walk } from "./refs";
+import { name, up, walk } from "./refs";
 import type { Ref } from "./refs";
 import {
   baseOf,
@@ -102,14 +103,6 @@ export async function unexplained(
   }
   return { flags, needless: spare };
 }
-
-/** The ids of the nodes above one, nearest first. */
-export const up = (id: string) =>
-  id
-    .split(".")
-    .slice(0, -1)
-    .map((_, i, parts) => parts.slice(0, i + 1).join("."))
-    .reverse();
 
 /**
  * Nodes reworded: in each run of changed siblings, the removed nodes paired in order with the added ones that took their place.
@@ -278,26 +271,33 @@ const touches = (
   changed.has(resolveLink(ws["-"].paths, r.doc!, prefix, ws["-"].self) ?? "");
 
 /**
- * References that name nothing there: a file, symbol, line, tree doc or node; in the docs the change touched, or naming a file or
+ * References that name nothing there: a file, symbol, line, tree doc or node, or the words of a part, gone or in two places; in the docs the change touched, or naming a file or
  * a doc it touched, `changed` holding the tree docs it touched in every repo it reviews.
  */
 export async function stale(
-  { p, at, files, docs, out }: Loaded,
+  c: Loaded,
   ws: Workspace,
   far: Far,
   changed: ReadonlySet<string>
 ): Promise<Flag[]> {
+  const { p, at, files, docs, out } = c;
   const touched = new Set(
     p.changes.flatMap((f) => [f.path, ...(f.from ? [f.from] : [])])
   );
   /** Why a reference names nothing in a version, '+' after the change or '-' before it. */
   const why = async (
     r: Ref,
-    from: string,
+    d: Loaded["docs"][number],
+    id: string,
     side: Diff = "+"
   ): Promise<string | undefined> => {
+    const from = d.doc.path;
     if (r.doc !== undefined) {
       return unlinked(r, p.prefix, ws, far, side);
+    }
+    if (r.part !== undefined) {
+      const found = await placed(c, d, id, r.part, side);
+      return "why" in found ? found.why || undefined : undefined;
     }
     const hit = resolve(files[side], from, r.path!);
     if (!hit.length) {
@@ -321,14 +321,28 @@ export async function stale(
     }
     return undefined;
   };
-  /** In a doc the change left alone, only what the change touched: a file, or a tree doc it links to. */
-  const mine = (r: Ref, doc: string) =>
-    r.path
-      ? resolve(files["-"], doc, r.path).some((f) => touched.has(f))
-      : touches(r, p.prefix, ws, changed);
+  /** In a doc the change left alone, only what the change touched: a file, a part in one it may be in, or a tree doc it links to. */
+  const mine = (
+    r: Ref,
+    { doc, refs }: Loaded["docs"][number],
+    id: string
+  ): boolean =>
+    r.part === undefined
+      ? r.path
+        ? resolve(files["-"], doc.path, r.path).some((f) => touched.has(f))
+        : touches(r, p.prefix, ws, changed)
+      : [id, ...up(id)].some((x) =>
+          refs
+            .get(x)!
+            .some(
+              (o) =>
+                o.path && mine(o, { doc, refs } as (typeof docs)[number], x)
+            )
+        );
   // Each reference checked, all at once, so the files they name are read by one git; the flags in the docs' order
-  const checks = docs.flatMap(({ doc, all, byId, refs }) =>
-    doc.status === "deleted"
+  const checks = docs.flatMap((d) => {
+    const { doc, all, byId, refs } = d;
+    return doc.status === "deleted"
       ? []
       : all.flatMap(([id]) =>
           refs
@@ -336,17 +350,17 @@ export async function stale(
             .filter(
               (r) =>
                 r.sides.includes("+") &&
-                (doc.status !== "unchanged" || mine(r, doc.path))
+                (doc.status !== "unchanged" || mine(r, d, id))
             )
-            .map((r) => ({ doc, id, node: byId.get(id)!, r }))
-        )
-  );
+            .map((r) => ({ d, doc, id, node: byId.get(id)!, r }))
+        );
+  });
   const found = await Promise.all(
-    checks.map(async ({ doc, id, node, r }): Promise<Flag[]> => {
-      const reason = await why(r, doc.path);
+    checks.map(async ({ d, doc, id, node, r }): Promise<Flag[]> => {
+      const reason = await why(r, d, id);
       // In a doc the change left alone (read from main's tip, it may name what main added since), only what the change broke
       return reason &&
-        !(doc.status === "unchanged" && (await why(r, doc.path, "-")))
+        !(doc.status === "unchanged" && (await why(r, d, id, "-")))
         ? [
             {
               kind: "stale",

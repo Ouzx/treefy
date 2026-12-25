@@ -1,22 +1,30 @@
-import type { ComponentChildren } from "preact";
-
 import { EntryIcon } from "../../shared/bits";
-import { stats } from "../../shared/derive";
-import { Branch, Broom, Code, MergeIcon } from "../../shared/icons";
+import { KINDS, stats } from "../../shared/derive";
+import type { FlagKind } from "../../shared/derive";
+import {
+  Arrow,
+  Branch,
+  Broom,
+  Check,
+  Code,
+  MergeIcon,
+} from "../../shared/icons";
 import { echoes } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { works } from "../../shared/merge";
+import { peek } from "../../shared/named";
 import { PrMark } from "../../shared/PrMark";
 import {
   graphOf,
   isWorkspace,
+  openIn,
   refOf,
   reposOf,
   routeTo,
   conflicted,
 } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
-import { ago } from "../../shared/util";
+import { ago, plural } from "../../shared/util";
 import {
   errors,
   go,
@@ -31,6 +39,7 @@ import type { Entry, Pr } from "../../types";
 import { askCheckout, askCleanup, askMerge } from "../prs/actions";
 import { PrRef } from "../prs/PrRef";
 import { CheckDot, readPrs } from "../prs/Prs";
+import { markedAll } from "./turns";
 import type { Sorting } from "./turns";
 
 /** A row's review read ahead once the pointer rests on it (S2), so pressing it opens on what's loaded. */
@@ -55,81 +64,93 @@ function after() {
     );
 }
 
-/** A row: its icon, its title, a line under it only when there's more to say, its size and its age; the whole of it opens what it's on. */
-function Line({
-  icon,
-  title,
-  says = [],
-  lines,
-  date,
-  i,
-  label,
-  onOpen,
-}: {
-  icon: ComponentChildren;
-  title: ComponentChildren;
-  says?: ComponentChildren[];
-  lines: ComponentChildren;
-  date?: string;
-  /** Its place on its page, which staggers its rise. */
-  i: number;
-  label?: string;
-  onOpen: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      class="ix-main"
-      style={{ "--i": Math.min(i, 12) }}
-      title={label}
-      onClick={onOpen}
-    >
-      <span class="ix-ico">{icon}</span>
-      <span class="ix-body">
-        <span class="ix-title">{title}</span>
-        {says.length > 0 && <span class="ix-says">{says}</span>}
-      </span>
-      <span class="ix-nums num">{lines}</span>
-      <span class="ix-when">{ago(date)}</span>
-    </button>
-  );
-}
+/** A press anywhere on a row that is no button's opens it, to its very edges; its review read ahead as the pointer rests there. */
+const rowOf = (open: () => void, entry?: string) => ({
+  ...ahead(entry),
+  onClick: (e: MouseEvent) =>
+    (e.target as Element).closest("button") ? undefined : open(),
+});
 
-/** How many lines a change adds and removes: its review's, else GitHub's for a PR with none here to read. */
-function linesOf(entry: string | undefined, prs: readonly Pr[]) {
+/** A flag's kinds as a row's one pill tells them: the worst first, which gives it its color. */
+const FLAGS = Object.keys(KINDS).sort(
+  (a, b) =>
+    Number(KINDS[b as FlagKind].tone === "red") -
+    Number(KINDS[a as FlagKind].tone === "red")
+) as FlagKind[];
+
+/** A change in numbers: the lines it adds and removes, by its review, else GitHub's for a PR with none here to read; and its open flags. */
+function Numbers({ entry, prs = [] }: { entry?: string; prs?: readonly Pr[] }) {
   const r = entry && reviews.value.get(entry);
   const failed = entry && errors.value.get(entry);
-  const s = r
-    ? stats(r)
-    : !entry && prs[0]?.number
-      ? {
-          added: prs.reduce((n, p) => n + p.additions, 0),
-          removed: prs.reduce((n, p) => n + p.deletions, 0),
-        }
-      : undefined;
-  return s ? (
+  const s = r ? stats(r, openIn(entry, r)) : undefined;
+  const away = !entry && prs[0]?.number;
+  if (!s && !away) {
+    return failed ? (
+      <span class="ix-tag bad" title={failed}>
+        can't be read
+      </span>
+    ) : (
+      <span
+        class="skel"
+        style={entry && loading.value.has(entry) ? undefined : { opacity: 0.5 }}
+      />
+    );
+  }
+  const { added, removed } = s ?? {
+    added: prs.reduce((n, p) => n + p.additions, 0),
+    removed: prs.reduce((n, p) => n + p.deletions, 0),
+  };
+  const kinds = s ? FLAGS.filter((k) => s.flags[k]) : [];
+  return (
     <>
-      <span class="plus">+{s.added}</span>{" "}
-      <span class="minus">−{s.removed}</span>
+      <span class="ix-tag num">
+        <span class="plus">+{added.toLocaleString()}</span>{" "}
+        <span class="minus">−{removed.toLocaleString()}</span>
+      </span>
+      {kinds.length > 0 && (
+        <span
+          class={`ix-tag ${KINDS[kinds[0]!].tone === "red" ? "bad" : "wait"}`}
+          title={kinds.map((k) => `${s!.flags[k]} ${k}`).join(", ")}
+        >
+          {plural(s!.flagCount, "flag")}
+        </span>
+      )}
     </>
-  ) : failed ? (
-    <span class="ix-bad" title={failed}>
-      can't be read
-    </span>
-  ) : (
-    <span
-      class="skel"
-      style={entry && loading.value.has(entry) ? undefined : { opacity: 0.5 }}
-    />
   );
 }
 
+/** The flows a change touches, by their names, each opening in place; past three, how many more. */
+const Flows = ({ flows }: { flows: { path: string; title: string }[] }) => (
+  <span class="ix-flows">
+    {flows.slice(0, 3).map((f) => (
+      <button
+        key={f.path}
+        type="button"
+        class="ix-flow"
+        title={`Read ${f.path} here`}
+        onClick={() => peek({ doc: f.path })}
+      >
+        {f.title}
+      </button>
+    ))}
+    {flows.length > 3 && <span class="faint">+{flows.length - 3}</span>}
+  </span>
+);
+
 /**
- * A change in the inbox: its title, and under it only what its section doesn't say: why it's there, its PRs where they're in a repo
- * inside the workspace, checks that don't pass, a base of its own, what holds its merge. Pressed, it opens its review, or a PR with
- * none, its branch neither here nor on origin, on the PRs page; its next action beside it when that's another.
+ * A change in the inbox: its title, its PRs where they're in a repo inside the workspace, why it sits where it does and the flows it
+ * touches; at its right, where it merges, its size and flags, what holds it, its age and its next action. All of it but what opens
+ * something of its own opens its review, or a PR with none, its branch neither here nor on origin, on the PRs page.
  */
-export function InboxRow({ row, i }: { row: Sorting; i: number }) {
+export function InboxRow({
+  row,
+  i,
+  flows,
+}: {
+  row: Sorting;
+  i: number;
+  flows: { path: string; title: string }[];
+}) {
   const { entry: e, prs, sorted } = row;
   const pr = prs[0];
   // Which repos its PRs are in, said where that isn't the workspace's own alone
@@ -144,110 +165,151 @@ export function InboxRow({ row, i }: { row: Sorting; i: number }) {
           ? { view: "prs", pr: pr!.id }
           : routeTo(pr!)
     );
-  const on = pr && graphOf(pr)?.base;
-  const says = [
-    !echoes(sorted) && (
-      <span key={sorted.why} class="ix-why">
-        {sorted.why}
-      </span>
-    ),
-    // Alone, its mark is the row's icon
-    named &&
-      (prs.length > 1 ? (
-        prs.map((p) => (
-          <span key={p.id} class="ix-pr">
-            <PrRef p={p} state={prs.some((x) => x.state !== p.state)} />
-          </span>
-        ))
-      ) : (
-        <span key="pr" class="ix-pr">
-          {refOf(pr!, true)}
-        </span>
-      )),
-    // One with no PR yet, the repos it's in
-    e && !pr?.number && isWorkspace() && (
-      <span key="repos">{reposOf(e).join(", ")}</span>
-    ),
-    prs.length === 1 && pr?.checks && pr.checks.state !== "pass" && (
-      <CheckDot key="checks" c={pr.checks} />
-    ),
-    pr?.number && on && pr.base !== on && (
-      <span key="on" class="ix-on">
-        on {pr.base}
-      </span>
-    ),
-    prs.some(conflicted) ? (
-      <span key="held" class="ix-bad">
-        conflicts
-      </span>
-    ) : (
-      prs.some((p) => p.merge === "behind") && (
-        <span key="held" class="ix-wait">
-          behind {pr!.base}
-        </span>
-      )
-    ),
-    prs.some((p) => p.restack) && (
-      <span key="restack" class="ix-wait">
-        its parent moved on
-      </span>
-    ),
-  ].filter(Boolean);
   return (
-    <div class={`ix-row ${sorted.section}`} {...ahead(entry)}>
-      <Line
-        i={i}
-        icon={
-          pr?.number ? (
+    <div
+      class={`ix-row ${sorted.section}`}
+      style={{ "--i": Math.min(i, 12) }}
+      {...rowOf(open, entry)}
+    >
+      <button type="button" class="ix-main" onClick={open}>
+        <span class="ix-ico">
+          {pr?.number ? (
             <PrMark prs={prs} />
           ) : e ? (
             <EntryIcon entry={e} />
           ) : (
             <Branch size={14} />
-          )
-        }
-        title={
-          pr?.number ? (
-            <>
-              {!named && <span class="ix-num">#{pr.number}</span>} {pr.title}
-            </>
+          )}
+        </span>
+        <span class="ix-body">
+          {/* Up to three lines; cut, it's whole in its tooltip */}
+          <span
+            class="ix-title"
+            onPointerEnter={(ev) => {
+              const t = ev.currentTarget;
+              t.title =
+                t.scrollHeight > t.clientHeight ? (t.textContent ?? "") : "";
+            }}
+          >
+            {pr?.number ? (
+              <>
+                {!named && <span class="ix-num">#{pr.number}</span>} {pr.title}
+              </>
+            ) : (
+              <>
+                {e?.subject ?? pr?.title ?? e?.label ?? pr?.head}
+                {(e?.subject ?? pr?.title) && (
+                  <span class="ix-num mono"> {e?.label ?? pr?.head}</span>
+                )}
+              </>
+            )}
+          </span>
+          {(named || (e && !pr?.number && isWorkspace())) && (
+            <span class="ix-prs">
+              {named
+                ? prs.map((p) => (
+                    <span key={p.id} class="ix-pr">
+                      <PrRef
+                        p={p}
+                        state={prs.some((x) => x.state !== p.state)}
+                      />
+                    </span>
+                  ))
+                : reposOf(e!).join(", ")}
+            </span>
+          )}
+          {/* Said once: a why that only repeats its section's title is left out */}
+          {!echoes(sorted) && (
+            <span key={sorted.why} class="ix-why">
+              {sorted.why}
+            </span>
+          )}
+        </span>
+      </button>
+      {flows.length > 0 && <Flows flows={flows} />}
+      {/* Its right side, a stack of three lines centred against its left */}
+      <span class="ix-side">
+        {pr && (
+          <span class="ix-ref mono" title={`${pr.head} → ${pr.base}`}>
+            <span class="ix-from">{pr.head}</span>
+            <span class="ix-to">→</span>
+            <span class="ix-into">{pr.base}</span>
+          </span>
+        )}
+        <span class="ix-nums">
+          <Numbers entry={e?.id} prs={prs} />
+          {prs.some(conflicted) ? (
+            <span class="ix-tag bad">conflicts</span>
           ) : (
-            <>
-              {e?.subject ?? pr?.title ?? e?.label ?? pr?.head}
-              {(e?.subject ?? pr?.title) && (
-                <span class="ix-num mono"> {e?.label ?? pr?.head}</span>
-              )}
-            </>
-          )
-        }
-        says={says}
-        lines={linesOf(e?.id, prs)}
-        date={row.date}
-        label={pr?.number ? `${pr.head} → ${pr.base}` : undefined}
-        onOpen={open}
-      />
-      <NextAction row={row} act={!!src.value.act} />
+            prs.some((p) => p.merge === "behind") && (
+              <span class="ix-tag wait">behind</span>
+            )
+          )}
+          {prs.some((p) => p.restack) && (
+            <span class="ix-tag wait" title="Its parent moved on">
+              restack
+            </span>
+          )}
+          {!named && pr?.checks && <CheckDot c={pr.checks} />}
+        </span>
+        <span class="ix-next">
+          <span class="ix-when">{ago(row.date)}</span>
+          <NextAction row={row} act={!!src.value.act} open={open} />
+        </span>
+      </span>
     </div>
   );
 }
 
-/** A recent commit: what it says, who made it. */
-export const CommitRow = ({ e, i }: { e: Entry; i: number }) => (
-  <div class="ix-row" {...ahead(e.id)}>
-    <Line
-      i={i}
-      icon={<EntryIcon entry={e} />}
-      title={e.subject ?? e.label}
-      says={e.author ? [e.author] : []}
-      lines={linesOf(e.id, [])}
-      date={e.date}
-      onOpen={() => go({ view: "review", entry: e.id })}
-    />
-  </div>
-);
+/** A recent commit: what it says, by whom; whether you reviewed it, its flows by number, its size and flags, its age. */
+export function CommitRow({ e, i }: { e: Entry; i: number }) {
+  const r = reviews.value.get(e.id);
+  const flows = r?.docs.filter((d) => d.status !== "unchanged").length;
+  const open = () => go({ view: "review", entry: e.id });
+  return (
+    <div
+      class="ix-row"
+      style={{ "--i": Math.min(i, 12) }}
+      {...rowOf(open, e.id)}
+    >
+      <button type="button" class="ix-main" onClick={open}>
+        <span class="ix-ico">
+          <EntryIcon entry={e} />
+        </span>
+        <span class="ix-body">
+          <span class="ix-title">{e.subject ?? e.label}</span>
+          <span class="ix-by">
+            <span class="mono">{e.label}</span>
+            {e.author && ` · ${e.author}`}
+          </span>
+        </span>
+      </button>
+      <span class="ix-side row">
+        <span class="ix-nums">
+          {r && markedAll(e.id, r) && (
+            <span class="ix-tag ok">
+              <Check size={11} /> reviewed
+            </span>
+          )}
+          {!!flows && <span class="ix-tag">{plural(flows, "flow")}</span>}
+          <Numbers entry={e.id} />
+        </span>
+        <span class="ix-when">{ago(e.date)}</span>
+      </span>
+    </div>
+  );
+}
 
-/** What a row offers next other than its review, as the PR side does it, each after its confirm. */
-function NextAction({ row, act }: { row: Sorting; act: boolean }) {
+/** What a row offers next, as the PR side does it, each after its confirm: else its review. */
+function NextAction({
+  row,
+  act,
+  open,
+}: {
+  row: Sorting;
+  act: boolean;
+  open: () => void;
+}) {
   const { prs, sorted } = row;
   // Of several, the first in the order they merge that GitHub isn't merging yet: one press, one PR
   const [pr] =
@@ -262,7 +324,7 @@ function NextAction({ row, act }: { row: Sorting; act: boolean }) {
     return (
       <button
         type="button"
-        class="btn small ghost ix-go"
+        class="btn small ix-go merge"
         onClick={() =>
           askMerge(pr, method, () => readPrs(true).catch(() => {}))
         }
@@ -300,7 +362,7 @@ function NextAction({ row, act }: { row: Sorting; act: boolean }) {
     return (
       <button
         type="button"
-        class="btn small ghost ix-go"
+        class="btn small ix-go checkout"
         onClick={() => void askCheckout(pr, after)}
         {...tip(
           "Check it out with gh pr checkout in a worktree of its own, then review it like a branch here",
@@ -311,5 +373,18 @@ function NextAction({ row, act }: { row: Sorting; act: boolean }) {
       </button>
     );
   }
-  return null;
+  if (!sorted.next || sorted.next === "cleanup") {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      class="btn small ix-go"
+      onClick={open}
+      {...tip("Open its review, as Enter on its row does", "open")}
+    >
+      {sorted.next === "checkout" ? "Open it" : "Review it"}
+      <Arrow size={13} />
+    </button>
+  );
 }

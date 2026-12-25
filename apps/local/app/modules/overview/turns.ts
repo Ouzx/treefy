@@ -26,7 +26,7 @@ export type Sorting = Row & { sorted: Sorted; date?: string };
 
 /** Every change of a review marked reviewed here: its marks read once per review. */
 const all = new WeakMap<Review, string[]>();
-function markedAll(entry: string, r: Review) {
+export function markedAll(entry: string, r: Review) {
   let keys = all.get(r);
   if (!keys) {
     all.set(

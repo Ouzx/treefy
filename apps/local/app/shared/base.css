@@ -36,6 +36,20 @@
   --indent: 1.25;
   --mmw: 14px;
 }
+/* What the page and its parts lie on, one name each, so a picture behind the app (modules/background, ADR-161) shows through the frame
+   and the gaps and never under code: what's read on, a tree's side, a card of Overview. A see-through one is a flat color, no blur: the
+   picture has its own, made once */
+:root {
+  --page: transparent;
+  --side: var(--bg-2);
+  --card: var(--surface);
+}
+:root[data-picture] {
+  --page: color-mix(in srgb, var(--bg) 45%, transparent);
+  --side: color-mix(in srgb, var(--bg-2) 55%, transparent);
+  --card: color-mix(in srgb, var(--surface) 84%, transparent);
+  --glass-bg: color-mix(in srgb, var(--bg) 62%, transparent);
+}
 /* The shared tokens are rem, the app's pixels at 16px a rem: its root holds 16px, whatever the browser's own size */
 html {
   font-size: 16px;
