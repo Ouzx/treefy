@@ -285,7 +285,7 @@ test.describe("a press never moves what it's on from under the pointer", () => {
 test.describe("the frame holds what a review needs, and no more", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("the top bar: treefy, the project, the change, the search, Refresh, Settings, Help", async ({
+  test("the top bar: treefy, the project, the change, the search, the time on it, Refresh, Settings, Help", async ({
     page,
   }) => {
     await open(page, `#wizard?entry=${steep}&step=0`);
@@ -299,6 +299,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Ttea-timer",
       "wt/steep-alarm",
       "Search and run commands",
+      "0m on this change: the timesheet",
       "Refresh: fetch every repo, and read the PRs again",
       "Settings",
       "Help",
@@ -345,6 +346,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
       "Colors",
       "Size",
       "Start in zen",
+      "Picture",
       "Lines around a change",
       "Minimap",
       "Text size",

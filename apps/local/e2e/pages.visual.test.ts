@@ -254,8 +254,8 @@ test("on a phone Diff is its cards alone, with no button for a list there's no r
   await open(page, DIFF);
   await expect(page.locator(".chg").first()).toBeVisible();
   await expect(page.locator(".filespane")).toBeHidden();
-  await expect(page.locator(".dbar .ptoggle")).toBeHidden();
-  await expect(page.locator(".dbar .ptoggle")).toHaveCount(1);
+  await expect(page.locator(".chead .ptoggle")).toBeHidden();
+  await expect(page.locator(".chead .ptoggle")).toHaveCount(1);
 });
 
 /** What the server tells of a base ninety days in the making, made up: two or three commits a weekday, none at its weekends. */
