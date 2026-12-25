@@ -7,6 +7,7 @@ import {
   useState,
 } from "preact/hooks";
 
+import { follow } from "./camera";
 import { fileTree } from "./files";
 import type { Dir } from "./files";
 import { ChevronRight, FoldAll, PathIcon, UpDown } from "./icons";
@@ -128,9 +129,9 @@ export function FileTree({
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (current) {
-      box.current
-        ?.querySelector(`[data-path="${CSS.escape(current)}"]`)
-        ?.scrollIntoView({ block: "nearest" });
+      follow(
+        box.current?.querySelector(`[data-path="${CSS.escape(current)}"]`)
+      );
     }
   }, [current, tree]);
   // The folder opened last: what it holds grows in under it, a beat apart

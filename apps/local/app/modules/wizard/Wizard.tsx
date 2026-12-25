@@ -71,12 +71,15 @@ import {
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
 import { Chain } from "../prs/Chain";
+import { Algo, landCase } from "../review/Algo";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
+import { casesOf, oneTree, partsOf } from "../review/one";
+import type { One } from "../review/one";
 import {
   allRead,
   cardInView,
@@ -102,6 +105,7 @@ import {
   fromTour,
   HEAD,
   marksOf,
+  readWith,
   stayedOn,
   stepId,
   stepsSince,
@@ -113,12 +117,15 @@ import { walkOf } from "./walk";
 import type { Fold } from "./walk";
 import { WholeTree, wholeTree } from "./WholeTree";
 
-/** What the keys stop at in a step: a card of its changes, or a group of the closing step. */
+/** What the keys stop at in a step: a card of its changes, a case of its algorithm, or a group of the closing step. */
 interface Stop {
   key: string;
   its: Item[];
   fold?: Fold;
+  one?: One;
 }
+/** The pick that stands for a case; no change's key looks so. */
+const caseKey = (o: One) => `@case:${o.key}`;
 
 /** What it asks your agent for where a walk has none. */
 const ASK =
@@ -386,6 +393,7 @@ function Walk({
   const [pick, setPick] = useState<string>();
   const left = useRef(new Map<number, string>());
   const into = useRef(false);
+  const landOn = useRef<string>(undefined);
   const acted = useRef<string>(undefined);
   // The closing step's groups open, by title: each a line until then
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -399,25 +407,53 @@ function Walk({
       }
       return n;
     });
-  // What the keys stop at in the step, in the order it draws them: its cards, each node's own in a flow's step; the groups of the
-  // closing one, an open group's cards after it
+  // The nodes of its algorithms as Review has them, read with their function (review/Algo.tsx)
+  const whole = steps.some((s) => s.cases || s.parts?.some((x) => x.cases));
+  const tree = useMemo(
+    () =>
+      whole
+        ? oneTree(p.catalog, review, views, u, excused, "", [], news)
+        : undefined,
+    [whole, p.catalog, review, views, u, excused, news]
+  );
+  const algoAt = (node?: string, cases?: readonly string[]) =>
+    cases && node !== undefined
+      ? tree?.at(step?.v?.doc.path ?? "", node)
+      : undefined;
+  // What the keys stop at in the step, in the order it draws them: its cases, its cards, each node's own in a flow's step; the groups
+  // of the closing one, an open group's cards after it
   const stops = useMemo<Stop[]>(() => {
-    const of = (items: Item[]) =>
-      cardsOf(items).map(({ its }) => ({ key: its[0]!.key, its }));
+    const of = (items: Item[], one?: One): Stop[] => [
+      ...(one ? casesOf(one) : []).flatMap(({ o }) =>
+        o.own.length ? [{ key: caseKey(o), its: [], one: o }] : []
+      ),
+      ...cardsOf(items).map(({ its }) => ({ key: its[0]!.key, its })),
+    ];
     return step?.folds
       ? step.folds.flatMap((fold) => [
           { key: foldKey(fold), its: [], fold },
           ...(open.has(fold.title) ? of(fold.items) : []),
         ])
       : step?.parts
-        ? step.parts.flatMap((x) => of(x.items))
-        : of(step?.items ?? []);
-  }, [step, open]);
+        ? step.parts.flatMap((x) => of(x.items, algoAt(x.node, x.cases)))
+        : of(step?.items ?? [], algoAt(step?.node, step?.cases));
+  }, [step, open, tree]);
   const card = stops.find(
     (c) => c.key === pick || c.its.some((x) => x.key === pick)
   );
+  /** The case picked, one the change leaves alone too, which the keys don't stop at. */
+  const picked = pick?.startsWith("@case:")
+    ? [
+        algoAt(step?.node, step?.cases),
+        ...(step?.parts ?? []).map((x) => algoAt(x.node, x.cases)),
+      ]
+        .flatMap((o) => (o ? casesOf(o) : []))
+        .find((c) => caseKey(c.o) === pick)?.o
+    : undefined;
   const keysOf = (c: Stop) =>
-    c.fold?.keys ?? c.its.flatMap((x) => u.change.get(x.key) ?? []);
+    c.fold?.keys ??
+    c.one?.own ??
+    c.its.flatMap((x) => u.change.get(x.key) ?? []);
   const cardEl = (key?: string) =>
     key === undefined
       ? undefined
@@ -425,12 +461,17 @@ function Walk({
         ? main.current?.querySelector<HTMLElement>(
             `[data-fold="${CSS.escape(key)}"]`
           )
-        : hunkIn(main.current, key)?.closest(".chg");
+        : key.startsWith("@case:")
+          ? main.current?.querySelector<HTMLElement>(
+              `.case[data-key="${CSS.escape(key.slice(6))}"]`
+            )
+          : hunkIn(main.current, key)?.closest(".chg");
   // A new step opens on the steps; gone on from among the changes, at its first change left
   useLayoutEffect(() => {
     const go = into.current;
     into.current = false;
-    setPick(go ? HEAD : undefined);
+    setPick(landOn.current ?? (go ? HEAD : undefined));
+    landOn.current = undefined;
   }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
   useLayoutEffect(() => {
@@ -439,6 +480,8 @@ function Walk({
     if (!pressed() && pick) {
       if (pick === HEAD) {
         reveal(main.current?.querySelector(".wcard"), true, !!marked);
+      } else if (picked) {
+        landCase(main.current, picked);
       } else {
         revealCard(cardEl(pick), marked, pick);
       }
@@ -719,6 +762,19 @@ function Walk({
     of: inSight && `${!news} ${me}`,
     ...TURN,
   };
+  /** A card's own check: its changes, and with the step's last of them, its node's words. */
+  const checkIts = (its: readonly Item[]) => {
+    const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
+    const on = !keys.every((k) => marks.value.has(k));
+    check(
+      [...keys, ...(on ? wordsWith(keys) : [])],
+      on,
+      u,
+      titles,
+      "code",
+      true
+    );
+  };
   /** A file's changes as a card, `node` the one they're read under. */
   const cardOn = (
     { its, lead }: ReturnType<typeof cardsOf>[number],
@@ -743,24 +799,51 @@ function Walk({
           : undefined
       }
       onPick={() => setPick(its[0]!.key)}
-      onCheck={() => {
-        const keys = its.flatMap((x) => u.change.get(x.key) ?? []);
-        const on = !keys.every((k) => marks.value.has(k));
-        check(
-          [...keys, ...(on ? wordsWith(keys) : [])],
-          on,
-          u,
-          titles,
-          "code",
-          true
-        );
-      }}
+      onCheck={() => checkIts(its)}
     />
+  );
+  /** An algorithm's words, its cases and its function in one card, as Review reads them. */
+  const algo = (o: One, node: string, items: Item[]) => (
+    <Algo
+      o={o}
+      cases={casesOf(o)}
+      items={items}
+      review={review}
+      u={u}
+      news={news}
+      pick={picked}
+      change={picked ? undefined : pick}
+      acts={{
+        pick: (c, it) => setPick(it?.key ?? caseKey(c)),
+        check: (c) =>
+          check(
+            c.own,
+            !c.own.every((k) => marks.value.has(k)),
+            u,
+            titles,
+            "tree",
+            true
+          ),
+        checkCard: (it) =>
+          checkIts(items.filter((x) => x.f.path === it.f.path)),
+      }}
+    >
+      <NodeCard
+        v={step!.v!}
+        id={node}
+        u={u}
+        news={news}
+        has
+        sel={pick === HEAD}
+      />
+    </Algo>
   );
   const listed = (items: Item[], node?: string) =>
     items.length > 0 && (
       <div class="chglist">{cardsOf(items).map((c) => cardOn(c, node))}</div>
     );
+  /** The step's algorithm, where its node names one's function. */
+  const mine = algoAt(step?.node, step?.cases);
   return (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
@@ -862,6 +945,15 @@ function Walk({
                 dangerouslySetInnerHTML={{ __html: md(step.text) }}
               />
             )}
+            {step.more?.map((x) => (
+              <section key={x.title} class="wmore">
+                <h3>{x.title}</h3>
+                <div
+                  class="prose"
+                  dangerouslySetInnerHTML={{ __html: md(x.text) }}
+                />
+              </section>
+            ))}
             {step.at.doc && step.node === undefined && step.at.node && (
               <div class="callout">
                 <span>
@@ -879,12 +971,14 @@ function Walk({
                     ids={
                       step.parts?.slice(a, b).map((x) => x.node) ?? [step.node!]
                     }
+                    cases={step.cases}
                     u={u}
                   />
                 )}
               </Grow>
             )}
-            {step.v && step.node !== undefined && (
+            {mine && algo(mine, step.node!, step.items)}
+            {step.v && step.node !== undefined && !mine && (
               <NodeCard
                 v={step.v}
                 id={step.node}
@@ -902,20 +996,26 @@ function Walk({
                       <h3>
                         <Words text={step.v!.m.names.get(x.node) ?? x.node} />
                       </h3>
-                      <NodeCard
-                        v={step.v!}
-                        id={x.node}
-                        u={u}
-                        news={news}
-                        has={x.items.length > 0}
-                      />
-                      {listed(x.items, x.node)}
+                      {algoAt(x.node, x.cases) ? (
+                        algo(algoAt(x.node, x.cases)!, x.node, x.items)
+                      ) : (
+                        <>
+                          <NodeCard
+                            v={step.v!}
+                            id={x.node}
+                            u={u}
+                            news={news}
+                            has={x.items.length > 0}
+                          />
+                          {listed(x.items, x.node)}
+                        </>
+                      )}
                     </section>
                   ))
                 }
               </Grow>
             )}
-            {!step.parts && !step.folds && step.items.length > 0 && (
+            {!step.parts && !step.folds && !mine && step.items.length > 0 && (
               <div class="chglist">
                 <Grow {...grow}>
                   {(a, b) =>
@@ -947,7 +1047,9 @@ function Walk({
                 draw={(items) => listed(items)}
               />
             )}
-            {step.place && <NamedCode place={step.place} />}
+            {step.place && (
+              <NamedCode place={step.place} named={step.node !== undefined} />
+            )}
           </div>
         ) : news && every.length ? (
           <Empty icon={<Check size={20} />} title="Nothing new to you">
@@ -1024,7 +1126,18 @@ function Walk({
         news={news}
         steps={steps}
         step={step}
-        to={to}
+        to={(k, o) => {
+          // An algorithm's case is picked in its step
+          const [p] = partsOf(o);
+          const key =
+            p && readWith(p.v, p.id) !== undefined ? caseKey(o) : undefined;
+          if (k === i) {
+            setPick(key);
+          } else {
+            landOn.current = key;
+            to(k);
+          }
+        }}
       />
     </div>
   );
@@ -1037,10 +1150,13 @@ function Walk({
 function Context({
   v,
   ids: shown,
+  cases,
   u,
 }: {
   v: DocView;
   ids: string[];
+  /** Read under it, with the code: not here too. */
+  cases?: readonly string[];
   u: Units;
 }) {
   const m = marks.value;
@@ -1056,8 +1172,11 @@ function Context({
     for (const was of wasOf(v).values()) {
       ids.delete(was);
     }
+    for (const x of cases ?? []) {
+      ids.delete(x);
+    }
     return ids;
-  }, [v, shown.join(",")]);
+  }, [v, shown.join(","), cases]);
   const pre = prereviews.value.get(route.value.entry ?? "");
   const decor = (x: string): Decor => ({
     // The one node of a step has its call by the step's title

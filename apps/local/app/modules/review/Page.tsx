@@ -9,24 +9,22 @@ import {
   useState,
 } from "preact/hooks";
 
-import { CallPop } from "../../shared/AgentCall";
-import { MustMark, Words } from "../../shared/bits";
 import { byHand, glide } from "../../shared/camera";
-import { CheckButton } from "../../shared/FlowTree";
-import { shareOf, stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { hidden } from "../../shared/NoiseMenu";
 import { plural, zoomOf } from "../../shared/util";
 import { marks, rowHeight } from "../../store";
 import { MISSING } from "../wizard/walk";
+import { Algo, readAt, wayTo } from "./Algo";
 import { cardsOf } from "./cards";
 import type { Item } from "./cards";
 import { ChangeCard } from "./ChangeCard";
 import { eyeAt, lastAt } from "./eye";
 import { NodeWords } from "./NodeCard";
-import { covers, marksOf, partsOf } from "./one";
+import { partsOf } from "./one";
 import type { One, Piece } from "./one";
 import type { News } from "./since";
+import { Called, Side } from "./Title";
 
 /** What a press on the page does. */
 export interface PageActs {
@@ -67,7 +65,7 @@ export interface PageApi {
 /** How far under the pane's top a node picked has its title. */
 const TITLE = 16;
 
-/** What the page is made of: a node's title and words, or a card under them. */
+/** What the page is made of: a node's title and words, or a card under them; an algorithm's words and its code are one. */
 interface Block {
   id: string;
   /** What it was drawn by: a card by any of its changes, as its first may go. */
@@ -83,27 +81,35 @@ interface Block {
 function blocksOf(page: readonly Piece[], u: Units): Block[] {
   const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
   const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
-  return page.flatMap((p) => [
-    {
-      id: p.o.key,
-      by: [p.o.key],
-      p,
-      high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
-    },
-    ...cardsOf(p.items).map(({ its, lead }) => ({
-      id: `${p.o.key}\n${its[0]!.key}`,
-      by: its.map((x) => `${p.o.key}\n${x.key}`),
-      p,
-      its,
-      lead,
-      // Reviewed, a card is folded to its bar
-      high:
-        50 +
-        (its.every(done)
-          ? 0
-          : its.reduce((n, x) => n + lines(x), 0) * rowHeight.value),
-    })),
-  ]);
+  const words = (p: Piece) => ({
+    id: p.o.key,
+    by: [p.o.key],
+    p,
+    high: { flow: 124, node: 92, short: 60 }[p.level] - (p.bare ? 40 : 0),
+  });
+  return page.flatMap((p) => {
+    if (p.cases.length) {
+      const code = p.items.reduce((n, x) => n + lines(x), 0) * rowHeight.value;
+      const its = words(p);
+      return [{ ...its, high: its.high + p.cases.length * 48 + code + 50 }];
+    }
+    return [
+      words(p),
+      ...cardsOf(p.items).map(({ its, lead }) => ({
+        id: `${p.o.key}\n${its[0]!.key}`,
+        by: its.map((x) => `${p.o.key}\n${x.key}`),
+        p,
+        its,
+        lead,
+        // Reviewed, a card is folded to its bar
+        high:
+          50 +
+          (its.every(done)
+            ? 0
+            : its.reduce((n, x) => n + lines(x), 0) * rowHeight.value),
+      })),
+    ];
+  });
 }
 
 /**
@@ -156,12 +162,16 @@ export function Page({
   children: ComponentChildren;
 }) {
   const blocks = useMemo(() => blocksOf(page, u), [page, u]);
-  // A heading said in the line over another node is where that is
+  // A heading said in the line over another node is where that is; a case, where its algorithm is
   const at = useMemo(
     () =>
       new Map(
         blocks.flatMap((b, i) => [
-          ...(b.its ? [] : b.p.over.map((o) => [o.key, i] as const)),
+          ...(b.its
+            ? []
+            : [...b.p.over, ...b.p.cases.map((c) => c.o)].map(
+                (o) => [o.key, i] as const
+              )),
           [b.id, i] as const,
         ])
       ),
@@ -210,9 +220,12 @@ export function Page({
   }
   const draw = (b: Block) => {
     const { p, its, lead } = b;
+    /** The case picked in it, and the change picked in it. */
+    const inIt = p.cases.find((c) => c.o === pick)?.o;
+    const on = p.cases.length && (inIt || p.o === pick) ? change : undefined;
     const sel = b === card;
     const known = kept.get(b.id);
-    if (known?.b === b && known.sel === sel) {
+    if (known?.b === b && known.sel === sel && !p.cases.length) {
       return known.v;
     }
     const sig = JSON.stringify(
@@ -221,7 +234,11 @@ export function Page({
         : [
             [p.level, p.bare, p.off, p.away, p.items.length > 0],
             asked.has(p.o.key),
-            [p.over, p.under].map((list) => list.map((o) => o.key)),
+            [p.over, p.under, p.cases.map((c) => c.o)].map((list) =>
+              list.map((o) => o.key)
+            ),
+            p.cases.map((c) => c.away),
+            [p.cases.length && p.items.map((x) => x.key), inIt?.key, on],
           ]
     );
     if (known?.sig === sig && known.sel === sel && known.b.p.o === p.o) {
@@ -231,7 +248,7 @@ export function Page({
     const v = (
       <div
         key={b.id}
-        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""}`}`}
+        class={`blk ${its ? "code" : `${p.level} ${p.bare ? "over" : ""} ${p.cases.length ? "whole" : ""}`}`}
       >
         {its ? (
           <ChangeCard
@@ -245,6 +262,25 @@ export function Page({
             onPick={() => now.current.pick(p.o, its[0])}
             onCheck={() => now.current.checkCard(p.o, its[0]!)}
           />
+        ) : p.cases.length ? (
+          <Algo
+            o={p.o}
+            cases={p.cases}
+            items={p.items}
+            review={review}
+            u={u}
+            news={news}
+            pick={inIt}
+            change={on}
+            acts={{
+              pick: (o, it) => now.current.pick(o, it),
+              check: (o) => now.current.check(o),
+              checkCard: (it) => now.current.checkCard(p.o, it),
+              unfold: (o) => now.current.unfold(o),
+            }}
+          >
+            <Node p={p} asked acts={now} />
+          </Algo>
         ) : (
           <Node p={p} asked={asked.has(p.o.key)} acts={now} />
         )}
@@ -401,7 +437,11 @@ export function Page({
       i -= 1;
     }
     const { p, its } = blocks[i]!;
-    if (!over(i)) {
+    const el = p.cases.length ? els.current[from.indexOf(i)] : undefined;
+    if (el) {
+      const y = pane.top + line.current * z;
+      onRead(readAt(el, p.o, p.cases, y, pick));
+    } else if (!over(i)) {
       onRead(p.o, among() ? its?.[0] : undefined);
     }
   };
@@ -458,6 +498,7 @@ export function Page({
     for (const el of lit.current) {
       el.removeAttribute("data-on");
     }
+    // A case picked is lit alone, in its algorithm, by that
     lit.current = els.current.filter((_, k) => {
       const b = blocks[from[k]!]!;
       return has(b) && on.has(b.p.o);
@@ -467,6 +508,9 @@ export function Page({
     }
   });
 
+  /** What's held over the pane's top: a phone's way back to the tree. */
+  const heldAt = (el: Element) =>
+    el.querySelector<HTMLElement>(":scope > .totree")?.offsetHeight ?? 0;
   useLayoutEffect(() => {
     /** Brings a block's top, `off` px under it, to the pane's. */
     const go = (id: string, off: number, cut: boolean) => {
@@ -476,10 +520,7 @@ export function Page({
         return false;
       }
       line.current = undefined;
-      // A phone's way back to the tree is held over the pane's top
-      const under =
-        pane.el.querySelector<HTMLElement>(":scope > .totree")?.offsetHeight ??
-        0;
+      const under = heldAt(pane.el);
       glide(
         pane.el,
         () =>
@@ -493,6 +534,38 @@ export function Page({
     };
     api.current = {
       land: (o, cut) => {
+        const k = at.get(o.key);
+        const b = k === undefined ? undefined : blocks[k];
+        const its = k === undefined ? undefined : els.current[from.indexOf(k)];
+        const pane = paneOf();
+        if (
+          pane &&
+          its &&
+          b &&
+          b.p.o !== o &&
+          b.p.cases.some((c) => c.o === o)
+        ) {
+          const way = () => {
+            const under = heldAt(pane.el);
+            return wayTo(
+              its,
+              o,
+              { top: pane.top + under, high: pane.high - under },
+              TITLE * zoomOf()
+            );
+          };
+          line.current = undefined;
+          if (way() !== undefined) {
+            glide(
+              pane.el,
+              () =>
+                its.isConnected ? { y: (way() ?? 0) / zoomOf() } : undefined,
+              cut
+            );
+            fill();
+          }
+          return true;
+        }
         const i = firstOf(o);
         const el = i === undefined ? undefined : els.current[from.indexOf(i)];
         // The room a flow has over it stays out of view, so any title comes to the same height
@@ -566,15 +639,19 @@ export function Page({
         }
         let a = blockAt(pane.top - pane.high);
         let b = blockAt(pane.top + pane.high * 2);
+        const cards = ({ its, p }: Block) =>
+          its
+            ? [its]
+            : p.cases.length
+              ? cardsOf(p.items).map((c) => c.its)
+              : [];
         do {
           a -= 1;
-        } while (a >= 0 && !blocks[a]!.its);
+        } while (a >= 0 && !cards(blocks[a]!).length);
         do {
           b += 1;
-        } while (b < blocks.length && !blocks[b]!.its);
-        return blocks
-          .slice(Math.max(0, a), b + 1)
-          .flatMap((x) => (x.its ? [x.its] : []));
+        } while (b < blocks.length && !cards(blocks[b]!).length);
+        return blocks.slice(Math.max(0, a), b + 1).flatMap(cards);
       },
     };
   });
@@ -636,11 +713,7 @@ function Node({
           <Called o={o} />
         </Title>
         {!bare && (
-          <span class="oneside">
-            {o.must && <MustMark />}
-            <CallPop calls={o.said} away />
-            <NodeCheck o={o} all={away > 0} acts={acts} />
-          </span>
+          <Side o={o} all={away > 0} onCheck={() => acts.current!.check(o)} />
         )}
       </div>
       {(!bare || asked) &&
@@ -695,29 +768,6 @@ function Node({
   );
 }
 
-/** Your check of a node, its own as its row's: drawn again alone as marks change. */
-function NodeCheck({
-  o,
-  all,
-  acts,
-}: {
-  o: One;
-  all: boolean;
-  acts: RefObject<PageActs>;
-}) {
-  const keys = useMemo(() => marksOf(covers(o, all)), [o, all]);
-  const state = stateOf(keys, marks.value);
-  return state ? (
-    <CheckButton
-      size={18}
-      state={state}
-      share={state === "part" ? shareOf(keys, marks.value) : undefined}
-      label={o.name}
-      onClick={() => acts.current!.check(o)}
-    />
-  ) : null;
-}
-
 /** Why a group of Everything else is one, and its files' own reasons. */
 const GroupWords = ({ group }: { group: NonNullable<One["group"]> }) => (
   <div class="says prose">
@@ -732,22 +782,4 @@ const GroupWords = ({ group }: { group: NonNullable<One["group"]> }) => (
       </ul>
     )}
   </div>
-);
-
-/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
-const Called = ({ o }: { o: One }) => (
-  <>
-    <span class={o.kind === "del" ? "k-del" : ""}>
-      <Words text={o.name} />
-    </span>
-    {o.kind === "add" ? (
-      <span class="onesaid add">new</span>
-    ) : o.kind === "del" ? (
-      <span class="onesaid del">removed</span>
-    ) : (
-      (o.from || o.turned) && (
-        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
-      )
-    )}
-  </>
 );

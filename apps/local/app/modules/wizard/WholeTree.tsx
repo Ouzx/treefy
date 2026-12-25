@@ -48,8 +48,8 @@ interface Props {
   news?: News;
   steps: readonly Step[];
   step?: Step;
-  /** Goes to a step. */
-  to: (step: number) => void;
+  /** Goes to a step, to a node in it. */
+  to: (step: number, o: One) => void;
 }
 
 /**
@@ -140,7 +140,7 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
       toast(`No step reads it: ${keyName("review")} has it whole`, "edge");
     } else {
       close();
-      to(k);
+      to(k, o);
     }
   };
   const mark = (o: One, on?: boolean) => {

@@ -292,7 +292,10 @@ export function Panes({
       ...(hiding.length ? [m, change] : [undefined, undefined]),
     ]
   );
-  const mine = page.find((x) => x.o === pick);
+  /** The piece of the page the pick is read in: a case's is its algorithm's. */
+  const mine = page.find(
+    (x) => x.o === pick || x.cases.some((c) => c.o === pick)
+  );
   const item = mine?.items.find((x) => x.key === change);
   const cardOf = (it: Item, of = mine?.items ?? []) =>
     cardsOf(of).find((c) => c.its.includes(it))?.its ?? [it];
@@ -549,7 +552,11 @@ export function Panes({
     page.flatMap((x) =>
       x.bare
         ? []
-        : [{ o: x.o }, ...cardsOf(x.items).map(({ its }) => ({ o: x.o, its }))]
+        : [
+            { o: x.o },
+            ...x.cases.flatMap((c) => (c.o.touched ? [{ o: c.o }] : [])),
+            ...cardsOf(x.items).map(({ its }) => ({ o: x.o, its })),
+          ]
     ) as { o: One; its?: Item[] }[];
   // F, anywhere, adds what's picked to the review session; the arrows scroll what's read, whichever side the keys are on
   // With the draw, not after it: a key right behind another acts on what that one picked

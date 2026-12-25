@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest";
 import type { Anchor } from "../types";
 import {
   ALL,
+  askFor,
   baseOf,
   columns,
   gapsOf,
@@ -336,5 +337,29 @@ describe("baseOf: a file before its change, from the file after it and the chang
     expect(
       baseOf(HEAD, [{ ...HUNKS[0]!, old: 4 }, ...HUNKS.slice(1)])
     ).toBeUndefined();
+  });
+});
+
+describe("askFor: a function read whole, opened as far as each gap holds it", () => {
+  const gap = (from: number, to?: number) => ({
+    at: 0,
+    from,
+    to,
+    down: true,
+    up: true,
+    shift: 0,
+  });
+
+  test("all of a gap in it, from the edge it comes to; nothing of one past it", () => {
+    // The function is lines 18 to 73 of 90, its changes at 25 to 28 and 44 to 47
+    const at = [18, 73] as const;
+    expect(askFor(gap(1, 24), at, 90)).toEqual([0, 7]);
+    expect(askFor(gap(29, 43), at, 90)).toEqual([15, 0]);
+    expect(askFor(gap(48), at, 90)).toEqual([26, 0]);
+    expect(askFor(gap(80), at, 90)).toEqual([0, 0]);
+  });
+
+  test("a far stretch no change is in folds but at its ends", () => {
+    expect(askFor(gap(101, 400), [1, 900], 900)).toEqual([20, 20]);
   });
 });

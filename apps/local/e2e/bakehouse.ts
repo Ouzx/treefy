@@ -67,6 +67,105 @@ const deep = (now: string) =>
 const tree = (title: string, legend: string, lines: string) =>
   `# ${title}\n\n\`\`\`tree\n${legend}${lines}\n\`\`\`\n`;
 
+/** The till's doc: what it was, or as a branch leaves it, its cases naming their part of the code or not. */
+const till = (on: boolean, named = false) => {
+  const at = (words: string) => (named ? ` #\`${words}\`` : "");
+  return tree(
+    "The till",
+    "",
+    `The till: what came in, counted at noon
+├── coins → by their size
+├── counted → every coin and note, once → src/till/count.ts#count
+│   ├── a coin bent → weighed, not measured${on ? at("if (coin.bent)") : ""}
+│   ├── a note torn → ${on ? `taped, it counts whole${at('if (note.torn === "taped")')}` : "it counts for nothing"}
+${on ? `│   ├── a button → goes to the cat${at('if (coin.metal === "none")')}\n` : ""}│   ├── from abroad → kept apart, for the baker's holiday${on ? at("if (note.from !== HOME)") : ""}
+│   └── short → the rider is asked${on ? `, twice${at("if (sum < due) { const found")}` : ", kindly"}
+│       └── still short → the baker pays
+└── notes → by their face`
+  );
+};
+
+/** The till's one function, long enough that no one reads all of it in a line: `on`, as a branch leaves it. */
+const count = (on: boolean) => `import { ask, pay } from "./people";
+
+export const HOME = "here";
+const WEIGHT = { copper: 3, silver: 5, gold: 9 };
+
+export interface Coin {
+  metal: "copper" | "silver" | "gold" | "none";
+  bent: boolean;
+  worth: number;
+  grams: number;
+}
+export interface Note {
+  face: number;
+  from: string;
+  torn: "no" | "yes" | "taped";
+}
+
+/** What came in, in cents: every coin and note once, and nothing twice. */
+export function count(coins: Coin[], notes: Note[], due: number) {
+  let sum = 0;
+  const abroad: Note[] = [];
+  const cat: Coin[] = [];
+
+  for (const coin of coins) {
+${
+  on
+    ? `    if (coin.metal === "none") {
+      cat.push(coin);
+      continue;
+    }
+`
+    : ""
+}    if (coin.bent) {
+      sum += Math.round(coin.grams / WEIGHT[coin.metal${on ? "" : ' as "gold"'}]) * coin.worth;
+      continue;
+    }
+    sum += coin.worth;
+  }
+
+  for (const note of notes) {
+    if (note.from !== HOME) {
+      abroad.push(note);
+      continue;
+    }
+    if (note.torn === "yes") {
+      continue;
+    }
+${
+  on
+    ? `    if (note.torn === "taped") {
+      sum += note.face * 100;
+      continue;
+    }
+`
+    : ""
+}    sum += note.face * 100;
+  }
+
+  // The drawer, by hand, in the order the baker likes
+  const drawer = {
+    copper: coins.filter((c) => c.metal === "copper").length,
+    silver: coins.filter((c) => c.metal === "silver").length,
+    gold: coins.filter((c) => c.metal === "gold").length,
+    paper: notes.length - abroad.length,
+  };
+
+  if (sum < due) {
+    const found = ask("rider", due - sum);
+${on ? '    sum += found || ask("rider", due - sum);' : "    sum += found;"}
+    if (sum < due) {
+      sum += pay("baker", due - sum);
+    }
+  }
+
+  return { sum, drawer, abroad, cat };
+}
+
+export const empty = () => count([], [], 0);
+`;
+
 const docs = (on: boolean): Record<string, string> => ({
   "docs/index.md": tree(
     "Bakehouse",
@@ -130,13 +229,7 @@ ${STREETS.map(
     `${i === STREETS.length - 1 ? "└──" : "├──"} ${name} → ${on && i % 4 === 0 ? "the bell rung softly before six" : "each house in turn"} → ${fileOf(name)}#ride${nameOf(name)}`
 ).join("\n")}`
   ),
-  "docs/till.md": tree(
-    "The till",
-    "",
-    `The till: what came in, counted at noon
-├── coins → by their size
-└── notes → by their face`
-  ),
+  "docs/till.md": till(false),
   "docs/staff.md": tree(
     "The staff",
     "",
@@ -166,6 +259,11 @@ export function place(order: Order, now: Date) {
   }
   return order;
 }
+`,
+  "src/till/count.ts": count(false),
+  "src/till/people.ts": `export const ask = (who: string, cents: number) =>
+  who === "rider" ? Math.min(cents, 40) : 0;
+export const pay = (_who: string, cents: number) => cents;
 `,
   "src/orders/pay.ts": `export function pay(cents: number) {
   return { cents, kept: false };
@@ -277,6 +375,18 @@ export function bakehouse(top: string) {
     git("checkout", "-q", "-b", `wt/${name}`);
     write({ [`src/${name}.ts`]: `export const ${name} = ${i + 1};\n` });
     commit(`feat: the ${name}`);
+  }
+  // Beside the stack, the till counted another way: its cases named by the code's own words, and not
+  for (const [name, named] of [
+    ["till", false],
+    ["till-named", true],
+  ] as const) {
+    git("checkout", "-q", "-b", `wt/${name}`, "main");
+    write({
+      "docs/till.md": till(true, named),
+      "src/till/count.ts": count(true),
+    });
+    commit("feat: a taped note counts whole, and a button is the cat's");
   }
   git("checkout", "-q", "main");
   savePrereview(join(dir, ".git/treefy"), {

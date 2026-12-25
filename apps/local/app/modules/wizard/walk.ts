@@ -85,7 +85,11 @@ export function walkOf({
             text: "",
             at: { doc: all[0]!.v!.doc.path },
             v: all[0]!.v,
-            parts: all.map((s) => ({ node: s.node!, items: s.items })),
+            parts: all.map((s) => ({
+              node: s.node!,
+              items: s.items,
+              ...(s.cases && { cases: s.cases }),
+            })),
             items: all.flatMap((s) => s.items),
             keys: all.flatMap((s) => s.keys),
           }

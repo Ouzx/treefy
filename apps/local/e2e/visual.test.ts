@@ -890,6 +890,9 @@ test.describe("a change's header: one low row, its place in the stack its name (
         location.hash,
         document.querySelectorAll("main *").length,
       ]);
+    // Once its code has its colors
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
     const was = await at();
     for (const key of [
       "KeyN",
@@ -1077,7 +1080,6 @@ test.describe("the PR's message, in the page's corner (ADR-159)", () => {
       await page.mouse.move(900, 500);
       await page.waitForTimeout(500);
       await expect(said, how).toBeInViewport({ ratio: 0.9 });
-      await page.keyboard.press("Escape");
       await page.keyboard.press("Shift+KeyP");
       await expect(said, how).toHaveCount(0);
     }

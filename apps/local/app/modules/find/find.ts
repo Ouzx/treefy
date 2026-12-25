@@ -91,7 +91,9 @@ export interface StepLike {
   node?: string;
   items: { f: { path: string }; i: number }[];
   /** A flow's step: its nodes; the closing step's groups. */
-  parts?: { node: string }[];
+  parts?: { node: string; cases?: readonly string[] }[];
+  /** The cases read with its node, by their ids. */
+  cases?: readonly string[];
   folds?: { items: { f: { path: string }; i: number }[] }[];
 }
 
@@ -116,8 +118,8 @@ export function stepLines(r: Review, steps: readonly StepLike[]): Line[] {
     ...[
       ...(s.v
         ? [
-            ...(s.node === undefined ? [] : [s.node]),
-            ...(s.parts ?? []).map((x) => x.node),
+            ...(s.node === undefined ? [] : [s.node, ...(s.cases ?? [])]),
+            ...(s.parts ?? []).flatMap((x) => [x.node, ...(x.cases ?? [])]),
           ].flatMap((n) => by.get(`${s.v!.doc.path}#${n}`) ?? [])
         : []),
       ...[...s.items, ...(s.folds ?? []).flatMap((f) => f.items)].flatMap(

@@ -94,6 +94,8 @@ function Card({
   lead = true,
   must = false,
   parts: under,
+  fns,
+  stays = false,
   onPick,
   onCheck,
 }: {
@@ -108,6 +110,10 @@ function Card({
   must?: boolean;
   /** The nodes it's read under: the lines they name are lit, as a change can hold more than theirs. */
   parts?: readonly Part[];
+  /** The functions of its file it's read for, by their names: each open whole, the changes lit in it (ADR-164). */
+  fns?: readonly string[];
+  /** Checked, it stays open: what's read beside it isn't all read yet. */
+  stays?: boolean;
   /** Picks it: the keys are on it then, in Review and in the Wizard. */
   onPick?: () => void;
   onCheck: () => void;
@@ -194,18 +200,19 @@ function Card({
     [parts, placed, doubted]
   );
   const inner = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(!done);
+  const shut = done && !stays;
+  const [open, setOpen] = useState(!shut);
   // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
   // and folds in a frame, and an ease over its whole height would only slide past them
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
   const drawn = useFold(open, big ? 0 : undefined);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (done && open) {
+    if (shut && open) {
       keepBelow(card.current, big ? 0 : 350);
     }
-    setOpen(!done);
-  }, [done]);
+    setOpen(!shut);
+  }, [shut]);
   const [add, del] = useMemo(() => {
     const all = hs.flatMap((x) => body(x.lines));
     const count = (k: string) => all.filter((l) => l[0] === k).length;
@@ -234,9 +241,12 @@ function Card({
   const at =
     its.length > 1 ? { file: f.path } : { file: f.path, lines: span(h) };
   // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane
-  const side = parts.some((p) => sideOf(p.it.key, p.h));
+  const side = parts.some((p) =>
+    // A function read whole is one column, unless turned by hand
+    fns?.length ? sides.value.get(p.it.key) : sideOf(p.it.key, p.h)
+  );
   const sides2 = parts.some((p) => twoSided(p.h));
-  const gaps = useGaps(read?.f ?? f, ix, useNear(card), f);
+  const gaps = useGaps(read?.f ?? f, ix, useNear(card), f, fns);
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out: deep code reads at the left
   const { tabWidth } = settings.value;
   const cut = useMemo(
@@ -400,8 +410,11 @@ function Card({
                     {gaps.at(
                       k,
                       side,
-                      // Where it sits, said only by one that starts inside something: at the left edge, its own lines say it
-                      /^.\s/.test(x.lines[0] ?? "") ? x.context : undefined,
+                      // Where it sits, said only by one that starts inside something: at the left edge, its own lines say it, as a
+                      // function read whole does
+                      !fns?.length && /^.\s/.test(x.lines[0] ?? "")
+                        ? x.context
+                        : undefined,
                       between(ix, k).length > 0 && (
                         <LeftOut
                           f={f}

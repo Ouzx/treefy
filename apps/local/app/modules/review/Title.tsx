@@ -1,0 +1,68 @@
+import { useMemo } from "preact/hooks";
+
+import { CallPop } from "../../shared/AgentCall";
+import { MustMark, Words } from "../../shared/bits";
+import { CheckButton } from "../../shared/FlowTree";
+import { shareOf, stateOf } from "../../shared/marks";
+import { marks } from "../../store";
+import { covers, marksOf } from "./one";
+import type { One } from "./one";
+
+/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
+export const Called = ({ o }: { o: One }) => (
+  <>
+    <span class={o.kind === "del" ? "k-del" : ""}>
+      <Words text={o.name} />
+    </span>
+    {o.kind === "add" ? (
+      <span class="onesaid add">new</span>
+    ) : o.kind === "del" ? (
+      <span class="onesaid del">removed</span>
+    ) : (
+      (o.from || o.turned) && (
+        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
+      )
+    )}
+  </>
+);
+
+/** What a node's title has at its end, as its row does: must-read's sign, your agent's call, your check. */
+export const Side = ({
+  o,
+  all = false,
+  onCheck,
+}: {
+  o: One;
+  /** Its check stands for every node under it, folded away. */
+  all?: boolean;
+  onCheck: () => void;
+}) => (
+  <span class="oneside">
+    {o.must && <MustMark />}
+    <CallPop calls={o.said} away />
+    <Check o={o} all={all} onCheck={onCheck} />
+  </span>
+);
+
+/** Your check of a node, its own as its row's: drawn again alone as marks change. */
+function Check({
+  o,
+  all,
+  onCheck,
+}: {
+  o: One;
+  all: boolean;
+  onCheck: () => void;
+}) {
+  const keys = useMemo(() => marksOf(covers(o, all)), [o, all]);
+  const state = stateOf(keys, marks.value);
+  return state ? (
+    <CheckButton
+      size={18}
+      state={state}
+      share={state === "part" ? shareOf(keys, marks.value) : undefined}
+      label={o.name}
+      onClick={onCheck}
+    />
+  ) : null;
+}

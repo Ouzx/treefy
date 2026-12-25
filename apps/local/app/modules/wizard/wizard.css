@@ -29,6 +29,11 @@
   color: var(--agent);
 }
 /* The change's name, in its chain; under it, the tour's own */
+/* What the tour says of an algorithm's parts, each under its own name */
+.wmore > h3 {
+  margin: 16px 0 4px;
+  font-size: var(--text-base);
+}
 .whead > .chain {
   margin-left: -8px;
 }
@@ -52,6 +57,10 @@
 .whead > .ccount {
   flex-wrap: wrap;
   justify-content: space-between;
+}
+/* The two beside the count on one row */
+.whead .csince + .ckall svg {
+  display: none;
 }
 .whead .csince .wide {
   display: none;

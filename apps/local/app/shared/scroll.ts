@@ -44,14 +44,16 @@ function hold(box: Element, el: Element, ms: number) {
       signal: stop.signal,
     });
   }
-  // The pane moved and what's held with it: another hand scrolled, the keys'; the pane moved alone: the browser held it itself
+  // The pane moved and what's held as far with it: another hand scrolled, the keys'. The browser moves the pane too, for what's drawn
+  // over the view on the way, and that isn't as far
   let was = box.scrollTop;
   const frame = () => {
     if (stop.signal.aborted || !el.isConnected || gliding(box)) {
       return;
     }
     const by = (el.getBoundingClientRect().top - y) / zoomOf();
-    if (Math.abs(box.scrollTop - was) > 1 && Math.abs(by) > 0.5) {
+    const moved = box.scrollTop - was;
+    if (Math.abs(moved) > 1 && Math.abs(by + moved) < 2) {
       return stop.abort();
     }
     if (Math.abs(by) > 0.5) {

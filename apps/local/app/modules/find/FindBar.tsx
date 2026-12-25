@@ -10,6 +10,7 @@ import {
   useState,
 } from "preact/hooks";
 
+import { follow } from "../../shared/camera";
 import { body, hk } from "../../shared/derive";
 import { placeRoute } from "../../shared/from";
 import {
@@ -185,9 +186,9 @@ function Bar({ wizard, diff }: { wizard: boolean; diff: boolean }) {
   // The match walked to, or the cursor, stays in sight in the list
   useLayoutEffect(
     () =>
-      box.current
-        ?.querySelector(pick < 0 ? ".sx-h.on" : ".sx-h.fd-cur")
-        ?.scrollIntoView({ block: "nearest" }),
+      follow(
+        box.current?.querySelector(pick < 0 ? ".sx-h.on" : ".sx-h.fd-cur")
+      ),
     [cur, pick]
   );
   const re = pattern(q);
@@ -629,7 +630,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
           ]
         : [
             ...document.querySelectorAll(
-              ".flowpane .onerow.sel, .blk[data-on] :is(.onetitle, .says)"
+              ".flowpane .onerow.sel, :is(.blk, .case)[data-on] :is(.onetitle, .says)"
             ),
           ];
       return got.length ? got : undefined;

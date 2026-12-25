@@ -84,6 +84,30 @@ export const ALL = Number.MAX_SAFE_INTEGER;
 export const startAsk = (whole: boolean): [number, number] =>
   whole ? [ALL, 0] : [0, 0];
 
+/** How many lines of a function no change is in fold between two of its changes, or past one, but for the ones by them. */
+const FAR = 160;
+const BY = 20;
+/**
+ * What a gap shows before any press where a stretch of the file is read whole, as a function is (ADR-164): all of that stretch the gap
+ * holds, a far one folded but at its ends. One in the middle of a gap is by no edge of it, so it opens nothing.
+ */
+export function askFor(
+  g: Gap,
+  [first, last]: readonly [number, number],
+  size: number
+): [number, number] {
+  const to = g.to ?? size;
+  const [a, b] = [Math.max(g.from, first), Math.min(to, last)];
+  const n = b - a + 1;
+  if (n <= 0) {
+    return [0, 0];
+  }
+  if (a === g.from && b === to) {
+    return n > FAR ? [BY, BY] : [n, 0];
+  }
+  return a === g.from ? [n, 0] : b === to ? [0, n] : [0, 0];
+}
+
 /**
  * A gap's lines to show, from the file's lines after the change: `top` from its top edge and `bottom` from its bottom, every line
  * once they meet; and how many stay hidden, unknown while its end is.
