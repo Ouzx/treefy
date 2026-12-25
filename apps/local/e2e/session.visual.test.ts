@@ -92,6 +92,25 @@ async function drag(page: Page, words: string, css = ".cl .src, .fl .src") {
   await expect(offer(page)).toBeVisible();
   return r;
 }
+/** Pastes a picture where the caret is. */
+const paste = (page: Page) =>
+  page.evaluate(async () => {
+    const c = document.createElement("canvas");
+    [c.width, c.height] = [200, 120];
+    c.getContext("2d")!.fillRect(0, 0, 200, 120);
+    const png = await new Promise<Blob>((done) =>
+      c.toBlob((b) => done(b!), "image/png")
+    );
+    const data = new DataTransfer();
+    data.items.add(new File([png], "cup.png", { type: "image/png" }));
+    document.activeElement!.dispatchEvent(
+      new ClipboardEvent("paste", {
+        bubbles: true,
+        cancelable: true,
+        clipboardData: data,
+      })
+    );
+  });
 /** Where every pane is scrolled. */
 const scrolls = (page: Page) =>
   page.evaluate(() =>
@@ -229,23 +248,7 @@ test.describe("a note written in place", () => {
       await page.keyboard.press("Shift+Enter");
       await page.keyboard.type("is late");
       await expect(field(page)).toHaveValue("One minute\nis late");
-      await page.evaluate(async () => {
-        const c = document.createElement("canvas");
-        [c.width, c.height] = [200, 120];
-        c.getContext("2d")!.fillRect(0, 0, 200, 120);
-        const png = await new Promise<Blob>((done) =>
-          c.toBlob((b) => done(b!), "image/png")
-        );
-        const data = new DataTransfer();
-        data.items.add(new File([png], "cup.png", { type: "image/png" }));
-        document.activeElement!.dispatchEvent(
-          new ClipboardEvent("paste", {
-            bubbles: true,
-            cancelable: true,
-            clipboardData: data,
-          })
-        );
-      });
+      await paste(page);
       await expect(box(page).locator(".nimg img")).toHaveJSProperty(
         "naturalWidth",
         200
@@ -498,6 +501,47 @@ test("an ask not saved after you left its page says so where you are", async ({
   await expect(page.locator(".toast")).toContainText(
     "Your ask wasn't saved: the disk is full"
   );
+});
+
+test("a note that waits for its picture as another project opens never goes to that one: its words wait where they were written", async ({
+  page,
+}) => {
+  const link = new URL(process.env.TREEFY_E2E_URL!);
+  await page.request.post(`${link.origin}/api/projects`, {
+    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
+    data: { path: process.env.TREEFY_E2E_TEAPOT },
+  });
+  await open(page, REVIEW);
+  await page.route("**/api/notes/image?*", async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  const sent: string[] = [];
+  page.on(
+    "request",
+    (r) =>
+      r.method() === "POST" &&
+      /api\/notes\?/.test(r.url()) &&
+      sent.push(r.url())
+  );
+  await page.keyboard.press("KeyF");
+  await page.keyboard.type("Is this cup ours?");
+  await paste(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  for (const key of ["Backquote", "Backquote", "Backquote"]) {
+    await page.keyboard.press(key);
+  }
+  await page.keyboard.type("teapot");
+  await page.locator(".palette .pi.on", { hasText: "teapot" }).waitFor();
+  await page.keyboard.press("Enter");
+  await expect(
+    page.locator(".topbar").getByRole("button", { name: "teapot" })
+  ).toBeVisible();
+  await expect(page.locator(".toast")).toContainText("Your note wasn't saved", {
+    timeout: 4000,
+  });
+  expect(sent).toEqual([]);
 });
 
 test("a note's box has the keys till it's gone: pressed at its edge too; the key that opened it, held, writes nothing in it", async ({

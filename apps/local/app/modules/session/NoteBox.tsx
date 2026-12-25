@@ -317,8 +317,13 @@ function Box({ n }: { n: Noting }) {
     }
     setWhy("");
     setState("sending");
+    const at = name.value;
     try {
       await Promise.all(waits.current);
+      // Never to a project opened while its images came: it says nothing there
+      if (name.value !== at) {
+        throw new Error(`${name.value} was opened meanwhile`);
+      }
       const its = now.current.images;
       await addNote({
         ...(n.entry && { entry: n.entry }),
