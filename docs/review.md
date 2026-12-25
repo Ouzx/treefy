@@ -42,6 +42,12 @@ Legend: ① must read
 │   │     a renamed doc's references before the change read from its old folder
 │   │     a short path looked up among the files of its name alone (packages/core/src/review/paths.ts#resolve)
 │   └── By path ..... else the nodes that name its whole file, or a line in it
+├── Parts: a case's own lines, in the function it's of → packages/core/src/review/parts.ts#partsOf, packages/core/src/symbols.ts#partLines
+│     a case names them by the words its code starts with, in backticks after a `#`, on its line, a note or its section, as a line number moves
+│     looked for in the function or the file its own node names, else in what the nearest node above it names (packages/core/src/review/parts.ts#placed), the nodes above read as the flags read them (packages/core/src/review/refs.ts#up, packages/core/src/review/flags.ts)
+│     the one statement or block that starts so, to where its next branch begins; spaces and line breaks don't count
+│     in the file after the change, a removed node's before it, with whether the change touches them (packages/core/src/review/types.ts#Part)
+│   └── Gone, or in two places → no lines, never a guess, and a stale flag with why
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)

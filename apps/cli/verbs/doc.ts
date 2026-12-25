@@ -67,6 +67,11 @@ const FIX = {
   unreachable: "link it from a node of a doc the root reaches",
 } as const;
 type Fixable = Extract<Flag, { kind: keyof typeof FIX }>;
+/** A part's words (`#` and code in backticks) that start no one place: other words mend it, never another name. */
+const fixOf = (f: Fixable) =>
+  f.kind === "stale" && f.ref.startsWith("#`")
+    ? "copy the words its one place starts with, a few more where two start so, or drop it"
+    : FIX[f.kind];
 
 /** What a change to the docs did: the files it wrote and deleted, from the repo's top, what the review flags in them, and what it was about. */
 interface Wrote {
@@ -213,10 +218,10 @@ async function write(
       )
       .map((f) =>
         mine(f.doc)
-          ? { text: own(f.text, inner), fix: FIX[f.kind] }
+          ? { text: own(f.text, inner), fix: fixOf(f) }
           : {
               text: f.text,
-              fix: `${FIX[f.kind]}${root === around.root ? "" : `, run in ${around.root}`}`,
+              fix: `${fixOf(f)}${root === around.root ? "" : `, run in ${around.root}`}`,
             }
       ),
   };

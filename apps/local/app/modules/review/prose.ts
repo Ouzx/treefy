@@ -49,7 +49,11 @@ const cleaned = (list: readonly Span[], refs: Ref[]): Span[] => {
   const out: Span[] = [];
   let took = false;
   for (const s of list) {
-    if (s.kind === "marker" || (s.kind === "aside" && onlyRefs(s.spans))) {
+    if (
+      s.kind === "marker" ||
+      s.kind === "part" ||
+      (s.kind === "aside" && onlyRefs(s.spans))
+    ) {
       refs.push(...refsIn([s]));
       took = true;
       continue;

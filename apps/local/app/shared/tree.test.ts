@@ -96,6 +96,13 @@ describe("markers: drawn as pills before a line's words, and a legend's filters"
     expect(parts(node("plain → words")).marks).toEqual([]);
   });
 
+  test("the words of a part of the code come out of the row, as the code itself is pointed at", () => {
+    const p = parts(node("Empty #`if (!n)` → nothing sent"));
+    expect(words(p.name)).toBe("Empty");
+    expect(words(p.desc)).toBe("nothing sent");
+    expect(p.refs).toEqual([]);
+  });
+
   test("a note's markers come out too", () => {
     const n = parse("root\n└── a\n      ② its note").roots[0]!.children[0]!;
     const out = unmarked(n.notes[0]!.spans);

@@ -7,12 +7,13 @@ import type { Span } from "../spans";
 import { nodes } from "../view";
 import type { DocChange } from "./types";
 
-/** A code reference or a wikilink on a node, and the versions it is on: '+' after the change, '-' before it. */
+/** A code reference, a part's words or a wikilink on a node, and the versions it is on: '+' after the change, '-' before it. */
 export type Ref = {
   text: string;
   path?: string;
   line?: number;
   symbol?: string;
+  part?: string;
   doc?: string;
   node?: string;
   sides: Diff[];
@@ -28,6 +29,9 @@ const refsIn = (list: Span[], sides: Diff[]): Ref[] =>
       return [
         { text: s.text, doc: s.doc, ...(s.node && { node: s.node }), sides },
       ];
+    }
+    if (s.kind === "part") {
+      return [{ text: s.text, part: s.words, sides }];
     }
     if ((s.kind === "code" || s.kind === "coderef") && s.path) {
       return [
@@ -80,3 +84,11 @@ export function walk(doc: DocChange) {
 }
 
 export const name = (n: Node) => label(n) || textOf(n.spans);
+
+/** The ids of the nodes above one, nearest first. */
+export const up = (id: string) =>
+  id
+    .split(".")
+    .slice(0, -1)
+    .map((_, i, parts) => parts.slice(0, i + 1).join("."))
+    .reverse();

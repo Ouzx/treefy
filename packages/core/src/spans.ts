@@ -21,6 +21,8 @@ export type Span =
     }
   | ({ kind: "code"; text: string } & Partial<Place>)
   | ({ kind: "coderef"; text: string } & Place)
+  /** `#` and code in backticks: the part of the code its node, or the one above, names, that starts with these words (`partLines`). */
+  | { kind: "part"; text: string; words: string }
   /** `[[doc]]` or `[[doc#node label]]`, and after `|` the words to show: another tree doc, or a node in it. */
   | {
       kind: "wikilink";
@@ -39,7 +41,7 @@ const FILE = String.raw`[\w.~-]*\/[\w./~-]*${EXT}(?![\w/])`;
 // A bare reference can't start inside a path it can't read whole (after `)`, `]`, `@`, `+`), nor inside a
 // run of path characters, so a long run costs one pass.
 const MARK = new RegExp(
-  String.raw`(?<code>\`[^\`]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
+  String.raw`(?<code>\`[^\`]+\`)|(?<part>(?<![\w\`])#\`[^\`\n]+\`)|(?<quote>"[^"]+")|(?<arrow>(?<!\s)\s*[→←]\s*)|(?<leader>(?<!\s)\s+\.{3,}\s+)|(?<alt>\s│\s)` +
     String.raw`|(?<wikilink>\[\[[^[\]\n]+\]\])|(?<marker>[①-⑳])|(?<coderef>(?<![\w./:@+)\]~-])(?:[\w./~-]*${AT}|${FILE}))|(?<ref>\bpr#\d+(?:@\w(?:[\w./-]*\w)?)?\b|\b(?:branch|repo)#[\w./-]*\w|#\d+\b|\b\d{4,}\b)|(?<paren>[()])`,
   "g"
 );
@@ -113,6 +115,8 @@ function tokens(text: string): Span[] {
         text: code,
         ...(WHOLE_REF.test(code) ? target(code) : {}),
       });
+    } else if (kind === "part") {
+      out.push({ kind, text: value, words: value.slice(2, -1) });
     } else if (kind === "coderef") {
       out.push({ kind: "coderef", text: value, ...target(value) });
     } else if (kind === "wikilink") {

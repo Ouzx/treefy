@@ -13,6 +13,7 @@ import {
 import { linksOf } from "./review/links";
 import { load } from "./review/load";
 import type { Loaded } from "./review/load";
+import { partsOf } from "./review/parts";
 import { once, selfOf, worktrees } from "./review/repo";
 import { parts } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
@@ -69,6 +70,7 @@ async function one(
     })),
     links,
     flags,
+    parts: await partsOf(c, kept),
     needless: loose.needless,
   };
 }
@@ -146,6 +148,9 @@ export async function review(
     out.files.push(...r.files);
     out.links.push(...r.links);
     out.flags.push(...r.flags);
+    if (r.parts.length) {
+      out.parts = [...(out.parts ?? []), ...r.parts];
+    }
     if (r.needless.length) {
       out.needless = [...(out.needless ?? []), ...r.needless];
     }
