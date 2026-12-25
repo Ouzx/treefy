@@ -604,7 +604,19 @@ function Workspace({
         views={views}
         u={u}
         gen={gen}
-        end={whole && over && <VerdictBar entry={id} r={whole} words />}
+        end={
+          whole &&
+          over && (
+            <>
+              <span class="faint">
+                {r.commits
+                  ? "These commits are reviewed"
+                  : "All of it is reviewed"}
+              </span>
+              <VerdictBar entry={id} r={whole} words />
+            </>
+          )
+        }
       />
     </div>
   );

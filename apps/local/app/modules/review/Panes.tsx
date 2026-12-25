@@ -105,7 +105,7 @@ export function Panes({
   u: Units;
   /** Whether a path is a generated file's, for the filter. */
   gen: (path: string) => boolean;
-  /** What's next once all of it is read: the verdict. */
+  /** What's next once all of it is read: the verdict, after words of its own, so a second press where the button was judges nothing. */
   end: ComponentChildren;
 }) {
   const at = route.value;
@@ -846,13 +846,7 @@ export function Panes({
               {next && <span class="faint">{next.name}</span>}
             </div>
           )}
-          {/* After words of its own, so a second press where the button was judges nothing */}
-          {end && (
-            <div class="onenext">
-              <span class="faint">All of it is reviewed</span>
-              {end}
-            </div>
-          )}
+          {end && <div class="onenext">{end}</div>}
         </article>
       </section>
     </div>

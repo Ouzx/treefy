@@ -865,6 +865,23 @@ test.describe("a change read by Space alone, to its verdict", () => {
   });
 });
 
+test("some of a branch's commits read whole say so, not that all of it is", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#review?entry=${big}`);
+  await page.keyboard.press("KeyC");
+  await page.locator(".cpick", { hasText: "a reminder a minute" }).click();
+  await expect(page.locator(".cbtn")).toContainText("Commit 1 of 2");
+  const next = page.locator(".onenext");
+  await expect(next).toContainText("Reviewed, next");
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(80);
+  }
+  await expect(next).toContainText("These commits are reviewed");
+});
+
 test("every change, file by file, is a view of the change you turned it on for: a node gone to is read in its place, another change opens on its tree", async ({
   page,
 }) => {
