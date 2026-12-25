@@ -20,7 +20,7 @@ describe("weigh: a step of a walk by the code it changed, so the core comes firs
         ],
         false
       )
-    ).toEqual({ kind: "core", weight: 2, why: "Core: +1 −1 in 1 change." });
+    ).toEqual({ kind: "core", weight: 2 });
   });
 
   test("wiring: only imports, exports from elsewhere, or config files; tests: only test files; a node changed in its doc alone", () => {
@@ -55,11 +55,7 @@ describe("weigh: a step of a walk by the code it changed, so the core comes firs
     // Lines only re-indented weigh nothing: whitespace alone comes late, as wiring does
     expect(
       weigh([c("src/mail.ts", "-  send()", "+    send()")], false)
-    ).toEqual({
-      kind: "wiring",
-      weight: 0,
-      why: "Whitespace alone, so it comes late.",
-    });
+    ).toEqual({ kind: "wiring", weight: 0 });
   });
 
   test("byWeight: the core by most code first, then docs, wiring, tests; ties keep their order", () => {

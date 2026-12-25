@@ -984,12 +984,13 @@ function Context({
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.includes(x),
     codes: codes.get(x)?.size,
+    // Said whole under the tree: the step's own, and one pressed
+    read: x === look || shown.includes(x),
   });
   return (
     <div class="wctx">
-      <div class="wch">
-        <span>{v.doc.title}</span>
-        <span class="mono faint">{v.doc.path}</span>
+      <div class="wch" title={v.doc.path}>
+        {v.doc.title}
       </div>
       <FlowTree
         tree={v.m.tree}

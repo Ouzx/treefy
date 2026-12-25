@@ -218,8 +218,8 @@ const hunksOf = (items: Item[]) =>
 /**
  * With no tour written (R11): every node with something to review, and the code no node explains by file. The pre-review's ✗ first,
  * then its ?, then the steps with a doubt or a must-read change, then the rest by weight (the core, the step whose code changed most
- * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (shared/first.ts#byReading); each step says why
- * it sits where it does. Ties keep the flows' order, as the root tree draws them.
+ * first among it, then nodes changed in their docs alone, wiring and tests), its ✓ last (shared/first.ts#byReading); its chapter says
+ * why it sits where it does. Ties keep the flows' order, as the root tree draws them.
  */
 export function autoTour(
   r: Review,
@@ -253,7 +253,7 @@ export function autoTour(
       });
       out.push({
         title: short(label),
-        text: w.why,
+        text: "",
         at: { doc: v.doc.path, node: label },
         v,
         node: id,
@@ -274,7 +274,7 @@ export function autoTour(
     const first = firstOf(items, keys, u, pre, doubted);
     out.push({
       title: `${path.split("/").pop()}: code with no node`,
-      text: `${w.why} No tree doc names this code.`,
+      text: "",
       at: { file: path },
       items,
       keys,

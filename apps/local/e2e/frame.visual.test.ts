@@ -558,6 +558,29 @@ test.describe("the Wizard keeps you in it", () => {
     ]);
   });
 
+  test("a node's words are read once, under its flow, which says its name alone there; no count of what its cards count, no path in a title", async ({
+    page,
+  }) => {
+    await open(page, `#wizard?entry=${commit("MUST")}&step=0`);
+    const step = page.locator(".wcard");
+    const times = async (words: string) =>
+      (await step.textContent()).split(words).length - 1;
+    await expect(step.locator("h2")).toHaveText("steep");
+    expect(await times("a timer for the tea's time")).toBe(1);
+    expect(await times("in 2 changes")).toBe(0);
+    await expect(step.locator(".wch")).toHaveText("Brewing a cup");
+    // The others of its flow keep theirs, till one is pressed and says it whole
+    const root = page.locator(".wctx .grp").first();
+    await expect(root).toContainText("the tea picked");
+    await root.click();
+    await expect(page.locator(".wlook")).toContainText("the tea picked");
+    expect(await times("the tea picked")).toBe(1);
+    // A flow's step says each of its nodes the same way
+    await open(page, `#wizard?entry=${big}&step=0`);
+    await expect(step.locator(".wpart").first()).toBeVisible();
+    expect(await times("a timer for the tea's time")).toBe(1);
+  });
+
   test("a node of its flow pressed says what it says right there; pressed again, or Esc, all is where it was", async ({
     page,
   }) => {
