@@ -10,6 +10,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Its PR's mark, with the dot that stands past it */
+.anchor .prmk {
+  margin-right: 6px;
+}
 .reply {
   border-left: 2px solid var(--green);
   padding: 2px 0 2px 12px;
@@ -166,7 +170,7 @@
   align-items: center;
   gap: 8px;
   padding: 4px 4px 4px 8px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-s);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: var(--text-sm);

@@ -799,9 +799,8 @@ export function Panes({
             })
           }
         >
-          <h2 class={!wide.value && pick.kind === "del" ? "k-del" : ""}>
-            {wide.value ? "Every change, file by file" : pick.name}
-            {!wide.value && <How o={pick} />}
+          <h2>
+            {wide.value ? "Every change, file by file" : <Called o={pick} />}
           </h2>
           {!wide.value &&
             wordsOf(pick, alone && itemsOf(pick, review).length > 0)}
@@ -812,9 +811,8 @@ export function Panes({
                   <div key={x.o.key}>{cardsIn(x)}</div>
                 ) : (
                   <section class="onepart" key={x.o.key}>
-                    <h3 class={x.o.kind === "del" ? "k-del" : ""}>
-                      {x.o.name}
-                      <How o={x.o} />
+                    <h3>
+                      <Called o={x.o} />
                     </h3>
                     {wordsOf(x.o, x.items.length + x.off > 0)}
                     {cardsIn(x)}
@@ -898,12 +896,16 @@ function stayedAt(
     : { ...at, doc, node, hunk: to?.i, file: to && file };
 }
 
-/** What the change did to a node, in a word, where its marked words don't say it: new, removed, or moved. */
-const How = ({ o }: { o: One }) =>
-  o.kind === "add" ? (
-    <span class="onesaid add">new</span>
-  ) : o.kind === "del" ? (
-    <span class="onesaid del">removed</span>
-  ) : o.from ? (
-    <span class="onesaid">moved from {o.from}</span>
-  ) : null;
+/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
+const Called = ({ o }: { o: One }) => (
+  <>
+    <span class={o.kind === "del" ? "k-del" : ""}>{o.name}</span>
+    {o.kind === "add" ? (
+      <span class="onesaid add">new</span>
+    ) : o.kind === "del" ? (
+      <span class="onesaid del">removed</span>
+    ) : (
+      o.from && <span class="onesaid">moved from {o.from}</span>
+    )}
+  </>
+);

@@ -89,6 +89,32 @@ async function wheel(page: Page, pane: string, notches: number, dy: number) {
   await page.waitForTimeout(700);
 }
 
+/** A commit of the agent's on wt/big, checked out in the sample, taken back once the test is done with it. */
+async function committed(
+  edits: Record<string, (text: string) => string>,
+  then: () => Promise<void>
+) {
+  const repo = join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
+  const git = (...args: string[]) =>
+    execFileSync(
+      "git",
+      // prettier-ignore
+      ["-C", repo, "-c", "user.name=Sample", "-c", "user.email=sample@example.com", ...args],
+      { encoding: "utf-8" }
+    ).trim();
+  const was = git("rev-parse", "HEAD");
+  try {
+    for (const [path, edit] of Object.entries(edits)) {
+      const at = join(repo, path);
+      writeFileSync(at, edit(readFileSync(at, "utf-8")));
+    }
+    git("commit", "-qam", "feat: a warm pot first");
+    await then();
+  } finally {
+    git("reset", "-q", "--hard", was);
+  }
+}
+
 test.describe("a page scrolls to its foot and stays there, the bars folding or not", () => {
   for (const [name, hash, pane] of panes) {
     test(`${name}: with a little left to scroll or much, down by the wheel; nothing read goes back up, not for a frame`, async ({
@@ -873,31 +899,6 @@ test("every change, file by file, is a view of the change you turned it on for: 
 test.describe("your agent commits while you read", () => {
   test.use({ viewport: { width: 1440, height: 700 } });
 
-  /** A commit of the agent's on wt/big, checked out in the sample, taken back once the test is done with it. */
-  async function committed(
-    edits: Record<string, (text: string) => string>,
-    then: () => Promise<void>
-  ) {
-    const repo = join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
-    const git = (...args: string[]) =>
-      execFileSync(
-        "git",
-        // prettier-ignore
-        ["-C", repo, "-c", "user.name=Sample", "-c", "user.email=sample@example.com", ...args],
-        { encoding: "utf-8" }
-      ).trim();
-    const was = git("rev-parse", "HEAD");
-    try {
-      for (const [path, edit] of Object.entries(edits)) {
-        const at = join(repo, path);
-        writeFileSync(at, edit(readFileSync(at, "utf-8")));
-      }
-      git("commit", "-qam", "feat: a warm pot first");
-      await then();
-    } finally {
-      git("reset", "-q", "--hard", was);
-    }
-  }
   /** A node put before the others, so each one's place moves on by one. */
   const pot = (text: string) =>
     text.replace("├── 1.", "├── a warm pot first → by the kettle\n├── 1.");
@@ -976,6 +977,137 @@ test.describe("your agent commits while you read", () => {
       }
     );
   });
+});
+
+test.describe("words that read as they're meant", () => {
+  test("what the change did to a node is said beside its name, not struck through with it", async ({
+    page,
+  }) => {
+    // Laid out by itself in a line, it takes no line struck through the words around it
+    const struck = (el: Element) => {
+      let out = "";
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const css = getComputedStyle(at);
+        out += css.textDecorationLine;
+        if (css.display.startsWith("inline-")) {
+          break;
+        }
+      }
+      return out.includes("line-through");
+    };
+    await committed(
+      {
+        "docs/brew.md": (text) =>
+          text
+            .split("\n")
+            .filter((l) => !l.includes("2. heat the water"))
+            .join("\n"),
+      },
+      async () => {
+        await go(page, `#review?entry=${big}&doc=docs%2Fbrew.md`);
+        await page.locator(".onerow", { hasText: "heat the water" }).click();
+        const head = page.locator(".oneread > h2");
+        await expect(head).toHaveText("2. heat the waterremoved");
+        expect(await head.locator(".onesaid").evaluate(struck)).toBe(false);
+        expect(await head.locator("span").first().evaluate(struck)).toBe(true);
+      }
+    );
+  });
+
+  test("a word longer than its line goes on under it, in a doc, a card over the page and a node's words, on a phone and a laptop", async ({
+    page,
+  }) => {
+    const long = `Değiştirilemeyeceklerdenmişsinizcesine${"uzun".repeat(40)}`;
+    const text = `# Demleme\n\n\`\`\`tree\nDemleme\n└── çayı bekletmek → süresi kadar\n\`\`\`\n\n## çayı bekletmek\n\n${long} ile başlar.\n`;
+    await page.route(/\/api\/file\?/, (route) =>
+      route.request().url().includes("brew.md")
+        ? route.fulfill({ contentType: "text/plain", body: text })
+        : route.continue()
+    );
+    await page.route(/\/api\/review\?/, async (route) => {
+      const url = route
+        .request()
+        .url()
+        .replaceAll(/&(after|have)=[^&]*/g, "");
+      const res = await route.fetch({ url });
+      const json = await res.json();
+      for (const s of json.docs[0].sections) {
+        s.lines.push(` ${long}`);
+      }
+      return route.fulfill({ response: res, json });
+    });
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const [hash, css] of [
+        ["#docs?doc=docs%2Fbrew.md", ".docpanel .says"],
+        [`#wizard?entry=${steep}&step=2`, ".wcard .says"],
+        [
+          `#review?entry=${steep}&doc=docs%2Fbrew.md&node=0.2`,
+          ".oneread .says",
+        ],
+      ] as const) {
+        await go(page, hash);
+        if (width === 390 && hash.startsWith("#review")) {
+          await page.locator(".onerow", { hasText: "steep" }).last().click();
+        }
+        const says = page
+          .locator(css, { hasText: "Değiştirilemeyecek" })
+          .last();
+        await expect(says).toBeVisible();
+        expect(
+          await says.evaluate((el) => el.scrollWidth - el.clientWidth),
+          `${hash} at ${width}`
+        ).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
+  test("a note's place says its PR's mark before its words, not over them", async ({
+    page,
+  }) => {
+    await go(page, "#overview");
+    const css = await page.evaluate(() => {
+      const chip = document.createElement("button");
+      chip.className = "anchor linkish";
+      chip.innerHTML =
+        '<span class="prmk wait"><svg width="12" height="12"></svg></span><span>Review</span>';
+      const box = document.createElement("div");
+      box.className = "dplaces";
+      box.append(chip);
+      document.body.append(box);
+      const [mark, words] = [...chip.children].map((x) =>
+        x.getBoundingClientRect()
+      );
+      box.remove();
+      return words!.left - mark!.right;
+    });
+    // Its dot stands 3 px past it
+    expect(css).toBeGreaterThanOrEqual(4);
+  });
+});
+
+test("a screen reader hears Review's tree as one: every row a node of it, how deep and whether it's folded, and nothing else in it", async ({
+  page,
+}) => {
+  await go(page, `#review?entry=${steep}`);
+  const tree = page.getByRole("tree");
+  await expect(tree).toHaveCount(1);
+  const rows = await tree.evaluate((el) =>
+    [...el.children].map((x) => [
+      x.getAttribute("role"),
+      x.getAttribute("aria-level") !== null,
+    ])
+  );
+  expect(rows.length).toBeGreaterThan(4);
+  for (const row of rows) {
+    expect(row).toEqual(["treeitem", true]);
+  }
+  await expect(
+    tree.getByRole("treeitem", { name: /untouched/, expanded: false })
+  ).toHaveCount(1);
+  // And one main part a page
+  await go(page, `#wizard?entry=${steep}`);
+  await expect(page.getByRole("main")).toHaveCount(1);
 });
 
 test("each stop of both tours points at a part the page has, and its words fit the card", async ({

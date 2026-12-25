@@ -223,17 +223,15 @@
 .onepart > h3 {
   font-size: var(--text-lg);
 }
-:is(.oneread > h2, .onepart > h3).k-del {
+:is(.oneread > h2, .onepart > h3) > .k-del {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--red) 55%, transparent);
 }
 .onesaid {
-  display: inline-block;
   color: var(--fg-3);
   font-size: var(--text-md);
   font-weight: 500;
   letter-spacing: 0;
-  text-decoration: none;
 }
 .onesaid.add {
   color: var(--green);

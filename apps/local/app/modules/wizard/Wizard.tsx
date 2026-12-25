@@ -819,7 +819,7 @@ function Walk({
         </ol>
       </aside>
       <SideLine name="steps" keys />
-      <main class="wmain" ref={main}>
+      <section class="wmain" ref={main} aria-label="The step">
         {step ? (
           <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
@@ -947,7 +947,7 @@ function Walk({
             </button>
           </div>
         )}
-      </main>
+      </section>
     </div>
   );
 }
