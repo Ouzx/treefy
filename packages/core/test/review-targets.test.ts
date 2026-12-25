@@ -751,6 +751,31 @@ describe("targets: a branch, a worktree, a commit", () => {
     }
   });
 
+  test("a tree doc that is one no more, or a plain file that becomes one, has its lines read too: no tree holds what the plain file says", async () => {
+    const PLAIN = "# Notes\n\nWords, no tree.\n";
+    dir = repo({ "docs/job.md": doc(...NODES), "docs/notes.md": PLAIN });
+    git(dir, "checkout", "-qb", "wt/docs");
+    commit(dir, {
+      "docs/job.md": `# Uploads\n\nAll of it is deleted.\n`,
+      "docs/notes.md": doc(...NODES),
+      "docs/new.md": doc(...NODES),
+    });
+    const r = await wt("wt/docs");
+    expect(r.docs.map((d) => [d.path, d.status])).toEqual([
+      ["docs/job.md", "modified"],
+      ["docs/new.md", "added"],
+      ["docs/notes.md", "modified"],
+    ]);
+    const lines = new Map(
+      r.files.map((f) => [f.path, f.hunks.flatMap((h) => h.lines)])
+    );
+    expect([...lines.keys()]).toEqual(["docs/job.md", "docs/notes.md"]);
+    expect(lines.get("docs/job.md")).toContain("+All of it is deleted.");
+    expect(lines.get("docs/notes.md")).toContain("-Words, no tree.");
+    // As a plain doc's lines, they ask for no node
+    expect(r.flags.filter((f) => f.kind === "unexplained")).toEqual([]);
+  });
+
   test("a file that became a link is one change, its lines and the link's in one hunk; one that became binary has none", async () => {
     dir = base();
     git(dir, "checkout", "-qb", "wt/link");

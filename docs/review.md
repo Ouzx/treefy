@@ -26,6 +26,7 @@ Legend: ① must read
 │     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), and what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
+│   │     one that is a tree doc on one side alone is a plain file on the other: its lines are read as a file's too, as no tree holds what that one says
 │   ├── Unchanged → kept when a node explains a hunk
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review/target.ts#parts)
 │   │     or its PR's base's tip, when it has one
