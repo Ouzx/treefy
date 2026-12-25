@@ -5,6 +5,8 @@ import {
   flagIds,
   idOf,
   keptAnswers,
+  namesOf,
+  parse,
   plural,
   review,
   workOf,
@@ -12,7 +14,7 @@ import {
 import type { Flag } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { reviewed } from "@treefy/local/shared/notes";
+import { answers, changeAnswers, reviewed } from "@treefy/local/shared/notes";
 
 import {
   changes,
@@ -23,13 +25,21 @@ import {
   wordsOf,
 } from "../shared/command";
 import type { Command } from "../shared/command";
-import { bodiesOf, changeAt, prsFor, targetIn, topOf } from "../shared/repo";
-import { answers, changeAnswers } from "../shared/store";
+import {
+  bodiesOf,
+  changeAt,
+  notYet,
+  prsFor,
+  targetIn,
+  topOf,
+} from "../shared/repo";
 import { reviewHere } from "./review";
 
-/** A flag as an agent reads it: its id, and its answer with whose it is: kept by an agent, in the PR's body, or the reviewer's own. */
+/** A flag as an agent reads it: its id, its node by its name, and its answer with whose it is: kept by an agent, in the PR's body, or the reviewer's own. */
 export type Flagged = Flag & {
   id: string;
+  /** The node it's on, `<doc>#<label>`, as commands take it: its id in the flag is its place in the diff. */
+  at?: string;
   answer?: string;
   by?: "agent" | "pr" | "reviewer";
 };
@@ -56,8 +66,8 @@ async function flagsAt(dir: string, word?: string) {
   };
 }
 
-/** A change's flags, each with its id and its answer: one its agent keeps, else one in its PRs' bodies, else the reviewer's. */
-export async function flagsOf(dir: string, word?: string): Promise<Flagged[]> {
+/** A change, and its flags, each with its id and its answer: one its agent keeps, else one in its PRs' bodies, else the reviewer's. */
+export async function flagsOf(dir: string, word?: string) {
   const { top, store, r, of, at, kept } = await flagsAt(dir, word);
   const ids = flagIds(r, at);
   const said = {
@@ -65,16 +75,22 @@ export async function flagsOf(dir: string, word?: string): Promise<Flagged[]> {
     pr: answered(r, bodiesOf(prsFor(top, r, of))),
     reviewer: reviewed(store, at)[idOf(r.target)]?.answers ?? {},
   };
-  return r.flags.map((f) => {
+  const names = new Map(
+    r.docs.map((d) => [d.path, namesOf(parse(d.tree))] as const)
+  );
+  const flags = r.flags.map((f): Flagged => {
+    const name = "node" in f && names.get(f.doc)?.get(f.node);
     const by = (["agent", "pr", "reviewer"] as const).find((x) =>
       said[x][f.text]?.trim()
     );
     return {
       id: ids.get(f.text)!,
       ...f,
+      ...(name && { at: `${f.doc}#${name}` }),
       ...(by && { answer: said[by][f.text], by }),
     };
   });
+  return { target: r.target, flags };
 }
 
 const BY = {
@@ -124,18 +140,21 @@ export const flags: Command = {
   does: "what doesn't match in a change, each with its id and the answer it has",
   use: ["flags [<change>] [--open] [--json]"],
   more: `--open leaves out the ones answered. Fix what a flag points at; what is right as it is, answer with treefy flag set.
-An answer is one an agent kept, one in the PR's body, or the reviewer's own.`,
+An answer is one an agent kept, one in the PR's body, or the reviewer's own.
+--json: id, kind, text, and what it's about, file, or doc with at, the node's name; must, when it takes no answer; answer and by (agent, pr or reviewer) once it has one.`,
   async run(words, ctx) {
     const { values, rest } = read(words, { open: { type: "boolean" } });
-    const all = await flagsOf(ctx.dir, rest[0]);
+    const { target, flags: all } = await flagsOf(ctx.dir, rest[0]);
     const list = values.open ? all.filter((f) => !f.answer) : all;
-    return show(values.json, list, () =>
-      list.length
-        ? list.map(line).join("")
-        : all.length
-          ? `No open flag: ${plural(all.length, "flag")} answered.\n`
-          : "No flags.\n"
-    );
+    if (values.json) {
+      return show(true, list, String);
+    }
+    const said = list.length
+      ? list.map(line).join("")
+      : all.length
+        ? `No open flag: ${plural(all.length, "flag")} answered.\n`
+        : "No flags.\n";
+    return said + (await notYet(ctx.dir, "flags", target, rest[0]));
   },
 };
 
@@ -148,7 +167,7 @@ export const flag: Command = {
     "flag delete <id> [--of <change>]",
   ],
   more: `treefy flags gives the ids. An answer holds while the flag says the same, from the uncommitted change to the branch and its PR; treefy review --body writes it after its flag.
-It says why the code needs no node, not that no doc covers it yet. Beside must-read code there is no answer: the code needs its node.`,
+To code no node explains, it says why the code needs none, not that no doc covers it yet; in a file a must-read node names, such code takes no answer: it needs its node.`,
   writes: changes,
   async run(words, ctx) {
     const [verb, after] = verbIn(words, ["get", "set", "delete"]);
@@ -160,7 +179,8 @@ It says why the code needs no node, not that no doc covers it yet. Beside must-r
       return misused();
     }
     if (verb === "get") {
-      const one = (await flagsOf(ctx.dir, v.of)).find((f) => f.id === id);
+      const { flags: all } = await flagsOf(ctx.dir, v.of);
+      const one = all.find((f) => f.id === id);
       if (!one) {
         throw new Error(`no flag ${id} there: treefy flags lists them`);
       }

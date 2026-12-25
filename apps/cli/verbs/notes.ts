@@ -5,6 +5,7 @@ import { io } from "@treefy/local/shared/io";
 import {
   activate,
   active,
+  changeNote,
   deleteNote,
   forAgent,
   home,
@@ -31,7 +32,6 @@ import {
 } from "../shared/command";
 import type { Command } from "../shared/command";
 import { sessionHere } from "../shared/repo";
-import { changeNote } from "../shared/store";
 import { placesOf } from "./tour";
 
 /** How an agent resolves a note, as lists of them say. */
@@ -128,7 +128,8 @@ export const notes: Command = {
     "notes --resolve <id> [--reply <words>]",
   ],
   more: `--resolved gives the resolved ones instead, with their replies. --mine, the open ones on every change whose line in the merge order this Claude session wrote. --sessions lists the review sessions.
---resolve is treefy note set <id> --resolve.`,
+--resolve is treefy note set <id> --resolve.
+--json, of a note: id, session, entry (the change it's on), kind, text, at and refs (where it points: doc and node, or file with lines or symbol), images, suggest, reply, resolved, created.`,
   writes: (words) => has(words, "--resolve"),
   async run(words, ctx) {
     const { values: v } = read(

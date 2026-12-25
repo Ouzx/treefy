@@ -2,12 +2,14 @@ import type { Io } from "../git";
 import { reach } from "../links";
 import { orphans, stale } from "./flags";
 import { load } from "./load";
+import { resolve } from "./paths";
 import { walk } from "./refs";
 import { EMPTY, once, selfOf, submodules } from "./repo";
 import type { Catalog, Flag, Flow } from "./types";
 import { linkedDocs, shelve } from "./workspace";
 
-// How a repo's tree docs stand, whatever changed: their agent's to keep, read by the app's Overview and `treefy health`
+// How a repo's tree docs stand, whatever changed: their agent's to keep. `factsOf` is of a catalog alone, as the app holds one, whose
+// flows have no sections; `standing` reads the docs whole
 
 /** The tree docs in numbers, the ones their root can't reach, and the ones changed in more than one place. */
 export interface Facts {
@@ -71,12 +73,22 @@ export function factsOf(
   };
 }
 
-/** Every reference and section of the working trees' docs that names nothing, each as a review would flag it had the change touched its doc. */
-export async function broken(
+/** The working trees' tree docs as they stand: their paths, their nodes, the code places they name, in a section too, in how many files; and what names nothing. */
+export interface Standing {
+  docs: string[];
+  nodes: number;
+  refs: number;
+  files: number;
+  /** Each reference and section that names nothing, as a review would flag it had the change touched its doc. */
+  broken: Flag[];
+}
+
+/** Reads every tree doc of the working trees, the repo's and its submodules', whatever changed. */
+export async function standing(
   given: Io,
   root: string,
   linked: Readonly<Record<string, string>> = {}
-): Promise<Flag[]> {
+): Promise<Standing> {
   const io = once(given);
   const loaded = await Promise.all(
     [[root, ""] as const, ...(await submodules(io, root))].map(
@@ -107,5 +119,22 @@ export async function broken(
       ];
     })
   );
-  return found.flat();
+  const docs = loaded.flatMap((c) => c.docs.map((d) => ({ c, ...d })));
+  // Unchanged words are of both versions: each reference once, as it is now
+  const refs = docs.flatMap(({ c, doc, refs: of }) =>
+    [...of.values()].flat().flatMap((r) => {
+      if (r.path === undefined || !r.sides.includes("+")) {
+        return [];
+      }
+      const hit = resolve(c.files["+"], doc.path, r.path);
+      return [c.out(hit.length === 1 ? hit[0]! : r.path)];
+    })
+  );
+  return {
+    docs: docs.map(({ c, doc }) => c.out(doc.path)),
+    nodes: docs.reduce((n, d) => n + d.all.length, 0),
+    refs: refs.length,
+    files: new Set(refs).size,
+    broken: found.flat(),
+  };
 }

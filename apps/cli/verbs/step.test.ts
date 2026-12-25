@@ -185,6 +185,7 @@ test("a branch's line in the merge order and the linked repos, as data; the line
 test("a name of code: where it's defined, and each line that uses it; as a change leaves it too", async () => {
   const dir = fx.repo({
     "a.ts": "export function send() {\n  return 1;\n}\n",
+    "a.md": "How to send\n",
     "b.ts": 'import { send } from "./a";\nsend();\n',
   });
   fx.branch(dir, "wt/x", { "c.ts": "send();\n" });

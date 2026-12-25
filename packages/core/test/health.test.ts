@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { broken, catalog, factsOf } from "../src";
+import { catalog, factsOf, standing } from "../src";
 import { branch, git, io, repo, t } from "./fixture";
 
 const doc = (title: string, ...kids: string[]) =>
@@ -10,7 +10,7 @@ const made = () =>
   repo({
     "src/a.ts": "export const a = 1;\n",
     "docs/index.md": doc("App", "└── Sends → [[docs/send]]"),
-    "docs/send.md": `${doc("Sends", "├── send → src/a.ts#a", "└── log → src/a.ts")}\n## an old step\n\nWords.\n`,
+    "docs/send.md": `${doc("Sends", "├── send → src/a.ts#a", "└── log → src/a.ts")}\n## an old step\n\nWords.\n\n## log\n\nBy src/a.ts#a.\n`,
     "docs/alone.md": doc("Alone", "└── lost → src/gone.ts, src/a.ts#b"),
   });
 
@@ -46,7 +46,11 @@ test("with no root doc, nothing is out of reach", async () => {
 test("each reference and section that names nothing, in any doc, a submodule's too, whatever changed", async () => {
   const dir = made();
   git(dir, "submodule", "add", "-q", made(), "lib");
-  expect((await broken(io, dir)).map((f) => f.text)).toEqual([
+  const all = await standing(io, dir);
+  // A reference in a section counts as one on a line does
+  expect(all).toMatchObject({ nodes: 14, refs: 10, files: 4 });
+  expect(all.docs).toHaveLength(6);
+  expect(all.broken.map((f) => f.text)).toEqual([
     "docs/alone.md › lost: src/gone.ts: no such file",
     "docs/alone.md › lost: src/a.ts#b: no b in src/a.ts",
     'docs/send.md: the section "an old step" names no node',

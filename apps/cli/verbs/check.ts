@@ -27,9 +27,9 @@ async function openIn(dir: string, body: string, word?: string) {
 
 export const check: Command = {
   name: "check",
-  does: "whether a PR's body, or a commit's message, answers every flag; if not, the ones left and exit 1",
+  does: "whether a PR's body, or a commit's message, answers every flag: silent when it does, else exit 1",
   use: ["check (<body.md> | -) [<change>]", "check --commit <message file>"],
-  more: `A body answers a flag on its line, "- <flag> → <answer>", as treefy review --body writes it. A stacked PR's is checked for commit:<its base>..<its head>.
+  more: `Says nothing and exits 0 when it does; the flags left, and exit 1, when it doesn't. A body answers a flag on its line, "- <flag> → <answer>", as treefy review --body writes it. A stacked PR's is checked for commit:<its base>..<its head>.
 --commit is the commit-msg hook's: the flags of what's staged, each fixed, or answered in the message under a line "Flags answered:", a line each naming its place (a file, or a doc › node), then ": " and why.`,
   async run(words, ctx) {
     const [file, word, extra] = words;

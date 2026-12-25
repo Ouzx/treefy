@@ -33,7 +33,7 @@ test("a step's node is named as every command names one, or as treefy prints it"
   expect(tour.steps[0]!.at).toEqual({ doc: "docs/a.md", node: "send it" });
   expect((await read("docs/a.md › send it")).steps).toEqual(tour.steps);
   expect(stepText(tour.steps[0]!)).toBe(
-    "## Send\nat: docs/a.md › send it\n\nWhy."
+    "## Send\nat: docs/a.md#send it\n\nWhy."
   );
   expect(tourText(tour)).toBe(`# T\n\n${stepText(tour.steps[0]!)}\n`);
 });

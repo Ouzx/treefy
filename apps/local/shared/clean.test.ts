@@ -4,7 +4,7 @@ import { branch, git, repo, scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { prune, pruneOld, stale } from "./clean";
-import { doubts, opened, saveImage, saveNote, STORE } from "./notes";
+import { answers, doubts, opened, saveImage, saveNote, STORE } from "./notes";
 import { joined, joinTask } from "./tasks";
 
 const JOB =
@@ -217,6 +217,31 @@ describe("prune: deletes what stale listed, never marks or notes", () => {
     expect(readFileSync(`${store}/sessions/open.json`, "utf-8")).toBe(
       json([note("a", "open")])
     );
+  });
+
+  test("an answer to a flag goes with its piece of work: a branch that's gone, or a commit no checkout is at any more; the others stay", async () => {
+    const { dir, store } = fixture();
+    const head = git(dir, "rev-parse", "HEAD").trim();
+    const past = git(dir, "rev-parse", "wt/send").trim();
+    const kept = (of: string, days = 0) => ({
+      id: "f1",
+      of,
+      flag: "a.ts: 1 hunk no node explains",
+      why: "a log line",
+      written: new Date(NOW - days * DAY).toISOString(),
+    });
+    const live = [kept("branch:wt/send", 40), kept(`commit:${head}..`)];
+    const lost = [kept("branch:wt/old", 40), kept(`commit:${past}..`)];
+    write(store, { "answers.json": json([...live, ...lost]) });
+    const said = (await stale(store, dir)).filter((s) => s.answer);
+    expect(said.map((s) => s.why)).toEqual([
+      `the answer to "a.ts: 1 hunk no node explains" on branch:wt/old, a branch that's gone`,
+      `the answer to "a.ts: 1 hunk no node explains" on commit:${past}.., a commit no checkout is at any more`,
+    ]);
+    await pruneOld(store, dir);
+    expect(answers(store)).toEqual([...live, lost[1]]);
+    expect(prune(store, said)).toEqual(said);
+    expect(answers(store)).toEqual(live);
   });
 
   test("a session that got a note since it was listed is kept, and not said deleted", async () => {

@@ -94,7 +94,7 @@ test("a piece of work goes by its branch, from its first uncommitted line to its
   const dir = repo({ "a.ts": "a\n" });
   const head = git(dir, "rev-parse", "HEAD").trim();
   const here = { kind: "worktree", path: dir } as const;
-  expect(await workOf(io, dir, here)).toBe(`commit:${head}`);
+  expect(await workOf(io, dir, here)).toBe(`commit:${head}..`);
   git(dir, "checkout", "-qb", "wt/x");
   expect(await workOf(io, dir, here)).toBe("branch:wt/x");
   commit(dir, { "a.ts": "b\n" });

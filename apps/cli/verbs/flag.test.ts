@@ -77,6 +77,39 @@ describe("a change's flags by their ids", () => {
     fx.write(dir, { "b.ts": "one()\n" });
     const [main] = await data(dir, ["flags"]);
     expect([main.id, main.answer]).toEqual([id, undefined]);
+    // On main it's for what is on top of its commit: neither the commit itself nor the change after it has it
+    await say(dir, ["flag", "set", id, "one call"]);
+    expect((await data(dir, ["flags"]))[0].answer).toBe("one call");
+    fx.commit(dir, {}, "one");
+    expect((await data(dir, ["flags", "HEAD"]))[0].answer).toBeUndefined();
+    fx.git(dir, "rm", "-q", "b.ts");
+    fx.commit(dir, {}, "none");
+    fx.write(dir, { "b.ts": "one()\n" });
+    expect((await data(dir, ["flags"]))[0].answer).toBeUndefined();
+  });
+
+  test("one on a node gives the node's name, as commands take it", async () => {
+    const { wt } = workspace();
+    fx.git(wt, "checkout", "-q", "--detach");
+    await say(wt, ["node", "add", "docs/job.md#send it", "Refused → again"]);
+    const [one] = await data(wt, ["flags"]);
+    expect(one).toMatchObject({
+      kind: "unbacked",
+      at: "lib/docs/job.md#Refused",
+    });
+    expect(await say(wt, ["node", "get", one.at])).toBe("Refused → again\n");
+  });
+
+  test("on a branch with commits of its own, what isn't committed yet isn't read, and is said, with what reads it", async () => {
+    const { wt } = flagged();
+    fx.write(wt, { "scripts/late.ts": "late()\n" });
+    const NOT = "Not read: 1 file here not committed yet. treefy ";
+    expect(await say(wt, ["flags"])).toContain(
+      `${NOT}flags worktree:. reads what isn't.\n`
+    );
+    expect(await say(wt, ["review"])).toContain(`${NOT}review worktree:.`);
+    const late = await say(wt, ["flags", "worktree:."]);
+    expect(late).toMatch(/^- \w+ lib\/scripts\/late\.ts: [^\n]*\n$/);
   });
 
   test("an answer that is none, and an id that names no flag, are refused with what to do", async () => {

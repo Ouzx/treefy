@@ -112,7 +112,7 @@ export const prs: Command = {
   name: "prs",
   does: "the open PRs of every repo here: state, checks, stack, conflicts and links",
   use: ["prs [--all] [--json]"],
-  more: "--all adds the merged and closed ones, and each branch with no PR. Read from GitHub through gh; a repo it doesn't answer for is named.",
+  more: "--all adds the merged and closed ones, and each branch with no PR. Read from GitHub through gh; a repo it doesn't answer for is named.\n--json: name (as treefy pr takes it), number, title, state, base, head, on (the one it's stacked on), checks (state, pass, fail, pending, failing), review, merge, conflicts, links, commits, additions, deletions, files, url.",
   async run(words, ctx) {
     const { values } = read(words, { all: { type: "boolean" } }, 0);
     const { all, silent } = await readPrs(ctx.dir);
