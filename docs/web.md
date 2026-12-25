@@ -293,7 +293,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a merged or closed PR a branch's only while the branch is where it was; moved on, the branch reads as one with no PR yet (apps/local/app/shared/inbox.ts#holds)
 │   │     one ring, inside the edge and on its corners, for focus and for what the keys select: a card, a row, a tab (apps/local/app/styles.css)
 │   │     shown only on what a key moved focus to, Tab or W and S down a list; never after a click, a shortcut, or a script's focus (apps/local/app/modules/shell/ring.ts#watchRing)
-│   │     after a key, until the pointer presses, the side the tree motions act on, Review's tree or code, the Wizard's steps or cards, in a neon light: bright all round its pane as it comes on, then a glow along its top (ADR-156, apps/local/app/shared/keyside.css)
+│   │     after a key, until the pointer presses, the side the tree motions act on, Review's tree or code, the Wizard's steps or cards, in a neon light: bright all round its pane as it comes on, then hardly there, to be found when you look for it (ADR-156, ADR-160, apps/local/app/shared/keyside.css)
 │   │     and the layers and keys of the commits' picker, the rounds, the tour and its steps, their imports among them
 │   │     (apps/local/app/modules/review/Commits.tsx, apps/local/app/modules/review/Rounds.tsx, apps/local/app/modules/help/Tour.tsx, apps/local/app/shared/tour.ts)
 │   ├── The box → ⌘K: your recent places and commands first; any view, change, flow, node, file or command a few keys away → apps/local/app/modules/palette/Palette.tsx#Palette
@@ -521,7 +521,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     left out of the tour, excused by its agent with why, then tests, docs, styles, generated files, versions, imports, submodules; a flow's step draws its nodes one under another
 │   │     W and S stop at each group, D or Shift and Space opens it, Space checks it all; a match or a note's place in one opens it
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)
-│   │     its bar held at the bottom of the screen, its counter and its arrows the only ones; a step picked shows at once (apps/local/app/modules/wizard/wizard.css)
+│   │     its bar held at the bottom of the screen, its buttons with room round them, on the cards' edges; its counter and its arrows the only ones; a step picked shows at once (apps/local/app/modules/wizard/wizard.css)
 │   │     W and S walk the steps, D goes into the step's changes and A back out, attached before the paint, so a key right behind another acts on the step that one went to; the arrows scroll the step; F adds it to the session
 │   │     Mark reviewed, next, Space on a step, Enter twice and its circle mark everything in it, its must-read changes too, as you read it whole; Check all, over many steps, leaves those (ADR-156, apps/local/app/modules/wizard/Wizard.tsx#Walk)
 │   │     at its last step, one skipped before it comes next; with all of it reviewed, the verdict is beside its button, in words, R and ⇧R anywhere in it (apps/local/app/modules/review/Verdict.tsx#VerdictBar)
@@ -554,7 +554,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     (apps/local/app/modules/find/find.ts#rowOf, apps/local/app/shared/VList.tsx#vlists, apps/local/app/modules/find/FindBar.tsx#goTo, apps/local/app/modules/find/FindBar.tsx#linesIn)
 │   ├── The review session → how you talk to your agent from treefy: a note written where you read, and a window that lists them, its answers beside them → apps/local/app/modules/session/Session.tsx ← see [[docs/notes]]
 │   │     the window stays shut till T, F4, the box or its tab opens it, at the window's left, on a phone at its foot: to change a note, delete or resolve one, or write one on several places (apps/local/app/modules/session/Session.tsx#SessionDock)
-│   │     its tab nearly all past the window's left edge, 5 px in sight, over no word; the pointer or the keys' focus slides it out, with how many notes are open and its key in the tooltip; a drag passes it by; off in the settings (apps/local/app/modules/session/Session.tsx#SessionTab)
+│   │     its tab at the window's left edge, 14 px of it in sight, as much as a page's narrowest margin leaves: its sign, and how many notes are open; over no word, scrollbar or minimap; the pointer or the keys' focus slides out the rest, its key in the tooltip; a drag passes it by; off in the settings (apps/local/app/modules/session/Session.tsx#SessionTab)
 │   │     Alt+T or Alt+N starts a new session, Mod+Enter copies its open notes, in its field too, where Enter alone adds a note
 │   │     what a note asks on one row; Suggest a fix on the field's foot, one whole with it, while its first place is lines (apps/local/app/modules/session/Session.tsx#Dock)
 │   │     each note, and each place in it, keeps where in the app it was written, and goes back there (apps/local/app/modules/session/Session.tsx#goBack)
@@ -748,6 +748,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         a changed row tinted quietly, a tree's and the code's alike, the sign and the edge carrying its color, so a file or a flow added whole isn't a wall of green
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)
 │         the review session in the app's own blue, a quiet emphasis: its tab, its header, the button that sends, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
+│         a switch between two or more is a line of words high, 26 px, and pressed from 6 px past its edge too (ADR-160, apps/local/app/shared/bits.tsx#Seg)
 │         one set of motion: controls ease, pills slide, checks draw in, folds ease, overlays open from their anchors; still with less motion
 │         a press: an icon alone gives a little; what's as wide as its words, or as a row, darkens and never moves, as its edge would leave the pointer and the press be no click (ADR-156, apps/local/app/shared/base.css)
 │         an icon takes a pose of its own while the pointer is on its control, as Refresh turns; a list's rows never do (apps/local/app/shared/icons.tsx)

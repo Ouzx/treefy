@@ -40,37 +40,46 @@
   --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
   --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
 }
-/* Its tab: a sliver of it in sight, less than any page's own margin, till the pointer rests on it or the keys reach it. A drag, of words
-   or of a pane's line, passes it by */
+/* Its tab: its end in sight, as wide as a page's narrowest margin leaves it, with its sign and how many notes are open; the rest, its
+   name, once the pointer rests on it or the keys reach it. A drag, of words or of a pane's line, passes it by */
 .edgetab {
-  --out: 48px;
+  --out: 64px;
   position: fixed;
   top: calc(50 * var(--vh));
   /* Past the edge by more than the spring overshoots */
   left: -12px;
   z-index: 79;
   width: calc(var(--out) + 12px);
-  min-height: 56px;
+  height: 64px;
   display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 2px;
-  padding: 8px 0 8px 12px;
+  grid-template-columns: 1fr 14px;
+  align-items: center;
+  padding: 0 0 0 12px;
   border: 0;
-  border-radius: 0 14px 14px 0;
-  background: var(--rs-grad);
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, var(--rs-b), var(--rs-a) 60%);
   color: #fff;
   font: 600 var(--text-sm) / 1 var(--font-sans);
-  opacity: 0.5;
-  transform: translate(calc(5px - var(--out)), -50%);
+  opacity: 0.85;
+  transform: translate(calc(14px - var(--out)), -50%);
   transition:
     transform var(--duration-medium) var(--ease-spring),
     opacity var(--duration-fast) var(--ease-smooth-out),
     box-shadow var(--duration-fast) var(--ease-smooth-out);
 }
-/* With a note open, it's said by its color */
+/* What shows of it at rest: its sign, and under it the open notes' number, which pops as it changes */
+.edgetab > .et {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.edgetab .num {
+  font-size: var(--text-xs);
+  letter-spacing: -0.04em;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
 .edgetab.some {
-  opacity: 0.85;
+  opacity: 1;
 }
 .edgetab:is(:hover, :focus-visible, .out) {
   opacity: 1;
@@ -85,20 +94,17 @@
   transform: translate(-3px, -50%);
   transition-delay: 0s;
 }
-.edgetab > svg {
+.edgetab svg {
   transition: transform var(--duration-medium) var(--ease-spring);
 }
-.edgetab:hover > svg {
+.edgetab:hover svg {
   transform: rotate(-6deg) scale(1.08);
 }
 :root:active .edgetab:not(:active) {
   pointer-events: none;
 }
-/* By touch there's no hover: a little more of it in sight, and a press area past it that a thumb finds */
+/* By touch there's no hover: a press area past it that a thumb finds */
 @media (hover: none) {
-  .edgetab:not(.out, :focus-visible) {
-    transform: translate(calc(9px - var(--out)), -50%);
-  }
   .edgetab::after {
     content: "";
     position: absolute;

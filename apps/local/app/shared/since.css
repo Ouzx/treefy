@@ -49,7 +49,3 @@
   color: var(--fg-3);
   padding-top: 2px;
 }
-.sincetoggle .seg button {
-  height: 24px;
-  font-size: var(--text-sm);
-}

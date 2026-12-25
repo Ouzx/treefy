@@ -621,6 +621,14 @@ for (const [name, at, css] of [
 }
 
 test.describe("the session's tab at the window's left edge", () => {
+  /** Twelve open notes, as the server gives them. */
+  const TWELVE = Array.from({ length: 12 }, (_, i) => ({
+    id: `n${i}`,
+    session: "s",
+    text: `Note ${i + 1}`,
+    at: {},
+    created: "2026-11-30T10:00:00Z",
+  }));
   const tab = (page: Page) => page.locator(".edgetab");
   const shown = (page: Page) =>
     tab(page).evaluate((el) => el.getBoundingClientRect().right);
@@ -630,10 +638,23 @@ test.describe("the session's tab at the window's left edge", () => {
     [1440, 900],
     [2560, 1440],
   ] as const) {
-    test(`${width}px: a sliver at rest, over no word on any page`, async ({
+    test(`${width}px: its end in sight at rest, with how many notes are open; over no word, scrollbar or minimap on any page`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height });
+      await page.route(/\/api\/sessions\?/, (r) =>
+        r.fulfill({
+          json: {
+            active: "s",
+            sessions: [{ id: "s", notes: 12, open: 12 }],
+          },
+        })
+      );
+      await page.route(/\/api\/notes\?/, (r) =>
+        r.request().method() === "GET"
+          ? r.fulfill({ json: TWELVE })
+          : r.fallback()
+      );
       for (const hash of [
         "#overview",
         REVIEW,
@@ -644,10 +665,46 @@ test.describe("the session's tab at the window's left edge", () => {
         "#docs?doc=docs%2Fbrew.md",
       ]) {
         await open(page, hash);
-        expect(await shown(page), hash).toBeLessThanOrEqual(6.5);
+        // Its number stands whole in what shows of it
+        await expect(tab(page).locator(".num")).toHaveText("12");
+        const own = await tab(page).evaluate((el) => {
+          const at = (x: Element) => x.getBoundingClientRect();
+          const z = Number(document.documentElement.style.zoom || 1);
+          const n = at(el.querySelector(".num")!);
+          return {
+            end: at(el).right / z,
+            from: n.left,
+            past: at(el).right - n.right,
+          };
+        });
+        expect(own.end, hash).toBeCloseTo(14, 1);
+        expect(own.from, hash).toBeGreaterThanOrEqual(0);
+        expect(own.past, hash).toBeGreaterThanOrEqual(0);
         const under = await page.evaluate(() => {
           const t = document.querySelector(".edgetab")!.getBoundingClientRect();
           const out: string[] = [];
+          for (const el of document.querySelectorAll<HTMLElement>("main *")) {
+            const r = el.getBoundingClientRect();
+            // A bar drawn over what it scrolls has no width of its own
+            const bar = Math.max(12, el.offsetWidth - el.clientWidth);
+            const scrolls =
+              el.scrollHeight > el.clientHeight &&
+              /auto|scroll/.test(getComputedStyle(el).overflowY);
+            const from = el.matches(".minimap")
+              ? r.left
+              : scrolls
+                ? r.right - bar
+                : Infinity;
+            if (
+              from < t.right &&
+              r.right > 0 &&
+              r.bottom > t.top &&
+              r.top < t.bottom &&
+              el.checkVisibility()
+            ) {
+              out.push(`a bar of ${el.className}`);
+            }
+          }
           const walk = document.createTreeWalker(
             document.querySelector("main")!,
             NodeFilter.SHOW_TEXT
@@ -687,11 +744,11 @@ test.describe("the session's tab at the window's left edge", () => {
       await page.keyboard.press("Enter");
       await expect(box(page)).toHaveCount(0);
       await page.mouse.move(2, 450, { steps: 3 });
-      await expect.poll(() => shown(page)).toBe(48);
-      await expect(tab(page)).toHaveText("1");
+      await expect.poll(() => shown(page)).toBe(64);
+      await expect(tab(page)).toHaveText("Notes1");
       await expect(page.locator(".keytip kbd").first()).toHaveText("T");
       await page.mouse.move(700, 450);
-      await expect.poll(() => shown(page)).toBeLessThan(7);
+      await expect.poll(() => shown(page)).toBe(14);
       await tab(page).evaluate((el) => {
         const all = [
           ...document.querySelectorAll<HTMLElement>("button, summary"),
@@ -700,7 +757,7 @@ test.describe("the session's tab at the window's left edge", () => {
       });
       await page.keyboard.press("Tab");
       await expect(tab(page)).toBeFocused();
-      await expect.poll(() => shown(page)).toBe(48);
+      await expect.poll(() => shown(page)).toBe(64);
       await page.keyboard.press("Enter");
       const win = page.locator(".dock");
       await expect(win).toBeVisible();
@@ -729,7 +786,7 @@ test.describe("the session's tab at the window's left edge", () => {
       await page.mouse.down();
       await page.mouse.move(2, 450, { steps: 12 });
       await page.waitForTimeout(500);
-      expect(await shown(page)).toBeLessThan(7);
+      expect(await shown(page)).toBe(14);
       expect((await picked(page)).length).toBeGreaterThan(3);
       await page.mouse.up();
       await expect(page.locator(".dock")).toHaveCount(0);

@@ -432,12 +432,12 @@ test.describe("the side the keys act on, in a neon light", () => {
       );
 
   for (const motion of ["no-preference", "reduce"] as const) {
-    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a glow"}; a press puts it out`, async ({
+    test(`${motion === "reduce" ? "with less motion, at once" : "bright as it comes on, then a trace"}; a press puts it out`, async ({
       page,
     }) => {
       await page.emulateMedia({ reducedMotion: motion });
       await go(page, `#wizard?entry=${steep}&step=0`);
-      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.32);
+      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.12);
       await page.keyboard.press("KeyD");
       if (motion === "no-preference") {
         await expect
@@ -445,10 +445,10 @@ test.describe("the side the keys act on, in a neon light", () => {
           .toBeGreaterThan(0.9);
       }
       await page.waitForTimeout(motion === "reduce" ? 60 : 1300);
-      expect(await lights(page)).toEqual([0, 0.32]);
+      expect(await lights(page)).toEqual([0, 0.12]);
       await page.keyboard.press("KeyA");
       await page.waitForTimeout(motion === "reduce" ? 60 : 1400);
-      expect(await lights(page)).toEqual([0.32, 0]);
+      expect(await lights(page)).toEqual([0.12, 0]);
       // It takes no press, and a press puts it out
       await page.locator(".wmain .chg .ch").first().click();
       await expect(page.locator("html")).not.toHaveClass(/keyed/);
@@ -473,13 +473,13 @@ test("the light follows Review's panes: D lights the code, A the tree", async ({
   await page.keyboard.press("KeyD");
   await page.waitForTimeout(1400);
   const [tree, code] = await lit();
-  expect([tree![1], code![1]]).toEqual(["0", "0.32"]);
+  expect([tree![1], code![1]]).toEqual(["0", "0.12"]);
   expect(
     Math.abs(code![0]! - (await wide(".onepanes > .chgpane")))
   ).toBeLessThan(16);
   await page.keyboard.press("KeyA");
   await page.waitForTimeout(1400);
-  expect((await lit()).map(([, on]) => on)).toEqual(["0.32", "0"]);
+  expect((await lit()).map(([, on]) => on)).toEqual(["0.12", "0"]);
   expect(
     Math.abs(tree![0]! - (await wide(".onepanes > .flowpane")))
   ).toBeLessThan(16);

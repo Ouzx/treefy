@@ -208,7 +208,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-154 · A note is written where you read, and an ask in its button; the session's window stays shut → apps/local/app/modules/session/NoteBox.tsx#NoteBox, apps/local/app/modules/session/Ask.tsx#AskButton, apps/local/app/modules/session/Session.tsx#SessionTab, apps/local/app/store.ts#writeNote
     ├── ADR-155 · All an agent does with a change or a tree is a command: one grammar, a piece at a time, and MCP in two tools → apps/cli/commands.ts#run, packages/core/src/nodes.ts#idNamed, packages/core/src/answers.ts#flagIds, apps/cli/verbs/verdict.ts#verdictOf
     ├── ADR-156 · The frame stays out of the way: it folds as you read and never fights your scroll, a press never loses its click, a step is marked whole → apps/local/app/modules/shell/zen.ts#zenStep, apps/local/app/modules/shell/zen.ts#watchZen, apps/local/app/modules/wizard/Wizard.tsx#Walk, apps/local/app/modules/find/stay.ts#stay, apps/local/app/shared/base.css
-    └── ADR-157 · The other pages hold what a change is found, read and judged by, and what they name opens over the page, never on another → apps/local/app/modules/peek/Peek.tsx#Peek, apps/local/app/shared/named.ts#peek, apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/prs/Atlas.tsx#Atlas, apps/local/app/modules/files/Files.tsx, apps/local/app/modules/docs/Docs.tsx#DocPanel
+    ├── ADR-157 · The other pages hold what a change is found, read and judged by, and what they name opens over the page, never on another → apps/local/app/modules/peek/Peek.tsx#Peek, apps/local/app/shared/named.ts#peek, apps/local/app/modules/overview/Overview.tsx, apps/local/app/modules/diff/Diff.tsx#DiffView, apps/local/app/modules/prs/Atlas.tsx#Atlas, apps/local/app/modules/files/Files.tsx, apps/local/app/modules/docs/Docs.tsx#DocPanel
+    └── ADR-160 · The other pages after a trial: Overview as it was, a pleasure to look at; Diff its list of files again; what is held in sight slimmer, quieter or easier to find → apps/local/app/shared/bits.tsx#Seg, apps/local/app/modules/session/Session.tsx#SessionTab, apps/local/app/shared/keyside.css, apps/local/app/modules/wizard/wizard.css
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1294,6 +1295,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, no room made for it:** the minimap's strip ends at its pane's foot, or at the Wizard's bar, which the old 88 px had cleared by chance.
 - **Decision, less in the window:** its help, the places the next note would carry, the line on how the agent reads it and the question after a copy are gone, and Copy is an icon in its header. The stored shape of a note didn't change.
 - **Consequences:** "! " is told only in the Send button's tooltip and the tour. Open, the window covers the left of the page, Files' line numbers with it, so lines are picked before it's opened. A note sent by mistake is deleted in the window.
+- **Update 2026-12-25 (ADR-160):** the tab shows 14 px, with its sign and the number of open notes.
 
 ## ADR-155 · All an agent does with a change or a tree is a command: one grammar, a piece at a time, and MCP in two tools
 
@@ -1329,6 +1331,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, out for good:** seventeen settings (the trees' style and detail, their step in, the content centered, the space between lines, the shared indentation, auto zen, Squeeze more, Show shortcuts, Double Space, going on after a check, reviewed changes folded, a file split by its changes, where a check sits, Read first, the minimap's width, the chime of an uncheck), the keys and commands that turned them, the theme's, the chime's and the legend's buttons, the bell that chimed at an agent's turn, and the undo of a hunk with its route. Help opens on a review in a dozen keys beside the marks it meets.
 - **Decision, a failure recorded is one that was thrown:** 32 nameless errors in the usage record were the browser's notice that a resize was told a frame late, after a check folds a card. It comes by the event of an error and brings none, so it's no line of the record (apps/local/app/modules/record/names.ts#thrown).
 - **Consequences:** a setting kept from before is ignored, not cleared. A step's changes marked by mistake come off with Ctrl and Space or undo. The chime of a check stays; who waits on you is Overview's and the session's to say.
+- **Update 2026-12-25 (ADR-160):** the keys' light rests at a trace, not a glow, and the Wizard's bar has room round its buttons again.
 
 ## ADR-157 · The other pages hold what a change is found, read and judged by, and what they name opens over the page, never on another
 
@@ -1343,3 +1346,11 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, a row never shrinks under a press:** it darkens. A row that scaled lost the presses near its edge, as the pointer was off it by the time it was let go.
 - **Decision, a page's keys attach before the paint:** a key right behind another acts on what the first one picked.
 - **Consequences:** some 5,900 lines of the app less. The docs' map of a large repo shows no names until it's zoomed or a doc is picked in the list; the list is how a doc is found there. A change's files are found by the filter, the find or the box, no longer by a list.
+
+## ADR-160 · The other pages after a trial: Overview as it was, a pleasure to look at; Diff its list of files again; what is held in sight slimmer, quieter or easier to find
+
+- **Context:** the owner tried the calm build (ADR-156, ADR-157) and liked it. What was too much or too little for them: the switch between two "is fat", the light on the keys' side "can be less lit after its highlight", the Wizard's bar "looks squished", and their notes "can be bit more visible".
+- **Decision, a switch is slim:** 26 px where it was 34, one line of words, everywhere it's used, the one on a card with it. It's pressed from 6 px past its edge, where nothing else of it is, so it's no harder to hit (apps/local/app/shared/bits.tsx#Seg).
+- **Decision, the keys' light is a trace once it has flashed:** an eighth of its brightness, from a third. The flash as the keys come to a side is as it was: that's what tells which side they're on.
+- **Decision, the Wizard's bar has room:** 12 px over and under its buttons, from 5, the buttons as tall as the app's own, on the edges of the cards over them, at every width. ADR-156 made every bar as low as its controls; this one is pressed at each step and sits in the window's rounded corners.
+- **Decision, the session's tab shows its end:** 14 px, from 5, as a page's narrowest margin is 16, with its sign and the number of open notes, so neither waits for a hover. A page's words, scrollbars and minimaps stay clear of it at 390, 1440 and 2560 px, which a test holds; Files' tree starts 8 px further in, so no chevron is under it.
