@@ -1,6 +1,7 @@
 import type { Hunk } from "./git";
 import type { Doubted } from "./notes";
 import type { DocChange, Flag, Review } from "./review/types";
+import { escapeRegExp } from "./view";
 
 // A PR body, pure text: the CLI writes it and checks it, the app shows it and reads its answers back
 
@@ -228,6 +229,21 @@ export const unanswered = (r: Review, body: string) => {
 /** What each repo's PR body says, by the repo's path in the review ("" for its own). */
 export type Bodies = Readonly<Record<string, string>>;
 
+/**
+ * A flag's words, or its place, as the review of its own repo, at `repo` in this one, has them: that path off where a path of the
+ * review stands (flags.ts), never in a reference as its doc has it, nor in a folder of the repo that has the repo's name.
+ */
+export const own = (words: string, repo: string) =>
+  repo
+    ? words.replaceAll(
+        new RegExp(
+          `(^|: the root tree, | in (?=[^:]*$)|: (?=[^:]* has \\d+ lines?$))${escapeRegExp(repo)}/`,
+          "g"
+        ),
+        "$1"
+      )
+    : words;
+
 /** The answer a flag of a whole change has: in its own repo's PR body, as that repo's review words it, or in the change's own. */
 function saidOf(r: Pick<Review, "repos">, f: Flag, bodies: Bodies) {
   const path = f.kind === "unexplained" ? f.file : f.doc;
@@ -239,10 +255,7 @@ function saidOf(r: Pick<Review, "repos">, f: Flag, bodies: Bodies) {
     body ? answerOf(body.split("\n"), f, text) : undefined;
   return (
     inBody(bodies[""], f.text) ??
-    (repo
-      ? (inBody(bodies[repo], f.text.slice(repo.length + 1)) ??
-        inBody(bodies[repo], f.text.replaceAll(`${repo}/`, "")))
-      : undefined)
+    (repo ? inBody(bodies[repo], own(f.text, repo)) : undefined)
   );
 }
 

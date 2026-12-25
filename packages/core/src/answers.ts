@@ -1,10 +1,9 @@
-import { answered, quiet } from "./body";
+import { answered, own, quiet } from "./body";
 import type { Io } from "./git";
 import { hash } from "./marks";
 import { headBranch, integration } from "./review/repo";
 import { idOf } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
-import { escapeRegExp } from "./view";
 
 // A flag by an id, and the answer an agent keeps to it till the PR body gives it (`treefy flag set`, `treefy review --body`)
 
@@ -30,18 +29,6 @@ const repoOf = (r: Pick<Review, "repos">, f: Flag) => {
       .sort((a, b) => b.length - a.length)[0] ?? ""
   );
 };
-/**
- * A flag's words, or its place, as the review of its own repo, at `repo` in this one, has them: that path off where a path of the
- * review stands (flags.ts), never in a reference as its doc has it, nor in a folder of the repo that has the repo's name.
- */
-const own = (words: string, repo: string) =>
-  repo
-    ? words.replaceAll(
-        new RegExp(`(^|: the root tree, | in )${escapeRegExp(repo)}/`, "g"),
-        "$1"
-      )
-    : words;
-
 /** What a flag is about, without what may change while it stays: how many hunks, or why a reference names nothing. */
 const about = (f: Flag) =>
   f.kind === "unexplained"

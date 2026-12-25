@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import {
+  answered,
   answerFlaw,
   answerTo,
   flagIds,
@@ -10,6 +11,7 @@ import {
   workOf,
 } from "../src";
 import type { Flag, Review } from "../src";
+import { own } from "../src/body";
 import { branch, commit, git, io, repo } from "./fixture";
 
 /** A flag of code no node explains, and of a reference that names nothing, in a repo at a path of its workspace. */
@@ -62,7 +64,41 @@ describe("a flag's id", () => {
     expect(keptAnswers(own, [kept], "branch:wt/x", "app")).toEqual({
       "src/app/src/log.ts: 1 hunk no node explains": "a debug line",
     });
+    // Nor does one in the repo's PR body
+    const line = "- src/src/log.ts: 1 hunk no node explains → a debug line";
+    expect(Object.keys(answered(whole, { app: line }))).toEqual([
+      "app/src/src/log.ts: 1 hunk no node explains",
+    ]);
   });
+});
+
+test("a flag's words in its own repo: its paths from that repo's top, its doc's own words as they are", () => {
+  for (const [whole, its] of [
+    ["lib/a.ts: 1 hunk no node explains", "a.ts: 1 hunk no node explains"],
+    [
+      "lib/docs/a.md › Kept in lib/x: [[lib/docs/b]]: no tree doc lib/docs/b",
+      "docs/a.md › Kept in lib/x: [[lib/docs/b]]: no tree doc lib/docs/b",
+    ],
+    [
+      "lib/docs/a.md › Send: [[b#No]]: no No in lib/docs/b.md",
+      "docs/a.md › Send: [[b#No]]: no No in docs/b.md",
+    ],
+    [
+      "lib/docs/a.md › Send: lib/x.ts:9: lib/lib/x.ts has 3 lines",
+      "docs/a.md › Send: lib/x.ts:9: lib/x.ts has 3 lines",
+    ],
+    [
+      "lib/docs/a.md: the root tree, lib/docs/index.md, can't reach it",
+      "docs/a.md: the root tree, docs/index.md, can't reach it",
+    ],
+    [
+      "lib/docs/a.md: also changed in the worktree /w/lib/x (wt/x)",
+      "docs/a.md: also changed in the worktree /w/lib/x (wt/x)",
+    ],
+  ]) {
+    expect(own(whole!, "lib")).toBe(its);
+    expect(own(its!, "")).toBe(its);
+  }
 });
 
 describe("the answers an agent keeps", () => {
