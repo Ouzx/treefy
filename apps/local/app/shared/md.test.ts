@@ -176,3 +176,18 @@ describe("a PR's description (round 13)", () => {
     );
   });
 });
+
+test("a text nested thousands deep, or a long one of slashes, is shown as written, at once", () => {
+  const deep = `${"> ".repeat(20_000)}x`;
+  for (const html of [
+    render(deep),
+    ...[...parts(deep), ...prParts(deep)].map((p) =>
+      "html" in p ? p.html : ""
+    ),
+  ]) {
+    expect(html).toMatch(/^<pre>&gt; &gt; .*x<\/pre>$/);
+  }
+  const at = performance.now();
+  render(`\`${"a/a.".repeat(25_000)}!\``);
+  expect(performance.now() - at).toBeLessThan(process.env.CI ? 5000 : 1000);
+});

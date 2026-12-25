@@ -253,14 +253,19 @@ export function linesOf(o: Pick<One, "kind" | "pairs">): Line[] {
   return whole ? lines.map((l) => ({ op: " ", text: l.text })) : lines;
 }
 
-// Where a change starts and ends in a line, as characters no doc holds, until the Markdown around them is drawn
+// Where a change starts and ends in a line, as characters taken out of the doc's own words, until the Markdown around them is drawn. An
+// end has a space of no width before it, where a web address stops: it would take the mark for its own
 const INS = "\u{E000}";
-const INS_ = "\u{E001}";
+const INS_ = "\u{FEFF}\u{E001}";
 const DEL = "\u{E002}";
-const DEL_ = "\u{E003}";
+const DEL_ = "\u{FEFF}\u{E003}";
+const MARK = /[\u{E000}-\u{E003}]/u;
+const MARKS = new RegExp(`\u{FEFF}?${MARK.source}`, "gu");
 /** A line's words, what Markdown reads as one piece (code, a link, an escaped mark) whole. */
 const WORDS =
-  /`[^`]*`|\[\[[^\]]*\]\]|!?\[[^\]]*\]\([^)]*\)|\\.|[\p{L}\p{N}_]+|\s+|[*~]+|./gu;
+  /`[^`]*`|\[\[[^\]]{0,1000}\]\]|!?\[[^\]]{0,1000}\]\([^)]{0,2000}\)|\\.|[\p{L}\p{N}_]+|\s+|[*~]+|./gu;
+/** A line longer than any a person writes, as a file's data in one: read as plain text, as Markdown takes seconds over some. */
+const LONG = 10_000;
 const wordsIn = (s: string): string[] => s.match(WORDS) ?? [];
 /** Marks that open or close bold, italics or a strike: never inside a changed stretch, whose tags would cross theirs. */
 const isMark = (w: string) => /^[*~]+$/.test(w);
@@ -288,21 +293,35 @@ const started = (s: string): [string, string] => {
   const m = /^\s*(?:(?:[-*+]|\d+[.)]|#{1,6}|>)\s+)*/.exec(s)![0];
   return [m, s.slice(m.length)];
 };
-/** A line all added or all removed: each cell of a table's row by itself, its rule left alone. */
+/** A table's row, and the rule under its first. */
+const isRow = (s: string) => /^\s*\|/.test(s);
+const isRule = (s: string) => isRow(s) && /^[\s|:-]+$/.test(s);
+/** A line all added or all removed: each cell of a table's row by itself, its rule left alone; where a link goes, as words, which Markdown shows nowhere. */
 const allOf = (text: string, on: string, off: string) => {
   const [start, words] = started(text);
-  return /^\s*\|/.test(words)
-    ? /^[\s|:-]+$/.test(words)
-      ? text
-      : words.replaceAll(/[^|]+/g, (c) => marked([c], on, off))
-    : start + marked(wordsIn(words), on, off);
+  return words.length > LONG
+    ? `${on}${literal(words)}${off}`
+    : isRow(words)
+      ? isRule(words)
+        ? text
+        : words.replaceAll(/(?:\\\||[^|])+/g, (c) => marked([c], on, off))
+      : start +
+        marked(
+          wordsIn(words.replace(/^\[(?=[^\]]+\]:)/, String.raw`\[`)),
+          on,
+          off
+        );
 };
 
 /** Two versions of a line as one, the words the change took away beside the ones it put there; undefined when too little is the same. */
 function both(before: string, after: string): string | undefined {
   const [a, x] = started(before);
   const [b, y] = started(after);
-  if (a !== b || /^\s*\|/.test(y)) {
+  if (
+    a !== b ||
+    /^\s*(?:\||\[[^\]]+\]:)/.test(y) ||
+    Math.max(x.length, y.length) > LONG
+  ) {
     return undefined;
   }
   const steps = merge(wordsIn(x), wordsIn(y), (p, q) => p === q);
@@ -349,6 +368,15 @@ interface Block {
   html?: string;
 }
 
+/** A changed line, and whether a blank one follows it. */
+interface Said {
+  text: string;
+  last: boolean;
+}
+
+/** The marks a fenced block opens with, and closes with. */
+const fenceOf = (line: string) => /^\s*(```+|~~~+)/.exec(line)?.[1];
+
 /** Lines as paragraphs, each changed line beside what it was, each fenced block a paragraph of its own. */
 function blocksOf(lines: readonly Line[]): Block[] {
   const out: Block[] = [];
@@ -369,14 +397,20 @@ function blocksOf(lines: readonly Line[]): Block[] {
   };
   for (let i = 0; i < lines.length; i++) {
     const { op, text } = lines[i]!;
-    const fence = /^\s*(```+|~~~+)/.exec(text)?.[1];
+    const fence = fenceOf(text);
     if (fence) {
-      let j = i + 1;
+      // One whose language alone changed opens once, by its line before and its line now
+      let j =
+        i +
+        (op === "-" && lines[i + 1]?.op === "+" && fenceOf(lines[i + 1]!.text)
+          ? 2
+          : 1);
+      const from = j;
       while (j < lines.length && !lines[j]!.text.trim().startsWith(fence)) {
         j++;
       }
-      const inside = lines.slice(i + 1, j);
-      const changed = [lines[i]!, ...inside].some((l) => l.op !== " ");
+      const inside = lines.slice(from, j);
+      const changed = lines.slice(i, j).some((l) => l.op !== " ");
       out.push({
         text: "",
         changed,
@@ -402,39 +436,56 @@ function blocksOf(lines: readonly Line[]): Block[] {
     while (
       j < lines.length &&
       lines[j]!.op !== " " &&
-      !/^\s*(```|~~~)/.test(lines[j]!.text)
+      !fenceOf(lines[j]!.text)
     ) {
       const l = lines[j++]!;
       run[l.op as "-" | "+"].push(l.text);
     }
+    // Each with whether a blank line parts it from the next
     const [olds, news] = [run["-"], run["+"]].map((r) =>
-      r.filter((x) => x.trim())
-    ) as [string[], string[]];
+      r.flatMap((text, k) =>
+        text.trim() ? [{ text, last: r[k + 1]?.trim() === "" }] : []
+      )
+    ) as [Said[], Said[]];
     // Paragraphs come with a blank line between them, a list's items without
     const apart = [...run["-"], ...run["+"]].some((x) => !x.trim());
     if (breaks) {
       open = false;
     }
+    const whole = (l: Said, on: string, off: string) => {
+      put(allOf(l.text, on, off), true);
+      // A table's rows are one, whatever is beside it
+      if (isRow(l.text) ? l.last : apart || !started(l.text)[0].trim()) {
+        open = false;
+      }
+    };
+    if ([...olds, ...news].some((l) => isRule(l.text))) {
+      // A table that came, went or got other columns: one after the other, as its rows between another's are none of it
+      for (const [side, on, off] of [
+        [olds, DEL, DEL_],
+        [news, INS, INS_],
+      ] as const) {
+        for (const l of side) {
+          whole(l, on, off);
+        }
+        open &&= !(side.length && side === olds && news.length);
+      }
+      i = j - 1;
+      continue;
+    }
     for (let k = 0; k < Math.max(olds.length, news.length); k++) {
       const [a, b] = [olds[k], news[k]];
-      const one = a !== undefined && b !== undefined ? both(a, b) : undefined;
-      if (one === undefined) {
-        for (const [t, on, off] of [
-          [a, DEL, DEL_],
-          [b, INS, INS_],
-        ] as const) {
-          if (t !== undefined) {
-            put(allOf(t, on, off), true);
-            if (apart || !started(t)[0].trim()) {
-              open = false;
-            }
-          }
-        }
-      } else {
+      const one = a && b && both(a.text, b.text);
+      if (one !== undefined) {
         put(one, true);
+        open &&= !apart;
+        continue;
       }
-      if (apart) {
-        open = false;
+      if (a) {
+        whole(a, DEL, DEL_);
+      }
+      if (b) {
+        whole(b, INS, INS_);
       }
     }
     i = j - 1;
@@ -476,10 +527,16 @@ const drawn = (text: string, docOf: DocOf) =>
         return `<button type="button" class="hereref" ${names}>${own ? words : (node ?? escape(to?.title ?? linked({ doc: doc! })))}</button>`;
       }
     )
-    .replaceAll(INS, "<ins>")
+    // A web address changed in part is words: a link of both halves goes nowhere. And no mark stays in a tag
+    .replaceAll(
+      /<a href="([^"]*)"[^>]*>(.*?)<\/a>/gs,
+      (link, to: string, words: string) => (MARK.test(to) ? words : link)
+    )
+    .replaceAll(/<[^>]*>/g, (tag) => tag.replaceAll(MARKS, ""))
     .replaceAll(INS_, "</ins>")
-    .replaceAll(DEL, "<del>")
-    .replaceAll(DEL_, "</del>");
+    .replaceAll(DEL_, "</del>")
+    .replaceAll(INS, "<ins>")
+    .replaceAll(DEL, "<del>");
 
 /** A stretch of what a node says, as HTML; folded, `more` paragraphs the change leaves alone. */
 export interface Stretch {
@@ -495,7 +552,9 @@ const FIRST = 6;
  * paragraph always there; with no word changed, the first few.
  */
 export function prose(lines: readonly Line[], docOf: DocOf): Stretch[] {
-  const blocks = blocksOf(lines);
+  const blocks = blocksOf(
+    lines.map((l) => ({ ...l, text: l.text.replaceAll(MARKS, "") }))
+  );
   const any = blocks.some((b) => b.changed);
   const seen = (b: Block, i: number) =>
     any ? b.changed || i === 0 : i < FIRST || blocks.length <= FIRST + 2;

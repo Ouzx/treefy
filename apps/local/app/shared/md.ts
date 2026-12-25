@@ -148,7 +148,8 @@ function marked(pr: boolean) {
       },
       // A code span's text comes as written, so it's escaped here
       codespan(t: Tokens.Codespan) {
-        const m = REF.exec(t.text);
+        // No path is so long, and a long text of slashes takes the pattern seconds
+        const m = t.text.length < 1000 && REF.exec(t.text);
         if (!m) {
           return `<code>${escape(t.text)}</code>`;
         }
@@ -163,9 +164,22 @@ function marked(pr: boolean) {
 const md = marked(false);
 const gh = marked(true);
 
+/** What `draw` makes of a text; the text itself, as written, where it can't, as one nested thousands of levels deep. */
+function orPlain<T>(draw: () => T, src: string, plain: (html: string) => T) {
+  try {
+    return draw();
+  } catch {
+    return plain(`<pre>${escape(src)}</pre>`);
+  }
+}
+
 /** A section's Markdown as safe HTML. */
 export const render = (src: string) =>
-  md.parse(src, { async: false }) as string;
+  orPlain(
+    () => md.parse(src, { async: false }) as string,
+    src,
+    (html) => html
+  );
 
 /**
  * Tokens in parts, `kept` of them: prose as safe HTML, and each fenced tree apart, to draw as a tree, its fence kept: a `diff` tag is
@@ -197,7 +211,12 @@ function split(m: Marked, all: TokensList, kept: Token[] = all) {
 }
 
 /** A Markdown file in parts: its prose as safe HTML, and each fenced tree apart, to draw as a tree. */
-export const parts = (src: string) => split(md, md.lexer(src));
+export const parts = (src: string) =>
+  orPlain(
+    () => split(md, md.lexer(src)),
+    src,
+    (html) => [{ html }]
+  );
 
 /** The sections `treefy review --body` and `treefy files --body` write into a PR body: left out of its text here, as Review reads them itself. */
 const TREEFY = new Set(["Flow", "Flags", "Changed files"]);
@@ -214,7 +233,13 @@ const drawn = (section: Token[]) =>
  * A PR's description in parts, as `parts`, its author's words alone: each of treefy's sections left out, from its heading to the next
  * of its level or above, and under Changed files the tree of links `treefy files` puts there; GitHub's small set of HTML drawn.
  */
-export function prParts(src: string) {
+export const prParts = (src: string) =>
+  orPlain(
+    () => ownWords(src),
+    src,
+    (html) => [{ html }]
+  );
+function ownWords(src: string) {
   const all = gh.lexer(src);
   let drop: false | "section" | "files" = false;
   return split(

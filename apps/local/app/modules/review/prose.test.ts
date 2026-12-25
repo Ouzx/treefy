@@ -52,6 +52,107 @@ describe("a section's changed words, marked where they are", () => {
   });
 });
 
+describe("what the change did to a table, a link or a block is drawn as one", () => {
+  const cells = (h: string) =>
+    [...h.matchAll(/<tr>(.*?)<\/tr>/gs)].map((r) =>
+      [...r[1]!.matchAll(/<t[hd]>(.*?)<\/t[hd]>/g)].map((c) => c[1]!.trim())
+    );
+  const [ins, del] = ["ins", "del"].map(
+    (t) => (s: string) => `<${t}> ${s} </${t}>`
+  ) as [(s: string) => string, (s: string) => string];
+
+  test("a row that changed is two rows of its table, and the rows after it stay in it", () => {
+    const out = html(
+      " | a | b |",
+      " |---|---|",
+      "-| 1 | 2 |",
+      "+| 1 | 5 |",
+      " | 3 | 4 |"
+    );
+    expect(cells(out)).toEqual([
+      ["a", "b"],
+      [del("1"), del("2")],
+      [ins("1"), ins("5")],
+      ["3", "4"],
+    ]);
+    expect(out).not.toMatch(/<p>/);
+  });
+
+  test("a table that came is one, after the words that came with it", () => {
+    const out = html("+New:", "+", "+| a | b |", "+|---|---|", "+| 1 | 2 |");
+    expect(out).toContain("<p><ins>New:</ins></p>");
+    expect(cells(out)).toEqual([
+      [ins("a"), ins("b")],
+      [ins("1"), ins("2")],
+    ]);
+  });
+
+  test("a table with a column more is the old one, then the new", () => {
+    expect(
+      cells(
+        html(
+          "-| a |",
+          "-|---|",
+          "-| 1 |",
+          "+| a | b |",
+          "+|---|---|",
+          "+| 1 | 2 |"
+        )
+      )
+    ).toEqual([
+      [del("a")],
+      [del("1")],
+      [ins("a"), ins("b")],
+      [ins("1"), ins("2")],
+    ]);
+  });
+
+  test("a bar written as itself in a cell loses no cell after it", () => {
+    expect(
+      cells(html(" | flag | what |", " |---|---|", "+| `a\\|b` | either |"))
+    ).toEqual([
+      ["flag", "what"],
+      ["<ins> <code>a|b</code> </ins>", ins("either")],
+    ]);
+  });
+
+  test("a web address goes where it says, and one changed in part goes nowhere", () => {
+    expect(html("+See https://a.example/new")).toBe(
+      '<p><ins>See <a href="https://a.example/new" target="_blank" rel="noreferrer noopener">https://a.example/new</a></ins></p>'
+    );
+    expect(
+      html("-See https://a.example/old now", "+See https://a.example/new now")
+    ).toBe("<p>See https://a.example/<del>old</del><ins>new</ins> now</p>");
+  });
+
+  test("where a link goes is words when it changed, as Markdown draws it nowhere", () => {
+    expect(
+      html("-[r]: https://a.example/old", "+[r]: https://a.example/new")
+    ).toMatch(/<del>\[r\]: .*old.*<\/del>.*<ins>\[r\]: .*new.*<\/ins>/s);
+  });
+
+  test("a block whose language changed is one block still, and what follows it isn't in it", () => {
+    expect(html("-```ts", "+```js", " a", " ```", " after")).toBe(
+      '<pre class="sd"><span class="l ">a</span></pre><p>after</p>'
+    );
+  });
+
+  test("a doc can't draw its own words as gone", () => {
+    expect(html(" \u{E002}still here\u{E003}")).toBe("<p>still here</p>");
+  });
+
+  test("a line no person writes is drawn at once, as text", () => {
+    const long = "*_".repeat(50_000);
+    const at = performance.now();
+    expect(html(`+${long}`)).toBe(`<p><ins>${long}</ins></p>`);
+    expect(html(`+${"[".repeat(100_000)}`)).toContain("<ins>[[");
+    expect(html(`-${"a[".repeat(4000)}`, `+${"a[".repeat(4000)}b`)).toContain(
+      "b"
+    );
+    expect(performance.now() - at).toBeLessThan(process.env.CI ? 10_000 : 2000);
+  });
+});
+
 describe("a reference reads as a word, and says what it opens", () => {
   test("code by its symbol, or its file's name; a doc by its node's or its title", () => {
     const out = html(

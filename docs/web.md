@@ -917,6 +917,8 @@ A pick comes into view once, and nothing after moves it: folding opens below the
 
 The words are a node's line after its name, its notes and its section, read as one text, since that is one thing the doc says. Where the change reworded them, both versions are compared word by word (`apps/local/app/modules/review/prose.ts#prose`), after what Markdown reads as one piece, so a mark never crosses a tag; lines too unlike are read as the old one gone and the new one come. What only points at code, a trailing path or one in brackets, isn't said again: its code is under it.
 
+A table stays one: a row that changed is its old row and its new one, and one that got other columns is the old table, then the new. A mark never ends up in a link: a web address changed in part is words. A line longer than any a person writes, or a text nested past what the parser can follow, is shown as written, at once.
+
 ## Review marks
 
 A code change's mark is its file and a hash of its lines; a node's own mark, where its words changed, is its doc, its name and a hash of its line, notes and section, beside its code's: two nodes often share one change, and the words of the second would else pass as read. So a new commit that leaves a change alone keeps it reviewed, and one that changes it doesn't. Checking a node marks its changes; a flow is reviewed once all its marks are, and a tree in the root tree once everything under it is. A check rings: a glass bell for a code change, a wooden knock for a node or a flow, and a chord once a flow or the whole change is done. After a check the app goes on to the next change, then the next node with something left.
