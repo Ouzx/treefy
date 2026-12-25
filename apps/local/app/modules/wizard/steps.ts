@@ -6,6 +6,7 @@ import type { Units } from "../../shared/marks";
 import { weigh } from "../../shared/weigh";
 import type { Weight } from "../../shared/weigh";
 import type { Anchor, Call, Doubted, Tour } from "../../types";
+import { algosOf } from "../review/algo";
 import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { joined } from "../review/one";
@@ -32,8 +33,12 @@ export interface Step {
   /** A doubt of the agent's sits in it, or a must-read change. */
   doubt?: boolean;
   must?: boolean;
-  /** A flow's step (walk.ts): its nodes read in it, by id, each with its own changes. */
-  parts?: { node: string; items: Item[] }[];
+  /** A flow's step (walk.ts): its nodes read in it, by id, each with its own changes, and its cases. */
+  parts?: { node: string; items: Item[]; cases?: readonly string[] }[];
+  /** The cases of the algorithm its node names the function of, by their ids: read with it as one (review/algo.ts). */
+  cases?: readonly string[];
+  /** What the tour says of the same algorithm in the steps after, read here with it. */
+  more?: { title: string; text: string }[];
   /** The closing step's groups, each folded to a line (walk.ts). */
   folds?: Fold[];
 }
@@ -73,6 +78,36 @@ function changesOf(r: Review, v: DocView, id: string) {
   return was === undefined
     ? now
     : [...now, ...changesAt(r, v, was).filter((x) => !have.has(x.key))];
+}
+
+const headsBy = new WeakMap<DocView, ReadonlyMap<string, string>>();
+/** The node a case is read with, by their ids; none for a node by itself. */
+export function readWith(v: DocView, id: string) {
+  let heads = headsBy.get(v);
+  if (!heads) {
+    heads = new Map(
+      [...algosOf(v, joined(v))].flatMap(([head, { cases }]) =>
+        cases.map((c) => [c.id, head] as const)
+      )
+    );
+    headsBy.set(v, heads);
+  }
+  return heads.get(id);
+}
+/** What there is to review in a node and the cases read with it: their marks and their code changes, once each. */
+function wholeOf(r: Review, v: DocView, id: string, u: Units) {
+  const cases = algosOf(v, joined(v))
+    .get(id)
+    ?.cases.map((c) => c.id);
+  const all = [id, ...(cases ?? [])];
+  const items = new Map(
+    all.flatMap((x) => changesOf(r, v, x)).map((x) => [x.key, x])
+  );
+  return {
+    keys: [...new Set(all.flatMap((x) => marksOf(v, x, u) ?? []))],
+    items: [...items.values()],
+    ...(cases && { cases }),
+  };
 }
 
 /** What a step read is remembered by: its title and place, never its number, as a fresh tour or pre-review puts another there. */
@@ -138,7 +173,11 @@ export function stepsSince(
         items: items(s.items),
         ...(parts && {
           parts: parts
-            .filter((p) => marksOf(s.v!, p.node, u)?.some(fresh))
+            .filter((p) =>
+              [p.node, ...(p.cases ?? [])].some((id) =>
+                marksOf(s.v!, id, u)?.some(fresh)
+              )
+            )
             .map((p) => ({ ...p, items: items(p.items) })),
         }),
         ...(folds && {
@@ -169,9 +208,10 @@ function firstOf(
   u: Units,
   pre: Tour | null | undefined,
   doubted: Doubted[],
-  node?: { doc: string; label: string }
+  node?: { doc: string; labels: string[] }
 ) {
-  const own = node ? nodeCalls(pre, node.doc, node.label) : [];
+  const own =
+    node?.labels.flatMap((label) => nodeCalls(pre, node.doc, label)) ?? [];
   return {
     call: worst(
       (own.length
@@ -188,7 +228,10 @@ function firstOf(
   };
 }
 
-/** A tour's steps against the review: each one's node and changes, found by the node's label and the file's lines. */
+/**
+ * A tour's steps against the review: each one's node and changes, found by the node's label and the file's lines. One on an algorithm's
+ * case is a step of the whole algorithm, and what the steps after it say of the same one is read in it.
+ */
 export function fromTour(
   t: Tour,
   r: Review,
@@ -197,34 +240,36 @@ export function fromTour(
   pre: Tour | null | undefined,
   doubted: Doubted[]
 ): Step[] {
-  return t.steps.map((s) => {
+  const out: Step[] = [];
+  for (const s of t.steps) {
     const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
     // A node reworded is there twice, its line before and its line now, by one name: the one the change leaves
     const named =
       v && s.at.node !== undefined
         ? [...v.m.names].flatMap(([id, n]) => (n === s.at.node ? [id] : []))
         : [];
-    const node =
-      named.find((id) => v!.m.byId.get(id)!.diff !== "-") ?? named[0];
-    let items: Item[] = [];
-    if (v && node !== undefined) {
-      items = changesOf(r, v, node);
-    } else if (s.at.file) {
+    const at = named.find((id) => v!.m.byId.get(id)!.diff !== "-") ?? named[0];
+    const node = v && at !== undefined ? (readWith(v, at) ?? at) : undefined;
+    const whole = v && node !== undefined ? wholeOf(r, v, node, u) : undefined;
+    const same = whole?.cases && out.find((x) => x.v === v && x.node === node);
+    if (same) {
+      (same.more ??= []).push({ title: s.title, text: s.text });
+      continue;
+    }
+    let items = whole?.items ?? [];
+    if (!whole && s.at.file) {
       const [a, b] = s.at.lines ?? [0, Number.POSITIVE_INFINITY];
       items = changesFor("file", r, s.at.file).filter((x) => {
         const h = x.i >= 0 ? x.f.hunks[x.i] : undefined;
         return !h || (h.new <= b && h.new + Math.max(h.newLines, 1) - 1 >= a);
       });
     }
-    const keys =
-      v && node !== undefined
-        ? (marksOf(v, node, u) ?? [])
-        : items.flatMap((x) => u.change.get(x.key) ?? []);
+    const keys = whole?.keys ?? items.flatMap((x) => u.change.get(x.key) ?? []);
     const place =
       s.at.file && !items.length
         ? { path: s.at.file, line: s.at.lines?.[0], symbol: s.at.symbol }
         : undefined;
-    return {
+    out.push({
       title: s.title,
       text: s.text,
       at: s.at,
@@ -233,6 +278,7 @@ export function fromTour(
       items,
       keys,
       place,
+      ...(whole?.cases && { cases: whole.cases }),
       ...firstOf(
         items,
         keys,
@@ -240,11 +286,12 @@ export function fromTour(
         pre,
         doubted,
         v && s.at.node !== undefined
-          ? { doc: v.doc.path, label: s.at.node }
+          ? { doc: v.doc.path, labels: [s.at.node] }
           : undefined
       ),
-    };
-  });
+    });
+  }
+  return out;
 }
 
 /** The pick that stands for a step's own words above its cards; no change's key looks so. */
@@ -304,16 +351,18 @@ export function autoTour(
   )) {
     const gone = new Set(wasOf(v).values());
     for (const id of v.m.order) {
-      const keys = gone.has(id) ? undefined : marksOf(v, id, u);
-      if (!keys) {
+      if (gone.has(id) || readWith(v, id) !== undefined) {
+        continue;
+      }
+      const { keys, items, cases } = wholeOf(r, v, id, u);
+      if (!keys.length) {
         continue;
       }
       const label = v.m.names.get(id) ?? id;
-      const items = changesOf(r, v, id);
       const w = weigh(hunksOf(items), !items.length);
       const first = firstOf(items, keys, u, pre, doubted, {
         doc: v.doc.path,
-        label,
+        labels: [id, ...(cases ?? [])].map((x) => v.m.names.get(x) ?? x),
       });
       out.push({
         title: short(label),
@@ -323,6 +372,7 @@ export function autoTour(
         node: id,
         items,
         keys,
+        ...(cases && { cases }),
         group: chapterOf(first, w.kind),
         ...w,
         ...first,

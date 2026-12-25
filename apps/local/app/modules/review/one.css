@@ -468,6 +468,112 @@
 .saysof .hereref {
   color: var(--fg-2);
 }
+/* An algorithm read whole (Algo.tsx): its function's words and its cases, then that function in one card. The case picked is held over
+   the code while it goes by; beside it, where there's room, all the words are */
+.algo {
+  container-type: inline-size;
+}
+.algow {
+  display: contents;
+}
+.case {
+  position: relative;
+  margin-left: calc(min(var(--d), 6) * 16px + 1px);
+  padding: 7px 0 7px 15px;
+}
+.onepart + .case {
+  margin-top: 10px;
+}
+/* The line down a tree's level, and on it what's picked */
+.case::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 1px;
+  background: var(--border);
+}
+.case[data-on]::before {
+  width: 2px;
+  background: var(--accent);
+}
+.case .onetitle > h4 {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.case .onesaid {
+  line-height: 20px;
+}
+.case .says {
+  margin: 0;
+}
+.case.quiet :is(h4, .says) {
+  color: var(--fg-3);
+  font-weight: 400;
+}
+.case.lit h4 {
+  color: var(--accent);
+}
+.case.holds[data-on] {
+  position: sticky;
+  top: var(--stick, 0px);
+  z-index: 4;
+  background: var(--bg);
+  box-shadow: 0 1px 0 var(--border);
+}
+.algoc {
+  margin-top: 12px;
+}
+.algoc .ch {
+  top: calc(var(--stick, 0px) + var(--held, 0px));
+}
+.algof + .algof {
+  margin-top: 12px;
+}
+/* A case's own lines */
+.algoc .cl.mine > .ln:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.algoc .cl.mine:not(.add, .del) {
+  background: var(--accent-soft);
+}
+@container (min-width: 920px) {
+  .algos {
+    display: grid;
+    grid-template-columns: minmax(260px, 33%) minmax(0, 1fr);
+    gap: 0 28px;
+    align-items: start;
+  }
+  .algow {
+    display: block;
+    position: sticky;
+    top: calc(var(--stick, 0px) + 16px);
+    max-height: calc(100 * var(--vh) - 180px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+  .case.holds[data-on] {
+    position: relative;
+    top: 0;
+    z-index: auto;
+    background: none;
+    box-shadow: none;
+  }
+  .algoc {
+    margin-top: 0;
+  }
+  .algoc .ch {
+    top: var(--stick, 0px);
+  }
+}
 /* Where the reading ends: the verdict, and under it room, so the last nodes come up as any other and one folding pulls nothing down */
 .oneend {
   display: flex;

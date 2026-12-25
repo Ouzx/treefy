@@ -5,6 +5,7 @@ import type {
   Flow,
   NeedlessKind,
   Node,
+  Part as CodePart,
   Review,
 } from "@treefy/core";
 
@@ -16,6 +17,8 @@ import { outline } from "../../shared/outline";
 import type { TourStep } from "../../types";
 import { REST, walkOf } from "../wizard/walk";
 import type { Fold } from "../wizard/walk";
+import { algosOf } from "./algo";
+import type { Algo } from "./algo";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { nameOf } from "./prose";
@@ -717,8 +720,72 @@ export function itemsOf(o: One, review: Review): Item[] {
   );
 }
 
-/** What a pick shows and its check marks: the node alone; folded, or with nothing of its own to review, every node under it too. */
+/** The algorithm a node names the function of, or none. */
+export const algoOf = (o: One): Algo | undefined => {
+  const [p] = partsOf(o);
+  return p && algosOf(p.v, joined(p.v)).get(p.id);
+};
+const casesBy = new WeakMap<One, readonly Case[]>();
+/** A case of an algorithm, and how deep it is under the ones beside the first. */
+export interface Case {
+  o: One;
+  depth: number;
+}
+/** The cases of the algorithm a node names the function of, in the tree's order, those the change leaves alone too. */
+export function casesOf(o: One): readonly Case[] {
+  let cases = casesBy.get(o);
+  if (!cases) {
+    const at = new Map(algoOf(o)?.cases.map((c) => [c.id, c.depth]));
+    const [from] = partsOf(o);
+    const under = (x: One): Case[] =>
+      x.kids.flatMap((k) => {
+        const [p] = partsOf(k);
+        const depth = p?.v === from?.v ? at.get(p?.id ?? "") : undefined;
+        return depth === undefined ? [] : [{ o: k, depth }, ...under(k)];
+      });
+    cases = at.size ? under(o) : [];
+    casesBy.set(o, cases);
+  }
+  return cases;
+}
+
+/** The lines a node says are its own, in the file after the change: none for one that names no part of its code, never a guess. */
+export const linesAt = (o: One): readonly CodePart[] =>
+  partsOf(o)
+    .flatMap(({ v, id }) => v.parts.get(id) ?? [])
+    .filter((x) => x.side === "+");
+/** The case a line of code is of: the one whose lines it's in, the shortest where one is in another's. */
+export function caseOn(
+  cases: readonly Case[],
+  file: string,
+  line: number
+): One | undefined {
+  let best: { o: One; n: number } | undefined;
+  for (const { o } of cases) {
+    for (const { file: at, first, last } of linesAt(o)) {
+      const n = last - first;
+      if (
+        at === file &&
+        line >= first &&
+        line <= last &&
+        n < (best?.n ?? 1e9)
+      ) {
+        best = { o, n };
+      }
+    }
+  }
+  return best?.o;
+}
+
+/**
+ * What a pick shows and its check marks: the node alone, or, naming an algorithm's function, with its cases; folded, or with nothing of
+ * its own to review, every node under it too.
+ */
 export function covers(o: One, folded: boolean): One[] {
+  const cases = folded ? [] : casesOf(o).filter((c) => c.o.own.length);
+  if (cases.length) {
+    return [...(o.own.length ? [o] : []), ...cases.map((c) => c.o)];
+  }
   const under = (x: One): One[] => [
     ...(x.own.length ? [x] : []),
     ...x.kids.flatMap((k) => (k.touched ? under(k) : [])),
@@ -839,6 +906,8 @@ export interface Piece {
   level: "flow" | "node" | "short";
   /** The headings right over it, said with it in a line. */
   over: One[];
+  /** Naming an algorithm's function, its cases, read with it as one: each as deep as it is, those the change leaves alone too. */
+  cases: readonly Case[];
   /** Its changes the filter lets through, each under the first node on the page that explains it, and how many it hides. */
   items: Item[];
   off: number;
@@ -866,7 +935,8 @@ const heads = (o: One) => flowOf(o) === o;
 /**
  * The page beside the tree, a node after another as its rows have them (ADR-158): each one the change touches, a heading by its name
  * alone, and what the change leaves alone only where it was picked by hand (`asked`). What a row folds away is folded here too. Each says
- * how it's set apart from what's over it, and the headings a flow's name comes after are said with it, not each on its own.
+ * how it's set apart from what's over it, and the headings a flow's name comes after are said with it, not each on its own. An
+ * algorithm's cases are read with the node that names its function, not each on its own (ADR-164).
  */
 export function pageOf(
   rows: readonly Row[],
@@ -903,6 +973,7 @@ export function pageOf(
       off: 0,
       under: [],
       away: 0,
+      cases: [],
       ...p,
     });
   };
@@ -920,12 +991,37 @@ export function pageOf(
       put({ ...last, bare: true });
     }
   };
-  for (const r of rows) {
-    if (!("one" in r)) {
+  const read = new Set<One>();
+  /** An algorithm's cases: those the change leaves alone, and those it touches as the rows show them, one folded away not there. */
+  const casesAt = (i: number, o: One): Case[] => {
+    const all = casesOf(o);
+    const { depth } = rows[i]!;
+    const shown = new Set<One>();
+    for (let j = i + 1; all.length && (rows[j]?.depth ?? 0) > depth; j++) {
+      const r = rows[j]!;
+      if ("one" in r) {
+        shown.add(r.one);
+      }
+    }
+    const its = all.filter((c) => !c.o.touched || shown.has(c.o));
+    // One that only leads to a node that isn't a case is that node's heading as well
+    for (const c of its) {
+      if (!c.o.touched || c.o.own.length || c.o.said.length) {
+        read.add(c.o);
+      }
+    }
+    return its;
+  };
+  for (const [i, r] of rows.entries()) {
+    if (!("one" in r) || read.has(r.one)) {
       continue;
     }
     const { one: o, depth } = r;
-    const bare = !o.own.length && (depth === 0 || !o.said.length);
+    const cases = o.touched && !folded(r) ? casesAt(i, o) : [];
+    const bare =
+      !o.own.length &&
+      (depth === 0 || !o.said.length) &&
+      !cases.some((c) => c.o.own.length || c.o.said.length);
     // The tree's first is the page's too only with something in it to read: its name is the project's
     if (
       !asked.has(o.key) &&
@@ -945,6 +1041,11 @@ export function pageOf(
       o.own.length || asked.has(o.key)
         ? itemsOf(o, review).filter((x) => !old(x) || !o.own.length)
         : [];
+    for (const x of cases.flatMap((c) => itemsOf(c.o, review))) {
+      if (!old(x) && !all.some((y) => y.key === x.key)) {
+        all.push(x);
+      }
+    }
     const mine = all.filter((x) => !home.has(x.key));
     const under = new Set(all.flatMap((x) => home.get(x.key) ?? []));
     for (const x of mine) {
@@ -960,10 +1061,12 @@ export function pageOf(
         off: mine.length - items.length,
         under: [...under],
         away,
+        cases,
       },
       // A sentence, with no code and nothing under it, reads on from the node it's under
       !bare &&
         !all.length &&
+        !cases.length &&
         depth > head &&
         !o.kids.some((k) => k.touched) &&
         !partsOf(o).some(({ v, id }) => v.sections.has(id))

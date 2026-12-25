@@ -629,7 +629,7 @@ async function goTo(l: Line, re: RegExp, review: Review, wizard: boolean) {
           ]
         : [
             ...document.querySelectorAll(
-              ".flowpane .onerow.sel, .blk[data-on] :is(.onetitle, .says)"
+              ".flowpane .onerow.sel, :is(.blk, .case)[data-on] :is(.onetitle, .says)"
             ),
           ];
       return got.length ? got : undefined;

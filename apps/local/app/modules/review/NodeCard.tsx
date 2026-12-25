@@ -204,12 +204,17 @@ export function NodeCard({
 
 /**
  * The lines a code reference names, in the file as the change leaves it, else as the working tree holds it: its symbol's, a few
- * around its line, or the file's start; colored as its whole file is.
+ * around its line, or the file's start; colored as its whole file is. A symbol of one line is its name alone, no card, and not said again
+ * where its node says it (`named`). `whole`, a function is all there, as an algorithm's cases are read beside it.
  */
 export function NamedCode({
   place,
+  whole = false,
+  named = whole,
 }: {
   place: { path: string; line?: number; symbol?: string };
+  whole?: boolean;
+  named?: boolean;
 }) {
   const entry = route.value.entry;
   const text = useText(
@@ -230,9 +235,16 @@ export function NamedCode({
             ]
           : [1, Math.min(lines.length, 24)];
   const [a, b] = (range ?? [1, 0]) as [number, number];
-  const cap = Math.min(b, a + 59);
+  const cap = Math.min(b, a + (whole ? 799 : 59));
   // Colored as its whole file, so a method reads as its class's (ADR-123): as Files colors it, so either colors it for both
   const toks = useTokens(place.path, text?.replace(/\n$/, ""), a - 1);
+  if (place.symbol && (text === null || (range && a === b))) {
+    return text === null || named ? null : (
+      <p class="saysof">
+        Its code: <span title={place.path}>{place.symbol}</span>
+      </p>
+    );
+  }
   return (
     <div class="chg named-code">
       <div class="ch">
@@ -270,7 +282,7 @@ export function NamedCode({
       ) : (
         <div class="lines">
           {lines.slice(a - 1, cap).map((l, i) => (
-            <div key={i} class="cl one">
+            <div key={i} class="cl one" data-pos={a + i} data-line={a + i}>
               <span class="ln">{a + i}</span>
               <span
                 class="src"

@@ -92,13 +92,14 @@ const row = (page: Page, name: string) =>
 const stands = (page: Page) =>
   page.evaluate(() => {
     const pane = document.querySelector(".chgpane")!;
-    const on = document.querySelector(".blk[data-on]");
+    // A case picked is lit in its algorithm
+    const on = document.querySelector(".case[data-on], .blk[data-on]");
     const sel = document.querySelector(".onerow.sel");
     const tree = document.querySelector(".flowpane")!.getBoundingClientRect();
     const r = sel?.getBoundingClientRect();
     return {
       row: sel?.querySelector(".onename")?.textContent,
-      node: on?.querySelector(".onetitle :is(h2, h3) > span")?.textContent,
+      node: on?.querySelector(".onetitle :is(h2, h3, h4) > span")?.textContent,
       // How far what it opens on is from where a title comes to: the room over that isn't counted, as a flow has more of it
       y: on
         ? on.firstElementChild!.getBoundingClientRect().top -
@@ -217,7 +218,12 @@ test.describe("a pick brings the page to it", () => {
     page,
   }) => {
     await read(page);
-    for (const name of ["3. changed", "Old Bridge", "its crust", "of a cake"]) {
+    for (const name of [
+      "3. changed",
+      "Old Bridge",
+      "4. called off",
+      "Last House",
+    ]) {
       const seen = await watched(page, async () => {
         await row(page, name).click();
         await rest(page);
@@ -281,7 +287,9 @@ test.describe("a pick brings the page to it", () => {
       }
       seen.push(now!);
       // What the pick stands for is there to read
-      await expect(page.locator(".blk[data-on]").first()).toBeInViewport();
+      await expect(
+        page.locator(":is(.blk, .case)[data-on]").first()
+      ).toBeInViewport();
       await page.keyboard.press("KeyS");
       await page.waitForTimeout(350);
     }
@@ -459,7 +467,7 @@ test.describe("a scroll picks what's read", () => {
   });
 });
 
-test("a flow starts under a line of its own, a node in it apart, one of a sentence close under the node it's under", async ({
+test("a flow starts under a line of its own, a node in it apart", async ({
   page,
 }) => {
   await read(page);
@@ -478,17 +486,13 @@ test("a flow starts under a line of its own, a node in it apart, one of a senten
           level: el.querySelector(".onetitle > h2") ? 2 : 3,
         };
       });
-  await row(page, "the bake").click();
+  await row(page, "the round").click();
   await rest(page);
-  const flow = await over("the bake");
-  const node = await over("its floor");
-  await row(page, "of a cake").click();
-  await rest(page);
-  const short = await over("of a cake");
-  expect([flow.line, node.line, short.line]).toEqual([true, false, false]);
+  const flow = await over("the round");
+  const node = await over("Baker Street");
+  expect([flow.line, node.line]).toEqual([true, false]);
   expect(flow.room).toBeGreaterThan(node.room * 1.8);
-  expect(node.room).toBeGreaterThan(short.room * 1.8);
-  expect([flow.level, node.level, short.level]).toEqual([2, 3, 3]);
+  expect([flow.level, node.level]).toEqual([2, 3]);
 });
 
 test("a change opens at its top the first time, whatever is checked, and after that where it was left, in another tab too", async ({
@@ -528,27 +532,27 @@ test.describe("what you read stays where it is", () => {
   }) => {
     await read(page);
     // Read to a long card's end, it's checked by its own check: what's under it stays
-    await row(page, "what each asks").click();
+    await row(page, "Old Bridge").click();
     await rest(page);
-    await wheel(page, 3, 100);
+    await wheel(page, 4, 100);
     await rest(page);
-    const again = page.locator(".chg", { hasText: "again.ts" }).first();
+    const card = page.locator(".chg", { hasText: "old-bridge.ts" }).first();
     expect(
-      await strays(page, ".blk h3", "of a loaf", async () => {
-        await again.locator(".ck").click();
+      await strays(page, ".blk h3", "Church Hill", async () => {
+        await card.locator(".ck").click();
         await rest(page, 900);
       })
     ).toBeLessThanOrEqual(1);
     // Opened and folded by hand
-    await again.locator(".ch .fp").click();
+    await card.locator(".ch .fp").click();
     await rest(page);
-    await row(page, "what each asks").click();
+    await row(page, "Old Bridge").click();
     await rest(page);
-    await wheel(page, 3, 100);
+    await wheel(page, 4, 100);
     await rest(page);
     expect(
-      await strays(page, ".blk h3", "of a loaf", async () => {
-        await again.locator(".ch .fp").click();
+      await strays(page, ".blk h3", "Church Hill", async () => {
+        await card.locator(".ch .fp").click();
         await rest(page, 900);
       })
     ).toBeLessThanOrEqual(1);
@@ -654,7 +658,9 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
   const since = (page: Page) =>
     page.getByRole("button", { name: "Since your last check" });
   const names = (page: Page) =>
-    page.locator(".onetitle :is(h2, h3) > span:first-child").allTextContents();
+    page
+      .locator(".onetitle :is(h2, h3, h4) > span:first-child")
+      .allTextContents();
   /** All of the change checked, as you had it before your agent's next commit. */
   const checked = async (page: Page) => {
     await read(page);
@@ -704,7 +710,7 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
       await expect(card).toHaveCount(1);
       await expect(card.locator(".cl.add .src")).toHaveText(["// Asked twice"]);
       await expect(
-        page.locator(".blk", { hasText: "of a cake" }).locator("ins")
+        page.locator(".case", { hasText: "of a cake" }).locator("ins")
       ).toHaveText("two days");
       // The rest of the file is a press away, by its own numbers
       await page.keyboard.press("KeyD");
@@ -847,6 +853,119 @@ test.describe("since your last check: one switch for the three views (ADR-158)",
       undo();
     }
   });
+});
+
+test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
+  /** The till counted another way, on a branch whose cases name their part of the code, or not. */
+  const till = async (page: Page, view: string, named = false) => {
+    await read(page);
+    await page.goto(
+      `/?project=bakehouse#${view}?entry=branch%3Awt%2Ftill${named ? "-named" : ""}`.replace(
+        /^/,
+        new URL(process.env.TREEFY_E2E_URL!).origin
+      )
+    );
+    await page.locator(".algoc .cl").first().waitFor();
+    await rest(page);
+  };
+  /** What's lit of the code: the lines' numbers, the first and the last, and whether the first is in sight. */
+  const lit = (page: Page) =>
+    page.evaluate(() => {
+      const all = [
+        ...document.querySelectorAll<HTMLElement>(".algoc .cl.mine"),
+      ];
+      const pane = document
+        .querySelector(".chgpane, .wmain")!
+        .getBoundingClientRect();
+      const r = all[0]?.getBoundingClientRect();
+      return {
+        case: document.querySelector(".case[data-on] h4 > span")?.textContent,
+        lines: [all[0]?.dataset.line, all.at(-1)?.dataset.line],
+        seen: !!r && r.top > pane.top && r.bottom < pane.bottom,
+      };
+    });
+
+  test("its cases and its whole function stand together; a case that names no part lights nothing and moves nothing; a check of it is of all of it", async ({
+    page,
+  }) => {
+    await till(page, "review");
+    const algo = page.locator(".algo");
+    await expect(algo).toHaveCount(1);
+    await expect(algo.locator(".case h4 > span:first-child")).toHaveText([
+      "a coin bent",
+      "a note torn",
+      "a button",
+      "from abroad",
+      "short",
+      "still short",
+    ]);
+    await expect(page.locator(".oneread .chg")).toHaveCount(1);
+    // First line to last, what no change is in too
+    const src = algo.locator(".cl .src");
+    await expect(src.first()).toHaveText(/^\/\*\* What came in/);
+    await expect(algo.locator('.cl[data-line="52"]')).toContainText("drawer");
+    const { top } = await stands(page);
+    for (const name of ["a note torn", "a button", "short"]) {
+      await page.keyboard.press("KeyS");
+      await rest(page, 400);
+      expect(await stands(page)).toMatchObject({ row: name, node: name, top });
+      expect((await lit(page)).lines).toEqual([undefined, undefined]);
+    }
+    await row(page, "counted").click();
+    await rest(page);
+    await page.keyboard.press("Space");
+    await rest(page);
+    await expect(page.locator(".ccount .num")).toHaveText("2/2");
+    await expect(algo.locator(".case .ck.done")).toHaveCount(3);
+    await expect(algo.locator(".cl")).toHaveCount(0);
+    // Its code checked alone, it stays till its cases are read
+    await page.keyboard.press("Control+KeyZ");
+    await rest(page);
+    await algo.locator(".ch .ck").click();
+    await rest(page);
+    await expect(src.first()).toBeVisible();
+  });
+
+  for (const [view, width] of [
+    ["review", 1920],
+    ["review", 1024],
+    ["wizard", 1440],
+  ] as const) {
+    test(`a case that names its part lights its lines and brings them into view, and a line knows its case: ${view}, ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 700 });
+      await till(page, view, true);
+      const of = (name: string) =>
+        page.locator(".case", {
+          has: page.locator("h4 > span", { hasText: new RegExp(`^${name}$`) }),
+        });
+      if (view === "wizard") {
+        // One step for all of them
+        await expect(page.locator(".wli")).toHaveCount(1);
+      }
+      for (const [name, lines] of [
+        ["short", ["59", "65"]],
+        ["a button", ["25", "28"]],
+        ["from abroad", ["37", "40"]],
+      ] as const) {
+        await (
+          view === "review" ? row(page, name) : of(name).locator("h4")
+        ).click();
+        await rest(page);
+        expect(await lit(page), name).toMatchObject({ case: name, seen: true });
+        expect((await lit(page)).lines[0], name).toBe(lines[0]);
+        await expect(of(name)).toBeInViewport();
+      }
+      // The other way: a press on a line picks the case it's of
+      await page.locator('.algoc .cl[data-line="29"] .src').click();
+      await rest(page, 400);
+      expect(await lit(page)).toMatchObject({
+        case: "a coin bent",
+        lines: ["29", "32"],
+      });
+    });
+  }
 });
 
 test("the page folds with the tree, and a node the change leaves alone is on it once it's picked", async ({

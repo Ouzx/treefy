@@ -729,6 +729,85 @@ describe("stretches: the rows laid out as they come near the view", () => {
   });
 });
 
+describe("an algorithm: its function's node and its cases, one thing to read (ADR-164)", () => {
+  const [before, after] = [
+    ["a coin bent → weighed", "a note torn → nothing"],
+    ["a coin bent → weighed", "a note torn → taped", "a button → the cat's"],
+  ].map((cases) =>
+    doc(
+      "Till",
+      [
+        "Till: counted at noon",
+        "├── counted → once → src/till.ts#count",
+        ...cases.map((c) => `│   ├── ${c}`),
+        "│   └── short → asked → src/people.ts#ask",
+        "└── notes → by face",
+      ].join("\n")
+    )
+  ) as [string, string];
+  const r: Review = {
+    ...review,
+    files: [file("src/till.ts"), file("src/people.ts")],
+    docs: [
+      {
+        path: "docs/till.md",
+        title: "Till",
+        status: "modified",
+        attach: [],
+        ...docDiff(treeDoc(before), treeDoc(after)),
+      },
+    ],
+    links: ["till.ts#count", "people.ts#ask"].map((ref, i) => ({
+      file: `src/${ref.split("#")[0]}`,
+      hunk: 0,
+      doc: "docs/till.md",
+      node: i ? "0.0.4" : "0.0",
+      ref: `src/${ref}`,
+      by: "symbol" as const,
+      lines: { side: "+" as const, first: 1, last: 40 },
+    })),
+    needless: [],
+  };
+  const views = r.docs.map((d) => docView(r, d));
+  const tree = oneTree(
+    { ...catalog, root: undefined, roots: [], flows: [] },
+    r,
+    views,
+    units(r, views),
+    new Map(),
+    "till"
+  );
+  const rows = (folds = new Map<string, boolean>()) =>
+    pageOf(rowsOf(tree.root, folds, false), r, new Set(), () => true).map(
+      (p) => [
+        p.o.name,
+        p.cases.map((c) => `${c.o.name}${c.o.touched ? "" : " ·"}`).join(", "),
+        p.items.map((x) => x.f.path).join(","),
+      ]
+    );
+  const counted = tree.walk.find((o) => o.name === "counted")!;
+
+  test("the cases are read with it, one the change leaves alone too, and none by itself; one that names other code is", () => {
+    expect(rows()).toEqual([
+      ["counted", "a coin bent ·, a note torn, a button", "src/till.ts"],
+      ["short", "", "src/people.ts"],
+    ]);
+  });
+
+  test("a check of it is of its cases too, one of a case that case's alone; folded in the tree, it's a node with some folded away", () => {
+    expect(covers(counted, false).map((o) => o.name)).toEqual([
+      "counted",
+      "a note torn",
+      "a button",
+    ]);
+    const torn = tree.walk.find((o) => o.name === "a note torn")!;
+    expect(covers(torn, false)).toEqual([torn]);
+    expect(rows(new Map([[counted.key, false]]))).toEqual([
+      ["counted", "", "src/till.ts"],
+    ]);
+  });
+});
+
 describe("since your last check: what's new to you, as the tree and the page have it", () => {
   /** The review of the shop's orders once its doc says `now`, and what your check of all of it remembers. */
   const at = (now: string, files = review.files) => {

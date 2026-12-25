@@ -189,3 +189,68 @@ test("since your last check: a step you had done or read is out, one with some o
   expect(stayedOn(now, all[1]!, 1, all)).toBe(0);
   expect(stayedOn(all, now[1]!, 1, now)).toBe(3);
 });
+
+test("an algorithm is one step, its cases in it, whichever a tour stops at; what the tour says of the others is read there", () => {
+  const doc = (cases: string[]) =>
+    treeDoc(
+      `# Till\n\n\`\`\`tree\nTill → counted at noon\n├── counted → once → src/till.ts#count\n${cases.map((c) => `│   ├── ${c}`).join("\n")}\n│   └── short → asked\n└── notes → by face${cases.length > 1 ? ", all" : ""}\n\`\`\`\n`
+    )!;
+  const review = {
+    target: { kind: "branch", name: "x" },
+    repos: [],
+    files: [file("src/till.ts")],
+    docs: [
+      {
+        path: "docs/till.md",
+        title: "Till",
+        status: "modified",
+        attach: [],
+        ...docDiff(
+          doc(["bent → weighed"]),
+          doc(["bent → tossed", "torn → taped"])
+        ),
+      },
+    ],
+    links: [
+      {
+        file: "src/till.ts",
+        hunk: 0,
+        doc: "docs/till.md",
+        node: "0.0",
+        ref: "src/till.ts#count",
+        by: "symbol",
+        lines: { side: "+", first: 1, last: 40 },
+      },
+    ],
+    flags: [],
+  } as unknown as Review;
+  const views = review.docs.map((d) => docView(review, d));
+  const u = units(review, views);
+  const names = (s: { cases?: readonly string[] }) =>
+    s.cases?.map((id) => views[0]!.m.names.get(id));
+  const auto = autoTour(review, views, u, new Map(), undefined, []);
+  expect(auto.map((s) => [s.title, names(s)])).toEqual([
+    ["counted", ["bent", "torn", "short"]],
+    ["notes", undefined],
+  ]);
+  // Its code once, and the words of the two cases the change has
+  expect(auto[0]!.items.map((x) => x.f.path)).toEqual(["src/till.ts"]);
+  expect(auto[0]!.keys).toHaveLength(4);
+  const stop = (node: string) => ({
+    title: `On ${node}`,
+    text: `Why ${node}.`,
+    at: { doc: "docs/till.md", node },
+  });
+  const tour = fromTour(
+    { steps: [stop("torn"), stop("notes"), stop("bent")] } as unknown as Tour,
+    review,
+    views,
+    u,
+    undefined,
+    []
+  );
+  expect(tour.map((s) => [s.title, s.keys.length, s.more])).toEqual([
+    ["On torn", 4, [{ title: "On bent", text: "Why bent." }]],
+    ["On notes", 2, undefined],
+  ]);
+});
