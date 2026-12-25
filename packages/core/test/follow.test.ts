@@ -101,6 +101,14 @@ describe("links follow what they name", () => {
     );
   });
 
+  test("a link that named another doc by the end of its path names it still, once a doc of that name comes", async () => {
+    const dir = repo(files);
+    const out = await movedDoc(io, dir, "docs/index.md", "jobs/retry.md");
+    expect(lf(out.get("docs/upload.md"))).toContain(
+      "after [[docs/retry#Wait a minute|a while]], twice"
+    );
+  });
+
   test("a doc deleted leaves no arrow or cross-link to it; a link among other words stays, to reword", async () => {
     const out = await deletedDoc(io, repo(files), "docs/retry.md");
     expect([out.has("docs/retry.md"), out.get("docs/retry.md")]).toEqual([

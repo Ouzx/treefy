@@ -51,7 +51,7 @@ function text(docs: ReadonlyMap<string, string>, path: string) {
   return md;
 }
 
-/** A doc at a new path, every link to it naming that; one that names it still, as by the end of its path, stays. */
+/** A doc at a new path, every link to it naming that; one that names it still, as by the end of its path, stays, and one that named another doc so, which the new path would come between, names that one whole. */
 export async function movedDoc(io: Io, top: string, from: string, to: string) {
   const { docs, named } = await shelf(io, top);
   const md = text(docs, from);
@@ -66,11 +66,13 @@ export async function movedDoc(io: Io, top: string, from: string, to: string) {
     [to, md],
   ]);
   const after = [...docs.keys()].map((p) => (p === from ? to : p));
-  return follow(docs, files, (l) =>
-    named(l.doc) === from && named(l.doc, after) !== to
-      ? { doc: bare(to), ...(l.node && { node: l.node }) }
-      : undefined
-  );
+  return follow(docs, files, (l) => {
+    const was = named(l.doc);
+    const now = was === from ? to : was;
+    return now !== undefined && named(l.doc, after) !== now
+      ? { doc: bare(now), ...(l.node && { node: l.node }) }
+      : undefined;
+  });
 }
 
 /** A doc gone, and each link to it that was all an arrow or a cross-link said. */

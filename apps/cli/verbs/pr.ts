@@ -136,7 +136,7 @@ export const pr: Command = {
     "pr set <pr> --link <pr> [--note <why>]",
     "pr set <pr> --unlink <pr>",
   ],
-  more: "A PR goes by its number, 12, in a workspace with its repo's folder, app#12, or by its branch. A link is the app's own, between two PRs that belong together; GitHub never sees it.",
+  more: "A PR goes by its number, 12, in a workspace with its repo's folder, app#12, or by its branch. A link is treefy's own, a word between agents on two PRs that belong together: neither the app nor GitHub shows it.",
   writes: changes,
   async run(words, ctx) {
     const [verb, after] = verbIn(words, ["get", "set"]);
