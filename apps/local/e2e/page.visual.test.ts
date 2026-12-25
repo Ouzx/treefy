@@ -1,0 +1,640 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { open } from "./open";
+import { test } from "./test";
+
+// Review as one page beside its tree (ADR-158), on a made-up bakery (e2e/bakehouse.ts): the two go together, and what you read never
+// moves but by your own hand
+
+const AGAIN = "#review?entry=branch%3Awt%2Forder-again";
+
+/** Where the server lists its repos, and what lets a request in. */
+function served() {
+  const url = new URL(process.env.TREEFY_E2E_URL!);
+  return {
+    projects: `${url.origin}/api/projects`,
+    headers: {
+      authorization: `Bearer ${url.searchParams.get("key")}`,
+      "content-type": "application/json",
+    },
+  };
+}
+
+// Never listed in another check's switcher
+test.afterEach(async ({ page }) => {
+  const { projects, headers } = served();
+  await page.request.delete(`${projects}?name=bakehouse`, { headers });
+});
+
+/** Opens the change, its marks and what was read of it before forgotten, on the browser's own clock. */
+async function read(
+  page: Page,
+  { hash = "", theme = "dark" as "light" | "dark" } = {}
+) {
+  const { projects, headers } = served();
+  const r = await page.request.post(projects, {
+    data: { path: process.env.TREEFY_E2E_BAKEHOUSE },
+    headers,
+  });
+  expect(r.ok()).toBe(true);
+  await open(page, `${AGAIN}${hash}`, theme, "bakehouse", undefined, false, {});
+  await page.locator(".blk .says").first().waitFor({ state: "attached" });
+  await page.waitForTimeout(400);
+}
+
+/** A node's row in the tree, by its words. */
+const row = (page: Page, name: string) =>
+  page.locator(".flowpane .onerow:not(.same)", {
+    has: page.locator(".onename", { hasText: new RegExp(`^${name}$`) }),
+  });
+
+/** What's picked in the tree and on the page, how far under the pane's top it stands, and how far down the tree's pane its row is. */
+const stands = (page: Page) =>
+  page.evaluate(() => {
+    const pane = document.querySelector(".chgpane")!;
+    const on = document.querySelector(".blk[data-on]");
+    const sel = document.querySelector(".onerow.sel");
+    const tree = document.querySelector(".flowpane")!.getBoundingClientRect();
+    const r = sel?.getBoundingClientRect();
+    return {
+      row: sel?.querySelector(".onename")?.textContent,
+      node: on?.querySelector(".onetitle :is(h2, h3) > span")?.textContent,
+      y: on
+        ? on.getBoundingClientRect().top - pane.getBoundingClientRect().top
+        : undefined,
+      down: r && (r.top + r.height / 2 - tree.top) / tree.height,
+      top: pane.scrollTop,
+      hash: location.hash,
+      steps: history.length,
+    };
+  });
+const rest = (page: Page, ms = 700) => page.waitForTimeout(ms);
+/** Puts the pointer over the page and turns the wheel, a notch at a time. */
+async function wheel(page: Page, notches: number, by = 120, gap = 30) {
+  const r = (await page.locator(".chgpane").boundingBox())!;
+  await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2);
+  for (let i = 0; i < notches; i++) {
+    await page.mouse.wheel(0, by);
+    await page.waitForTimeout(gap);
+  }
+}
+/** Each frame's picks and places while `act` goes on, the frame drawn. */
+async function watched(page: Page, act: () => Promise<unknown>) {
+  await page.evaluate(() => {
+    const out = { picks: [] as string[], tops: [] as number[], stop: false };
+    Object.assign(window, { watched: out });
+    const frame = () => {
+      const { port1, port2 } = new MessageChannel();
+      port1.onmessage = () => {
+        const now = document.querySelector(".onerow.sel .onename")?.textContent;
+        if (now && out.picks.at(-1) !== now) {
+          out.picks.push(now);
+        }
+        out.tops.push(document.querySelector(".chgpane")!.scrollTop);
+      };
+      port2.postMessage(0);
+      if (!out.stop) {
+        requestAnimationFrame(frame);
+      }
+    };
+    frame();
+  });
+  await act();
+  return page.evaluate(() => {
+    const { watched: out } = window as unknown as {
+      watched: { picks: string[]; tops: number[]; stop: boolean };
+    };
+    out.stop = true;
+    return out;
+  });
+}
+/** How far something on the page strays on screen, frame by frame, while `act` goes on. */
+async function strays(
+  page: Page,
+  what: string,
+  text: string,
+  act: () => Promise<unknown>
+) {
+  await page.evaluate(
+    ([what, text]) => {
+      const el = [...document.querySelectorAll(what)].find(
+        (x) =>
+          x.textContent.includes(text) && x.getBoundingClientRect().height > 0
+      );
+      if (!el) {
+        throw new Error(`no ${text} on the page`);
+      }
+      const from = el.getBoundingClientRect().top;
+      const out = { most: 0, frames: 0, stop: false };
+      Object.assign(window, { strays: out });
+      const frame = () => {
+        const { port1, port2 } = new MessageChannel();
+        port1.onmessage = () => {
+          out.frames += 1;
+          out.most = Math.max(
+            out.most,
+            el.isConnected
+              ? Math.abs(el.getBoundingClientRect().top - from)
+              : Infinity
+          );
+        };
+        port2.postMessage(0);
+        if (!out.stop) {
+          requestAnimationFrame(frame);
+        }
+      };
+      frame();
+    },
+    [what, text]
+  );
+  await act();
+  return page.evaluate(() => {
+    const { strays: out } = window as unknown as {
+      strays: { most: number; frames: number; stop: boolean };
+    };
+    out.stop = true;
+    return out.most;
+  });
+}
+
+test.use({ viewport: { width: 1440, height: 900 } });
+
+test.describe("a pick brings the page to it", () => {
+  test("by a press or a key, a node lands at the same place, and the tree's pick passes through no other on the way", async ({
+    page,
+  }) => {
+    await read(page);
+    for (const name of ["3. changed", "Old Bridge", "its crust", "of a cake"]) {
+      const seen = await watched(page, async () => {
+        await row(page, name).click();
+        await rest(page);
+      });
+      expect(seen.picks.slice(1), name).toEqual([name]);
+      const pressed = await stands(page);
+      expect(pressed).toMatchObject({ row: name, node: name });
+      expect(Math.abs(pressed.y!), name).toBeLessThanOrEqual(1);
+      await page.keyboard.press("KeyW");
+      await rest(page);
+      await page.keyboard.press("KeyS");
+      await rest(page);
+      const keyed = await stands(page);
+      expect(keyed.row, name).toBe(name);
+      expect(Math.abs(keyed.y! - pressed.y!), name).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("a wheel in the middle of it has the page at once: it goes nowhere but where the wheel says", async ({
+    page,
+  }) => {
+    await read(page);
+    await wheel(page, 0);
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("KeyS");
+    }
+    await page.waitForTimeout(60);
+    await page.mouse.wheel(0, -120);
+    await page.waitForTimeout(120);
+    const at = await stands(page);
+    await rest(page);
+    const after = await stands(page);
+    expect(after.top).toBe(at.top);
+    expect(after.row).toBe(after.node);
+  });
+
+  test("with less motion asked for, the same places at once", async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await read(page);
+    await page.keyboard.press("KeyS");
+    await page.keyboard.press("KeyS");
+    await page.waitForTimeout(50);
+    const at = await stands(page);
+    expect(at).toMatchObject({ row: "3. changed", node: "3. changed" });
+    expect(Math.abs(at.y!)).toBeLessThanOrEqual(1);
+    await rest(page);
+    expect((await stands(page)).top).toBe(at.top);
+  });
+
+  test("from its first node to its verdict by S alone, no pane is empty, and past the last node comes the verdict", async ({
+    page,
+  }) => {
+    await read(page);
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) {
+      const { row: now } = await stands(page);
+      if (seen.at(-1) === now) {
+        break;
+      }
+      seen.push(now!);
+      // What the pick stands for is there to read
+      await expect(page.locator(".blk[data-on]").first()).toBeInViewport();
+      await page.keyboard.press("KeyS");
+      await page.waitForTimeout(350);
+    }
+    expect(seen).toEqual([
+      "an order",
+      "1. placed",
+      "3. changed",
+      "4. called off",
+      "5. ordered again",
+      "what each asks",
+      "of a loaf",
+      "of a cake",
+      "keepOrder",
+      "a whole week",
+      "the oven",
+      "its floor",
+      "the back row",
+      "the left tray",
+      "its third tin",
+      "the loaf in it",
+      "its crust",
+      "the corner of it",
+      "the seeds there",
+      "the darkest seed",
+      "its scent",
+      "the memory of it",
+      "Mill Lane",
+      "Baker Street",
+      "Old Bridge",
+      "Church Hill",
+      "The Quay",
+      "Station Road",
+      "Rye Close",
+      "Oven Yard",
+      "North Gate",
+      "Orchard Way",
+      "Weir Walk",
+      "Last House",
+      "Code no node explains",
+      "Tests",
+    ]);
+    await expect(
+      page.getByRole("button", { name: "Approve", exact: true })
+    ).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test.describe("a scroll picks what's read", () => {
+  test("by the wheel, down and back up: each node in turn, the address with it and no step of history, the tree along, the page never back", async ({
+    page,
+  }) => {
+    await read(page);
+    const { steps } = await stands(page);
+    const down = await watched(page, async () => {
+      await wheel(page, 130, 90);
+      await rest(page);
+    });
+    const order = await page
+      .locator(".flowpane .onerow:not(.same) .onename")
+      .allTextContents();
+    const places = down.picks.map((x) => order.indexOf(x));
+    expect(places).toEqual([...places].sort((a, b) => a - b));
+    expect(down.picks.length).toBeGreaterThan(15);
+    expect(down.tops).toEqual([...down.tops].sort((a, b) => a - b));
+    const at = await stands(page);
+    expect(at.row).toBe(at.node);
+    expect(at.steps).toBe(steps);
+    expect(at.hash).not.toBe(AGAIN);
+    // Reloaded, it's there again, to the pixel
+    await page.reload();
+    await page.locator(".blk .says").first().waitFor();
+    await rest(page);
+    const again = await stands(page);
+    expect(again).toMatchObject({ row: at.row, hash: at.hash });
+    expect(Math.abs(again.y! - at.y!)).toBeLessThanOrEqual(1);
+    const up = await watched(page, async () => {
+      await wheel(page, 160, -90);
+      await rest(page);
+    });
+    const back = up.picks.map((x) => order.indexOf(x));
+    expect(back).toEqual([...back].sort((a, b) => b - a));
+    expect((await stands(page)).row).toBe("an order");
+    expect(up.tops).toEqual([...up.tops].sort((a, b) => b - a));
+  });
+
+  test("the tree's camera keeps what's read in sight, however the page is scrolled: the scrollbar, the keys, the find", async ({
+    page,
+  }) => {
+    await read(page);
+    const pane = page.locator(".chgpane");
+    const inSight = async (how: string) => {
+      const at = await stands(page);
+      expect(at.row, how).toBe(at.node);
+      expect(at.down!, how).toBeGreaterThan(0.05);
+      expect(at.down!, how).toBeLessThan(0.95);
+      return at;
+    };
+    // As the scrollbar's drag scrolls it, which a headless browser doesn't show: with no wheel and no key, far into what isn't drawn yet
+    await pane.evaluate(async (el) => {
+      for (let i = 1; i <= 8; i++) {
+        el.scrollTop = i * 700;
+        await new Promise((done) => {
+          requestAnimationFrame(done);
+        });
+      }
+    });
+    await rest(page);
+    const dragged = await inSight("dragged");
+    expect(dragged.top).toBeGreaterThan(1000);
+    await expect(page.locator(".room").first()).not.toBeInViewport();
+    for (let i = 0; i < 12; i++) {
+      await page.keyboard.press("ArrowUp");
+      await page.waitForTimeout(40);
+    }
+    await rest(page);
+    const keyed = await inSight("the arrows");
+    expect(keyed.top).toBeLessThan(dragged.top);
+    await page.keyboard.press("Control+KeyF");
+    await page.keyboard.type("dayAfter(day)");
+    await page.keyboard.press("Enter");
+    await rest(page, 1200);
+    expect((await inSight("the find")).row).toBe("what each asks");
+    await expect(page.locator(".fd-on")).toBeInViewport();
+    // Read on from there, it goes from there
+    await page.keyboard.press("Escape");
+    await wheel(page, 1, 60);
+    await rest(page);
+    expect((await inSight("on from the find")).row).toBe("what each asks");
+  });
+
+  test("among the cards, it's a card that's read; Space marks what's lit, and that alone", async ({
+    page,
+  }) => {
+    await read(page);
+    const checked = () =>
+      page.locator(".flowpane .onerow.done .onename").allTextContents();
+    await row(page, "1. placed").click();
+    await rest(page);
+    await wheel(page, 4, 90);
+    await rest(page);
+    const at = await stands(page);
+    expect(at.row).toBe(at.node);
+    // The line down its side is as long as what Space marks
+    const lit = await page
+      .locator(".blk[data-on] .onetitle :is(h2, h3) > span:first-child")
+      .allTextContents();
+    expect(lit).toEqual([at.row]);
+    await page.keyboard.press("Space");
+    await rest(page);
+    expect(await checked()).toEqual([at.row]);
+    await page.keyboard.press("Control+KeyZ");
+    await rest(page);
+    expect(await checked()).toEqual([]);
+    await row(page, "Mill Lane").click();
+    await rest(page);
+    await page.keyboard.press("KeyD");
+    await rest(page);
+    await wheel(page, 5, 90);
+    await rest(page);
+    const card = page.locator(".chg.sel");
+    await expect(card).toHaveCount(1);
+    await expect(card).toBeInViewport();
+    const path = await card.locator(".fp").getAttribute("title");
+    await page.keyboard.press("Space");
+    await rest(page);
+    await expect(
+      page.locator(".chg.done", { hasText: path!.split("/").pop()! })
+    ).toHaveCount(1);
+    expect(await page.locator(".chg.done").count()).toBe(1);
+  });
+});
+
+test.describe("what you read stays where it is", () => {
+  test("a card checked or folded over it, lines opened over it, colors come late, what was never drawn drawn over it", async ({
+    page,
+  }) => {
+    await read(page);
+    // Read to a long card's end, it's checked by its own check: what's under it stays
+    await row(page, "what each asks").click();
+    await rest(page);
+    await wheel(page, 3, 100);
+    await rest(page);
+    const again = page.locator(".chg", { hasText: "again.ts" }).first();
+    expect(
+      await strays(page, ".blk h3", "of a loaf", async () => {
+        await again.locator(".ck").click();
+        await rest(page, 900);
+      })
+    ).toBeLessThanOrEqual(1);
+    // Opened and folded by hand
+    await again.locator(".ch .fp").click();
+    await rest(page);
+    await row(page, "what each asks").click();
+    await rest(page);
+    await wheel(page, 3, 100);
+    await rest(page);
+    expect(
+      await strays(page, ".blk h3", "of a loaf", async () => {
+        await again.locator(".ch .fp").click();
+        await rest(page, 900);
+      })
+    ).toBeLessThanOrEqual(1);
+    // The lines over a change, opened by the mouse and by its key
+    for (const how of ["the mouse", "its key"]) {
+      await page.reload();
+      await row(page, "1. placed").click();
+      await rest(page);
+      const placed = page.locator(".chg", { hasText: "place.ts" }).first();
+      expect(
+        await strays(page, ".chg .cl", "now.getHours()", async () => {
+          await (how === "the mouse"
+            ? placed.locator(".cmore").first().click()
+            : page.keyboard.press("Alt+Shift+KeyW"));
+          await expect(
+            placed.locator(".cl", { hasText: "CLOSES = 22" })
+          ).toBeVisible();
+          await rest(page);
+        }),
+        how
+      ).toBeLessThanOrEqual(1);
+    }
+    // Up into what was never drawn: line by line it goes one way, no further than the wheel says
+    await page.reload();
+    await row(page, "Rye Close").click();
+    await rest(page);
+    expect(
+      await strays(page, ".chg .cl", "rideRyeClose", () => rest(page, 1200))
+    ).toBeLessThanOrEqual(1);
+    const steps = await page.evaluate(
+      () =>
+        new Promise<number[]>((done) => {
+          const pane = document.querySelector(".chgpane")!;
+          const out: number[] = [];
+          let n = 0;
+          const step = () => {
+            const r = pane.getBoundingClientRect();
+            const el = document
+              .elementFromPoint(r.left + 300, r.top + 400)!
+              .closest(".cl, .onetitle, .ch, .says")!;
+            const was = el?.getBoundingClientRect().top;
+            pane.scrollBy(0, -60);
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                if (el) {
+                  out.push(el.getBoundingClientRect().top - was);
+                }
+                n += 1;
+                if (n < 80) {
+                  step();
+                } else {
+                  done(out);
+                }
+              })
+            );
+          };
+          step();
+        })
+    );
+    expect(steps.length).toBeGreaterThan(60);
+    for (const by of steps) {
+      expect(Math.abs(by - 60)).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("your agent commits, more over it and under it: the line stays, and so does the pick", async ({
+    page,
+  }) => {
+    const dir = process.env.TREEFY_E2E_BAKEHOUSE!;
+    const git = (...args: string[]) =>
+      execFileSync("git", [
+        "-C",
+        dir,
+        "-c",
+        "user.name=Ada",
+        "-c",
+        "user.email=ada@example.com",
+        "-c",
+        "core.hooksPath=/dev/null",
+        ...args,
+      ]);
+    await read(page);
+    await row(page, "Church Hill").click();
+    await rest(page);
+    await wheel(page, 2, 40);
+    await rest(page);
+    const was = await stands(page);
+    git("checkout", "-q", "wt/order-again");
+    const head = String(git("rev-parse", "HEAD")).trim();
+    try {
+      expect(
+        await strays(page, ".chg .cl", "rideChurchHill", async () => {
+          for (const path of [
+            "src/orders/again.ts",
+            "src/round/mill-lane.ts",
+            "src/round/weir-walk.ts",
+          ]) {
+            const at = join(dir, path);
+            writeFileSync(
+              at,
+              `${readFileSync(at, "utf-8")}\n// proved\n// twice\nexport const more = 1;\n`
+            );
+          }
+          git("add", "-A");
+          git("commit", "-qm", "fix: more of it");
+          await expect(
+            page.locator(".oneread .cl", { hasText: "// proved" }).first()
+          ).toBeAttached({ timeout: 20_000 });
+          await rest(page);
+        })
+      ).toBeLessThanOrEqual(1);
+      expect(await stands(page)).toMatchObject({
+        row: was.row,
+        node: was.node,
+      });
+    } finally {
+      git("reset", "-q", "--hard", head);
+      git("checkout", "-q", "main");
+    }
+  });
+});
+
+test("the page folds with the tree, and a node the change leaves alone is on it once it's picked", async ({
+  page,
+}) => {
+  await read(page);
+  const titles = () => page.locator(".onetitle").allTextContents();
+  await row(page, "what each asks").click();
+  await rest(page);
+  await page.keyboard.press("Shift+Space");
+  await rest(page);
+  expect(await titles()).not.toContain("of a loafnew");
+  await expect(page.locator(".blk[data-on]").first()).toContainText(
+    "4 nodes folded away under it"
+  );
+  await page.getByRole("button", { name: "Unfold", exact: true }).click();
+  await rest(page);
+  expect(await titles()).toContain("of a loafnew");
+  expect(await titles()).not.toContain("2. paid");
+  await row(page, "2. paid").click();
+  await rest(page);
+  const paid = page.locator(".blk[data-on]", { hasText: "2. paid" });
+  await expect(paid).toContainText("never kept by us");
+  expect(await stands(page)).toMatchObject({ row: "2. paid", node: "2. paid" });
+});
+
+test("a tree too deep for its side comes to the pick sideways, and goes home with it", async ({
+  page,
+}) => {
+  await read(page);
+  // The line between the two dragged, the tree's side narrow
+  const line = (await page.locator(".sideline").first().boundingBox())!;
+  await page.mouse.move(line.x, line.y + 300);
+  await page.mouse.down();
+  await page.mouse.move(250, line.y + 300, { steps: 6 });
+  await page.mouse.up();
+  const left = () => page.locator(".flowpane").evaluate((el) => el.scrollLeft);
+  await row(page, "its scent").evaluate((el) => (el as HTMLElement).click());
+  await rest(page);
+  await page.keyboard.press("KeyS");
+  await rest(page);
+  expect(await left()).toBeGreaterThan(20);
+  const words = page.locator(".onerow.sel .onename");
+  await expect(words).toHaveText("the memory of it");
+  const clear = await page.evaluate(() => {
+    const [words, side] = [".onename", ".oneside"].map((s) =>
+      document.querySelector(`.onerow.sel ${s}`)!.getBoundingClientRect()
+    );
+    const pane = document.querySelector(".flowpane")!.getBoundingClientRect();
+    return (
+      words!.left >= pane.left &&
+      words!.right <= side!.left + 1 &&
+      side!.right <= pane.right + 1
+    );
+  });
+  expect(clear).toBe(true);
+  await page.keyboard.press("KeyS");
+  await rest(page);
+  expect(await left()).toBe(0);
+});
+
+for (const [width, height, theme] of [
+  [1440, 900, "dark"],
+  [1440, 900, "light"],
+  [2560, 1300, "dark"],
+  [390, 844, "light"],
+] as const) {
+  test(`${width}px, ${theme}: the page beside its tree, as it looked`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await read(page, {
+      hash: "&doc=docs%2Forders.md&node=0.7",
+      theme,
+    });
+    if (width < 900) {
+      await page.locator(".onerow.sel").click();
+    }
+    await rest(page);
+    await expect(page.locator(".blk[data-on] h3")).toContainText(
+      "5. ordered again"
+    );
+    await expect(page).toHaveScreenshot(`page-${width}-${theme}.png`);
+  });
+}

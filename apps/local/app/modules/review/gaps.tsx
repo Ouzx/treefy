@@ -12,7 +12,7 @@ import {
 import { ALL, baseOf, gapsOf, opened, startAsk } from "../../shared/lines";
 import type { Ctx, Gap, Sides } from "../../shared/lines";
 import { where } from "../../shared/marks";
-import { scrollerOf } from "../../shared/scroll";
+import { holdView, scrollerOf } from "../../shared/scroll";
 import { plural } from "../../shared/util";
 import { readFile, settings, shown, toast } from "../../store";
 import { Lines } from "./Lines";
@@ -280,7 +280,16 @@ function GapRows({
           <MoreLines
             dir={g.up ? (g.down ? "both" : "up") : "down"}
             left={left}
-            onMore={() => (g.up && !g.down ? onGrow(0, ALL) : onGrow(ALL, 0))}
+            onMore={(e) => {
+              if (g.up && !g.down) {
+                // The code you read under it stays where it is, as by the key (Review.tsx#openMore)
+                const row = e.currentTarget as Element;
+                holdView(scrollerOf(row), row, true);
+                onGrow(0, ALL);
+              } else {
+                onGrow(ALL, 0);
+              }
+            }}
           />
           {g.up && context && <span class="ctx mono">{context}</span>}
         </div>

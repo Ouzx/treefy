@@ -3,6 +3,7 @@ import type { ComponentChildren, RefObject, VNode } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { rowHeight } from "../store";
+import { placed } from "./camera";
 import { scrollerOf } from "./scroll";
 import { rowsIn, stretchFor, topsOf } from "./stretch";
 
@@ -295,6 +296,7 @@ export function VList({
       const p = pane.getBoundingClientRect();
       const to = (r.getBoundingClientRect().top - p.top) / zoomIn(pane, p);
       pane.scrollTop += to - offOf(at, pane, r.offsetHeight, to);
+      placed(pane);
     }
   };
   useLayoutEffect(() => {
@@ -317,6 +319,7 @@ export function VList({
           : (el.getBoundingClientRect().top - p.top) / zoomIn(pane, p);
         const to = listTop + st.tops[i]!;
         pane.scrollTop += to - offOf(at, pane, st.base, to);
+        placed(pane);
         st.check(viewOf(pane));
       },
     };

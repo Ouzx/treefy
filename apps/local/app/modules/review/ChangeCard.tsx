@@ -1,3 +1,4 @@
+import { computed } from "@preact/signals";
 import { modeSaid } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 import { Fragment } from "preact";
@@ -10,6 +11,7 @@ import { codeCalls, placeCalls } from "../../shared/first";
 import { CheckButton } from "../../shared/FlowTree";
 import { Guard } from "../../shared/Guard";
 import {
+  marksOn,
   priorOf,
   sideOf,
   sides,
@@ -26,7 +28,7 @@ import { Minimap } from "../../shared/Minimap";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { splitPath } from "../../shared/util";
-import { active, marked, marks, prereviews, settings } from "../../store";
+import { active, marks, prereviews, settings } from "../../store";
 import type { Item } from "./cards";
 import { LeftOut, useGaps, useNear } from "./gaps";
 import { Lines } from "./Lines";
@@ -68,12 +70,10 @@ export function ChangeCard(p: Parameters<typeof Card>[0]) {
       instead={(why) => (
         <div class="chg" data-hunk={key}>
           <div class="ch">
-            <div class="chin">
-              <PathIcon path={f.path} size={14} />
-              <span class="fp" title={f.path}>
-                {f.path}
-              </span>
-            </div>
+            <PathIcon path={f.path} size={14} />
+            <span class="fp" title={f.path}>
+              {f.path}
+            </span>
           </div>
           <div class="cx">
             <Alert size={13} /> This card can't be drawn: {why}
@@ -128,7 +128,15 @@ function Card({
   // One change: a note on it names its lines
   const h = its.length === 1 ? hs[0] : undefined;
   const keys = its.map((x) => u.change.get(x.key) ?? "");
-  const done = keys.every((k) => marks.value.has(k));
+  // Its own marks alone draw it again: a change read to its end has hundreds of cards
+  const { value: done } = useMemo(
+    () => computed(() => keys.every((k) => marks.value.has(k))),
+    [keys.join(",")]
+  );
+  const { value: remembered } = useMemo(
+    () => computed(() => Object.keys(marksOn(f.path)).join(",")),
+    [f.path]
+  );
   const ix = its.map((x) => x.i);
   // Each the same while what it's read from is, so the lines drawn from them keep their rows (Lines.tsx)
   const all = doubtsOf(review);
@@ -199,7 +207,6 @@ function Card({
   const side = parts.some((p) => sideOf(p.it.key, p.h));
   const sides2 = parts.some((p) => twoSided(p.h));
   // Changed since you reviewed an earlier version of it: what moved since then first, the whole a press away
-  const remembered = marked.value;
   const prior = useMemo(
     () => (done ? [] : hs.map((x) => priorOf(u, f.path, x.lines))),
     [done, hs, u, remembered]
@@ -263,70 +270,70 @@ function Card({
         // its mark kept. Its buttons keep their own press. Presses in a row pick no words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
-          // A press folds it where it is: the view stays where you scrolled it
+          // A press folds it where it is, and what's under a card read to its end stays before you
           if (onPick && !sel) {
             quietPick = true;
           }
           onPick?.();
+          if (open) {
+            keepBelow(card.current, big ? 0 : 350);
+          }
           setOpen(!open);
         }}
       >
-        {/* A row of its own, so slim zen holds it centered in the part of the bar in sight (zen-head.css) */}
-        <div class="chin">
-          <PathIcon path={f.path} size={14} />
-          <span class="fp" title={f.path}>
-            <span class="dir">{dir}</span>
-            <span>{base}</span>
+        <PathIcon path={f.path} size={14} />
+        <span class="fp" title={f.path}>
+          <span class="dir">{dir}</span>
+          <span>{base}</span>
+        </span>
+        {must && keys.some((k) => u.must.has(k)) && <MustMark />}
+        {status && <span class={`where ${f.status}`}>{status}</span>}
+        <span class="spacer" />
+        {hs.length > 0 && (
+          <span class="num counts">
+            {add > 0 && <span class="plus">+{add}</span>}{" "}
+            {del > 0 && <span class="minus">−{del}</span>}
           </span>
-          {must && keys.some((k) => u.must.has(k)) && <MustMark />}
-          {status && <span class={`where ${f.status}`}>{status}</span>}
-          <span class="spacer" />
-          {hs.length > 0 && (
-            <span class="num counts">
-              {add > 0 && <span class="plus">+{add}</span>}{" "}
-              {del > 0 && <span class="minus">−{del}</span>}
-            </span>
-          )}
-          {sides2 && (
-            <button
-              type="button"
-              class={`cm sidebtn ${side ? "on" : ""}`}
-              aria-pressed={side}
-              {...tip(side ? "One column" : "Old beside new", "split")}
-              aria-label={
-                side ? "Show it in one column" : "Show it old beside new"
-              }
-              onClick={(e) => {
-                e.stopPropagation();
-                sides.value = new Map([
-                  ...sides.value,
-                  ...parts.map((p) => [p.it.key, !side] as const),
-                ]);
-              }}
-            >
-              <Columns size={13} />
-            </button>
-          )}
-          {agent}
-          <span
-            class="chz"
+        )}
+        {sides2 && (
+          <button
+            type="button"
+            class={`cm sidebtn ${side ? "on" : ""}`}
+            aria-pressed={side}
+            {...tip(side ? "One column" : "Old beside new", "split")}
+            aria-label={
+              side ? "Show it in one column" : "Show it old beside new"
+            }
             onClick={(e) => {
               e.stopPropagation();
-              // A press marks it where it is, as the check does
-              if (onPick && !sel) {
-                quietPick = true;
-              }
-              onPick?.();
-              onCheck();
+              sides.value = new Map([
+                ...sides.value,
+                ...parts.map((p) => [p.it.key, !side] as const),
+              ]);
             }}
           >
-            <CheckButton
-              state={done ? "done" : "todo"}
-              label={parts.length > 1 ? "this file's changes" : "this change"}
-              onClick={onCheck}
-            />
-          </span>
-        </div>
+            <Columns size={13} />
+          </button>
+        )}
+        {agent}
+        <span
+          class="chz"
+          onClick={(e) => {
+            e.stopPropagation();
+            // A press marks it where it is, as the check does
+            if (onPick && !sel) {
+              quietPick = true;
+            }
+            onPick?.();
+            onCheck();
+          }}
+        >
+          <CheckButton
+            state={done ? "done" : "todo"}
+            label={parts.length > 1 ? "this file's changes" : "this change"}
+            onClick={onCheck}
+          />
+        </span>
       </div>
       {drawn.shown && (
         <div class={`cbody ${big ? "big" : drawn.state}`}>

@@ -1,62 +1,3 @@
-/* Its one slim bar (ADR-120): the change and its lines on the left, small; its progress, the verdict and the cards' tools on
-   the right. A narrow screen wraps it, nothing past the window's edge: no wider than the page, so a long title, a commit's whole SHA,
-   gives way first, cut short */
-.dbar {
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 44px;
-  padding: 6px max(12px, env(safe-area-inset-right, 0px)) 6px
-    max(16px, env(safe-area-inset-left, 0px));
-  border-bottom: 1px solid var(--border);
-  background: var(--bg);
-  font-size: var(--text-md);
-  color: var(--fg-2);
-}
-.dbar .dtitle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 1 auto;
-  min-width: 0;
-  color: var(--fg);
-  font-weight: 500;
-}
-.dbar .dtitle .mono {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dbar .dfacts {
-  display: inline-flex;
-  gap: 8px;
-  white-space: nowrap;
-  font-size: var(--text-sm);
-}
-/* The right side starts at the progress: pushed to the edge, or to a line of its own when the window is narrow */
-.dbar .progress {
-  margin-left: auto;
-  gap: 8px;
-}
-/* The verdict and the tools as one: a narrow window moves them to the next line whole (round 17) */
-.dbar .dtools {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.dbar .ring {
-  width: 20px;
-  height: 20px;
-}
-/* A phone's two lines: the change and its progress, then the verdict and the tools, the filter's a little tighter (round 17: the
-   others are icons alone) */
-@media (max-width: 480px) {
-  .dbar .nfilt {
-    padding-inline: 8px;
-  }
-}
 /* The cards' headers hold at the pane's top: no pane header above them any more */
 .diffpanes > .chgpane {
   --stick: 0px;
@@ -102,7 +43,7 @@
   order: 2;
 }
 /* No taller than the bar's other tools */
-.dbar .ptoggle {
+.chead .ptoggle {
   width: 28px;
   height: 28px;
 }
@@ -125,7 +66,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .diffpanes > .filespane,
-  .dbar .ptoggle {
+  .chead .ptoggle {
     display: none;
   }
 }

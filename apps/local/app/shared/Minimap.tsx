@@ -219,12 +219,7 @@ export function Minimap({
         return;
       }
       if (s) {
-        // A slim header holds it higher (zen-head.css)
-        held = heldAt();
-        const now = s.page.reduce(
-          (y, el) => y + new DOMMatrix(getComputedStyle(el).transform).m42,
-          0
-        );
+        const now = new DOMMatrix(getComputedStyle(s.page).transform).m42;
         const still = where(-now);
         c.style.transform = still.strip;
         v.style.transform = still.frame;

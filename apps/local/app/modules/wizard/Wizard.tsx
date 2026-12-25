@@ -11,8 +11,9 @@ import {
 } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
-import { Empty, Loading, Ring, useSlide } from "../../shared/bits";
+import { Empty, Loading, useSlide } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
+import { follow } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
@@ -68,13 +69,14 @@ import {
 } from "../../store";
 import type { Entry, Tour } from "../../types";
 import { findOpen, walked } from "../find/FindBar";
+import { Chain } from "../prs/Chain";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard } from "../review/NodeCard";
 import {
-  AllButton,
   allRead,
   cardInView,
   check,
@@ -84,8 +86,8 @@ import {
   hunkIn,
   openMore,
   said,
+  startedOver,
   titlesOf,
-  what,
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
@@ -313,8 +315,8 @@ function Walk({
         ? [...seen, ...steps.filter((s) => !s.keys.length).map(stepId)]
         : undefined
     );
-    check(
-      [...new Set(steps.flatMap((s) => s.keys))],
+    const did = check(
+      on ? [...new Set(steps.flatMap((s) => s.keys))] : u.all,
       on,
       u,
       titles,
@@ -322,6 +324,9 @@ function Walk({
       false,
       (did) => keepSeen(seenKey, did ? now : was)
     );
+    if (did && !on) {
+      startedOver();
+    }
   };
   const next = () => {
     if (step && !step.keys.length) {
@@ -592,7 +597,7 @@ function Walk({
           left.current.set(i, pick);
           setPick(undefined);
         }
-        reveal(row(), false);
+        follow(row());
       } else if (k === "nextNode" || k === "prevNode") {
         const down = k === "nextNode";
         const j = stepTo(steps.length, i, down);
@@ -667,7 +672,7 @@ function Walk({
   const list = useSlide<HTMLOListElement>(steps[i], ".wi.on");
   /** The step open's row in the side. */
   const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
-  useEffect(() => void reveal(sideRow(), false), [i]);
+  useLayoutEffect(() => follow(sideRow()), [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   // Where a step is, as a chapter: its flow's title, or its file
@@ -735,7 +740,8 @@ function Walk({
             <Wand size={14} />{" "}
             {tour ? "Your agent's tour" : "The changed nodes, in turn"}
           </div>
-          <h1>{tour?.title ?? entry?.label ?? what(review)}</h1>
+          <Chain entry={entry} review={review} />
+          {tour?.title && <h2>{tour.title}</h2>}
           {tour?.intro && (
             <div
               class="prose small"
@@ -764,19 +770,13 @@ function Walk({
               )}
             </div>
           )}
-          <div class="wprog">
-            <Ring done={done} total={steps.length} />
-            <span class="num" {...tip("Steps done")}>
-              {done}/{steps.length}
-            </span>
-            {steps.length > 1 && (
-              <AllButton
-                done={allDone}
-                what="every step"
-                onClick={() => checkSteps(!allDone)}
-              />
-            )}
-          </div>
+          <Count
+            done={done}
+            total={steps.length}
+            of="Steps done"
+            all={allDone}
+            onAll={() => checkSteps(!allDone)}
+          />
         </div>
         <ol class="wlist" ref={list}>
           {steps.map((s, k) => {

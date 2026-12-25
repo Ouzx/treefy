@@ -1,13 +1,24 @@
 import { signal } from "@preact/signals";
 
+import {
+  glide,
+  gliding,
+  letGo,
+  placed,
+  scrollerOf,
+  still,
+  YOURS,
+} from "./camera";
 import { aim, zoomOf } from "./util";
 
+export { scrollerOf, still } from "./camera";
+
 /**
- * Zen's slide (modules/shell/zen.ts#slide): the page it moves, each box of it that moves within the last; how far down from
- * where its layout puts it what's in the last stands as it starts and as it ends, in the page's pixels; how long, and its easing.
+ * Zen's slide (modules/shell/zen.ts#slide): the page it moves, how far down from where its layout puts it that stands as it starts and as
+ * it ends, in the page's pixels; how long, and its easing.
  */
 export interface Slide {
-  page: Element[];
+  page: Element;
   from: number;
   to: number;
   ms: number;
@@ -20,34 +31,70 @@ export interface Slide {
 export const sliding = signal<Slide | undefined>(undefined);
 
 /**
- * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
- * view: you read to its end and checked it, and the card after it stays before you instead of the fold pulling it up out of view.
+ * Holds `el` where it is on screen for `ms` while what's over it changes its height, each frame before it's drawn: till a hand of yours
+ * takes the pane, or it's on its way to what you picked.
  */
-export function keepBelow(el: HTMLElement | null, ms: number) {
-  const next = el?.nextElementSibling;
-  const box = scrollerOf(el);
-  if (
-    !el ||
-    !next ||
-    !box ||
-    el.getBoundingClientRect().top >= box.getBoundingClientRect().top
-  ) {
-    return;
+function hold(box: Element, el: Element, ms: number) {
+  const y = el.getBoundingClientRect().top;
+  const end = performance.now() + ms;
+  const stop = new AbortController();
+  for (const t of YOURS) {
+    box.addEventListener(t, () => stop.abort(), {
+      passive: true,
+      signal: stop.signal,
+    });
   }
-  const y = next.getBoundingClientRect().top;
-  const end = performance.now() + ms + 100;
-  const hold = () => {
-    box.scrollTop += next.getBoundingClientRect().top - y;
+  // The pane moved and what's held with it: another hand scrolled, the keys'; the pane moved alone: the browser held it itself
+  let was = box.scrollTop;
+  const frame = () => {
+    if (stop.signal.aborted || !el.isConnected || gliding(box)) {
+      return;
+    }
+    const by = (el.getBoundingClientRect().top - y) / zoomOf();
+    if (Math.abs(box.scrollTop - was) > 1 && Math.abs(by) > 0.5) {
+      return stop.abort();
+    }
+    if (Math.abs(by) > 0.5) {
+      box.scrollBy({ top: by, behavior: "instant" });
+    }
+    if (box.scrollTop !== was) {
+      placed(box);
+    }
+    was = box.scrollTop;
     if (performance.now() < end) {
-      requestAnimationFrame(hold);
+      requestAnimationFrame(frame);
+    } else {
+      stop.abort();
     }
   };
-  requestAnimationFrame(hold);
+  requestAnimationFrame(frame);
 }
 
 /**
- * Holds what you read in a pane where it is while `row`, pressed, opens its lines, until they're drawn (the file read first) or a
- * hand of yours scrolls: lines opened `up`, above it, push nothing after them out of view, lines opened below open under it.
+ * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
+ * view: you read to its end and checked it, and what comes after it stays before you instead of the fold pulling it up out of view.
+ */
+export function keepBelow(el: HTMLElement | null, ms: number) {
+  const box = scrollerOf(el);
+  // What's under it, though it's the last in its own part of the page
+  let last: Element | null | undefined = el;
+  while (last && last !== box && !last.nextElementSibling) {
+    last = last.parentElement;
+  }
+  const next = last === box ? undefined : last?.nextElementSibling;
+  if (
+    el &&
+    next &&
+    box &&
+    el.getBoundingClientRect().top < box.getBoundingClientRect().top
+  ) {
+    hold(box, next, ms + 100);
+  }
+}
+
+/**
+ * Holds what you read in a pane where it is while `row`, pressed, opens its lines, until they're drawn (the file read first): lines
+ * opened `up`, above it, push nothing after them out of view, lines opened below open under it.
  */
 export function holdView(
   pane: Element | null | undefined,
@@ -58,56 +105,23 @@ export function holdView(
   if (!pane) {
     return;
   }
-  // Under the header held over the view: a card's own, once it moved from the card's top; every other sits where its card does
-  const top = Math.max(
-    pane.getBoundingClientRect().top,
-    ...[...pane.querySelectorAll(".ch")].flatMap((h) => {
-      const { top, bottom } = h.getBoundingClientRect();
-      return top > h.parentElement!.getBoundingClientRect().top + 2
-        ? [bottom]
-        : [];
-    })
-  );
-  // The first line or row in view that stays as the pressed one goes; opening up, the first after it, as the new lines come before that
-  const el = [...pane.querySelectorAll<HTMLElement>(".cl, .cmore")].find(
-    (e) =>
-      e !== row &&
-      e.getBoundingClientRect().bottom > top + 1 &&
-      (!up || row.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_FOLLOWING)
-  );
-  if (!el) {
-    return;
+  // The first line or row in sight that stays as the pressed one goes; opening up, the first after it, as the new lines come before
+  // that. Looked for where it would be: asking every line where it is lays out all those out of sight
+  const { left, width, top, bottom } = pane.getBoundingClientRect();
+  for (let y = top + 1; y < bottom; y += 8) {
+    const el = document
+      .elementFromPoint(left + width / 2, y)
+      ?.closest(".cl, .cmore");
+    if (
+      el &&
+      el !== row &&
+      pane.contains(el) &&
+      (!up ||
+        row.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)
+    ) {
+      return hold(pane, el, ms);
+    }
   }
-  const y = el.getBoundingClientRect().top;
-  const end = performance.now() + ms;
-  let on = true;
-  const stop = () => (on = false);
-  pane.addEventListener("wheel", stop, { once: true, passive: true });
-  pane.addEventListener("pointerdown", stop, { once: true, passive: true });
-  // The pane moved and the line with it: another hand scrolled (a wheel, the keys), which ends the hold; the pane moved and the line
-  // stayed: the browser's own anchoring held it
-  let was = pane.scrollTop;
-  const hold = () => {
-    if (!on || !el.isConnected) {
-      return;
-    }
-    const d = el.getBoundingClientRect().top - y;
-    if (Math.abs(pane.scrollTop - was) > 1 && Math.abs(d) > 0.5) {
-      stop();
-      return;
-    }
-    if (Math.abs(d) > 0.5) {
-      pane.scrollTop += d;
-    }
-    was = pane.scrollTop;
-    if (performance.now() < end) {
-      requestAnimationFrame(hold);
-    } else {
-      pane.removeEventListener("wheel", stop);
-      pane.removeEventListener("pointerdown", stop);
-    }
-  };
-  requestAnimationFrame(hold);
 }
 
 /**
@@ -133,38 +147,18 @@ function landing(
     : [card, 0];
 }
 
-/** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
-export function scrollerOf(el: Element | null | undefined) {
-  let box = el?.parentElement;
-  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) {
-    box = box.parentElement;
-  }
-  return box ?? undefined;
-}
-
-/** Whether the person asked for less motion: a scroll is a jump then. */
-export const still = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Each pane's reveal under way: a newer one there, or your own scrolling, ends its corrections. */
-const revealing = new WeakMap<Element, object>();
-/** What your own scrolling starts with. */
-const yours = ["wheel", "pointerdown", "touchstart"] as const;
 /** The card picked waiting for its file to land again (revealCard), let go of. */
 let waiting: (() => void) | undefined;
 /** Ends a pane's reveal under way: a move of the pane's own, as the arrows' or back to its top, takes over. */
 export const unreveal = (box: Element) => {
-  revealing.delete(box);
+  letGo(box);
   waiting?.();
 };
 
 /**
- * Brings what the keys picked into view, under its pane's held header with room above it (shared/util.ts#aim): `top` always puts it
- * there (a card, read from its top); else only when it's out of view (a tree's row, its parents still in sight). A short move eases,
- * a far one jumps, as does any with `jump`. Cards out of sight are laid out at an estimated height (content-visibility) until they
- * come near, so the place measured before the move can be off once they're drawn: it's measured again each frame after (an eased
- * move once it ends), and set right at once, until it holds a few frames; the pane scrolled by you or another hand meanwhile is
- * left to it. Whether it was out of view.
+ * Brings what was picked into view, under its pane's held header with room above it (shared/util.ts#aim): `top` always puts it there
+ * (a card, read from its top); else only when it's out of view. It glides there, or cuts with `jump` (shared/camera.ts#glide), and
+ * lands in its place however late what's near the view is drawn. Whether it was out of view.
  */
 export function reveal(
   el: Element | null | undefined,
@@ -204,71 +198,16 @@ export function reveal(
       top
     );
   };
-  // Measured on screen, scrolled in the page's own pixels: the app's size zooms the one and not the other
-  const go = (by: number, ease: boolean) =>
-    box.scrollBy({
-      top: by / zoomOf(),
-      behavior: ease && !jump && !still() ? "smooth" : "auto",
-    });
-  const first = measure();
-  const eased = !!first.by && first.ease && !jump && !still();
-  if (first.by) {
-    go(first.by, first.ease);
+  const { seen } = measure();
+  if (top || !seen) {
+    // Measured on screen, scrolled in the page's own pixels: the app's size zooms the one and not the other
+    glide(
+      box,
+      () => (el.isConnected ? { y: measure().by / zoomOf() } : undefined),
+      jump
+    );
   }
-  const run = {};
-  revealing.set(box, run);
-  const off = () => revealing.get(box) === run && revealing.delete(box);
-  for (const t of yours) {
-    box.addEventListener(t, off, { once: true, passive: true });
-  }
-  let end = 0;
-  let was = 0;
-  let calm = 0;
-  const done = () => {
-    off();
-    for (const t of yours) {
-      box.removeEventListener(t, off);
-    }
-  };
-  const settle = () => {
-    if (revealing.get(box) !== run || !el.isConnected || calm >= 3) {
-      return done();
-    }
-    const at = box.scrollTop;
-    const now = measure();
-    const by = top || !now.seen ? now.by : 0;
-    const most = box.scrollHeight - box.clientHeight;
-    // The pane moved by another hand (back and forward putting it where you left it) leaves it theirs; the browser holding what's on
-    // screen as what's above it is drawn keeps it where it should be
-    if ((at !== was && by) || performance.now() > end) {
-      return done();
-    }
-    if (by && !(by < 0 ? at <= 0 : at >= most - 1)) {
-      calm = 0;
-      go(by, false);
-    } else {
-      calm += 1;
-    }
-    was = box.scrollTop;
-    requestAnimationFrame(settle);
-  };
-  // An eased move is left to finish first
-  let started = false;
-  const start = () => {
-    if (!started) {
-      started = true;
-      was = box.scrollTop;
-      end = performance.now() + 1000;
-      requestAnimationFrame(settle);
-    }
-  };
-  if (eased) {
-    box.addEventListener("scrollend", start, { once: true });
-    setTimeout(start, 800);
-  } else {
-    start();
-  }
-  return !first.seen;
+  return !seen;
 }
 
 const pressedAt = new WeakMap<EventTarget, number>();
@@ -333,7 +272,7 @@ export function scrollPane(
 }
 
 /**
- * A card picked, at its change `key`, brought into view where it lands (landing); the card a check just marked, at its top, at once.
+ * A card picked, at its change `key`, brought into view where it lands (landing); under the one a check just `marked`, shut.
  * A card still reading its file (`data-reading`, a file read whole) draws the lines between its changes once read, which moves the
  * change: it lands again then, unless a newer pick, the keys or your own scrolling moved the pane first. `first`: a pane's first card,
  * its cards shown with none picked, lands at its first change at once, only when that change would be out of view (round 13).
@@ -342,28 +281,33 @@ export const revealCard = (
   card: Element | null | undefined,
   marked?: Element | null,
   key?: string,
-  first = false
+  first = false,
+  /** At once, with no glide: as a page opens. */
+  cut = first
 ): boolean => {
   waiting?.();
-  if (marked) {
-    return reveal(marked, true, true);
+  if (marked && card) {
+    // Shut, the marked one is its bar alone: the card comes to the pane's top under it, wherever the fold leaves the two
+    const bar =
+      marked.querySelector(".ch")?.getBoundingClientRect().height ?? 0;
+    return reveal(card, true, cut, bar + 12);
   }
   const box = scrollerOf(card);
   if (card?.hasAttribute("data-reading") && box) {
     const read = new MutationObserver(() => {
       if (!card.hasAttribute("data-reading")) {
-        revealCard(card, undefined, key, first);
+        revealCard(card, undefined, key, first, cut);
       }
     });
     const off = () => {
       read.disconnect();
-      for (const t of yours) {
+      for (const t of YOURS) {
         box.removeEventListener(t, off);
       }
       waiting = undefined;
     };
     read.observe(card, { attributeFilter: ["data-reading"] });
-    for (const t of yours) {
+    for (const t of YOURS) {
       box.addEventListener(t, off, { once: true, passive: true });
     }
     waiting = off;
@@ -373,7 +317,7 @@ export const revealCard = (
   if (first && el === card) {
     return false;
   }
-  return reveal(el, true, first, under);
+  return reveal(el, true, cut, under);
 };
 
 /** A pane's cards shown with none picked: its first card's first change in view, as revealCard lands it (round 13). */

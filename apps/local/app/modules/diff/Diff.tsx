@@ -8,8 +8,8 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Empty, EntryIcon, Loading, Ring } from "../../shared/bits";
-import { docView, hk, repoShown, stats } from "../../shared/derive";
+import { Empty, Loading } from "../../shared/bits";
+import { docView, hk, stats } from "../../shared/derive";
 import { checkedAll } from "../../shared/first";
 import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import {
@@ -40,7 +40,7 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
-import { PrMark, PrRefs } from "../../shared/PrMark";
+import { PrMark } from "../../shared/PrMark";
 import { entryIn, prsHere, refOf } from "../../shared/prs";
 import {
   flash,
@@ -74,6 +74,7 @@ import { findOpen } from "../find/FindBar";
 import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
+import { FileCount, Head } from "../review/Head";
 import { useUnits } from "../review/news";
 import {
   descriptionOf,
@@ -82,20 +83,16 @@ import {
   usePrBodies,
 } from "../review/PrText";
 import {
-  AllButton,
   check,
-  checkAll,
   flipSince,
   hunkIn,
   openMore,
   openPr,
   said,
   titlesOf,
-  what,
 } from "../review/Review";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
-import { ZenHead } from "../review/ZenHead";
 import { firstEntry } from "../shell/Shell";
 import { diffItems, keysOf } from "./diff";
 import { FilesPane } from "./FilesPane";
@@ -475,93 +472,51 @@ function Cards({
     document.addEventListener("keydown", keys);
     return () => document.removeEventListener("keydown", keys);
   });
-  const repo = repoShown(review);
   return (
     <div class="review">
-      {/* One slim bar: the change and its size on the left, the SHAs in its tooltip; its progress, the verdict and the cards' tools on
-          the right. On a narrow screen it wraps, nothing past the window's edge (ADR-120) */}
-      <ZenHead
+      <Head
         review={review}
         entry={entry}
-        where={r.file}
-        done={done}
-        total={byFile.size}
-      >
-        <div class="dbar">
-          <span
-            class="dtitle"
-            title={
-              repo
-                ? `${prs.map((x) => `${refOf(x, prs.length > 1)} ${x.title}\n`).join("")}${repo.base.slice(0, 7)} → ${repo.head ? repo.head.slice(0, 7) : "working tree"}`
-                : undefined
-            }
-          >
-            {!pr && <EntryIcon entry={entry} />}
-            <span class="mono">
-              {pr ? <PrRefs prs={prs} /> : (entry?.label ?? what(review))}
-            </span>
-          </span>
-          <span class="dfacts">
+        says={
+          <span class="num counts">
             <span class="plus">+{st.added}</span>{" "}
             <span class="minus">−{st.removed}</span>
           </span>
-          <span
-            class="progress"
-            {...tip(
-              "Files reviewed: a file counts once every change in it is marked, here or in Review"
-            )}
-          >
-            <Ring done={done} total={byFile.size} />
-            <span class="num">
-              {done}/{byFile.size}
-            </span>
-          </span>
-          {/* The verdict and the cards' tools, one group: on a phone's second line together, never split over two */}
-          <span class="dtools">
-            <VerdictBar entry={id} r={review} />
-            {/* Check all while anything of the change is left; Uncheck all once all is, whatever the filter hides */}
-            {all.length > 1 && (
-              <AllButton
-                done={checkedAll(keysOf(all, u), u.must, m)}
-                held={
-                  keysOf(all, u).filter((k) => u.must.has(k) && !m.has(k))
-                    .length
-                }
-                what="every change listed"
-                keyed
-                onClick={() =>
-                  checkAll(keysOf(all, u), keysOf(items, u), u, titles)
-                }
-              />
-            )}
-            <NoiseMenu
-              counts={tally(
-                all.map((it) => [
-                  it.f,
-                  m.has(u.change.get(it.key) ?? ""),
-                  it.i,
-                ]),
-                gen
-              )}
-              off={all.length - items.length}
-              what="changes"
-            />
-            <button
-              type="button"
-              class="iconbtn ptoggle"
-              onClick={flipFiles}
-              aria-pressed={showFiles}
-              aria-label="The list of files"
-              {...tip(
-                showFiles ? "Hide the list of files" : "Show the list of files",
-                "rightPanel"
-              )}
-            >
-              <PanelRight />
-            </button>
-          </span>
-        </div>
-      </ZenHead>
+        }
+        count={
+          <FileCount
+            files={byFile.size}
+            done={done}
+            mine={keysOf(all, u)}
+            shown={() => keysOf(items, u)}
+            u={u}
+            titles={titles}
+          />
+        }
+      >
+        <VerdictBar entry={id} r={review} />
+        <NoiseMenu
+          counts={tally(
+            all.map((it) => [it.f, m.has(u.change.get(it.key) ?? ""), it.i]),
+            gen
+          )}
+          off={all.length - items.length}
+          what="changes"
+        />
+        <button
+          type="button"
+          class="iconbtn ptoggle"
+          onClick={flipFiles}
+          aria-pressed={showFiles}
+          aria-label="The list of files"
+          {...tip(
+            showFiles ? "Hide the list of files" : "Show the list of files",
+            "rightPanel"
+          )}
+        >
+          <PanelRight />
+        </button>
+      </Head>
       <div class={`diffpanes ${showFiles ? "" : "nofiles"}`}>
         <section class="pane chgpane" ref={pane} aria-label="The changes">
           {/* PRs in several repos, each one's in its own: the first as you left it, the others folded to their titles */}

@@ -40,6 +40,8 @@ const {
   src,
   toasts,
 } = await import("../../store");
+const { units } = await import("../../shared/marks");
+const { docView } = await import("../../shared/derive");
 const { graph, inside } = await import("../../shared/prs");
 
 // The sample the app's tour runs on, its branch read at two revisions
@@ -59,6 +61,73 @@ const later = {
   ...r,
   repos: r.repos.map((x) => ({ ...x, head: "f00d" })),
 } as Review;
+
+/** All of it read, and all of it but one file: what R asks about is the last test's. */
+const u = units(
+  r,
+  r.docs.map((d) => docView(r, d))
+);
+const [, last] = [...u.files.values()];
+const READ = { [ENTRY]: { marks: u.all, marked: {}, answers: {} } };
+beforeEach(() => {
+  route.value = { view: "review", entry: ENTRY };
+  reviewed.value = READ;
+});
+
+test("with files not read, R says how many and waits for a second press; a slip of the first is none", async () => {
+  const nap = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  reviewed.value = {
+    [ENTRY]: {
+      ...READ[ENTRY]!,
+      marks: u.all.filter((k) => !last!.includes(k)),
+    },
+  };
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]).toBeUndefined();
+  expect(toasts.value.at(-1)!.text).toBe(
+    `1 of ${u.files.size} files not read: [[approve]] again approves it all the same`
+  );
+  type Btn = VNode<Record<string, unknown>>;
+  const says = () =>
+    [
+      (
+        VerdictBar({ entry: ENTRY, r, words: true }) as VNode<{
+          children: Btn[];
+        }>
+      ).props.children[0]!.props.children,
+    ].flat(3);
+  expect(says()).toContain(
+    ` 1 of ${u.files.size} files not read: approve anyway?`
+  );
+  // The same press, twice in a slip of the hand
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]).toBeUndefined();
+  await nap(300);
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]?.kind).toBe("approved");
+  // Taking it back, and asking for changes, wait for nothing
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]).toBeUndefined();
+  judgeKey("changes", ENTRY, r);
+  expect(verdicts.value[ENTRY]?.kind).toBe("changes");
+  judgeKey("changes", ENTRY, r);
+});
+
+test("while only some commits are on the page, the button names the branch it approves", () => {
+  type Btn = VNode<Record<string, unknown>>;
+  const [ok] = (
+    VerdictBar({
+      entry: ENTRY,
+      r,
+      words: true,
+      of: "wt/steep-alarm",
+    }) as VNode<{
+      children: Btn[];
+    }>
+  ).props.children;
+  expect(ok!.props["aria-label"]).toBe("Approve wt/steep-alarm");
+  expect([ok!.props.children].flat()).toContain(" Approve wt/steep-alarm");
+});
 
 test("R approves the change at its revision, and pressed again takes it back; approved before, a new revision approves again", () => {
   judgeKey("approve", ENTRY, r);
@@ -199,7 +268,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
         answer()
       ),
       prs: async () => (reads++, G),
-      reviewed: async () => ({}),
+      reviewed: async () => READ,
       saveReview: async () => ({}),
     } as unknown as Source;
     // Another project first, so where the files stood starts anew
@@ -211,7 +280,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     settings.value = { ...settings.value, ghVerdict: "always", ghViewed: true };
     toasts.value = [];
     askingVerdict.value = undefined;
-    reviewed.value = {};
+    reviewed.value = READ;
     inside.value = undefined;
   });
   const said = () => toasts.value.map((t) => t.text);

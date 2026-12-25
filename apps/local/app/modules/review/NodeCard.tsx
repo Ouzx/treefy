@@ -237,20 +237,18 @@ export function NamedCode({
   return (
     <div class="chg named-code">
       <div class="ch">
-        <div class="chin">
-          <PathIcon path={place.path} size={14} />
-          <span class="fp" title={place.path}>
-            <span class="dir">{splitPath(place.path).dir}</span>
-            <span>{splitPath(place.path).name}</span>
-          </span>
-          <span class="where">
-            {place.symbol
-              ? `#${place.symbol}`
-              : place.line
-                ? `line ${place.line}`
-                : ""}
-          </span>
-        </div>
+        <PathIcon path={place.path} size={14} />
+        <span class="fp" title={place.path}>
+          <span class="dir">{splitPath(place.path).dir}</span>
+          <span>{splitPath(place.path).name}</span>
+        </span>
+        <span class="where">
+          {place.symbol
+            ? `#${place.symbol}`
+            : place.line
+              ? `line ${place.line}`
+              : ""}
+        </span>
       </div>
       {text === null ? (
         <div

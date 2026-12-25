@@ -1,0 +1,666 @@
+import type { Review } from "@treefy/core";
+import { Fragment } from "preact";
+import type { ComponentChildren, RefObject, VNode } from "preact";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
+
+import { CallPop } from "../../shared/AgentCall";
+import { MustMark } from "../../shared/bits";
+import { byHand, glide } from "../../shared/camera";
+import { CheckButton } from "../../shared/FlowTree";
+import { shareOf, stateOf } from "../../shared/marks";
+import type { Units } from "../../shared/marks";
+import { hidden } from "../../shared/NoiseMenu";
+import { plural, zoomOf } from "../../shared/util";
+import { marks, rowHeight } from "../../store";
+import { MISSING } from "../wizard/walk";
+import { cardsOf } from "./cards";
+import type { Item } from "./cards";
+import { ChangeCard } from "./ChangeCard";
+import { eyeAt, lastAt } from "./eye";
+import { NodeWords } from "./NodeCard";
+import { covers, marksOf, partsOf } from "./one";
+import type { One, Piece } from "./one";
+
+/** What a press on the page does. */
+export interface PageActs {
+  /** Picks a node, or a card of it, right where it is. */
+  pick: (o: One, it?: Item) => void;
+  /** Goes to a node's place on the page. */
+  goTo: (o: One) => void;
+  check: (o: One) => void;
+  checkCard: (o: One, it: Item) => void;
+  unfold: (o: One) => void;
+}
+
+/** A place on the page: what's at the pane's top, and how far under its own top that is, in the pane's pixels. */
+export interface Spot {
+  id: string;
+  off: number;
+}
+
+/** What the keys ask of the page. */
+export interface PageApi {
+  /** Brings a node's title to the pane's top, or, `cut`, puts it there; false while the page doesn't have it. */
+  land: (o: One, cut: boolean) => boolean;
+  /** Puts the page back at a place it was left at; false where the page has it no more. */
+  back: (at: Spot) => boolean;
+  /** Goes to the page's end, where the verdict is; false when it's in sight. */
+  end: () => boolean;
+  /** Tells what's read where the page stands, with no scroll. */
+  look: () => void;
+  spot: () => Spot | undefined;
+  /** The cards near the view, in order, and one past them either way: a change of thousands is never asked for all of its. */
+  near: () => Item[][];
+}
+
+/** What the page is made of: a node's title and words, or a card under them. */
+interface Block {
+  id: string;
+  p: Piece;
+  its?: Item[];
+  /** Its file's first card there: the calls on the whole file are read on it. */
+  lead?: boolean;
+  /** How high it's guessed to be till it's drawn. */
+  high: number;
+}
+
+function blocksOf(page: readonly Piece[], u: Units): Block[] {
+  const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
+  const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
+  return page.flatMap((p) => [
+    { id: p.o.key, p, high: p.bare ? 52 : 92 },
+    ...cardsOf(p.items).map(({ its, lead }) => ({
+      id: `${p.o.key}\n${its[0]!.key}`,
+      p,
+      its,
+      lead,
+      // Reviewed, a card is folded to its bar
+      high:
+        50 +
+        (its.every(done)
+          ? 0
+          : its.reduce((n, x) => n + lines(x), 0) * rowHeight.value),
+    })),
+  ]);
+}
+
+/**
+ * All the change says and does as one page beside its tree (ADR-158), a node after another, each its title, its words and its code. The
+ * page and the pick go together: a node picked elsewhere is brought to the pane's top (PageApi), and your own scroll tells what's read
+ * then (`onRead`), a card of it where the keys are among the cards. A scroll the app makes tells nothing.
+ *
+ * A block is drawn as it first comes within a screen of the view, on the scroll itself, and stays drawn, so what you opened in it stays
+ * open; the others are empty room, about as high as they'd be. What's in sight is held where it is, by the browser, as one over it is
+ * drawn.
+ */
+export function Page({
+  page,
+  review,
+  u,
+  pick,
+  change,
+  covered,
+  asked,
+  among,
+  start,
+  box,
+  api,
+  acts,
+  onRead,
+  children,
+}: {
+  page: readonly Piece[];
+  review: Review;
+  u: Units;
+  pick: One;
+  /** The change picked, by its key. */
+  change?: string;
+  /** What a check of the pick marks: a line at its left says so. */
+  covered: readonly One[];
+  /** What the change leaves alone and was picked by hand, by its key: a heading's own words show then. */
+  asked: ReadonlySet<string>;
+  /** Whether the keys are among the cards. */
+  among: () => boolean;
+  /** Where it opens, when it's been open before. */
+  start?: Spot;
+  /** The pane it scrolls in. */
+  box: RefObject<HTMLElement | null>;
+  api: RefObject<PageApi | null>;
+  acts: PageActs;
+  onRead: (o: One, it?: Item) => void;
+  /** Where the reading ends. */
+  children: ComponentChildren;
+}) {
+  const blocks = useMemo(() => blocksOf(page, u), [page, u]);
+  const at = useMemo(
+    () => new Map(blocks.map((b, i) => [b.id, i] as const)),
+    [blocks]
+  );
+  /** The block a node lands by: its title, with the headings right over it. */
+  const firstOf = (o: One) => {
+    let i = at.get(o.key);
+    while (
+      i !== undefined &&
+      i > 0 &&
+      !blocks[at.get(o.key)!]!.p.bare &&
+      blocks[i - 1]!.p.bare
+    ) {
+      i -= 1;
+    }
+    return i;
+  };
+
+  // The blocks drawn, by their ids, so they stay drawn as the page changes around them: the pick's always, for the keys to go to
+  const [drawn] = useState(() => new Set(start && [start.id]));
+  const [, redraw] = useState(0);
+  const own = at.get(pick.key);
+  for (let i = firstOf(pick) ?? 0; own !== undefined && i <= own; i++) {
+    drawn.add(blocks[i]!.id);
+  }
+  const held = (b: Block) =>
+    b.p.o === pick && b.its?.some((x) => x.key === change);
+  const card = change === undefined ? undefined : blocks.find(held);
+  if (card) {
+    drawn.add(card.id);
+  }
+
+  // A block that says what it said is passed over, as a change read to its end has hundreds of cards
+  const now = useRef(acts);
+  now.current = acts;
+  const [kept] = useState(
+    () => new Map<string, { b: Block; sel: boolean; sig: string; v: VNode }>()
+  );
+  const of = useRef<unknown[]>([]);
+  if (of.current[0] !== review || of.current[1] !== u) {
+    of.current = [review, u];
+    kept.clear();
+  }
+  const draw = (b: Block) => {
+    const { p, its, lead } = b;
+    const sel = b === card;
+    const known = kept.get(b.id);
+    if (known?.b === b && known.sel === sel) {
+      return known.v;
+    }
+    const sig = JSON.stringify(
+      its
+        ? [its.map((x) => x.key), lead]
+        : [
+            [p.depth, p.bare, p.off, p.away, p.items.length > 0],
+            asked.has(p.o.key),
+            p.under.map((o) => o.key),
+          ]
+    );
+    if (known?.sig === sig && known.sel === sel && known.b.p.o === p.o) {
+      known.b = b;
+      return known.v;
+    }
+    const v = (
+      <div key={b.id} class={`blk ${its ? "code" : p.bare ? "over" : ""}`}>
+        {its ? (
+          <ChangeCard
+            its={its}
+            review={review}
+            u={u}
+            sel={sel}
+            lead={lead}
+            parts={partsOf(p.o)}
+            onPick={() => now.current.pick(p.o, its[0])}
+            onCheck={() => now.current.checkCard(p.o, its[0]!)}
+          />
+        ) : (
+          <Node p={p} asked={asked.has(p.o.key)} acts={now} />
+        )}
+      </div>
+    );
+    kept.set(b.id, { b, sel, sig, v });
+    return v;
+  };
+  const out: VNode[] = [];
+  /** The first block each child of the page stands for: itself, or those a room is for. */
+  const from: number[] = [];
+  let room = 0;
+  const shut = () => {
+    if (room) {
+      const id = blocks[from.at(-1)!]!.id;
+      out.push(<div key={`~${id}`} class="room" style={{ height: room }} />);
+      room = 0;
+    }
+  };
+  for (const [i, b] of blocks.entries()) {
+    if (drawn.has(b.id)) {
+      shut();
+      from.push(i);
+      out.push(draw(b));
+    } else {
+      if (!room) {
+        from.push(i);
+      }
+      room += b.high;
+    }
+  }
+  shut();
+
+  const root = useRef<HTMLElement>(null);
+  const els = useRef<HTMLElement[]>([]);
+  // Everything below reads the page on screen; heights guessed are the page's own pixels, which its size zooms
+  const topOf = (el: Element) => el.getBoundingClientRect().top;
+  const paneOf = () => {
+    const el = box.current;
+    const r = el?.getBoundingClientRect();
+    return el && r?.height ? { el, top: r.top, high: r.height } : undefined;
+  };
+  /** The block at a height on screen, the nearest where none is. */
+  const blockAt = (y: number) => {
+    const k = lastAt(els.current.length, (i) => topOf(els.current[i]!), y);
+    let i = from[k]!;
+    if (!drawn.has(blocks[i]!.id)) {
+      const z = zoomOf();
+      const end = from[k + 1] ?? blocks.length;
+      let top = topOf(els.current[k]!);
+      while (i < end - 1 && top + blocks[i]!.high * z <= y) {
+        top += blocks[i]!.high * z;
+        i += 1;
+      }
+    }
+    return i;
+  };
+  /** Where a block's top is on screen; past the last, where the page's end is. */
+  const topAt = (i: number) => {
+    if (i >= blocks.length) {
+      return topOf(root.current!.lastElementChild!);
+    }
+    const k = lastAt(from.length, (j) => from[j]!, i);
+    let top = topOf(els.current[k]!);
+    for (let j = from[k]!; j < i; j++) {
+      top += blocks[j]!.high * zoomOf();
+    }
+    return top;
+  };
+  /** Draws what's in view and isn't yet, and what's within a screen of it; as the page opens, that a frame later. */
+  const opened = useRef(false);
+  const fill = () => {
+    const pane = blocks.length ? paneOf() : undefined;
+    if (!pane) {
+      return;
+    }
+    const past = opened.current ? pane.high : 0;
+    const last = blockAt(pane.top + pane.high + past * 1.2);
+    let more = false;
+    for (let i = blockAt(pane.top - past); i <= last; i++) {
+      const { id } = blocks[i]!;
+      more ||= !drawn.has(id);
+      drawn.add(id);
+    }
+    if (more) {
+      redraw((n) => n + 1);
+    }
+  };
+
+  // What you read on: the line down the pane; and what stood at the pane's top at the last scroll, whoever made it
+  const line = useRef<number>(undefined);
+  const stood = useRef<{ id: string; y: number; top: number }>(undefined);
+  const stand = () => {
+    const pane = blocks.length ? paneOf() : undefined;
+    if (pane) {
+      const i = blockAt(pane.top + 1);
+      stood.current = {
+        id: blocks[i]!.id,
+        y: topAt(i) - pane.top,
+        top: pane.el.scrollTop,
+      };
+    }
+  };
+  const isDrawn = (i: number) => drawn.has(blocks[i]!.id);
+  /**
+   * Tells what's read once the page is scrolled by hand; `anew`, by where the page stands alone: after a jump into what wasn't drawn, or
+   * a change of the page under what was read.
+   */
+  const read = (anew = false) => {
+    const pane = blocks.length ? paneOf() : undefined;
+    if (!pane) {
+      return;
+    }
+    const z = zoomOf();
+    const was = stood.current;
+    const old = was && at.get(was.id);
+    const by =
+      was === undefined || old === undefined
+        ? pane.el.scrollTop - (was?.top ?? 0)
+        : (was.y - (topAt(old) - pane.top)) / z;
+    stand();
+    // The pane moved and what it shows didn't: something over it is higher or lower than it was
+    if (!anew && Math.abs(by) < 1) {
+      return;
+    }
+    // What was read, as it stood before the scroll
+    const first = card ? at.get(card.id) : own;
+    let last = first;
+    while (last !== undefined && !card && blocks[last + 1]?.p.o === pick) {
+      last += 1;
+    }
+    line.current = eyeAt(
+      line.current,
+      by,
+      anew || first === undefined || last === undefined
+        ? undefined
+        : [
+            (topAt(first) - pane.top) / z + by,
+            (topAt(last + 1) - pane.top) / z + by,
+          ],
+      {
+        high: pane.el.clientHeight,
+        top: pane.el.scrollTop,
+        most: pane.el.scrollHeight - pane.el.clientHeight,
+      }
+    );
+    // A heading is read with what it's over
+    let i = blockAt(pane.top + line.current * z);
+    const over = (k: number) =>
+      blocks[k]!.p.bare && !asked.has(blocks[k]!.p.o.key);
+    while (i < blocks.length - 1 && over(i)) {
+      i += 1;
+    }
+    while (i > 0 && over(i)) {
+      i -= 1;
+    }
+    const { p, its } = blocks[i]!;
+    if (!over(i)) {
+      onRead(p.o, among() ? its?.[0] : undefined);
+    }
+  };
+  // Jumped to where nothing is drawn yet, what's there is told once it is
+  const jumped = useRef(false);
+  const scrolled = () => {
+    const pane = blocks.length ? paneOf() : undefined;
+    if (!pane) {
+      return;
+    }
+    if (!byHand(pane.el)) {
+      stand();
+    } else if (isDrawn(blockAt(pane.top + pane.high / 4))) {
+      read();
+    } else {
+      jumped.current = true;
+    }
+    fill();
+  };
+  const latest = useRef(scrolled);
+  useLayoutEffect(() => {
+    latest.current = scrolled;
+    els.current = [
+      ...(root.current!.children as HTMLCollectionOf<HTMLElement>),
+    ].slice(0, from.length);
+    if (jumped.current) {
+      jumped.current = false;
+      read(true);
+    }
+  });
+  useEffect(() => {
+    const first = requestAnimationFrame(() => {
+      opened.current = true;
+      latest.current();
+    });
+    const pane = box.current!;
+    const on = () => latest.current();
+    pane.addEventListener("scroll", on, { passive: true });
+    // The pane's height as the window or zen changes it, and the page's as its cards fold: either brings more of it near the view
+    const sized = new ResizeObserver(on);
+    sized.observe(pane);
+    sized.observe(root.current!);
+    return () => {
+      cancelAnimationFrame(first);
+      pane.removeEventListener("scroll", on);
+      sized.disconnect();
+    };
+  }, []);
+
+  // What the pick is, said at its left: on the blocks themselves, so a pick draws nothing of the page again
+  const lit = useRef<HTMLElement[]>([]);
+  useLayoutEffect(() => {
+    const on = new Set(card ? [pick] : [pick, ...covered]);
+    for (const el of lit.current) {
+      el.removeAttribute("data-on");
+    }
+    lit.current = els.current.filter((_, k) => {
+      const b = blocks[from[k]!]!;
+      return drawn.has(b.id) && on.has(b.p.o);
+    });
+    for (const el of lit.current) {
+      el.dataset.on = card ? "card" : "node";
+    }
+  });
+
+  useLayoutEffect(() => {
+    /** Brings a block's top, `off` px under it, to the pane's. */
+    const go = (id: string, off: number, cut: boolean) => {
+      const pane = paneOf();
+      if (!pane || !at.has(id) || !drawn.has(id)) {
+        return false;
+      }
+      line.current = undefined;
+      // A phone's way back to the tree is held over the pane's top
+      const under =
+        pane.el.querySelector<HTMLElement>(":scope > .totree")?.offsetHeight ??
+        0;
+      const el = els.current[from.indexOf(at.get(id)!)]!;
+      glide(
+        pane.el,
+        () =>
+          el.isConnected
+            ? { y: (topOf(el) - topOf(pane.el)) / zoomOf() - under + off }
+            : undefined,
+        cut
+      );
+      fill();
+      return true;
+    };
+    api.current = {
+      land: (o, cut) => {
+        const i = firstOf(o);
+        return i !== undefined && go(blocks[i]!.id, 0, cut);
+      },
+      back: (to) => go(to.id, to.off, true),
+      end: () => {
+        const pane = paneOf();
+        const end = root.current!.lastElementChild!.getBoundingClientRect();
+        if (!pane || end.bottom <= pane.top + pane.high + 1) {
+          return false;
+        }
+        line.current = undefined;
+        const { el } = pane;
+        glide(el, () => ({
+          y: el.scrollHeight - el.clientHeight - el.scrollTop,
+        }));
+        return true;
+      },
+      look: () => read(true),
+      spot: () => {
+        const pane = blocks.length ? paneOf() : undefined;
+        const i = pane && blockAt(pane.top + 1);
+        return pane && i !== undefined
+          ? { id: blocks[i]!.id, off: (pane.top - topAt(i)) / zoomOf() }
+          : undefined;
+      },
+      near: () => {
+        const pane = blocks.length ? paneOf() : undefined;
+        if (!pane) {
+          return [];
+        }
+        let a = blockAt(pane.top - pane.high);
+        let b = blockAt(pane.top + pane.high * 2);
+        do {
+          a -= 1;
+        } while (a >= 0 && !blocks[a]!.its);
+        do {
+          b += 1;
+        } while (b < blocks.length && !blocks[b]!.its);
+        return blocks
+          .slice(Math.max(0, a), b + 1)
+          .flatMap((x) => (x.its ? [x.its] : []));
+      },
+    };
+  });
+
+  return (
+    <article class="oneread" ref={root}>
+      {out}
+      <footer class="oneend">{children}</footer>
+    </article>
+  );
+}
+
+/** A node on the page: its title, with what the row beside it has at its end, and its words. */
+function Node({
+  p,
+  asked,
+  acts,
+}: {
+  p: Piece;
+  asked: boolean;
+  acts: RefObject<PageActs>;
+}) {
+  const { o, depth, bare, items, off, under, away } = p;
+  const Title = depth < 2 ? "h2" : "h3";
+  const [part] = partsOf(o);
+  return (
+    <div
+      class="onepart"
+      data-at={
+        part &&
+        JSON.stringify({
+          doc: part.v.doc.path,
+          node: part.v.m.names.get(part.id) ?? part.id,
+        })
+      }
+      // A press on its words picks it where it is, as one on a card does
+      onClick={(e) =>
+        !(e.target as Element).closest("button, a, summary") &&
+        getSelection()?.isCollapsed !== false &&
+        acts.current!.pick(o)
+      }
+    >
+      <div class="onetitle">
+        <Title>
+          <Called o={o} />
+        </Title>
+        {!bare && (
+          <span class="oneside">
+            {o.must && <MustMark />}
+            <CallPop calls={o.said} away />
+            <NodeCheck o={o} all={away > 0} acts={acts} />
+          </span>
+        )}
+      </div>
+      {(!bare || asked) &&
+        (o.group ? (
+          <GroupWords group={o.group} />
+        ) : (
+          <NodeWords says={o} has={items.length + off + under.length > 0} />
+        ))}
+      {under.length > 0 && (
+        <p class="onehint">
+          Its {under.length > 1 ? "changes are" : "change is"} read under{" "}
+          {under.map((x, i) => (
+            <Fragment key={x.key}>
+              {i > 0 && (i === under.length - 1 ? " and " : ", ")}
+              <button
+                type="button"
+                class="hereref"
+                onClick={() => acts.current!.goTo(x)}
+              >
+                {x.name}
+              </button>
+            </Fragment>
+          ))}
+          .
+        </p>
+      )}
+      {off > 0 && (
+        <p class="onehint">
+          {plural(off, "change")} hidden by the filter.{" "}
+          <button
+            type="button"
+            class="linkish"
+            onClick={() => (hidden.value = [])}
+          >
+            Show
+          </button>
+        </p>
+      )}
+      {away > 0 && (
+        <p class="onehint">
+          {plural(away, "node")} folded away under it.{" "}
+          <button
+            type="button"
+            class="linkish"
+            onClick={() => acts.current!.unfold(o)}
+          >
+            Unfold
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Your check of a node, its own as its row's: drawn again alone as marks change. */
+function NodeCheck({
+  o,
+  all,
+  acts,
+}: {
+  o: One;
+  all: boolean;
+  acts: RefObject<PageActs>;
+}) {
+  const keys = useMemo(() => marksOf(covers(o, all)), [o, all]);
+  const state = stateOf(keys, marks.value);
+  return state ? (
+    <CheckButton
+      size={18}
+      state={state}
+      share={state === "part" ? shareOf(keys, marks.value) : undefined}
+      label={o.name}
+      onClick={() => acts.current!.check(o)}
+    />
+  ) : null;
+}
+
+/** Why a group of Everything else is one, and its files' own reasons. */
+const GroupWords = ({ group }: { group: NonNullable<One["group"]> }) => (
+  <div class="says prose">
+    {group.title !== MISSING && <p>{group.why}</p>}
+    {group.files.some((x) => x.why) && (
+      <ul>
+        {group.files.map((x) => (
+          <li key={x.path}>
+            {x.path.split("/").pop()}: {x.why}
+          </li>
+        ))}
+      </ul>
+    )}
+  </div>
+);
+
+/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
+const Called = ({ o }: { o: One }) => (
+  <>
+    <span class={o.kind === "del" ? "k-del" : ""}>{o.name}</span>
+    {o.kind === "add" ? (
+      <span class="onesaid add">new</span>
+    ) : o.kind === "del" ? (
+      <span class="onesaid del">removed</span>
+    ) : (
+      (o.from || o.turned) && (
+        <span class="onesaid">moved{o.from && ` from ${o.from}`}</span>
+      )
+    )}
+  </>
+);

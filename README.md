@@ -154,7 +154,7 @@ Beside that list: one line for each piece of work, a branch name in every repo o
   <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
-The whole repo's tree on the left, every doc in its place, what the change leaves alone folded away. Pick a node, and beside it is what it says, the changed words marked, then all the code behind it, in whatever file it sits. Check it once you've read it; the count at the top is of files, as GitHub's is. What your agent calls wrong (`✗`), worth a look (`?`) or must-read is marked on its node, and the code no node explains comes last. Anything a node or your agent names, a file, a function, another doc, opens right there over the page, and closes to the same spot. The flags are your agent's to answer, through the command.
+The whole repo's tree on the left, every doc in its place, what the change leaves alone folded away. Beside it, all the change says and does is one page, a node after another: its words, the changed ones marked, then the code behind them, in whatever file it sits. Pick a node and the page goes to it; scroll the page and the tree comes along. Check a node once you've read it; the count at the top is of files, as GitHub's is. What your agent calls wrong (`✗`), worth a look (`?`) or must-read is marked on its node, and the code no node explains comes last. Anything a node or your agent names, a file, a function, another doc, opens right there over the page, and closes to the same spot. The flags are your agent's to answer, through the command.
 
 ### The Wizard: your agent's tour
 

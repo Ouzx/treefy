@@ -82,7 +82,7 @@ export function MoreLines({
 }: {
   dir: keyof typeof MORE;
   left?: number;
-  onMore: () => void;
+  onMore: (e: MouseEvent) => void;
 }) {
   const { sign, where, key } = MORE[dir];
   return (
@@ -492,6 +492,24 @@ export function dragLines(e: PointerEvent, file: string) {
   knob.addEventListener("pointermove", move);
 }
 
+const byFile = new WeakMap<object, Map<string, Record<string, Marked>>>();
+/** What you marked in a file, each mark by its key: all of them sorted once as they change, as each card asks for its file's. */
+export function marksOn(file: string): Record<string, Marked> {
+  const all = marked.value;
+  let files = byFile.get(all);
+  if (!files) {
+    byFile.set(all, (files = new Map()));
+    for (const [k, m] of Object.entries(all)) {
+      if (m.file !== undefined) {
+        const mine = files.get(m.file) ?? {};
+        mine[k] = m;
+        files.set(m.file, mine);
+      }
+    }
+  }
+  return files.get(file) ?? {};
+}
+
 const live = new WeakMap<Units, Set<string>>();
 /**
  * The earlier version of a hunk you reviewed, when the hunk changed since (R1), among the marks no hunk of the change makes now.
@@ -505,7 +523,7 @@ export function priorOf(
   if (!now) {
     live.set(u, (now = new Set(u.change.values())));
   }
-  return priorIn(now, marked.value, file, lines);
+  return priorIn(now, marksOn(file), file, lines);
 }
 
 /**

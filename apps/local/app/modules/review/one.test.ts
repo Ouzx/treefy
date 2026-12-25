@@ -23,6 +23,7 @@ const {
   LOOSE,
   marksOf,
   oneTree,
+  pageOf,
   placeOf,
   rowsOf,
   sameIn,
@@ -366,6 +367,78 @@ describe("oneTree: every doc in the root tree's place for it", () => {
       `${LOOSE}#Needs no node, says your agent`,
       `${LOOSE}#Tests`,
     ]);
+  });
+});
+
+describe("pageOf: all the change says and does, one node after another", () => {
+  const u = units(review, views);
+  const tree = oneTree(catalog, review, views, u, new Map(), "shop");
+  const page = (
+    folds = new Map<string, boolean>(),
+    asked: string[] = [],
+    shown: (path: string) => boolean = () => true
+  ) =>
+    pageOf(rowsOf(tree.root, folds, false), review, new Set(asked), (x) =>
+      shown(x.f.path)
+    );
+  const said = (list: ReturnType<typeof page>) =>
+    list.map(
+      (p) =>
+        `${p.bare ? "# " : ""}${p.o.name}${p.items.map((x) => ` ${x.f.path}`).join("")}`
+    );
+
+  test("in the tree's order: each node the change touches, a heading by its name; nothing it leaves alone, nor the project's own name", () => {
+    expect(said(page())).toEqual([
+      "# Orders",
+      "Paid src/pay.ts",
+      "Packed src/pack.ts",
+      "Kept",
+      "Late",
+      "# Everything else",
+      "Code no node explains src/log.ts",
+      "Tests src/pay.test.ts",
+    ]);
+  });
+
+  test("what a row folds away is folded on the page too, and said how much", () => {
+    const kept = tree.at("docs/orders.md", names.get("+Kept"))!;
+    const at = page(new Map([[kept.key, false]]));
+    expect(said(at)).not.toContain("Late");
+    expect(at.find((p) => p.o === kept)?.away).toBe(1);
+  });
+
+  test("a node the change leaves alone is on it once it's picked", () => {
+    const staff = tree.at("docs/staff.md")!;
+    expect(said(page(new Map(), [staff.key]))).not.toContain("# Staff");
+    // Its row, folded among other untouched ones, shows first
+    expect(
+      said(page(new Map(shows(staff).map((k) => [k, true])), [staff.key]))
+    ).toContain("# Staff");
+  });
+
+  test("a change two nodes explain is read once, under the first; the other says where", () => {
+    const both: Review = {
+      ...review,
+      links: [...review.links, link("src/pay.ts", "+Kept")],
+    };
+    const views = both.docs.map((d) => docView(both, d));
+    const u = units(both, views);
+    const tree = oneTree(catalog, both, views, u, new Map(), "shop");
+    const at = pageOf(
+      rowsOf(tree.root, new Map(), false),
+      both,
+      new Set(),
+      () => true
+    );
+    const kept = at.find((p) => p.o.name === "Kept")!;
+    expect(kept.items).toEqual([]);
+    expect(kept.under.map((o) => o.name)).toEqual(["Paid"]);
+  });
+
+  test("what the filter hides of a node is counted, never the node itself", () => {
+    const at = page(undefined, [], (path) => path !== "src/pack.ts");
+    const packed = at.find((p) => p.o.name === "Packed")!;
+    expect([packed.items.length, packed.off]).toEqual([0, 1]);
   });
 });
 

@@ -25,13 +25,10 @@
   --font-mono:
     "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* The heights of what's held over the page, which modules/shell/zen.ts and the headers under them read too: the top bar, the views'
-     row, both with their edge; a header's line and a card's bar when slim, and a card's bar whole (modules/review/zen-head.css). As low
-     as their controls let them be: the room is what you read's (ADR-156) */
+     row, both with their edge, and a card's bar. As low as their controls let them be: the room is what you read's (ADR-156) */
   --bar: 44px;
   --views: 34px;
   --bars: calc(var(--bar) + var(--views) + 1px);
-  --line: 28px;
-  --slim: 26px;
   --ch: 36px;
   /* How far apart lines sit in trees, code and lists (shared/util.ts#rowOf too), how far a tree's level steps in, both a multiple of
      each one's own; and how wide a card's minimap is */

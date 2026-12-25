@@ -4,7 +4,9 @@ import type { Review, Seen, Verdict } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
+import { docView } from "../../shared/derive";
 import { Check, External, Message } from "../../shared/icons";
+import { filesDone, units } from "../../shared/marks";
 import { Modal } from "../../shared/Modal";
 import { graph, headsOf, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
@@ -396,6 +398,54 @@ export function judge(
   );
 }
 
+const counted = new WeakMap<Review, ReadonlyMap<string, readonly string[]>>();
+/** How many of a change's files aren't read, of all of them: the whole change's, whatever commits of it are on the page. */
+function unread(r: Review) {
+  let files = counted.get(r);
+  if (!files) {
+    ({ files } = units(
+      r,
+      r.docs.map((d) => docView(r, d))
+    ));
+    counted.set(r, files);
+  }
+  return {
+    left: files.size - filesDone(files, marks.value),
+    total: files.size,
+  };
+}
+
+/** An approval asked for with files not read, which waits for its second press: its change, at its revision, and when. */
+const sure = signal<
+  { entry: string; rev: string; at: number; says: string } | undefined
+>(undefined);
+/** How long it waits, and how soon a press is the first one's slip, in milliseconds. */
+const WAITS = 6000;
+const SLIP = 250;
+
+/** Whether an approval may go: with files not read, it says how many and takes a second press. */
+function isSure(entry: string, r: Review) {
+  const { left, total } = unread(r);
+  if (!left) {
+    return true;
+  }
+  const rev = revOf(r);
+  const was = sure.value;
+  if (was?.entry === entry && was.rev === rev) {
+    if (performance.now() - was.at < SLIP) {
+      return false;
+    }
+    sure.value = undefined;
+    return true;
+  }
+  const says = `${left} of ${total} files not read`;
+  const now = { entry, rev, at: performance.now(), says };
+  sure.value = now;
+  setTimeout(() => sure.value === now && (sure.value = undefined), WAITS);
+  toast(`${says}: [[approve]] again approves it all the same`, "sure");
+  return false;
+}
+
 /**
  * R or Shift and R on a change, its bar's buttons too, in Review and in Diff: approved at its revision, or taken back when it is at
  * this one; changes requested, or taken back. Kept by the change's entry, so a verdict given in either tab is the other's.
@@ -406,8 +456,8 @@ export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
     k === "approve"
       ? v?.kind === "approved" && heldAt(v.rev, revOf(r))
       : v?.kind === "changes";
-  // Never an approval of what came as it was pressed
-  if (k === "approve" && !back && tooNew()) {
+  // Never an approval of what came as it was pressed, nor of what you didn't read, but by a second press
+  if (k === "approve" && !back && (tooNew() || !isSure(entry, r))) {
     return;
   }
   judge(entry, r, back ? undefined : k === "approve" ? "approved" : k);
@@ -444,29 +494,42 @@ export function VerdictBar({
   entry,
   r,
   words = false,
+  of,
 }: {
   entry: string;
   r: Review;
   words?: boolean;
+  /** The branch it approves, named where the page shows only some of its commits. */
+  of?: string;
 }) {
   const v = verdicts.value[entry];
   const approved = v?.kind === "approved" && heldAt(v.rev, revOf(r));
+  const asks = sure.value?.entry === entry ? sure.value.says : undefined;
   return (
     // A key held down on either is one press, as R's is: the ask it opened, sent, gives the keys back to it
     <span class="verdict" onKeyDown={(e) => e.repeat && e.preventDefault()}>
       <button
         type="button"
-        class={`btn ${words ? (v ? "" : "primary") : "small square"} vbtn ok ${approved ? "on" : ""}`}
-        aria-label="Approve"
+        class={`btn ${words ? (v ? "" : "primary") : "small square"} vbtn ok ${approved ? "on" : ""} ${asks ? "sure" : ""}`}
+        aria-label={of ? `Approve ${of}` : "Approve"}
         aria-pressed={approved}
         {...tip(
-          approved ? "Approved: press to take it back" : "Approve this change",
+          asks
+            ? `${asks}: press again to approve it all the same`
+            : approved
+              ? "Approved: press to take it back"
+              : of
+                ? `Approve all of ${of}, not these commits alone`
+                : "Approve this change",
           "approve"
         )}
         onClick={() => judgeKey("approve", entry, r)}
       >
         <Check size={14} />
-        {words && (approved ? " Approved" : " Approve")}
+        {words &&
+          (asks
+            ? ` ${asks}: approve anyway?`
+            : ` ${approved ? "Approved" : "Approve"}${of ? ` ${of}` : ""}`)}
       </button>
       <button
         type="button"
