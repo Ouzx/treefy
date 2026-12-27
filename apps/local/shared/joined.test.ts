@@ -1,4 +1,4 @@
-import { heldAt, review } from "@treefy/core";
+import { chipsIn, docDiff, heldAt, review, treeDoc } from "@treefy/core";
 import type { Reviewed, ReviewFile } from "@treefy/core";
 import { git, io, repo, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
@@ -65,6 +65,38 @@ describe("reviewAt: a workspace and its inner repos read one review", () => {
     ]);
     expect(marks(f, "shopping")).toEqual(["c:e.ts:5"]);
     expect(marks(f, "")).toContain("c:shopping/e.ts:5");
+  });
+
+  test("the nodes whose chips alone changed, checked in either, are checked in both, while they're the same ones", () => {
+    const doc = (line: string) =>
+      treeDoc(`# Orders\n\n\`\`\`tree\nOrders\n└── ${line}\n\`\`\`\n`)!;
+    const change = (path: string, was: string, now: string) => ({
+      path,
+      title: "Orders",
+      status: "modified" as const,
+      attach: [],
+      ...docDiff(doc(was), doc(now)),
+    });
+    const markOf = (...docs: ReturnType<typeof change>[]) =>
+      chipsIn({ docs })!.mark;
+    const inner = markOf(change("docs/a.md", "PAID", "state#PAID"));
+    const outer = markOf(change("shop/docs/a.md", "PAID", "state#PAID"));
+    for (const [at, from, mark] of [
+      ["", "shop", inner],
+      ["shop", "", outer],
+    ] as const) {
+      const f = file({ [from]: { marks: [mark] } });
+      expect(marks(f, at)).toContain(at ? inner : outer);
+      expect(
+        kept(changedAt(f, at, { entry: E, unmark: [at ? inner : outer] }))[from]
+      ).toEqual([]);
+    }
+    // Another repo's beside them, or another word there, is more to check
+    const more = change("mail/docs/a.md", "LATE", "state#LATE");
+    expect(
+      markOf(change("shop/docs/a.md", "PAID", "state#PAID"), more)
+    ).not.toBe(outer);
+    expect(markOf(more)).not.toBe(outer);
   });
 
   test("a mark in both is one, remembering the newer, its file as the reader names it", () => {

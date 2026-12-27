@@ -112,6 +112,8 @@ export function wordMarks(
   });
 }
 
+/** How the mark of the nodes whose chips alone changed starts: of no one doc, and with no path, so a workspace and the repo in it that holds them all have the same one. */
+export const CHIPS = "n:#chips:";
 /** The nodes of a review whose chips alone changed (`onlyChips`), each by its id now, and the one mark they're checked by, all together. */
 export function chipsIn(r: Pick<Review, "docs">) {
   const said: string[] = [];
@@ -121,13 +123,17 @@ export function chipsIn(r: Pick<Review, "docs">) {
     const sections = sectionsOf(doc);
     for (const [id, n] of chips.size ? nodes(parse(doc.tree)) : []) {
       if (chips.has(id)) {
-        said.push(nodeMark(doc, id, n, sections));
+        // Its doc by its title: its path is another one in the workspace around its repo
+        said.push(
+          doc.title +
+            nodeMark(doc, id, n, sections).slice(`n:${doc.path}`.length)
+        );
         out.push(...(n.diff === "-" ? [] : [{ doc: doc.path, node: id }]));
       }
     }
   }
   return out.length
-    ? { mark: `n:#chips:${hash(said.join("\n"))}`, nodes: out }
+    ? { mark: `${CHIPS}${hash(said.join("\n"))}`, nodes: out }
     : undefined;
 }
 

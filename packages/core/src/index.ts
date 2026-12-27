@@ -72,6 +72,7 @@ export {
   changeMark,
   type Check,
   checksOf,
+  CHIPS,
   chipsIn,
   filesChecked,
   hash,

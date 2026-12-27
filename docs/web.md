@@ -971,7 +971,7 @@ A workspace's review of a branch holds its inner repos' parts, so the two read a
 
 | Of an entry | Read as |
 | --- | --- |
-| `marks`, `marked` | Every mark of each, once, its own last; what each remembers, the newest, 400 in all. One made in a repo inside remembers no revision here: this repo has no such commit to diff from. One unmarked goes from all of them. |
+| `marks`, `marked` | Every mark of each, once, its own last; what each remembers, the newest, 400 in all. One made in a repo inside remembers no revision here: this repo has no such commit to diff from. One unmarked goes from all of them. The mark of the nodes whose chips alone changed (`packages/core/src/marks.ts#CHIPS`) names no path and is read as it is: it's the same one while the repo inside holds them all, and with more of them in the workspace each is checked by itself. |
 | `answers` | Every answer, by the flag's text, the path it starts with and the one its reason names as the reader has them; one written again replaces the others', an empty one removes them. |
 | `seen` | A look at a repo is one at every repo in it, until you look at one of those again: the revisions of the looks that count together, as of the oldest of them. So a workspace is seen when each of its heads was, there or in its own repo. |
 | `verdict` | One said of a repo is said of every repo in it, until a newer one is said there. Changes asked for in any are asked for; else the approvals together, each at the revisions it was given, so a repo approved alone never approves the workspace, unless the branch is in no other. A new one replaces those of the repos inside, and one taken back goes from all of them. |

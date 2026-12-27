@@ -1,3 +1,4 @@
+import { CHIPS } from "@treefy/core";
 import type { Reviewed, ReviewFile } from "@treefy/core";
 
 import { applied, newer, tidy } from "../app/types";
@@ -26,8 +27,11 @@ function renamed(path: string, from: string, to: string): string | undefined {
   return path.startsWith(mine) ? path.slice(mine.length) : undefined;
 }
 
-/** A mark as another repo names it: its kind, `c:` or `n:`, then its path (marks.ts#changeMark, app/shared/marks.ts#nodeMark). */
+/** A mark as another repo names it: its kind, `c:` or `n:`, then its path (marks.ts#changeMark, marks.ts#nodeMark); the one of the nodes whose chips alone changed has none. */
 function markAs(mark: string, from: string, to: string): string | undefined {
+  if (mark.startsWith(CHIPS)) {
+    return mark;
+  }
   const path = renamed(mark.slice(2), from, to);
   return path === undefined ? undefined : `${mark.slice(0, 2)}${path}`;
 }
