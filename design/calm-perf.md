@@ -9,7 +9,8 @@ The overhaul reviewed, and made faster: the branch wt/calm over v0.44.1, on 2026
 ├── 5. What keeps it fast → what the next change to Review or Diff must not undo → apps/local/app/modules/review/one.ts#stretches, apps/local/app/shared/VList.tsx#VList, apps/local/app/modules/review/Page.tsx#Page, apps/local/app/modules/review/cards.ts#changesAt
 ├── 6. Tried and dropped
 ├── 7. Not checked
-└── 8. Yours to decide → each with what I'd do
+├── 8. Yours to decide → each with what I'd do
+└── 9. What the third round costs → measured on 2026-12-27, once a rename was one node (ADR-169) and the pictures could move (ADR-170) → packages/core/src/same.ts#onlyChips, apps/local/app/modules/review/prose.ts#nameOf
 ```
 
 Review was rebuilt around one tree, and the app cut to what a reviewer needs (ADR-153 to ADR-157). This is what two reviews of that found, and what each part costs before and after the speed-up that followed. The speed-up on v0.40.0 before it is in [[design/review-perf]].
@@ -210,6 +211,7 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 - **A long list comes from what's in view outward** (apps/local/app/shared/grow.tsx#Grow): Review's tree as it opens, and Diff's cards and a Wizard's long step as Since your last check turns, a few a frame, each by itself, so what's around isn't drawn again with them.
 - **A card of Diff goes by what it's drawn from** (apps/local/app/shared/grow.tsx#useKept): what a card shows goes into that list, and what a press in it does is asked of the page as it is then.
 - **An algorithm is one block of the page**, so it's capped at 60 cases (apps/local/app/modules/review/algorithms.ts#algosOf): past that each is a node by itself, drawn as it comes near.
+- **A node's name is asked of every node of a change**, twice, to see whether it's another now: `nameOf` (apps/local/app/modules/review/prose.ts#nameOf) reads its line to the first arrow and no further, and two names that are the same are compared as they are, not by their words.
 
 ## Tried and dropped
 
@@ -237,3 +239,68 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 | 1 | Overview's dots beat for as long as its window is in front, a tenth of a core | Done in ADR-160: a few beats as something new comes, then still |
 | 2 | R approves with nothing read, and with Always it is on GitHub a second later | Say "3 of 8 files not read", and take a second press |
 | 3 | With one commit of a branch read, Approve beside it approves the whole branch | Name the branch on the button there |
+
+## What the third round costs
+
+The branch before its third round (6cd996c7) and after it, the same bench on the same laptop, one after the other in one night, the median of five runs, with Moving off, as it comes. v0.44.1's numbers are those of 2026-12-25 above, so only the last two columns are of one night.
+
+| The page | v0.44.1 | before | now | |
+| --- | ---: | ---: | ---: | ---: |
+| Address opened to Overview's rows | 251 ms | 189 ms | 220 ms | +16 % |
+| Main thread used by the start | 363 ms | 396 ms | 379 ms | −4 % |
+| Review opened | 48 ms | 70 ms | 74 ms | +5 % |
+| Review opened again | 39 ms | 43 ms | 44 ms | +2 % |
+| Review of 150 files opened | 69 ms | 75 ms | 80 ms | +7 % |
+| Review of 150 files opened again | 56 ms | 56 ms | 58 ms | +3 % |
+| Diff opened | 41 ms | 34 ms | 35 ms | = |
+| Diff opened again | 47 ms | 41 ms | 41 ms | = |
+| Diff of 150 files opened | 587 ms | 360 ms | 357 ms | = |
+| Diff of 150 files opened again | 583 ms | 337 ms | 338 ms | = |
+| Wizard opened | 60 ms | 54 ms | 55 ms | +2 % |
+| Wizard opened again | 33 ms | 27 ms | 28 ms | +4 % |
+| Files opened | 180 ms | 57 ms | 63 ms | +10 % |
+| Files opened again | 143 ms | 43 ms | 55 ms | +27 % |
+| Files, 20,000 lines opened | 60 ms | 47 ms | 50 ms | +7 % |
+| Docs opened | 64 ms | 40 ms | 44 ms | +8 % |
+| PRs opened | 58 ms | 35 ms | 29 ms | −17 % |
+| 150 files' cards scrolled, a slow frame (95th percentile) | 17 ms | 17 ms | 17 ms | = |
+| A card folded | 11 ms | 12 ms | 15 ms | +25 % |
+| A card unfolded | 13 ms | 11 ms | 10 ms | −3 % |
+| Nine letters in the box, listed | 70 ms | 87 ms | 75 ms | −13 % |
+| Heap after twelve rounds of the views | 39 MB | 51 MB | 51 MB | = |
+| Nodes after twelve rounds | 4,076 | 5,407 | 5,412 | = |
+
+What a row is off by here is what two runs of one build are off by: in another run of the same night, Overview's rows were there in 188 and 197 ms, and Files opened again in 55 and 47.
+
+| A change of a size nobody reads at once | v0.44.1 | before | now | |
+| --- | ---: | ---: | ---: | ---: |
+| 1,500 files: Review opened, the page's work | 1,858 ms | 367 ms | 362 ms | = |
+| 1,500 files: Space, the page's work | 257 ms | 134 ms | 133 ms | = |
+| 1,500 files: the Wizard opened, the page's work | – | 876 ms | 910 ms | +4 % |
+| 1,500 files: Diff opened, the page's work | 1,875 ms | 1,100 ms | 1,116 ms | = |
+| 1,500 files: Diff scrolled, a slow frame (95th percentile) | 50 ms | 50 ms | 50 ms | = |
+| 2,000 nodes: Review opened | 1,362 ms | 137 ms | 135 ms | = |
+| 2,000 nodes: Review opened, the page's work | 1,586 ms | 352 ms | 355 ms | = |
+| 2,000 nodes: Review's whole page opened, the page's work | – | 60 ms | 74 ms | +23 % |
+| 2,000 nodes: the Wizard opened | 1,986 ms | 623 ms | 671 ms | +8 % |
+| 2,000 nodes: the Wizard opened, the page's work | – | 653 ms | 704 ms | +8 % |
+| 2,000 nodes: a step of the Wizard marked | 3,205 ms | 457 ms | 487 ms | +6 % |
+| 20,000 lines: Review opened, the page's work | 283 ms | 319 ms | 314 ms | −2 % |
+| 20,000 lines: Diff opened, the page's work | 283 ms | 290 ms | 286 ms | = |
+
+The rows of the first section that aren't here are within 5 %, or a frame of 17 ms.
+
+**What had got slower, and was won back:** a change of 2,000 nodes opened in 175 ms, from 148, and in the Wizard in 744, from 672. For each node its name before the change was worked out through all its line says, two names already the same were parsed to be compared, and each doc was parsed again for an answer that was kept. Review is where it was. The Wizard keeps 50 ms of it: its step reads the words of all 2,000, each line now compared by its words alone, chips and backticks aside.
+
+**The rest:** the commands, the server's start and its answers, a page at rest and a file saved beside it are as they were, processes too. A file saved with Overview open starts some 95, and now and then 200, on both builds, as the project is read a second time. The server held 309 MB once every change was read twice, from 187: one reading a run, as loose as before, 175 to 326 on v0.44.1 alone. The page's own files grew by a thirtieth: 810 KB of JS at the start, from 787 (275 gzipped, from 267), 211 KB of CSS, from 204, for five more pictures, Settings and zen's tab.
+
+**Moving on**, off at first, by the integrated graphics card and with none, where the processor draws each pixel:
+
+| With Moving | off | on | on, with no card |
+| --- | ---: | ---: | ---: |
+| A page open for a minute: its own work | 2 ms | 10 ms | 9 ms |
+| A page open for a minute: the browser's other threads and its graphics process | 0 to 30 ms | 1,250 to 2,200 ms | 9,000 to 12,400 ms |
+| 150 files' cards scrolled, a slow frame (95th percentile) | 17 ms | 17 ms | 33 ms |
+| The same at 2560 px, frames over 20 ms | 0.1 % | 1.0 % | not measured |
+
+So it's 2 to 4 % of a core with a card, and up to a fifth of one with none. Behind another window it stands still. A picture is drawn once, 38 to 48 ms at the blur of 12 on a 1440 px screen, 44 to 78 at 2560, whichever it is. Settings opens in 28 to 38 ms, again in 12 to 18, its six small pictures there in a quarter of a second the first time.
