@@ -5,6 +5,7 @@ import { attached, resolveLink } from "../links";
 import { parse } from "../parse";
 import type { Diff } from "../parse";
 import { saidIn } from "../same";
+import { bare } from "../spans";
 import { symbolLines } from "../symbols";
 import { mustRead } from "../view";
 import type { Loaded } from "./load";
@@ -107,7 +108,7 @@ export async function unexplained(
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
  * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a node
- * that still says the same in its place (`saidIn`): what its links name got another name, or only its chips changed. A node renamed, reworded or moved (`DocDiff.pairs`) is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
+ * that still says the same in its place (`saidIn`): what its links name got another name, or only its chips changed. A node renamed, reworded or moved (`DocDiff.pairs`) is one change, said on its new words, but one that says another thing under another node, which is asked about at both ends. Once for a new branch of nodes: below a flagged node, nothing more is.
  */
 export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   const flags: Flag[] = [];
@@ -137,12 +138,20 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       nav(id) ||
       below(id).some((x) => linked.has(x)) ||
       (!below(id).some(code) && linked.has(up(id).find(code) ?? ""));
+    const now = new Map(doc.pairs);
     const above = (id: string) => up(id)[0] ?? "";
     const twin = new Map(
-      (doc.pairs ?? []).flatMap(([was, now]) => [
-        [was, now],
-        [now, was],
-      ])
+      (doc.pairs ?? [])
+        // One of the same name under another node, that says another thing there, may be another one: each is asked for what's behind it
+        .filter(
+          ([was, id]) =>
+            (now.get(above(was)) ?? above(was)) === above(id) ||
+            bare(byId.get(was)!.spans) === bare(byId.get(id)!.spans)
+        )
+        .flatMap(([was, id]) => [
+          [was, id],
+          [id, was],
+        ])
     );
     const same = saidIn(doc, all, wordsIn, true);
     const said = new Set(

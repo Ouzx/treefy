@@ -442,3 +442,36 @@ test("a leader's dots line a name up and say nothing: beside a longer one, a wor
   expect(flags(r, "unbacked")).toEqual([]);
   expect(checksOf(r).map((c) => c.chips)).toEqual([true]);
 });
+
+test("one of two that share a name went, and the other came under another node: what's behind the new one isn't behind the one that went", async () => {
+  const doc = (paid: string[], ship: string[]) =>
+    t(
+      "# Orders",
+      "",
+      "```tree",
+      "Orders",
+      "├── Pay → src/pay.ts#pay",
+      ...paid.map((l) => `│   ${l}`),
+      "└── Ship → src/ship.ts#ship",
+      ...ship.map((l) => `    ${l}`),
+      "```",
+      ""
+    );
+  const dir = repo({
+    "docs/a.md": doc(["├── Not found → made again", "└── Late"], ["└── Late"]),
+    "src/pay.ts": "export const pay = () => 1;\n",
+    "src/ship.ts": "export const ship = () => 1;\n",
+  });
+  const read = async (name: string, line: string) => {
+    branch(dir, name, {
+      "docs/a.md": doc(["└── Late"], [`├── ${line}`, "└── Late"]),
+      "src/ship.ts": "export const ship = () => 2;\n",
+    });
+    return flags(await review(io, dir, { kind: "branch", name }), "unbacked");
+  };
+  expect(await read("wt/other", "Not found → http#410")).toEqual([
+    "docs/a.md › Not found: removed, with no code change behind it",
+  ]);
+  // The same words, a chip apart, are the same node, which the code it went to is behind
+  expect(await read("wt/moved", "`Not found` → made again")).toEqual([]);
+});

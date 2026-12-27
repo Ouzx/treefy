@@ -61,6 +61,7 @@ Legend: ① must read
 │   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
 │   │     a node renamed, reworded or moved is one flag at most, on its line now; one replaced by another is two (packages/core/src/pairs.ts#pairsOf)
+│   │     the only two of a name, under two nodes and saying two things, may be two nodes: a flag for each line with no code behind it
 │   │     one that still says the same in its place asks for none: what its links name got another name, or a word of it became a chip or code, or stopped being one, with the same markers, links and kinds of chips; nor does the doc's new title or legend, which are only shown (packages/core/src/same.ts#saidIn)
 │   ├── A stale reference → packages/core/src/review/flags.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
