@@ -508,7 +508,7 @@ export function Palette() {
         "blame"
       );
     }
-    if (r.view === "review" || r.view === "diff") {
+    if (r.view === "review" || r.view === "wizard" || r.view === "diff") {
       act(
         "PR: what it says",
         <PullRequest />,

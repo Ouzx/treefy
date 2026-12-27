@@ -1,5 +1,6 @@
 /* Wizard */
 .wizard {
+  position: relative;
   height: calc(calc(100 * var(--vh)) - var(--top));
   display: grid;
   grid-template-columns: min(var(--side-l, 336px), 50%) minmax(0, 1fr);
@@ -33,9 +34,6 @@
 .wmore > h3 {
   margin: 16px 0 4px;
   font-size: var(--text-base);
-}
-.whead > .chain {
-  margin-left: -8px;
 }
 .whead > h2 {
   overflow-wrap: anywhere;
@@ -218,6 +216,28 @@
   margin: 0;
   padding: 0;
 }
+/* An algorithm's cases are read over its code here, a row each, so the code starts high: its name, its words, its check (ADR-170) */
+@media (min-width: 901px) {
+  .wizard .case {
+    display: grid;
+    grid-template-columns: minmax(0, 200px) minmax(0, 1fr) auto;
+    gap: 0 20px;
+    padding-block: 5px;
+  }
+  .wizard .case > .onetitle {
+    display: contents;
+  }
+  .wizard .case > :not(.onetitle) {
+    grid-column: 2;
+  }
+  .wizard .case .oneside {
+    grid-area: 1 / 3;
+    height: 24px;
+  }
+  .wizard .case .says > :last-child > :last-child {
+    margin-bottom: 0;
+  }
+}
 /* Its buttons with room around them, on the cards' edges, and clear of the window's rounded corners */
 .wnav {
   position: sticky;
@@ -228,6 +248,16 @@
   align-items: center;
   padding: 12px 32px max(12px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
+}
+/* Its PR's message, from the bar up: its handle in the room beside the cards, so over none of them, their minimaps or the scrollbar */
+.wnav > .rcorner {
+  bottom: 100%;
+}
+@media (min-width: 901px) {
+  .wnav > .rcorner {
+    right: 2px;
+    bottom: calc(100% + 12px);
+  }
 }
 /* The whole tree over the page, from the side its steps are on (WholeTree.tsx) */
 .sheet.wholetree {

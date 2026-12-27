@@ -14,7 +14,7 @@ import { openRefAt } from "../../shared/named";
 import { PrRefs } from "../../shared/PrMark";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
-import { fill, name, reviews, route, src } from "../../store";
+import { fill, name, reviews, route, src, toast } from "../../store";
 import type { Anchor, Pr } from "../../types";
 import { placeOf } from "../session/Mention";
 
@@ -23,6 +23,8 @@ export const textInView = () => {
   const el = document.querySelector(".rmsg .prd-body[data-at]");
   return el ? placeOf(el) : undefined;
 };
+/** The message while the keys are in it, which the arrows scroll then in place of the page. */
+export const textRead = () => document.querySelector(".rmsg:focus");
 
 /**
  * A change's message: its PR's description, each repo's where it has PRs in several, none with no PR. Shut till it's asked for, by its
@@ -38,11 +40,15 @@ export function useMessage(all: readonly Pr[]) {
       fill({ mode: undefined });
     }
   }, [mode]);
-  return { prs, open: told && prs.length > 0, tell };
+  const open = told && prs.length > 0;
+  /** Its key: opens it or closes it, or says there is none. */
+  const flip = () =>
+    prs.length ? tell(!open) : toast("This change has no PR message");
+  return { prs, open, tell, flip };
 }
 
 /**
- * The change's message, at the bottom right of Review and Diff (ADR-159): a small handle there, beside what you read and over nothing of it, opens it
+ * The change's message, at the bottom right of Review, the Wizard and Diff (ADR-159, ADR-170): a small handle there, beside what you read and over nothing of it, opens it
  * over the page's corner, and it closes to the same spot, by the handle, its key or Esc, never by itself, nor opens so. A part for each
  * repo the change has a PR in; a long one scrolls in its own room.
  */

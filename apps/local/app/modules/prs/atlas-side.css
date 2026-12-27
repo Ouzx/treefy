@@ -127,11 +127,10 @@
 .pitem:has(.prmk.local) .nm {
   color: var(--fg-2);
 }
+/* Its name is read whole, on as many lines as it takes */
 .pitem .nm {
   display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .pitem .pth {
   display: flex;
@@ -241,22 +240,6 @@
   margin-left: auto;
   flex: none;
   align-self: center;
-}
-@media (prefers-reduced-motion: reduce) {
-  .gm-clash,
-  .gm-chk,
-  .gm-restack,
-  .gm-chk .gm-run,
-  .g-pin,
-  .g-halo,
-  .atlas-count,
-  .atlas-empty-card,
-  .atlas-empty-card .ei {
-    animation: none;
-  }
-  .atlas-empty-card .btn:active {
-    transform: none;
-  }
 }
 .tip {
   animation: fade var(--duration-quick) var(--ease-smooth-out);

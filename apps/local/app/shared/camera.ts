@@ -1,3 +1,4 @@
+import { still } from "./still";
 import { zoomOf } from "./util";
 
 /**
@@ -58,10 +59,6 @@ export function across(from: number, to: number, wide: number, now: number) {
   }
   return to <= wide ? 0 : Math.max(0, Math.min(from - 24, to - wide * 0.75));
 }
-
-/** Whether the person asked for less motion: a move is a cut then. */
-export const still = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** The pane an element scrolls in: its nearest ancestor that scrolls up and down. */
 export function scrollerOf(el: Element | null | undefined) {

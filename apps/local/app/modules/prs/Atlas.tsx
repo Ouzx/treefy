@@ -15,6 +15,7 @@ import { outline } from "../../shared/outline";
 import { allPrs, graphs } from "../../shared/prs";
 import { reveal } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
+import { still } from "../../shared/still";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
 import { fuzzy, store as kept, zoomOf } from "../../shared/util";
 import {
@@ -31,7 +32,7 @@ import {
 } from "../../store";
 import type { Route } from "../../store";
 import { DocPanel } from "../docs/Docs";
-import { calm, GraphDraw, measure, remeasure } from "../graph/Graph";
+import { GraphDraw, measure, remeasure } from "../graph/Graph";
 import { docsGraph, prsGraph } from "../graph/graphs";
 import { AtlasEmpty } from "./AtlasEmpty";
 import { DocTip } from "./DocTip";
@@ -213,7 +214,7 @@ export function Atlas({ kind: which }: { kind: "docs" | "prs" }) {
     }
   };
   const glide = (to: { k: number; x: number; y: number }, smooth = true) => {
-    if (!smooth || calm()) {
+    if (!smooth || still()) {
       [cam.current, aim.current] = [to, undefined];
       return draw();
     }

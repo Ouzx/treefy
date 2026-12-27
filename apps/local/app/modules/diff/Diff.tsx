@@ -67,7 +67,7 @@ import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FileCount, Head } from "../review/Head";
 import { useUnits } from "../review/news";
-import { Message, textInView, useMessage } from "../review/PrText";
+import { Message, textInView, textRead, useMessage } from "../review/PrText";
 import {
   check,
   hunkIn,
@@ -317,7 +317,7 @@ function Cards({
           : textInView()
       );
     };
-    here.read = () => pane.current;
+    here.read = () => textRead() ?? pane.current;
     return () => void ((here.note = undefined), (here.read = undefined));
   });
   // The tree motions, as Review's changes side takes them: W and S a card at a time, never past the ends; Space marks the card and
@@ -452,11 +452,7 @@ function Cards({
       } else if (k === "github") {
         openPr(prs[0]?.url);
       } else if (k === "description") {
-        if (message.prs.length) {
-          message.tell(!message.open);
-        } else {
-          toast("This change has no PR message");
-        }
+        message.flip();
       } else if (k === "rightPanel") {
         flipFiles();
       } else if (k === "approve" || k === "changes") {

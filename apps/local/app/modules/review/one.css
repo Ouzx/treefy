@@ -466,9 +466,9 @@
   text-underline-offset: 3px;
 }
 /* An algorithm read whole (Algo.tsx): its function's words and its cases, then that function in one card. The case picked is held over
-   the code while it goes by; beside it, where there's room, all the words are */
-.algo {
-  container-type: inline-size;
+   the code while it goes by; in Review, where there's room, all the words are beside it. The Wizard's code has the whole width (ADR-170) */
+.oneread .algo {
+  container: algo / inline-size;
 }
 .algow {
   display: contents;
@@ -542,7 +542,7 @@
 .algoc .cl.mine:not(.add, .del) {
   background: var(--accent-soft);
 }
-@container (min-width: 920px) {
+@container algo (min-width: 920px) {
   .algos {
     display: grid;
     grid-template-columns: minmax(260px, 33%) minmax(0, 1fr);
@@ -589,15 +589,5 @@
   }
   .blk::before {
     left: 5px;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .onepill.slid,
-  .blk::before {
-    transition: none;
-  }
-  .onerow.flash,
-  .onerow.edge {
-    animation: none;
   }
 }

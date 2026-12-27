@@ -416,11 +416,6 @@
 .menu .mmore[aria-expanded="true"] svg {
   transform: rotate(90deg);
 }
-@media (prefers-reduced-motion: reduce) {
-  .menu .mmore svg {
-    transition: none;
-  }
-}
 .empty-state {
   display: grid;
   place-items: center;

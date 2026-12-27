@@ -30,7 +30,7 @@ const KEPT = [
   "step",
   "pr",
 ] as const;
-const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
+export const VIEWS: Record<Exclude<NoteFrom["view"], "tour">, string> = {
   overview: "Overview",
   review: "Review",
   wizard: "Wizard",

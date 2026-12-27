@@ -105,6 +105,13 @@
     flex-shrink: 1;
     min-width: 0;
   }
+  /* A switch alone keeps its place at the end */
+  .srow:has(> .sc > .switch2:only-child) {
+    flex-wrap: nowrap;
+  }
+  .srow > .sc:has(> .switch2:only-child) {
+    flex-shrink: 0;
+  }
   .srow .sc .seg {
     flex-wrap: wrap;
   }
@@ -126,16 +133,5 @@
   }
   .wnav > .verdict + .btn {
     display: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.001ms !important;
-    animation-delay: 0s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    transition-delay: 0s !important;
   }
 }

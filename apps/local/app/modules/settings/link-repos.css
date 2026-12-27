@@ -178,13 +178,3 @@
     background: color-mix(in srgb, var(--accent) 18%, transparent);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .lk-on,
-  .lk-row,
-  .lk-row.lk-asked {
-    animation: none;
-  }
-  .lk-ov > svg:last-child {
-    transition: none;
-  }
-}

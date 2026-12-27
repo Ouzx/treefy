@@ -154,8 +154,3 @@
     white-space: normal;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .wfold-in {
-    animation: none;
-  }
-}

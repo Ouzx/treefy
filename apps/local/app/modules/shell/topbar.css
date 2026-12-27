@@ -65,6 +65,15 @@
   max-width: 360px;
   min-width: 0;
 }
+/* The change's name has all the room the bar leaves: the project's and the search beside it keep theirs */
+@media (min-width: 901px) {
+  .switch {
+    max-width: none;
+  }
+  .bar > :is(.search, :has(> [aria-label="Switch project"])) {
+    flex: none;
+  }
+}
 .switch:hover {
   background: var(--hover);
 }
@@ -77,17 +86,27 @@
   color: var(--fg-3);
   flex: none;
 }
-/* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height. --top, their height, is 0 while
-   they're away, else --bars (shared/base.css), set at one end of the slide modules/shell/zen.ts#slide makes by a transform. It isn't
-   inherited, so a fold restyles the boxes that read it, never the whole page: each one that reads it is listed here */
+/* Zen (ADR-120): the top bar and the tabs fold away, the page's work area taking their height but for a slim bar, the room of the tab
+   that leaves zen (ADR-170). --top, their height, is --slim while they're away, else --bars (shared/base.css), set at one end of the
+   slide modules/shell/zen.ts#slide makes by a transform. It isn't inherited, so a fold restyles the boxes that read it, never the whole
+   page: each one that reads it is listed here */
 @property --top {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
 }
-:root:not(.zen)
-  :is(.topbar, main, .fd, .review, .split2, .wizard, .atlas-wrap, .ix-main) {
+:is(.topbar, main, .fd, .review, .split2, .wizard, .atlas-wrap, .ix-main) {
   --top: var(--bars);
+}
+.zen :is(.topbar, main, .fd, .review, .split2, .wizard, .atlas-wrap, .ix-main) {
+  --top: var(--slim);
+}
+/* What's in them goes as they do, and comes back with them */
+.topbar > :is(.bar, .tabs) {
+  transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.topbar > :is(.bar, .tabs)[inert] {
+  opacity: 0;
 }
 .topbar {
   translate: 0 calc(var(--top) - var(--bars));

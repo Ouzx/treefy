@@ -4,19 +4,28 @@ import { go } from "../../store";
 import { spent } from "./clock";
 import { long } from "./words";
 
-/** How long the change open was read in all, in the top bar, there only while one is; pressed, the timesheet. */
+/**
+ * How long the change open was read in all, in the top bar, on every page and as wide whatever it says, so nothing beside it moves
+ * (ADR-170): `--m` where no change is open. Pressed, the timesheet.
+ */
 export function Timer() {
-  if (spent.value === undefined) {
-    return null;
-  }
-  const said = long(spent.value);
+  const ms = spent.value;
+  const said = ms === undefined ? "--m" : long(ms);
   return (
     <button
       type="button"
       class="timer roomy"
       onClick={() => go({ view: "time" })}
-      aria-label={`${said} on this change: the timesheet`}
-      {...tip("How long you've read this change; press for your timesheet")}
+      aria-label={
+        ms === undefined
+          ? "No change is open: the timesheet"
+          : `${said} on this change: the timesheet`
+      }
+      {...tip(
+        ms === undefined
+          ? "How long you've read a change, once one is open; press for your timesheet"
+          : "How long you've read this change; press for your timesheet"
+      )}
     >
       <Clock size={13} />
       {/* A new minute rises in */}

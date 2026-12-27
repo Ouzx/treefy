@@ -9,10 +9,10 @@ import { reviewOf } from "../../shared/inbox";
 import { works } from "../../shared/merge";
 import { PrMark } from "../../shared/PrMark";
 import { graphs, isWorkspace, repoName, routeTo } from "../../shared/prs";
+import { still } from "../../shared/still";
 import { hue } from "../../shared/util";
 import { go, src } from "../../store";
 import type { Pr } from "../../types";
-import { calm } from "../graph/Graph";
 import { CheckDot } from "../prs/Prs";
 import { AskButton } from "../session/Ask";
 import { prsRead } from "../shell/Shell";
@@ -46,7 +46,7 @@ function useReorder(
     );
     const was = last.current;
     last.current = { order, page, rows };
-    if (was.order === order || was.page !== page || calm()) {
+    if (was.order === order || was.page !== page || still()) {
       return;
     }
     const motion = { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };

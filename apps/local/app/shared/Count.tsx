@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { name } from "../store";
-import { still } from "./scroll";
+import { still } from "./still";
 
 /** What each number said last, by the project's name and its own: one seen before never counts up again. */
 const said = new Map<string, number>();

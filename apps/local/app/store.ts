@@ -4,6 +4,7 @@ import { placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
+import { asked, still } from "./shared/still";
 import { used } from "./shared/used";
 import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
@@ -166,6 +167,8 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
+  /** Reduce motion: nothing in the app moves, whatever the system asks for (shared/still.ts, ADR-170). */
+  still: boolean;
   /** The app opens in zen: the top bar and the tabs folded away till its key brings them back (modules/shell/zen.ts). */
   zen: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
@@ -187,6 +190,7 @@ export const DEFAULTS: Settings = {
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
+  still: false,
   zen: false,
   sessionTab: true,
 };
@@ -258,6 +262,8 @@ effect(() => {
   root.style.setProperty("--zoom", String(size));
   root.style.setProperty("--row", `${rowHeight.value}px`);
   root.classList.toggle("wrap-code", s.wrap);
+  asked.value = s.still;
+  root.classList.toggle("still", still());
 });
 export const cycleTheme = () =>
   set({
@@ -272,10 +278,7 @@ export const cycleTheme = () =>
 /** A color theme picked: the page cross-fades to it, as a View Transition, at once where the system asks for less motion. */
 export function pickColors(colors: Settings["colors"]) {
   const go = () => void set({ colors });
-  if (
-    document.startViewTransition &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
+  if (document.startViewTransition && !still()) {
     document.startViewTransition(go);
   } else {
     go();

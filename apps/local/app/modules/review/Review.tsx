@@ -438,11 +438,7 @@ function Workspace({
       if (k === "github") {
         openPr(prs[0]?.url);
       } else if (k === "description") {
-        if (message.prs.length) {
-          message.tell(!message.open);
-        } else {
-          toast("This change has no PR message");
-        }
+        message.flip();
       } else if (k === "commits") {
         if (entry?.target.kind === "branch") {
           pickerOpen.value = !pickerOpen.value;
