@@ -1399,6 +1399,60 @@ test("a tree too deep for its side comes to the pick sideways, and goes home wit
   expect(await left()).toBe(0);
 });
 
+test("a stack's names never lie under the header's buttons: with no room for them, by the window or the app's size, the change alone, the rest behind their number, each a press away", async ({
+  page,
+}) => {
+  await read(page);
+  const chain = page.locator(".chead .chain");
+  for (const [width, scale, folded] of [
+    [1100, 1.2, false],
+    [1440, 1, false],
+    [390, 1, true],
+    [1100, 1.4, true],
+    [901, 1.2, true],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate((scale) => {
+      const kept = JSON.parse(localStorage.getItem("treefy:settings")!);
+      localStorage.setItem(
+        "treefy:settings",
+        JSON.stringify({ ...kept, scale })
+      );
+    }, scale);
+    await page.reload();
+    await page.locator(".blk .says").first().waitFor({ state: "attached" });
+    for (const [key, view] of [
+      ["4", "Diff"],
+      ["2", "Review"],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect(page.locator(".tab[aria-current]")).toContainText(view);
+      const at = `${view}, ${width}px at ${scale * 100}%`;
+      await expect(chain.locator(".chn-more.narrow"), at).toBeVisible({
+        visible: folded,
+      });
+      await expect(chain.locator(".chn-l").first(), at).toBeVisible({
+        visible: !folded,
+      });
+      const [ends, starts] = await page.locator(".chead").evaluate((head) => {
+        const edges = (css: string, side: "left" | "right") =>
+          [...head.querySelectorAll(css)]
+            .map((x) => x.getBoundingClientRect())
+            .flatMap((r) => (r.width ? [r[side]] : []));
+        return [
+          Math.max(...edges(".chain > *", "right")),
+          Math.min(...edges(":scope > :not(.chain, .spacer)", "left")),
+        ] as const;
+      });
+      expect(ends, at).toBeLessThanOrEqual(starts);
+      await expect(chain.locator(".chn-here b"), at).toBeInViewport();
+    }
+  }
+  await chain.locator(".chn-more.narrow button").first().click();
+  await page.locator(".chn-mi", { hasText: "wt/ribbon" }).click();
+  await expect(chain.locator(".chn-here")).toContainText("wt/ribbon");
+});
+
 for (const [width, height, theme] of [
   [1440, 900, "dark"],
   [1440, 900, "light"],

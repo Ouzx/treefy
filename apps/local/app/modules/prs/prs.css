@@ -221,7 +221,8 @@
     display: none;
   }
 }
-@media (max-width: 900px) {
+/* In a header with no room for their names, by the window or by the app's own size, it alone and the rest behind their number */
+@container head (max-width: 880px) {
   .chain > :is(.chn-base, .chn-sep, .chn-l, .chn-more:not(.narrow)) {
     display: none;
   }

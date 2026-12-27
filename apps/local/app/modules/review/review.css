@@ -7,6 +7,7 @@
 /* A change's header, Review's and Diff's (ADR-159): one low row, what it is in the chain of its branches, then its count and the few
    controls; what has no room is cut, never put under it (Head.tsx, prs/Chain.tsx) */
 .chead {
+  container: head / inline-size;
   display: flex;
   align-items: center;
   gap: 10px;
