@@ -113,7 +113,6 @@ describe("must read: the changes a must-read node explains", () => {
       {
         mark: expect.stringMatching(/^n:docs\/pay\.md#log it:/),
         done: false,
-        gone: true,
         nodes: ["docs/pay.md#log it"],
       },
       {
@@ -122,6 +121,39 @@ describe("must read: the changes a must-read node explains", () => {
         nodes: ["docs/pay.md#log it"],
       },
     ]);
+  });
+
+  test("a node that lost its mark with its name is must-read still, its words before and after and its code, each named as it is now", async () => {
+    const doc = (step: string) =>
+      t(
+        "# Pay",
+        "",
+        "```tree",
+        "Legend: ① must read",
+        "Pay",
+        `├── ${step} → src/pay.ts#charge`,
+        "└── ① log it",
+        "```",
+        ""
+      );
+    const pay = (n: number) => `export function charge() {\n  return ${n}\n}\n`;
+    dir = repo({ "docs/pay.md": doc("① Charged"), "src/pay.ts": pay(1) });
+    branch(dir, "wt/chip", {
+      "docs/pay.md": doc("event#charged"),
+      "src/pay.ts": pay(2),
+    });
+    const r = await wt("wt/chip");
+    const checks = checksOf(r);
+    expect(checks.map((c) => [c.file, c.must, c.gone])).toEqual([
+      ["src/pay.ts", true, undefined],
+      [undefined, true, undefined],
+      [undefined, true, undefined],
+    ]);
+    expect(new Set(checks.flatMap((c) => c.nodes))).toEqual(
+      new Set(["docs/pay.md#event#charged"])
+    );
+    expect(mustReads(r).size).toBe(1);
+    expect(mustNodes(r)).toEqual(["docs/pay.md#event#charged"]);
   });
 
   test("a doc's new title, or a legend that takes must-read away, is a check on its root, shown with its words; no flag is, nor hides one under it", async () => {
@@ -162,7 +194,8 @@ describe("must read: the changes a must-read node explains", () => {
       [],
     ]);
     expect(await read("wt/both")).toEqual([
-      [root, "docs/pay.md#log it", "docs/pay.md#log it all"],
+      // The one it renames is one thing to check, in one place, though its line before and after are two marks
+      [root, "docs/pay.md#log it all", "docs/pay.md#log it all"],
       ["-Legend: ① must read"],
       ["docs/pay.md › log it all: changed, with no code change behind it"],
     ]);

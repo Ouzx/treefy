@@ -57,7 +57,8 @@ export function remember(u: Units, now: ReadonlySet<string>) {
 const nodeOf = (mark: string) => mark.slice(0, mark.lastIndexOf(":"));
 
 /**
- * What you checked and has moved since, by its mark now: a hunk by the lines it shares with one you checked, a node's words by its name.
+ * What you checked and has moved since, by its mark now: a hunk by the lines it shares with one you checked, a node's words by its name,
+ * else by the one it had before the change, as it may have got its own since.
  * `had` is what you had checked, `of` what each mark remembers. What no mark remembers is new to you, and never here; and each mark says
  * what one thing was, as lines you read are new to you where they're pasted: one you've checked again since is that one's.
  */
@@ -99,6 +100,15 @@ export function movedIn(
       words.delete(nodeOf(k));
     }
   }
+  /** The node a mark of words is remembered by. */
+  const calledIn = (k: string) => {
+    const at = u.words.get(k);
+    const was = at && !words.has(nodeOf(k)) && pairAt(at.v, at.id)?.was;
+    const before =
+      was &&
+      u.node.get(`${was.v.doc.path}#${was.id}`)?.find((x) => u.words.has(x));
+    return nodeOf(before || k);
+  };
   const out = new Map<string, Marked>();
   for (const k of u.all) {
     if (had.has(k)) {
@@ -108,11 +118,11 @@ export function movedIn(
     const its = now && files.get(now.file);
     const m = now
       ? lastReviewed(now.lines, [...(its ?? [])])
-      : words.get(nodeOf(k));
+      : words.get(calledIn(k));
     if (m && now) {
       its!.delete(m as Marked & { lines: string[] });
     } else if (m) {
-      words.delete(nodeOf(k));
+      words.delete(calledIn(k));
     }
     // The same lines still, as of a file only made executable since: nothing moved in them
     if (m && now?.lines.join("\n") !== m.lines!.join("\n")) {

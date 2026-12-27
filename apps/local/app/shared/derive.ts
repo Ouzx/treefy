@@ -117,7 +117,7 @@ export function docView(
       (r.parts ?? []).filter((x) => x.doc === doc.path),
       (x) => x.node
     ),
-    must: mustRead(m.tree),
+    must: mustRead(m.tree, doc.pairs),
   };
 }
 

@@ -135,6 +135,50 @@ test("a node the change reworded is one step, with the marks of its words before
   }
 });
 
+test("a node that got another name is one step too, found by a tour and a pre-review written before by the name it had", () => {
+  const doc = (paid: string) =>
+    treeDoc(
+      `# Orders\n\n\`\`\`tree\nLegend: ① must read\nOrders\n├── ${paid} → the till\n└── Sent → by post\n\`\`\`\n`
+    )!;
+  const review = {
+    files: [],
+    docs: [
+      {
+        path: "docs/orders.md",
+        title: "Orders",
+        status: "modified",
+        attach: [],
+        ...docDiff(doc("① From PAID"), doc("From state#PAID")),
+      },
+    ],
+    links: [],
+    flags: [],
+  } as unknown as Review;
+  const views = [docView(review, review.docs[0]!)];
+  const u = units(review, views);
+  const say = (more = {}) =>
+    ({
+      steps: [
+        {
+          title: "Once it's paid",
+          text: "",
+          at: { doc: "docs/orders.md", node: "From PAID" },
+          ...more,
+        },
+      ],
+    }) as unknown as Tour;
+  const pre = say({ call: "✗" });
+  const auto = autoTour(review, views, u, new Map(), pre, []);
+  const own = fromTour(say(), review, views, u, pre, []);
+  for (const [step, ...more] of [auto, own]) {
+    expect(more).toEqual([]);
+    expect(step).toMatchObject({ node: "0.1", call: "✗", must: true });
+    expect(new Set(step!.keys)).toEqual(new Set(u.all));
+  }
+  expect(auto[0]!.title).toBe("From state#PAID");
+  expect(own[0]!.title).toBe("Once it's paid");
+});
+
 test("the step read is the same one in the walk made again: by what it is, else by its place, else where it was", () => {
   const step = (title: string, node?: string) =>
     ({ title, at: node ? { doc: "docs/a.md", node } : {} }) as never;

@@ -90,6 +90,34 @@ describe("flags: what a machine can tell before anyone reads", () => {
     expect(flags(await wt("wt/both"))).toEqual([]);
   });
 
+  test("a node that got another name is one flag, as is one that only moved; one replaced by another is two", async () => {
+    const to = (...kids: string[]) =>
+      doc("├── 1. pick the batch → src/job.ts#pick", ...kids);
+    dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": to(
+        "├── From PAID → refused",
+        "│   └── said once",
+        "├── Late → a line in the log",
+        "└── 2. send it → src/job.ts#send"
+      ),
+    });
+    branch(dir, "wt/names", {
+      "docs/job.md": to(
+        "├── From state#PAID → refused",
+        "├── 2. send it → src/job.ts#send",
+        "│   └── said once",
+        "└── Lost → no one looks for it"
+      ),
+    });
+    expect(flags(await wt("wt/names"))).toEqual([
+      "docs/job.md › Late: removed, with no code change behind it",
+      "docs/job.md › From state#PAID: changed, with no code change behind it",
+      "docs/job.md › said once: changed, with no code change behind it",
+      "docs/job.md › Lost: added, with no code change behind it",
+    ]);
+  });
+
   test("under a reworded parent, a reworded child pairs with its new words too", async () => {
     dir = base();
     const words = t(
@@ -268,11 +296,11 @@ test("a node whose links alone changed needs no code behind it: what they name g
   expect(
     await read(
       "wt/words",
-      "send twice ← see [[docs/job#ship it]]",
+      "send again → twice ← see [[docs/job#ship it]]",
       "As [[docs/job#ship it]] says."
     )
   ).toEqual([
-    "docs/night.md › send twice: changed, with no code change behind it",
+    "docs/night.md › send again: changed, with no code change behind it",
     "docs/night.md › sleep: changed, with no code change behind it",
   ]);
 });

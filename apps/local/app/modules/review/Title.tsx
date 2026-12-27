@@ -8,12 +8,21 @@ import { shareOf, stateOf } from "../../shared/marks";
 import { marks } from "../../store";
 import { covers, marksOf } from "./one";
 import type { One } from "./one";
+import { renamed } from "./prose";
 
-/** A node's name as a title, and beside it what the change did to it, in a word, where its marked words don't say it: new, removed, or moved. */
+/** A node's name, and where the change gave it another, what that did to the one it had (`before`), marked in it. */
+export const Named = ({ name, before }: { name: string; before?: string }) =>
+  before === undefined ? (
+    <Words text={name} />
+  ) : (
+    <span dangerouslySetInnerHTML={{ __html: renamed(before, name) }} />
+  );
+
+/** A node's name as a title, and beside it, in a word, what the change did that its marked words don't say: new, removed, or moved. */
 export const Called = ({ o }: { o: One }) => (
   <>
     <span class={o.kind === "del" ? "k-del" : ""}>
-      <Words text={o.name} />
+      <Named name={o.name} before={o.before} />
     </span>
     {o.kind === "add" ? (
       <span class="onesaid add">new</span>

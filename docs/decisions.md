@@ -219,7 +219,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-165 · Chips an agent writes itself: a kind, a value, one quiet look, and the like of the one under the pointer lit → packages/core/src/spans.ts#chipOf, packages/look/marks.css, apps/local/app/shared/chips.ts#chipped, apps/local/app/shared/lit.ts#lightChips, mod/view.tsx#chipSvg
     ├── ADR-166 · One message for a change, its PR's own: the review message apart from it goes, and Diff shows it where Review does → apps/local/app/modules/review/PrText.tsx#useMessage, apps/local/app/modules/find/FindBar.tsx#showText, apps/cli/commands.ts#GONE
     ├── ADR-167 · The skill holds what every session needs; the rest is a file beside it, read when its work comes → skills/treefy/SKILL.md, skills/treefy/tree-docs.md, skills/treefy/pull-requests.md
-    └── ADR-168 · A doubt stays on its own line where others read the same, and one that lost it is said to its agent → packages/core/src/notes.ts#amongIts, packages/core/src/notes.ts#doubtsIn, apps/cli/verbs/ready.ts#lostIn
+    ├── ADR-168 · A doubt stays on its own line where others read the same, and one that lost it is said to its agent → packages/core/src/notes.ts#amongIts, packages/core/src/notes.ts#doubtsIn, apps/cli/verbs/ready.ts#lostIn
+    └── ADR-169 · A node that got another name is one node: one rule says so, by its name or by what else of it stayed, and in doubt it is two → packages/core/src/pairs.ts#pairsOf, packages/core/src/doc.ts#docDiff, packages/core/src/view.ts#mustRead, packages/core/src/review/flags.ts#unbacked, apps/local/app/modules/review/one.ts#joined, apps/local/app/modules/review/prose.ts#renamed, apps/local/app/shared/chips.ts#chipped
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1353,6 +1354,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Consequences:** a setting kept from before is ignored, not cleared. A step's changes marked by mistake come off with Ctrl and Space or undo. The chime of a check stays; who waits on you is Overview's and the session's to say.
 - **Update 2026-12-25 (ADR-159):** the bars no longer fold by a scroll, so the first three decisions are the switch now; the header is one low row, whole at any place. In Review, Space on a node's last card goes on by itself (ADR-158).
 - **Update 2026-12-25 (ADR-160):** the keys' light rests at a trace, not a glow, and the Wizard's bar has room round its buttons again.
+- **Update 2026-12-27 (ADR-169):** one that got another name is one step too.
 
 ## ADR-157 · The other pages hold what a change is found, read and judged by, and what they name opens over the page, never on another
 
@@ -1480,6 +1482,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, copied as written:** the kind is in the text, out of sight, so a copy, the page's find and a screen reader have it, and a search finds one by its value alone.
 - **Decision, one sheet:** the app and the site draw chips by one (packages/look/marks.css). The plugin draws with pictures, as Claude's apps take no styles; a test holds its signs to the sheet's. There, with no tooltip to say the rest, a reference has its file with it, `upload.ts` and its symbol or line, without the folders.
 - **Consequences:** a doc written before this has its routes in plain words, and they stay so till someone marks them. The plugin can't light a chip's like, as it hears of no pointer. How many chips are too many is the skill's to say, not a check's.
+- **Update 2026-12-27 (ADR-169):** a word made a chip is that chip come, whole, and its word isn't said twice.
 
 ## ADR-166 · One message for a change, its PR's own: the review message apart from it goes, and Diff shows it where Review does
 
@@ -1508,3 +1511,16 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, its agent hears of it:** a doubt keeps the branch it was said on, and `treefy ready` names one that has no place there any more, with the command that says it again or drops it, and isn't done till then. `treefy next` has it from there, once. What isn't committed yet is no loss, nor a doubt on lines the change never added, as its agent was told so when it said it.
 - **Decision, a doubt isn't a task:** `treefy next` said to settle each and delete it, though some are only the person's to settle. It now says those stay.
 - **Consequences:** a doubt whose surroundings were mostly rewritten has to be said again, and should be read again anyway. One said before this keeps its line alone and goes to the nearest place, and no one hears when it's lost.
+
+## ADR-169 · A node that got another name is one node: one rule says so, by its name or by what else of it stayed, and in doubt it is two
+
+- **Context:** a node's name is its words, so one that got another name read twice in a review: struck through, then new, its section all gone and all come. Chips made that every such node (ADR-165): `From DELIVERED` made `From state#DELIVERED` has another name. Three parts each had a rule of their own: sections went by their heading, Review by the exact name, the flags by place, the first node gone with the first one come.
+- **Decision, one rule, worked out once:** the two versions of a doc are read in one place, which says there which of its removed nodes are added ones too (packages/core/src/pairs.ts#pairsOf). It goes with the review as `pairs`, and sections, Review, the Wizard, the checks, must-read and the flags all read it there. The diff tree, in the terminal and in a PR's body, has both lines as before.
+- **Decision, surest first, and in doubt two:** the same name without its chips, backticks and capitals; then, among what's left under one node, what else of it stayed, its section, its children or its code, or enough of the name itself (FORMAT.md, Tree docs). What counts is only what no node beside it says, before the change or after it: cases beside each other are written alike, and the words they share say nothing of which is which. Two chips of other values are two cases. Two that would fit are none.
+- **Why not by place, as the flags did:** the first node gone and the first one come are often two different ones, and a wrong pair hides more than a missed one: it says of a node that went that it changed.
+- **Decision, read against what was written, not argued:** run over every change of this repo's docs since the first, and of three that share its rules, some 3,000 docs changed. It pairs 156 names that changed in their words. All were read: one is arguable, a step that says another thing over the same children, and none joins two nodes that aren't one. A single shared child, and two words alike in nodes that say otherwise, each made a wrong one on the way there, and count no more.
+- **Decision, it looks like any changed node:** one row by its new name, one place on the page, one step, one check. Its title shows the words that went and came, on Review's page and in the Wizard; under a title that is the tour's, its words say it first. No sign of its own.
+- **Decision, a word made a chip is that chip come:** marked as new, its word not said twice, as no word went (apps/local/app/shared/chips.ts#chipped). It was drawn as written before, `state#` and all.
+- **Decision, unread wins:** a mark stays what it was, one for the line before and one for the line now, so a node read before it got its name is to read again, and says what moved in it since. Must-read on either side is must-read on both, and on all under it.
+- **Weighed and left:** one score over all a node says. Two cases with the same words after the arrow would come out as one, as most of what they say is the same.
+- **Consequences:** two nodes that only stood in each other's place are two flags where they were one. Some renames are missed, a short name with one word of it changed and nothing else to go by: they read as they always did. A name an agent changed twice, or one the change itself added, is new to its reader at the second name. Reading a doc of 2,000 nodes, each with a section, went from 0.7 s to 0.03, and with all of them renamed at once from 1.7 s to 0.13, as each heading is found once; its flags from 1.4 s to 0.05.

@@ -32,7 +32,7 @@ const {
   stretches,
   wayRead,
 } = await import("./one");
-const { linesOf, prose, refsOf } = await import("./prose");
+const { linesOf, prose, refsOf, renamed } = await import("./prose");
 const { movedIn, remember } = await import("./since");
 type One = ReturnType<typeof oneTree>["root"];
 
@@ -1082,5 +1082,166 @@ describe("since your last check: what's new to you, as the tree and the page hav
 
   test("nothing of it moved: nothing to read", () => {
     expect(since(ORDERS[1]).page).toEqual([]);
+  });
+});
+
+describe("a node that got another name is one node", () => {
+  const LEGEND = "Legend: ① must read";
+  const SHOP = [
+    doc(
+      "Orders",
+      [
+        LEGEND,
+        "Orders",
+        "├── ① From DELIVERED → refused",
+        "├── To the door",
+        "│   ├── By van",
+        "│   └── Late → a refund",
+        "└── Kept a week",
+      ].join("\n"),
+      "\n## From DELIVERED\n\nIt's done.\n"
+    ),
+    doc(
+      "Orders",
+      [
+        LEGEND,
+        "Orders",
+        "├── From state#DELIVERED → refused",
+        "├── To the door or the shop",
+        "│   ├── By van",
+        "│   └── Late → half a refund",
+        "└── Thrown away",
+      ].join("\n"),
+      "\n## From state#DELIVERED\n\nIt's done for good.\n"
+    ),
+  ] as const;
+  const at = (after: string, before: string = SHOP[0]) => {
+    const r: Review = {
+      ...review,
+      files: [],
+      links: [],
+      needless: [],
+      docs: [
+        {
+          ...review.docs[0]!,
+          ...docDiff(treeDoc(before), treeDoc(after)),
+        },
+      ],
+    };
+    const views = r.docs.map((d) => docView(r, d));
+    return { r, views, u: units(r, views) };
+  };
+  const { r, views, u } = at(SHOP[1]);
+  const v = views[0]!;
+  const tree = oneTree(catalog, r, views, u, new Map(), "shop");
+  const named = (name: string, t = tree) =>
+    t.walk.find((o) => o.name === name)!;
+  const idOf = (name: string, x = v) =>
+    [...x.m.names].find(([, n]) => n === name)![0];
+  const says = (o: One) =>
+    prose(linesOf(o), () => undefined)
+      .map((x) => x.html.trim())
+      .join("");
+
+  test("one row by its new name, changed, with the name it had; one replaced by another is two", () => {
+    expect(tree.walk.map((o) => [o.kind, o.name, o.before])).toEqual([
+      ["chg", "From state#DELIVERED", "From DELIVERED"],
+      ["chg", "To the door or the shop", "To the door"],
+      ["chg", "Late", undefined],
+      ["del", "Kept a week", undefined],
+      ["add", "Thrown away", undefined],
+    ]);
+    // Those under it are where they were: under it
+    expect(named("To the door or the shop").kids.map((k) => k.name)).toEqual([
+      "By van",
+      "Late",
+    ]);
+    expect(named("Late").from).toBeUndefined();
+  });
+
+  test("its title says what changed in its name, and its words the mark that went and its section's lines; under a title of another's, its words say its name too", () => {
+    const o = named("To the door or the shop");
+    expect(renamed(o.before!, o.name)).toBe(
+      "To the door<ins> or the shop</ins>"
+    );
+    expect(renamed("By van", "Over the sea")).toBe(
+      "<del>By van</del><ins>Over the sea</ins>"
+    );
+    expect(renamed("a <b>", "a <i>")).not.toMatch(/<[bi]>/);
+    const said =
+      "<p><del>① must read</del></p><p>refused</p><p>It&#39;s done<ins> for good</ins>.</p>";
+    const it = named("From state#DELIVERED");
+    expect(says(it)).toBe(said);
+    expect(says({ ...it, before: undefined })).toMatch(
+      /^<p>From <span class="s-chip"[^]*<ins>DELIVERED<\/ins>/
+    );
+  });
+
+  test("one check marks it before and after, must-read where either is; a place, a call or a note by the old name finds it", () => {
+    const o = named("From state#DELIVERED");
+    expect(o.own).toHaveLength(2);
+    expect(o.must).toBe(true);
+    expect(o.own.every((k) => u.must.has(k))).toBe(true);
+    expect(tree.at("docs/orders.md", idOf("From DELIVERED"))).toBe(o);
+    const call: TourStep = {
+      call: "✗",
+      title: "late",
+      text: "",
+      at: { doc: "docs/orders.md", node: "To the door" },
+    };
+    const t = oneTree(catalog, r, views, u, new Map(), "shop", [call]);
+    expect(named("To the door or the shop", t).said).toEqual([call]);
+  });
+
+  test("the change read again as it gets its name: the node you were at is it", () => {
+    const was = at(SHOP[0].replace("To the door", "To the door → by ten"));
+    const old = oneTree(catalog, was.r, was.views, was.u, new Map(), "shop");
+    expect(sameIn(tree, named("To the door", old).key)).toBe(
+      named("To the door or the shop")
+    );
+  });
+
+  test("since your last check: one that got its name since says what moved in the words you read, and nothing you haven't read is as if you had", () => {
+    const LATE = "└── Late → a refund";
+    const first = at(SHOP[0].replace(LATE, `${LATE}, by post`));
+    const marked = Object.fromEntries(
+      first.u.all.map((k) => [
+        k,
+        {
+          rev: "r1",
+          at: "2026-12-01T10:00:00Z",
+          ...remember(first.u, new Set())(k),
+        },
+      ])
+    );
+    const old = new Set(first.u.all);
+    const since = (line: string) => {
+      const next = at(SHOP[0].replace(LATE, line));
+      const news = { old, was: movedIn(next.u, old, marked) };
+      return oneTree(
+        catalog,
+        next.r,
+        next.views,
+        next.u,
+        new Map(),
+        "shop",
+        [],
+        news
+      ).walk;
+    };
+    const [late, ...more] = since(
+      "└── state#LATE → a refund, by post or by hand"
+    );
+    expect(more).toEqual([]);
+    expect([late!.name, late!.before]).toEqual(["state#LATE", "Late"]);
+    expect(says(late!)).toBe("<p>a refund, by post<ins> or by hand</ins></p>");
+    // Its line before is one you read; the line now is yours to read
+    expect(late!.own).toHaveLength(1);
+    // Another node in its place is new, all of it
+    const [lost] = since("└── Lost → a refund, by post or by hand");
+    expect([lost!.kind, says(lost!)]).toEqual([
+      "add",
+      "<p>a refund, by post or by hand</p>",
+    ]);
   });
 });

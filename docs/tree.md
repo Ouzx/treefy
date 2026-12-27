@@ -28,7 +28,9 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     ├── A title, the tree, then a section for each node that needs more words
     ├── A section names its node by the node's label → packages/core/src/doc.ts#label
     ├── Two versions → the tree diff and each section's change → packages/core/src/doc.ts#docDiff
+    │     a section goes on under its node's new name, its lines compared
     │     a new title and other names for the markers go before the root's words, so they're shown and checked with it: must-read taken away never passes unseen (packages/core/src/doc.ts#docDiff, packages/core/src/doc.ts#wordsIn)
+    ├── One node under another name ... a removed line and an added one, paired, the surest first; in doubt they stay two
     ├── A node's own links attach other trees, opened in place → packages/core/src/links.ts
     │     the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing
     ├── A node's name, from outside its doc
@@ -53,6 +55,15 @@ Parsing a tidied tree gives the same tree back, leader dots aside. Tidy takes pl
 ## Tree docs
 
 A section's heading is its node's label: the node's words before its leader dots, an arrow or a cross-link, without its step number, option letter, markers or asides. Words between the tree and the first section belong to the root.
+
+## One node under another name
+
+A node's name is its words, so one that got another name is a removed line and an added one, and nothing in them says they're one node. `packages/core/src/pairs.ts#pairsOf` does, once, as the two versions are read (`packages/core/src/doc.ts#docDiff`): sections, Review, the Wizard, the checks, must-read and the flags all go by it, and the diff tree still has both lines.
+
+1. **The same name**, its chips, backticks and capitals aside (`state#PAID` and `PAID`): under one node, whose own name may have changed, else the only two left of it in the doc.
+2. **A name that changed in its words**, only among those left under one node, by what no other node there says (`packages/core/src/pairs.ts#alike`): the same section or notes, half of them and a sentence or more; the same children, half of them and two or more; or the same code, where the name kept half its words or only got some or lost some. With none of those, by the name alone: words only added or only taken away, half of it at least, or most of a long one, and nothing else of the two that says otherwise.
+
+Two whose chips are other states, tables or routes are two cases, whatever else is alike. Where two would fit, neither does.
 
 ## A node's name, from outside its doc
 

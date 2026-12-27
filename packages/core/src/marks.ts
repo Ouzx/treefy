@@ -50,7 +50,9 @@ export function changeMark(f: FileChange, i: number) {
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
 export function mustReads(r: Review): Set<string> {
-  const must = new Map(r.docs.map((d) => [d.path, mustRead(parse(d.tree))]));
+  const must = new Map(
+    r.docs.map((d) => [d.path, mustRead(parse(d.tree), d.pairs)])
+  );
   const files = new Map(r.files.map((f) => [f.path, f]));
   return new Set(
     r.links
@@ -119,11 +121,15 @@ export function checksOf(
   const trees = new Map(
     r.docs.map((d) => {
       const tree = parse(d.tree);
-      return [d.path, { doc: d, tree, names: namesOf(tree) }];
+      const now = new Map(d.pairs);
+      return [d.path, { doc: d, tree, names: namesOf(tree), now }];
     })
   );
-  const at = (doc: string, id: string) =>
-    `${doc}#${trees.get(doc)?.names.get(id) ?? id}`;
+  // A node that got another name is one, by the name it has now
+  const at = (doc: string, id: string) => {
+    const d = trees.get(doc);
+    return `${doc}#${d?.names.get(d.now.get(id) ?? id) ?? id}`;
+  };
   const must = mustReads(r);
   const code = r.files.flatMap((f) =>
     (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i): Check => {
@@ -135,16 +141,20 @@ export function checksOf(
         ...(must.has(mark) && { must: true as const }),
         file: f.path,
         ...(lines && { lines }),
-        nodes: r.links
-          .filter((l) => l.file === f.path && l.hunk === i)
-          .map((l) => at(l.doc, l.node)),
+        nodes: [
+          ...new Set(
+            r.links
+              .filter((l) => l.file === f.path && l.hunk === i)
+              .map((l) => at(l.doc, l.node))
+          ),
+        ],
       };
     })
   );
   // Two nodes of one name that say the same have one mark, as one check
   const words = new Map<string, Check>();
-  for (const { doc, tree } of trees.values()) {
-    const read = mustRead(tree);
+  for (const { doc, tree, now } of trees.values()) {
+    const read = mustRead(tree, doc.pairs);
     const byId = new Map(nodes(tree));
     for (const { node, mark } of wordMarks(doc, tree)) {
       const was = words.get(mark);
@@ -152,7 +162,8 @@ export function checksOf(
         mark,
         done: marks.has(mark),
         ...((read.has(node) || was?.must) && { must: true as const }),
-        ...(byId.get(node)!.diff === "-" && { gone: true as const }),
+        ...(byId.get(node)!.diff === "-" &&
+          !now.has(node) && { gone: true as const }),
         nodes: [...(was?.nodes ?? []), at(doc.path, node)],
       });
     }
@@ -180,7 +191,9 @@ export const mustNodes = (r: Review) => {
     r.docs.flatMap((d) => {
       const tree = parse(d.tree);
       const names = namesOf(tree);
-      return [...mustRead(tree)].map((id) => `${d.path}#${names.get(id)}`);
+      return [...mustRead(tree, d.pairs)].map(
+        (id) => `${d.path}#${names.get(id)}`
+      );
     })
   );
   return [
@@ -274,8 +287,8 @@ export const revOf = (r: Review) => {
   return `w:${hash(
     JSON.stringify([
       ...r.files.map(own),
-      // What a doc attaches follows other docs too: only its own words count
-      ...r.docs.flatMap(({ attach: _, ...d }) =>
+      // What a doc attaches follows other docs too, and its pairs its words: only those count
+      ...r.docs.flatMap(({ attach: _, pairs: __, ...d }) =>
         d.status === "unchanged" ? [] : [own(d)]
       ),
     ])

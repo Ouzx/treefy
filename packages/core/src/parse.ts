@@ -141,7 +141,8 @@ const outside = (list: Span[]): Span[] =>
     "spans" in s && s.kind !== "aside" ? outside(s.spans) : [s]
   );
 
-export function parse(src: string): Tree {
+/** A block's tree; `made` is given each node that has a line, in the lines' order, as a diff tree's own order is another. */
+export function parse(src: string, made: Node[] = []): Tree {
   const tree: Tree = { legend: {}, roots: [] };
   const open: Record<View, Open[]> = { "+": [], "-": [] }; // per version: its root at column -1, then each open node
   const gaps: Partial<Record<View, Gap>> = {};
@@ -186,7 +187,9 @@ export function parse(src: string): Tree {
       continue;
     }
     if (kind === "root") {
-      start(node(list, diff), views);
+      const root = node(list, diff);
+      made.push(root);
+      start(root, views);
       for (const v of views) {
         delete gaps[v];
       }
@@ -212,6 +215,7 @@ export function parse(src: string): Tree {
       if (gap) {
         n.gap = gap;
       }
+      made.push(n);
       open[view].at(-1)!.node.children.push(n);
       for (const v of views) {
         open[v].push({ col, text: rails.length, node: n });

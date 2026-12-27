@@ -77,7 +77,7 @@ import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
-import { NamedCode, NodeCard } from "../review/NodeCard";
+import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
 import { casesOf, codeOf, oneTree, partsOf } from "../review/one";
 import type { One } from "../review/one";
 import {
@@ -112,6 +112,7 @@ import {
   autoTour,
   fromTour,
   HEAD,
+  labelsOf,
   marksOf,
   placesOf,
   readUnder,
@@ -282,10 +283,8 @@ function Walk({
   });
   const calls =
     step?.v && step.node !== undefined
-      ? nodeCalls(
-          pre,
-          step.v.doc.path,
-          step.v.m.names.get(step.node) ?? step.node
+      ? labelsOf(step.v, step.node).flatMap((x) =>
+          nodeCalls(pre, step.v!.doc.path, x)
         )
       : [];
   // As the marks are now, not as they were drawn: a step just marked is done
@@ -827,6 +826,10 @@ function Walk({
       onCheck={() => checkIts(its)}
     />
   );
+  /** Whether a node's title here is its name: one of several in a step, or the step's own where its agent gave it no other. */
+  const titled = (node?: string) =>
+    node !== undefined &&
+    (node !== step?.node || step.title === step.v?.m.names.get(node));
   /** An algorithm's words, its cases and its function in one card, as Review reads them. */
   const algo = (o: One, node: string, items: Item[]) => {
     const code = codeIn(o);
@@ -863,6 +866,7 @@ function Walk({
           news={news}
           has
           sel={pick === HEAD}
+          titled={titled(node)}
         />
       </Algo>
     );
@@ -896,6 +900,7 @@ function Walk({
           news={news}
           has={items.length + under.length > 0}
           sel={sel}
+          titled={titled(node)}
         />
         <ReadUnder at={under} goTo={goRead} />
       </>
@@ -994,7 +999,11 @@ function Walk({
         {step ? (
           <div class="wcard" key={me} data-at={JSON.stringify(step.at)}>
             <h2>
-              <Words text={step.title} />
+              {titled(step.node) ? (
+                <NodeName v={step.v!} id={step.node!} u={u} news={news} />
+              ) : (
+                <Words text={step.title} />
+              )}
               {/* The pre-review's calls on its node, behind your agent's mark; those on its code, on its cards' */}
               {calls.length > 0 && <CallPop calls={calls} cls="wcall" />}
             </h2>
@@ -1047,7 +1056,7 @@ function Walk({
                   step.parts!.slice(a, b).map((x) => (
                     <section class="wpart" key={x.node}>
                       <h3>
-                        <Words text={step.v!.m.names.get(x.node) ?? x.node} />
+                        <NodeName v={step.v!} id={x.node} u={u} news={news} />
                       </h3>
                       {algoAt(x.node, x.cases) ? (
                         algo(algoAt(x.node, x.cases)!, x.node, x.items)
@@ -1230,9 +1239,10 @@ function Context({
     calls:
       shown.length === 1 && x === shown[0]
         ? []
-        : nodeCalls(pre, v.doc.path, v.m.names.get(x) ?? x),
+        : labelsOf(v, x).flatMap((l) => nodeCalls(pre, v.doc.path, l)),
     state: stateOf(marksOf(v, x, u), m),
     changed: v.changed.has(x),
+    was: wasOf(v).has(x),
     codes: v.links.get(x)?.length,
     // Said whole under the tree
     read: shown.includes(x),

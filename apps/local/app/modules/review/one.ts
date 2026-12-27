@@ -21,7 +21,7 @@ import { algosOf } from "./algorithms";
 import type { Algo } from "./algorithms";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
-import { nameOf } from "./prose";
+import { beforeOf, nameOf } from "./prose";
 import type { News } from "./since";
 
 /** The place of what no node of a tree doc holds, as if it were a doc: the tree's last branch, Everything else. */
@@ -56,6 +56,8 @@ export interface One {
   from?: string;
   /** The change gave it another place under the same node, and no other word. */
   turned?: true;
+  /** Its name before, where the change gave it another. */
+  before?: string;
   kind: Kind;
   /** The must-read marker is on its own line. */
   must: boolean;
@@ -78,7 +80,7 @@ export interface One {
 export const partsOf = (o: Pick<One, "pairs">) =>
   o.pairs.flatMap((p) => [p.now, p.was].filter((x): x is Part => !!x));
 
-/** A doc's node, one the change reworded or moved with its line before, each removed one still in its place. */
+/** A doc's node, one the change renamed, reworded or moved with its line before, each removed one still in its place. */
 export interface Joined {
   id: string;
   n: Node;
@@ -92,9 +94,9 @@ export interface Joined {
 
 const joinedBy = new WeakMap<DocView, Joined[]>();
 /**
- * A doc's nodes, a node the change reworded or moved as one: its removed line and its added line, by their name, in the same place first,
- * else the only two of that name in the doc. What still hangs under the removed line goes with it. Worked out once a doc, as each node
- * of it drawn asks.
+ * A doc's nodes, a node the change renamed, reworded or moved as one: its removed line and its added line, as the core pairs them
+ * (packages/core/src/pairs.ts#pairsOf). What still hangs under the removed line goes with it. Worked out once a doc, as each node of it
+ * drawn asks.
  */
 export function joined(v: DocView): Joined[] {
   const had = joinedBy.get(v);
@@ -103,34 +105,8 @@ export function joined(v: DocView): Joined[] {
   }
   const { m } = v;
   const upOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf(".")));
-  const removed = m.order.filter((id) => m.byId.get(id)!.diff === "-");
-  const added = m.order.filter((id) => m.byId.get(id)!.diff === "+");
-  const was = new Map<string, string>();
-  const gone = new Map<string, string>();
-  const pair = (near: boolean) => {
-    // A root's name is its whole line: its two lines are one root whatever they say
-    const place = (id: string) =>
-      id.includes(".") ? `${near ? upOf(id) : ""} ${m.names.get(id)}` : "";
-    const news = Map.groupBy(
-      added.filter((id) => !was.has(id)),
-      place
-    );
-    for (const [at, olds] of Map.groupBy(
-      removed.filter((id) => !gone.has(id)),
-      place
-    )) {
-      const to = news.get(at) ?? [];
-      // Far apart, only two of a name are surely one node
-      if (near || (olds.length === 1 && to.length === 1)) {
-        olds.slice(0, to.length).forEach((id, i) => {
-          was.set(to[i]!, id);
-          gone.set(id, to[i]!);
-        });
-      }
-    }
-  };
-  pair(true);
-  pair(false);
+  const gone = new Map(v.doc.pairs);
+  const was = new Map([...gone].map(([before, now]) => [now, before]));
   const left = new Map<string, Joined[]>();
   const walk = (n: Node, id: string): Joined[] => {
     const kids = n.children.flatMap((c, i) => walk(c, `${id}.${i}`));
@@ -473,6 +449,7 @@ export function oneTree(
           from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
         }),
       ...(!read && x?.turned && { turned: true as const }),
+      before: beforeOf(pairs, had),
       kind:
         (said === "" || said === "code") && place && kinds[1] ? "chg" : said,
       must: partsOf({ pairs }).some(mustAt),
@@ -656,17 +633,17 @@ export function beside(
   return down ? walk.find(after) : walk.findLast((o) => !after(o));
 }
 
-/** A node in the change read again, by its key: the one of its name in its doc, wherever that is now. */
+/** A node in the change read again, by its key: the one of its name in its doc, wherever that is now, else the one that had that name before the change. */
 export function sameIn(tree: OneTree, key: string): One | undefined {
   const doc = key.slice(0, key.indexOf("#"));
-  const look = (x: One): One | undefined => {
-    if (x.key === key) {
+  const look = (x: One, is: (x: One) => boolean): One | undefined => {
+    if (is(x)) {
       return x;
     }
     for (const k of x.kids) {
       const got =
         (doc === LOOSE || partsOf(k).some((p) => p.v.doc.path === doc)) &&
-        look(k);
+        look(k, is);
       if (got) {
         return got;
       }
@@ -674,7 +651,16 @@ export function sameIn(tree: OneTree, key: string): One | undefined {
     return undefined;
   };
   const top = tree.at(key === LOOSE || doc === LOOSE ? LOOSE : doc);
-  return top && look(top);
+  return (
+    top &&
+    (look(top, (x) => x.key === key) ??
+      look(top, (x) =>
+        x.pairs.some(
+          ({ now, was }) =>
+            now && was && keyOf(was) === key.replace(/#-?/, "#-")
+        )
+      ))
+  );
 }
 
 /** Everything else, or a group of it: always at the root's end. */

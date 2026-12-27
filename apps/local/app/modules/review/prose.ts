@@ -1,10 +1,10 @@
 import { markers, merge } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
-import { DEL, DEL_, INS, INS_ } from "../../shared/chips";
+import { chipped, DEL, DEL_, INS, INS_ } from "../../shared/chips";
 import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
-import type { One, Pair, Part } from "./one";
+import type { Had, One, Pair, Part } from "./one";
 
 /** A code place a node names, as its reference writes it. */
 export interface Ref {
@@ -226,23 +226,49 @@ const blank: Line = { op: " ", text: "" };
 const each = (lines: readonly Line[]) =>
   lines.flatMap((l) => [l, { op: l.op, text: "" }]);
 
+/** What a node was called and is, where the change gave it another name. */
+const renamedOf = ({ now, was }: Pair) => {
+  const [before, after] = [was, now].map((p) => (p ? nameOf(p) : ""));
+  return before && after && before !== after ? { before, after } : undefined;
+};
+/** The name a row's node had, where the change gave it another: its last doc's that names it, as the row's own name is. */
+export const beforeOf = (pairs: readonly Pair[], had: readonly Had[] = []) => {
+  const i = pairs.findLastIndex((p) => nameOf((p.now ?? p.was)!));
+  // As you left it, it was that already
+  return i === -1 || had[i] === true ? undefined : renamedOf(pairs[i]!)?.before;
+};
+
 /**
  * What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away; first
- * a marker it put on or took off, as nothing else in it says that. A doc's sections that no node holds are read with its first node.
+ * a marker it put on or took off, as nothing else in it says that, and the name it had, where its title doesn't say it (`before`). A
+ * doc's sections that no node holds are read with its first node.
  */
-export function linesOf(o: Pick<One, "kind" | "pairs" | "had">): Line[] {
+export function linesOf(
+  o: Pick<One, "kind" | "pairs" | "had" | "before">
+): Line[] {
   const whole = o.kind === "add" || o.kind === "del";
   const lines = o.pairs.flatMap((pair, k): Line[] => {
     const had = o.had?.[k];
+    const name = renamedOf(pair);
+    const named: Line[] =
+      name && name.before !== o.before
+        ? each([
+            { op: "-", text: literal(name.before) },
+            { op: "+", text: literal(name.after) },
+          ])
+        : [];
     // As you left them; or what moved in them since you read them
     return had === true
       ? wordsNow(pair, k).map((text) => ({ op: " ", text }))
       : had
-        ? between(had, wordsNow(pair), (x) => x).map(({ op, of }) => ({
-            op,
-            text: of,
-          }))
-        : [...marksOf(pair, k), ...pairLines(pair, k)];
+        ? [
+            ...named,
+            ...between(had, wordsNow(pair), (x) => x).map(({ op, of }) => ({
+              op,
+              text: of,
+            })),
+          ]
+        : [...named, ...marksOf(pair, k), ...pairLines(pair, k)];
   });
   return whole ? lines.map((l) => ({ op: " ", text: l.text })) : lines;
 }
@@ -551,32 +577,48 @@ const attrsOf = (s: string) =>
  * a doc a word, its node's or its own title, its path the one its repo's link means.
  */
 const drawn = (text: string, docOf: DocOf) =>
-  render(text)
-    .replaceAll(
-      /<button type="button" class="s-wiki" ([^>]*)>([^<]*)<\/button>/g,
-      (_, at: string, words: string) => {
-        const { doc, node } = attrsOf(at);
-        const own = words !== doc && words !== `${doc} › ${node}`;
-        const to = docOf(doc!);
-        const names = to
-          ? at.replace(
-              /data-doc="[^"]*"/,
-              () => `data-doc="${escape(to.path)}"`
-            )
-          : at;
-        return `<button type="button" class="hereref" ${names}>${own ? words : (node ?? escape(to?.title ?? linked({ doc: doc! })))}</button>`;
-      }
-    )
-    // A web address changed in part is words: a link of both halves goes nowhere. And no mark stays in a tag
-    .replaceAll(
-      /<a href="([^"]*)"[^>]*>(.*?)<\/a>/gs,
-      (link, to: string, words: string) => (MARK.test(to) ? words : link)
-    )
+  tagged(
+    render(text)
+      .replaceAll(
+        /<button type="button" class="s-wiki" ([^>]*)>([^<]*)<\/button>/g,
+        (_, at: string, words: string) => {
+          const { doc, node } = attrsOf(at);
+          const own = words !== doc && words !== `${doc} › ${node}`;
+          const to = docOf(doc!);
+          const names = to
+            ? at.replace(
+                /data-doc="[^"]*"/,
+                () => `data-doc="${escape(to.path)}"`
+              )
+            : at;
+          return `<button type="button" class="hereref" ${names}>${own ? words : (node ?? escape(to?.title ?? linked({ doc: doc! })))}</button>`;
+        }
+      )
+      // A web address changed in part is words: a link of both halves goes nowhere. And no mark stays in a tag
+      .replaceAll(
+        /<a href="([^"]*)"[^>]*>(.*?)<\/a>/gs,
+        (link, to: string, words: string) => (MARK.test(to) ? words : link)
+      )
+  );
+/** HTML with the marks of a change in it as tags, none in another tag. */
+const tagged = (html: string) =>
+  html
     .replaceAll(/<[^>]*>/g, (tag) => tag.replaceAll(MARKS, ""))
     .replaceAll(INS_, "</ins>")
     .replaceAll(DEL_, "</del>")
     .replaceAll(INS, "<ins>")
     .replaceAll(DEL, "<del>");
+/** A name the change gave a node, as HTML, its words marked as any changed ones are beside the ones it had. */
+export const renamed = (before: string, name: string) =>
+  tagged(
+    seen(
+      chipped(
+        escape(
+          both(before, name) ?? `${DEL}${before}${DEL_}${INS}${name}${INS_}`
+        )
+      )
+    )
+  );
 
 /** A stretch of what a node says, as HTML; folded, `more` paragraphs the change leaves alone. */
 export interface Stretch {

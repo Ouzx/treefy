@@ -19,6 +19,8 @@ export interface Decor {
   share?: number;
   /** Its line, notes or section changed. */
   changed?: boolean;
+  /** The line the change adds is a node it had before, reworded or moved: changed, not new. */
+  was?: boolean;
   /** The code changes it explains: its dot says it has some. */
   codes?: number;
   /** The nodes a fold hides under it. */
@@ -119,7 +121,7 @@ const tone = (d?: string) => (d === "+" ? "add" : d === "-" ? "del" : "");
 const sign = (d?: string) => (d === "+" ? "+" : d === "-" ? "−" : "");
 
 function Block({
-  g,
+  g: at,
   p,
   full,
   grow,
@@ -129,7 +131,8 @@ function Block({
   full: boolean;
   grow?: number;
 }) {
-  const d = p.decor?.(g.id) ?? {};
+  const d = p.decor?.(at.id) ?? {};
+  const g = d.was ? { ...at, diff: undefined } : at;
   const cls = [
     "grp press",
     g.gap && "gap",

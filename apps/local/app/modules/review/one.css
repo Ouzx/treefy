@@ -393,14 +393,16 @@
 .says :is(li, p, code) {
   color: inherit;
 }
-.says ins {
+:is(.says, .onetitle) ins,
+.wcard :is(h2, h3) ins {
   padding: 1px 0;
   border-radius: 3px;
   background: var(--add-word);
   text-decoration: none;
   box-decoration-break: clone;
 }
-.says del {
+:is(.says, .onetitle) del,
+.wcard :is(h2, h3) del {
   padding: 1px 0;
   border-radius: 3px;
   background: var(--del-word);
@@ -408,7 +410,8 @@
   text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent);
   box-decoration-break: clone;
 }
-.says del:has(+ ins) {
+:is(.says, .onetitle) del:has(+ ins),
+.wcard :is(h2, h3) del:has(+ ins) {
   margin-right: 3px;
 }
 .says pre.sd {

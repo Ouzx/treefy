@@ -17,11 +17,12 @@ import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
 import { hadOf, pairAt } from "./one";
 import type { One } from "./one";
-import { linesOf, prose, refsOf } from "./prose";
+import { beforeOf, linesOf, nameOf, prose, refsOf } from "./prose";
 import type { News } from "./since";
+import { Named } from "./Title";
 
-/** What a node says: the doc's nodes it stands for, how it changed, and what its words are to you since your last check. */
-type Says = Pick<One, "key" | "kind" | "pairs" | "had">;
+/** What a node says: the doc's nodes it stands for, how it changed, what its words are to you since your last check, and the name it had, where the title over it says it. */
+type Says = Pick<One, "key" | "kind" | "pairs" | "had" | "before">;
 
 /** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
 function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
@@ -39,7 +40,31 @@ function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
             : "",
     pairs: pair ? [pair] : [],
     ...(had && { had: [had] }),
+    before: pair && beforeOf([pair], [had]),
   };
+}
+
+/** A node's name as the title over its words, what the change did to it marked: those don't say it again (`titled`). */
+export function NodeName({
+  v,
+  id,
+  u,
+  news,
+}: {
+  v: DocView;
+  id: string;
+  u: Units;
+  news?: News;
+}) {
+  const { before } = saysOf(v, id, u, news);
+  return (
+    <Named
+      name={
+        before === undefined ? (v.m.names.get(id) ?? id) : nameOf({ v, id })
+      }
+      before={before}
+    />
+  );
 }
 
 /** A doc as a review reads it, its sections with it: the review's, else, for one the change leaves alone, once its text is read. */
@@ -162,7 +187,7 @@ export function NodeWords({ says, has }: { says: Says; has: boolean }) {
   );
 }
 
-/** A node's words under a title drawn elsewhere: a Wizard step's, whose tree and heading name it. */
+/** A node's words under a title drawn elsewhere: a Wizard step's, its name (`titled`, NodeName) or what your agent calls it. */
 export function NodeCard({
   v,
   id,
@@ -170,6 +195,7 @@ export function NodeCard({
   news,
   has,
   sel,
+  titled = false,
 }: {
   v: DocView;
   id: string;
@@ -178,8 +204,12 @@ export function NodeCard({
   has: boolean;
   /** What the keys act on: no change of it is picked. */
   sel?: boolean;
+  titled?: boolean;
 }) {
-  const says = useMemo(() => saysOf(v, id, u, news), [v, id, u, news]);
+  const says = useMemo(() => {
+    const { before, ...rest } = saysOf(v, id, u, news);
+    return titled ? { ...rest, before } : rest;
+  }, [v, id, u, news, titled]);
   return (
     <div
       class={`nodecard ${sel ? "sel" : ""}`}

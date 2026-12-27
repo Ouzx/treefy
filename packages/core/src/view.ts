@@ -57,22 +57,31 @@ const MUST = /(?:^|·)\s*must[\s-]?read(?![\p{L}\d])/iu;
 
 /**
  * The ids of a tree's must-read nodes: each whose line or notes carry a marker the legend names must read, and every node under
- * it. Their changes are read first, and checked one at a time.
+ * it. In a diff tree, one node before the change and after it (`pairs`, as `docDiff` gives them) is must-read where either is. Their
+ * changes are read first, and checked one at a time.
  */
-export function mustRead(tree: Tree): Set<string> {
+export function mustRead(
+  tree: Tree,
+  pairs: readonly (readonly [string, string])[] = []
+): Set<string> {
   const must = new Set(
     Object.keys(tree.legend).filter((m) => MUST.test(tree.legend[m]!))
   );
   const out = new Set<string>();
   const walk = (n: Node, id: string, on: boolean) => {
-    const here = on || markers(n).some((m) => must.has(m));
+    const here = on || out.has(id) || markers(n).some((m) => must.has(m));
     if (here) {
       out.add(id);
     }
     n.children.forEach((c, i) => walk(c, `${id}.${i}`, here));
   };
-  if (must.size) {
+  for (let more = must.size > 0; more;) {
     tree.roots.forEach((r, i) => walk(r, `${i}`, false));
+    const half = pairs.filter(([was, now]) => out.has(was) !== out.has(now));
+    more = half.length > 0;
+    for (const id of half.flat()) {
+      out.add(id);
+    }
   }
   return out;
 }

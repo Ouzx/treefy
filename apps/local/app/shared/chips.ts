@@ -81,8 +81,8 @@ export function codeChip(ref: CodeRef, text = written(ref)) {
   return `${codeTag(ref, text)}${as(c.lead)}${escape(c.value)}${as(c.tail)}</span>`;
 }
 
-/** Whether HTML may hold a chip at all: a word, `#` and more; and whether it may hold a reference to code, by a file's extension. */
-const MAY = /[a-z]#[^\s<]/;
+/** Whether HTML may hold a chip at all: a word, `#` and more, a mark's end too; and whether it may hold a reference to code, by a file's extension. */
+const MAY = /[a-z]#(?:\u{FEFF}|[^\s<])/u;
 const MAY_NAME = /[\w-]\.[A-Za-z]/;
 /** The elements whose words are drawn as they are: code, and what's pressed. */
 const KEEP = /^<(\/?)(?:code|pre|kbd|a|button)\b/i;
@@ -109,21 +109,36 @@ const SPLIT = new RegExp(
 );
 /**
  * Text whose chips changed in part, each as two whole ones, the one before and the one now: half a value says nothing. An HTTP route in
- * quotes stays one, a method or a word of its path changed in it.
+ * quotes stays one, a method or a word of its path changed in it. A word made a chip is one come whole, as no word of it went; a chip
+ * made a word again is that one gone, and the word.
  */
 const apart = (html: string) =>
   html.replaceAll(SPLIT, (all: string, kind: string, value: string) => {
     const marks = value.match(MARKS) ?? [];
-    if (marks[0] !== INS && marks[0] !== DEL) {
+    if (!marks.length || !pieces(`${kind}x`)[0]?.chip) {
       return all;
     }
-    const was = value.replaceAll(COME, "").replaceAll(MARKS, "");
-    const now = value.replaceAll(GONE, "").replaceAll(MARKS, "");
+    // The mark its kind is in, opened before it, where one ends in the value
+    const from = marks[0] === INS_ ? INS : marks[0] === DEL_ ? DEL : undefined;
+    const was = `${from ?? ""}${value}`
+      .replaceAll(COME, "")
+      .replaceAll(MARKS, "");
+    const now = `${from ?? ""}${value}`
+      .replaceAll(GONE, "")
+      .replaceAll(MARKS, "");
+    if (from) {
+      const [old, come] = [was, now].map((x) => x.replaceAll("&quot;", ""));
+      const past = marks.at(-1) === from;
+      return !old || !come
+        ? all
+        : from === INS
+          ? `${old === come ? "" : `${INS_}${DEL}${old}${DEL_}${INS}`}${kind}${now}${past ? "" : INS_}`
+          : `${kind}${was}${DEL_}${INS}${come}${INS_}${past ? DEL : ""}`;
+    }
     const bare = (s: string) => s.replace(/[.,;:!?…'’]+$/, "");
     const route = (s: string) => isRoute(chipOf(kind + plain(s)).parts);
     if (
       bare(was) === bare(now) ||
-      !pieces(`${kind}x`)[0]?.chip ||
       (value.startsWith("&quot;") && route(was) && route(now))
     ) {
       return all;

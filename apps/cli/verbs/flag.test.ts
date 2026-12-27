@@ -102,7 +102,7 @@ describe("a change's flags by their ids", () => {
 
   test("a link the change broke in a repo it isn't in: named as any flag, and left till it's fixed or answered", async () => {
     const { wt } = workspace();
-    await say(wt, ["node", "set", "docs/job.md#send it", "Ship it → out"]);
+    await say(wt, ["node", "set", "docs/job.md#send it", "Send it out"]);
     await say(wt, ["doc", "move", "docs/job.md", "docs/send.md"]);
     fx.commit(wt, {}, "rename");
     const [one] = await data(wt, ["flags"]);

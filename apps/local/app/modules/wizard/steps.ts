@@ -10,7 +10,7 @@ import { algosOf } from "../review/algorithms";
 import { changesAt, changesFor } from "../review/cards";
 import type { Item } from "../review/cards";
 import { covers, joined, marksOf as marksIn, partsOf } from "../review/one";
-import type { Joined, One } from "../review/one";
+import type { One } from "../review/one";
 import { short } from "../review/Review";
 import type { News } from "../review/since";
 import type { Fold } from "./walk";
@@ -44,25 +44,23 @@ export interface Step {
 }
 
 const before = new WeakMap<DocView, ReadonlyMap<string, string>>();
-/** The lines a doc's reworded and moved nodes had before the change, by their ids after it: the two are one node, read once. */
+/** The lines a doc's renamed, reworded and moved nodes had before the change, by their ids after it (`DocDiff.pairs`): the two are one node, read once. */
 export function wasOf(v: DocView) {
   let was = before.get(v);
   if (!was) {
-    const all = new Map<string, string>();
-    const walk = (list: readonly Joined[]) => {
-      for (const x of list) {
-        if (x.was !== undefined) {
-          all.set(x.id, x.was);
-        }
-        walk(x.kids);
-      }
-    };
-    walk(joined(v));
-    was = all;
+    was = new Map(v.doc.pairs?.map(([before, now]) => [now, before]));
     before.set(v, was);
   }
   return was;
 }
+/** What a node goes by in what your agent says of the change: its name, and the one it had where the change gave it another. */
+export const labelsOf = (v: DocView, id: string) => [
+  ...new Set(
+    [id, wasOf(v).get(id)].flatMap((x) =>
+      x === undefined ? [] : [v.m.names.get(x) ?? x]
+    )
+  ),
+];
 /** What there is to review in a node, before and after: its words' marks and its code's, once each; undefined for none. */
 export function marksOf(v: DocView, id: string, u: Units) {
   const keys = [id, wasOf(v).get(id)].flatMap(
@@ -289,12 +287,16 @@ export function fromTour(
   const out: Step[] = [];
   for (const s of t.steps) {
     const v = s.at.doc ? views.find((x) => x.doc.path === s.at.doc) : undefined;
-    // A node reworded is there twice, its line before and its line now, by one name: the one the change leaves
+    // A node reworded is there twice, its line before and its line now: the one the change leaves, by either's name
     const named =
       v && s.at.node !== undefined
         ? [...v.m.names].flatMap(([id, n]) => (n === s.at.node ? [id] : []))
         : [];
-    const at = named.find((id) => v!.m.byId.get(id)!.diff !== "-") ?? named[0];
+    const [gone] = named;
+    const at =
+      named.find((id) => v!.m.byId.get(id)!.diff !== "-") ??
+      v?.doc.pairs?.find(([was]) => was === gone)?.[1] ??
+      gone;
     const node = v && at !== undefined ? (readWith(v, at) ?? at) : undefined;
     const whole = v && node !== undefined ? wholeOf(r, v, node, u) : undefined;
     const same = whole?.cases && out.find((x) => x.v === v && x.node === node);
@@ -408,7 +410,7 @@ export function autoTour(
       const w = weigh(hunksOf(items), !items.length);
       const first = firstOf(items, keys, u, pre, doubted, {
         doc: v.doc.path,
-        labels: [id, ...(cases ?? [])].map((x) => v.m.names.get(x) ?? x),
+        labels: [id, ...(cases ?? [])].flatMap((x) => labelsOf(v, x)),
       });
       out.push({
         title: short(label),

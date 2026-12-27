@@ -32,7 +32,7 @@ export const plural = (n: number, word: string) =>
 const guarded = ({ files, docs }: Loaded) =>
   new Set(
     docs.flatMap(({ doc, refs }) =>
-      [...mustRead(parse(doc.tree))].flatMap((id) =>
+      [...mustRead(parse(doc.tree), doc.pairs)].flatMap((id) =>
         (refs.get(id) ?? []).flatMap((r) => {
           const hit = r.path ? resolve(files["+"], doc.path, r.path) : [];
           return hit.length === 1 ? hit : [];
@@ -104,53 +104,10 @@ export async function unexplained(
   return { flags, needless: spare };
 }
 
-/**
- * Nodes reworded: in each run of changed siblings, the removed nodes paired in order with the added ones that took their place.
- * Under a reworded parent the removed children sit under its old words and the added ones under its new words, so those pair too.
- */
-function twins(all: [string, Node][]) {
-  const out = new Map<string, string>();
-  const byId = new Map(all);
-  const kids = (id: string) =>
-    byId.get(id)!.children.map((c, i): [string, Node] => [`${id}.${i}`, c]);
-  const pair = (removed: [string, Node][], added: [string, Node][]) =>
-    removed.forEach(([id], i) => {
-      const twin = added[i]?.[0];
-      if (twin) {
-        (out.set(id, twin), out.set(twin, id));
-      }
-    });
-  const runs = (list: [string, Node][]) => {
-    let run: [string, Node][] = [];
-    for (const kid of [...list, undefined]) {
-      if (kid?.[1].diff) {
-        run.push(kid);
-      } else {
-        (pair(
-          run.filter(([, n]) => n.diff === "-"),
-          run.filter(([, n]) => n.diff === "+")
-        ),
-          (run = []));
-      }
-    }
-  };
-  runs(all.filter(([id]) => !id.includes(".")));
-  for (const [id, n] of all) {
-    runs(kids(id));
-    const twin = n.diff === "-" && out.get(id);
-    const loose = (list: [string, Node][], d: Diff) =>
-      list.filter(([k, c]) => c.diff === d && !out.has(k));
-    if (twin) {
-      pair(loose(kids(id), "-"), loose(kids(twin), "+"));
-    }
-  }
-  return out;
-}
-
 /** Words with each link by its place alone: the same before and after what the links name got another name. */
 const linkless = (lines: readonly string[]) =>
   lines.join("\n").replaceAll(/\[\[[^[\]\n]+\]\]/g, "[[]]");
-/** Whether a node's change is of its links alone, as when a doc or a node they name was renamed: `was`, a reworded one's old line, else itself; `ids`, both. */
+/** Whether a node's change is of its links alone, as when a doc or a node they name was renamed: `was`, its line before where that is another, else itself; `ids`, both. One whose two lines say the same moved. */
 function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
   const notes = [...new Set([...n.notes, ...was.notes])];
   const said = (side: Diff) =>
@@ -161,6 +118,7 @@ function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
       ].map(textOf)
     );
   return (
+    (n === was || textOf(n.spans) !== textOf(was.spans)) &&
     said("+") === said("-") &&
     doc.sections.every((s) => {
       const side = (d: Diff) =>
@@ -173,7 +131,7 @@ function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
  * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a change of a
- * node's links alone, as what they name gets another name. A node reworded is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
+ * node's links alone, as what they name gets another name. A node renamed, reworded or moved (`DocDiff.pairs`) is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
  */
 export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   const flags: Flag[] = [];
@@ -185,8 +143,16 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       links.filter((l) => l.doc === out(doc.path)).map((l) => l.node)
     );
     const code = (id: string) => refs.get(id)!.some((r) => r.path);
-    const below = (id: string) =>
-      all.filter(([x]) => x === id || x.startsWith(`${id}.`)).map(([x]) => x);
+    const place = new Map(all.map(([id], i) => [id, i]));
+    /** A node and all under it: a run of the list, so a doc whose every node changed is read once, not once a node. */
+    const below = (id: string) => {
+      const from = place.get(id)!;
+      let to = from + 1;
+      while (all[to]?.[0].startsWith(`${id}.`)) {
+        to++;
+      }
+      return all.slice(from, to).map(([x]) => x);
+    };
     // Navigation, a node that names no code and attaches other trees (it or a node below it), needs none behind it
     const nav = (id: string) =>
       !below(id).some(code) &&
@@ -195,13 +161,20 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       nav(id) ||
       below(id).some((x) => linked.has(x)) ||
       (!below(id).some(code) && linked.has(up(id).find(code) ?? ""));
-    const twin = twins(all);
+    const twin = new Map(
+      (doc.pairs ?? []).flatMap(([was, now]) => [
+        [was, now],
+        [now, was],
+      ])
+    );
+    const said = new Set(
+      doc.sections
+        .filter((s) => wordsIn(s).some((l) => l[0] !== " "))
+        .map((s) => s.node)
+    );
     const quiet = new Set<string>();
     for (const [id, n] of all) {
-      const section = doc.sections.some(
-        (s) => s.node === id && wordsIn(s).some((l) => l[0] !== " ")
-      );
-      if (!n.diff && !n.notes.some((x) => x.diff) && !section) {
+      if (!n.diff && !n.notes.some((x) => x.diff) && !said.has(id)) {
         continue;
       }
       const other = twin.get(id);

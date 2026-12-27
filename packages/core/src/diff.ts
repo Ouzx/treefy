@@ -1,5 +1,6 @@
 import type { Tree } from "./parse";
 import { rows } from "./tidy";
+import type { Row } from "./tidy";
 
 /** One step of an edit script: an item both lists keep (' '), one only the first has ('-'), or one only the second has ('+'). */
 export type Step<T> =
@@ -174,14 +175,14 @@ function removedFirst<T>(steps: Step<T>[]): Step<T>[] {
   return out.concat(added);
 }
 
-/**
- * Two versions of a plain tree as one diff tree, in a diff fence: the tidied tree after
- * the change, with each removed line where it was. Lines are compared by what they say and
- * how deep they sit, so re-drawn rails and re-padded leader dots are not changes.
- */
-export function diff(before: Tree, after: Tree): string {
-  const out = merge(rows(before), rows(after), (x, y) => x.key === y.key).map(
-    (s) => `${s.op}${(s.b ?? s.a).text}`
-  );
-  return `\`\`\`diff\n${out.map((l) => `${l.trimEnd()}\n`).join("")}\`\`\`\n`;
-}
+/** Two versions of a plain tree, line by line: compared by what they say and how deep they sit, so re-drawn rails and re-padded leader dots are not changes. */
+export const treeSteps = (before: Tree, after: Tree): Step<Row>[] =>
+  merge(rows(before), rows(after), (x, y) => x.key === y.key);
+/** Those lines as one diff tree, in a diff fence: the tidied tree after the change, with each removed line where it was. */
+export const drawSteps = (steps: readonly Step<Row>[]) =>
+  `\`\`\`diff\n${steps
+    .map((s) => `${`${s.op}${(s.b ?? s.a).text}`.trimEnd()}\n`)
+    .join("")}\`\`\`\n`;
+/** Two versions of a plain tree as one diff tree. */
+export const diff = (before: Tree, after: Tree): string =>
+  drawSteps(treeSteps(before, after));

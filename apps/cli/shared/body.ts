@@ -54,7 +54,9 @@ export function reviewMarkdown(
       new Map(nodes(parse(d.tree)).map(([id, n]) => [id, label(n)])),
     ])
   );
-  const must = new Map(r.docs.map((d) => [d.path, mustRead(parse(d.tree))]));
+  const must = new Map(
+    r.docs.map((d) => [d.path, mustRead(parse(d.tree), d.pairs)])
+  );
   for (const f of r.files) {
     out.push(
       `- ${f.path} (${[`${f.status}${f.from ? ` from ${f.from}` : ""}`, modeSaid(f)].filter(Boolean).join(", ")})`

@@ -29,6 +29,7 @@ Legend: ① must read
 │     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), and what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
+│   │     a node renamed, reworded or moved is one, before and after, for all that reads the review ← see [[docs/tree#One node under another name]]
 │   │     one that is a tree doc on one side alone is a plain file on the other: its lines are read as a file's too, as no tree holds what that one says
 │   ├── Unchanged → kept when a node explains a hunk
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review/target.ts#parts)
@@ -59,6 +60,7 @@ Legend: ① must read
 │   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)
 │   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
+│   │     a node renamed, reworded or moved is one flag at most, on its line now; one replaced by another is two (packages/core/src/pairs.ts#pairsOf)
 │   │     a change of its links alone asks for none, nor does the doc's new title or legend, which are only shown (packages/core/src/review/flags.ts#linksAlone)
 │   ├── A stale reference → packages/core/src/review/flags.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
@@ -81,6 +83,7 @@ Legend: ① must read
     ├── A pre-review's ✗ and ? → a fresh agent's calls on the change's places; its ✓ skimmed, no mark for it in Review → packages/core/src/notes.ts#tourFor ← see [[docs/notes]]
     ├── Doubts → where the agent was unsure, on the hunks that add their lines → packages/core/src/notes.ts#doubtsIn
     └── Must-read changes → each hunk tied to a must-read node, as a doc's legend marks it → packages/core/src/marks.ts#mustReads
+          must-read before the change or after it, so a mark that went with a node's name hides nothing (packages/core/src/view.ts#mustRead)
           a sign on the node that sets it, in Review's tree (packages/core/src/view.ts#mustRead)
 ```
 
