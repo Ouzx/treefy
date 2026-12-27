@@ -341,24 +341,30 @@ test.describe("the frame holds what a review needs, and no more", () => {
       })
     ).toEqual(["", "1.3", "1.25", "14px"]);
     await page.keyboard.press("KeyP");
-    await expect(page.locator(".sbody2 .srow .sl")).toHaveText([
-      "Theme",
-      "Colors",
-      "Size",
-      "Start in zen",
-      "Picture",
-      "Lines around a change",
-      "Minimap",
-      "Text size",
-      "Tab width",
-      "Wrap long lines",
-      "Session tab",
-      "Send my verdict to GitHub",
-      "Mark files Viewed on GitHub",
-      "Chime when you check",
-      "Record how I use treefy",
-      "Settings",
-    ]);
+    const left: Record<string, string[]> = {};
+    for (const tab of await page.locator(".snav [role=tab]").all()) {
+      await tab.click();
+      left[(await tab.textContent())!] = await page
+        .locator(".sbody2 .srow .sl")
+        .allTextContents();
+    }
+    expect(left).toEqual({
+      Look: ["Theme", "Colors", "Size"],
+      Background: ["Picture"],
+      "Motion and sound": ["Reduce motion", "Chime when you check"],
+      Window: ["Start in zen", "Session tab"],
+      Code: [
+        "Lines around a change",
+        "Minimap",
+        "Text size",
+        "Tab width",
+        "Wrap long lines",
+      ],
+      GitHub: ["Send my verdict to GitHub", "Mark files Viewed on GitHub"],
+      "Your data": ["Record how I use treefy", "Start over"],
+      "Linked repos": [],
+      "Review marks": ["Start over"],
+    });
   });
 
   test("Help opens on a review's keys beside the marks it meets, whole with no scroll; the box has no command for what went", async ({
@@ -404,7 +410,7 @@ test.describe("the side the keys act on, in a neon light", () => {
     }) => {
       await page.emulateMedia({ reducedMotion: motion });
       await go(page, `#wizard?entry=${steep}&step=0`);
-      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.12);
+      expect((await lights(page)).map((x) => x || 0)).not.toContain(0.22);
       await page.keyboard.press("KeyD");
       if (motion === "no-preference") {
         await expect
@@ -412,10 +418,10 @@ test.describe("the side the keys act on, in a neon light", () => {
           .toBeGreaterThan(0.9);
       }
       await page.waitForTimeout(motion === "reduce" ? 60 : 1300);
-      expect(await lights(page)).toEqual([0, 0.12]);
+      expect(await lights(page)).toEqual([0, 0.22]);
       await page.keyboard.press("KeyA");
       await page.waitForTimeout(motion === "reduce" ? 60 : 1400);
-      expect(await lights(page)).toEqual([0.12, 0]);
+      expect(await lights(page)).toEqual([0.22, 0]);
       // It takes no press, and a press puts it out
       await page.locator(".wmain .chg .ch").first().click();
       await expect(page.locator("html")).not.toHaveClass(/keyed/);
@@ -440,13 +446,13 @@ test("the light follows Review's panes: D lights the code, A the tree", async ({
   await page.keyboard.press("KeyD");
   await page.waitForTimeout(1400);
   const [tree, code] = await lit();
-  expect([tree![1], code![1]]).toEqual(["0", "0.12"]);
+  expect([tree![1], code![1]]).toEqual(["0", "0.22"]);
   expect(
     Math.abs(code![0]! - (await wide(".onepanes > .chgpane")))
   ).toBeLessThan(16);
   await page.keyboard.press("KeyA");
   await page.waitForTimeout(1400);
-  expect((await lit()).map(([, on]) => on)).toEqual(["0.12", "0"]);
+  expect((await lit()).map(([, on]) => on)).toEqual(["0.22", "0"]);
   expect(
     Math.abs(tree![0]! - (await wide(".onepanes > .flowpane")))
   ).toBeLessThan(16);

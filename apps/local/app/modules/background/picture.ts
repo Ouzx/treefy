@@ -1,19 +1,27 @@
 import { computed, effect, signal } from "@preact/signals";
 
+import { media } from "../../shared/media";
+import { still } from "../../shared/still";
 import { settings, src } from "../../store";
+import type { Settings } from "../../store";
+import type { Paint } from "./paint";
+import { SCENES } from "./scenes";
 import { bandOf, tone } from "./tone";
 import type { Band, Rgb } from "./tone";
-import { wood } from "./wood";
 
 /** The most pixels a picture is made in, across: more would show on no screen through its blur, and cost each redraw. */
 const MOST = 2560;
+/** The most a layer that moves over it is: a large soft shape, which more would only make dearer to lay on each time it steps. */
+const LAYER = 800;
 /** The least work at a go, in ms, before the page has its turn. */
 const TURN = 6;
+/** A picture small, in Settings, as many pixels across as a sharp screen shows of it. */
+const SMALL = { h: 176, soft: 0, w: 280 };
 
 /** Yours, as a file; `undefined` till it's read, `null` where there is none. */
 const own = signal<Blob | null | undefined>(undefined);
-/** Whether you have a picture here, once that's known. */
-export const hasOwn = computed(() => !!own.value);
+/** Yours, once that's known: none, or the file. */
+export const ownPicture = computed(() => own.value ?? undefined);
 /** Reads yours, unless it's known. */
 export async function readOwn(from = src.peek()) {
   if (own.peek() === undefined) {
@@ -25,11 +33,15 @@ export async function readOwn(from = src.peek()) {
 /** The page's turn, before the work goes on. */
 const turn = () => new Promise<void>((done) => setTimeout(done, 0));
 
-const canvas = (w: number, h: number) => {
+/** A canvas, see-through where nothing is drawn with `alpha`, else black there. */
+const canvas = (w: number, h: number, alpha = true) => {
   const el = document.createElement("canvas");
   [el.width, el.height] = [w, h];
   // Read back to hold its light, so it's kept where it's read from
-  return [el, el.getContext("2d", { willReadFrequently: true })!] as const;
+  return [
+    el,
+    el.getContext("2d", { alpha, willReadFrequently: true })!,
+  ] as const;
 };
 
 /** The theme's tokens as they are on screen, each read through an element that wears it. */
@@ -56,6 +68,12 @@ function wearing() {
 
 /** A picture ready to draw: yours decoded, or ours on its own canvas. */
 type Drawn = ImageBitmap | HTMLCanvasElement;
+/** What a picture is made for: its size and its blur, in its own pixels. */
+interface Frame {
+  w: number;
+  h: number;
+  soft: number;
+}
 
 /** Draws a picture as it fills a frame, its middle kept, past each edge by `more`, so a blur has something to take there. */
 function fit(
@@ -76,34 +94,32 @@ function fit(
 }
 
 /**
- * The picture as it stands behind the app: drawn, blurred and held to the theme's light, once, in as few pixels as its blur leaves
- * room for. A blur of 0 keeps every pixel of the screen. `on` says whether it's still wanted, as another may be asked for meanwhile.
+ * A picture as it's shown: drawn, blurred and held to the theme's light, once. `from` is yours, or what paints one of ours or, `layer`,
+ * what moves over it, see-through round its shapes. `on` says whether it's still wanted, as another may be asked for meanwhile.
  */
 async function made(
-  yours: Blob | undefined,
-  blur: number,
-  on: () => boolean
+  from: Blob | ((p: Paint) => void),
+  { w, h, soft }: Frame,
+  { band, colors }: ReturnType<typeof wearing>,
+  on: () => boolean,
+  layer = false
 ): Promise<HTMLCanvasElement | undefined> {
-  const ratio = screen.height / screen.width;
-  const full = Math.min(MOST, screen.width * devicePixelRatio);
-  const w = Math.round(full / Math.max(1, blur / 4));
-  const h = Math.round(w * ratio);
-  const soft = (blur * w) / screen.width;
-  const more = Math.ceil(soft * 2);
-  const { band, colors } = wearing();
-  const [el, c] = canvas(w, h);
+  const [el, c] = canvas(w, h, layer);
   let pic: Drawn;
-  if (yours) {
-    pic = await createImageBitmap(yours);
+  if (from instanceof Blob) {
+    pic = await createImageBitmap(from);
   } else {
     const [paper, p] = canvas(w, h);
-    wood(
-      p,
-      w,
+    from({
+      c: p,
+      color: (token, light, rich = 1, seen = 1) =>
+        token === "blue"
+          ? `oklch(from ${colors.teal} ${light} ${0.15 * rich} calc(h + 60) / ${seen})`
+          : `oklch(from ${colors[token]} ${light} ${0.15 * rich} h / ${seen})`,
+      day: band[0] > 0,
       h,
-      (token, light, rich = 1, seen = 1) =>
-        `oklch(from ${colors[token]} ${light} ${0.15 * rich} h / ${seen})`
-    );
+      w,
+    });
     pic = paper;
     await turn();
   }
@@ -113,11 +129,22 @@ async function made(
   if (soft) {
     c.filter = `blur(${soft}px)`;
   }
-  fit(c, pic, w, h, more);
+  fit(c, pic, w, h, Math.ceil(soft * 2));
   if (pic instanceof ImageBitmap) {
     pic.close();
   }
   return (await held(c, w, h, band, on)) ? el : undefined;
+}
+
+/** The frame of the picture behind the app: as few pixels as its blur leaves room for; a blur of 0 keeps every one of the screen's. */
+function frameOf(blur: number, most = MOST): Frame {
+  const full = Math.min(MOST, screen.width * devicePixelRatio);
+  const w = Math.round(Math.min(most, full / Math.max(1, blur / 4)));
+  return {
+    h: Math.round((w * screen.height) / screen.width),
+    soft: (blur * w) / screen.width,
+    w,
+  };
 }
 
 /** Holds a canvas to a band, some rows at a turn, so a large one never holds the page up. */
@@ -146,27 +173,92 @@ async function held(
 }
 
 let asked = 0;
-/** Puts a picture behind the app, over the one there till it's in. */
-async function show(yours: Blob | undefined, blur: number) {
+/**
+ * Puts a picture behind the app, over the one there till it's in; then, where one of ours may move, the layers that do, each as it's
+ * made. They go by a transform or their opacity alone, a few steps a second, so nothing is drawn again for it (background.css).
+ */
+async function show(
+  picture: Settings["picture"],
+  blur: number,
+  moves: boolean
+) {
   const mine = ++asked;
-  const el = await made(yours, blur, () => mine === asked).catch(
-    () => undefined
-  );
-  if (!el || mine !== asked) {
+  const on = () => mine === asked;
+  const scene =
+    picture === "yours" || picture === "none" ? undefined : SCENES[picture];
+  const from = scene?.paint ?? own.peek();
+  const look = wearing();
+  const el =
+    from && (await made(from, frameOf(blur), look, on).catch(() => undefined));
+  if (!el || !on()) {
     return;
   }
   const before = document.querySelectorAll(".backdrop");
-  el.className = "backdrop";
-  el.setAttribute("aria-hidden", "true");
-  document.body.prepend(el);
+  const box = document.createElement("div");
+  box.className = "backdrop";
+  box.setAttribute("aria-hidden", "true");
+  box.append(el);
+  document.body.prepend(box);
   // Under the one before, which goes as soon as this one has come up over it
   for (const old of before) {
     document.body.prepend(old);
   }
-  await Promise.allSettled(el.getAnimations().map((a) => a.finished));
+  await Promise.allSettled(box.getAnimations().map((a) => a.finished));
   for (const old of before) {
     old.remove();
   }
+  const layers: HTMLCanvasElement[] = [];
+  for (const { way, paint } of (moves && scene?.moves) || []) {
+    // oxlint-disable-next-line no-await-in-loop -- one at a time, so none holds the page up
+    const over = await made(paint, frameOf(blur, LAYER), look, on, true);
+    if (!over || !on()) {
+      return;
+    }
+    over.className = `moves ${way}`;
+    layers.push(over);
+  }
+  // Together, so they step together: the machine draws once for all of them
+  box.append(...layers);
+}
+
+const plain = media(
+  "(prefers-reduced-transparency: reduce), (forced-colors: active)"
+);
+const dark = media("(prefers-color-scheme: dark)");
+/** The theme every picture is drawn in the colors and the light of. */
+export const theme = computed(() => {
+  const { theme, colors } = settings.value;
+  return `${theme} ${colors} ${dark.value}`;
+});
+
+/** The pictures drawn small so far, each by its name, in the theme they're drawn in. */
+const small = { in: "", of: new Map<string, HTMLCanvasElement>() };
+let drawing = Promise.resolve<unknown>(undefined);
+/** One small as it is in this theme, if it's drawn. */
+export const thumbOf = (picture: string) =>
+  small.in === theme.value ? small.of.get(picture) : undefined;
+/** Draws one small, as it's shown but for the blur, once a theme; one after the other, the page having its turn between them. */
+export function thumb(picture: Exclude<Settings["picture"], "none">) {
+  const run = async () => {
+    const now = theme.peek();
+    if (small.in !== now) {
+      small.in = now;
+      small.of.clear();
+    }
+    const from = picture === "yours" ? own.peek() : SCENES[picture].paint;
+    if (from && !small.of.has(picture)) {
+      await turn();
+      const on = () => theme.peek() === now;
+      const el = await made(from, SMALL, wearing(), on);
+      if (el) {
+        small.of.set(picture, el);
+      }
+    }
+    return thumbOf(picture);
+  };
+  const mine = drawing.then(run);
+  drawing = mine.catch(() => {});
+  return mine;
 }
 
 /**
@@ -177,20 +269,12 @@ async function show(yours: Blob | undefined, blur: number) {
 export function watchPicture() {
   const root = document.documentElement;
   const at = src.peek();
-  const plain = matchMedia(
-    "(prefers-reduced-transparency: reduce), (forced-colors: active)"
-  );
-  const dark = matchMedia("(prefers-color-scheme: dark)");
-  const system = signal(`${plain.matches} ${dark.matches}`);
-  const changed = () => (system.value = `${plain.matches} ${dark.matches}`);
-  plain.addEventListener("change", changed);
-  dark.addEventListener("change", changed);
   // What it's made from: a change of any other setting makes nothing again
   const look = computed(() => {
-    const { picture, blur, theme, colors } = settings.value;
-    return picture === "none" || system.value.startsWith("true")
+    const { picture, pictureBlur, moving } = settings.value;
+    return picture === "none" || plain.value
       ? ""
-      : [picture, blur, theme, colors, system.value].join(" ");
+      : [picture, pictureBlur, moving && !still(), theme.value].join(" ");
   });
   let first = true;
   effect(() => {
@@ -208,7 +292,15 @@ export function watchPicture() {
       void readOwn(at);
       return;
     }
-    const draw = () => void show(mine ?? undefined, settings.peek().blur);
+    const draw = () => {
+      const { picture, pictureBlur, moving } = settings.peek();
+      // Yours, with none kept any more, is the wood
+      void show(
+        picture === "yours" && !mine ? "ours" : picture,
+        pictureBlur,
+        moving && !still()
+      );
+    };
     if (first) {
       first = false;
       (window.requestIdleCallback ?? setTimeout)(draw, { timeout: 1500 });
@@ -234,5 +326,6 @@ export async function keepPicture(file: Blob) {
     throw new Error("This browser can't keep that picture");
   }
   await src.value.keepPicture!(kept);
+  small.of.delete("yours");
   own.value = kept;
 }

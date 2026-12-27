@@ -64,12 +64,31 @@ for (const theme of ["light", "dark"] as const) {
         }
       });
 
-      test("Settings: its groups' titles plain to see", async ({ page }) => {
+      test("Settings: every section in sight and a press away, one's rows a card under its name, in a dialog that keeps its size", async ({
+        page,
+      }) => {
         await open(page, views.overview, theme);
         await page.keyboard.press("KeyP");
-        await expect(page.locator(".modal.settings h4").first()).toBeVisible();
+        const dialog = page.locator(".modal.settings");
+        await expect(dialog.locator("h4").first()).toBeVisible();
         await page.waitForTimeout(300);
         await expect(page).toHaveScreenshot(`settings-${width}-${theme}.png`);
+        const tall = (await dialog.boundingBox())!.height;
+        const tabs = dialog.getByRole("tab");
+        await expect(tabs).toHaveCount(9);
+        for (const tab of await tabs.all()) {
+          await expect(tab).toBeInViewport({ ratio: 1 });
+          await tab.click();
+          await expect(dialog.locator(".sbody2 h4").first()).toHaveText(
+            (await tab.textContent())!
+          );
+          expect((await dialog.boundingBox())!.height).toBe(tall);
+          expect(
+            await dialog
+              .locator(".sbody2")
+              .evaluate((el) => el.scrollWidth - el.clientWidth)
+          ).toBeLessThanOrEqual(0);
+        }
       });
     });
   }
@@ -483,6 +502,7 @@ test.describe("the minimap On: every card's, a short one's too (round 15)", () =
     await open(page, LONG_CARD);
     await page.locator(".chgpane .chg.sel .minimap.on").waitFor();
     await page.keyboard.press("KeyP");
+    await page.getByRole("tab", { name: "Code" }).click();
     await page
       .locator(".modal.settings .srow", { hasText: "Minimap" })
       .getByRole("button", { name: "Off" })
@@ -1893,14 +1913,17 @@ test.describe("Files says what the code is, not which docs name it (ADR-157)", (
   });
 });
 
-/** How tall the top bar and the tabs are together, at 100%. */
+/** How tall the top bar and the tabs are together, at 100%, and the slim bar zen leaves of them, its tab's room (ADR-170). */
 const BARS = 79;
+const SLIM = 14;
 
 test.describe("zen: a switch (ADR-120, ADR-159)", () => {
   const hidden = (page: Page) =>
     page.evaluate(
-      () =>
-        document.querySelector(".topbar")!.getBoundingClientRect().bottom <= 0
+      (slim) =>
+        document.querySelector(".topbar")!.getBoundingClientRect().bottom <=
+        slim * Number(document.documentElement.style.zoom || 1),
+      SLIM
     );
 
   for (const width of [390, 1440]) {
@@ -1920,7 +1943,7 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
         expect(await top()).toBe(BARS);
         await page.keyboard.press("Alt+KeyZ");
         await expect.poll(() => hidden(page)).toBe(true);
-        await expect.poll(top).toBe(0);
+        await expect.poll(top).toBe(SLIM);
         expect((await page.locator(".chead").boundingBox())!.height).toBe(40);
         expect(
           await page
@@ -1974,10 +1997,63 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
     for (let i = 0; i < 6; i++) {
       await page.keyboard.press("Tab");
       expect(
-        await page.evaluate(() => !!document.activeElement?.closest(".topbar"))
+        await page.evaluate(
+          () => !!document.activeElement?.closest(".topbar > :not(.zentab)")
+        )
       ).toBe(false);
     }
     expect(await hidden(page)).toBe(true);
+  });
+
+  test("its own tab says the page at the window's top, over nothing; the pointer or the keys on it have it say it leaves zen, and a press does", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page, views.review, "dark", undefined, undefined, false, {});
+    const tab = page.locator(".zentab");
+    await expect(tab).toBeHidden();
+    await page.keyboard.press("Alt+KeyZ");
+    await expect.poll(() => hidden(page)).toBe(true);
+    // How much of it is in sight, and what of the page lies under that
+    const seen = () =>
+      tab.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const main = document.querySelector("main")!.getBoundingClientRect();
+        return [Math.round(r.bottom), Math.round(main.top - r.bottom)];
+      });
+    for (const [key, name] of [
+      ["Digit2", "Review"],
+      ["Digit3", "Wizard"],
+      ["Digit4", "Diff"],
+      ["Digit6", "Files"],
+      ["Digit1", "Overview"],
+    ] as const) {
+      await page.keyboard.press(key);
+      await expect(tab.locator("b")).toHaveText(name);
+      await expect.poll(seen).toEqual([SLIM, 0]);
+    }
+    // The page's find, under it too
+    await page.keyboard.press("Digit2");
+    await page.keyboard.press("Control+KeyF");
+    expect((await page.locator(".fd").boundingBox())!.y).toBeGreaterThan(SLIM);
+    await page.keyboard.press("Escape");
+    await tab.hover();
+    await expect.poll(async () => (await seen())[0]).toBeGreaterThan(38);
+    await expect(page.locator(".keytip")).toContainText(
+      "The top bar and the tabs back"
+    );
+    await expect(page.locator(".keytip kbd")).toHaveText(["Alt", "Z"]);
+    await page.mouse.move(700, 500);
+    await expect.poll(async () => (await seen())[0]).toBe(SLIM);
+    expect(await hidden(page)).toBe(true);
+    await tab.click();
+    await expect.poll(() => hidden(page)).toBe(false);
+    await expect(tab).toBeHidden();
+    // By the keys
+    await page.keyboard.press("Alt+KeyZ");
+    await tab.focus();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => hidden(page)).toBe(false);
   });
 
   test("the setting has the app open in it, but on a phone, which has no key to leave it by", async ({
@@ -2068,10 +2144,12 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
     const pane = page.locator(".diffpanes > .chgpane");
     await pane.evaluate((el) => (el.scrollTop = el.scrollHeight / 2));
     await page.waitForTimeout(900);
-    for (const to of [0, BARS]) {
+    for (const to of [SLIM, BARS]) {
       const frames = await slide();
       // Mid-slide frames, the bars partly away: the cards come with them, and fill the window to its foot
-      expect(frames.some((f) => f.bar > 5 && f.bar < BARS - 5)).toBe(true);
+      expect(frames.some((f) => f.bar > SLIM + 5 && f.bar < BARS - 5)).toBe(
+        true
+      );
       for (const f of frames) {
         expect(
           Math.abs(f.line - f.bar - (frames[0]!.line - frames[0]!.bar))
@@ -2090,7 +2168,7 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
       expect(Math.abs(f.line - frames[0]!.line)).toBeLessThanOrEqual(1.5);
       expect(f.foot).toBeGreaterThanOrEqual(900);
     }
-    expect(frames.at(-1)!.bar).toBe(0);
+    expect(frames.at(-1)!.bar).toBe(SLIM);
     expect(
       await pane.evaluate(
         (el) => el.scrollHeight - el.clientHeight - el.scrollTop
@@ -2098,6 +2176,7 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
     ).toBeLessThanOrEqual(1);
     // With less motion asked for, they're back at once
     await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect(page.locator("html")).toHaveClass(/still/);
     expect((await slide())[1]!.bar).toBe(BARS);
   });
 
@@ -2150,9 +2229,9 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
       tops.slice(1).forEach((t, i) => {
         expect((t - tops[i]!) * way).toBeGreaterThanOrEqual(-0.5);
       });
-      // The app's bars, 79 px at its size, and nothing more: the header is the same in zen
+      // The app's bars but their slim one, 65 px at its size, and nothing more: the header is the same in zen
       expect(
-        Math.abs((tops.at(-1)! - tops[0]!) * way - BARS * 1.1)
+        Math.abs((tops.at(-1)! - tops[0]!) * way - (BARS - SLIM) * 1.1)
       ).toBeLessThan(2);
       await page.waitForTimeout(900);
     }
@@ -2212,7 +2291,7 @@ test.describe("round 19's frame (ADR-141)", () => {
     });
   }
 
-  test("Settings' search: open, you type at once, both tabs' rows left by their words, a letter left out too, Enter on to the first; Esc empties it, then closes", async ({
+  test("Settings' search: open, you type at once, every section's rows left by their words, a letter left out too, Enter on to the first; Esc empties it, then closes", async ({
     page,
   }) => {
     await open(page, REVIEW);
@@ -2221,9 +2300,9 @@ test.describe("round 19's frame (ADR-141)", () => {
     const rows = page.locator(".sbody2 .srow .sl");
     await page.keyboard.type("marks");
     await expect(field).toHaveValue("marks");
-    // One of the Project tab's, and System's by its words
-    await expect(rows.filter({ hasText: "Review marks" })).toHaveCount(1);
-    await expect(rows.filter({ hasText: "Theme" })).toHaveCount(0);
+    // Each under its section's name, the project's among them
+    await expect(rows).toHaveText(["Start over"]);
+    await expect(page.locator(".sbody2 h4")).toHaveText(["Review marks"]);
     await page.keyboard.press("Escape");
     await page.keyboard.type("change");
     await expect(rows.filter({ hasText: "Lines around a change" })).toHaveCount(
@@ -2239,19 +2318,32 @@ test.describe("round 19's frame (ADR-141)", () => {
     await page.keyboard.press("Escape");
     await expect(field).toHaveValue("");
     await expect(rows.first()).toHaveText("Theme");
-    // Empty, → and ← turn the tabs. From a row, / or a letter the dialog has no key for goes back to it; its first row left takes A
-    // and D
+    // Empty, ↓ and ↑ go through the sections, round past an end, and Tab into the rows of the one open. From a row, / or a letter the
+    // dialog has no key for goes back to it; its first row left takes A and D
     const tab = page.locator(".settings [role=tab][aria-selected=true]");
-    await page.keyboard.press("ArrowRight");
-    await expect(tab).toHaveText(/^Project/);
-    await page.keyboard.press("ArrowLeft");
-    await expect(tab).toHaveText("System");
     await page.keyboard.press("ArrowDown");
-    await expect(field).not.toBeFocused();
+    await expect(tab).toHaveText("Background");
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
+    await expect(tab).toHaveText("Review marks");
+    await page.keyboard.press("ArrowDown");
+    await expect(tab).toHaveText("Look");
+    await page.keyboard.press("Tab");
+    await expect(
+      page.locator(".srow", { hasText: "Theme" }).locator("button:focus")
+    ).toHaveAttribute("aria-pressed", "true");
+    // On the section itself the arrows and Tab do the same
+    await tab.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(tab).toHaveText("Background");
+    await expect(tab).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.locator(".thpick button:focus")).toHaveCount(1);
     await page.keyboard.press("Slash");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("");
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await expect(field).not.toBeFocused();
     await page.keyboard.press("KeyU");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("u");
@@ -2323,23 +2415,25 @@ test.describe("round 19's frame (ADR-141)", () => {
   }) => {
     await open(page, "#overview");
     await page.keyboard.press("KeyP");
-    const rows = await page
-      .locator(".sbody2 .srow:has(.sc button, .sc input) .sl")
-      .allTextContents();
-    expect(rows.length).toBeGreaterThan(10);
-    const seen: string[] = [];
-    for (let i = 0; i < rows.length + 4; i++) {
-      // Out of the search, on to the first row; then the keys
-      await page.keyboard.press(i ? "KeyS" : "ArrowDown");
-      seen.push(
-        await page.evaluate(
-          () =>
-            document.activeElement?.closest(".srow")?.querySelector(".sl")
-              ?.textContent ?? ""
-        )
-      );
+    for (const section of ["Code", "Background", "Motion and sound"]) {
+      await page.getByRole("tab", { name: section }).click();
+      const rows = await page
+        .locator(".sbody2 .srow:has(.sc button, .sc input) .sl")
+        .allTextContents();
+      expect(rows.length).toBeGreaterThan(0);
+      const seen: string[] = [];
+      for (let i = 0; i < rows.length + 4; i++) {
+        await page.keyboard.press("KeyS");
+        seen.push(
+          await page.evaluate(
+            () =>
+              document.activeElement?.closest(".srow")?.querySelector(".sl")
+                ?.textContent ?? ""
+          )
+        );
+      }
+      expect([...new Set(seen)]).toEqual(rows);
     }
-    expect([...new Set(seen)]).toEqual(rows);
   });
 
   test("the tour declined: where to find it later, its keys inside its card", async ({
@@ -3941,6 +4035,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   );
   await page.keyboard.press("s");
   await page.keyboard.press("p");
+  await page.getByRole("tab", { name: "Your data" }).click();
   const row = page.locator(".srow", { hasText: "Record how I use treefy" });
   await expect(row).toContainText("nothing is sent");
   const { path } = await state();
@@ -4099,6 +4194,7 @@ test("the recorder: off at first, turned on in the settings; what was done is in
   // Deleted from the settings, and off again: gone, and nothing more is written
   await page.keyboard.press("Escape");
   await page.keyboard.press("F2");
+  await page.getByRole("tab", { name: "Your data" }).click();
   await page
     .locator(".srow", { hasText: "What was recorded" })
     .locator("button")
@@ -4396,10 +4492,11 @@ test.describe("the tree motions, everywhere (round 19)", () => {
       expect(await step("ArrowUp", pane)).toBe(-64);
       await open(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_LONG}`);
     }
+    await page.setViewportSize({ width: 1440, height: 420 });
     await page.keyboard.press("KeyP");
-    await page.locator(".modal.settings").waitFor();
+    await page.getByRole("tab", { name: "Background" }).click();
     // Out of its search, on to its first row
-    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Tab");
     const down = await step("Shift+KeyS", ".modal.settings .sbody2");
     expect(down).toBeGreaterThan(0);
     expect(await step("ArrowDown", ".modal.settings .sbody2")).toBe(down);

@@ -458,6 +458,24 @@ test("the minimap is Auto, On or Off, Auto by default; a switch kept from before
   expect(store.settings.value.minimap).toBe("off");
 });
 
+test("the picture's blur is 12 by default; kept under its old name, one you picked stays, and the 8 every other setting's change kept with it doesn't (ADR-170)", () => {
+  expect(store.DEFAULTS.pictureBlur).toBe(12);
+  expect(store.blurOf({})).toBe(12);
+  expect(store.blurOf({ blur: 8, theme: "dark" })).toBe(12);
+  expect(store.blurOf({ blur: 0 })).toBe(0);
+  expect(store.blurOf({ blur: 20 })).toBe(20);
+  expect(store.blurOf({ blur: 20, pictureBlur: 8 })).toBe(8);
+});
+
+test("a setting never changed isn't kept, so it follows its default as that changes", () => {
+  const was = keptSettings;
+  keptSettings = "{}";
+  store.set({ sound: false });
+  expect(JSON.parse(keptSettings)).toEqual({ sound: false });
+  store.set({ sound: true });
+  keptSettings = was;
+});
+
 test("a color theme is a setting of its own beside the theme, treefy's by default: the root wears another's name, treefy's none (round 14)", () => {
   expect(store.DEFAULTS.colors).toBe("treefy");
   expect(store.COLORS[0].id).toBe("treefy");

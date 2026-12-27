@@ -1,3 +1,5 @@
+import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import {
   useContext,
   useEffect,
@@ -6,13 +8,26 @@ import {
   useState,
 } from "preact/hooks";
 
-import { Seg, Tabs } from "../../shared/bits";
+import { Seg, useSlide } from "../../shared/bits";
 import { holds, typedIn } from "../../shared/found";
-import { Folder, Gear, Volume } from "../../shared/icons";
+import {
+  CheckAll,
+  Code,
+  Folder,
+  Gear,
+  Link,
+  Monitor,
+  Pencil,
+  Picture,
+  PullRequest,
+  Swatches,
+  Volume,
+} from "../../shared/icons";
 import { light, literal } from "../../shared/lit";
 import { Modal } from "../../shared/Modal";
-import { SearchField } from "../../shared/SearchField";
+import { SearchField, turnTabs } from "../../shared/SearchField";
 import { chime } from "../../shared/sound";
+import { still, systemStill } from "../../shared/still";
 import { Keyed, tip } from "../../shared/Tip";
 import { autoSize, CODE_SIZES, plural } from "../../shared/util";
 import {
@@ -339,26 +354,87 @@ export function SettingsButton() {
   );
 }
 
+/** One part of the settings: what it's called, in the sidebar and over its rows. */
+interface Section {
+  id: string;
+  title: string;
+  icon: ComponentChildren;
+  Rows: () => ComponentChildren;
+}
+
 /**
- * Settings in tabs, each a group of what they hold: System for the app as this browser keeps it, Project for the project open. Its
- * search finds in both: the rows left, under their groups, the words typed lit; Esc empties it, then closes the dialog (ADR-141).
+ * The settings by what you'd look for (ADR-170): the app's, as this browser keeps them, then the project's open, kept for it alone.
+ * The sidebar names them all, and a press, or the arrows from the search, shows one's rows, in a dialog that stays as large.
+ */
+const APP: Section[] = [
+  { Rows: Look, icon: <Swatches size={15} />, id: "look", title: "Look" },
+  {
+    Rows: Background,
+    icon: <Picture size={15} />,
+    id: "background",
+    title: "Background",
+  },
+  {
+    Rows: Motion,
+    icon: <Volume size={15} />,
+    id: "motion",
+    title: "Motion and sound",
+  },
+  { Rows: Frame, icon: <Monitor size={15} />, id: "window", title: "Window" },
+  { Rows: CodeRows, icon: <Code size={15} />, id: "code", title: "Code" },
+  {
+    Rows: GitHub,
+    icon: <PullRequest size={15} />,
+    id: "github",
+    title: "GitHub",
+  },
+  { Rows: Yours, icon: <Pencil size={15} />, id: "data", title: "Your data" },
+];
+const PROJECT: Section[] = [
+  {
+    Rows: LinkedRepos,
+    icon: <Link size={15} />,
+    id: "linked",
+    title: "Linked repos",
+  },
+  {
+    Rows: ReviewMarks,
+    icon: <CheckAll size={15} />,
+    id: "marks",
+    title: "Review marks",
+  },
+];
+/** The section open, there again as the dialog opens again. */
+const shown = signal("look");
+
+/**
+ * Settings: its sections in a sidebar under its search, the rows of one beside it. The search finds in all of them: the rows left, each
+ * under its section's name, the words typed lit; Esc empties it, then closes the dialog (ADR-141).
  */
 export function SettingsDialog() {
+  const sections = project.value ? [...APP, ...PROJECT] : APP;
   // Asked from a link or a badge: at Linked repos
-  const [tab, setTab] = useState<"system" | "project">(() =>
-    askLink.peek() === undefined ? "system" : "project"
+  const [at, setAt] = useState(() =>
+    askLink.peek() === undefined ? shown.peek() : "linked"
   );
+  const on = sections.find((x) => x.id === at) ?? sections[0]!;
   const n = needLink.value.length;
   const [q, setQ] = useState("");
   const typed = typedIn(q);
   const body = useRef<HTMLDivElement>(null);
-  // Where the tab was as the search began, gone back to as it's emptied
+  // Where the section was as the search began, gone back to as it's emptied
   const place = useRef(0);
   const search = (to: string) => {
     if (!typed.length) {
       place.current = body.current!.scrollTop;
     }
     setQ(to);
+  };
+  const open = (id: string) => {
+    place.current = 0;
+    setQ("");
+    setAt(id);
+    shown.value = id;
   };
   useLayoutEffect(() => {
     body.current!.scrollTop = typed.length ? 0 : place.current;
@@ -373,6 +449,29 @@ export function SettingsDialog() {
     );
     return () => light("set-all", undefined);
   }, [typed.join(" ")]);
+  const list = useSlide<HTMLDivElement>(
+    typed.length ? undefined : on.id,
+    '[aria-selected="true"]'
+  );
+  const tab = ({ id, title, icon }: Section) => (
+    <button
+      type="button"
+      role="tab"
+      key={id}
+      class="snav-i"
+      aria-selected={!typed.length && id === on.id}
+      tabIndex={id === on.id ? 0 : -1}
+      onClick={() => open(id)}
+    >
+      {icon}
+      {title}
+      {id === "linked" && n > 0 && (
+        <span class="lk-badge" title={`${plural(n, "repo")} to link`}>
+          {n}
+        </span>
+      )}
+    </button>
+  );
   return (
     <Modal
       cls="settings"
@@ -389,56 +488,64 @@ export function SettingsDialog() {
         )
       }
     >
-      <SearchField label="Search the settings" value={q} onInput={search} />
-      <Tabs
-        label="Settings"
-        value={typed.length ? undefined : tab}
-        onChange={(to) => {
-          place.current = 0;
-          setQ("");
-          setTab(to);
-        }}
-        options={[
-          { value: "system", label: "System" },
-          {
-            value: "project",
-            label: (
-              <>
-                Project
-                {n > 0 && (
-                  <span class="lk-badge" title={`${plural(n, "repo")} to link`}>
-                    {n}
-                  </span>
-                )}
-              </>
-            ),
-          },
-        ]}
-      />
-      {typed.length ? (
-        <div class="sbody2 sfound" key="found" ref={body}>
-          <Typed.Provider value={typed}>
-            <SystemTab />
-            <ProjectTab />
-          </Typed.Provider>
-          <p class="sempty">Nothing called that.</p>
+      <div class="sset">
+        <div class="sside">
+          <SearchField label="Search the settings" value={q} onInput={search} />
+          <div
+            class="snav dtabs"
+            role="tablist"
+            aria-label="Settings"
+            aria-orientation="vertical"
+            ref={list}
+            // The arrows go through them here too, the focus along
+            onKeyDown={(e) => turnTabs(e.currentTarget, e, true)}
+          >
+            {APP.map(tab)}
+            {project.value && (
+              <div class="snav-for" role="presentation">
+                For {name.value} alone
+              </div>
+            )}
+            {project.value && PROJECT.map(tab)}
+          </div>
         </div>
-      ) : (
-        <div class="sbody2" key={tab} ref={body}>
-          {tab === "system" ? <SystemTab /> : <ProjectTab />}
-        </div>
-      )}
+        {typed.length ? (
+          <div class="sbody2 sfound" key="found" ref={body}>
+            <Typed.Provider value={typed}>
+              {sections.map(({ id, Rows }) => (
+                <Rows key={id} />
+              ))}
+            </Typed.Provider>
+            <p class="sempty">Nothing called that.</p>
+          </div>
+        ) : (
+          <div
+            class="sbody2"
+            key={on.id}
+            ref={body}
+            role="tabpanel"
+            aria-label={on.title}
+          >
+            <on.Rows />
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }
 
-/** The app as this browser keeps it: the look, the code, your agent, GitHub, the sound. */
-function SystemTab() {
+/** A setting that is on or off, by its switch. */
+const Switch = ({ of, label }: { of: keyof Settings; label: string }) => (
+  <Toggle
+    on={!!settings.value[of]}
+    label={label}
+    onChange={(v) => set({ [of]: v })}
+  />
+);
+
+function Look() {
   const s = settings.value;
   const picked = COLORS.find((c) => c.id === s.colors) ?? COLORS[0];
-  const on = (key: keyof Settings, label: string) => (
-    <Toggle on={!!s[key]} label={label} onChange={(v) => set({ [key]: v })} />
-  );
   return (
     <Groups>
       <h4>Look</h4>
@@ -489,15 +596,99 @@ function SystemTab() {
           )}
         />
       </Row>
+    </Groups>
+  );
+}
+
+/** What moves and what rings: both off by a switch each. */
+function Motion() {
+  const s = settings.value;
+  // As the system asks for it, it's on, whatever this one says
+  const all = systemStill.value;
+  return (
+    <Groups>
+      <h4>Motion and sound</h4>
+      <Row
+        label="Reduce motion"
+        hint={
+          all
+            ? "On, as your system asks every app for less motion."
+            : "Nothing in the app moves: what would slide or fade is there at once."
+        }
+      >
+        <Toggle
+          on={still()}
+          label="Reduce motion"
+          disabled={all}
+          onChange={(v) => set({ still: v })}
+        />
+      </Row>
+      <Row
+        label="Chime when you check"
+        hint="Glass for code, wood for a node; brighter as a flow or the whole change is done."
+      >
+        <span class="vol">
+          {s.sound && (
+            <>
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={s.volume}
+                aria-label="Volume"
+                onInput={(e) => set({ volume: Number(e.currentTarget.value) })}
+              />
+              <button
+                type="button"
+                class="iconbtn"
+                title="Play them: code, then a node"
+                aria-label="Play the chimes"
+                onClick={() => (
+                  chime("code", s.volume),
+                  setTimeout(() => chime("tree", s.volume), 600)
+                )}
+              >
+                <Volume />
+              </button>
+            </>
+          )}
+          <Switch of="sound" label="Chime when you check" />
+        </span>
+      </Row>
+    </Groups>
+  );
+}
+
+/** What stands round the page. */
+function Frame() {
+  return (
+    <Groups>
+      <h4>Window</h4>
       <Row
         label="Start in zen"
         hint={
           <Keyed text="The top bar and the tabs folded away till [[zen]] brings them back." />
         }
       >
-        {on("zen", "Start in zen")}
+        <Switch of="zen" label="Start in zen" />
       </Row>
-      <Background />
+      <Row
+        label="Session tab"
+        hint={
+          <Keyed text="At the window's left edge, with how many of your notes are open. Off, [[session]] opens them." />
+        }
+      >
+        <Switch of="sessionTab" label="Session tab" />
+      </Row>
+    </Groups>
+  );
+}
+
+function CodeRows() {
+  const s = settings.value;
+  return (
+    <Groups>
       <h4>Code</h4>
       <Row
         label="Lines around a change"
@@ -545,16 +736,17 @@ function SystemTab() {
           options={["2", "4", "8"].map((v) => ({ value: v, label: v }))}
         />
       </Row>
-      <Row label="Wrap long lines">{on("wrap", "Wrap long lines")}</Row>
-      <h4>Your agent</h4>
-      <Row
-        label="Session tab"
-        hint={
-          <Keyed text="At the window's left edge, with how many of your notes are open. Off, [[session]] opens them." />
-        }
-      >
-        {on("sessionTab", "Session tab")}
+      <Row label="Wrap long lines">
+        <Switch of="wrap" label="Wrap long lines" />
       </Row>
+    </Groups>
+  );
+}
+
+function GitHub() {
+  const s = settings.value;
+  return (
+    <Groups>
       <h4>GitHub</h4>
       <Row
         label="Send my verdict to GitHub"
@@ -574,71 +766,21 @@ function SystemTab() {
         label="Mark files Viewed on GitHub"
         hint="A file whose every change you checked. Viewed is yours alone: nobody is told."
       >
-        {on("ghViewed", "Mark files Viewed on GitHub")}
-      </Row>
-      <h4>Sound</h4>
-      <Row
-        label="Chime when you check"
-        hint="Glass for code, wood for a node; brighter as a flow or the whole change is done."
-      >
-        <span class="vol">
-          {s.sound && (
-            <>
-              <input
-                type="range"
-                min={0.1}
-                max={1}
-                step={0.05}
-                value={s.volume}
-                aria-label="Volume"
-                onInput={(e) => set({ volume: Number(e.currentTarget.value) })}
-              />
-              <button
-                type="button"
-                class="iconbtn"
-                title="Play them: code, then a node"
-                aria-label="Play the chimes"
-                onClick={() => (
-                  chime("code", s.volume),
-                  setTimeout(() => chime("tree", s.volume), 600)
-                )}
-              >
-                <Volume />
-              </button>
-            </>
-          )}
-          {on("sound", "Chime when you check")}
-        </span>
-      </Row>
-      <Recording />
-      <h4>Start over</h4>
-      <Row label="Settings" hint="Every setting here as it came.">
-        <button
-          type="button"
-          class="btn small"
-          onClick={() =>
-            // The tour offered once stays offered
-            (
-              set({ ...DEFAULTS, toured: settings.value.toured }),
-              toast("Settings reset")
-            )}
-        >
-          Reset
-        </button>
+        <Switch of="ghViewed" label="Mark files Viewed on GitHub" />
       </Row>
     </Groups>
   );
 }
 
-/** Whether treefy writes down how you use it (ADR-138): what, and where; and what it wrote, to delete. */
-function Recording() {
+/** What's kept of you: how you use it, if you ask for that (ADR-138), where it's written and what of it to delete; and these settings. */
+function Yours() {
   const r = recorded.value;
-  // Its size as the dialog opens
+  // Its size as it shows
   useEffect(() => void load(), []);
   return (
-    r && (
-      <Groups>
-        <h4>Your own use</h4>
+    <Groups>
+      <h4>Your data</h4>
+      {r && (
         <Row
           label="Record how I use treefy"
           hint={
@@ -656,39 +798,43 @@ function Recording() {
             onChange={(on) => void turn(on)}
           />
         </Row>
-        {r.bytes > 0 && (
-          <Row
-            label="What was recorded"
-            hint={`${Math.max(1, Math.round(r.bytes / 1000))} kB.`}
-          >
-            <button type="button" class="btn small" onClick={() => void drop()}>
-              Delete
-            </button>
-          </Row>
-        )}
-      </Groups>
-    )
+      )}
+      {r && r.bytes > 0 && (
+        <Row
+          label="What was recorded"
+          hint={`${Math.max(1, Math.round(r.bytes / 1000))} kB.`}
+        >
+          <button type="button" class="btn small" onClick={() => void drop()}>
+            Delete
+          </button>
+        </Row>
+      )}
+      <Row label="Start over" hint="Every setting of the app as it came.">
+        <button
+          type="button"
+          class="btn small"
+          onClick={() =>
+            // The tour offered once stays offered
+            (
+              set({ ...DEFAULTS, toured: settings.value.toured }),
+              toast("Settings reset")
+            )}
+        >
+          Reset
+        </button>
+      </Row>
+    </Groups>
   );
 }
 
-/** The project open: the repos its docs link into, and its review marks. */
-function ProjectTab() {
+/** The marks you made on the change open. */
+function ReviewMarks() {
   const entry = project.value?.entries.find((e) => e.id === active.value);
-  const searching = useContext(Typed).length > 0;
-  if (!project.value) {
-    return searching ? null : (
-      <p class="sh2 sempty">Open a project to see its settings.</p>
-    );
-  }
   return (
     <Groups>
-      <p class="sh2 sfor">
-        For <b>{name.value}</b>, kept for it alone.
-      </p>
-      <LinkedRepos />
-      <h4>Start over</h4>
+      <h4>Review marks</h4>
       <Row
-        label="Review marks"
+        label="Start over"
         hint={
           entry ? `On ${entry.label}: ${marks.value.size} marked.` : undefined
         }

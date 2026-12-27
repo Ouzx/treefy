@@ -243,6 +243,17 @@ export const Monitor = (p: P) =>
     p
   );
 /** The color themes: three swatches, overlapping. */
+/** A picture in its frame: hills, and the sun over them. */
+export const Picture = (p: P) =>
+  svg(
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
+      <circle cx="15.5" cy="9.5" r="1.8" />
+      <path d="m3.5 17 5-5.5 4 4 2.5-2.2 5.5 4.7" />
+    </>,
+    p,
+    "rotate(-4deg)"
+  );
 export const Swatches = (p: P) =>
   svg(
     <>

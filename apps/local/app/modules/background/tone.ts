@@ -33,7 +33,7 @@ export const bandOf = (ground: Rgb, words: Rgb): Band =>
 const RICH = 0.95;
 
 /**
- * Holds pixels to a band, in place, a run of rows at a time: each keeps its order of light, dark to light, and its hue, as rich among
+ * Holds pixels to a band, in place, a run of rows at a time, each as much seen through as it was: each keeps its order of light, dark to light, and its hue, as rich among
  * the colors of its new light as it was among those of its own. A part of a level is spread as noise, as so few levels of dark would
  * show as steps.
  */
@@ -65,7 +65,6 @@ export function tone(px: Uint8ClampedArray, [low, high]: Band, start = 0) {
     px[i] = level(now + k * (r - was), noise);
     px[i + 1] = level(now + k * (g - was), noise);
     px[i + 2] = level(now + k * (b - was), noise);
-    px[i + 3] = 255;
   }
 }
 const level = (light: number, noise: number) =>

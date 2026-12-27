@@ -9,9 +9,36 @@ import { Keys } from "./Tip";
 const bodyOf = (m: Element) => m.querySelector(".mb, .sbody2");
 
 /**
- * A dialog's search, over all it holds, a line of its own under its title. It has the keys as the dialog opens, so what you type is
- * searched at once; not on a touch screen, whose keyboard would cover the dialog. While it's empty ← and → turn the dialog's tabs;
- * ↓ or Enter goes on to the first row, where the dialog's own keys work, and with no row to go to ↑ and ↓ scroll. From the rows, the
+ * An arrow along a dialog's tabs, ← and →, or ↑ and ↓ down a sidebar of them: turns to the next, round past an end, the focus with it
+ * where it was on one. Whether it was one.
+ */
+export function turnTabs(list: Element, e: KeyboardEvent, focus = false) {
+  const down = list.getAttribute("aria-orientation") === "vertical";
+  const by =
+    e.key === (down ? "ArrowDown" : "ArrowRight")
+      ? 1
+      : e.key === (down ? "ArrowUp" : "ArrowLeft")
+        ? -1
+        : 0;
+  if (!by) {
+    return false;
+  }
+  e.preventDefault();
+  const tabs = [...list.querySelectorAll<HTMLElement>("[role=tab]")];
+  const on = tabs.findIndex((t) => t.getAttribute("aria-selected") === "true");
+  const to = tabs.at((on + by) % tabs.length);
+  to?.click();
+  if (focus) {
+    to?.focus();
+  }
+  return true;
+}
+
+/**
+ * A dialog's search, over all it holds, a line of its own under its title or atop its sidebar. It has the keys as the dialog opens, so
+ * what you type is searched at once; not on a touch screen, whose keyboard would cover the dialog. While it's empty the arrows turn the
+ * dialog's tabs (turnTabs), and Tab goes past them to the rows; ↓, where the tabs lie side by side, or Enter goes on to the first row,
+ * where the dialog's own keys work, and with no row to go to ↑ and ↓ scroll. From the rows, the
  * box's key, as /, comes back to it, and so does any letter that is no key of the dialog's, typed at once.
  */
 export function SearchField({
@@ -65,14 +92,15 @@ export function SearchField({
     if (!m || e.ctrlKey || e.metaKey || e.altKey) {
       return;
     }
-    const side = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (side && !value) {
-      e.preventDefault();
-      const tabs = [...m.querySelectorAll<HTMLElement>(".dtabs [role=tab]")];
-      const on = tabs.findIndex(
-        (t) => t.getAttribute("aria-selected") === "true"
-      );
-      tabs.at((on + side) % tabs.length)?.click();
+    const tabs = m.querySelector(".dtabs");
+    if (!value && tabs && turnTabs(tabs, e)) {
+      return;
+    }
+    if (e.key === "Tab" && !e.shiftKey && tabs?.ariaOrientation) {
+      if (walk(stopsOf(m), true)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
     } else if (e.key === "Enter" || e.key === "ArrowDown") {
       e.preventDefault();
       if (!walk(stopsOf(m), true) && e.key === "ArrowDown") {

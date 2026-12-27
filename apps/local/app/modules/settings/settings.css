@@ -1,43 +1,171 @@
-/* Settings */
+/* Settings (ADR-170): its sections in a sidebar, one section's rows beside it, a card of them under its name. As large whichever is open, so
+   nothing moves but the rows */
 .modal.settings {
-  width: min(620px, 100%);
+  width: min(876px, 100%);
 }
-/* What the search left, of every tab: as tall as a tab of rows, so the dialog holds still as you type; with no row, it says so */
-.sbody2.sfound {
-  height: 760px;
+.sset {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  height: min(calc(70 * var(--vh)), 600px);
 }
+.sside {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 12px;
+  border-right: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg-2) 60%, transparent);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.sside > .ksearch {
+  height: 32px;
+  margin: 0 0 12px;
+  padding: 0 8px;
+}
+.sside > .ksearch input {
+  font-size: var(--text-md);
+}
+.snav {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: 2px;
+}
+.snav-i {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg-2);
+  font-size: var(--text-base);
+  text-align: left;
+  white-space: nowrap;
+}
+.snav-i > svg {
+  flex: none;
+  color: var(--fg-3);
+  transition:
+    color var(--duration-quick) var(--ease-smooth-out),
+    transform var(--duration-medium) var(--ease-spring);
+}
+.snav-i > .lk-badge {
+  margin-left: auto;
+}
+.snav-i:hover {
+  background: color-mix(in srgb, var(--hover) 60%, transparent);
+  color: var(--fg);
+}
+.snav-i:hover > svg {
+  transform: var(--pose, none);
+}
+.snav-i[aria-selected="true"] {
+  background: none;
+  color: var(--fg);
+  font-weight: 500;
+}
+.snav-i[aria-selected="true"] > svg {
+  color: var(--accent);
+}
+/* The one open, its ground sliding from the one before (shared/bits.tsx#useSlide) */
+.snav::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: var(--w, 0px);
+  height: var(--h, 0px);
+  transform: translate(var(--x, 0px), var(--y, 0px));
+  border-radius: var(--radius-s);
+  background: var(--active);
+}
+.snav[data-slid]::before {
+  transition:
+    transform var(--duration-fast) var(--ease-smooth-out),
+    height var(--duration-fast) var(--ease-smooth-out);
+}
+/* From here on, the project's own */
+.snav-for {
+  margin-top: 10px;
+  padding: 14px 10px 6px;
+  border-top: 1px solid var(--border);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-3);
+  font-size: var(--text-sm);
+}
+.sbody2 {
+  min-height: 0;
+  padding: 20px 24px 28px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+/* A section's rows rise in as it's turned to; what a letter typed leaves of them stays where it is */
+.sbody2:not(.sfound) {
+  animation: srise var(--duration-fast) var(--ease-smooth-out);
+}
+@keyframes srise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* What the search left, of every section; with no row, it says so */
 .sfound:has(.srow) > .sempty {
   display: none;
 }
-.sbody2 {
-  padding: 4px 20px 20px;
-  max-height: min(calc(72 * var(--vh)), 760px);
-  overflow: auto;
-}
-/* A group's title: over its rows, a step larger and bolder than their words, in the text's own colour, as a pane's title reads */
+/* A section's name, over the card its rows are */
 .sbody2 h4 {
-  margin: 28px 0 4px;
-  font-size: var(--text-lg);
+  margin: 0 0 12px;
+  font-size: var(--text-xl);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.3;
   color: var(--fg);
+}
+.sfound h4 {
+  margin: 24px 0 8px;
+  font-size: var(--text-base);
+  letter-spacing: -0.01em;
+}
+.sfound > h4:first-child,
+.sfound > :first-child > h4:first-child {
+  margin-top: 0;
 }
 /* The version of treefy, quiet in Settings' header */
 .sver {
   font-size: var(--text-sm);
   margin-right: 8px;
 }
+/* Rows side by side are one card, a step of ground and no frame in the dialog's, a hairline between two of them */
 .srow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--border);
+  gap: 20px;
+  padding: 14px 16px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--hover) 62%, transparent);
 }
-/* The last row's rule would only repeat the dialog's own edge under it */
-.sbody2 > .srow:is(:last-child, :has(+ .sempty)) {
-  border-bottom: 0;
+.srow > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.srow + .srow {
+  border-top: 1px solid var(--border);
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+.srow:has(+ .srow) {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
 }
 .srow .sl {
   font-size: var(--text-base);
@@ -54,12 +182,114 @@
   align-items: center;
   gap: 8px;
 }
-/* The Project tab says whose settings they are; with none open, that there are none */
-.sfor,
+.srow.wide {
+  display: block;
+}
+.srow.wide > .sc {
+  margin-top: 14px;
+}
 .sempty {
   margin: 16px 0 0;
   font-size: var(--text-md);
   color: var(--fg-2);
+}
+/* The pictures, each by itself small over its name; the one picked in a ring that slides to it */
+.thpick {
+  flex: 1;
+}
+.thpick .seg {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.thpick .seg button {
+  flex-direction: column;
+  gap: 6px;
+  height: auto;
+  padding: 5px 5px 6px;
+  border-radius: var(--radius);
+}
+.thpick .seg button::after {
+  content: none;
+}
+.thpick .seg::before {
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.thumb {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 140 / 88;
+  border-radius: 5px;
+  background: var(--bg);
+  box-shadow: 0 0 0 1px var(--border);
+  overflow: hidden;
+  transition:
+    transform var(--duration-fast) var(--ease-spring),
+    box-shadow var(--duration-quick) var(--ease-smooth-out);
+}
+.thumb > canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-smooth-out);
+}
+.thumb > canvas.in {
+  opacity: 1;
+}
+.thpick button:hover .thumb {
+  box-shadow: 0 0 0 1px var(--border-2);
+  transform: translateY(-1px);
+}
+.thpick button:active .thumb {
+  transform: scale(var(--press));
+}
+.blur-n {
+  min-width: 2ch;
+  text-align: right;
+}
+/* A phone's: the sections lie over the rows, all of them in sight still */
+@media (max-width: 720px) {
+  .sset {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    height: calc(84 * var(--vh) - 60px);
+  }
+  .sside {
+    padding-block: 10px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+    background: none;
+  }
+  .sside > .ksearch {
+    margin-bottom: 8px;
+  }
+  .snav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .snav-i {
+    gap: 6px;
+    height: 32px;
+    padding: 0 9px;
+    font-size: var(--text-md);
+  }
+  .snav-for {
+    flex: 1 0 100%;
+    margin-top: 2px;
+    padding: 6px 9px 0;
+  }
+  .sbody2 {
+    padding: 16px 12px 24px;
+  }
+  .thpick .seg {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 .switch2 {
   width: 40px;
