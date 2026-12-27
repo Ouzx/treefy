@@ -229,7 +229,8 @@ export function Panes({
       fill(r);
     }
   });
-  useEffect(() => {
+  // Cleared as the next node read is drawn, not after its paint: in a slow frame the last one's came first, and the pick stepped back
+  useLayoutEffect(() => {
     if (!reads) {
       return;
     }

@@ -409,6 +409,76 @@ test.describe("a scroll picks what's read", () => {
     expect(up.moves.filter((y) => y < -1)).toEqual([]);
   });
 
+  test("in slow frames, whose timers run before what waits for the paint, what a scroll picked stays picked", async ({
+    page,
+  }) => {
+    // Every timer known, so a scroll can run those a frame of 200 ms would have left due
+    await page.addInitScript(() => {
+      const [set, clear] = [window.setTimeout, window.clearTimeout];
+      const waits = new Map<number, { due: number; run: () => void }>();
+      Object.assign(window, {
+        clearTimeout: (id?: number) => {
+          waits.delete(id!);
+          clear(id);
+        },
+        late: () => {
+          const by = performance.now() + 200;
+          // Those there now: not what they start in turn
+          const now = [...waits];
+          for (const [id, { due, run }] of now) {
+            if (due <= by) {
+              clear(id);
+              run();
+            }
+          }
+        },
+        setTimeout: (fn: () => void, ms = 0, ...rest: []) => {
+          const run = () => {
+            waits.delete(id);
+            fn(...rest);
+          };
+          const id = set(run, ms);
+          waits.set(id, { due: performance.now() + ms, run });
+          return id;
+        },
+      });
+    });
+    await read(page);
+    // What each scroll picked, against what the next one finds
+    await page.locator(".chgpane").evaluate((el) => {
+      const { late } = window as unknown as { late: () => void };
+      const pick = () =>
+        document.querySelector(".onerow.sel .onename")!.textContent;
+      const out = { picks: [pick()], back: [] as string[] };
+      Object.assign(window, { slow: out });
+      document.addEventListener(
+        "scroll",
+        () => {
+          if (pick() !== out.picks.at(-1)) {
+            out.back.push(`${out.picks.at(-1)}, then ${pick()}`);
+          }
+        },
+        true
+      );
+      el.addEventListener("scroll", () => {
+        if (pick() !== out.picks.at(-1)) {
+          out.picks.push(pick());
+          late();
+        }
+      });
+    });
+    await wheel(page, 20);
+    await rest(page);
+    const { picks, back } = await page.evaluate(
+      () =>
+        (window as unknown as { slow: { picks: string[]; back: string[] } })
+          .slow
+    );
+    expect(picks.length).toBeGreaterThan(4);
+    expect(back).toEqual([]);
+    expect((await stands(page)).row).toBe(picks.at(-1));
+  });
+
   test("the tree's camera keeps what's read in sight, however the page is scrolled: the scrollbar, the keys, the find", async ({
     page,
   }) => {
