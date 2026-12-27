@@ -6,6 +6,7 @@
   border-bottom: 1px solid var(--border);
 }
 .bar {
+  container: bar / inline-size;
   height: var(--bar);
   display: flex;
   align-items: center;
@@ -72,6 +73,15 @@
   }
   .bar > :is(.search, :has(> [aria-label="Switch project"])) {
     flex: none;
+  }
+}
+/* Where the app's size leaves the bar no more room than a narrow window's, which no media query sees, the search is its sign alone too */
+@container bar (max-width: 840px) {
+  .bar > .search {
+    min-width: 0;
+  }
+  .bar > .search :is(.lbl, .kbds) {
+    display: none;
   }
 }
 .switch:hover {

@@ -360,6 +360,8 @@ interface Section {
   title: string;
   icon: ComponentChildren;
   Rows: () => ComponentChildren;
+  /** Whether there's anything to set in it here; always, where it doesn't say. */
+  here?: () => boolean;
 }
 
 /**
@@ -393,6 +395,8 @@ const APP: Section[] = [
 const PROJECT: Section[] = [
   {
     Rows: LinkedRepos,
+    // A snapshot page links none
+    here: () => !!src.value.link,
     icon: <Link size={15} />,
     id: "linked",
     title: "Linked repos",
@@ -412,7 +416,8 @@ const shown = signal("look");
  * under its section's name, the words typed lit; Esc empties it, then closes the dialog (ADR-141).
  */
 export function SettingsDialog() {
-  const sections = project.value ? [...APP, ...PROJECT] : APP;
+  const its = project.value ? PROJECT.filter((x) => x.here?.() ?? true) : [];
+  const sections = [...APP, ...its];
   // Asked from a link or a badge: at Linked repos
   const [at, setAt] = useState(() =>
     askLink.peek() === undefined ? shown.peek() : "linked"
@@ -506,7 +511,7 @@ export function SettingsDialog() {
                 For {name.value} alone
               </div>
             )}
-            {project.value && PROJECT.map(tab)}
+            {its.map(tab)}
           </div>
         </div>
         {typed.length ? (

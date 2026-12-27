@@ -160,6 +160,7 @@
   padding-top: 4px;
 }
 .wmain {
+  container-type: size;
   overflow: auto;
   display: flex;
   flex-direction: column;
@@ -249,14 +250,22 @@
   padding: 12px 32px max(12px, env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
 }
-/* Its PR's message, from the bar up: its handle in the room beside the cards, so over none of them, their minimaps or the scrollbar */
+/* Its PR's message, from the bar up: its handle in the room beside the cards, so over none of them, their minimaps or the scrollbar. It's
+   in the pane, which cuts what goes past it, so never larger than that leaves it over the bar */
 .wnav > .rcorner {
   bottom: 100%;
+}
+.wnav .rmsg {
+  max-height: min(calc(62 * var(--vh)), calc(100cqh - 144px));
 }
 @media (min-width: 901px) {
   .wnav > .rcorner {
     right: 2px;
     bottom: calc(100% + 12px);
+  }
+  .wnav .rmsg {
+    width: min(600px, calc(100cqw - 74px));
+    max-height: min(calc(62 * var(--vh)), calc(100cqh - 82px));
   }
 }
 /* The whole tree over the page, from the side its steps are on (WholeTree.tsx) */

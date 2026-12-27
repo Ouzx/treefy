@@ -97,23 +97,13 @@
     top: max(16px, env(safe-area-inset-top, 0px));
     bottom: auto;
   }
-  /* A setting's control goes under its words, and a long row of choices wraps */
+  /* A setting's control goes under its words */
   .srow {
     flex-wrap: wrap;
-  }
-  .srow .sc {
-    flex-shrink: 1;
-    min-width: 0;
   }
   /* A switch alone keeps its place at the end */
   .srow:has(> .sc > .switch2:only-child) {
     flex-wrap: nowrap;
-  }
-  .srow > .sc:has(> .switch2:only-child) {
-    flex-shrink: 0;
-  }
-  .srow .sc .seg {
-    flex-wrap: wrap;
   }
   .wnav {
     flex-wrap: wrap;

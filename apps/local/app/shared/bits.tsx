@@ -109,7 +109,8 @@ export function useSlide<T extends HTMLElement>(
     };
     place();
     const seen = new ResizeObserver(place);
-    for (const item of b.children) {
+    // Itself too: its items go on another row, none of them another size, as it gets narrower
+    for (const item of [b, ...b.children]) {
       seen.observe(item);
     }
     const f = requestAnimationFrame(() => b.setAttribute("data-slid", ""));

@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -12,7 +15,7 @@ const TITLE =
 const STEEP = "entry=branch%3Awt%2Fsteep-alarm";
 
 /** The sample's branch with a PR of a long title, and what its author wrote. */
-async function pr(page: Page, title = TITLE) {
+async function pr(page: Page, title = TITLE, more = "") {
   await page.route(/\/api\/prs\?(?!.*inside=1)/, async (route) => {
     const r = await route.fetch();
     if (r.status() !== 200) {
@@ -35,7 +38,7 @@ async function pr(page: Page, title = TITLE) {
     await route.fulfill({ response: r, json: g });
   });
   await page.route(/\/api\/pr\?/, (r) =>
-    r.fulfill({ json: { body: "## Why\n\nThe tea was bitter.\n" } })
+    r.fulfill({ json: { body: `## Why\n\nThe tea was bitter.\n${more}` } })
   );
 }
 /** Whether an element's words are cut, across or down. */
@@ -48,16 +51,19 @@ const cut = (page: Page, css: string) =>
         el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
     );
 
-for (const [width, height] of [
-  [1440, 900],
-  [2560, 1440],
-  [390, 844],
+for (const [width, height, scale] of [
+  [1440, 900, 1],
+  [2560, 1440, 1],
+  [390, 844, 1],
+  [768, 1024, 1],
+  [901, 900, 1],
+  [1280, 800, 1.4],
 ] as const) {
-  test(`${width}px: the Wizard's side has the PR's title whole, under its number; its message is over the bar, clear of the cards and the scrollbar, by its handle, Shift and P, Esc`, async ({
+  test(`${width}px at ${scale * 100}%: the Wizard's side has the PR's title whole, under its number; its message is over the bar, clear of the cards and the scrollbar, by its handle, Shift and P, Esc, and however long it is, all of it can be read`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
-    await pr(page);
+    await pr(page, TITLE, "\nIt still is, now and then.\n".repeat(60));
     await open(
       page,
       `#wizard?${STEEP}&step=0`,
@@ -65,7 +71,7 @@ for (const [width, height] of [
       undefined,
       undefined,
       false,
-      {}
+      { scale }
     );
     const title = page.locator(".wside .chn-here > b");
     await expect(title).toHaveText(TITLE);
@@ -97,6 +103,22 @@ for (const [width, height] of [
     const words = page.locator(".rmsg");
     await expect(words).toContainText("The tea was bitter.");
     expect(await overflow(page)).toEqual([]);
+    await words.evaluate((el) =>
+      Promise.all(el.getAnimations().map((a) => a.finished))
+    );
+    // Its first words at its top and its last at its foot, each with nothing over them
+    const there = (at: "first" | "last") =>
+      words.evaluate((el, at) => {
+        el.scrollTop = at === "first" ? 0 : el.scrollHeight;
+        const p = el.querySelectorAll("h1, h2, h3, p");
+        const range = document.createRange();
+        range.selectNodeContents(p[at === "first" ? 0 : p.length - 1]!);
+        const r = range.getBoundingClientRect();
+        return [r.left + 1, r.right - 1].every((x) =>
+          el.contains(document.elementFromPoint(x, (r.top + r.bottom) / 2))
+        );
+      }, at);
+    expect([await there("first"), await there("last")]).toEqual([true, true]);
     await page.keyboard.press("Escape");
     await expect(words).toHaveCount(0);
     await handle.click();
@@ -152,6 +174,114 @@ test("the bar's change switcher: its title and branch whole while there's room, 
     search
   );
   expect(await overflow(page)).toEqual([]);
+});
+
+test("however large the app is set, the bar keeps all it holds in the window, the search its sign alone where the change's name needs the room", async ({
+  page,
+}) => {
+  await open(page, `#review?${STEEP}`, "dark", undefined, undefined, false, {});
+  for (const [width, scale] of [
+    [901, 1.4],
+    [1060, 1.4],
+    [1000, 1.3],
+    [930, 1.2],
+  ] as const) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.evaluate((scale) => {
+      const kept = JSON.parse(localStorage.getItem("treefy:settings")!);
+      localStorage.setItem(
+        "treefy:settings",
+        JSON.stringify({ ...kept, scale })
+      );
+    }, scale);
+    await page.reload();
+    await page.locator(".switch:has(.sw-sub), .switch").nth(1).waitFor();
+    const at = `${width}px at ${scale * 100}%`;
+    expect(await overflow(page), at).toEqual([]);
+    const boxes = await page
+      .locator(".bar :is(.switch, .search, .timer, .iconbtn)")
+      .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().toJSON()));
+    expect(boxes.at(-1).right, at).toBeLessThanOrEqual(width);
+    boxes.slice(1).forEach((b, i) => {
+      expect(b.left, at).toBeGreaterThanOrEqual(boxes[i].right - 1);
+    });
+    await expect(page.locator(".bar .search .lbl")).toBeHidden();
+    // Its icon, some of its name and its arrows
+    expect(boxes[1].width / scale, at).toBeGreaterThan(70);
+  }
+});
+
+test("Settings at a large size in a narrow window: no row is cut nor scrolls sideways, and the pill is on the choice picked, on whichever row it is", async ({
+  page,
+}) => {
+  for (const [width, scale] of [
+    [768, 1.4],
+    [860, 1.4],
+    [768, 1.2],
+  ] as const) {
+    await page.setViewportSize({ width, height: 1024 });
+    await open(page, "#overview", "dark", undefined, undefined, false, {
+      scale,
+      colors: "ink",
+    });
+    await page.keyboard.press("p");
+    const dialog = page.locator(".modal.settings");
+    for (const tab of await dialog.getByRole("tab").all()) {
+      await tab.click();
+      const body = dialog.locator(".sbody2");
+      const at = `${await tab.textContent()} at ${width}px, ${scale * 100}%`;
+      const edge = (await body.boundingBox())!;
+      expect(
+        await body.evaluate((el) => el.scrollWidth - el.clientWidth),
+        at
+      ).toBeLessThanOrEqual(0);
+      for (const b of await body.locator("button, input").all()) {
+        const r = await b.boundingBox();
+        expect(r ? r.x + r.width : 0, at).toBeLessThanOrEqual(
+          edge.x + edge.width
+        );
+      }
+    }
+    await dialog.getByRole("tab", { name: "Look" }).click();
+    const off = () =>
+      dialog.locator(".swpick .seg").evaluate((el) => {
+        const on = el.querySelector<HTMLElement>("[aria-pressed=true]")!;
+        const { transform } = getComputedStyle(el, "::before");
+        const { m41, m42 } = new DOMMatrix(transform);
+        return Math.hypot(m41 - on.offsetLeft, m42 - on.offsetTop);
+      });
+    await expect.poll(off).toBeLessThan(1);
+    // Wider, its row changes and nothing in it is another size
+    await page.setViewportSize({ width: 1440, height: 1024 });
+    await expect.poll(off).toBeLessThan(1);
+  }
+});
+
+test("a snapshot page's settings have no section with nothing in it", async ({
+  page,
+}) => {
+  const out = join(process.env.TREEFY_E2E_TEAPOT!, "../page.html");
+  execFileSync("bun", [
+    join(import.meta.dirname, "../snapshot.ts"),
+    "--out",
+    out,
+    join(out, "../tea-timer"),
+  ]);
+  await page.goto(`file://${out}`);
+  await page.locator(".bar").waitFor();
+  await page.evaluate(() =>
+    localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }))
+  );
+  await page.reload();
+  await page.locator(".bar").waitFor();
+  await page.keyboard.press("p");
+  const tabs = page.locator(".modal.settings").getByRole("tab");
+  await expect(tabs.last()).toHaveText("Review marks");
+  await expect(tabs).toHaveCount(8);
+  for (const tab of await tabs.all()) {
+    await tab.click();
+    await expect(page.locator(".settings .srow").first()).toBeVisible();
+  }
 });
 
 test("Overview's figures: each beside its icon, the PRs' three as the others, none cut by its cell or its neighbor", async ({
