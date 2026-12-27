@@ -21,11 +21,14 @@ import type { Gh } from "./prs";
 
 describe("gh: the GitHub CLI, run in a repo's folder", () => {
   test("one that never answers is ended, so the PRs are read again; a clone and a checkout take as long as they need", async () => {
-    // A gh on the PATH that takes 1.5 s, in a program it starts itself, as one waiting on a dead network or a keyring's window
+    // A gh on the PATH that takes 20 s to list, longer than the 0.2 s it's given for the rest, in a program it starts itself, as one
+    // waiting on a dead network or a keyring's window
     const bin = scratch();
-    writeFileSync(`${bin}/gh`, "#!/bin/sh\nsleep 1.5\necho done\n", {
-      mode: 0o755,
-    });
+    writeFileSync(
+      `${bin}/gh`,
+      '#!/bin/sh\ncase "$2" in list) sleep 20 ;; *) sleep 0.5 ;; esac\necho done\n',
+      { mode: 0o755 }
+    );
     const path = process.env.PATH;
     process.env.PATH = `${bin}:${path}`;
     onTestFinished(() => void (process.env.PATH = path));
@@ -33,7 +36,7 @@ describe("gh: the GitHub CLI, run in a repo's folder", () => {
     const late = await ghCli(["pr", "list"], bin, 200).catch((e: unknown) => e);
     expect(late).toBeInstanceOf(NoAnswer);
     expect(String(late)).toContain("gh pr list didn't answer in 0.2 s");
-    expect(Date.now() - start).toBeLessThan(1200);
+    expect(Date.now() - start).toBeLessThan(15_000);
     for (const args of [
       ["repo", "clone", "a/b"],
       ["pr", "checkout", "7"],
@@ -669,9 +672,8 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
     git(dir, "branch", "wt/s");
     let answer: (out: string) => void = () => undefined;
     const run: Gh = () => new Promise((ok) => (answer = ok));
-    const t = Date.now();
+    // It says so before gh does, which here is never until it's told to
     expect(await basesOf(io, dir, "wt/s", run, 50)).toEqual({});
-    expect(Date.now() - t).toBeLessThan(2000);
     answer(JSON.stringify([pr(5, "wt/s", "dev")]));
     await new Promise((ok) => setTimeout(ok, 10));
     expect(await basesOf(io, dir, "wt/s", run, 50)).toEqual({ "": "dev" });

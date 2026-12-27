@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { excused, generated, openFlags, review, unanswered } from "../src";
 import type { Review } from "../src";
 import { needless } from "../src/review/needless";
-import { branch, io, repo, t } from "./fixture";
+import { branch, cost, io, repo, t } from "./fixture";
 import { doc, flags, JOB, NODES } from "./review-helpers";
 
 /** What a branch's changes need no node for, by kind: `file[hunks]` each. */
@@ -323,17 +323,16 @@ describe("generated: a path made by a tool, which a review can hide", () => {
     }
   });
 
-  test("a pattern of many stars is read as fast as any, and one that can't be read matches nothing", () => {
+  test("a pattern of many stars is read as fast as any, and one that can't be read matches nothing", async () => {
     const many = generated([
       [
         "",
         `${"*a".repeat(30)}*b linguist-generated\n**/x/**/y/*.ts linguist-generated`,
       ],
     ]);
-    const at = performance.now();
-    expect(many("a".repeat(200))).toBe(false);
-    expect(many(`${"a".repeat(200)}b`)).toBe(true);
-    expect(performance.now() - at).toBeLessThan(200);
+    const long = ["a".repeat(200), `${"a".repeat(200)}b`];
+    expect(long.map(many)).toEqual([false, true]);
+    expect(await cost(() => long.map(many))).toBeLessThan(200);
     expect(
       ["x/y/a.ts", "q/x/x/y/y/a.ts", "x/y/z/a.ts", "x/a.ts"].map(many)
     ).toEqual([true, true, false, false]);

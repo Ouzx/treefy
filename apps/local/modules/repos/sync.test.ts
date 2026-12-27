@@ -101,7 +101,8 @@ describe("fetchRemote: the remote's branches brought in, by itself (ADR-117)", (
           fetchRemote(here, { git: fake, limit: 300 })
         ).rejects.toThrow("origin didn't answer in 0.3 s")
     );
-    expect(Date.now() - start).toBeLessThan(5000);
+    // Not after the 30 s what it started takes
+    expect(Date.now() - start).toBeLessThan(20_000);
     const [args, terminal, askpass, sshAskpass, ssh] = readFileSync(
       said,
       "utf-8"

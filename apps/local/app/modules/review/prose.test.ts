@@ -1,4 +1,5 @@
 import { bare, spans } from "@treefy/core";
+import { cost } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import type { DocView } from "../../shared/derive";
@@ -288,15 +289,16 @@ describe("what the change did to a table, a link or a block is drawn as one", ()
     expect(html(" \u{E002}still here\u{E003}")).toBe("<p>still here</p>");
   });
 
-  test("a line no person writes is drawn at once, as text", () => {
+  test("a line no person writes is drawn at once, as text", async () => {
     const long = "*_".repeat(50_000);
-    const at = performance.now();
-    expect(html(`+${long}`)).toBe(`<p><ins>${long}</ins></p>`);
-    expect(html(`+${"[".repeat(100_000)}`)).toContain("<ins>[[");
-    expect(html(`-${"a[".repeat(4000)}`, `+${"a[".repeat(4000)}b`)).toContain(
-      "b"
-    );
-    expect(performance.now() - at).toBeLessThan(process.env.CI ? 10_000 : 2000);
+    const took = await cost(() => {
+      expect(html(`+${long}`)).toBe(`<p><ins>${long}</ins></p>`);
+      expect(html(`+${"[".repeat(100_000)}`)).toContain("<ins>[[");
+      expect(html(`-${"a[".repeat(4000)}`, `+${"a[".repeat(4000)}b`)).toContain(
+        "b"
+      );
+    });
+    expect(took).toBeLessThan(2000);
   });
 });
 

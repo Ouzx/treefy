@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { parse, textOf } from "../src";
 import { spans } from "../src/spans";
+import { cost } from "./fixture";
 
 const text = (s: string) => ({ kind: "text", text: s });
 const arrow = (s: string) => ({ kind: "arrow", text: s });
@@ -320,8 +321,8 @@ test("a code reference never links to a different file than the one written", ()
   ]);
 });
 
-test("a long run of ~ in a tree line parses fast", () => {
-  const started = performance.now();
-  parse(`└── a ${"~".repeat(50_000)} b`);
-  expect(performance.now() - started).toBeLessThan(500);
+test("a long run of ~ in a tree line parses fast", async () => {
+  expect(await cost(() => parse(`└── a ${"~".repeat(50_000)} b`))).toBeLessThan(
+    500
+  );
 });

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { lines, parse, textOf, tidy } from "../src";
-import { slow } from "./fixture";
+import { cost } from "./fixture";
 import { shapes, t } from "./shape";
 
 test("lines: each source line with its kind, mark, rails and spans, for text views", () => {
@@ -249,14 +249,13 @@ describe("review fixes", () => {
     ]);
   });
 
-  test("huge or deeply nested input neither throws nor hangs", () => {
-    const started = performance.now();
-    expect(() =>
-      tidy(parse(`└── ${"(".repeat(30_000)}${")".repeat(30_000)}`))
-    ).not.toThrow();
-    expect(() => parse(`└── ${"(".repeat(100_000)}`)).not.toThrow();
-    expect(() => parse(`└── a${" ".repeat(30_000)}b ...`)).not.toThrow();
-    expect(() => tidy(parse("├── x\n".repeat(130_000)))).not.toThrow();
-    expect(performance.now() - started).toBeLessThan(3000 * slow);
+  test("huge or deeply nested input neither throws nor hangs", async () => {
+    const took = await cost(() => {
+      tidy(parse(`└── ${"(".repeat(30_000)}${")".repeat(30_000)}`));
+      parse(`└── ${"(".repeat(100_000)}`);
+      parse(`└── a${" ".repeat(30_000)}b ...`);
+      tidy(parse("├── x\n".repeat(130_000)));
+    });
+    expect(took).toBeLessThan(3000);
   });
 });

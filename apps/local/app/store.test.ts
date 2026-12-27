@@ -137,7 +137,7 @@ test("on any other view, only what's on screen is read again, the one open and o
     "branch:open",
     "commit:c1",
   ]);
-}, 10_000);
+});
 
 test("a hidden page asks for nothing as changes are told, and once for them all when it shows again", async () => {
   store.route.value = { view: "review", entry: "branch:open" };
@@ -193,7 +193,7 @@ test("a review still being read as a change is told is asked for again, as it ma
   free();
   await first;
   expect(asked).toEqual(["branch:open", "branch:open"]);
-}, 10_000);
+});
 
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
   await store.loadTour("branch:open");

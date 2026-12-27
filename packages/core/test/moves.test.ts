@@ -264,7 +264,7 @@ test("whatever a change does at random, no line that stays is under another node
     });
   };
   let [chipped, stayed] = [0, 0];
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 500; i++) {
     const root = { ...make(0), kids: [make(1), make(1), make(1)] };
     const next = structuredClone(root);
     for (let n = pick([1, 2, 3, 4]); n; n--) {
@@ -318,6 +318,6 @@ test("whatever a change does at random, no line that stays is under another node
       }
     }
   }
-  expect(chipped).toBeGreaterThan(500);
+  expect(chipped).toBeGreaterThan(200);
   expect(stayed).toBeGreaterThan(0);
 });

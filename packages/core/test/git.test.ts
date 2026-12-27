@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { patch, symbolLines, symbols } from "../src";
-import { commit, git, repo, t } from "./fixture";
+import { commit, cost, git, repo, t } from "./fixture";
 
 describe("patch reads git diff output, file by file", () => {
   test("renames, binaries, added, deleted and empty files, a missing newline, a path with a space or a quote", () => {
@@ -508,12 +508,10 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     expect(symbolLines(cpp, "Job.stop")).toBeUndefined();
   });
 
-  test("a line of Rust's impl with a long run of spaces costs what any line does, and its type is found through spaces all the same", () => {
-    const from = performance.now();
-    expect(
-      symbolLines(t("struct Job;", `impl${" ".repeat(3000)}x`), "Job.run")
-    ).toBeUndefined();
-    expect(performance.now() - from).toBeLessThan(1000);
+  test("a line of Rust's impl with a long run of spaces costs what any line does, and its type is found through spaces all the same", async () => {
+    const long = t("struct Job;", `impl${" ".repeat(3000)}x`);
+    expect(symbolLines(long, "Job.run")).toBeUndefined();
+    expect(await cost(() => symbolLines(long, "Job.run"))).toBeLessThan(1000);
     expect(
       symbolLines(
         t(

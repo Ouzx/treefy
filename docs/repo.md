@@ -20,8 +20,10 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     treefy clean and remove: the store kept, what's stale listed and deleted with --yes, the store removed once confirmed (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]
 │         Git and the files on disk, as the server and the CLI reach them (apps/local/shared/io.ts)
-├── 3. Tested → Vitest on Node in every package, a few workers each, as some tests time themselves (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
-│     the time a test may take is the main machine's, five times that on CI, which is slower and runs every package at once (packages/core/test/fixture.ts#slow)
+├── 3. Tested → Vitest on Node in every package, a few workers each, as turbo runs them all at once (packages/core/vitest.config.ts, apps/local/vitest.config.ts)
+│     a test fails by the code alone, on no machine for being slow or busy: one that holds what it does to a time holds the work of its own thread, beside some that's always the same (packages/core/test/fixture.ts#cost)
+│     the app's speed budget alone goes by the clock, the middle of ten reads with ten times to spare (apps/local/budget.test.ts)
+│     what comes when it comes, as a watcher's word, is waited for five times as long on CI (packages/core/test/fixture.ts#slow)
 │     the CLI's tests run it in Bun (apps/cli/vitest.config.ts); the mod's through claude plugin test, pnpm test:mod (./package.json)
 │     pnpm check, pnpm typecheck, pnpm test and pnpm build: turbo runs each package's own, Orkide's beside treefy's
 │     before each push the git hooks run CI's steps here, each whatever failed before it, as `pnpm checks` does by hand: lint, the catalog, knip, typecheck, test with coverage, build, size; the app's look and speed when what it's built from changed since they passed; the mod's tests and typecheck where claude is (./lefthook.yml, ./scripts/app-checks.sh, ./scripts/mod-checks.sh)

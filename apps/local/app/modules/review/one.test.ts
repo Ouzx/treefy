@@ -1,5 +1,6 @@
 import { docDiff, treeDoc } from "@treefy/core";
 import type { Attach, Catalog, Flow, Link, Review } from "@treefy/core";
+import { cost } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { docView } from "../../shared/derive";
@@ -308,7 +309,7 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     expect(sameIn(tree, code.key)).toBe(code);
   });
 
-  test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", () => {
+  test("a doc of 2,000 reworded nodes, each with its code, is a tree at once, and each node's lines before", async () => {
     const n = 2000;
     const many = (word: string) =>
       doc(
@@ -348,13 +349,14 @@ describe("oneTree: every doc in the root tree's place for it", () => {
     const v = r.docs.map((x) => docView(r, x));
     const all = units(r, v);
     const cat = { ...catalog, roots: [], flows: [] };
-    const from = performance.now();
-    const t = oneTree(cat, r, v, all, new Map(), "shop");
-    expect(t.walk).toHaveLength(n);
-    for (const _ of t.walk) {
-      joined(v[0]!);
-    }
-    expect(performance.now() - from).toBeLessThan(process.env.CI ? 6000 : 2500);
+    const took = await cost(() => {
+      const t = oneTree(cat, r, v, all, new Map(), "shop");
+      expect(t.walk).toHaveLength(n);
+      for (const _ of t.walk) {
+        joined(v[0]!);
+      }
+    });
+    expect(took).toBeLessThan(2500);
   });
 
   test("with no tree docs at all, the change is the tree", () => {

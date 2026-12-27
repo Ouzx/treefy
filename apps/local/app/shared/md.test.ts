@@ -1,4 +1,5 @@
 import { textOf } from "@treefy/core";
+import { cost } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { parts, prParts, render } from "./md";
@@ -189,7 +190,7 @@ test("a sign that turns the order of words is said, in a doc's words and a PR's,
   }
 });
 
-test("a text nested thousands deep, or a long one of slashes, is shown as written, at once", () => {
+test("a text nested thousands deep, or a long one of slashes, is shown as written, at once", async () => {
   const deep = `${"> ".repeat(20_000)}x`;
   for (const html of [
     render(deep),
@@ -199,7 +200,7 @@ test("a text nested thousands deep, or a long one of slashes, is shown as writte
   ]) {
     expect(html).toMatch(/^<pre>&gt; &gt; .*x<\/pre>$/);
   }
-  const at = performance.now();
-  render(`\`${"a/a.".repeat(25_000)}!\``);
-  expect(performance.now() - at).toBeLessThan(process.env.CI ? 5000 : 1000);
+  expect(
+    await cost(() => render(`\`${"a/a.".repeat(25_000)}!\``))
+  ).toBeLessThan(1000);
 });

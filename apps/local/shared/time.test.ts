@@ -124,9 +124,9 @@ describe("the time spent on each change, a file a day", () => {
     writeFileSync(`${file}.lock`, "");
     // Its writer died a while ago
     utimesSync(`${file}.lock`, lock, new Date(lock.getTime() - 4500));
-    const from = performance.now();
     addTime(lid, [[at(21, 10), at(21, 10, 5)]], NOW);
-    expect(performance.now() - from).toBeGreaterThan(200);
+    // Till the lock was five seconds old
+    expect(Date.now() - lock.getTime()).toBeGreaterThanOrEqual(500);
     expect(existsSync(`${file}.lock`)).toBe(false);
     expect(timeOf(lid.top, lid.entry)).toBe(10 * MIN);
   });

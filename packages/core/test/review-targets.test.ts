@@ -27,11 +27,11 @@ import { integration } from "../src/review/repo";
 import {
   branch,
   commit,
+  cost,
   git,
   io,
   repo,
   scratch,
-  slow,
   t,
   write,
 } from "./fixture";
@@ -1091,15 +1091,16 @@ test("docsNaming checks only the references that can name a given file, so a big
       ""
     ),
   });
-  const started = performance.now();
-  expect((await docsNaming(io, dir, [])).map((d) => d.path)).toEqual([
-    "docs/job.md",
-    "docs/many.md",
-  ]);
-  expect(
-    (await docsNaming(io, dir, ["src/job.ts"])).map((d) => d.path)
-  ).toEqual(["docs/job.md"]);
-  expect(performance.now() - started).toBeLessThan(2000 * slow);
+  const took = await cost(async () => {
+    expect((await docsNaming(io, dir, [])).map((d) => d.path)).toEqual([
+      "docs/job.md",
+      "docs/many.md",
+    ]);
+    expect(
+      (await docsNaming(io, dir, ["src/job.ts"])).map((d) => d.path)
+    ).toEqual(["docs/job.md"]);
+  });
+  expect(took).toBeLessThan(500);
 });
 
 test("a short reference is found among the files of its name, so a big repo reviews fast", async () => {
@@ -1130,11 +1131,14 @@ test("a short reference is found among the files of its name, so a big repo revi
   git(dir, "add", "src/job.ts");
   git(dir, "commit", "-qm", "send");
   // Checking 400 short references against all 50,000 files, on each side and again for stale ones, took seconds
-  const started = performance.now();
-  const r = await wt("wt/send");
-  expect(performance.now() - started).toBeLessThan(1000 * slow);
-  expect(r.links.map((l) => [l.doc, l.node])).toEqual([["docs/job.md", "0.1"]]);
-  expect(r.flags).toEqual([]);
+  const took = await cost(async () => {
+    const r = await wt("wt/send");
+    expect(r.links.map((l) => [l.doc, l.node])).toEqual([
+      ["docs/job.md", "0.1"],
+    ]);
+    expect(r.flags).toEqual([]);
+  });
+  expect(took).toBeLessThan(500);
 });
 
 test("the catalog runs at most 8 git commands at once, across branches and submodules", async () => {

@@ -132,8 +132,34 @@ export const io: Io = {
   },
 };
 
-/**
- * How many times the main machine's time a timed check may take: a CI runner is slower, and shares its cores with every
- * package's tests at once.
- */
+/** How many times longer a test waits on a CI runner for what comes when it comes, as a watcher's word: it's slower, and shares its cores with every package's tests at once. */
 export const slow = process.env.CI ? 5 : 1;
+
+/** The time this thread worked while `run` ran, in ms: no part of it is another process's turn, or a wait. */
+const worked = async (run: () => unknown) => {
+  const from = process.threadCpuUsage();
+  await run();
+  const { user, system } = process.threadCpuUsage(from);
+  return (user + system) / 1000;
+};
+/** Some work that is always the same, words cut, joined and counted, and what it takes the main machine. */
+const yard = () => {
+  const seen = new Map<string, number>();
+  for (let i = 0; i < 200_000; i++) {
+    const words = `step ${i % 5000} of it`.split(" ").join("-");
+    seen.set(words, (seen.get(words) ?? 0) + 1);
+  }
+  return seen.size;
+};
+const YARD = 60;
+/**
+ * What some work costs, in the main machine's ms, on any other: how long this thread worked on it, by how long the same thread takes for
+ * `yard` right before and after. A slow or a busy machine costs both alike, so a limit on it is one only the code can pass: a test that
+ * holds what it does to a time holds its cost, never the clock.
+ */
+export async function cost(run: () => unknown): Promise<number> {
+  await worked(yard);
+  const before = await worked(yard);
+  const took = await worked(run);
+  return (took * YARD) / Math.max(YARD, before, await worked(yard));
+}

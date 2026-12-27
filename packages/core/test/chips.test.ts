@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { chipOf, codeOf, label, parse, spans, textOf } from "../src";
+import { cost } from "./fixture";
 
 /** A line's chips, in order, as written; its text always comes back whole. */
 const read = (line: string): string[] => {
@@ -170,12 +171,13 @@ describe("chips: a word its writer says the kind of, `<kind>#<value>` (ADR-165)"
     }
   });
 
-  test("a long run of them takes no time", () => {
-    const from = performance.now();
-    spans("state#a.".repeat(20_000));
-    spans(`state#${".".repeat(50_000)}`);
-    chipOf(`http#"${"GET ".repeat(20_000)}x"`);
-    chipOf(`http#"/${"{".repeat(50_000)}"`);
-    expect(performance.now() - from).toBeLessThan(500);
+  test("a long run of them takes no time", async () => {
+    const took = await cost(() => {
+      spans("state#a.".repeat(20_000));
+      spans(`state#${".".repeat(50_000)}`);
+      chipOf(`http#"${"GET ".repeat(20_000)}x"`);
+      chipOf(`http#"/${"{".repeat(50_000)}"`);
+    });
+    expect(took).toBeLessThan(500);
   });
 });

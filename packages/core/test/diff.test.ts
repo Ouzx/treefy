@@ -4,7 +4,7 @@ import { describe, expect, test } from "vitest";
 
 import { diff, isTree, merge, parse, tidy } from "../src";
 import type { Node, Step, Tree } from "../src";
-import { slow } from "./fixture";
+import { cost } from "./fixture";
 import { shapes, t } from "./shape";
 
 const sample = (name: string) =>
@@ -243,16 +243,15 @@ describe("merge: two long lists cost what they differ by, not their lengths mult
     };
   };
 
-  test("50,000 lines changed at both ends and in the middle: the fewest marked, at once", () => {
+  test("50,000 lines changed at both ends and in the middle: the fewest marked, at once", async () => {
     const a = lines(50_000);
     const b = [...a];
     b[0] = "first";
     b[49_999] = "last";
     b.splice(30_000, 2, "one", "two", "three");
     b.splice(10_000, 1);
-    const started = performance.now();
-    const steps = merge(a, b, same);
-    expect(performance.now() - started).toBeLessThan(1000 * slow);
+    let steps: Step<string>[] = [];
+    expect(await cost(() => (steps = merge(a, b, same)))).toBeLessThan(1000);
     expect(read(steps)).toEqual({ marked: 10, a, b });
   });
 

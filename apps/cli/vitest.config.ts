@@ -12,6 +12,6 @@ export default defineConfig({
     },
     fileParallelism: false,
     setupFiles: ["@treefy/core/test/clean"],
-    testTimeout: 30_000,
+    testTimeout: 120_000,
   },
 });

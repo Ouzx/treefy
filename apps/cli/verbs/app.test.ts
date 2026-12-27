@@ -480,7 +480,7 @@ test("treefy app started while another is starting on its port, its key not writ
     clearTimeout(late);
     other.close();
   }
-}, 20_000);
+});
 
 test("treefy app started in three repos at the same moment: one serves, the others hand it theirs and end", async () => {
   const { spawn } = await import("node:child_process");

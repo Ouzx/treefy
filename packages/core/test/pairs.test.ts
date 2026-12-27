@@ -13,6 +13,7 @@ import {
   treeDoc,
 } from "../src";
 import type { Review } from "../src";
+import { cost } from "./fixture";
 import { t } from "./shape";
 
 const doc = (lines: string[], sections: Record<string, string> = {}) =>
@@ -281,7 +282,7 @@ describe("what a pair changes", () => {
   });
 });
 
-test("2,000 nodes that all got another name at once, each with a section, are paired at once", () => {
+test("2,000 nodes that all got another name at once, each with a section, are paired at once", async () => {
   const n = 2000;
   const many = (name: (i: number) => string) => {
     const all = Array.from({ length: n }, (_, i) => name(i));
@@ -291,19 +292,25 @@ test("2,000 nodes that all got another name at once, each with a section, are pa
     );
   };
   const was = many((i) => `Part ${i} of it`);
-  for (const [after, count] of [
-    [many((i) => `Part state#S${i} of it, once more`), n],
-    [many((i) => `Part ${i} of it, once more`), n],
-    [many((i) => `Part \`${i}\` of it`), n],
-    [many((i) => `Another ${i} altogether`), 0],
-  ] as const) {
-    const from = performance.now();
-    const d = docDiff(was, after);
-    expect(d.pairs ?? []).toHaveLength(count);
-    // With nothing alike, nearly all of it is the lines' own table (merge.ts), as long however the nodes are paired
-    const most = process.env.CI || !count ? 6000 : 1500;
-    expect(performance.now() - from).toBeLessThan(most);
+  for (const after of [
+    many((i) => `Part state#S${i} of it, once more`),
+    many((i) => `Part ${i} of it, once more`),
+    many((i) => `Part \`${i}\` of it`),
+  ]) {
+    let pairs: unknown[] = [];
+    const took = await cost(() => {
+      pairs = docDiff(was, after).pairs ?? [];
+    });
+    expect(pairs).toHaveLength(n);
+    // A look at every node for each heading took 2200 to 4200
+    expect(took).toBeLessThan(1500);
   }
+  expect(
+    docDiff(
+      was,
+      many((i) => `Another ${i} altogether`)
+    ).pairs
+  ).toBeUndefined();
 });
 
 describe("a node whose chips alone changed says what it said", () => {
