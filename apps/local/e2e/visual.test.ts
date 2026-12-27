@@ -525,15 +525,26 @@ test.describe("Alt and the wheel, change to change (round 15)", () => {
       const q = new URLSearchParams(location.hash.split("?")[1]);
       return `${q.get("file")}\u0000${q.get("hunk")}`;
     });
-  /** Alt held, the wheel turned: one notch, or a trackpad's stream of small steps, a frame apart. */
+  /** Alt held, the wheel turned: one notch, or a trackpad's stream of small steps, told in the page, where no busy machine parts them. */
   const turn = async (page: Page, dy: number, steps = 1) => {
     await page.keyboard.down("Alt");
-    for (let i = 0; i < steps; i++) {
-      await page.mouse.wheel(0, dy);
-      if (steps > 1) {
-        await page.waitForTimeout(16);
-      }
-    }
+    await (steps === 1
+      ? page.mouse.wheel(0, dy)
+      : page.locator(".chgpane").evaluate(
+          (el, [dy, steps]) => {
+            for (let i = 0; i < steps!; i++) {
+              el.dispatchEvent(
+                new WheelEvent("wheel", {
+                  altKey: true,
+                  bubbles: true,
+                  cancelable: true,
+                  deltaY: dy,
+                })
+              );
+            }
+          },
+          [dy, steps]
+        ));
     await page.keyboard.up("Alt");
     await page.waitForTimeout(700);
   };
@@ -949,6 +960,8 @@ test.describe("a selection's other matches on a long card's minimap (round 11)",
     );
     const strip = page.locator(".chgpane .chg.sel .minimap.on canvas");
     await strip.waitFor();
+    // Its colors, coming late, put other text in the picked one's place, and what's lit stays as for a line scrolled away
+    await drawn(page, ".chgpane");
     // The lane beside the changes: how many of its pixels are drawn
     const lane = () =>
       strip.evaluate((c: HTMLCanvasElement) => {
@@ -2149,12 +2162,20 @@ test.describe("zen: a switch (ADR-120, ADR-159)", () => {
     const pane = page.locator(".diffpanes > .chgpane");
     await pane.evaluate((el) => (el.scrollTop = el.scrollHeight / 2));
     await page.waitForTimeout(900);
+    // Mid-slide frames, the bars partly away
+    const some = (frames: { bar: number }[]) =>
+      frames.some((f) => f.bar > SLIM + 5 && f.bar < BARS - 5);
     for (const to of [SLIM, BARS]) {
-      const frames = await slide();
-      // Mid-slide frames, the bars partly away: the cards come with them, and fill the window to its foot
-      expect(frames.some((f) => f.bar > SLIM + 5 && f.bar < BARS - 5)).toBe(
-        true
-      );
+      let frames = await slide();
+      // A machine too busy to draw any of them shows the two ends alone: back, and once more
+      for (let i = 0; i < 5 && !some(frames); i++) {
+        await page.waitForTimeout(900);
+        await slide();
+        await page.waitForTimeout(900);
+        frames = await slide();
+      }
+      // The cards come with them, and fill the window to its foot
+      expect(some(frames)).toBe(true);
       for (const f of frames) {
         expect(
           Math.abs(f.line - f.bar - (frames[0]!.line - frames[0]!.bar))
@@ -3053,6 +3074,7 @@ test.describe("keys and a pointer react-doctor asked for", () => {
     );
     const body = page.locator(".vbody");
     await page.locator('.vbody .fl[data-line="1"]').waitFor();
+    await drawn(page, ".vbody");
     // Inside the first shelf's put, its class and its method held at the top
     await body.evaluate((el) => {
       const row = el.querySelector(".fl")!.getBoundingClientRect().height;
@@ -3910,6 +3932,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
   }) => {
     await quayPrs(page);
     await openQuay(page, `#diff?${BELLS}`);
+    await expect(page.locator(".rtell")).toBeVisible();
     await page.keyboard.press("Shift+KeyP");
     const said = page.locator(".rmsg .prd-body");
     await expect(said).toHaveCount(2);
@@ -4323,10 +4346,11 @@ test.describe("your agent's words stay inside the window (round 19)", () => {
         await page.waitForTimeout(150);
         await mark.evaluate((el: HTMLElement) => el.click());
         await page.waitForTimeout(250);
-        const at = await popped(page);
-        expect(at.in, `at ${part}`).toBe(true);
+        await expect
+          .poll(async () => (await popped(page)).in, `at ${part}`)
+          .toBe(true);
         if (height < 500) {
-          expect(at.more, `at ${part}`).toBe(true);
+          expect((await popped(page)).more, `at ${part}`).toBe(true);
           const pane = page.locator(".chgpane");
           const was = await pane.evaluate((p) => p.scrollTop);
           await page.keyboard.press("Shift+KeyS");

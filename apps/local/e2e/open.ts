@@ -81,15 +81,15 @@ export const overflow = (page: Page) =>
   });
 
 /**
- * Waits till what `el` holds is drawn to its end: its cards' code in its colors, which a worker finds when it has the time, and nothing
- * put in or taken out for half a second.
+ * Waits till what `el` holds is drawn to its end: its code, a card's or a file's, in its colors, which a worker finds when it has the
+ * time, and nothing put in or taken out for half a second.
  */
 export async function drawn(page: Page, el: string) {
   await page.waitForFunction(
     (el) =>
-      [...document.querySelectorAll(`${el} .chg:has(.cl)`)].every((x) =>
-        x.querySelector('.src [style*="--syn"]')
-      ),
+      [
+        ...document.querySelectorAll(`${el} .chg:has(.cl), ${el}:has(.fl)`),
+      ].every((x) => x.querySelector('.src [style*="--syn"]')),
     el
   );
   await page.evaluate(

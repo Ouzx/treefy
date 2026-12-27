@@ -32,6 +32,8 @@ export const test = base.extend<object, { served: undefined }>({
       )
     );
     await check(page);
+    // One still on its way as the check ends is no failure, and would be the whole run's
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     expect(broken).toEqual([]);
   },
   served: [

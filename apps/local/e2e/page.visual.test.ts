@@ -247,12 +247,25 @@ test.describe("a pick brings the page to it", () => {
   }) => {
     await read(page);
     await wheel(page, 0);
+    // A moment after the page has the wheel, however late that is
+    await page.locator(".chgpane").evaluate((el) =>
+      Object.assign(window, {
+        turned: new Promise((done) =>
+          el.addEventListener("wheel", () => setTimeout(done, 120), {
+            once: true,
+            passive: true,
+          })
+        ),
+      })
+    );
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press("KeyS");
     }
     await page.waitForTimeout(60);
     await page.mouse.wheel(0, -120);
-    await page.waitForTimeout(120);
+    await page.evaluate(
+      () => (window as unknown as { turned: Promise<void> }).turned
+    );
     const at = await stands(page);
     await rest(page);
     const after = await stands(page);
