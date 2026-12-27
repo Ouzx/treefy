@@ -88,6 +88,11 @@ for (const theme of ["light", "dark"] as const) {
               .locator(".sbody2")
               .evaluate((el) => el.scrollWidth - el.clientWidth)
           ).toBeLessThanOrEqual(0);
+          // What a setting does has a column to wrap in, however wide its control
+          for (const hint of await dialog.locator(".srow .sh2").all()) {
+            const { width, height } = (await hint.boundingBox())!;
+            expect(height < 30 ? Infinity : width).toBeGreaterThanOrEqual(130);
+          }
         }
       });
     });
@@ -3493,54 +3498,44 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
-  test("a sentence too long for two lines goes on over the free ones of a row made taller by another, and makes no row taller itself", async ({
+  test("a long sentence is read whole, and every row is as tall as its row", async ({
     page,
   }) => {
-    const says = page.locator(".mo-says").first();
-    const rows = page.locator(".mo-row");
-    let words = "";
-    // The first row's agent says these words, as the page reads them
+    const long =
+      "A berth with no ship says so in place of nothing, so whoever stands on the quay at night knows it's free and no ship is due before morning.";
     await page.route(/\/api\/tasks\?/, async (route) => {
       const line = {
         after: [],
         entry: "branch:wt/empty-berth",
         repos: [],
-        says: words,
+        says: long,
         written: "2026-11-30T10:00:00Z",
       };
       await route.fulfill({ json: { lines: [line], links: [] } });
     });
     await quayPrs(page, {});
-    const said = async (now: string) => {
-      words = now;
-      await openQuay(page, "#overview");
-      await expect(says).toHaveText(now);
-      return says.evaluate((x) => ({
-        cut: x.scrollHeight > x.clientHeight,
-        // As laid out: on screen, a half pixel goes either way while the row eases in
-        row: getComputedStyle(x.closest(".mo-row")!).height,
-        shown: Math.round(
-          x.clientHeight /
-            Number(getComputedStyle(x).lineHeight.replace("px", ""))
-        ),
-      }));
-    };
-    const long =
-      "A berth with no ship says so in place of nothing, so whoever stands on the quay at night knows it's free and no ship is due before morning.";
-    const two = await said(long.slice(0, 70));
-    expect(two).toMatchObject({ cut: false, shown: 2 });
-    expect(await said(long)).toEqual({ ...two, cut: true });
-    // Whole in its tooltip while it's cut
-    await rows.first().hover();
-    await expect(page.locator(".mo-main").first()).toHaveAttribute(
-      "title",
-      long
-    );
-    await rows.nth(1).evaluate((x) => (x.style.minHeight = "170px"));
-    await expect
-      .poll(() => says.evaluate((x) => x.scrollHeight > x.clientHeight))
-      .toBe(false);
-    expect(Math.round((await rows.first().boundingBox())!.height)).toBe(170);
+    await openQuay(page, "#overview");
+    const says = page.locator(".mo-says").first();
+    await expect(says).toHaveText(long);
+    const { cut, lines, over } = await says.evaluate((x) => {
+      const css = getComputedStyle(x);
+      const prs = x.closest(".mo-row")!.querySelector(".mo-prs")!;
+      return {
+        cut: x.scrollHeight > x.clientHeight || css.overflow !== "visible",
+        lines: x.clientHeight / Number(css.lineHeight.replace("px", "")),
+        over:
+          prs.getBoundingClientRect().top - x.getBoundingClientRect().bottom,
+      };
+    });
+    expect(cut).toBe(false);
+    expect(lines).toBeGreaterThan(2);
+    // Its PRs under it, never on it
+    expect(over).toBeGreaterThanOrEqual(0);
+    const tall = await page
+      .locator(".mo-row")
+      .evaluateAll((all) => all.map((x) => getComputedStyle(x).height));
+    expect(tall.length).toBeGreaterThan(1);
+    expect(new Set(tall).size).toBe(1);
   });
 
   test("an agent's new line moves its row while you look, sliding there, and says why in its tooltip; one that merged leaves", async ({
@@ -5378,8 +5373,28 @@ async function told(page: Page, path: string, says: string) {
     file,
     /** A change told, and what it reads and draws given its time: the reads it made of the file, and the changes in what `el` holds. */
     async tell(el: string) {
+      // The code there colored already: a worker does it as it finds the time, and what it draws is no answer to the change
+      await page.waitForFunction(
+        (el) =>
+          [...document.querySelectorAll(`${el} .chg:has(.cl)`)].every((x) =>
+            x.querySelector('.src [style*="--syn"]')
+          ),
+        el
+      );
       const was = file.reads;
       const drawn = await page.evaluate(async (el) => {
+        // And all else it was still drawing as it opened
+        await new Promise<void>((done) => {
+          let t = setTimeout(done, 500);
+          const late = new MutationObserver(() => {
+            clearTimeout(t);
+            t = setTimeout(done, 500);
+          });
+          late.observe(document.querySelector(el)!, {
+            childList: true,
+            subtree: true,
+          });
+        });
         let n = 0;
         const seen = new MutationObserver((ms) => {
           // Words written over with the same words are no change

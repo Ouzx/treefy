@@ -253,6 +253,16 @@
   min-width: 2ch;
   text-align: right;
 }
+/* Beside the sidebar, a control too wide to leave its words a column goes under them */
+@media (min-width: 721px) {
+  .srow {
+    flex-wrap: wrap;
+    row-gap: 10px;
+  }
+  .srow > div:first-child {
+    flex: 1 1 130px;
+  }
+}
 /* A phone's: the sections lie over the rows, all of them in sight still */
 @media (max-width: 720px) {
   .sset {

@@ -410,8 +410,8 @@
   text-decoration-color: color-mix(in srgb, var(--fg) 45%, transparent);
   box-decoration-break: clone;
 }
-:is(.says, .onetitle) del:has(+ ins),
-.wcard :is(h2, h3) del:has(+ ins) {
+:is(.says, .onetitle) del:has(+ :is(ins, .s-chip)),
+.wcard :is(h2, h3) del:has(+ :is(ins, .s-chip)) {
   margin-right: 3px;
 }
 .says pre.sd {

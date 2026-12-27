@@ -15,7 +15,7 @@ import { pressKey } from "./Tip";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { Spans } = await import("./bits");
+const { Spans, Words } = await import("./bits");
 const prs = await import("./prs");
 const store = await import("../store");
 
@@ -214,4 +214,14 @@ test("A and D along the row picked: its options one along, a switch off or on, a
   } as unknown as HTMLElement;
   expect(nudge(button, true)).toBe(false);
   expect(nudge(null, true)).toBe(false);
+});
+
+test("a name's code is drawn as code, without the backticks it's written in", () => {
+  const drawn = (text: string) =>
+    [Words({ text }).props.children].flat(3).map((x) => {
+      const v = x as VNode<{ class?: string; children: string }> | string;
+      return typeof v === "string" ? v : [v.props.class, v.props.children];
+    });
+  expect(drawn("`count` runs")).toEqual(["", ["s-code", "count"], " runs"]);
+  expect(drawn("a ` alone")).toEqual(["a ` alone"]);
 });

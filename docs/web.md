@@ -367,13 +367,13 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── The merge order → beside what's next, its title on the same line: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge, its commits and lines (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]
 │   │   │     its place large behind the row's left edge, cut by it (apps/local/app/modules/overview/merge-order.css)
 │   │   │     each PR a chip in its repo's color: its mark, the repo, then its number on a deeper tint, its checks' dot, a draft said so (apps/local/app/modules/overview/MergeOrder.tsx#PrChip); a press on it opens its review, one on the row its first PR's; one with none opens on the PRs page (apps/local/app/shared/prs.ts#routeTo)
-│   │   │     every row as tall as the page's tallest, its PRs and size at its foot; a sentence asks for two lines, and goes on over the free ones of a row made taller, to four (apps/local/app/modules/overview/merge-order.css)
+│   │   │     every row as tall as the page's tallest, its sentence whole, its PRs and size at its foot (apps/local/app/modules/overview/merge-order.css)
 │   │   │     Arrange, in its head, asks your agent for the order; beside it how many have no place yet (apps/local/app/modules/overview/MergeOrder.tsx)
-│   │   │     what a row waits for in its tooltip alone, with its sentence whole where its row cuts it
+│   │   │     what a row waits for in its tooltip alone
 │   │   │     read with the PRs, and again as the server tells a change, so an agent's new line moves its row by itself (apps/local/app/modules/prs/Prs.tsx#readPrs)
 │   │   │     a row slides to its new place by a transform, one that merged fades where it stood; at once with reduced motion (apps/local/app/modules/overview/MergeOrder.tsx#useReorder)
 │   │   │     10 a page; W and S walk it after the recent commits
-│   │   │     the column 340 px to 420, with the window, so a sentence reads in two lines (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/merge-order.css)
+│   │   │     the column 340 px to 420, with the window, so most sentences read in two lines (apps/local/app/modules/overview/page.css, apps/local/app/modules/overview/merge-order.css)
 │   │   │     none open says so; with no GitHub to list any, it isn't there (apps/local/app/modules/overview/MergeOrder.tsx)
 │   │   ├── The inbox → your turn, the agent's, ready to merge, in progress and merged lately, each row saying why and offering what's next → apps/local/app/shared/inbox.ts#sortOf
 │   │   │     in a workspace, a branch with PRs in several repos is one row, each named under its title with its checks; one with none, its repos (ADR-142, apps/local/app/shared/inbox.ts#perRepo, apps/local/app/modules/prs/PrRef.tsx#PrRef)

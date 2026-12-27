@@ -334,11 +334,23 @@ export const CodeChip = ({
     </span>
   );
 };
-/** Words with the chips in them drawn, as a title's (shared/chips.ts draws them in HTML). */
+/** Words with the chips and the code in them drawn, as a title's (shared/chips.ts draws them in HTML). */
 export const Words = ({ text }: { text: string }) => (
   <>
     {pieces(text).map((p, i) =>
-      p.chip ? <Chip key={i} text={p.text} /> : p.text
+      p.chip ? (
+        <Chip key={i} text={p.text} />
+      ) : (
+        p.text.split(/`([^`]+)`/).map((s, j) =>
+          j % 2 ? (
+            <span key={`${i} ${j}`} class="s-code">
+              {s}
+            </span>
+          ) : (
+            s
+          )
+        )
+      )
     )}
   </>
 );

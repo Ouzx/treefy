@@ -81,6 +81,8 @@ test("on from the start; code on ground of its own; one still layer with no blur
     picture: undefined,
   });
   await expect(backdrop(page)).toHaveCount(1);
+  await expect(page.locator(".flowpane")).toBeVisible();
+  await expect(page.locator(".chg").first()).toBeVisible();
   const drawn = await page.evaluate(() => {
     const alpha = (s: string) => {
       const c = getComputedStyle(document.querySelector(s)!).backgroundColor;
