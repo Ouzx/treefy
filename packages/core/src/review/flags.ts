@@ -104,9 +104,6 @@ export async function unexplained(
   return { flags, needless: spare };
 }
 
-/** Words with each link by its place alone: the same before and after what the links name got another name. */
-const linkless = (words: string) =>
-  words.replaceAll(/\[\[[^[\]\n]+\]\]/g, "[[]]");
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
  * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a node
@@ -140,13 +137,14 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       nav(id) ||
       below(id).some((x) => linked.has(x)) ||
       (!below(id).some(code) && linked.has(up(id).find(code) ?? ""));
+    const above = (id: string) => up(id)[0] ?? "";
     const twin = new Map(
       (doc.pairs ?? []).flatMap(([was, now]) => [
         [was, now],
         [now, was],
       ])
     );
-    const says = saidIn(doc, all, wordsIn);
+    const same = saidIn(doc, all, wordsIn, true);
     const said = new Set(
       doc.sections
         .filter((s) => wordsIn(s).some((l) => l[0] !== " "))
@@ -161,12 +159,11 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       if (backed(id) || (other !== undefined && backed(other))) {
         continue;
       }
-      const two = says(id);
-      if (two && linkless(two.was) === linkless(two.now)) {
+      if (same(id)) {
         continue;
       }
       quiet.add(id);
-      if (quiet.has(up(id)[0] ?? "") || (n.diff === "-" && twin.has(id))) {
+      if (quiet.has(above(id)) || (n.diff === "-" && twin.has(id))) {
         continue;
       }
       const word = twin.has(id)

@@ -2,8 +2,8 @@ import type { Node, Tree } from "./parse";
 import { textOf } from "./spans";
 import type { Span } from "./spans";
 
-/** One canonical line, keyed by what it says and how deep it sits, not by its rails or leader dots; and the node it is the line of. */
-export type Row = { key: string; text: string; node?: Node };
+/** One canonical line, keyed by what it says and how deep it sits, not by its rails or leader dots; and the node it is the line of, or a note of. */
+export type Row = { key: string; text: string; node?: Node; of?: Node };
 
 const width = (s: string) => [...s].length;
 
@@ -37,6 +37,7 @@ export function rows(tree: Tree): Row[] {
       out.push({
         key: `n${depth} ${textOf(note.spans)}`,
         text: `${rail}     ${textOf(note.spans)}`,
+        of: n,
       });
     }
   };

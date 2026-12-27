@@ -341,7 +341,7 @@ export const revOf = (r: Review) => {
     JSON.stringify([
       ...r.files.map(own),
       // What a doc attaches follows other docs too, and its pairs its words: only those count
-      ...r.docs.flatMap(({ attach: _, pairs: __, ...d }) =>
+      ...r.docs.flatMap(({ attach: _, pairs: __, moved: ___, ...d }) =>
         d.status === "unchanged" ? [] : [own(d)]
       ),
     ])

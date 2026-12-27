@@ -1,6 +1,7 @@
 import { drawSteps, merge, treeSteps } from "./diff";
+import type { Step } from "./diff";
 import { blocks } from "./fences";
-import { pairsOf } from "./pairs";
+import { movesOf, pairsOf } from "./pairs";
 import { isTree, parse } from "./parse";
 import type { Diff, Node } from "./parse";
 import { bare, spans, textOf } from "./spans";
@@ -36,6 +37,8 @@ export interface DocDiff {
   sections: SectionChange[];
   /** Each removed node that is an added one too, renamed, reworded or moved, with that one, by their ids in the diff tree (`pairsOf`); left out when none is. */
   pairs?: [was: string, now: string][];
+  /** Those of them that aren't where they were, by their ids now: under another node, past one beside them (`movesOf`), or with a section that wasn't theirs; left out when none is. */
+  moved?: string[];
 }
 
 const TITLE = /^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/;
@@ -129,24 +132,26 @@ export const bareLines = (
 
 const spaced = (heading: string) => heading.replaceAll(/\s+/g, " ");
 
-/** The first node each heading names in a version of a diff tree, by its label, and the root by none: the lines `skip` marks are the other version's. */
-function byHeading(all: readonly [string, Node][], skip: Diff) {
+/** The node each heading names in a version of a doc, the first of its nodes by that label, as its id in the diff tree (`at`): there, what stays under a node that got another name comes after all that went from it, so its order isn't the version's. */
+function byHeading(
+  version: readonly [string, Node][],
+  at: ReadonlyMap<Node, string>
+) {
   const out = new Map<string, string>();
-  for (const [id, n] of all) {
-    const name = n.diff === skip ? "" : label(n);
-    if (name && !out.has(name)) {
+  for (const [, n] of version) {
+    const [name, id] = [label(n), at.get(n)];
+    if (name && id !== undefined && !out.has(name)) {
       out.set(name, id);
     }
   }
-  const root = all.find(([id, n]) => n.diff !== skip && !id.includes("."));
-  return root ? out.set("", root[0]) : out;
+  return out;
 }
 
 /**
  * Two versions of a tree doc (undefined where there is none): the tree as Diff draws it; which of its removed nodes are added ones too
  * (`pairsOf`); and each section, added, removed, changed or the same, with its node in the diff tree. Sections pair by heading, and one
- * whose node got another name goes on under that one. One of the version after finds its node among the lines not removed, a removed one
- * among the lines not added.
+ * whose node got another name goes on under that one; one that is another node's now, the first of its name, went from the one and came to
+ * the other. One of the version after finds its node among the lines not removed, a removed one among the lines not added.
  * A new title, or other names for the markers, no node's line says: they go before the root's words, so a reader is shown them, and
  * that must-read went.
  */
@@ -155,29 +160,42 @@ export function docDiff(
   after: TreeDoc | undefined
 ): DocDiff {
   const [old, now] = [parse(before?.tree ?? ""), parse(after?.tree ?? "")];
-  const steps = treeSteps(old, now);
+  const lines = treeSteps(old, now);
+  const {
+    steps,
+    pairs: paired,
+    moved: elsewhere,
+  } = before && after && lines.some((s) => s.op !== " ")
+    ? movesOf(
+        lines,
+        pairsOf(lines, { tree: old, doc: before }, { tree: now, doc: after }),
+        old,
+        now
+      )
+    : { steps: lines, pairs: [], moved: new Set<Node>() };
   const tree = drawSteps(steps);
   const made: Node[] = [];
   const all = nodes(parse(tree, made));
   const byId = new Map(all);
-  const paired =
-    before && after
-      ? pairsOf(steps, { tree: old, doc: before }, { tree: now, doc: after })
-      : [];
+  const idOf = new Map(all.map(([id, n]) => [n, id]));
+  // Each line of a node is one of the diff tree's, in the same order. A tree whose first line is a branch has a root with none of its own
+  const at = new Map(
+    steps
+      .filter((s) => (s.b ?? s.a).node)
+      .flatMap(({ a, b }, i) =>
+        [a, b].flatMap((r): [Node, string][] =>
+          r?.node ? [[r.node, idOf.get(made[i]!)!]] : []
+        )
+      )
+  );
   const pairs: [string, string][] = [];
-  if (paired.length) {
-    // Each line of a node is one of the diff tree's, in the same order
-    const idOf = new Map(all.map(([id, n]) => [n, id]));
-    const at = new Map(
-      steps
-        .flatMap((s) => (s.b ?? s.a).node ?? [])
-        .map((n, i) => [n, idOf.get(made[i]!)!])
-    );
-    for (const [w, n] of paired) {
-      const [was, is] = [at.get(w), at.get(n)];
-      // A tree whose first line is a branch has a root with no line of its own
-      if (was !== undefined && is !== undefined) {
-        pairs.push([was, is]);
+  const moved = new Set<string>();
+  for (const [w, n] of paired) {
+    const [was, is] = [at.get(w), at.get(n)];
+    if (was !== undefined && is !== undefined) {
+      pairs.push([was, is]);
+      if (elsewhere.has(n)) {
+        moved.add(is);
       }
     }
   }
@@ -192,9 +210,16 @@ export function docDiff(
         ]
       : [];
   const some = head.length || before?.sections.length || after?.sections.length;
-  const [here, there] = (["-", "+"] as const).map((skip) =>
-    byHeading(some ? all : [], skip)
-  ) as [Map<string, string>, Map<string, string>];
+  const [there, here] = (
+    [
+      [old, "+"],
+      [now, "-"],
+    ] as const
+  ).map(([version, other]) => {
+    const out = byHeading(some ? nodes(version) : [], at);
+    const root = all.find(([id, n]) => n.diff !== other && !id.includes("."));
+    return root ? out.set("", root[0]) : out;
+  }) as [Map<string, string>, Map<string, string>];
   const to = new Map(pairs);
   const heads = new Set(after?.sections.map((s) => spaced(s.heading)));
   /** What a heading before the change is after it: its node's new name, where the doc has a section by that. */
@@ -208,11 +233,31 @@ export function docDiff(
       ];
     })
   );
-  const sections: SectionChange[] = merge(
+  const kept = merge(
     before?.sections ?? [],
     after?.sections ?? [],
     (x, y) => headings.get(x.heading) === spaced(y.heading)
-  ).map((s) => {
+  ).flatMap((s): Step<Section>[] => {
+    const had = s.a?.heading && there.get(spaced(s.a.heading));
+    const has = s.b?.heading && here.get(spaced(s.b.heading));
+    if (s.op !== " " || (had && (to.get(had) ?? had)) === has) {
+      return [s];
+    }
+    if (had && has) {
+      return [
+        { op: "-", a: s.a },
+        { op: "+", b: s.b },
+      ];
+    }
+    // A heading that names no node, before the change or after it: the one it does name isn't as it was
+    for (const [was, now] of pairs) {
+      if (was === had || now === has) {
+        moved.add(now);
+      }
+    }
+    return [s];
+  });
+  const sections: SectionChange[] = kept.map((s) => {
     const lines = merge(
       s.a?.body.split("\n") ?? [],
       s.b?.body.split("\n") ?? [],
@@ -240,5 +285,10 @@ export function docDiff(
       lines: [...head, ...(own.length ? [" ", ...own] : [])],
     });
   }
-  return { tree, sections, ...(pairs.length > 0 && { pairs }) };
+  return {
+    tree,
+    sections,
+    ...(pairs.length > 0 && { pairs }),
+    ...(moved.size > 0 && { moved: [...moved] }),
+  };
 }

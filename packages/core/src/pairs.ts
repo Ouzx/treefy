@@ -1,4 +1,4 @@
-import { merge } from "./diff";
+import { merge, removedFirst } from "./diff";
 import type { Step } from "./diff";
 import { label } from "./doc";
 import type { TreeDoc } from "./doc";
@@ -224,4 +224,101 @@ export function pairsOf(
     like(level);
   }
   return out;
+}
+
+/** Of the nodes under one node, in their order now and each with its place there before (`i`), those another went past: one before it now that came after it, or the other way round. */
+function past<T extends { i: number }>(list: readonly T[]): T[] {
+  let [first, last] = [-1, Infinity];
+  const later = new Set(
+    list.toReversed().filter(({ i }) => {
+      const went = i > last;
+      last = Math.min(last, i);
+      return went;
+    })
+  );
+  return list.filter((x) => {
+    const went = x.i < first;
+    first = Math.max(first, x.i);
+    return went || later.has(x);
+  });
+}
+/**
+ * A doc's lines and pairs once a line kept under another node is a move, gone there and new here, so nothing changes its place unsaid
+ * (ADR-169): the node above it, or the one a note is of, has to be one before the change and after it, or the first gone and the second
+ * new, both read whole. And, of the pairs, those that aren't where they were: under another node, or past one beside them.
+ */
+export function movesOf(
+  steps: readonly Step<Row>[],
+  pairs: readonly (readonly [was: Node, now: Node])[],
+  before: Tree,
+  after: Tree
+) {
+  const above = new Map<Node, Node>();
+  for (const tree of [before, after]) {
+    for (const [, n] of nodes(tree)) {
+      for (const c of n.children) {
+        above.set(c, n);
+      }
+    }
+  }
+  const to = new Map(pairs);
+  for (const { a, b } of steps) {
+    if (a?.node && b?.node) {
+      to.set(a.node, b.node);
+    }
+  }
+  const from = new Map([...to].map(([was, now]) => [now, was]));
+  const out = [...pairs];
+  const placed = removedFirst(
+    steps.flatMap((s): Step<Row>[] => {
+      const [p, q] = [s.a, s.b].map(
+        (r) => r?.of ?? (r?.node && above.get(r.node))
+      );
+      if (!p || !q || to.get(p) === q || !(to.has(p) || from.has(q))) {
+        return [s];
+      }
+      if (s.a!.node) {
+        out.push([s.a!.node, s.b!.node!]);
+      }
+      return [
+        { op: "-", a: s.a! },
+        { op: "+", b: s.b! },
+      ];
+    })
+  );
+
+  const moved = new Set(
+    out.flatMap(([w, n]) => {
+      const [p, q] = [above.get(w), above.get(n)];
+      return p === q || (p && q && to.get(p) === q) ? [] : [n];
+    })
+  );
+  const levels = [
+    [before.roots, after.roots] as const,
+    ...[...to].map(([w, n]) => [w.children, n.children] as const),
+  ];
+  const paired = new Set(out.map(([, n]) => n));
+  const keyOf = new Map(
+    steps.flatMap(({ a, b }) =>
+      [a, b].flatMap((r) => (r?.node ? [[r.node, r.key] as const] : []))
+    )
+  );
+  for (const [ws, ns] of levels) {
+    const at = new Map(ws.map((w, i) => [w, i]));
+    const both = ns.flatMap((n) => {
+      const i = at.get(from.get(n)!);
+      return i === undefined ? [] : [{ n, i }];
+    });
+    // One written as it was says itself that it moved, so those it went past are where they were but for that
+    const alike = new Set(
+      past(both).filter(
+        ({ n }) => paired.has(n) && keyOf.get(from.get(n)!) === keyOf.get(n)
+      )
+    );
+    const rest = both.filter((x) => !alike.has(x));
+    for (const { n } of [...alike, ...past(rest)]) {
+      moved.add(n);
+    }
+  }
+  return { steps: placed, pairs: out, moved };
 }

@@ -216,7 +216,7 @@ export const textOf = (list: Span[]): string =>
     )
     .join("");
 
-/** The words of some spans, whatever is drawn round them: a chip by its value, code without its backticks. */
+/** The words of some spans, whatever is drawn round them: a chip by its value, code without its backticks, a leader's dots as three however many line it up. */
 export const bare = (list: Span[]): string =>
   list
     .map((s) =>
@@ -226,7 +226,9 @@ export const bare = (list: Span[]): string =>
           ? chipOf(s.text).value
           : s.kind === "code"
             ? s.text
-            : textOf([s])
+            : s.kind === "leader"
+              ? " ... "
+              : textOf([s])
     )
     .join("");
 

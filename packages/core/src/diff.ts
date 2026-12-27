@@ -156,7 +156,7 @@ function search<T>(
 }
 
 /** An edit script with the removed items of each run of changes before its added ones. */
-function removedFirst<T>(steps: Step<T>[]): Step<T>[] {
+export function removedFirst<T>(steps: Step<T>[]): Step<T>[] {
   const out: Step<T>[] = [];
   let added: Step<T>[] = [];
   for (const s of steps) {

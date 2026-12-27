@@ -349,7 +349,6 @@ test("a node whose words only became chips or code, or stopped being so, needs n
   for (const [doc, text] of [
     ["plain", chips],
     ["chips", orders(LINE)],
-    ["chips", orders(CHIPS.replace("state#", "role#"), "Then it is tag#LATE.")],
     ["plain", orders(LINE).replace("`LOST`", "state#LOST")],
   ] as const) {
     expect(await read(doc, text)).toEqual({
@@ -382,4 +381,64 @@ test("a node whose words only became chips or code, or stopped being so, needs n
         .replace("└── By post", "├── By van\n└── By post")
     )
   ).toMatchObject({ asks: 1, words: true });
+});
+
+test("the same words with a chip of another kind, or with a marker or a link that is one no more, say another thing", async () => {
+  const doc = (line: string) =>
+    t(
+      "# Orders",
+      "",
+      "```tree",
+      "Legend: ① must read",
+      "Orders",
+      `├── ${line}`,
+      "└── Late",
+      "```",
+      ""
+    );
+  for (const [was, now, asks] of [
+    ["Writes table#orders", "Writes event#orders", 1],
+    ["Pay → ① charged once", "Pay → `①` charged once", 1],
+    // On either side it's navigation, which needs no code: a change to read all the same
+    ["Pay → as [[docs/a]] says", "Pay → as `[[docs/a]]` says", 0],
+    [
+      "Writes table#orders, reads event#orders",
+      "Writes event#orders, reads table#orders",
+      1,
+    ],
+  ] as const) {
+    for (const [a, b] of [
+      [was, now],
+      [now, was],
+    ] as const) {
+      const dir = repo({ "docs/a.md": doc(a) });
+      branch(dir, "wt/kind", { "docs/a.md": doc(b) });
+      const r = await review(io, dir, { kind: "branch", name: "wt/kind" });
+      expect(flags(r, "unbacked"), b).toHaveLength(asks);
+      expect(chipsIn(r), b).toBeUndefined();
+      expect(checksOf(r).map((c) => !!c.must)).toEqual(
+        [a, b].map(() => a.includes("①"))
+      );
+    }
+  }
+});
+
+test("a leader's dots line a name up and say nothing: beside a longer one, a word made a chip changes how many there are", async () => {
+  const doc = (name: string) =>
+    t(
+      "# Orders",
+      "",
+      "```tree",
+      "Orders",
+      `├── ${name} ... goods go out`,
+      "└── Something longer beside it ... kept",
+      "```",
+      ""
+    );
+  const dir = repo({ "docs/a.md": doc("From PAID") });
+  branch(dir, "wt/dots", { "docs/a.md": doc("From state#PAID") });
+  const r = await review(io, dir, { kind: "branch", name: "wt/dots" });
+  expect(r.docs[0]!.tree).toMatch(/-├── From PAID \.{20,} goods/);
+  expect(flags(r, "unbacked")).toEqual([]);
+  expect(checksOf(r).map((c) => c.chips)).toEqual([true]);
 });

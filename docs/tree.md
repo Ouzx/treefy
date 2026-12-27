@@ -28,7 +28,8 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     ├── A title, the tree, then a section for each node that needs more words
     ├── A section names its node by the node's label → packages/core/src/doc.ts#label
     ├── Two versions → the tree diff and each section's change → packages/core/src/doc.ts#docDiff
-    │     a section goes on under its node's new name, its lines compared
+    │     a line kept as it was under another node is a removed one there and an added one here, so no move goes unsaid (packages/core/src/pairs.ts#movesOf)
+    │     a section goes on under its node's new name, its lines compared; another node's now, it went from the one and came to the other
     │     a new title and other names for the markers go before the root's words, so they're shown and checked with it: must-read taken away never passes unseen (packages/core/src/doc.ts#docDiff, packages/core/src/doc.ts#wordsIn)
     ├── One node under another name ... a removed line and an added one, paired, the surest first; in doubt they stay two
     ├── A node's own links attach other trees, opened in place → packages/core/src/links.ts
@@ -67,7 +68,9 @@ A node's name is its words, so one that got another name is a removed line and a
 
 Two whose chips are other states, tables or routes are two cases, whatever else is alike. Where two would fit, neither does.
 
-What a node says before the change and after it, in the same place, is read by its words alone (`packages/core/src/same.ts#saidIn`), so one whose chips alone changed is known (`packages/core/src/same.ts#onlyChips`): it's no change of words.
+Where each stands is read from both trees (`packages/core/src/pairs.ts#movesOf`), as a name said to be the same would hide what moved with it. A line kept as it was, a node's or a note's, but under another node than before, is a removed line there and an added one here; only where the node it was under went, and the one it's under is new, does it stay, as both are read whole. A pair has moved, `moved`, where it's under another node, went past one beside it, or has a section that wasn't its.
+
+What a node says before the change and after it, in its place, is read by its words alone (`packages/core/src/same.ts#saidIn`), so one whose chips alone changed is known (`packages/core/src/same.ts#onlyChips`): it's no change of words. It has the same markers, links and kinds of chips too, and never moved.
 
 ## A node's name, from outside its doc
 
