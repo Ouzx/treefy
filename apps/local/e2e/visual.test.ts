@@ -4457,12 +4457,16 @@ test.describe("the tree motions, everywhere (round 19)", () => {
       const from = page.locator(pane);
       const was = await from.evaluate((p) => p.scrollTop);
       const ended = from.evaluate(
-        (p) =>
+        (p, was) =>
           new Promise<number>((done) => {
-            const end = () => done(p.scrollTop);
-            p.addEventListener("scrollend", end, { once: true });
-            setTimeout(end, 10_000);
-          })
+            // An end with nothing moved is the landing's before it, told late
+            p.addEventListener(
+              "scrollend",
+              () => p.scrollTop !== was && done(p.scrollTop)
+            );
+            setTimeout(() => done(p.scrollTop), 10_000);
+          }),
+        was
       );
       await page.keyboard.press(key);
       return (await ended) - was;

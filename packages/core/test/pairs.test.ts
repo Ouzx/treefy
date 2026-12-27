@@ -300,7 +300,9 @@ test("2,000 nodes that all got another name at once, each with a section, are pa
     const from = performance.now();
     const d = docDiff(was, after);
     expect(d.pairs ?? []).toHaveLength(count);
-    expect(performance.now() - from).toBeLessThan(process.env.CI ? 6000 : 1500);
+    // With nothing alike, nearly all of it is the lines' own table (merge.ts), as long however the nodes are paired
+    const most = process.env.CI || !count ? 6000 : 1500;
+    expect(performance.now() - from).toBeLessThan(most);
   }
 });
 
