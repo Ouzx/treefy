@@ -23,6 +23,7 @@ const {
   joined,
   LOOSE,
   marksOf,
+  movedOf,
   oneTree,
   pageOf,
   placeOf,
@@ -642,6 +643,31 @@ describe("prose: what a node says, the change in it marked in place", () => {
     expect(Object.values(said(doc("D", D), doc("D", turned))).flat()).toContain(
       "moved"
     );
+    // With a chip in it too, and a word more
+    const chip = turned.replace("① b → once", "① state#b → once or twice");
+    expect(said(doc("D", D), doc("D", chip))["state#b"]).toEqual([
+      "once<ins> or twice</ins>",
+      "moved",
+    ]);
+  });
+
+  test("a node moved says from where, by any of its ids, for a page that draws it by itself", () => {
+    const tree = (a: string, b: string) =>
+      doc("D", `D\n├── a\n${a}└── state#b\n${b}`);
+    const v = docView(review, {
+      ...review.docs[0]!,
+      ...docDiff(
+        treeDoc(tree("│   └── late → a refund\n", "").replace("state#", "")),
+        treeDoc(tree("", "    └── late → a refund"))
+      ),
+    });
+    const ids = v.m.order.filter((id) => v.m.names.get(id) === "late");
+    expect(ids).toHaveLength(2);
+    expect(ids.map((id) => movedOf(v, id))).toEqual([
+      { from: "a" },
+      { from: "a" },
+    ]);
+    expect(movedOf(v, "0")).toEqual({});
   });
 
   test("both sections under one heading are read, and one no node holds with the first node", () => {
@@ -1020,6 +1046,23 @@ describe("since your last check: what's new to you, as the tree and the page hav
     prose(linesOf(o), () => undefined)
       .map((x) => x.html.trim())
       .join("");
+
+  test("a node whose chips alone changed since says so, as no word of it does; one whose words are the same but not the code it names, that", () => {
+    const first = (now: string) => since(now).tree.walk[0]!;
+    const chip = first(ORDERS[1].replace("for a week", "for a state#week"));
+    expect([chip.name, chip.kind, chip.since]).toEqual([
+      "Kept",
+      "chg",
+      "chips",
+    ]);
+    expect(says(chip)).not.toMatch(/<(?:ins|del)>/);
+    expect(chip.own).toHaveLength(1);
+    const code = first(ORDERS[1].replace("pay.ts#pay)", "pay.ts#paid)"));
+    expect([code.name, code.since]).toEqual(["Paid", "words"]);
+    // A chip of another kind says another thing, and its words say which
+    const role = ORDERS[1].replace("for a week", "for two weeks");
+    expect(first(role).since).toBeUndefined();
+  });
 
   test("a node reworded since says what moved in its words since you read them, not in all of the change", () => {
     const { tree, page, rows } = since(

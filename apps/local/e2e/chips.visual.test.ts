@@ -74,7 +74,7 @@ async function serveDepot(page: Page) {
     git("checkout", "-q", "-b", "wt/chips");
     const now = readFileSync(join(at, "docs/index.md"), "utf-8");
     const doc = now
-      .replace("From state#DELIVERED", "From role#DELIVERED")
+      .replace("From state#DELIVERED", "From DELIVERED")
       .replace("job#nightly-chase", "nightly-chase");
     put(readFileSync(join(at, "src/orders.ts"), "utf-8"), doc, "docs: chips");
   }

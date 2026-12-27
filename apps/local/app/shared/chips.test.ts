@@ -50,48 +50,27 @@ test("in quotes a value is as written: no star, bracket or tag in it is Markdown
   );
 });
 
-test("a chip whose value changed is both, whole, however little of it did; one come with the words round it is one", () => {
-  const was = (v: string) =>
-    chip("state", "State", v, `${DEL}${v}${DEL_}`).replace(
-      ">state#<",
-      `>${DEL}state#${DEL_}<`
-    );
-  const now = (v: string) =>
-    chip("state", "State", v, `${INS}${v}${INS_}`).replace(
-      ">state#<",
-      `>${INS}state#${INS_}<`
-    );
-  expect(chipped(`to state#${DEL}OLD${DEL_}${INS}NEW${INS_}.`)).toBe(
-    `to ${was("OLD")}${now("NEW")}.`
-  );
-  // Words are told apart at a dash, so a part of a value may change alone
-  expect(chipped(`state#on-${DEL}hold${DEL_}${INS}way${INS_}`)).toBe(
-    `${was("on-hold")}${now("on-way")}`
-  );
-  // The new one's words go on
-  expect(chipped(`state#${DEL}A${DEL_}${INS}B or not${INS_}`)).toBe(
-    `${was("A")}${now("B")}${INS} or not${INS_}`
-  );
-  expect(chipped(`${INS}then state#B${INS_}`)).toBe(
-    `${INS}then ${INS_}${now("B")}`
-  );
-  // Marked from outside a tag: left as it is
-  expect(chipped(`${INS}<b>state#B</b>${INS_}`)).toBe(
-    `${INS}<b>${chip("state", "State", "B")}</b>${INS_}`
-  );
-});
-
-test("a chip come round a word it holds more than is that word gone and the chip, whole; one gone, the other way", () => {
+test("a chip that went or came with the words round it is marked whole, no tag across another", () => {
   const all = (on: string, off: string, v: string) =>
     chip("state", "State", v, `${on}${v}${off}`).replace(
       ">state#<",
       `>${on}state#${off}<`
     );
   expect(
-    chipped(`${INS}state#${INS_}on-${DEL}hold${DEL_}${INS}way${INS_}, late`)
-  ).toBe(`${DEL}on-hold${DEL_}${all(INS, INS_, "on-way")}, late`);
-  expect(chipped(`From ${DEL}state#on-${DEL_}hold.`)).toBe(
-    `From ${all(DEL, DEL_, "on-hold")}${INS}hold${INS_}.`
+    chipped(`to ${DEL}state#OLD${DEL_}${INS}state#NEW or not${INS_}.`)
+  ).toBe(
+    `to ${all(DEL, DEL_, "OLD")}${all(INS, INS_, "NEW")}${INS} or not${INS_}.`
+  );
+  expect(chipped(`${INS}then state#B${INS_}`)).toBe(
+    `${INS}then ${INS_}${all(INS, INS_, "B")}`
+  );
+  // Marked from outside a tag: left as it is
+  expect(chipped(`${INS}<b>state#B</b>${INS_}`)).toBe(
+    `${INS}<b>${chip("state", "State", "B")}</b>${INS_}`
+  );
+  // The mark ends right before the chip
+  expect(chipped(`${INS}<code>a</code> ${INS_}state#B`)).toBe(
+    `${INS}<code>a</code> ${INS_}${chip("state", "State", "B")}`
   );
 });
 
@@ -106,20 +85,6 @@ test("in a route in quotes the method or the word that changed is marked, the ro
   );
   expect(chipped(`http#&quot;GET /a/${INS}b${INS_}&quot;`)).toBe(
     http("GET /a/b", `${m("GET")} /a/${INS}b${INS_}`)
-  );
-  // An answer is a value as any other: both, whole
-  expect(chipped(`http#${DEL}409${DEL_}${INS}410${INS_}`)).toBe(
-    [
-      ["409 Conflict", "409", DEL, DEL_],
-      ["410 Gone", "410", INS, INS_],
-    ]
-      .map(([says, v, on, off]) =>
-        chip("http", says!, v!, `${on}${v}${off}`).replace(
-          ">http#<",
-          `>${on}http#${off}<`
-        )
-      )
-      .join("")
   );
 });
 

@@ -18,6 +18,28 @@ export const Named = ({ name, before }: { name: string; before?: string }) =>
     <span dangerouslySetInnerHTML={{ __html: renamed(before, name) }} />
   );
 
+/** What the change did to a node that its marked words don't say, in a few of its own: that it moved, or, of one you read, that they are the same since. */
+export const Quietly = ({
+  o: { from, turned, since },
+}: {
+  o: Pick<One, "from" | "turned" | "since">;
+}) =>
+  from || turned || since ? (
+    <span class="onesaid">
+      {since === "chips"
+        ? "only its chips changed since"
+        : since
+          ? "its words are the same since"
+          : "moved"}
+      {from && (
+        <>
+          {" "}
+          from <Words text={from} />
+        </>
+      )}
+    </span>
+  ) : null;
+
 /** A node's name as a title, and beside it, in a word, what the change did that its marked words don't say: new, removed, or moved. */
 export const Called = ({ o }: { o: One }) => (
   <>
@@ -29,17 +51,7 @@ export const Called = ({ o }: { o: One }) => (
     ) : o.kind === "del" ? (
       <span class="onesaid del">removed</span>
     ) : (
-      (o.from || o.turned) && (
-        <span class="onesaid">
-          moved
-          {o.from && (
-            <>
-              {" "}
-              from <Words text={o.from} />
-            </>
-          )}
-        </span>
-      )
+      <Quietly o={o} />
     )}
   </>
 );

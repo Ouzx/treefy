@@ -1,15 +1,23 @@
 import {
   bare,
   bareLines,
+  chipOf,
   escapeRegExp,
   markers,
   merge,
   spans,
-  textOf,
 } from "@treefy/core";
 import type { Diff, Node, Span } from "@treefy/core";
 
-import { chipped, DEL, DEL_, INS, INS_, pieces } from "../../shared/chips";
+import {
+  chipped,
+  DEL,
+  DEL_,
+  INS,
+  INS_,
+  isRoute,
+  pieces,
+} from "../../shared/chips";
 import { escape, seen } from "../../shared/highlight";
 import { render } from "../../shared/md";
 import type { Had, One, Pair, Part } from "./one";
@@ -217,10 +225,11 @@ const betweenLines = (a: readonly string[], b: readonly string[]): Line[] => {
     const words = bareLines(list, wordsOnly);
     return list.map((text, i) => ({ text, words: words[i] }));
   });
-  return between(x!, y!, (l) => l.words).map(({ op, of }) => ({
-    op,
-    text: of.text,
-  }));
+  return merge(
+    x!,
+    y!,
+    (p, q) => p.words === q.words && sameWords(p.text, q.text)
+  ).map((s) => ({ op: s.op, text: (s.b ?? s.a).text }));
 };
 /** The lines of one version of a section, as its diff has them. */
 const versionOf = (lines: readonly string[], side: Diff) =>
@@ -270,10 +279,7 @@ const each = (lines: readonly Line[]) =>
 /** What a node was called and is, where the change gave it another name; its words made chips are the name it had. */
 const renamedOf = ({ now, was }: Pair) => {
   const [before, after] = [was, now].map((p) => (p ? nameOf(p) : ""));
-  return before &&
-    after &&
-    before !== after &&
-    wordsOnly(before) !== wordsOnly(after)
+  return before && after && !sameWords(before, after)
     ? { before, after }
     : undefined;
 };
@@ -283,6 +289,24 @@ export const beforeOf = (pairs: readonly Pair[], had: readonly Had[] = []) => {
   // As you left it, it was that already
   return i === -1 || had[i] === true ? undefined : renamedOf(pairs[i]!)?.before;
 };
+
+/** Of a node you read that is no longer as it was then, with nothing in its words marked: whether only its chips are other ones, or what isn't its words, as a marker or the code it names. */
+export function sinceOf({
+  pairs,
+  had,
+}: Pick<One, "pairs" | "had">): One["since"] {
+  const read = pairs.flatMap((p, k) => {
+    const then = had?.[k];
+    return Array.isArray(then) ? [[then, wordsNow(p, k)] as const] : [];
+  });
+  const before = beforeOf(pairs, had);
+  return !read.length ||
+    linesOf({ kind: "chg", pairs, had, before }).some((l) => l.op !== " ")
+    ? undefined
+    : read.some(([a, b]) => a.join("\n") !== b.join("\n"))
+      ? "chips"
+      : "words";
+}
 
 /**
  * What a node says, whole: its line after its name, its notes and its section, with what the change added to them and took away; first
@@ -367,89 +391,92 @@ function pairLines(pair: Pair, k: number): Line[] {
 
 const MARK = /[\u{E000}-\u{E003}]/u;
 const MARKS = new RegExp(`\u{FEFF}?${MARK.source}`, "gu");
-/** A line's words, what Markdown reads as one piece (code, a link, an escaped mark) whole. */
-const WORDS =
-  /`[^`]*`|\[\[[^\]]{0,1000}\]\]|!?\[[^\]]{0,1000}\]\([^)]{0,2000}\)|\\.|[\p{L}\p{N}_]+|\s+|[*~]+|./gu;
+/** What Markdown reads as one piece, whose words nothing is cut out of: code, a link to a doc, any other. */
+const WHOLE =
+  /(`[^`]*`|\[\[[^\]]{0,1000}\]\]|!?\[[^\]]{0,1000}\]\([^)]{0,2000}\))/;
+/** The words between, an escaped mark whole. */
+const WORDS = /\\.|[\p{L}\p{N}_]+|\s+|[*~]+|./gu;
 /** A line longer than any a person writes, as a file's data in one: read as plain text, as Markdown takes seconds over some. */
 const LONG = 10_000;
-const wordsIn = (s: string): string[] => s.match(WORDS) ?? [];
 
-/** A piece of a line, and what it's told apart by: its words. */
+/** A piece of a line, and what it's told apart by: its words, of a chip or code those in it. */
 interface Word {
   text: string;
   is: string;
+  chip?: true;
 }
-const asWords = (s: string): Word[] =>
-  wordsIn(s).map((text) => ({ text, is: text }));
-const leaves = (list: readonly Span[]): Span[] =>
-  list.flatMap((s) => ("spans" in s ? leaves(s.spans) : [s]));
-/** Two versions of a line in pieces, a chip or code as one where the other version has its words, so it reads as those. */
+/** Whether two pieces say the same: a word may have become a chip or code, or stopped being one, but a chip of another kind says another thing. */
+const alike = (p: Word, q: Word) =>
+  p.text === q.text || (p.is === q.is && !(p.chip && q.chip));
+const eachWord = (s: string): Word[] =>
+  (s.match(WORDS) ?? []).map((text) => ({ text, is: text }));
+/** A line in pieces: each chip one, as half of one says nothing, and each stretch of words `cut` finds. */
+function wordsIn(s: string, cut?: RegExp): Word[] {
+  const plain = (text: string) =>
+    (cut ? text.split(cut) : [text]).flatMap((x, i): Word[] =>
+      i % 2 ? [{ text: x, is: wordsOnly(x) }] : eachWord(x)
+    );
+  return s
+    .split(WHOLE)
+    .flatMap((x, i) =>
+      i % 2
+        ? [{ text: x, is: x[0] === "`" ? x.slice(1, -1) : x }]
+        : pieces(x).flatMap((p): Word[] =>
+            p.chip
+              ? [{ text: p.text, is: chipOf(p.text).value, chip: true }]
+              : plain(p.text)
+          )
+    );
+}
+/** Two versions of a line in pieces, what's a chip or code in one a piece of the other too, where it has its words. */
 function piecesOf(a: string, b: string): [Word[], Word[]] {
-  const versions = [a, b].map((s) => leaves(spans(s)));
+  const drawn = new Set(
+    [a, b].flatMap((s) =>
+      wordsIn(s).flatMap((w) => (w.text !== w.is && w.is.trim() ? [w.is] : []))
+    )
+  );
   /** Some words in Markdown, escaped or not, and none in the middle of another. */
   const at = (words: string) =>
     `(?<![\\p{L}\\p{N}_])${[...words]
       .map((c) => `${ESCAPES.test(c) ? "\\\\?" : ""}${escapeRegExp(c)}`)
       .join("")}(?![\\p{L}\\p{N}_])`;
-  const both = new Set(
-    versions
-      .flat()
-      .flatMap((s) =>
-        s.kind === "chip" || s.kind === "code" ? [bare([s])] : []
+  const cut = drawn.size
+    ? new RegExp(
+        `(${[...drawn]
+          .sort((p, q) => q.length - p.length)
+          .map(at)
+          .join("|")})`,
+        "u"
       )
-      .filter((w) =>
-        versions.every((l) => new RegExp(at(w), "u").test(bare(l)))
-      )
-  );
-  // A link of Markdown's is read whole, so nothing is cut out of its words
-  if (!both.size || a.includes("](") || b.includes("](")) {
-    return [asWords(a), asWords(b)];
-  }
-  const cut = new RegExp(
-    `(${[...both]
-      .sort((p, q) => q.length - p.length)
-      .map(at)
-      .join("|")})`,
-    "u"
-  );
-  return versions.map((list) => {
-    const out: Word[] = [];
-    let rest = "";
-    const end = () => {
-      for (const [i, s] of rest.split(cut).entries()) {
-        out.push(...(i % 2 ? [{ text: s, is: wordsOnly(s) }] : asWords(s)));
-      }
-      rest = "";
-    };
-    for (const s of list) {
-      const [text, is] = [textOf([s]), bare([s])];
-      const one = both.has(is) && text !== is;
-      if (one || s.kind === "wikilink" || s.kind === "code") {
-        end();
-        out.push({ text, is: one ? is : text });
-      } else {
-        rest += text;
-      }
-    }
-    end();
-    return out;
-  }) as [Word[], Word[]];
+    : undefined;
+  return [wordsIn(a, cut), wordsIn(b, cut)];
 }
+/** Whether two versions of some words say the same, whatever became a chip or code in them, or stopped being one. */
+const sameWords = (a: string, b: string) =>
+  a === b ||
+  (wordsOnly(a) === wordsOnly(b) &&
+    merge(...piecesOf(a, b), alike).every((s) => s.op === " "));
 /** Marks that open or close bold, italics or a strike: never inside a changed stretch, whose tags would cross theirs. */
 const isMark = (w: string) => /^[*~]+$/.test(w);
-const marked = (words: readonly string[], on: string, off: string) => {
+const joined = (words: readonly Word[]) => words.map((w) => w.text).join("");
+type Marks = (words: readonly Word[], on: string, off: string) => string;
+/** A changed stretch of plain text, marked. */
+const plainly: Marks = (words, on, off) =>
+  words.length ? `${on}${joined(words)}${off}` : "";
+/** One of Markdown, marked between its own marks. */
+const marked: Marks = (words, on, off) => {
   let out = "";
   let run = "";
   const end = () => {
     out += run.trim() ? `${on}${run}${off}` : run;
     run = "";
   };
-  for (const w of words) {
-    if (isMark(w)) {
+  for (const { text } of words) {
+    if (isMark(text)) {
       end();
-      out += on === INS ? w : "";
+      out += on === INS ? text : "";
     } else {
-      run += w;
+      run += text;
     }
   }
   end();
@@ -472,7 +499,9 @@ const allOf = (text: string, on: string, off: string) => {
     : isRow(words)
       ? isRule(words)
         ? text
-        : words.replaceAll(/(?:\\\||[^|])+/g, (c) => marked([c], on, off))
+        : words.replaceAll(/(?:\\\||[^|])+/g, (c) =>
+            c.trim() ? `${on}${c}${off}` : c
+          )
       : start +
         marked(
           wordsIn(words.replace(/^\[(?=[^\]]+\]:)/, String.raw`\[`)),
@@ -481,8 +510,72 @@ const allOf = (text: string, on: string, off: string) => {
         );
 };
 
+/** Two versions in pieces as one, `mark` for each stretch that went and what came in its place; undefined when too little is the same. */
+function woven(
+  [a, b]: readonly [Word[], Word[]],
+  mark: (gone: readonly Word[], come: readonly Word[]) => string
+): string | undefined {
+  const size = (list: readonly Word[]) =>
+    list.reduce((n, w) => n + w.is.length, 0);
+  const steps = merge(a, b, alike);
+  const same = size(steps.flatMap((s) => (s.op === " " ? [s.b] : [])));
+  // A chip alone, and the one in its place, are read side by side
+  const chips = [a, b].every((list) => list.length === 1 && list[0]!.chip);
+  if (!chips && same < 0.4 * Math.min(size(a), size(b))) {
+    return undefined;
+  }
+  let out = "";
+  let gone: Word[] = [];
+  let come: Word[] = [];
+  let kept: Word[] = [];
+  const end = () => {
+    out += mark(gone, come);
+    [gone, come] = [[], []];
+  };
+  for (const s of steps) {
+    if (s.op === " ") {
+      kept.push(s.b);
+      continue;
+    }
+    // A space or a short word alone between two changes is a part of them: fewer, longer stretches read faster
+    if (
+      (gone.length || come.length) &&
+      joined(kept).trim().length <= 3 &&
+      kept.every((w) => w.text === w.is)
+    ) {
+      gone.push(...kept);
+      come.push(...kept);
+    } else {
+      end();
+      out += joined(kept);
+    }
+    kept = [];
+    (s.op === "-" ? gone : come).push(s.b ?? s.a);
+  }
+  end();
+  return out + joined(kept);
+}
+/** What went and what came in its place; of two routes of HTTP, what differs in them alone, as the rest is said once. */
+const changed =
+  (as: Marks) => (gone: readonly Word[], come: readonly Word[]) => {
+    const [was, now] = [gone, come].map(([w, ...more]) =>
+      w?.chip && !more.length ? chipOf(w.text) : undefined
+    );
+    if (was?.tail && now?.tail && isRoute(was.parts) && isRoute(now.parts)) {
+      // In quotes a value is as written
+      const words = woven(
+        [eachWord(was.value), eachWord(now.value)],
+        (a, b) => plainly(a, DEL, DEL_) + plainly(b, INS, INS_)
+      );
+      if (words !== undefined) {
+        return `${was.lead}${words}${was.tail}`;
+      }
+    }
+    return as(gone, DEL, DEL_) + as(come, INS, INS_);
+  };
+
 /** Two versions of a line as one, the words the change took away beside the ones it put there; undefined when too little is the same. */
-function both(before: string, after: string): string | undefined {
+function both(before: string, after: string, as = marked): string | undefined {
   const [a, x] = started(before);
   const [b, y] = started(after);
   if (
@@ -492,45 +585,8 @@ function both(before: string, after: string): string | undefined {
   ) {
     return undefined;
   }
-  const steps = merge(...piecesOf(x, y), (p, q) => p.is === q.is);
-  const same = steps
-    .filter((s) => s.op === " ")
-    .reduce((n, s) => n + s.b!.is.length, 0);
-  if (same < 0.4 * Math.min(x.length, y.length)) {
-    return undefined;
-  }
-  let out = "";
-  let gone: string[] = [];
-  let come: string[] = [];
-  let kept: Word[] = [];
-  const end = () => {
-    out += marked(gone, DEL, DEL_) + marked(come, INS, INS_);
-    [gone, come] = [[], []];
-  };
-  for (const s of steps) {
-    if (s.op === " ") {
-      kept.push(s.b);
-      continue;
-    }
-    // A space or a short word alone between two changes is a part of them: fewer, longer stretches read faster
-    const texts = kept.map((w) => w.text);
-    if (
-      (gone.length || come.length) &&
-      texts.join("").trim().length <= 3 &&
-      kept.every((w) => w.text === w.is)
-    ) {
-      gone.push(...texts);
-      come.push(...texts);
-    } else {
-      end();
-      out += texts.join("");
-    }
-    kept = [];
-    (s.op === "-" ? gone : come).push(s.op === "-" ? s.a.text : s.b.text);
-  }
-  end();
-  out += kept.map((w) => w.text).join("");
-  return a + out;
+  const words = woven(piecesOf(x, y), changed(as));
+  return words === undefined ? undefined : a + words;
 }
 
 /** A paragraph of what a node says, in Markdown, and whether the change touched it. */
@@ -719,7 +775,8 @@ export const renamed = (before: string, name: string) =>
     seen(
       chipped(
         escape(
-          both(before, name) ?? `${DEL}${before}${DEL_}${INS}${name}${INS_}`
+          both(before, name, plainly) ??
+            `${DEL}${before}${DEL_}${INS}${name}${INS_}`
         )
       )
     )

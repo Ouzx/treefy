@@ -21,7 +21,7 @@ import { algosOf } from "./algorithms";
 import type { Algo } from "./algorithms";
 import { changesAt, changesFor } from "./cards";
 import type { Item } from "./cards";
-import { beforeOf, nameOf } from "./prose";
+import { beforeOf, nameOf, sinceOf } from "./prose";
 import type { News } from "./since";
 
 /** The place of what no node of a tree doc holds, as if it were a doc: the tree's last branch, Everything else. */
@@ -54,10 +54,12 @@ export interface One {
   pairs: readonly Pair[];
   /** The name of the node it hung under before, where the change moved it. */
   from?: string;
-  /** The change gave it another place under the same node, and no other word. */
+  /** The change gave it another place, under the same node. */
   turned?: true;
   /** Its name before, where the change gave it another. */
   before?: string;
+  /** You read it, and no word of it is another since: only its chips are, or what isn't its words. */
+  since?: "chips" | "words";
   kind: Kind;
   /** The must-read marker is on its own line. */
   must: boolean;
@@ -87,7 +89,7 @@ export interface Joined {
   was?: string;
   /** The node it hung under before, where the change moved it. */
   from?: string;
-  /** Its line the same before and after: moved among the nodes beside it. */
+  /** Moved among the nodes beside it (core's `moved`), whatever else of it changed; or, its line the same before and after, with the node it's under. */
   turned?: true;
   kids: Joined[];
 }
@@ -106,6 +108,7 @@ export function joined(v: DocView): Joined[] {
   const { m } = v;
   const upOf = (id: string) => id.slice(0, Math.max(0, id.lastIndexOf(".")));
   const gone = new Map(v.doc.pairs);
+  const elsewhere = new Set(v.doc.moved);
   const was = new Map([...gone].map(([before, now]) => [now, before]));
   const left = new Map<string, Joined[]>();
   const walk = (n: Node, id: string): Joined[] => {
@@ -127,7 +130,8 @@ export function joined(v: DocView): Joined[] {
         ...(moved
           ? { from: moved }
           : before !== undefined &&
-            textOf(m.byId.get(before)!.spans) === textOf(n.spans) && {
+            (elsewhere.has(id) ||
+              textOf(m.byId.get(before)!.spans) === textOf(n.spans)) && {
               turned: true as const,
             }),
         kids,
@@ -147,27 +151,40 @@ export function joined(v: DocView): Joined[] {
   return roots;
 }
 
-const pairsBy = new WeakMap<DocView, ReadonlyMap<string, Pair>>();
-/** A node of a doc by any of its ids, before the change or after it, the two together. */
-export function pairAt(v: DocView, id: string): Pair | undefined {
-  let pairs = pairsBy.get(v);
-  if (!pairs) {
-    const all = new Map<string, Pair>();
+const atBy = new WeakMap<DocView, ReadonlyMap<string, Joined>>();
+/** A node of a doc by any of its ids, before the change or after it. */
+function joinedAt(v: DocView, id: string) {
+  let at = atBy.get(v);
+  if (!at) {
+    const all = new Map<string, Joined>();
     const walk = (list: readonly Joined[]) => {
       for (const x of list) {
-        const pair = pairOf(v, x);
-        all.set(x.id, pair);
+        all.set(x.id, x);
         if (x.was !== undefined) {
-          all.set(x.was, pair);
+          all.set(x.was, x);
         }
         walk(x.kids);
       }
     };
     walk(joined(v));
-    pairs = all;
-    pairsBy.set(v, pairs);
+    at = all;
+    atBy.set(v, at);
   }
-  return pairs.get(id);
+  return at.get(id);
+}
+/** A node of a doc by any of its ids, as it was before the change and as it is after it. */
+export function pairAt(v: DocView, id: string): Pair | undefined {
+  const x = joinedAt(v, id);
+  return x && pairOf(v, x);
+}
+/** Where the change moved a node from: another node, by its name, or its place among those beside it. */
+export function movedOf(v: DocView, id: string): Pick<One, "from" | "turned"> {
+  const x = joinedAt(v, id);
+  return x?.from
+    ? { from: nameOf({ v, id: x.from }) }
+    : x?.turned
+      ? { turned: true }
+      : {};
 }
 const pairOf = (v: DocView, x: Joined): Pair =>
   x.n.diff === "-"
@@ -448,12 +465,9 @@ export function oneTree(
         called,
       pairs,
       ...(read && { had }),
-      ...(!read &&
-        x?.from && {
-          from: nameOf({ v: (main!.now ?? main!.was!).v, id: x.from }),
-        }),
-      ...(!read && x?.turned && { turned: true as const }),
+      ...(!read && x && movedOf((main!.now ?? main!.was!).v, x.id)),
       before: beforeOf(pairs, had),
+      since: sinceOf({ pairs, had }),
       kind:
         (said === "" || said === "code") && place && kinds[1] ? "chg" : said,
       must: partsOf({ pairs }).some(mustAt),

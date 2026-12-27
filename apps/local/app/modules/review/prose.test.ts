@@ -1,3 +1,4 @@
+import { bare, spans } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { DocView } from "../../shared/derive";
@@ -82,7 +83,7 @@ describe("a word that only became a chip or code, or stopped being so, isn't cha
     ["From state#DELIVERED", "From DELIVERED", []],
     ["PATCH /orders/{id} now", 'http#"PATCH /orders/{id}" now', []],
     ["orders.state, kept", "table#orders.state, kept", []],
-    ["state#A or `b c`", "role#A or b c", []],
+    ["state#A or `b c`", "`A` or b c", []],
     // Beside other words that changed
     ["From PAID, once", "From state#PAID, twice", ["-once", "+twice"]],
     [
@@ -95,6 +96,9 @@ describe("a word that only became a chip or code, or stopped being so, isn't cha
     ["From PAID", "From PAID state#PAID", ["+PAID"]],
     ["on hold", "on state#on-hold", ["-hold", "+on-hold"]],
     ["UNPAID", "state#PAID", ["-UNPAID", "+PAID"]],
+    // A chip of another kind says another thing
+    ["From state#PAID", "From role#PAID", ["-PAID", "+PAID"]],
+    ["to state#on-hold", "to state#on-way", ["-on-hold", "+on-way"]],
   ])("%s, %s", (was, now, marked) => {
     expect(lit(was, now)).toEqual(marked);
   });
@@ -103,6 +107,95 @@ describe("a word that only became a chip or code, or stopped being so, isn't cha
     const chip = render("state#ON_HOLD").trim().slice(3, -4);
     expect(renamed("ON_HOLD", "state#ON_HOLD")).toBe(chip);
     expect(renamed("state#ON_HOLD", "ON_HOLD")).toBe("ON_HOLD");
+  });
+});
+
+describe("where a chip changed, every word that came and went is marked, however many there are", () => {
+  /** What's marked, in order, a chip as it's written. */
+  const lit = (h: string) =>
+    [
+      ...h
+        .replaceAll(/<(?!\/?(?:ins|del)\b)[^>]*>/g, "")
+        .replaceAll(/<\/(ins|del)><\1>/g, "")
+        .matchAll(/<(ins|del)>(.*?)<\/\1>/g),
+    ].map(([, tag, words]) => `${tag === "ins" ? "+" : "-"}${words}`);
+
+  test.each([
+    [
+      "only role#ADMIN may pay",
+      "only the owner may pay",
+      ["-role#ADMIN", "+the owner"],
+    ],
+    [
+      "refused with http#409 for now",
+      "refused with no reason at all for now",
+      ["-http#409", "+no reason at all"],
+    ],
+    [
+      "only the owner may pay it",
+      "only role#ADMIN may pay it",
+      ["-the owner", "+role#ADMIN"],
+    ],
+    [
+      "it goes to role#ADMIN, then on",
+      "it goes to role#OWNER or a friend, then on",
+      ["-role#ADMIN", "+role#OWNER or a friend"],
+    ],
+    [
+      "sends job#a b c each night",
+      "sends job#d each night",
+      ["-job#a b c", "+job#d"],
+    ],
+    [
+      "then state#PAID at noon",
+      'then state#"paid late" at noon',
+      ["-state#PAID", "+state#&quot;paid late&quot;"],
+    ],
+    ["http#409", "http#410", ["-http#409", "+http#410"]],
+    [
+      'by http#"POST /a/{id}" alone',
+      'by http#"PUT /a/{id}" alone',
+      ["-POST", "+PUT"],
+    ],
+  ])("%s, %s", (was, now, marks) => {
+    expect(lit(renamed(was, now))).toEqual(marks);
+    const line = html(`-${was}`, `+${now}`);
+    expect(lit(line)).toEqual(marks);
+    expect(line.match(/<p>/g)).toHaveLength(1);
+  });
+
+  test("whatever an edit did, a line without what came is the old one, and without what went the new one", () => {
+    let seed = 1;
+    const upTo = (n: number) => (seed = (seed * 48_271) % 2_147_483_647) % n;
+    const all =
+      'from the order paid late van 409 of it GET state role on-hold state#PAID state#on-hold role#ADMIN http#409 http#"GET /a/{id}" http#"PUT /a/{id}" tag#"two words" `late` `two words`'.match(
+        /(?:"[^"]*"|`[^`]*`|\S)+/g
+      )!;
+    const some = (n: number) =>
+      Array.from({ length: n }, () => all[upTo(all.length)]!);
+    const says = (h: string, without: string) =>
+      bare(
+        spans(
+          h
+            .replaceAll(new RegExp(`<${without}>.*?</${without}>`, "gs"), "")
+            .replaceAll(/<[^>]*>/g, "")
+            .replaceAll("&quot;", '"')
+        )
+      ).replaceAll(/[\s`]/g, "");
+    for (let i = 0; i < 3000; i++) {
+      const was = some(1 + upTo(9));
+      const now = [...was];
+      for (let k = upTo(3); k >= 0; k--) {
+        now.splice(upTo(now.length + 1), upTo(3), ...some(1 + upTo(2)));
+      }
+      const [a, b] = [was.join(" "), now.join(" ")];
+      for (const h of [renamed(a, b), html(`-${a}`, `+${b}`)]) {
+        expect([says(h, "ins"), says(h, "del")], `${a} → ${b}`).toEqual([
+          bare(spans(a)).replaceAll(/\s/g, ""),
+          bare(spans(b)).replaceAll(/\s/g, ""),
+        ]);
+      }
+    }
   });
 });
 

@@ -81,8 +81,8 @@ export function codeChip(ref: CodeRef, text = written(ref)) {
   return `${codeTag(ref, text)}${as(c.lead)}${escape(c.value)}${as(c.tail)}</span>`;
 }
 
-/** Whether HTML may hold a chip at all: a word, `#` and more, a mark's end too; and whether it may hold a reference to code, by a file's extension. */
-const MAY = /[a-z]#(?:\u{FEFF}|[^\s<])/u;
+/** Whether HTML may hold a chip at all: a word, `#` and more; and whether it may hold a reference to code, by a file's extension. */
+const MAY = /[a-z]#[^\s<]/;
 const MAY_NAME = /[\w-]\.[A-Za-z]/;
 /** The elements whose words are drawn as they are: code, and what's pressed. */
 const KEEP = /^<(\/?)(?:code|pre|kbd|a|button)\b/i;
@@ -93,62 +93,11 @@ const CHARS: Record<string, string> = {
   "&quot;": '"',
   "&#39;": "'",
 };
-const ENTITY = /&(?:amp|lt|gt|quot|#39);/g;
-const plain = (html: string) => html.replaceAll(ENTITY, (x) => CHARS[x]!);
 /** One letter of HTML's text, an entity or a mark whole. */
 const LETTER = /&(?:amp|lt|gt|quot|#39);|\u{FEFF}[\u{E001}\u{E003}]|[^]/gu;
 
-/** The marks of a change, and what one side of it alone has, to its end or the text's. */
-const MARKS = /\u{FEFF}?[\u{E000}-\u{E003}]/gu;
-const COME = new RegExp(`${INS}[^]*?(?:${INS_}|$)`, "gu");
-const GONE = new RegExp(`${DEL}[^]*?(?:${DEL_}|$)`, "gu");
-/** A chip's kind, and its value with marks of a change in it, as the core reads one without. */
-const SPLIT = new RegExp(
-  String.raw`([a-z]+#)(&quot;(?:(?!&quot;)[^<])*&quot;|(?:${MARKS.source}|(?!&quot;)[^\s<()])*(?:${MARKS.source}|(?!&quot;)[^\s<().,;:!?…'’]))`,
-  "gu"
-);
-/**
- * Text whose chips changed in part, each as two whole ones, the one before and the one now: half a value says nothing. An HTTP route in
- * quotes stays one, a method or a word of its path changed in it. A chip come round a word it holds more than is that word gone, and
- * the chip; one gone round it, the other way.
- */
-const apart = (html: string) =>
-  html.replaceAll(SPLIT, (all: string, kind: string, value: string) => {
-    const marks = value.match(MARKS) ?? [];
-    if (!marks.length || !pieces(`${kind}x`)[0]?.chip) {
-      return all;
-    }
-    // The mark its kind is in, opened before it, where one ends in the value
-    const from = marks[0] === INS_ ? INS : marks[0] === DEL_ ? DEL : undefined;
-    const was = `${from ?? ""}${value}`
-      .replaceAll(COME, "")
-      .replaceAll(MARKS, "");
-    const now = `${from ?? ""}${value}`
-      .replaceAll(GONE, "")
-      .replaceAll(MARKS, "");
-    if (from) {
-      const [old, come] = [was, now].map((x) => x.replaceAll("&quot;", ""));
-      const past = marks.at(-1) === from;
-      return !old || !come
-        ? all
-        : from === INS
-          ? `${INS_}${DEL}${old}${DEL_}${INS}${kind}${now}${past ? "" : INS_}`
-          : `${kind}${was}${DEL_}${INS}${come}${INS_}${past ? DEL : ""}`;
-    }
-    const bare = (s: string) => s.replace(/[.,;:!?…'’]+$/, "");
-    const route = (s: string) => isRoute(chipOf(kind + plain(s)).parts);
-    if (
-      bare(was) === bare(now) ||
-      (value.startsWith("&quot;") && route(was) && route(now))
-    ) {
-      return all;
-    }
-    // One whose mark goes on past it comes last, still open
-    const on = marks.at(-1);
-    const old = was && `${DEL}${kind}${was}${on === DEL ? "" : DEL_}`;
-    const come = now && `${INS}${kind}${now}${on === INS ? "" : INS_}`;
-    return on === DEL ? come + old : old + come;
-  });
+/** Whether a letter is a mark of a change. */
+const IS_MARK = /[\u{E000}-\u{E003}]$/u;
 
 /** HTML with the chips of its words drawn, and with `refs` its bare references to code, the marks of a change in them kept, no tag across another. */
 export function chipped(html: string, refs = false): string {
@@ -172,7 +121,7 @@ export function chipped(html: string, refs = false): string {
         return part;
       }
       const asIs = kept > 0 || within > 0;
-      const letters = (asIs ? part : apart(part)).match(LETTER) ?? [];
+      const letters = part.match(LETTER) ?? [];
       const drawn = asIs ? part : words(letters, outer, refs);
       for (const l of letters) {
         outer =
@@ -189,7 +138,7 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
   let text = "";
   const from: { letter: string; at: number }[] = [];
   letters.forEach((letter, i) => {
-    const mark = /[\u{E000}-\u{E003}]$/u.test(letter);
+    const mark = IS_MARK.test(letter);
     if (letter === INS && letters[i - 1] === DEL_) {
       from.push({ letter: "", at: text.length });
       text += " ";
@@ -203,9 +152,7 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
   }
   // A reference whose words changed in part is its words, as half a name opens nothing
   const cut = (at: number, end: number) =>
-    from.some(
-      (l) => l.at > at && l.at < end && /[\u{E000}-\u{E003}]$/u.test(l.letter)
-    );
+    from.some((l) => l.at > at && l.at < end && IS_MARK.test(l.letter));
   let out = "";
   // The mark the words are in, and the one written: apart at each edge of a piece, so that both nest
   let [want, open] = ["", ""];
@@ -215,9 +162,13 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
     open = "";
   };
   let next = 0;
-  const upTo = (end: number) => {
-    for (; next < from.length && from[next]!.at < end; next++) {
-      const { letter } = from[next]!;
+  /** Writes the words up to a place; `marks`, those of a change right there too. */
+  const upTo = (end: number, marks = false) => {
+    for (; next < from.length; next++) {
+      const { letter, at } = from[next]!;
+      if (at >= end && !(marks && at === end && IS_MARK.test(letter))) {
+        return;
+      }
       if (letter === INS || letter === DEL) {
         want = letter;
       } else if (letter === INS_ || letter === DEL_) {
@@ -255,6 +206,8 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
       continue;
     }
     const c = ref ? codeOf(p.text) : chipOf(p.text);
+    // A mark that ends where the chip starts ends before its tag
+    upTo(end, true);
     close();
     out += ref
       ? codeTag(ref, p.text)

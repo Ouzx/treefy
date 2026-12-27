@@ -15,14 +15,17 @@ import { useText } from "../../shared/text";
 import { plural, splitPath } from "../../shared/util";
 import { active, project, reviews, route } from "../../store";
 import { links, NotHere } from "../settings/LinkedRepos";
-import { hadOf, pairAt } from "./one";
+import { hadOf, movedOf, pairAt } from "./one";
 import type { One } from "./one";
-import { beforeOf, linesOf, nameOf, prose, refsOf } from "./prose";
+import { beforeOf, linesOf, nameOf, prose, refsOf, sinceOf } from "./prose";
 import type { News } from "./since";
-import { Named } from "./Title";
+import { Named, Quietly } from "./Title";
 
 /** What a node says: the doc's nodes it stands for, how it changed, what its words are to you since your last check, and the name it had, where the title over it says it. */
-type Says = Pick<One, "key" | "kind" | "pairs" | "had" | "before">;
+type Says = Pick<
+  One,
+  "key" | "kind" | "pairs" | "had" | "before" | "from" | "turned" | "since"
+>;
 
 /** A node of a doc by itself, its line before the change with it where the change reworded or moved it. */
 function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
@@ -39,7 +42,9 @@ function saysOf(v: DocView, id: string, u: Units, news?: News): Says {
             ? "add"
             : "",
     pairs: pair ? [pair] : [],
-    ...(had && { had: [had] }),
+    ...(had
+      ? { had: [had], since: sinceOf({ pairs: [pair], had: [had] }) }
+      : movedOf(v, id)),
     before: pair && beforeOf([pair], [had]),
   };
 }
@@ -218,6 +223,11 @@ export function NodeCard({
         node: v.m.names.get(id) ?? id,
       })}
     >
+      {(says.from || says.turned || says.since) && (
+        <p class="onehint">
+          <Quietly o={says} />
+        </p>
+      )}
       <NodeWords says={says} has={has} />
     </div>
   );
