@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { label, parse, review } from "../src";
+import { checksOf, chipsIn, label, parse, review } from "../src";
 import { io, branch, commit, git, repo, t } from "./fixture";
 import { JOB, doc, NODES, base, SEND, flags } from "./review-helpers";
 
@@ -337,7 +337,12 @@ test("a node whose words only became chips or code, or stopped being so, needs n
     const name = `wt/${++n}`;
     branch(dir, name, { [`docs/${doc}.md`]: text });
     const r = await review(io, dir, { kind: "branch", name });
-    return flags(r, "unbacked").map((f) => f.replace(/^[^›]+› (.+):.*$/, "$1"));
+    return {
+      asks: flags(r, "unbacked").length,
+      // The same test says what is one thing to check with every other whose chips alone changed
+      words: checksOf(r).some((c) => !c.chips),
+      chips: !!chipsIn(r),
+    };
   };
   let n = 0;
   const chips = orders(CHIPS, "Then it is state#LATE.");
@@ -347,7 +352,11 @@ test("a node whose words only became chips or code, or stopped being so, needs n
     ["chips", orders(CHIPS.replace("state#", "role#"), "Then it is tag#LATE.")],
     ["plain", orders(LINE).replace("`LOST`", "state#LOST")],
   ] as const) {
-    expect(await read(doc, text)).toEqual([]);
+    expect(await read(doc, text)).toEqual({
+      asks: 0,
+      words: false,
+      chips: true,
+    });
   }
   for (const [line, words, more] of [
     ["From state#PAID or later → PATCH /orders/{id}, `409`"],
@@ -359,7 +368,11 @@ test("a node whose words only became chips or code, or stopped being so, needs n
     // Code in a fence is as written: a backtick there is its own
     [LINE, undefined, LAST.replace("`PAID`", "PAID")],
   ] as const) {
-    expect(await read("plain", orders(line, words, more))).toHaveLength(1);
+    expect(await read("plain", orders(line, words, more))).toEqual({
+      asks: 1,
+      words: true,
+      chips: false,
+    });
   }
   expect(
     await read(
@@ -368,5 +381,5 @@ test("a node whose words only became chips or code, or stopped being so, needs n
         .replace("├── By van\n", "")
         .replace("└── By post", "├── By van\n└── By post")
     )
-  ).toHaveLength(1);
+  ).toMatchObject({ asks: 1, words: true });
 });

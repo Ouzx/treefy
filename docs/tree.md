@@ -44,6 +44,7 @@ Whole files, for a change outside the symbols the nodes name:
 - `packages/core/src/fences.ts`
 - `packages/core/src/pairs.ts`
 - `packages/core/src/parse.ts`
+- `packages/core/src/same.ts`
 - `packages/core/src/tidy.ts`
 - `packages/core/src/view.ts`
 
@@ -65,6 +66,8 @@ A node's name is its words, so one that got another name is a removed line and a
 2. **A name that changed in its words**, only among those left under one node, by what no other node there says (`packages/core/src/pairs.ts#alike`): the same section or notes, half of them and a sentence or more; the same children, half of them and two or more; or the same code, where the name kept half its words or only got some or lost some. With none of those, by the name alone: words only added or only taken away, half of it at least, or most of a long one, and nothing else of the two that says otherwise.
 
 Two whose chips are other states, tables or routes are two cases, whatever else is alike. Where two would fit, neither does.
+
+What a node says before the change and after it, in the same place, is read by its words alone (`packages/core/src/same.ts#saidIn`), so one whose chips alone changed is known (`packages/core/src/same.ts#onlyChips`): it's no change of words.
 
 ## A node's name, from outside its doc
 

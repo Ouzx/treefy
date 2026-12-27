@@ -72,6 +72,7 @@ export {
   changeMark,
   type Check,
   checksOf,
+  chipsIn,
   filesChecked,
   hash,
   lastReviewed,
@@ -205,6 +206,7 @@ export type {
   Variant,
 } from "./review/types";
 export { review } from "./review";
+export { onlyChips } from "./same";
 export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
 export {
   bare,

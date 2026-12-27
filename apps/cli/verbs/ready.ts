@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 import {
   carries,
   changeHere,
+  chipsIn,
   doubtsIn,
   excused,
   firstLine,
@@ -70,13 +71,19 @@ const KIND: Record<NeedlessKind, string> = {
   imports: "import change",
 };
 
-/** The code no node explains nor needs to, apart from what's left: how many files a rule spares, by kind, and each one the agent excused in a PR body, with its reason. */
+/** What asks nothing of anyone, apart from what's left: the code no node explains nor needs to, how many files a rule spares, by kind, and each one the agent excused in a PR body, with its reason; and the nodes whose chips alone changed, one check. */
 export function spared(whole: Review, bodies: Bodies) {
   const rule = whole.needless ?? [];
   const said = excused(whole, bodies);
   const kinds = [...Map.groupBy(rule, (n) => n.why)].map(([why, all]) =>
     plural(all.length, KIND[why])
   );
+  const chips = chipsIn(whole);
+  const alone = chips
+    ? [
+        `Only chips changed in ${plural(chips.nodes.length, "node")}: one check for its reviewer`,
+      ]
+    : [];
   return rule.length || said.length
     ? [
         `Needs no node: ${[
@@ -86,8 +93,9 @@ export function spared(whole: Review, bodies: Bodies) {
             : []),
         ].join("; ")}`,
         ...said.map((x) => `  - ${x.file} → ${x.why}`),
+        ...alone,
       ]
-    : [];
+    : alone;
 }
 
 /** Whether an open note waits on the person: its agent replied, and they haven't changed it since. */
@@ -490,7 +498,7 @@ export const ready: Command = {
   name: "ready",
   does: "what's left before a change is its reviewer's, each with its command; exit 1 until nothing is",
   use: ["ready [<change>] [--json]"],
-  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the doubts that lost their lines, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), also (what would make it easier to read, and never holds it back), and spare (the code that needs no node).",
+  more: "Open flags, the PR's body and flows, the tour and the pre-review, the places called ✗, its place in the merge order, the doubts that lost their lines, the open notes on it. In a workspace, a branch is one change across its repos.\n--json: entry (the change), left, each with text, how and items, nothing (why there is nothing to review), also (what would make it easier to read, and never holds it back), and spare (the code that needs no node, and how many nodes only got or lost chips).",
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const { also, entry, left, nothing, spare, unseen } = await readyOf(

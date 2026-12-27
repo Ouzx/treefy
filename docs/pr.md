@@ -31,6 +31,7 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
     ├── The doubts said on it whose lines were edited since, which its reviewer would never read → apps/cli/verbs/ready.ts#lostIn
     ├── The notes open on the change, in any session
     └── Apart from what's left, passing or not: the code that needs no node, counted by rule and by kind, then each file its agent excused, with why → apps/cli/verbs/ready.ts#spared
+          then how many nodes only their chips changed in, one check for the reviewer (ADR-169)
 ```
 
 ## The flows and the flags

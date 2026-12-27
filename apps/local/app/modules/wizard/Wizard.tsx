@@ -42,6 +42,7 @@ import { stateOf } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
+import { openDoc } from "../../shared/named";
 import { entryIn, excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -235,6 +236,7 @@ function Walk({
         auto: autoTour(review, views, u, rank, pre, doubted),
         needless: needlessOf(review),
         excused,
+        chips: u.chips,
         keyOf: (x) => u.change.get(x.key),
       }),
     [tour, review, views, u, rank, pre, doubted, excused]
@@ -1098,6 +1100,12 @@ function Walk({
                     u,
                     titles,
                     "code"
+                  )
+                }
+                onNode={({ v, id: node }) =>
+                  openDoc(
+                    { doc: v.doc.path, node: v.m.names.get(node) },
+                    { entry: id, side: "head" }
                   )
                 }
                 draw={(items) => listed(items)}

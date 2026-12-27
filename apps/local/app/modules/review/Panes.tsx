@@ -908,7 +908,12 @@ export function Panes({
                 pickNode(o, true);
               }
             },
-            goTo: (o) => pickNode(o),
+            goTo: (o) => {
+              const one = "v" in o ? tree.at(o.v.doc.path, o.id) : o;
+              if (one) {
+                pickNode(one);
+              }
+            },
             check: (o) => void checkNode(o),
             checkCard: (o, it) =>
               void checkCard(o, cardOf(it, page.find((x) => x.o === o)?.code)),

@@ -92,6 +92,32 @@ describe("what the reviewer said of a change", () => {
     );
   });
 
+  test("nodes whose chips alone changed are one thing to check, in the count and in words, and ready says how many", async () => {
+    const { wt } = workspace();
+    fx.git(wt, "checkout", "-q", "--detach");
+    await say(wt, ["node", "add", "docs/job.md#", "From PAID\nThen LATE"]);
+    fx.commit(wt, {}, "both");
+    await say(wt, ["node", "set", "docs/job.md#From PAID", "From state#PAID"]);
+    await say(wt, ["node", "set", "docs/job.md#Then LATE", "Then state#LATE"]);
+    const { checks, files } = await data(wt, ["verdict"]);
+    expect(checks).toMatchObject([
+      {
+        chips: true,
+        nodes: [
+          "lib/docs/job.md#From state#PAID",
+          "lib/docs/job.md#Then state#LATE",
+        ],
+      },
+    ]);
+    expect(files).toEqual({ done: 0, all: 1 });
+    expect(await say(wt, ["verdict"])).toContain(
+      "Not checked yet, 1 of 1 change:\n- Chips alone, in 2 nodes, checked as one\n"
+    );
+    expect(await say(wt, ["ready"])).toContain(
+      "Only chips changed in 2 nodes: one check for its reviewer\n"
+    );
+  });
+
   test("a must-fix open is the agent's move", async () => {
     const { ws, wt, store } = workspace();
     const rev = revOf((await data(ws, ["review", "wt/send"])) as Review);

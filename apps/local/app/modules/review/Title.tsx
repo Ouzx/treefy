@@ -7,7 +7,7 @@ import { CheckButton } from "../../shared/FlowTree";
 import { shareOf, stateOf } from "../../shared/marks";
 import { marks } from "../../store";
 import { covers, marksOf } from "./one";
-import type { One } from "./one";
+import type { One, Part } from "./one";
 import { renamed } from "./prose";
 
 /** A node's name, and where the change gave it another, what that did to the one it had (`before`), marked in it. */
@@ -66,6 +66,31 @@ export const ReadUnder = <T extends { key: string; name: string }>({
       .
     </p>
   );
+
+/** Nodes by their names as they are now, a line a doc, each a press away. */
+export const NodeList = ({
+  nodes,
+  goTo,
+}: {
+  nodes: readonly Part[];
+  goTo: (x: Part) => void;
+}) => (
+  <ul>
+    {[...Map.groupBy(nodes, (x) => x.v)].map(([v, its]) => (
+      <li key={v.doc.path}>
+        {v.doc.title}:{" "}
+        {its.map((x, i) => (
+          <Fragment key={x.id}>
+            {i > 0 && " · "}
+            <button type="button" class="hereref" onClick={() => goTo(x)}>
+              <Words text={v.m.names.get(x.id) ?? x.id} />
+            </button>
+          </Fragment>
+        ))}
+      </li>
+    ))}
+  </ul>
+);
 
 /** What a node's title has at its end, as its row does: must-read's sign, your agent's call, your check. */
 export const Side = ({

@@ -159,6 +159,19 @@ test("the page and treefy verdict count the same checks: words and code in one n
         ],
         attach: [],
       },
+      // Its chips alone changed: one check with all others of its kind, and a file of the count by itself
+      {
+        path: "docs/states.md",
+        status: "modified",
+        title: "States",
+        tree: "```diff\n States\n-├── PAID\n+├── state#PAID\n-└── LATE\n+└── state#LATE\n```\n",
+        pairs: [
+          ["0.0", "0.1"],
+          ["0.2", "0.3"],
+        ],
+        sections: [],
+        attach: [],
+      },
     ],
     links: [link("0.0"), link("0.1")],
     flags: [],
@@ -179,6 +192,7 @@ test("the page and treefy verdict count the same checks: words and code in one n
     "n:docs/job.md#send:c0isb0",
     "n:docs/job.md#wait a minute:odkl0e",
     "n:docs/job.md#wait:1y588bq",
+    expect.stringMatching(/^n:#chips:\w+$/),
   ]);
   const checks = checksOf(r, new Set(all.slice(1)));
   expect(checks.map((c) => c.mark).sort()).toEqual([...all].sort());
@@ -191,7 +205,7 @@ test("the page and treefy verdict count the same checks: words and code in one n
       all: files.size,
     });
   }
-  expect(filesChecked(checks)).toEqual({ done: 2, all: 3 });
+  expect(filesChecked(checks)).toEqual({ done: 3, all: 4 });
 });
 
 describe("files: Review's progress counts files, as the header and GitHub do", () => {

@@ -315,7 +315,7 @@ export function useViewed(
 ) {
   const m = marks.value;
   const done = [...files]
-    .filter(([, ks]) => ks.length > 0 && ks.every((k) => m.has(k)))
+    .filter(([p, ks]) => p && ks.length > 0 && ks.every((k) => m.has(k)))
     .map(([p]) => p)
     .sort();
   useEffect(() => tellViewed(entry, done), [entry, done.join("\n")]);

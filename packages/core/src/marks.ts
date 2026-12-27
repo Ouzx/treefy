@@ -6,8 +6,10 @@ import { parse } from "./parse";
 import type { Node } from "./parse";
 import { name } from "./review/refs";
 import type { DocChange, Review } from "./review/types";
+import { onlyChips } from "./same";
 import { textOf } from "./spans";
 import { mustRead, nodes } from "./view";
+import { grouped } from "./works";
 
 // Your review of each entry as every part reads it: the server and the app write it (apps/local/shared/notes.ts), the mod reads
 // it; this is what they share, with no file access of its own
@@ -61,32 +63,43 @@ export function mustReads(r: Review): Set<string> {
   );
 }
 
-/** The mark of a node's words: the doc, its name, and what its line, notes and section say. */
-const nodeMark = (doc: DocChange, id: string, n: Node) => {
+/** A doc's sections by the node each is of. */
+const sectionsOf = (doc: DocChange) =>
+  grouped(doc.sections, (s) => s.node ?? "");
+/** The mark of a node's words: the doc, its name, and what its line, notes and section, one of `sections`, say. */
+const nodeMark = (
+  doc: DocChange,
+  id: string,
+  n: Node,
+  sections: ReturnType<typeof sectionsOf>
+) => {
   const text = [
     `${n.diff ?? " "}${textOf(n.spans)}`,
     ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
-    ...doc.sections.flatMap((s) => (s.node === id ? s.lines : [])),
+    ...(sections.get(id) ?? []).flatMap((s) => s.lines),
   ].join("\n");
   return `n:${doc.path}#${name(n)}:${hash(text)}`;
 };
 
 /**
  * Each change of words in a doc, by its mark and the node it's read with: a node whose line, notes or section changed, whatever code its
- * hunks are checked as; and the sections no node holds, once some of them changed, with the first node. A blank line is nothing to read.
+ * hunks are checked as, but one whose chips alone did (`chipsIn`); and the sections no node holds, once some of them changed, with the first node. A blank line is nothing to read.
  */
 export function wordMarks(
   doc: DocChange,
   tree = parse(doc.tree)
 ): { node: string; mark: string }[] {
-  const loose = doc.sections.filter((s) => !s.node);
+  const sections = sectionsOf(doc);
+  const loose = sections.get("") ?? [];
+  const chips = onlyChips(doc, tree);
   return nodes(tree).flatMap(([id, n], i) => {
     const changed =
-      !!n.diff ||
-      n.notes.some((x) => x.diff) ||
-      doc.sections.some((s) => s.node === id && s.change);
+      !chips.has(id) &&
+      (!!n.diff ||
+        n.notes.some((x) => x.diff) ||
+        !!sections.get(id)?.some((s) => s.change));
     return [
-      ...(changed ? [{ node: id, mark: nodeMark(doc, id, n) }] : []),
+      ...(changed ? [{ node: id, mark: nodeMark(doc, id, n, sections) }] : []),
       ...(i === 0 && loose.some((s) => s.change)
         ? [
             {
@@ -99,13 +112,34 @@ export function wordMarks(
   });
 }
 
-/** One thing to check in a change: a run of changed lines, or with no `file` a node's words in its doc. */
+/** The nodes of a review whose chips alone changed (`onlyChips`), each by its id now, and the one mark they're checked by, all together. */
+export function chipsIn(r: Pick<Review, "docs">) {
+  const said: string[] = [];
+  const out: { doc: string; node: string }[] = [];
+  for (const doc of r.docs) {
+    const chips = onlyChips(doc);
+    const sections = sectionsOf(doc);
+    for (const [id, n] of chips.size ? nodes(parse(doc.tree)) : []) {
+      if (chips.has(id)) {
+        said.push(nodeMark(doc, id, n, sections));
+        out.push(...(n.diff === "-" ? [] : [{ doc: doc.path, node: id }]));
+      }
+    }
+  }
+  return out.length
+    ? { mark: `n:#chips:${hash(said.join("\n"))}`, nodes: out }
+    : undefined;
+}
+
+/** One thing to check in a change: a run of changed lines, or with no `file` a node's words in its doc, or the nodes whose chips alone changed. */
 export interface Check {
   mark: string;
   done: boolean;
   must?: true;
   /** A node the change removes, by the name it had. */
   gone?: true;
+  /** Every node whose chips alone changed, one thing to check. */
+  chips?: true;
   /** The changed file, and the lines there after the change. */
   file?: string;
   lines?: [number, number];
@@ -168,18 +202,33 @@ export function checksOf(
       });
     }
   }
-  return [...code, ...words.values()];
+  const chips = chipsIn(r);
+  return [
+    ...code,
+    ...words.values(),
+    ...(chips
+      ? [
+          {
+            mark: chips.mark,
+            done: marks.has(chips.mark),
+            chips: true as const,
+            nodes: chips.nodes.map((x) => at(x.doc, x.node)),
+          },
+        ]
+      : []),
+  ];
 }
 
-/** How many files these checks are in, a node's words in its doc's, and how many are reviewed: a file once each check in it is done, as the app counts them. */
+/** How many files these checks are in, a node's words in its doc's, the nodes whose chips alone changed as one of their own, and how many are reviewed: a file once each check in it is done, as the app counts them. */
 export function filesChecked(checks: readonly Check[]) {
   const files = new Map<string, boolean>();
   for (const {
     file,
     nodes: [node = ""],
+    chips,
     done,
   } of checks) {
-    const path = file ?? node.slice(0, node.indexOf("#"));
+    const path = chips ? "" : (file ?? node.slice(0, node.indexOf("#")));
     files.set(path, done && files.get(path) !== false);
   }
   return { done: [...files.values()].filter(Boolean).length, all: files.size };
@@ -197,7 +246,11 @@ export const mustNodes = (r: Review) => {
     })
   );
   return [
-    ...new Set(checksOf(r).flatMap((c) => c.nodes.filter((n) => must.has(n)))),
+    ...new Set(
+      checksOf(r).flatMap((c) =>
+        c.chips ? [] : c.nodes.filter((n) => must.has(n))
+      )
+    ),
   ];
 };
 

@@ -1,6 +1,18 @@
 import { describe, expect, test } from "vitest";
 
-import { docDiff, mustRead, nodes, parse, textOf, treeDoc } from "../src";
+import {
+  checksOf,
+  chipsIn,
+  docDiff,
+  filesChecked,
+  mustNodes,
+  mustRead,
+  nodes,
+  parse,
+  textOf,
+  treeDoc,
+} from "../src";
+import type { Review } from "../src";
 import { t } from "./shape";
 
 const doc = (lines: string[], sections: Record<string, string> = {}) =>
@@ -290,4 +302,94 @@ test("2,000 nodes that all got another name at once, each with a section, are pa
     expect(d.pairs ?? []).toHaveLength(count);
     expect(performance.now() - from).toBeLessThan(process.env.CI ? 6000 : 1500);
   }
+});
+
+describe("a node whose chips alone changed says what it said", () => {
+  const LINES = ["① Paid → by card", "From LATE → a refund"];
+  const plain = doc(kids(...LINES, "Kept `a week`"), {
+    "From LATE": "It is LATE.\n\nThen no more.",
+  });
+  const review = (after: ReturnType<typeof doc>) =>
+    ({
+      docs: [
+        {
+          path: "docs/a.md",
+          title: "Orders",
+          status: "modified",
+          attach: [],
+          ...docDiff(plain, after),
+        },
+      ],
+      files: [],
+      links: [],
+    }) as unknown as Review;
+  const chips = doc(
+    kids("① event#Paid → by card", "From state#LATE → a refund", "Kept a week"),
+    { "From state#LATE": "It is state#LATE.\n\nThen no more." }
+  );
+
+  test("all of them are one check, of no file but its own, never must-read, and none is a change of words", () => {
+    const r = review(chips);
+    const [one, ...more] = checksOf(r);
+    expect(more).toEqual([]);
+    expect(one).toEqual({
+      mark: chipsIn(r)!.mark,
+      done: false,
+      chips: true,
+      nodes: [
+        "docs/a.md#event#Paid",
+        "docs/a.md#From state#LATE",
+        "docs/a.md#Kept a week",
+      ],
+    });
+    expect(filesChecked([one!])).toEqual({ done: 0, all: 1 });
+    expect(mustNodes(r)).toEqual([]);
+  });
+
+  test("one more of them is another thing to check; one that says another thing too is a change of its own, beside them", () => {
+    const less = doc(
+      kids("① event#Paid → by card", LINES[1]!, "Kept `a week`"),
+      {
+        "From LATE": "It is LATE.\n\nThen no more.",
+      }
+    );
+    expect(chipsIn(review(less))!.nodes).toHaveLength(1);
+    expect(chipsIn(review(less))!.mark).not.toBe(chipsIn(review(chips))!.mark);
+    const said = doc(
+      kids(
+        "① event#Paid → by card",
+        "From state#LATE → no refund",
+        "Kept a week"
+      ),
+      { "From state#LATE": "It is LATE.\n\nThen no more." }
+    );
+    expect(checksOf(review(said)).map((c) => [c.chips, c.nodes])).toEqual([
+      [undefined, ["docs/a.md#From state#LATE"]],
+      [undefined, ["docs/a.md#From state#LATE"]],
+      [true, ["docs/a.md#event#Paid", "docs/a.md#Kept a week"]],
+    ]);
+  });
+
+  test("a mark that went, a paragraph in another place, a new title and another place in the tree are no chips", () => {
+    for (const after of [
+      doc(kids("event#Paid → by card", LINES[1]!, "Kept `a week`"), {
+        "From LATE": "It is LATE.\n\nThen no more.",
+      }),
+      doc(kids(...LINES, "Kept `a week`"), {
+        "From LATE": "Then no more.\n\nIt is state#LATE.",
+      }),
+      {
+        ...doc(kids(...LINES, "Kept `a week`"), {
+          "From LATE": "It is LATE.\n\nThen no more.",
+        }),
+        title: "Orders, all of them",
+      },
+      doc(kids(LINES[1]!, "Kept `a week`", "① event#Paid → by card"), {
+        "From LATE": "It is LATE.\n\nThen no more.",
+      }),
+    ]) {
+      expect(chipsIn(review(after))).toBeUndefined();
+      expect(checksOf(review(after)).length).toBeGreaterThan(0);
+    }
+  });
 });

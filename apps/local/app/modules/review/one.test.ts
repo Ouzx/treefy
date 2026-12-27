@@ -1278,3 +1278,110 @@ describe("a node that got another name is one node", () => {
     ]);
   });
 });
+
+describe("nodes whose chips alone changed: as untouched in the tree, all of them one line of Everything else", () => {
+  const WAS = doc(
+    "Orders",
+    [
+      "Orders",
+      "├── From PAID → packed (src/pay.ts#pay)",
+      "├── Sent → by van",
+      "├── Late → a refund",
+      "└── Kept",
+    ].join("\n"),
+    "\n## Late\n\nIt is LATE.\n"
+  );
+  const NOW = WAS.replace("From PAID", "From state#PAID")
+    .replace("Sent → by van", "event#Sent → by van")
+    .replace("It is LATE", "It is state#LATE");
+  const at = (now: string, links: string[] = []) => {
+    const r: Review = {
+      ...review,
+      files: links.map((x) => file(x)),
+      links: [],
+      needless: [],
+      docs: [{ ...review.docs[0]!, ...docDiff(treeDoc(WAS), treeDoc(now)) }],
+    };
+    const v = docView(r, r.docs[0]!);
+    const id = [...v.m.names].findLast(([, n]) => n === "From state#PAID")?.[0];
+    r.links = links.map((x) => ({ ...link(x, " Packed"), node: id! }));
+    const views = [docView(r, r.docs[0]!)];
+    const u = units(r, views);
+    return {
+      r,
+      u,
+      tree: oneTree(catalog, r, views, u, new Map(), "shop"),
+    };
+  };
+  const rows = (t: ReturnType<typeof at>["tree"], all = false) =>
+    rowsOf(t.root, new Map(), all).map((x) =>
+      "same" in x ? `${x.same.length} untouched` : `${x.one.kind} ${x.one.name}`
+    );
+
+  test("no row of theirs is changed, and one line says which, with one check", () => {
+    const { r, u, tree } = at(NOW);
+    expect(rows(tree)).toEqual([
+      " shop",
+      "4 untouched",
+      " Everything else",
+      " Only chips changed",
+    ]);
+    expect(new Set(rows(tree, true).slice(1, 6))).toEqual(
+      new Set([" Orders", " From state#PAID", " event#Sent", " Late", " Kept"])
+    );
+    const [line, ...more] = tree.walk;
+    expect(more).toEqual([]);
+    expect(line!.own).toEqual(u.all);
+    expect(line!.group!.nodes!.map(({ v, id }) => v.m.names.get(id))).toEqual([
+      "From state#PAID",
+      "event#Sent",
+      "Late",
+    ]);
+    // Of the page it's a group as the others, and as one file of the header's count
+    const page = pageOf(
+      rowsOf(tree.root, new Map(), false),
+      r,
+      new Set(),
+      () => true
+    );
+    expect(page.map((p) => [p.o.name, p.level, p.bare])).toEqual([
+      ["Everything else", "flow", true],
+      ["Only chips changed", "node", false],
+    ]);
+    expect([...u.files]).toEqual([["", u.all]]);
+  });
+
+  test("one whose code changed is there by its code alone, and one with another word is a changed node, out of the line", () => {
+    const { tree, u } = at(NOW.replace("by van", "by bike"), ["src/pay.ts"]);
+    expect(tree.walk.map((o) => [o.kind, o.name])).toEqual([
+      ["code", "From state#PAID"],
+      ["chg", "event#Sent"],
+      ["", "Only chips changed"],
+    ]);
+    expect(tree.walk[0]!.own).toEqual([...u.change.values()]);
+    expect(tree.walk[2]!.group!.nodes).toHaveLength(2);
+  });
+
+  test("since your last check, the line is there again only once another node is in it", () => {
+    const { r, u } = at(NOW);
+    const old = new Set(u.all);
+    const since = (now: string) => {
+      const next = at(now);
+      return oneTree(
+        catalog,
+        next.r,
+        next.r.docs.map((d) => docView(next.r, d)),
+        next.u,
+        new Map(),
+        "shop",
+        [],
+        { old, was: movedIn(next.u, old, {}) }
+      ).walk.map((o) => o.name);
+    };
+    expect(r.docs).toHaveLength(1);
+    expect(since(NOW)).toEqual([]);
+    expect(since(NOW.replace("── Kept", "── state#Kept"))).toEqual([
+      "Only chips changed",
+    ]);
+  });
+});

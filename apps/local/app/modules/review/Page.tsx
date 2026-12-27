@@ -22,16 +22,16 @@ import { ChangeCard } from "./ChangeCard";
 import { eyeAt, lastAt } from "./eye";
 import { NodeWords } from "./NodeCard";
 import { partsOf } from "./one";
-import type { One, Piece } from "./one";
+import type { One, Part, Piece } from "./one";
 import type { News } from "./since";
-import { Called, ReadUnder, Side } from "./Title";
+import { Called, NodeList, ReadUnder, Side } from "./Title";
 
 /** What a press on the page does. */
 export interface PageActs {
   /** Picks a node, or a card of it, right where it is. */
   pick: (o: One, it?: Item) => void;
   /** Goes to a node's place on the page. */
-  goTo: (o: One) => void;
+  goTo: (o: One | Part) => void;
   check: (o: One) => void;
   checkCard: (o: One, it: Item) => void;
   unfold: (o: One) => void;
@@ -749,7 +749,7 @@ function Node({
       </div>
       {(!bare || asked) &&
         (o.group ? (
-          <GroupWords group={o.group} />
+          <GroupWords group={o.group} goTo={(x) => acts.current!.goTo(x)} />
         ) : (
           <NodeWords says={o} has={code.length + off + under.length > 0} />
         ))}
@@ -782,8 +782,14 @@ function Node({
   );
 }
 
-/** Why a group of Everything else is one, and its files' own reasons. */
-const GroupWords = ({ group }: { group: NonNullable<One["group"]> }) => (
+/** Why a group of Everything else is one, and its files' own reasons, or, unfolded, the nodes it's of. */
+const GroupWords = ({
+  group,
+  goTo,
+}: {
+  group: NonNullable<One["group"]>;
+  goTo: (x: Part) => void;
+}) => (
   <div class="says prose">
     {group.title !== MISSING && <p>{group.why}</p>}
     {group.files.some((x) => x.why) && (
@@ -794,6 +800,12 @@ const GroupWords = ({ group }: { group: NonNullable<One["group"]> }) => (
           </li>
         ))}
       </ul>
+    )}
+    {group.nodes && (
+      <details>
+        <summary>{plural(group.nodes.length, "node")}</summary>
+        <NodeList nodes={group.nodes} goTo={goTo} />
+      </details>
     )}
   </div>
 );

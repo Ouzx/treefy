@@ -1,4 +1,4 @@
-import { changeMark, hash, span, wordMarks } from "@treefy/core";
+import { changeMark, chipsIn, hash, span, wordMarks } from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 
 import { hk } from "./derive";
@@ -21,8 +21,10 @@ export interface Units {
   lines: Map<string, { file: string; lines: string[] }>;
   /** Where each node's changed words are, by their mark. */
   words: Map<string, { v: DocView; id: string }>;
-  /** Each changed file's marks, by its path: a code file's changes, a tree doc's changed nodes. Review's progress counts these. */
+  /** Each changed file's marks, by its path: a code file's changes, a tree doc's changed nodes; by none, `chips`. Review's progress counts these. */
   files: Map<string, string[]>;
+  /** The nodes whose chips alone changed, and the one mark they're checked by. */
+  chips?: { mark: string; nodes: { v: DocView; id: string }[] };
   /** The must-read changes' marks, of code and of a must-read node's words, as the core's checksOf has them: each checked by its own check alone (shared/first.ts#bulk). */
   must: Set<string>;
 }
@@ -85,6 +87,17 @@ export function units(r: Review, views: DocView[]): Units {
     }
     doc.set(v.doc.path, [...mine]);
   }
+  const alone = chipsIn(r);
+  const chips = alone && {
+    mark: alone.mark,
+    nodes: alone.nodes.flatMap(({ doc: path, node: id }) => {
+      const v = views.find((x) => x.doc.path === path);
+      return v ? [{ v, id }] : [];
+    }),
+  };
+  if (chips) {
+    put("", chips.mark);
+  }
   const linked = new Set(r.links.map((l) => hk(l.file, l.hunk)));
   const loose = [...change].flatMap(([k, m]) => (linked.has(k) ? [] : [m]));
   return {
@@ -92,10 +105,17 @@ export function units(r: Review, views: DocView[]): Units {
     node,
     doc,
     loose,
-    all: [...new Set([...change.values(), ...[...node.values()].flat()])],
+    all: [
+      ...new Set([
+        ...change.values(),
+        ...[...node.values()].flat(),
+        ...(chips ? [chips.mark] : []),
+      ]),
+    ],
     lines,
     words: said,
     files,
+    ...(chips && { chips }),
     must,
   };
 }

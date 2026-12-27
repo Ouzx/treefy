@@ -228,12 +228,13 @@ export function stepsSince(
           folds: folds.flatMap((f) => {
             const its = items(f.items);
             const of = new Set(its.map((x) => x.f.path));
-            return its.length
+            const keys = f.keys.filter(fresh);
+            return keys.length
               ? [
                   {
                     ...f,
                     items: its,
-                    keys: f.keys.filter(fresh),
+                    keys,
                     files: f.files.filter((x) => of.has(x.path)),
                   },
                 ]

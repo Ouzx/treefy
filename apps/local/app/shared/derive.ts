@@ -1,4 +1,4 @@
-import { mustRead } from "@treefy/core";
+import { mustRead, onlyChips } from "@treefy/core";
 import type {
   Catalog,
   DocChange,
@@ -60,8 +60,10 @@ export interface DocView {
   /** Sections by node id; orphan sections (no node) apart. */
   sections: Map<string, SectionChange>;
   loose: SectionChange[];
-  /** Nodes whose line, notes or section changed. */
+  /** Nodes whose line, notes or section changed, but those whose chips alone did. */
   changed: ReadonlySet<string>;
+  /** Those, by their ids on either line: their words are the ones they were (core's `onlyChips`). */
+  chips: ReadonlySet<string>;
   /** The code changes each node explains, by its id. */
   links: ReadonlyMap<string, readonly Link[]>;
   /** The lines each node says are its own, by its id: none for one that names no part of its code. */
@@ -98,9 +100,12 @@ export function docView(
       sections.set(node, s);
     }
   }
+  const chips = onlyChips(doc, m.tree);
   const changed = new Set(
     m.order.filter(
-      (id) => touched(m.byId.get(id)!) || !!sections.get(id)?.change
+      (id) =>
+        !chips.has(id) &&
+        (touched(m.byId.get(id)!) || !!sections.get(id)?.change)
     )
   );
   return {
@@ -109,6 +114,7 @@ export function docView(
     sections,
     loose,
     changed,
+    chips,
     links: Map.groupBy(
       r.links.filter((l) => l.doc === doc.path),
       (l) => l.node

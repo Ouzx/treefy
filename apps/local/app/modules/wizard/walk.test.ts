@@ -166,3 +166,19 @@ describe("the walk: what needs you, then the tour or a step per flow, then one c
     ).toEqual(own);
   });
 });
+
+test("the nodes whose chips alone changed are a group of the closing step as code by rule is, with their one mark, there though no code is", () => {
+  const nodes = [{ v: {} as Step["v"] & object, id: "0.1" }];
+  const chips = { mark: "n:#chips:1", nodes };
+  const [last, ...more] = walkOf({ auto: [], needless, excused, chips, keyOf });
+  expect(more).toEqual([]);
+  expect([last!.title, last!.keys]).toEqual([REST, ["n:#chips:1"]]);
+  expect(last!.folds).toMatchObject([
+    { title: "Only chips changed", items: [], keys: ["n:#chips:1"], nodes },
+  ]);
+  const both = walkOf({ auto, needless, excused, chips, keyOf }).at(-1)!;
+  expect(both.folds!.map((f) => f.title).slice(-2)).toEqual([
+    "Imports",
+    "Only chips changed",
+  ]);
+});

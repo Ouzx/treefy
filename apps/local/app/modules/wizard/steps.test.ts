@@ -210,7 +210,7 @@ test("since your last check: a step you had done or read is out, one with some o
     step("read", []),
     step("done", ["a"]),
     step("some", ["a", "b"]),
-    step("rest", ["a", "c"], {
+    step("rest", ["a", "c", "d"], {
       items: [],
       folds: [
         {
@@ -225,6 +225,8 @@ test("since your last check: a step you had done or read is out, one with some o
           keys: ["c"],
           files: [{ path: "c" }],
         },
+        // It has nodes in place of changes
+        { title: "Only chips changed", items: [], keys: ["d"], files: [] },
       ],
     }),
   ] as Parameters<typeof stepsSince>[0];
@@ -236,9 +238,12 @@ test("since your last check: a step you had done or read is out, one with some o
   );
   expect(now.map((s) => [s.title, s.keys, s.items.length])).toEqual([
     ["some", ["b"], 1],
-    ["rest", ["c"], 0],
+    ["rest", ["c", "d"], 0],
   ]);
-  expect(now[1]!.folds!.map((f) => f.title)).toEqual(["Docs"]);
+  expect(now[1]!.folds!.map((f) => f.title)).toEqual([
+    "Docs",
+    "Only chips changed",
+  ]);
   expect(stayedOn(now, all[1]!, 1, all)).toBe(0);
   expect(stayedOn(all, now[1]!, 1, now)).toBe(3);
 });

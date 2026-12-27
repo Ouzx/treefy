@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -70,6 +70,13 @@ async function serveDepot(page: Page) {
       DOC("    ├── state#ON_DELIVERY, three tries → state#RETURNED\n"),
       "feat: an order comes back"
     );
+    // The doc with chips where it had words, then one more word beside them
+    git("checkout", "-q", "-b", "wt/chips");
+    const now = readFileSync(join(at, "docs/index.md"), "utf-8");
+    const doc = now
+      .replace("From state#DELIVERED", "From role#DELIVERED")
+      .replace("job#nightly-chase", "nightly-chase");
+    put(readFileSync(join(at, "src/orders.ts"), "utf-8"), doc, "docs: chips");
   }
   const link = new URL(process.env.TREEFY_E2E_URL!);
   await page.request.post(`${link.origin}/api/projects`, {
@@ -187,6 +194,42 @@ test("a reference to code is a chip by its symbol's name, its path in its toolti
     await expect(page.locator(".pk"), how).toHaveCount(0);
   }
   expect(page.url()).toBe(at);
+});
+
+test("nodes whose chips alone changed are one line with one check, and each leads to its place: in Review its row, in the Wizard its words over the page", async ({
+  page,
+}) => {
+  await serveDepot(page);
+  // The last commit alone, whose chips are all it changed
+  const last = execFileSync("git", [
+    "-C",
+    join(process.env.TREEFY_E2E_TEAPOT!, "../depot"),
+    "rev-parse",
+    "wt/chips",
+  ]);
+  const entry = `entry=${encodeURIComponent(`commit:${String(last).trim()}`)}`;
+  await open(page, `#review?${entry}`, "dark", "depot", undefined, false);
+  const line = page.locator(".onerow", { hasText: "Only chips changed" });
+  await expect(line).toHaveCount(1);
+  // But a heading's, which stands for what's under it
+  await expect(page.locator(".onerow:not(.bare) .ck")).toHaveCount(1);
+  await page.locator(".says summary", { hasText: "2 nodes" }).click();
+  await page
+    .locator(".says .hereref", { hasText: "Left there for a week" })
+    .click();
+  await expect(page.locator(".onerow.sel")).toHaveText("Left there for a week");
+  await expect(page.locator(".blk", { hasText: "asks the van" })).toBeVisible();
+  await line.locator(".ck").click();
+  await expect(line.locator(".ck")).toHaveClass(/done/);
+  await open(page, `#wizard?${entry}`, "dark", "depot", undefined, false);
+  await expect(page.locator(".wfold")).toHaveCount(1);
+  await expect(page.locator(".wfold .ck")).toHaveClass(/done/);
+  await page.locator(".wfold-b", { hasText: "Only chips changed" }).click();
+  await page.locator(".wfold .hereref", { hasText: "DELIVERED" }).click();
+  await expect(page.locator(".pk")).toContainText("DELIVERED");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".pk")).toHaveCount(0);
+  await expect(page.locator(".wfold.open")).toHaveCount(1);
 });
 
 for (const theme of ["dark", "light"] as const) {

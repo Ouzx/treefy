@@ -74,9 +74,11 @@ export async function verdictOf(dir: string, word?: string) {
 type Verdict = Awaited<ReturnType<typeof verdictOf>>;
 
 const place = (c: Check) =>
-  c.file
-    ? `${c.file}${c.lines ? `:${c.lines[0] === c.lines[1] ? c.lines[0] : c.lines.join("-")}` : ""}${c.nodes.length ? ` (${c.nodes.join(", ")})` : ""}`
-    : `${c.nodes.join(", ")}, its words`;
+  c.chips
+    ? `Chips alone, in ${plural(c.nodes.length, "node")}, checked as one`
+    : c.file
+      ? `${c.file}${c.lines ? `:${c.lines[0] === c.lines[1] ? c.lines[0] : c.lines.join("-")}` : ""}${c.nodes.length ? ` (${c.nodes.join(", ")})` : ""}`
+      : `${c.nodes.join(", ")}, its words`;
 const TURN = {
   reviewer: "The reviewer's move",
   agent: "Your move",
@@ -117,7 +119,7 @@ export const verdict: Command = {
   does: "what the reviewer said of a change: approved or not, what they checked, whose move it is",
   use: ["verdict [<change>] [--json]"],
   more: `Read alone: checks, verdicts and what they have seen are the reviewer's signature, and no command sets them. A must-read node covers all under it, the ones the change removes too.
---json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, files (done, all: the count the app shows, a file done once each check in it is), checks (done, must, gone, file and lines, or with no file the words of its node, nodes by their names), answers (the reviewer's, by the flag's words).`,
+--json: entry, verdict (kind, at, holds: false once the change moved on), seen (at, holds), turn (reviewer, agent or done) and why, files (done, all: the count the app shows, a file done once each check in it is), checks (done, must, gone, file and lines, or with no file the words of its node, nodes by their names; chips, the nodes where only chips changed, one check), answers (the reviewer's, by the flag's words).`,
   async run(words, ctx) {
     const { values, rest } = read(words, {});
     const v = await verdictOf(ctx.dir, rest[0]);

@@ -1,7 +1,9 @@
 import type { NeedlessKind } from "@treefy/core";
 
 import { leftOut } from "../../shared/first";
+import type { Units } from "../../shared/marks";
 import type { Item } from "../review/cards";
+import type { Part } from "../review/one";
 import type { Step } from "./steps";
 
 /** A group of a closing step, one line until it's opened: what it holds, why it's folded, its files with a reason each where they have one. */
@@ -11,6 +13,8 @@ export interface Fold {
   items: Item[];
   keys: string[];
   files: { path: string; why?: string }[];
+  /** Nodes in place of changes: those whose chips alone changed. */
+  nodes?: Part[];
 }
 
 /** The closing step's title, and the step of code that misses its node. */
@@ -45,13 +49,14 @@ export const urgent = (s: Step) =>
  * (`own`), each change in one step alone. First the tour, else what to look at before the rest; what a tour left out that wants a
  * look; a step per flow, with a tour for the nodes it left out whose words changed, as a fold opens on code alone; the code that misses
  * its node; then one closing step that folds everything else by why it can be: explained and left out of the tour, excused by the agent
- * (`excused`), needing no node by rule (`needless`).
+ * (`excused`), needing no node by rule (`needless`); and the nodes whose chips alone changed (`chips`).
  */
 export function walkOf({
   own,
   auto,
   needless,
   excused,
+  chips,
   keyOf,
 }: {
   own?: Step[];
@@ -59,6 +64,7 @@ export function walkOf({
   /** Why each change that needs no node by rule needs none, by its key (needlessOf); why each file its agent excused does, by its path. */
   needless: ReadonlyMap<string, NeedlessKind>;
   excused: ReadonlyMap<string, string>;
+  chips?: Units["chips"];
   keyOf: (x: Item) => string | undefined;
 }): Step[] {
   const rest = leftOut(own ?? [], auto, keyOf);
@@ -130,6 +136,18 @@ export function walkOf({
         loose.filter((x) => kind(x) === k)
       )
     ),
+    ...(chips
+      ? [
+          {
+            title: "Only chips changed",
+            why: "Words drawn as a chip or as code now, or no longer: they say what they said.",
+            items: [],
+            keys: [chips.mark],
+            files: [],
+            nodes: chips.nodes,
+          },
+        ]
+      : []),
   ];
   return [
     ...(own ?? []),

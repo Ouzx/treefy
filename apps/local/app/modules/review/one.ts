@@ -365,15 +365,19 @@ export function oneTree(
     return one;
   };
   const kindOf = ({ now, was }: Pair): Kind => {
-    if (!now || was) {
-      return now ? "chg" : "del";
+    if (!now) {
+      return "del";
     }
     const { v, id } = now;
-    return v.m.byId.get(id)!.diff === "+"
+    // One whose chips alone changed says what it said
+    if (was && !v.chips.has(id)) {
+      return "chg";
+    }
+    return !was && v.m.byId.get(id)!.diff === "+"
       ? "add"
       : v.changed.has(id)
         ? "chg"
-        : v.links.has(id)
+        : [now, was].some((p) => p && v.links.has(p.id))
           ? "code"
           : "";
   };
@@ -680,7 +684,8 @@ function restOf(
   const items = changesFor("loose", review).filter((x) =>
     isNew(keyOf(x) ?? "")
   );
-  if (!items.length) {
+  const chips = u.chips && isNew(u.chips.mark) ? u.chips : undefined;
+  if (!items.length && !chips) {
     return undefined;
   }
   const steps = walkOf({
@@ -695,6 +700,7 @@ function restOf(
     ],
     needless: needlessOf(review) as ReadonlyMap<string, NeedlessKind>,
     excused,
+    chips,
     keyOf,
   });
   const branch = {
@@ -1104,6 +1110,7 @@ export function pageOf(
       },
       // A sentence, with no code and nothing under it, reads on from the node it's under
       !bare &&
+        !o.group &&
         !all.length &&
         !cases.length &&
         depth > head &&

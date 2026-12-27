@@ -438,6 +438,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     anything left of the words folds it; the sign on the node that sets it alone, never on the nodes under it (apps/local/app/shared/bits.tsx#MustMark)
 │   │   │     a node the change renamed, reworded or moved is one row, by its name now, its line before the change with it, as the core pairs them (apps/local/app/modules/review/one.ts#joined, packages/core/src/pairs.ts#pairsOf)
 │   │   │     last, Everything else: code no node explains, then what needs none, grouped as the Wizard's closing step groups it (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/review/one.ts#LOOSE)
+│   │   │     there too, in one line with one check, the nodes whose chips alone changed, each as untouched in the tree and a press away; unfolded, the line names them, a doc a line (ADR-169, packages/core/src/marks.ts#chipsIn, apps/local/app/modules/review/Title.tsx#NodeList)
 │   │   │     the page's map: a row pressed, or walked to by the keys, brings its node to the page's top, and the page scrolled by hand picks its row, in sight always (apps/local/app/shared/camera.ts#follow)
 │   │   │     drawn from what's in view outward, a stretch or two a frame, so a tree of thousands opens as a short one does (apps/local/app/modules/review/Tree.tsx#Tree, apps/local/app/shared/grow.tsx#useGrow)
 │   │   │     a tree too deep for its side is wider than it, scrolled to the pick's words, each row's end held at the side's edge (apps/local/app/modules/review/one.css)
@@ -587,7 +588,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         shift stretches the range from the commit picked last in that branch, each branch its own
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, what wants a look, then a step a flow; everything else folded in one last step → apps/local/app/modules/wizard/Wizard.tsx
 │   │     each change in one step alone; a node that explains one read elsewhere says where, by the name it goes by there, and a press goes to the change itself, as in Review (apps/local/app/modules/wizard/steps.ts#readUnder, apps/local/app/modules/wizard/steps.ts#placesOf, apps/local/app/modules/review/Title.tsx#ReadUnder)
-│   │     the last step's groups say why nothing in them needs its own reading, each with its check (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/wizard/Folds.tsx#Folds)
+│   │     the last step's groups say why nothing in them needs its own reading, each with its check, the nodes whose chips alone changed one of them, each opening over the page (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/wizard/walk.ts#Fold, apps/local/app/modules/wizard/Folds.tsx#Folds)
 │   │     left out of the tour, excused by its agent with why, then tests, docs, styles, generated files, versions, imports, submodules; a flow's step draws its nodes one under another
 │   │     W and S stop at each group, D or Shift and Space opens it, Space checks it all; a match or a note's place in one opens it
 │   │     read again as the server tells a change, so a tour the agent writes once asked shows (apps/local/app/store.ts#loadTour)

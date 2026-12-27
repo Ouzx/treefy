@@ -6,6 +6,8 @@ import { shareOf, stateOf } from "../../shared/marks";
 import { plural, splitPath } from "../../shared/util";
 import { marks } from "../../store";
 import type { Item } from "../review/cards";
+import type { Part } from "../review/one";
+import { NodeList } from "../review/Title";
 import type { Fold } from "./walk";
 
 /** A group's key among the step's stops: no change's key starts so. */
@@ -14,7 +16,7 @@ export const foldKey = (f: Fold) => `${FOLD}${f.title}`;
 
 /**
  * The closing step: everything that needs no reading of its own, a line a group that says why, with its own check; open, the reasons
- * your agent gave and the changes, as cards.
+ * your agent gave and the changes, as cards, or the nodes it's of.
  */
 export function Folds({
   folds,
@@ -22,6 +24,7 @@ export function Folds({
   pick,
   onFold,
   onCheck,
+  onNode,
   draw,
 }: {
   folds: Fold[];
@@ -29,6 +32,7 @@ export function Folds({
   pick?: string;
   onFold: (f: Fold) => void;
   onCheck: (f: Fold) => void;
+  onNode: (x: Part) => void;
   draw: (items: Item[]) => ComponentChildren;
 }) {
   const m = marks.value;
@@ -52,7 +56,11 @@ export function Folds({
               >
                 <ChevronRight size={14} />
                 <b>{f.title}</b>
-                <span class="num">{plural(f.files.length, "file")}</span>
+                <span class="num">
+                  {f.nodes
+                    ? plural(f.nodes.length, "node")
+                    : plural(f.files.length, "file")}
+                </span>
                 <span class="faint">{f.why}</span>
               </button>
               {/* Its check's end of the line checks it too, so a press just off the circle isn't a miss */}
@@ -80,7 +88,13 @@ export function Folds({
                     ))}
                   </ul>
                 )}
-                {draw(f.items)}
+                {f.nodes ? (
+                  <div class="says prose">
+                    <NodeList nodes={f.nodes} goTo={onNode} />
+                  </div>
+                ) : (
+                  draw(f.items)
+                )}
               </div>
             )}
           </section>
