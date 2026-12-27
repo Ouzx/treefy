@@ -1,0 +1,114 @@
+/* A tab half out of the window's edge: its end alone in sight, over nothing, the rest out as the pointer rests on it or the keys reach
+   it. The session's at the left, with its sign and how many notes are open, as wide as a page's narrowest margin; zen's at the top, with
+   the page's name, in the slim bar zen leaves there (modules/shell/ZenTab.tsx). A drag, of words or of a pane's line, passes them by */
+.edgetab,
+.zentab {
+  display: grid;
+  align-items: center;
+  border: 0;
+  color: #fff;
+  font: 600 var(--text-sm) / 1 var(--font-sans);
+  opacity: 0.85;
+  transition:
+    transform var(--duration-medium) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    box-shadow var(--duration-fast) var(--ease-smooth-out);
+}
+/* Each reaches past the edge by more than the spring overshoots, 12 px */
+.edgetab {
+  --out: 64px;
+  position: fixed;
+  top: calc(50 * var(--vh));
+  left: -12px;
+  z-index: 79;
+  width: calc(var(--out) + 12px);
+  height: 64px;
+  grid-template-columns: 1fr 14px;
+  padding: 0 0 0 12px;
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(90deg, var(--rs-b), var(--rs-a) 60%);
+  transform: translate(calc(14px - var(--out)), -50%);
+}
+.zentab {
+  position: absolute;
+  bottom: -1px;
+  left: 50%;
+  min-width: 104px;
+  padding: 12px 14px 0;
+  grid-template-rows: 26px var(--slim);
+  justify-items: center;
+  border-radius: 0 0 10px 10px;
+  background: linear-gradient(180deg, var(--rs-b), var(--rs-a) 60%);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.zentab > b {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+/* Out of zen, there's none */
+.zentab[inert] {
+  opacity: 0;
+  visibility: hidden;
+}
+/* What shows of the session's at rest: its sign, and under it the open notes' number, which pops as it changes */
+.edgetab > .et {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+}
+.edgetab .num {
+  font-size: var(--text-xs);
+  letter-spacing: -0.04em;
+  animation: pr-pop var(--duration-medium) var(--ease-bounce);
+}
+.edgetab.some,
+.edgetab:is(:hover, :focus-visible, .out),
+.zentab:is(:hover, :focus-visible) {
+  opacity: 1;
+}
+.edgetab:is(:hover, :focus-visible, .out),
+.zentab:is(:hover, :focus-visible) {
+  box-shadow: var(--shadow-2);
+}
+.edgetab:is(:hover, :focus-visible, .out) {
+  transform: translate(0, -50%);
+}
+.zentab:is(:hover, :focus-visible) {
+  transform: translate(-50%, 26px);
+}
+/* The pointer passing by the edge doesn't call it */
+:is(.edgetab, .zentab):hover {
+  transition-delay: 70ms;
+}
+:is(.edgetab, .zentab):active {
+  transition-delay: 0s;
+}
+.edgetab:active {
+  transform: translate(-3px, -50%);
+}
+.zentab:active {
+  transform: translate(-50%, 23px);
+}
+.edgetab svg {
+  transition: transform var(--duration-medium) var(--ease-spring);
+}
+.edgetab:hover svg {
+  transform: rotate(-6deg) scale(1.08);
+}
+:root:active :is(.edgetab, .zentab):not(:active) {
+  pointer-events: none;
+}
+/* By touch there's no hover: a press area past it that a thumb finds */
+@media (hover: none) {
+  .edgetab::after {
+    content: "";
+    position: absolute;
+    inset: -8px -12px -8px 0;
+  }
+  .zentab::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px -12px;
+  }
+}

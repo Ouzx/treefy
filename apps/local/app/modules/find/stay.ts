@@ -41,7 +41,7 @@ export function stay(to: Route): void {
     return;
   }
   // The change's message, in the page's own corner
-  if ((view === "review" || view === "diff") && to.mode === "pr") {
+  if (to.mode === "pr") {
     fill({ mode: "pr" });
     return;
   }

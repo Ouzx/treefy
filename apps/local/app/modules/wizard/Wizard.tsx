@@ -43,7 +43,7 @@ import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
 import { openDoc } from "../../shared/named";
-import { entryIn, excusedIn } from "../../shared/prs";
+import { entryIn, excusedIn, prsHere } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
 import { tip } from "../../shared/Tip";
@@ -81,6 +81,12 @@ import { useUnits } from "../review/news";
 import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
 import { casesOf, codeOf, oneTree, partsOf } from "../review/one";
 import type { One } from "../review/one";
+import {
+  Message as Letter,
+  textInView,
+  textRead,
+  useMessage,
+} from "../review/PrText";
 import {
   allRead,
   cardInView,
@@ -387,11 +393,14 @@ function Walk({
       allRead();
     }
   };
-  // F, anywhere, adds the step to the review session
+  // Its PR's message, in the page's corner, as Review has it
+  const message = useMessage(prsHere().get(id) ?? []);
+  const letter = <Letter {...message} entry={id} />;
+  // F, anywhere, adds the step to the review session, or its PR's message while that's open
   useLayoutEffect(() => {
-    here.note = step && (() => writeNote(step.at));
+    here.note = step && (() => writeNote(textInView() ?? step.at));
     // The arrows scroll the step's cards, whichever side the keys are on
-    here.read = () => document.querySelector(".wmain");
+    here.read = () => textRead() ?? document.querySelector(".wmain");
     return () => void ((here.note = undefined), (here.read = undefined));
   });
   useLayoutEffect(
@@ -606,6 +615,7 @@ function Walk({
         "moreDown",
         "jumpUp",
         "jumpDown",
+        "description",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
         ...(control || sessionOpen.value || findOpen.value
@@ -711,6 +721,8 @@ function Walk({
         }
       } else if (k === "sinceWhole") {
         flipSince(since);
+      } else if (k === "description") {
+        message.flip();
       } else if (k === "moreUp" || k === "moreDown") {
         openMore(
           cardEl(pick) ?? cardInView(main.current),
@@ -1127,8 +1139,9 @@ function Walk({
             This change has no node and no code to review.
           </Empty>
         )}
-        {step && (
+        {step ? (
           <div class="wnav">
+            {letter}
             <button
               type="button"
               class="btn"
@@ -1181,6 +1194,8 @@ function Walk({
               ) : null}
             </button>
           </div>
+        ) : (
+          letter
         )}
       </section>
       <WholeTree

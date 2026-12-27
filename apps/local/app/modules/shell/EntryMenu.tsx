@@ -38,7 +38,11 @@ export function EntryMenu({
       name="change"
       label="Switch the change under review"
       trigger={() => (
-        <button type="button" class="switch" title={now?.sub}>
+        <button
+          type="button"
+          class="switch"
+          title={now && [now.title, now.sub].filter(Boolean).join("\n")}
+        >
           {current && by.has(current.id) ? (
             <PrMark prs={by.get(current.id)!} />
           ) : (

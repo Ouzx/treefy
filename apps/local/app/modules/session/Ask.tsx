@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Check, Message, X } from "../../shared/icons";
-import { still } from "../../shared/scroll";
+import { still } from "../../shared/still";
 import { tip } from "../../shared/Tip";
 import { askAgent, notes, route, toast } from "../../store";
 import type { Anchor, NoteKind } from "../../types";

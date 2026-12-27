@@ -1,0 +1,98 @@
+/* Reduce motion (ADR-170), by the app's setting or the system's, one class on the root (shared/still.ts): no rule elsewhere asks the
+   system itself. Every ease and animation is at its end at once, as they'd have left things */
+.still *,
+.still *::before,
+.still *::after {
+  animation-duration: 0.001ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  transition-delay: 0s !important;
+}
+/* What gives or nudges under the pointer or a press stands; its color still answers */
+.still {
+  --press: 1;
+}
+.still svg {
+  --pose: none !important;
+}
+.still
+  :is(
+    .iconbtn > svg,
+    .btn > svg,
+    .tab > svg,
+    .switch > svg,
+    .search > svg,
+    .brand > svg
+  ) {
+  scale: none !important;
+}
+.still
+  :is(
+    .bl-up,
+    .cma,
+    .ck,
+    .call,
+    .cswatch,
+    .edgetab svg,
+    .ix-ico,
+    .ix-to,
+    .lk-ov > svg:last-child,
+    .mo-n,
+    .nck,
+    .ov-chev,
+    .sidebtn,
+    .thumb,
+    .tm.can
+  ),
+.still .nkind::before {
+  transform: none !important;
+}
+.still .edgetab:active {
+  transform: translate(0, -50%);
+}
+.still .zentab:active {
+  transform: translate(-50%, 26px);
+}
+.still .switch2:active span {
+  width: 20px;
+}
+.still .switch2.on:active span {
+  transform: translateX(16px);
+}
+/* What a movement told is told by a light that stands as long, then goes: what a key, a link or an undo went to; the end a key can't
+   pass; a note sent; and a sync at work */
+.still
+  :is(
+    .chg.flash,
+    .nodecard.flash,
+    .grp.flash > .gl,
+    .onerow.flash,
+    .cl.flash,
+    .cl.lpinned,
+    .fl.lpinned
+  ) {
+  animation: still-lit 1.1s !important;
+}
+.still :is(.chg.edge, .grp.edge > .gl, .onerow.edge, .wi.edge) {
+  animation: still-edge 0.5s !important;
+}
+@keyframes still-lit {
+  from,
+  to {
+    background: var(--accent-soft-2);
+    box-shadow: inset 3px 0 0 var(--accent-fill);
+  }
+}
+@keyframes still-edge {
+  from,
+  to {
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+}
+.still .notebox.sent {
+  animation-delay: 1.1s !important;
+}
+.still .syncb.busy svg {
+  opacity: 0.4;
+}

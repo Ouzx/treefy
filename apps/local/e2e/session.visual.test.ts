@@ -797,6 +797,7 @@ test.describe("the session's tab at the window's left edge", () => {
     }) => {
       await open(page, "#overview");
       await page.keyboard.press("p");
+      await page.getByRole("tab", { name: "Window" }).click();
       await page
         .locator(".srow", { hasText: "Session tab" })
         .getByRole("switch")

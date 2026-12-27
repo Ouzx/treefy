@@ -4,6 +4,7 @@ import { placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
+import { asked, still } from "./shared/still";
 import { used } from "./shared/used";
 import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
 import { applied } from "./types";
@@ -132,14 +133,27 @@ export const COLORS = [
   },
 ] as const;
 
+/** The pictures treefy draws itself, each a place, in the colors of the theme in use (modules/background/scenes.ts): the wood first, the default. */
+export const PICTURES = [
+  { id: "ours", name: "The wood" },
+  { id: "lake", name: "The lake" },
+  { id: "dunes", name: "The dunes" },
+  { id: "north", name: "The north" },
+  { id: "city", name: "The city" },
+  { id: "deep", name: "The deep" },
+] as const;
+
 /** How the app looks and behaves, kept in this browser. */
 export interface Settings {
   theme: "system" | "light" | "dark";
   /** The color theme, a palette the theme picks the light or the dark of. */
   colors: (typeof COLORS)[number]["id"];
-  /** The picture behind the app: treefy's own, yours, or none; and its blur, in pixels (modules/background, ADR-161). */
-  picture: "ours" | "yours" | "none";
-  blur: number;
+  /** The picture behind the app: one of treefy's own, yours, or none (modules/background, ADR-161). */
+  picture: (typeof PICTURES)[number]["id"] | "yours" | "none";
+  /** Its blur, in pixels. A new name since it came as 12: under the old one, a change of any other setting kept the 8 it came with too. */
+  pictureBlur: number;
+  /** One of treefy's own moves, slowly; off, it stands still, as yours always does. */
+  moving: boolean;
   sound: boolean;
   volume: number;
   wrap: boolean;
@@ -166,6 +180,8 @@ export interface Settings {
   ghVerdict: "ask" | "always" | "never";
   /** A PR's file whose every change is checked marked Viewed on GitHub, as your own, and unmarked when one is unchecked. */
   ghViewed: boolean;
+  /** Reduce motion: nothing in the app moves, whatever the system asks for (shared/still.ts, ADR-170). */
+  still: boolean;
   /** The app opens in zen: the top bar and the tabs folded away till its key brings them back (modules/shell/zen.ts). */
   zen: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
@@ -175,7 +191,8 @@ export const DEFAULTS: Settings = {
   theme: "system",
   colors: "treefy",
   picture: "ours",
-  blur: 8,
+  pictureBlur: 12,
+  moving: false,
   sound: true,
   volume: 0.6,
   wrap: false,
@@ -187,6 +204,7 @@ export const DEFAULTS: Settings = {
   minimap: "auto",
   ghVerdict: "ask",
   ghViewed: true,
+  still: false,
   zen: false,
   sessionTab: true,
 };
@@ -195,6 +213,11 @@ export const minimapOf = (
   kept: Settings["minimap"] | boolean | undefined
 ): Settings["minimap"] =>
   kept === true ? "auto" : kept === false ? "off" : (kept ?? DEFAULTS.minimap);
+/** The picture's blur as kept: under its old name only a number picked, never the 8 it came with. */
+export const blurOf = (kept: Partial<Settings> & { blur?: number }) =>
+  kept.pictureBlur ??
+  (kept.blur === 8 ? undefined : kept.blur) ??
+  DEFAULTS.pictureBlur;
 const keptSettings = kept.get<Partial<Settings>>("treefy:settings", {});
 export const settings = signal<Settings>({
   ...DEFAULTS,
@@ -202,11 +225,14 @@ export const settings = signal<Settings>({
   ...keptSettings,
   code: codeSize(keptSettings.code ?? DEFAULTS.code),
   minimap: minimapOf(keptSettings.minimap),
+  pictureBlur: blurOf(keptSettings),
 });
-/** Changes settings, here and as this browser keeps them; kept, these alone, as another window may have changed others since. */
+/**
+ * Changes settings, here and as this browser keeps them; kept, these alone, as another window may have changed others since, and one
+ * never changed is to follow its default.
+ */
 export const set = (s: Partial<Settings>) => {
   kept.set("treefy:settings", {
-    ...settings.value,
     ...kept.get<Partial<Settings>>("treefy:settings", {}),
     ...s,
   });
@@ -258,6 +284,8 @@ effect(() => {
   root.style.setProperty("--zoom", String(size));
   root.style.setProperty("--row", `${rowHeight.value}px`);
   root.classList.toggle("wrap-code", s.wrap);
+  asked.value = s.still;
+  root.classList.toggle("still", still());
 });
 export const cycleTheme = () =>
   set({
@@ -272,10 +300,7 @@ export const cycleTheme = () =>
 /** A color theme picked: the page cross-fades to it, as a View Transition, at once where the system asks for less motion. */
 export function pickColors(colors: Settings["colors"]) {
   const go = () => void set({ colors });
-  if (
-    document.startViewTransition &&
-    !matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
+  if (document.startViewTransition && !still()) {
     document.startViewTransition(go);
   } else {
     go();

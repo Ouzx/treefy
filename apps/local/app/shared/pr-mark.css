@@ -52,8 +52,3 @@
 .prr + .prr {
   margin-left: 6px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .prmk::after {
-    animation: none;
-  }
-}

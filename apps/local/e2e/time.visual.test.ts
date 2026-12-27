@@ -55,7 +55,7 @@ test("a pause of four minutes counts, one of six doesn't, nor a window behind an
   await expect(timer).toHaveText("7m");
   await page.keyboard.press("1");
   await expect(page.locator(".ix")).toBeVisible();
-  await expect(timer).toHaveCount(0);
+  await expect(timer).toHaveText("--m");
   await at(page, 19);
   await move(page);
   await page.keyboard.press("2");
@@ -64,10 +64,38 @@ test("a pause of four minutes counts, one of six doesn't, nor a window behind an
   await expect(page.locator(".ts-row")).toHaveCount(1);
   await expect(page.locator(".ts-row b")).toHaveText("7m");
   await expect(page.locator(".ts-day.today .ts-ms")).toHaveText("7m");
-  await expect(timer).toHaveCount(0);
+  await expect(timer).toHaveText("--m");
   // A press opens the change again
   await page.locator(".ts-open").click();
   await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fsteep-alarm/);
+});
+
+test("it always stands in the bar, and nothing beside it moves for what it says: no change open, one, or a hundred hours of one (ADR-170)", async ({
+  page,
+}) => {
+  await open(page, "#overview");
+  const timer = page.locator(".timer");
+  await expect(timer).toHaveText("--m");
+  const beside = async () => {
+    const at = async (css: string) =>
+      (await page.locator(css).first().boundingBox())!.x;
+    return [await at(".topbar .search"), await at(".syncb")];
+  };
+  const was = await beside();
+  await page.keyboard.press("2");
+  await expect(timer).toHaveText("0m");
+  expect(await beside()).toEqual(was);
+  for (const said of ["59m", "1h 05m", "99h 59m"]) {
+    await timer
+      .locator(".num")
+      .evaluate((el, said) => void (el.textContent = said), said);
+    expect(await beside(), said).toEqual(was);
+  }
+  // With nothing to time, it's the way to the timesheet still
+  await page.keyboard.press("1");
+  await expect(timer).toHaveText("--m");
+  await timer.click();
+  await expect(page).toHaveURL(/#time/);
 });
 
 test("a clock set back loses at most what it hadn't told yet, and all read after it counts", async ({

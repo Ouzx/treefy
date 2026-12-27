@@ -20,10 +20,13 @@ export function Toggle({
   on,
   onChange,
   label,
+  disabled,
 }: {
   on: boolean;
   onChange: (on: boolean) => void;
   label: string;
+  /** Something else decides it. */
+  disabled?: boolean;
 }) {
   return (
     <button
@@ -31,6 +34,7 @@ export function Toggle({
       role="switch"
       aria-checked={on}
       aria-label={label}
+      disabled={disabled}
       class={`switch2 ${on ? "on" : ""}`}
       onClick={() => onChange(!on)}
     >
@@ -39,18 +43,20 @@ export function Toggle({
   );
 }
 
-/** A setting: what it is, what it does, and its control. */
+/** A setting: what it is, what it does, and its control at its end, or, a `wide` one, under them. */
 export function Row({
   label,
   hint,
+  wide,
   children,
 }: {
   label: string;
   hint?: ComponentChildren;
+  wide?: boolean;
   children: ComponentChildren;
 }) {
   return (
-    <div class="srow">
+    <div class={`srow ${wide ? "wide" : ""}`}>
       <div>
         <div class="sl">{label}</div>
         {hint && <div class="sh2">{hint}</div>}

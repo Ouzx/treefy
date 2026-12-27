@@ -68,6 +68,7 @@ import {
 import type { One, OneTree } from "./one";
 import { Page } from "./Page";
 import type { PageApi, Spot } from "./Page";
+import { textRead } from "./PrText";
 import { allRead, check, hunkIn, openMore, said, titlesOf } from "./Review";
 import { flipSince } from "./since";
 import type { News, SinceSwitch } from "./since";
@@ -589,7 +590,7 @@ export function Panes({
       }
     };
     // The message open over the code, by its key, before it
-    here.read = () => document.querySelector(".rmsg:focus") ?? read.current;
+    here.read = () => textRead() ?? read.current;
     return () => void ((here.note = undefined), (here.read = undefined));
   });
   /** The page's end: its verdict brought into sight, or, there already, said. */

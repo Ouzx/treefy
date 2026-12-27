@@ -30,6 +30,7 @@
    tab there. It wears the app's own blue, deepening across it, dark enough in either theme that white reads on it at 5:1 or more. */
 .dock,
 .edgetab,
+.zentab,
 .notebox,
 .snd,
 .mpop,
@@ -39,77 +40,6 @@
   --rs-grad: linear-gradient(135deg, var(--rs-a), var(--rs-b));
   --rs-ink: color-mix(in srgb, var(--rs-a) 60%, var(--fg));
   --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
-}
-/* Its tab: its end in sight, as wide as a page's narrowest margin leaves it, with its sign and how many notes are open; the rest, its
-   name, once the pointer rests on it or the keys reach it. A drag, of words or of a pane's line, passes it by */
-.edgetab {
-  --out: 64px;
-  position: fixed;
-  top: calc(50 * var(--vh));
-  /* Past the edge by more than the spring overshoots */
-  left: -12px;
-  z-index: 79;
-  width: calc(var(--out) + 12px);
-  height: 64px;
-  display: grid;
-  grid-template-columns: 1fr 14px;
-  align-items: center;
-  padding: 0 0 0 12px;
-  border: 0;
-  border-radius: 0 10px 10px 0;
-  background: linear-gradient(90deg, var(--rs-b), var(--rs-a) 60%);
-  color: #fff;
-  font: 600 var(--text-sm) / 1 var(--font-sans);
-  opacity: 0.85;
-  transform: translate(calc(14px - var(--out)), -50%);
-  transition:
-    transform var(--duration-medium) var(--ease-spring),
-    opacity var(--duration-fast) var(--ease-smooth-out),
-    box-shadow var(--duration-fast) var(--ease-smooth-out);
-}
-/* What shows of it at rest: its sign, and under it the open notes' number, which pops as it changes */
-.edgetab > .et {
-  display: grid;
-  justify-items: center;
-  gap: 5px;
-}
-.edgetab .num {
-  font-size: var(--text-xs);
-  letter-spacing: -0.04em;
-  animation: pr-pop var(--duration-medium) var(--ease-bounce);
-}
-.edgetab.some {
-  opacity: 1;
-}
-.edgetab:is(:hover, :focus-visible, .out) {
-  opacity: 1;
-  transform: translate(0, -50%);
-  box-shadow: var(--shadow-2);
-}
-.edgetab:hover {
-  /* The pointer passing by the edge doesn't call it */
-  transition-delay: 70ms;
-}
-.edgetab:active {
-  transform: translate(-3px, -50%);
-  transition-delay: 0s;
-}
-.edgetab svg {
-  transition: transform var(--duration-medium) var(--ease-spring);
-}
-.edgetab:hover svg {
-  transform: rotate(-6deg) scale(1.08);
-}
-:root:active .edgetab:not(:active) {
-  pointer-events: none;
-}
-/* By touch there's no hover: a press area past it that a thumb finds */
-@media (hover: none) {
-  .edgetab::after {
-    content: "";
-    position: absolute;
-    inset: -8px -12px -8px 0;
-  }
 }
 .dock {
   position: fixed;

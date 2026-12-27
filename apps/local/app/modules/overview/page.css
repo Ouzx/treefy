@@ -153,7 +153,7 @@
 .hero-dirty {
   color: var(--amber);
 }
-/* The project in numbers (ADR-122): one slim band, the docs' cluster then the repo's, each a small word over a modest number, a short
+/* The project in numbers (ADR-122): one slim band, the docs' cluster then the repo's, each a small word over its figure, a short
    hairline between two numbers and a whole one between the clusters; it wraps a cluster, then a number, at a time. A line's first
    divider sits past the band's left edge, which clips it, as the first cluster's does, so a wrapped line never starts with one */
 .band {
@@ -206,57 +206,84 @@
   width: 40px;
   vertical-align: middle;
 }
-/* Each number's icon, large and faint behind it in its cell's bottom right corner, partly past the cell and cut at its edge; under the
-   pointer it lifts and turns a little, and shows a shade more */
-.stat-ico {
-  position: absolute;
-  z-index: -1;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-}
-.stat-ico svg {
-  position: absolute;
-  right: -4px;
-  bottom: -8px;
-  color: var(--fg);
-  stroke-width: 1.2;
-  opacity: 0.09;
-  transition:
-    transform var(--duration-medium) var(--ease-spring),
-    opacity var(--duration-fast) var(--ease-smooth-out);
-}
-.stat:hover .stat-ico svg {
-  opacity: 0.16;
-  transform: translate(-4px, -6px) rotate(-8deg);
-}
-/* The PRs as three small counts, each in its state's color beside its glyph, as the rows draw them */
-.band-prs {
-  display: inline-flex;
-  gap: 12px;
-}
-.band-prs > span {
+/* A figure and its icon, one look for all of them, the PRs' three too (ADR-170): a line drawing in its cluster's hue, what it closes
+   round filled with a breath of it. They pop in one after the other; under the pointer one draws itself again, in a glow of its hue */
+.fig {
+  --hue: var(--accent);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: var(--green);
-  font-size: var(--text-base);
-  font-weight: 500;
-  letter-spacing: 0;
+  gap: 8px;
 }
-.band-prs > [data-pr="merged"] {
-  color: var(--purple);
+.band-group:first-child .fig {
+  --hue: var(--teal);
 }
-.band-prs > [data-pr="closed"] {
-  color: var(--red);
+.fig + .fig {
+  margin-left: 14px;
+}
+.fig[data-pr="open"] {
+  --hue: var(--green);
+}
+.fig[data-pr="merged"] {
+  --hue: var(--purple);
+}
+.fig[data-pr="closed"] {
+  --hue: var(--red);
+}
+.fig-ico {
+  position: relative;
+  display: grid;
+  color: var(--hue);
+  animation: pr-pop var(--duration-medium) var(--ease-bounce) backwards;
+}
+.stat:nth-child(2) .fig-ico {
+  animation-delay: var(--duration-stagger);
+}
+.stat:nth-child(3) .fig-ico {
+  animation-delay: calc(2 * var(--duration-stagger));
+}
+.stat:nth-child(4) .fig-ico {
+  animation-delay: calc(3 * var(--duration-stagger));
+}
+.stat:nth-child(5) .fig-ico {
+  animation-delay: calc(4 * var(--duration-stagger));
+}
+.fig-ico :is(circle, path[d$="z"]) {
+  fill: color-mix(in srgb, currentColor 24%, transparent);
+}
+.fig-ico::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -22px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hue) 26%, transparent),
+    transparent
+  );
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    opacity var(--duration-fast) var(--ease-smooth-out),
+    transform var(--duration-medium) var(--ease-smooth-out);
+}
+.stat:hover .fig-ico::before {
+  opacity: 1;
+  transform: none;
+}
+.stat:hover .fig-ico svg > * {
+  stroke-dasharray: 80;
+  animation: fig-draw 0.7s var(--ease-in-out);
+}
+@keyframes fig-draw {
+  from {
+    fill-opacity: 0;
+    stroke-dashoffset: 80;
+  }
 }
 @media (max-width: 560px) {
   .stat {
     padding: 10px 16px;
-  }
-  /* No room beside a narrow cell's numbers */
-  .stat-ico {
-    display: none;
   }
 }
 .grid-2 {
@@ -362,9 +389,8 @@
   pointer-events: none;
   transition: opacity var(--duration-medium) var(--ease-smooth-out);
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .hero:hover::after,
-  .overview .card:hover::after {
+@media (hover: hover) {
+  :root:not(.still) :is(.hero, .overview .card):hover::after {
     opacity: 1;
   }
 }

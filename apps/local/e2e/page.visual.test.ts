@@ -1206,6 +1206,17 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
         // One step for all of them
         await expect(page.locator(".wli")).toHaveCount(1);
       }
+      // Beside the code in Review where there's room; in the Wizard over it, which has the whole width (ADR-170)
+      const [words, code] = [
+        (await page.locator(".case").first().boundingBox())!,
+        (await page.locator(".algoc").boundingBox())!,
+      ];
+      expect(words.x + words.width <= code.x).toBe(width === 1920);
+      if (view === "wizard") {
+        expect(code.width).toBe(
+          (await page.locator(".wctx").boundingBox())!.width
+        );
+      }
       for (const [name, lines] of [
         ["short", ["59", "65"]],
         ["a button", ["25", "28"]],

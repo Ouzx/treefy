@@ -13,7 +13,6 @@ import {
   Commit,
   Diff,
   PrIcon,
-  PullRequest,
   Tree,
   Worktree,
 } from "../../shared/icons";
@@ -402,8 +401,8 @@ const Part = ({
   </details>
 );
 
-/** The size of a number's icon in the band, behind it in its cell's corner. */
-const BIG = 48;
+/** The size of a number's icon in the band, as tall as its figures and their room. */
+const ICON = 20;
 
 /** The project in numbers, one slim band: the docs' cluster, then the repo's; git's and GitHub's from the server alone (ADR-122). */
 function Band({
@@ -424,63 +423,58 @@ function Band({
       <div class="band-group">
         <Stat
           k="Tree docs"
-          icon={<Book size={BIG} />}
+          icon={<Book size={ICON} />}
           n={cat.flows.length}
           title={facts?.rooted ? `${facts.reached} reached from the root` : ""}
         />
-        <Stat k="Nodes" icon={<Tree size={BIG} />} n={facts?.nodes} />
+        <Stat k="Nodes" icon={<Tree size={ICON} />} n={facts?.nodes} />
         <Stat
           k="References"
-          icon={<Code size={BIG} />}
+          icon={<Code size={ICON} />}
           n={facts?.refs}
           title={facts && `in ${plural(facts.files, "file")}`}
         />
       </div>
       <div class="band-group">
-        <Stat k="Open changes" icon={<Diff size={BIG} />} n={open} />
+        <Stat k="Open changes" icon={<Diff size={ICON} />} n={open} />
         {src.value.about && (
           <>
             <Stat
               k="Commits"
-              icon={<Commit size={BIG} />}
+              icon={<Commit size={ICON} />}
               n={about?.commits}
               title={about && `on ${about.base}`}
             />
             <Stat
               k="Pull requests"
-              icon={<PullRequest size={BIG} />}
               title={
                 about && !prs
                   ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
                   : inRepos
               }
             >
-              {prs ? (
-                <span class="band-prs">
-                  {(["open", "merged", "closed"] as const).map((s) => (
-                    <span
+              {prs
+                ? (["open", "merged", "closed"] as const).map((s) => (
+                    <Figure
                       key={s}
-                      data-pr={s}
+                      icon={<PrIcon state={s} size={ICON} />}
+                      pr={s}
                       title={`${prs[s].toLocaleString()} ${s}`}
                     >
-                      <PrIcon state={s} size={13} />
                       <Count of={s} n={prs[s]} />
-                    </span>
-                  ))}
-                </span>
-              ) : (
-                about && "—"
-              )}
+                    </Figure>
+                  ))
+                : about && "—"}
             </Stat>
             <Stat
               k="Branches"
-              icon={<Branch size={BIG} />}
+              icon={<Branch size={ICON} />}
               n={about?.branches}
               title={inRepos}
             />
             <Stat
               k="Worktrees"
-              icon={<Worktree size={BIG} />}
+              icon={<Worktree size={ICON} />}
               n={about?.worktrees}
               title={inRepos}
             />
@@ -491,7 +485,25 @@ function Band({
   );
 }
 
-/** A number of the band under its word, its icon behind it, what more there is to say in its title; a skeleton while it's read. */
+/** One figure of the band, its icon at its left; a PR's in its state's color. */
+const Figure = ({
+  icon,
+  pr,
+  title,
+  children,
+}: {
+  icon: ComponentChildren;
+  pr?: string;
+  title?: string;
+  children: ComponentChildren;
+}) => (
+  <span class="fig" data-pr={pr} title={title}>
+    <span class="fig-ico">{icon}</span>
+    {children}
+  </span>
+);
+
+/** A number of the band under its word, what more there is to say in its title; a skeleton while it's read. The PRs' cell has three. */
 const Stat = ({
   k,
   icon,
@@ -500,14 +512,16 @@ const Stat = ({
   children = n !== undefined && <Count of={k} n={n} />,
 }: {
   k: string;
-  icon: ComponentChildren;
+  icon?: ComponentChildren;
   n?: number;
   title?: string;
   children?: ComponentChildren;
-}) => (
-  <div class="stat" title={title || undefined}>
-    <span class="stat-ico">{icon}</span>
-    <div class="k">{k}</div>
-    <div class="v">{children || <span class="skel" />}</div>
-  </div>
-);
+}) => {
+  const said = children || <span class="skel" />;
+  return (
+    <div class="stat" title={title || undefined}>
+      <div class="k">{k}</div>
+      <div class="v">{icon ? <Figure icon={icon}>{said}</Figure> : said}</div>
+    </div>
+  );
+};

@@ -100,10 +100,8 @@
 .mo-row:hover .mo-n {
   opacity: 0.28;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .mo-row:hover .mo-n {
-    transform: translate(3px, -4px);
-  }
+.mo-row:hover .mo-n {
+  transform: translate(3px, -4px);
 }
 /* Two lines of its sentence, unseen, are what it asks of its row; in a row made taller by another, it goes on over the free ones */
 .mo-main::before {

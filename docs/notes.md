@@ -47,7 +47,7 @@ Notes and tours: the person's review sessions for their agent, and the agents' w
 │   │   │     what you write while a note is saved stays in the field, the next note's (apps/local/app/modules/session/Session.tsx#Dock)
 │   │   │     where it points and what it asks too, there again as the project opens again, until a reload (apps/local/app/store.ts#open)
 │   │   │     a snapshot page has no server to keep one, and says so
-│   │   ├── On what a PR says → its description, in the corner of Review and Diff: words picked there, a node of a tree in it, or by F with none picked and the corner open the whole → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrText.tsx#textInView
+│   │   ├── On what a PR says → its description, in the corner of Review, the Wizard and Diff: words picked there, a node of a tree in it, or by F with none picked and the corner open the whole, but in Review, where F is the node's → packages/core/src/notes.ts#Anchor, apps/local/app/modules/review/PrText.tsx#textInView
 │   │   │     which PR, and its repo in a workspace
 │   │   │     in the note's words "Diff › #7 description" (apps/local/app/shared/from.ts#placeWords)
 │   │   │     the way back opens the corner and lights the words; a note left on a review message, which a change had before, opens the PR's own (ADR-166) (apps/local/app/modules/find/FindBar.tsx#showText)

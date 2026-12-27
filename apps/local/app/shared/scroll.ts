@@ -1,17 +1,10 @@
 import { signal } from "@preact/signals";
 
-import {
-  glide,
-  gliding,
-  letGo,
-  placed,
-  scrollerOf,
-  still,
-  YOURS,
-} from "./camera";
+import { glide, gliding, letGo, placed, scrollerOf, YOURS } from "./camera";
+import { still } from "./still";
 import { aim, zoomOf } from "./util";
 
-export { scrollerOf, still } from "./camera";
+export { scrollerOf } from "./camera";
 
 /**
  * Zen's slide (modules/shell/zen.ts#slide): the page it moves, how far down from where its layout puts it that stands as it starts and as

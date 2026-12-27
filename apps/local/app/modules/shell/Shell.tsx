@@ -88,6 +88,7 @@ import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, zen } from "./zen";
+import { ZenTab } from "./ZenTab";
 
 /**
  * The views, in the order of their number keys: the ones a review goes through at the left, the ones for looking around at the right
@@ -378,7 +379,12 @@ export function Shell() {
         ),
       ].at(-1);
       const box = top
-        ? [top, ...top.children].find(
+        ? [
+            top,
+            ...top.children,
+            // Beside a sidebar, its rows
+            ...top.querySelectorAll(".sbody2"),
+          ].find(
             (x) =>
               x.scrollHeight > x.clientHeight &&
               /auto|scroll/.test(getComputedStyle(x).overflowY)
@@ -552,6 +558,7 @@ export function Shell() {
             </Fragment>
           ))}
         </nav>
+        <ZenTab />
       </header>
       <main>
         {p ? (

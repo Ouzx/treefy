@@ -37,15 +37,3 @@
 .wi .call {
   margin-top: 3px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .chg.flash,
-  .chg.edge,
-  .grp.edge > .gl,
-  .wi.edge {
-    animation: none;
-  }
-  button.call:hover,
-  button.call:active {
-    transform: none;
-  }
-}

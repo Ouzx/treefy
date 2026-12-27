@@ -2,12 +2,13 @@ import { signal } from "@preact/signals";
 
 import { placed } from "../../shared/camera";
 import { PANES } from "../../shared/nav";
-import { sliding, still } from "../../shared/scroll";
+import { sliding } from "../../shared/scroll";
+import { still } from "../../shared/still";
 import { settings } from "../../store";
 
 /**
- * Zen: the top bar and the tabs folded away. A switch, turned by its key or the box, and nothing else turns it: no scroll, no pointer, no
- * other page. It's off as the app opens, or on, as the settings say (Start in zen); never on a phone, which has no key to leave it by.
+ * Zen: the top bar and the tabs folded away. A switch, turned by its key, the box or its own tab, and nothing else turns it: no scroll,
+ * no pointer, no other page. It's off as the app opens, or on, as the settings say (Start in zen); never on a phone, which has no key to leave it by.
  */
 export const zen = signal(
   typeof matchMedia === "function" &&
@@ -52,9 +53,11 @@ const letGo = () => {
  */
 export function slide(on: boolean) {
   const root = document.documentElement;
-  // How far the bars and the page slide: the bars' height (topbar.css)
+  const bars = document.querySelector<HTMLElement>(".topbar");
+  // How far the bars and the page slide: the bars' height but for what zen leaves of them (topbar.css)
   const BARS =
-    document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0;
+    (bars?.offsetHeight ?? 0) -
+    Number(getComputedStyle(root).getPropertyValue("--slim").replace("px", ""));
   const was = root.classList.contains("zen");
   const moved = [
     ...document.querySelectorAll<HTMLElement>(".topbar, .topbar + main, .fd"),
@@ -68,7 +71,9 @@ export function slide(on: boolean) {
   }
   const to = on ? 0 : BARS;
   // Away, the keys' focus never goes into them
-  moved[0]?.toggleAttribute("inert", on);
+  for (const row of bars?.querySelectorAll(":scope > :is(.bar, .tabs)") ?? []) {
+    row.toggleAttribute("inert", on);
+  }
   if (!main || at === to || still()) {
     root.classList.toggle("zen", on);
     letGo();

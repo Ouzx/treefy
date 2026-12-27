@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { Undo } from "../../shared/icons";
 import { peek } from "../../shared/named";
 import { outline } from "../../shared/outline";
-import { still } from "../../shared/scroll";
+import { still } from "../../shared/still";
 import { tip } from "../../shared/Tip";
 import { store as kept, zoomOf } from "../../shared/util";
 import { name } from "../../store";

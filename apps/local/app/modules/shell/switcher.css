@@ -1,10 +1,7 @@
-/* The change switcher: a PR's branch and the one it merges into, quiet beside its title; a narrow window keeps the title alone */
-.switch:has(.sw-sub) {
-  max-width: 460px;
-}
-/* It gives way before the title does: PRs in several repos make it long */
+/* The change switcher: a PR's branch and the one it merges into, quiet beside its title; a narrow window keeps the title alone. It
+   has what room the title leaves it: PRs in several repos make it long */
 .switch .sw-sub {
-  flex: 0 1000 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

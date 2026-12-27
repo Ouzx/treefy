@@ -16,6 +16,7 @@ import type {
   Plan,
   Shape,
 } from "../../shared/graph";
+import { still } from "../../shared/still";
 
 /** The atlas's fonts, as its stylesheet sets them, and their letter spacing per character. */
 const FONTS: Record<Font, [string, number]> = {
@@ -45,10 +46,6 @@ export const measure: Measure = (text, font) => {
 };
 /** Forgets the widths measured before the fonts loaded, when the canvas drew them in a fallback. */
 export const remeasure = () => widths.clear();
-
-/** Whether the reader asked for less motion: then every move is instant. */
-export const calm = () =>
-  matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Pt = { x: number; y: number };
 const f1 = (v: number) => Math.round(v * 10) / 10;
@@ -303,7 +300,7 @@ export function GraphDraw({
       }
     }
     m.tween = undefined;
-    if (calm() || !from.size) {
+    if (still() || !from.size) {
       for (const [id, q] of to) {
         Object.assign(live.get(id)!, q);
       }

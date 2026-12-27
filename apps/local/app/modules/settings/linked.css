@@ -1,7 +1,9 @@
 /* Linked repos */
 /* Settings › Linked repos: a name and a folder a row, and the form that links one */
 .xrepo-hint {
-  margin: 0 0 4px;
+  margin: 0 0 12px;
+  color: var(--fg-2);
+  font-size: var(--text-md);
 }
 .xrepo-add .input {
   height: 32px;

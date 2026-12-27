@@ -29,9 +29,11 @@
 @import "./modules/review/cards.css";
 @import "./modules/review/one.css";
 @import "./modules/session/session.css";
+@import "./shared/edgetab.css";
 @import "./modules/settings/settings.css";
 @import "./modules/wizard/wizard.css";
 @import "./shared/narrow.css";
+@import "./shared/still.css";
 @import "./shared/icons.css";
 @import "./shared/hunks.css";
 @import "./modules/perf/perf.css";

@@ -1,5 +1,5 @@
 /* Repos to link: the repos a project's docs link into that aren't linked, their number a badge in the accent on Settings' button
-   and its Project tab, a pill on the Overview; in Settings › Linked repos a list, each with one press to link it or to dismiss it
+   and its section in the sidebar, a pill on the Overview; in Settings › Linked repos a list, each with one press to link it or to dismiss it
    (modules/settings/Settings.tsx#LinkedRepos, modules/settings/Settings.tsx#SettingsButton, modules/overview/Overview.tsx). The note composer's places (modules/session/Session.tsx#Dock) */
 .lk-badge {
   display: inline-grid;
@@ -12,10 +12,6 @@
   color: #fff;
   font: 600 10px/1 var(--font-sans);
   font-variant-numeric: tabular-nums;
-}
-.dtabs .tab .lk-badge {
-  margin-left: 6px;
-  vertical-align: 1px;
 }
 .lk-at {
   position: relative;
@@ -176,15 +172,5 @@
 @keyframes lk-lit {
   from {
     background: color-mix(in srgb, var(--accent) 18%, transparent);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lk-on,
-  .lk-row,
-  .lk-row.lk-asked {
-    animation: none;
-  }
-  .lk-ov > svg:last-child {
-    transition: none;
   }
 }

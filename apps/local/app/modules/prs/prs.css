@@ -79,7 +79,7 @@
   }
 }
 /* What a change is, in its place (Chain.tsx): the branch it goes into, what it's stacked on, it, lit and by its title, and what's on it.
-   The title and what's beside it give way first, then the others' names */
+   The title and what's beside it give way first, then the others' names; those are cut past some 160 px only where the title needs it */
 .chain {
   display: flex;
   flex: 0 1 auto;
@@ -87,16 +87,18 @@
   gap: 4px;
   min-width: 0;
 }
+.chn-base,
+.chn-l {
+  flex: 1 0 160px;
+  max-width: max-content;
+}
 .chn-base {
-  flex: none;
-  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--fg-3);
 }
 .chn-l {
   display: inline-flex;
-  flex: none;
   align-items: center;
   gap: 4px;
 }
@@ -107,6 +109,7 @@
 }
 .chn-s {
   display: inline-flex;
+  min-width: 0;
   align-items: center;
   gap: 5px;
   height: 24px;
@@ -121,7 +124,7 @@
   color: var(--fg);
 }
 .chn-n {
-  max-width: 120px;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
@@ -180,7 +183,7 @@
   text-overflow: ellipsis;
   color: var(--fg-2);
 }
-/* In a narrow place, the Wizard's side, its name and a menu of the rest */
+/* In a narrow place, the Wizard's side: its number and a menu of the rest over its name, read whole */
 .chain.tight > :is(.chn-base, .chn-sep, .chn-l, .chn-more:not(.narrow)),
 .chain.tight .chn-says {
   display: none;
@@ -188,18 +191,30 @@
 .chain.tight > .chn-more.narrow {
   display: inline-flex;
 }
-.chain.tight > .chn-here {
-  height: auto;
-  min-height: 26px;
-  padding-block: 3px;
+.chain.tight {
   align-items: flex-start;
 }
-.chain.tight > .chn-here > b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+.chain.tight > .chn-here {
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 2px 8px;
+  height: auto;
+  padding: 0;
+  background: none;
   line-height: 20px;
-  white-space: normal;
+  text-wrap: wrap;
+}
+.chain.tight .prr {
+  white-space: nowrap;
+}
+.chain.tight :is(.chn-id, .chn-here > b) {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.chain.tight .chn-id + b {
+  flex: 1 0 100%;
+  font-weight: 500;
 }
 @media (max-width: 1100px) {
   .chn-says {
@@ -377,16 +392,4 @@
 .btn.pworktree:hover {
   background: var(--accent-soft);
   border-color: var(--accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .pchk,
-  .pchk.pending::after,
-  .pclash,
-  .pauto,
-  .pask-list li,
-  .pask-no.shake,
-  .pdone,
-  .prow.prestack {
-    animation: none;
-  }
 }

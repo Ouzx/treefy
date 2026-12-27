@@ -8,14 +8,29 @@ import { test } from "./test";
 const REVIEW = "#review?entry=branch%3Awt%2Fsteep-alarm";
 const ON = { lines: "around", picture: "ours" };
 const backdrop = (page: Page) => page.locator(".backdrop");
+/** treefy's own, by their names in Settings and as they're kept (store.ts#PICTURES). */
+const OURS = [
+  ["The wood", "ours"],
+  ["The lake", "lake"],
+  ["The dunes", "dunes"],
+  ["The north", "north"],
+  ["The city", "city"],
+  ["The deep", "deep"],
+] as const;
 
 /** The least and the most light of the picture as it stands, as WCAG counts it, and of the ground it's held to. */
 const lights = (page: Page) =>
   page.evaluate(() => {
-    const el = document.querySelector<HTMLCanvasElement>(".backdrop")!;
-    const px = el
-      .getContext("2d")!
-      .getImageData(0, 0, el.width, el.height).data;
+    // What moves over it laid on it as the page does, each layer whole
+    const [base, ...over] =
+      document.querySelectorAll<HTMLCanvasElement>(".backdrop > canvas");
+    const el = document.createElement("canvas");
+    [el.width, el.height] = [base!.width, base!.height];
+    const c = el.getContext("2d")!;
+    for (const x of [base!, ...over]) {
+      c.drawImage(x, 0, 0, el.width, el.height);
+    }
+    const px = c.getImageData(0, 0, el.width, el.height).data;
     const one = (v: number) =>
       v <= 10.31475 ? v / 3294.6 : ((v / 255 + 0.055) / 1.055) ** 2.4;
     const light = (r: number, g: number, b: number) =>
@@ -48,10 +63,10 @@ const picture = (page: Page, colors: string[]) =>
     });
     return c.toDataURL("image/png").split(",")[1]!;
   }, colors);
-const settings = async (page: Page) => {
+const settings = async (page: Page, section = "Background") => {
   await expect(page.locator(".ix, .chg").first()).toBeVisible();
   await page.keyboard.press("p");
-  await expect(page.locator(".modal")).toBeVisible();
+  await page.getByRole("tab", { name: section }).click();
 };
 const pick = (page: Page, what: string) =>
   page
@@ -122,7 +137,7 @@ test("made once: no scroll, resize, page or setting of anything else makes it ag
     await page.waitForTimeout(150);
   }
   expect(await made()).toBe(once);
-  await settings(page);
+  await settings(page, "Look");
   await page.locator(".srow", { hasText: "Theme" }).getByText("Light").click();
   await page.waitForTimeout(1200);
   expect(await made()).toBe(once * 2);
@@ -196,7 +211,8 @@ test("yours is kept, there again after a reload, by a paste or a drop too; None 
     );
   const middle = () =>
     page.evaluate(() => {
-      const el = document.querySelector<HTMLCanvasElement>(".backdrop");
+      const el =
+        document.querySelector<HTMLCanvasElement>(".backdrop > canvas");
       return el
         ? [
             ...el
@@ -247,11 +263,145 @@ test("yours is kept, there again after a reload, by a paste or a drop too; None 
   await expect(backdrop(page)).toHaveCount(1);
 });
 
+test("each of treefy's own by a thumbnail of itself, drawn once a theme; W and S go to them, A and D along them; the one kept as ours is the wood", async ({
+  page,
+}) => {
+  await open(page, "#overview", "dark", undefined, undefined, false, ON);
+  await settings(page);
+  const thumbs = page.locator(".thumb > canvas.in");
+  await expect(thumbs).toHaveCount(6);
+  const on = page.locator('.thpick [aria-pressed="true"]');
+  await expect(on).toHaveText("The wood");
+  // Each its own picture
+  const drawn = await thumbs.evaluateAll((all) =>
+    all.map((x) => (x as HTMLCanvasElement).toDataURL())
+  );
+  expect(new Set(drawn).size).toBe(6);
+  // Open again, they're there at once, none drawn again
+  await page.evaluate(() => {
+    Object.assign(window, { held: 0 });
+    const own = CanvasRenderingContext2D.prototype.putImageData;
+    CanvasRenderingContext2D.prototype.putImageData = function putImageData(
+      ...args: Parameters<typeof own>
+    ) {
+      (window as unknown as { held: number }).held++;
+      return own.apply(this, args);
+    } as typeof own;
+  });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  await expect(thumbs).toHaveCount(6);
+  expect(
+    await page.evaluate(() => (window as unknown as { held: number }).held)
+  ).toBe(0);
+  // From the search, past the sections, to the one picked; then along
+  await page.keyboard.press("Tab");
+  await expect(on).toBeFocused();
+  await page.keyboard.press("d");
+  await expect(on).toHaveText("The lake");
+  await expect(on).toBeFocused();
+  expect(
+    await page.evaluate(
+      () => JSON.parse(localStorage.getItem("treefy:settings")!).picture
+    )
+  ).toBe("lake");
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`${theme}: each of treefy's own, and all that moves over it, on the side of the light the words need`, async ({
+    page,
+  }) => {
+    for (const [, picture] of OURS) {
+      await open(page, "#overview", theme, undefined, undefined, false, {
+        moving: true,
+        picture,
+      });
+      await expect(page.locator(".backdrop > .moves").first()).toBeAttached();
+      const { low, high, ground } = await lights(page);
+      if (theme === "dark") {
+        expect(high, picture).toBeLessThan(ground * 1.06);
+      } else {
+        expect(low, picture).toBeGreaterThan(ground * 0.985);
+      }
+    }
+  });
+}
+
+test("moving, off at first: layers that are ready go by a transform and their opacity alone, together, and rest with the window behind, with Reduce motion, and for yours or none", async ({
+  page,
+}) => {
+  await open(page, "#overview", "dark", undefined, undefined, false, ON);
+  await expect(backdrop(page)).toHaveCount(1);
+  const layers = page.locator(".backdrop > .moves");
+  await expect(layers).toHaveCount(0);
+  await settings(page);
+  const moving = page.getByRole("switch", { name: "Moving" });
+  await moving.click();
+  await expect(layers).toHaveCount(2);
+  const how = () =>
+    layers.evaluateAll((all) =>
+      all.flatMap((el) =>
+        el.getAnimations().map((a) => ({
+          moves: [
+            ...new Set(
+              (a.effect as KeyframeEffect)
+                .getKeyframes()
+                .flatMap((k) =>
+                  Object.keys(k).filter(
+                    (x) =>
+                      ![
+                        "offset",
+                        "computedOffset",
+                        "easing",
+                        "composite",
+                      ].includes(x)
+                  )
+                )
+            ),
+          ].sort(),
+          state: a.playState,
+          from: a.startTime,
+          steps: (a.effect as KeyframeEffect)
+            .getKeyframes()[0]!
+            .easing.startsWith("steps("),
+        }))
+      )
+    );
+  const at = await how();
+  expect(at).toHaveLength(2);
+  for (const a of at) {
+    expect(a).toMatchObject({
+      moves: ["opacity", "transform"],
+      state: "running",
+      steps: true,
+    });
+  }
+  // From one moment, so the machine draws once for all of them
+  expect(at[0]!.from).toBe(at[1]!.from);
+  // Behind another window it holds still
+  await page.evaluate(() => dispatchEvent(new Event("blur")));
+  expect((await how()).map((a) => a.state)).toEqual(["paused", "paused"]);
+  await page.evaluate(() => dispatchEvent(new Event("focus")));
+  expect((await how()).map((a) => a.state)).toEqual(["running", "running"]);
+  // No motion at all, and it isn't there
+  await page.getByRole("tab", { name: "Motion and sound" }).click();
+  await page.getByRole("switch", { name: "Reduce motion" }).click();
+  await expect(layers).toHaveCount(0);
+  await expect(backdrop(page)).toHaveCount(1);
+  await page.getByRole("tab", { name: "Background" }).click();
+  await expect(moving).toBeDisabled();
+  await pick(page, "None");
+  await expect(moving).toHaveCount(0);
+});
+
 test("the settings' search finds it by its blur", async ({ page }) => {
   await open(page, "#overview", "dark", undefined, undefined, false, ON);
   await settings(page);
   await page.keyboard.type("blur");
   await expect(page.locator(".modal .srow")).toHaveText([/^Blur/]);
+  await expect(page.locator(".modal .sfound h4:visible")).toHaveText([
+    "Background",
+  ]);
 });
 
 for (const [view, hash] of [

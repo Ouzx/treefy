@@ -134,9 +134,3 @@
 .cpop .prose > :first-child {
   margin-top: 0;
 }
-@media (prefers-reduced-motion: reduce) {
-  .cpop {
-    transform: none;
-    transition: none;
-  }
-}

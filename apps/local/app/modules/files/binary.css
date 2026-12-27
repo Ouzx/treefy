@@ -90,9 +90,3 @@
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-@media (prefers-reduced-motion: reduce) {
-  .img-stage img {
-    transform: none;
-    transition: none;
-  }
-}
