@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 
 import type { DocView } from "../../shared/derive";
+import { render } from "../../shared/md";
 import { model } from "../../shared/tree";
-import { linesOf, nameOf, prose, refsOf } from "./prose";
+import { linesOf, nameOf, prose, refsOf, renamed } from "./prose";
 import type { Line } from "./prose";
 
 const lines = (...all: string[]): Line[] =>
@@ -66,6 +67,42 @@ describe("a section's changed words, marked where they are", () => {
     expect(html(" ```", " a", "-b", "+c", " ```")).toBe(
       '<pre class="sd"><span class="l ">a</span><span class="l del">b</span><span class="l add">c</span></pre>'
     );
+  });
+});
+
+describe("a word that only became a chip or code, or stopped being so, isn't changed", () => {
+  /** What's marked, by its words, a chip's kind out of sight. */
+  const lit = (was: string, now: string) =>
+    [...renamed(was, now).matchAll(/<(ins|del)>(.*?)<\/\1>/g)]
+      .map(([, tag, words]) => `${tag === "ins" ? "+" : "-"}${words}`)
+      .filter((w) => !/([#" ]|&quot;)$/.test(w));
+
+  test.each([
+    ["From DELIVERED", "From state#DELIVERED", []],
+    ["From state#DELIVERED", "From DELIVERED", []],
+    ["PATCH /orders/{id} now", 'http#"PATCH /orders/{id}" now', []],
+    ["orders.state, kept", "table#orders.state, kept", []],
+    ["state#A or `b c`", "role#A or b c", []],
+    // Beside other words that changed
+    ["From PAID, once", "From state#PAID, twice", ["-once", "+twice"]],
+    [
+      "PATCH /orders/{id} now",
+      'http#"PATCH /orders/{id}" later',
+      ["-now", "+later"],
+    ],
+    // Another word, one more of it, or a part of one
+    ["From PAID", "From state#LOST", ["-PAID", "+LOST"]],
+    ["From PAID", "From PAID state#PAID", ["+PAID"]],
+    ["on hold", "on state#on-hold", ["-hold", "+on-hold"]],
+    ["UNPAID", "state#PAID", ["-UNPAID", "+PAID"]],
+  ])("%s, %s", (was, now, marked) => {
+    expect(lit(was, now)).toEqual(marked);
+  });
+
+  test("it's drawn as it is now, and a line of nothing else is as the change left it", () => {
+    const chip = render("state#ON_HOLD").trim().slice(3, -4);
+    expect(renamed("ON_HOLD", "state#ON_HOLD")).toBe(chip);
+    expect(renamed("state#ON_HOLD", "ON_HOLD")).toBe("ON_HOLD");
   });
 });
 

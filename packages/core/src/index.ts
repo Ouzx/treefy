@@ -27,6 +27,7 @@ export {
 export { blocks, type Block } from "./fences";
 export { diff, merge, type Step } from "./diff";
 export {
+  bareLines,
   docDiff,
   label,
   treeDoc,
@@ -206,6 +207,7 @@ export type {
 export { review } from "./review";
 export { hueOf, OPTION_HUES, STEP_HUES } from "./hues";
 export {
+  bare,
   chipOf,
   codeOf,
   spans,

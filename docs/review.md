@@ -61,7 +61,7 @@ Legend: ① must read
 │   │   └── Else → missing its node: the agent's to fix
 │   ├── A node change with no code behind it → packages/core/src/review/flags.ts#unbacked
 │   │     a node renamed, reworded or moved is one flag at most, on its line now; one replaced by another is two (packages/core/src/pairs.ts#pairsOf)
-│   │     a change of its links alone asks for none, nor does the doc's new title or legend, which are only shown (packages/core/src/review/flags.ts#linksAlone)
+│   │     one that still says the same in its place asks for none: what its links name got another name, or a word of it became a chip or code, or stopped being one; nor does the doc's new title or legend, which are only shown (packages/core/src/review/flags.ts#sameWords)
 │   ├── A stale reference → packages/core/src/review/flags.ts#stale
 │   │     a link into a repo linked to the project, by its first folder, checked in that repo's working tree (packages/core/src/review/workspace.ts#linkedDocs, packages/core/src/links.ts#repoOf)
 │   │     in a branch's review, or a worktree's on a branch, its worktree on that branch when it has one; never a repo linked by a name the repo itself goes by

@@ -216,6 +216,20 @@ export const textOf = (list: Span[]): string =>
     )
     .join("");
 
+/** The words of some spans, whatever is drawn round them: a chip by its value, code without its backticks. */
+export const bare = (list: Span[]): string =>
+  list
+    .map((s) =>
+      "spans" in s
+        ? bare(s.spans)
+        : s.kind === "chip"
+          ? chipOf(s.text).value
+          : s.kind === "code"
+            ? s.text
+            : textOf([s])
+    )
+    .join("");
+
 /** The answers of HTTP that a chip says in words. */
 const ANSWERS: Record<string, string> = {
   100: "Continue",

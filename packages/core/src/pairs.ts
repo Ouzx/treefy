@@ -3,7 +3,7 @@ import type { Step } from "./diff";
 import { label } from "./doc";
 import type { TreeDoc } from "./doc";
 import type { Node, Tree } from "./parse";
-import { chipOf, textOf } from "./spans";
+import { bare, textOf } from "./spans";
 import type { Span } from "./spans";
 import type { Row } from "./tidy";
 import { nodes } from "./view";
@@ -22,15 +22,9 @@ type Level = [Node[], Node[]];
 
 /** A node's name, or its whole line where it has none. */
 const nameOf = (n: Node) => label(n) || textOf(n.spans);
-const inWords = (s: Span) =>
-  s.kind === "chip"
-    ? chipOf(s.text).value
-    : s.kind === "code"
-      ? s.text
-      : textOf([s]);
-/** Its words alone: a chip's value, code without its backticks, in any case. */
+/** Its words alone, in any case (`bare`). */
 const bareOf = (n: Node) =>
-  (label(n, inWords) || textOf(n.spans)).toLowerCase();
+  (label(n, (s) => bare([s])) || textOf(n.spans)).toLowerCase();
 
 const wordsIn = (s: string): string[] =>
   s.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
@@ -76,7 +70,7 @@ function alike(w: Node, n: Node, a: Says, b: Says, shared: Shared) {
   const [chips, chips_] = [w, n].map(
     (x) =>
       new Set(
-        wordsIn(label(x, (s) => (s.kind === "chip" ? `${inWords(s)} ` : "")))
+        wordsIn(label(x, (s) => (s.kind === "chip" ? `${bare([s])} ` : "")))
       )
   );
   // Another state, table or route is another case, however alike the rest is

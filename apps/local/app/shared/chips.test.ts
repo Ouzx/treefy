@@ -81,25 +81,17 @@ test("a chip whose value changed is both, whole, however little of it did; one c
   );
 });
 
-test("a word made a chip is that chip come, its word said once; a chip made a word again is both", () => {
+test("a chip come round a word it holds more than is that word gone and the chip, whole; one gone, the other way", () => {
   const all = (on: string, off: string, v: string) =>
     chip("state", "State", v, `${on}${v}${off}`).replace(
       ">state#<",
       `>${on}state#${off}<`
     );
-  expect(chipped(`From ${INS}state#${INS_}PAID, late`)).toBe(
-    `From ${all(INS, INS_, "PAID")}, late`
-  );
-  expect(chipped(`From ${DEL}state#${DEL_}PAID.`)).toBe(
-    `From ${all(DEL, DEL_, "PAID")}${INS}PAID${INS_}.`
-  );
-  // Its word changed with it
   expect(
-    chipped(`${INS}state#${INS_}on-${DEL}hold${DEL_}${INS}way${INS_}`)
-  ).toBe(`${DEL}on-hold${DEL_}${all(INS, INS_, "on-way")}`);
-  // In quotes, which are the chip's own
-  expect(chipped(`${INS}http#&quot;${INS_}GET /a${INS}&quot;${INS_} now`)).toBe(
-    `${http("GET /a", `${m("GET", `${INS}GET${INS_}`)}${INS} /a${INS_}`).replaceAll(/>(http#&quot;|&quot;)</g, `>${INS}$1${INS_}<`)} now`
+    chipped(`${INS}state#${INS_}on-${DEL}hold${DEL_}${INS}way${INS_}, late`)
+  ).toBe(`${DEL}on-hold${DEL_}${all(INS, INS_, "on-way")}, late`);
+  expect(chipped(`From ${DEL}state#on-${DEL_}hold.`)).toBe(
+    `From ${all(DEL, DEL_, "on-hold")}${INS}hold${INS_}.`
   );
 });
 

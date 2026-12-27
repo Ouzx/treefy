@@ -42,6 +42,7 @@ Whole files, for a change outside the symbols the nodes name:
 - `packages/core/src/diff.ts`
 - `packages/core/src/doc.ts`
 - `packages/core/src/fences.ts`
+- `packages/core/src/pairs.ts`
 - `packages/core/src/parse.ts`
 - `packages/core/src/tidy.ts`
 - `packages/core/src/view.ts`

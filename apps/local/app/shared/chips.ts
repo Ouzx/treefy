@@ -109,8 +109,8 @@ const SPLIT = new RegExp(
 );
 /**
  * Text whose chips changed in part, each as two whole ones, the one before and the one now: half a value says nothing. An HTTP route in
- * quotes stays one, a method or a word of its path changed in it. A word made a chip is one come whole, as no word of it went; a chip
- * made a word again is that one gone, and the word.
+ * quotes stays one, a method or a word of its path changed in it. A chip come round a word it holds more than is that word gone, and
+ * the chip; one gone round it, the other way.
  */
 const apart = (html: string) =>
   html.replaceAll(SPLIT, (all: string, kind: string, value: string) => {
@@ -132,7 +132,7 @@ const apart = (html: string) =>
       return !old || !come
         ? all
         : from === INS
-          ? `${old === come ? "" : `${INS_}${DEL}${old}${DEL_}${INS}`}${kind}${now}${past ? "" : INS_}`
+          ? `${INS_}${DEL}${old}${DEL_}${INS}${kind}${now}${past ? "" : INS_}`
           : `${kind}${was}${DEL_}${INS}${come}${INS_}${past ? DEL : ""}`;
     }
     const bare = (s: string) => s.replace(/[.,;:!?…'’]+$/, "");

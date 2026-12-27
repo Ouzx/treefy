@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { review } from "../src";
+import { label, parse, review } from "../src";
 import { io, branch, commit, git, repo, t } from "./fixture";
 import { JOB, doc, NODES, base, SEND, flags } from "./review-helpers";
 
@@ -104,7 +104,7 @@ describe("flags: what a machine can tell before anyone reads", () => {
     });
     branch(dir, "wt/names", {
       "docs/job.md": to(
-        "├── From state#PAID → refused",
+        "├── From PAID or LOST → refused",
         "├── 2. send it → src/job.ts#send",
         "│   └── said once",
         "└── Lost → no one looks for it"
@@ -112,7 +112,7 @@ describe("flags: what a machine can tell before anyone reads", () => {
     });
     expect(flags(await wt("wt/names"))).toEqual([
       "docs/job.md › Late: removed, with no code change behind it",
-      "docs/job.md › From state#PAID: changed, with no code change behind it",
+      "docs/job.md › From PAID or LOST: changed, with no code change behind it",
       "docs/job.md › said once: changed, with no code change behind it",
       "docs/job.md › Lost: added, with no code change behind it",
     ]);
@@ -303,4 +303,70 @@ test("a node whose links alone changed needs no code behind it: what they name g
     "docs/night.md › send again: changed, with no code change behind it",
     "docs/night.md › sleep: changed, with no code change behind it",
   ]);
+});
+
+test("a node whose words only became chips or code, or stopped being so, needs no code behind it; one that says another thing, or says it elsewhere, does", async () => {
+  const LAST = "Never twice:\n\n```sh\nrun `PAID`\n```";
+  const orders = (line: string, words = "Then it is LATE.", more = LAST) =>
+    t(
+      "# Orders",
+      "",
+      "```tree",
+      "Legend: ① must read",
+      "Orders",
+      "├── By van",
+      `├── ${line}`,
+      "│     as `LOST` is",
+      "└── By post",
+      "```",
+      "",
+      `## ${label(parse(`Orders\n└── ${line}`).roots[0]!.children[0]!)}`,
+      "",
+      words,
+      "",
+      more,
+      ""
+    );
+  const LINE = "From PAID → PATCH /orders/{id}, `409`";
+  const CHIPS = 'From state#PAID → http#"PATCH /orders/{id}", http#409';
+  const dir = repo({
+    "docs/plain.md": orders(LINE),
+    "docs/chips.md": orders(CHIPS, "Then it is state#LATE."),
+  });
+  const read = async (doc: "plain" | "chips", text: string) => {
+    const name = `wt/${++n}`;
+    branch(dir, name, { [`docs/${doc}.md`]: text });
+    const r = await review(io, dir, { kind: "branch", name });
+    return flags(r, "unbacked").map((f) => f.replace(/^[^›]+› (.+):.*$/, "$1"));
+  };
+  let n = 0;
+  const chips = orders(CHIPS, "Then it is state#LATE.");
+  for (const [doc, text] of [
+    ["plain", chips],
+    ["chips", orders(LINE)],
+    ["chips", orders(CHIPS.replace("state#", "role#"), "Then it is tag#LATE.")],
+    ["plain", orders(LINE).replace("`LOST`", "state#LOST")],
+  ] as const) {
+    expect(await read(doc, text)).toEqual([]);
+  }
+  for (const [line, words, more] of [
+    ["From state#PAID or later → PATCH /orders/{id}, `409`"],
+    ["① From state#PAID → PATCH /orders/{id}, `409`"],
+    ["From state#PAID → PATCH /orders/{id}, http#410"],
+    ["From PAID state#PAID → PATCH /orders/{id}, `409`"],
+    ["From state#PAID → PATCH /orders/{id}, `409` #`if (paid)`"],
+    [LINE, "Then it is state#LATE, twice."],
+    // Code in a fence is as written: a backtick there is its own
+    [LINE, undefined, LAST.replace("`PAID`", "PAID")],
+  ] as const) {
+    expect(await read("plain", orders(line, words, more))).toHaveLength(1);
+  }
+  expect(
+    await read(
+      "plain",
+      chips
+        .replace("├── By van\n", "")
+        .replace("└── By post", "├── By van\n└── By post")
+    )
+  ).toHaveLength(1);
 });

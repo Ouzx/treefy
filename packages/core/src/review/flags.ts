@@ -1,10 +1,10 @@
-import { docDiff, label, wordsIn } from "../doc";
+import { bareLines, docDiff, label, wordsIn } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
-import { textOf } from "../spans";
+import { bare, textOf } from "../spans";
 import { symbolLines } from "../symbols";
 import { mustRead } from "../view";
 import type { Loaded } from "./load";
@@ -107,22 +107,28 @@ export async function unexplained(
 /** Words with each link by its place alone: the same before and after what the links name got another name. */
 const linkless = (lines: readonly string[]) =>
   lines.join("\n").replaceAll(/\[\[[^[\]\n]+\]\]/g, "[[]]");
-/** Whether a node's change is of its links alone, as when a doc or a node they name was renamed: `was`, its line before where that is another, else itself; `ids`, both. One whose two lines say the same moved. */
-function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
+/**
+ * Whether a node still says the same: only what its links name got another name, or a word became a chip or code, or stopped being one
+ * (`bare`), on its line, in its notes and in its section. `was`, its line before where that is another, else itself; `ids`, both.
+ */
+function sameWords(n: Node, was: Node, doc: DocChange, ids: string[]) {
   const notes = [...new Set([...n.notes, ...was.notes])];
   const said = (side: Diff) =>
     linkless(
       [
         side === "+" ? n.spans : was.spans,
         ...notes.flatMap((x) => (x.diff === side ? [x.spans] : [])),
-      ].map(textOf)
+      ].map(bare)
     );
   return (
-    (n === was || textOf(n.spans) !== textOf(was.spans)) &&
     said("+") === said("-") &&
     doc.sections.every((s) => {
-      const side = (d: Diff) =>
-        linkless(wordsIn(s).flatMap((l) => (l[0] === d ? [l.slice(1)] : [])));
+      const side = (d: Diff) => {
+        // Read whole, as a fence a few lines up says what a line is
+        const lines = wordsIn(s).filter((l) => l[0] === " " || l[0] === d);
+        const words = bareLines(lines.map((l) => l.slice(1)));
+        return linkless(words.filter((_, i) => lines[i]![0] === d));
+      };
       return !ids.includes(s.node ?? "") || side("+") === side("-");
     })
   );
@@ -130,8 +136,8 @@ function linksAlone(n: Node, was: Node, doc: DocChange, ids: string[]) {
 
 /**
  * Node changes with no code behind them: no link to the node or below it, nor, where nothing below it names code, to the
- * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a change of a
- * node's links alone, as what they name gets another name. A node renamed, reworded or moved (`DocDiff.pairs`) is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
+ * nearest node above that does. Navigation, a node that names no code and attaches other trees, needs none, nor does a node
+ * that still says the same in its place (`sameWords`). A node renamed, reworded or moved (`DocDiff.pairs`) is one change, said on its new words. Once for a new branch of nodes: below a flagged node, nothing more is.
  */
 export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
   const flags: Flag[] = [];
@@ -167,6 +173,24 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
         [now, was],
       ])
     );
+    /** Whether a node's two lines are in two places: written alike, under other nodes, or with one the change leaves alone between them. */
+    const moved = (was: string, now: string) => {
+      const [a, b] = [was, now].map((id) => textOf(byId.get(id)!.spans));
+      if (a === b) {
+        return true;
+      }
+      const [from, to] = [up(was)[0], up(now)[0]];
+      if (from !== to) {
+        return twin.get(from ?? "") !== to;
+      }
+      const at = [was, now]
+        .map((id) => Number(id.split(".").at(-1)))
+        .sort((a, b) => a - b);
+      return !!byId
+        .get(from ?? "")
+        ?.children.slice(...at)
+        .some((k) => !k.diff);
+    };
     const said = new Set(
       doc.sections
         .filter((s) => wordsIn(s).some((l) => l[0] !== " "))
@@ -183,9 +207,13 @@ export function unbacked({ docs, out }: Loaded, links: Link[]): Flag[] {
       }
       const old = other === undefined ? n : byId.get(other)!;
       const [now, was] = n.diff === "-" ? [old, n] : [n, old];
+      const still =
+        other === undefined
+          ? !n.diff
+          : !(n.diff === "-" ? moved(id, other) : moved(other, id));
       if (
-        (other !== undefined || !n.diff) &&
-        linksAlone(now, was, doc, other === undefined ? [id] : [id, other])
+        still &&
+        sameWords(now, was, doc, other === undefined ? [id] : [id, other])
       ) {
         continue;
       }

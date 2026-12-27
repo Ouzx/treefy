@@ -3,7 +3,7 @@ import { blocks } from "./fences";
 import { pairsOf } from "./pairs";
 import { isTree, parse } from "./parse";
 import type { Diff, Node } from "./parse";
-import { textOf } from "./spans";
+import { bare, spans, textOf } from "./spans";
 import type { Span } from "./spans";
 import { nodes } from "./view";
 
@@ -117,6 +117,15 @@ const LEGEND = /^[-+]Legend: [①-⑳]/;
 /** A section's lines, without the title and the legend `docDiff` puts before the root's words: they're read with those, and are none of a flow's. */
 export const wordsIn = ({ heading, lines }: SectionChange) =>
   heading ? lines : lines.filter((l) => !/^[-+]# /.test(l) && !LEGEND.test(l));
+
+/** Markdown's lines by their words alone (`bare`); in a fenced block each as written, where a backtick or a `#` is the code's own. */
+export const bareLines = (
+  lines: readonly string[],
+  words = (l: string) => bare(spans(l))
+): string[] =>
+  (lines.length ? blocks(lines.join("\n")) : []).flatMap((b) =>
+    b.source.split("\n").map((l) => (b.code === undefined ? words(l) : l))
+  );
 
 const spaced = (heading: string) => heading.replaceAll(/\s+/g, " ");
 

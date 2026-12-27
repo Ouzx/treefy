@@ -1145,7 +1145,8 @@ describe("a node that got another name is one node", () => {
 
   test("one row by its new name, changed, with the name it had; one replaced by another is two", () => {
     expect(tree.walk.map((o) => [o.kind, o.name, o.before])).toEqual([
-      ["chg", "From state#DELIVERED", "From DELIVERED"],
+      // Its words are the ones it had: a chip is how one is drawn
+      ["chg", "From state#DELIVERED", undefined],
       ["chg", "To the door or the shop", "To the door"],
       ["chg", "Late", undefined],
       ["del", "Kept a week", undefined],
@@ -1172,9 +1173,41 @@ describe("a node that got another name is one node", () => {
       "<p><del>① must read</del></p><p>refused</p><p>It&#39;s done<ins> for good</ins>.</p>";
     const it = named("From state#DELIVERED");
     expect(says(it)).toBe(said);
-    expect(says({ ...it, before: undefined })).toMatch(
-      /^<p>From <span class="s-chip"[^]*<ins>DELIVERED<\/ins>/
+    expect(says({ ...o, before: undefined })).toBe(
+      "<p>To the door<ins> or the shop</ins></p>"
     );
+  });
+
+  test("in its line and its section, a word made a chip isn't marked, whatever is beside it; code in a fence is, as written", () => {
+    const fence = (code: string) => `\`\`\`sh\n${code}\n\`\`\`\n`;
+    const of = (line: string, words: string) =>
+      doc(
+        "Orders",
+        ["Orders", `├── ${line}`, "└── Rest"].join("\n"),
+        `\n## Late\n\n${words}`
+      );
+    const { views: next } = at(
+      of(
+        "Late → state#ON_HOLD, then http#410",
+        `New.\n\nIt was state#ON_HOLD.\n\nThen state#LOST.\n\n${fence("run PAID")}`
+      ),
+      of(
+        "Late → ON_HOLD, then 409",
+        `It was ON_HOLD.\n\nThen KEPT.\n\n${fence("run `PAID`")}`
+      )
+    );
+    const now = next[0]!;
+    const [was, is] = now.doc.pairs![0]!;
+    const html = says({
+      kind: "chg",
+      pairs: [{ now: { v: now, id: is }, was: { v: now, id: was } }],
+    } as unknown as One);
+    const marked = [...html.matchAll(/<(ins|del)>(.*?)<\/\1>/g)]
+      .map(([, , words]) => words!)
+      .filter((w) => !w.endsWith("#"));
+    expect(marked).toEqual(["409", "410", "New.", "KEPT", "LOST"]);
+    expect(html.match(/data-v="ON_HOLD"/g)).toHaveLength(2);
+    expect(html).toContain('<span class="l del">run `PAID`</span>');
   });
 
   test("one check marks it before and after, must-read where either is; a place, a call or a note by the old name finds it", () => {
@@ -1233,7 +1266,7 @@ describe("a node that got another name is one node", () => {
       "└── state#LATE → a refund, by post or by hand"
     );
     expect(more).toEqual([]);
-    expect([late!.name, late!.before]).toEqual(["state#LATE", "Late"]);
+    expect([late!.kind, late!.name]).toEqual(["chg", "state#LATE"]);
     expect(says(late!)).toBe("<p>a refund, by post<ins> or by hand</ins></p>");
     // Its line before is one you read; the line now is yours to read
     expect(late!.own).toHaveLength(1);
