@@ -1,7 +1,7 @@
 import { bareLines } from "./doc";
 import type { DocDiff, SectionChange } from "./doc";
 import { parse } from "./parse";
-import type { Diff, Node } from "./parse";
+import type { Diff, Node, Tree } from "./parse";
 import { bare, textOf } from "./spans";
 import { nodes } from "./view";
 import { grouped } from "./works";
@@ -88,11 +88,11 @@ const chipsBy = new WeakMap<object, ReadonlySet<string>>();
  */
 export function onlyChips(
   doc: Pick<DocDiff, "tree" | "pairs" | "sections">,
-  tree = parse(doc.tree)
+  tree?: Tree
 ): ReadonlySet<string> {
   let out = chipsBy.get(doc);
   if (!out) {
-    const all = nodes(tree);
+    const all = nodes(tree ?? parse(doc.tree));
     const said = saidIn(doc, all);
     const changed = new Set(
       doc.sections.flatMap((s) => (s.change && s.node ? [s.node] : []))

@@ -101,9 +101,11 @@ const ESCAPES = /[\\`*_[\]<>#|~]/;
 const EACH = new RegExp(ESCAPES.source, "g");
 /** Plain text as Markdown that reads as it: each mark that Markdown would take, escaped, but a chip's, which is read as written. */
 const literal = (s: string) =>
-  pieces(s)
-    .map((p) => (p.chip ? p.text : p.text.replaceAll(EACH, "\\$&")))
-    .join("");
+  ESCAPES.test(s)
+    ? pieces(s)
+        .map((p) => (p.chip ? p.text : p.text.replaceAll(EACH, "\\$&")))
+        .join("")
+    : s;
 /** Markdown's words alone (`bare`), an escaped mark by itself. */
 const wordsOnly = (s: string) =>
   bare(spans(s)).replaceAll(new RegExp(`\\\\(${ESCAPES.source})`, "g"), "$1");
@@ -170,13 +172,15 @@ function wordsOf(list: readonly Span[], refs: Ref[], first = "") {
     : says;
 }
 
+/** What a line says up to its first arrow, its name and a sentence of it, the code it points at there put in `refs`. */
+const headOf = (list: readonly Span[], refs: Ref[]) =>
+  titled(tidied(plain(cleaned(list.slice(0, cutOf(list)), refs))));
+
 /** What a node's line says: its name, what follows it, one line a note under it, and the code it only points at. */
 function said(n: Pick<Node, "spans" | "notes">) {
   const refs: Ref[] = [];
   const cut = cutOf(n.spans);
-  const head = cleaned(n.spans.slice(0, cut), refs);
-  const whole = tidied(plain(head));
-  const [name, sentence] = titled(whole);
+  const [name, sentence] = headOf(n.spans, refs);
   const line = wordsOf(n.spans.slice(cut), refs, literal(sentence));
   const notes = n.notes.flatMap(({ spans }) => wordsOf(spans, refs) || []);
   return { name, words: [line, ...notes].filter(Boolean), refs };
@@ -222,7 +226,7 @@ const betweenLines = (a: readonly string[], b: readonly string[]): Line[] => {
 const versionOf = (lines: readonly string[], side: Diff) =>
   lines.flatMap((l) => (l[0] === " " || l[0] === side ? [l.slice(1)] : []));
 
-/** A node's name on its row; "" for one whose name is only a link to the doc it opens. */
+/** A node's name on its row, asked of every node of a change; "" for one whose name is only a link to the doc it opens. */
 export function nameOf(p: Part) {
   const n = nodeOf(p);
   const head = n.spans.slice(0, cutOf(n.spans));
@@ -232,7 +236,9 @@ export function nameOf(p: Part) {
       s.kind === "marker" ||
       (s.kind === "text" && !s.text.trim())
   );
-  return bare && head.some((s) => s.kind === "wikilink") ? "" : said(n).name;
+  return bare && head.some((s) => s.kind === "wikilink")
+    ? ""
+    : headOf(n.spans, [])[0];
 }
 
 /** The code a node names, each place once, and whether the change had it name it or no longer. */
@@ -264,7 +270,10 @@ const each = (lines: readonly Line[]) =>
 /** What a node was called and is, where the change gave it another name; its words made chips are the name it had. */
 const renamedOf = ({ now, was }: Pair) => {
   const [before, after] = [was, now].map((p) => (p ? nameOf(p) : ""));
-  return before && after && wordsOnly(before) !== wordsOnly(after)
+  return before &&
+    after &&
+    before !== after &&
+    wordsOnly(before) !== wordsOnly(after)
     ? { before, after }
     : undefined;
 };
