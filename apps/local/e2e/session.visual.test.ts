@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { open } from "./open";
+import { drawn, open } from "./open";
 import { test } from "./test";
 
 const DIFF = "#diff?entry=branch%3Awt%2Fsteep-alarm";
@@ -61,7 +61,8 @@ const picked = (page: Page) => page.evaluate(() => getSelection()!.toString());
 async function drag(page: Page, words: string, css = ".cl .src, .fl .src") {
   const line = page.locator(css, { hasText: words }).first();
   await line.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(150);
+  // A card over it still read to its end takes the line from under the mouse, and its own colors, coming late, what's picked in it
+  await drawn(page, "main");
   const r = await line.evaluate((el, words) => {
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const ts: Text[] = [];

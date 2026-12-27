@@ -79,3 +79,32 @@ export const overflow = (page: Page) =>
     }
     return [...new Set(out)].slice(0, 5);
   });
+
+/**
+ * Waits till what `el` holds is drawn to its end: its cards' code in its colors, which a worker finds when it has the time, and nothing
+ * put in or taken out for half a second.
+ */
+export async function drawn(page: Page, el: string) {
+  await page.waitForFunction(
+    (el) =>
+      [...document.querySelectorAll(`${el} .chg:has(.cl)`)].every((x) =>
+        x.querySelector('.src [style*="--syn"]')
+      ),
+    el
+  );
+  await page.evaluate(
+    (el) =>
+      new Promise<void>((done) => {
+        let t = setTimeout(done, 500);
+        const late = new MutationObserver(() => {
+          clearTimeout(t);
+          t = setTimeout(done, 500);
+        });
+        late.observe(document.querySelector(el)!, {
+          childList: true,
+          subtree: true,
+        });
+      }),
+    el
+  );
+}

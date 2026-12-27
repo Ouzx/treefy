@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 
 import { saveTaskLine } from "../shared/notes";
 import { arrange } from "../shared/tasks";
-import { open, overflow } from "./open";
+import { drawn, open, overflow } from "./open";
 import { test } from "./test";
 
 const views = {
@@ -5377,28 +5377,9 @@ async function told(page: Page, path: string, says: string) {
     file,
     /** A change told, and what it reads and draws given its time: the reads it made of the file, and the changes in what `el` holds. */
     async tell(el: string) {
-      // The code there colored already: a worker does it as it finds the time, and what it draws is no answer to the change
-      await page.waitForFunction(
-        (el) =>
-          [...document.querySelectorAll(`${el} .chg:has(.cl)`)].every((x) =>
-            x.querySelector('.src [style*="--syn"]')
-          ),
-        el
-      );
+      await drawn(page, el);
       const was = file.reads;
-      const drawn = await page.evaluate(async (el) => {
-        // And all else it was still drawing as it opened
-        await new Promise<void>((done) => {
-          let t = setTimeout(done, 500);
-          const late = new MutationObserver(() => {
-            clearTimeout(t);
-            t = setTimeout(done, 500);
-          });
-          late.observe(document.querySelector(el)!, {
-            childList: true,
-            subtree: true,
-          });
-        });
+      const changes = await page.evaluate(async (el) => {
         let n = 0;
         const seen = new MutationObserver((ms) => {
           // Words written over with the same words are no change
@@ -5417,7 +5398,7 @@ async function told(page: Page, path: string, says: string) {
         seen.disconnect();
         return n;
       }, el);
-      return { reads: file.reads - was, drawn };
+      return { reads: file.reads - was, drawn: changes };
     },
   };
 }
