@@ -22,8 +22,8 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   └── The rest ....................... the app, trees drawn, linked repos, the store kept
 ├── 3. A shell
 ├── 4. An MCP client → the same commands, in two tools
-│   ├── A call that changes something → by the write tool alone
-│   └── A command that fails → its error is the answer, for the model to read
+│   ├── A call that changes something → by the write tool alone #`if (name === "read"`
+│   └── A command that fails → its error is the answer, for the model to read #`(e: unknown) => ({`
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
         ├── An edit of a tree doc or the store → refused before it runs, naming the command that writes it
@@ -172,6 +172,10 @@ For VS Code's agents, name it in `mcp.json` in the repo's `.vscode` folder, or t
   }
 }
 ```
+
+## A call that changes something
+
+Refused by the read tool, which says so (apps/cli/verbs/mcp.ts#tool): a client can let that one run without asking.
 
 ## An edit of a tree doc or the store
 
