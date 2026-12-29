@@ -3,7 +3,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 28px;
+  height: 32px;
   padding: 0 8px;
   border: 0;
   border-radius: var(--radius-s);
@@ -16,10 +16,15 @@
   background: var(--hover);
   color: var(--fg);
 }
-/* The room of 99h 59m, so no minute more moves what's beside it */
+/* The room of 99h 59m before it, so no minute more moves what's beside it, and it stands as near to the buttons as they do to each other */
+.timeroom {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  min-width: calc(4.2em + 38px);
+  font-size: var(--text-md);
+}
 .timer > .num {
-  min-width: 4.2em;
-  text-align: left;
   animation: minute-in var(--duration-medium) var(--ease-smooth-out);
 }
 @keyframes minute-in {

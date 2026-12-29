@@ -75,7 +75,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page).toHaveScreenshot(`settings-${width}-${theme}.png`);
         const tall = (await dialog.boundingBox())!.height;
         const tabs = dialog.getByRole("tab");
-        await expect(tabs).toHaveCount(9);
+        await expect(tabs).toHaveCount(8);
         for (const tab of await tabs.all()) {
           await expect(tab).toBeInViewport({ ratio: 1 });
           await tab.click();
@@ -2348,7 +2348,7 @@ test.describe("round 19's frame (ADR-141)", () => {
     // dialog has no key for goes back to it; its first row left takes A and D
     const tab = page.locator(".settings [role=tab][aria-selected=true]");
     await page.keyboard.press("ArrowDown");
-    await expect(tab).toHaveText("Background");
+    await expect(tab).toHaveText("Motion and sound");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     await expect(tab).toHaveText("Review marks");
@@ -2361,10 +2361,10 @@ test.describe("round 19's frame (ADR-141)", () => {
     // On the section itself the arrows and Tab do the same
     await tab.focus();
     await page.keyboard.press("ArrowDown");
-    await expect(tab).toHaveText("Background");
+    await expect(tab).toHaveText("Motion and sound");
     await expect(tab).toBeFocused();
     await page.keyboard.press("Tab");
-    await expect(page.locator(".thpick button:focus")).toHaveCount(1);
+    await expect(page.locator(".srow button:focus")).toHaveCount(1);
     await page.keyboard.press("Slash");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("");
@@ -2441,7 +2441,7 @@ test.describe("round 19's frame (ADR-141)", () => {
   }) => {
     await open(page, "#overview");
     await page.keyboard.press("KeyP");
-    for (const section of ["Code", "Background", "Motion and sound"]) {
+    for (const section of ["Code", "Look", "Motion and sound"]) {
       await page.getByRole("tab", { name: section }).click();
       const rows = await page
         .locator(".sbody2 .srow:has(.sc button, .sc input) .sl")
@@ -4517,7 +4517,7 @@ test.describe("the tree motions, everywhere (round 19)", () => {
     }
     await page.setViewportSize({ width: 1440, height: 420 });
     await page.keyboard.press("KeyP");
-    await page.getByRole("tab", { name: "Background" }).click();
+    await page.getByRole("tab", { name: "Look" }).click();
     // Out of its search, on to its first row
     await page.keyboard.press("Tab");
     const down = await step("Shift+KeyS", ".modal.settings .sbody2");

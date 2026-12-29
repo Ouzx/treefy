@@ -43,6 +43,7 @@ import {
   src,
   writeNote,
   reviewed as yourReview,
+  toast,
 } from "../../store";
 import type { Checks, Pr, PrGraph, Synced } from "../../types";
 import {
@@ -54,7 +55,7 @@ import {
   Restack,
   WAY,
 } from "./actions";
-import { rereads, syncDue } from "./sync";
+import { foundBy, rereads, syncDue } from "./sync";
 import type { Why } from "./sync";
 
 const STATES: Pr["state"][] = ["open", "draft", "local", "merged", "closed"];
@@ -699,7 +700,7 @@ const asked = new Map<string, number>();
  * Syncs a project with its remote, when due (ADR-117): the server fetches it, never two at once, and reads its PRs again, or answers
  * its last sync again while that is under SYNC_EVERY old, but when you ask by Refresh; then the page reads them and the project when the sync
  * moved any of the remote's branches here, so the change switcher and the PR lists show what landed. The next is due counted from
- * the sync's own time. A failure is said where the time is, once, never as a toast. A snapshot has no remote: Refresh reads its
+ * the sync's own time. A failure is said where the time is; Refresh pressed by hand also says what it found, a failure too (sync.ts#foundBy). A snapshot has no remote: Refresh reads its
  * PRs again.
  */
 export async function sync(at: string, why: Why) {
@@ -711,6 +712,7 @@ export async function sync(at: string, why: Why) {
     return why === "asked" ? readPrs(true).catch(() => {}) : undefined;
   }
   asked.set(at, Date.now());
+  const before = graphs.peek().flatMap((g) => g.prs);
   syncing.value = new Set(syncing.value).add(at);
   // A repo that's slow to answer holds itself alone: the others' PRs are read here meanwhile
   const early = setTimeout(
@@ -738,6 +740,17 @@ export async function sync(at: string, why: Why) {
           .project(at, (p) => name.value === at && (project.value = p), true)
           .catch(() => {}),
     ]);
+  }
+  // By hand, it says what it found; by itself, never
+  if (why === "asked" && name.value === at) {
+    toast(
+      foundBy(
+        done,
+        before,
+        graphs.peek().flatMap((g) => g.prs)
+      ),
+      "refresh"
+    );
   }
 }
 

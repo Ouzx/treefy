@@ -349,8 +349,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
         .allTextContents();
     }
     expect(left).toEqual({
-      Look: ["Theme", "Colors", "Size"],
-      Background: ["Picture"],
+      Look: ["Theme", "Colors", "Size", "Picture"],
       "Motion and sound": ["Reduce motion", "Chime when you check"],
       Window: ["Start in zen", "Session tab"],
       Code: [

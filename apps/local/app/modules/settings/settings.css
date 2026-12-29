@@ -130,7 +130,11 @@
   line-height: 1.3;
   color: var(--fg);
 }
-.sfound h4 {
+.sbody2 h4:not(:first-child) {
+  margin-top: 28px;
+}
+.sfound h4,
+.sfound h4:not(:first-child) {
   margin: 24px 0 8px;
   font-size: var(--text-base);
   letter-spacing: -0.01em;

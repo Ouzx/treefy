@@ -15,7 +15,9 @@ test.describe("a switch is slim, and pressed from a little past its edge", () =>
   }) => {
     await open(page, "#overview");
     await page.keyboard.press("p");
-    const segs = page.locator(".modal .seg:not(.swpick .seg)");
+    const segs = page.locator(
+      ".modal .seg:not(.swpick .seg, .thpick, .thpick .seg)"
+    );
     await expect(segs.first()).toBeVisible();
     for (const h of await segs.evaluateAll((all) =>
       all.map((x) => x.getBoundingClientRect().height)

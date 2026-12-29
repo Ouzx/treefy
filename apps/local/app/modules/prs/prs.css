@@ -208,6 +208,18 @@
 .chain.tight .prr {
   white-space: nowrap;
 }
+/* PRs of several repos, a row each, their icons in one column */
+.chain.tight .chn-id:has(.prr + .prr) {
+  display: grid;
+  gap: 2px;
+}
+.chain.tight .prr:is(:has(+ .prr), .prr + .prr) {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+}
 .chain.tight :is(.chn-id, .chn-here > b) {
   flex: 1;
   overflow-wrap: anywhere;

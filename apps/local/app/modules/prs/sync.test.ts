@@ -2,8 +2,8 @@ import type { Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { SYNC_EVERY } from "../../types";
-import type { PrGraph, Source, Synced } from "../../types";
-import { rereads, syncDue } from "./sync";
+import type { Pr, PrGraph, Source, Synced } from "../../types";
+import { foundBy, rereads, syncDue } from "./sync";
 
 describe("when the app syncs a repo with its remote (ADR-117)", () => {
   const now = Date.parse("2026-12-15T12:00:00Z");
@@ -21,6 +21,28 @@ describe("when the app syncs a repo with its remote (ADR-117)", () => {
       expect(syncDue(why, now - SYNC_EVERY, now)).toBe(true);
       expect(syncDue(why, now - 3 * SYNC_EVERY, now)).toBe(true);
     }
+  });
+
+  test("asked by hand, it says what it found, or that there's nothing new, or what failed", () => {
+    const at = { at: "", remote: true };
+    const pr = (n: number, state = "open") =>
+      ({ id: `pr:${n}`, number: n, state, title: "tea" }) as Pr;
+    const say = (s: Partial<Synced>, after = [pr(1)], before = [pr(1)]) =>
+      foundBy({ ...at, ...s }, before, after);
+    expect(say({ moved: true, commits: 2 })).toBe("2 new commits");
+    expect(say({ moved: true, commits: 1 }, [pr(1, "merged"), pr(2)])).toBe(
+      "1 new commit, 2 PRs new or changed"
+    );
+    expect(say({})).toBe("Everything is up to date");
+    expect(say({}, [pr(1)], [])).toBe("Everything is up to date");
+    expect(say({ moved: true, commits: 0 })).toMatch(/No new commit, but/);
+    expect(say({ remote: false })).toMatch(/no remote/);
+    expect(say({ error: "origin didn't answer in 60 s\nmore" })).toBe(
+      "Refresh failed: origin didn't answer in 60 s"
+    );
+    expect(say({ error: "tea: no way in", failed: ["tea"] })).toBe(
+      "Not all fetched: tea: no way in"
+    );
   });
 
   test("Read again, at once", () => {

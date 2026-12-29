@@ -18,7 +18,6 @@ import {
   Link,
   Monitor,
   Pencil,
-  Picture,
   PullRequest,
   Swatches,
   Volume,
@@ -369,13 +368,7 @@ interface Section {
  * The sidebar names them all, and a press, or the arrows from the search, shows one's rows, in a dialog that stays as large.
  */
 const APP: Section[] = [
-  { Rows: Look, icon: <Swatches size={15} />, id: "look", title: "Look" },
-  {
-    Rows: Background,
-    icon: <Picture size={15} />,
-    id: "background",
-    title: "Background",
-  },
+  { Rows: Looks, icon: <Swatches size={15} />, id: "look", title: "Look" },
   {
     Rows: Motion,
     icon: <Volume size={15} />,
@@ -602,6 +595,16 @@ function Look() {
         />
       </Row>
     </Groups>
+  );
+}
+
+/** How it looks: its theme and size, then the picture behind it. */
+function Looks() {
+  return (
+    <>
+      <Look />
+      <Background />
+    </>
   );
 }
 

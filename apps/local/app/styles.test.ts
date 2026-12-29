@@ -137,3 +137,8 @@ test("code among words that came or went has their color, not its own grey", () 
     /:is\(\.says, \.onetitle\) :is\(ins, del\) code,\n[^{]*\{\n {2}background: none;/
   );
 });
+
+test("the top bar is as wide as the window, so Overview's scrollbar moves nothing in it, and makes no other", () => {
+  expect(rule(".topbar")).toContain("width: calc(100 * var(--vw));");
+  expect(rule(".shell")).toContain("overflow: clip;");
+});

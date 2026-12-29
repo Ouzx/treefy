@@ -228,7 +228,21 @@ describe("syncing with the remote (ADR-117)", () => {
       fetch: async (top) => {
         runs++;
         if (move) {
-          git(top, "update-ref", "refs/remotes/origin/wt/new", "HEAD");
+          // A branch here is known here: only what no branch had is new
+          git(top, "update-ref", "refs/remotes/origin/wt/known", "HEAD");
+          let at = "HEAD";
+          for (const says of ["one", "two"]) {
+            at = git(
+              top,
+              "commit-tree",
+              "-p",
+              at,
+              "-m",
+              says,
+              "HEAD^{tree}"
+            ).trim();
+          }
+          git(top, "update-ref", "refs/remotes/origin/wt/new", at);
         }
         return true;
       },
@@ -243,10 +257,14 @@ describe("syncing with the remote (ADR-117)", () => {
         "content-type": "application/json",
       })
     ).json();
-    expect([runs, fresh.moved]).toEqual([2, true]);
+    expect([runs, fresh.moved, fresh.commits]).toEqual([2, true, 2]);
     expect(Date.parse(fresh.at)).toBeGreaterThanOrEqual(Date.parse(first.at));
     // Answered again, it moved nothing for the tab that asks
-    expect(await (await sync(send)).json()).toEqual({ ...fresh, moved: false });
+    expect(await (await sync(send)).json()).toEqual({
+      at: fresh.at,
+      remote: true,
+      moved: false,
+    });
     expect(runs).toBe(2);
   });
 });
@@ -309,6 +327,7 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
       at: expect.any(String),
       remote: true,
       moved: true,
+      commits: 1,
     });
     await json("/api/prs?inside=1&again=1");
     expect(await web()).toMatchObject({ origin: true, labels: ["tea"] });
@@ -341,6 +360,7 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
       at: expect.any(String),
       remote: true,
       moved: true,
+      commits: 1,
       error: "app: could not read from remote repository",
       failed: ["app"],
     });

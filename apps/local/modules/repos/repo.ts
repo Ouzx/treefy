@@ -201,19 +201,39 @@ export const repoAt = (
     const there = join(top, at);
     const branches = () =>
       io.git(["-C", there, "for-each-ref", "refs/remotes"]).catch(() => "");
+    /** The commits on the remote's branches now that none of them had before, nor any branch here. */
+    const since = async (was: string) => {
+      const old = was
+        .split("\n")
+        .flatMap((l) => l.split(" ", 1).filter(Boolean));
+      const n = await io
+        .git([
+          "-C",
+          there,
+          "rev-list",
+          "--count",
+          "--remotes",
+          "--not",
+          "--branches",
+          ...new Set(old),
+        ])
+        .catch(() => "0");
+      return Number(n) || 0;
+    };
     let error: string | undefined;
     const before = await branches();
     const remote = await fetch(there).catch(
       (e: unknown) => ((error = message(e)), true)
     );
     const changed = (await branches()) !== before;
+    const commits = changed ? await since(before) : 0;
     await prsIn(at)
       .again()
       .catch(() => {});
     if (unread.has(there)) {
       error ??= "GitHub didn't answer for its PRs: the ones read before stay";
     }
-    return { name: basename(there), remote, changed, error };
+    return { name: basename(there), remote, changed, commits, error };
   };
   const syncAll = async (): Promise<Synced> => {
     const inner = await submodules(io, top).catch(() => []);
@@ -223,10 +243,12 @@ export const repoAt = (
       syncOne
     );
     const failed = all.filter((r) => r.error !== undefined);
+    const commits = all.reduce((n, r) => n + r.commits, 0);
     return (last = {
       at: new Date().toISOString(),
       remote: all.some((r) => r.remote),
       moved: all.some((r) => r.changed),
+      ...(commits && { commits }),
       ...(failed.length && {
         error: failed
           .map((r) => (inner.length ? `${r.name}: ${r.error}` : r.error!))
@@ -239,7 +261,7 @@ export const repoAt = (
   };
   const sync = (again = false) =>
     !again && !syncing && last && Date.now() - Date.parse(last.at) < SYNC_EVERY
-      ? Promise.resolve({ ...last, moved: false })
+      ? Promise.resolve({ ...last, moved: false, commits: undefined })
       : (syncing ??= syncAll().finally(() => (syncing = undefined)));
   // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
   const lanes = keep(

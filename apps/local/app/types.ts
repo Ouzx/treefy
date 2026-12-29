@@ -354,6 +354,8 @@ export interface Synced {
   at: string;
   remote: boolean;
   moved?: boolean;
+  /** The commits it brought here, of every repo. */
+  commits?: number;
   error?: string;
   failed?: string[];
 }

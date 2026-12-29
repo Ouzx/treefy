@@ -63,7 +63,7 @@ const picture = (page: Page, colors: string[]) =>
     });
     return c.toDataURL("image/png").split(",")[1]!;
   }, colors);
-const settings = async (page: Page, section = "Background") => {
+const settings = async (page: Page, section = "Look") => {
   await expect(page.locator(".ix, .chg").first()).toBeVisible();
   await page.keyboard.press("p");
   await page.getByRole("tab", { name: section }).click();
@@ -390,7 +390,7 @@ test("moving, off at first: layers that are ready go by a transform and their op
   await page.getByRole("switch", { name: "Reduce motion" }).click();
   await expect(layers).toHaveCount(0);
   await expect(backdrop(page)).toHaveCount(1);
-  await page.getByRole("tab", { name: "Background" }).click();
+  await page.getByRole("tab", { name: "Look" }).click();
   await expect(moving).toBeDisabled();
   await pick(page, "None");
   await expect(moving).toHaveCount(0);

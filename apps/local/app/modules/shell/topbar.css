@@ -3,6 +3,9 @@
   position: sticky;
   top: 0;
   z-index: 40;
+  /* As wide as the window whatever scrolls: Overview is the one page that scrolls the window itself, and its scrollbar, over the bar's
+     padding, would else move all that stands at the right by its width as you come and go (ADR-171) */
+  width: calc(100 * var(--vw));
   border-bottom: 1px solid var(--border);
 }
 .bar {
@@ -128,5 +131,5 @@
    never cuts a menu off */
 .shell {
   min-height: calc(100 * var(--vh));
-  overflow-y: clip;
+  overflow: clip;
 }
