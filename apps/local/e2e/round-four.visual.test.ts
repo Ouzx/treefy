@@ -275,3 +275,76 @@ test("the Lab: each setting does what it says, and none is on at first", async (
   await expect(page.locator(".toast")).toContainText("Double Space is on");
   expect(await done()).toBe(before);
 });
+
+test("the session's tab and its window are dragged to a side and a height, and stay there; a small move is a press", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const more = { lines: "whole", minimap: "on" };
+  await open(
+    page,
+    `#review?${STEEP}`,
+    "dark",
+    undefined,
+    undefined,
+    false,
+    more
+  );
+  const tab = page.locator(".edgetab");
+  const dock = page.locator(".dock");
+  const drag = async (from: [number, number], to: [number, number]) => {
+    await page.mouse.move(...from);
+    await page.waitForTimeout(400);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 8 });
+    await page.mouse.up();
+    await page.mouse.move(700, 880);
+    await page.waitForTimeout(700);
+  };
+  const box = async (css: string) => (await page.locator(css).boundingBox())!;
+  // What shows of it, from the scrollbar's room to the cards and their minimaps
+  const clear = async (css: string) => {
+    const at = await box(css);
+    const maps = await page
+      .locator(".minimap.on canvas")
+      .evaluateAll((all) =>
+        all.map((x) => x.getBoundingClientRect()).map((r) => [r.left, r.right])
+      );
+    return { at, maps: maps as [number, number][] };
+  };
+
+  await drag([6, 450], [1300, 250]);
+  await expect(dock).toHaveCount(0);
+  await expect(tab).toHaveClass(/right/);
+  const t = await clear(".edgetab");
+  expect(Math.round(t.at.y + t.at.height / 2)).toBeCloseTo(250, -1);
+  // Its shown end: 14 px, 16 from the edge
+  expect(t.maps.length).toBeGreaterThan(0);
+  for (const [, right] of t.maps) {
+    expect(right).toBeLessThanOrEqual(1440 - 16 - 14);
+  }
+  // There again after a reload, and a press that slips a little opens it
+  await page.reload();
+  await expect(tab).toHaveClass(/right/);
+  await page.waitForTimeout(1200);
+  await page.mouse.move(1417, 250);
+  await page.waitForTimeout(400);
+  await page.mouse.down();
+  await page.mouse.move(1414, 252);
+  await page.mouse.up();
+  await expect(dock).toBeVisible();
+  await page.waitForTimeout(1200);
+  const w = await clear(".dock");
+  for (const [left] of w.maps) {
+    expect(w.at.x + w.at.width).toBeLessThanOrEqual(left);
+  }
+  expect(w.at.y).toBeGreaterThanOrEqual(8);
+  // By its head, back to the left, lower down; its buttons are still pressed
+  await drag([w.at.x + 200, w.at.y + 20], [260, 500]);
+  await expect(dock).toBeVisible();
+  await expect(dock).toHaveClass(/left/);
+  expect((await box(".dock")).x).toBe(16);
+  await dock.getByRole("button", { name: "Fold the review session" }).click();
+  await expect(dock).toHaveCount(0);
+  await expect(tab).toHaveClass(/left/);
+});

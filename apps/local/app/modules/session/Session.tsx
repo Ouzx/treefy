@@ -63,6 +63,7 @@ import { startTour, touring } from "../help/Tour";
 import { notedOn } from "../record/names";
 import { Images, keepImage, Large, pasted } from "./Images";
 import { dropped, NoteBox, takeDraft } from "./NoteBox";
+import { dragSide, held, useClear } from "./side";
 import { fitSize } from "./size";
 
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
@@ -384,18 +385,24 @@ export function SessionDock() {
 }
 
 /**
- * The session's tab, its end alone in sight at the window's left edge, with how many notes are open: the pointer, the keys' focus or the
- * tour's step on it slide out the rest.
+ * The session's tab, its end alone in sight at the window's side, with how many notes are open: the pointer, the keys' focus or the
+ * tour's step on it slide out the rest. Dragged, it sticks to the side it's let go nearest to, at that height (side.ts, ADR-171).
  */
 function SessionTab() {
   const open = notes.value.filter((n) => !n.resolved).length;
   const t = tourHere.value;
   const shown =
     t && TOURS.find((x) => x.name === t.name)?.steps[t.step]?.target;
+  const tab = useRef<HTMLButtonElement>(null);
+  const { side, y } = held.value;
+  useClear(tab, 16, 14);
   return (
     <button
+      ref={tab}
       type="button"
-      class={`edgetab ${open ? "some" : ""} ${shown === ".edgetab" ? "out" : ""}`}
+      class={`edgetab ${side} ${open ? "some" : ""} ${shown === ".edgetab" ? "out" : ""}`}
+      style={{ "--y": y }}
+      onPointerDown={(e) => dragSide(e, tab.current)}
       onClick={() => (sessionOpen.value = true)}
       {...tip("Your notes for your agent", "session")}
       aria-label={`Your notes for your agent, ${open} open`}
@@ -526,13 +533,15 @@ function Dock() {
       nextKind.value = undefined;
       compose({ text: was.text, images: was.images, fix: undefined });
     });
-  // Its size, dragged from its right or bottom edge or the corner they share, kept in this browser, within the window; centered at the
-  // left, it grows up as much as down, its foot staying under the pointer
+  // Its size, dragged from its inner or bottom edge or the corner they share, kept in this browser, within the window; held by its
+  // middle, it grows up as much as down, its foot staying under the pointer
   const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
     keep.get("treefy:session-size", undefined)
   );
   useEffect(() => keep.set("treefy:session-size", size), [size]);
   const dock = useRef<HTMLElement>(null);
+  const at = held.value;
+  useClear(dock, 24);
   const drag = (e: PointerEvent, x: boolean, y: boolean) => {
     const el = dock.current;
     if (!el || e.button !== 0) {
@@ -544,7 +553,9 @@ function Dock() {
     const move = (m: PointerEvent) =>
       setSize(
         fitSize(
-          x ? r.width + m.clientX - sx : r.width,
+          x
+            ? r.width + (m.clientX - sx) * (at.side === "left" ? 1 : -1)
+            : r.width,
           y ? r.height + 2 * (m.clientY - sy) : r.height
         )
       );
@@ -691,15 +702,16 @@ function Dock() {
   return (
     <section
       ref={dock}
-      class={`dock ${over.value ? "over" : ""}`}
+      class={`dock ${at.side} ${over.value ? "over" : ""}`}
       role="dialog"
       aria-label="Review session"
-      style={
-        size && {
-          width: `${fitSize(size.w, size.h).w}px`,
-          height: `${fitSize(size.w, size.h).h}px`,
-        }
-      }
+      style={{
+        "--y": at.y,
+        ...(size && {
+          "--dw": `${fitSize(size.w, size.h).w}px`,
+          "--dh": `${fitSize(size.w, size.h).h}px`,
+        }),
+      }}
     >
       {/* Its right and bottom edges and their corner resize it, as a window's do */}
       <div
@@ -717,7 +729,15 @@ function Dock() {
         aria-hidden="true"
         onPointerDown={(e) => drag(e, true, true)}
       />
-      <header class="dockh">
+      <header
+        class="dockh"
+        // Dragged by its head, as its tab is; a phone's stays at its foot
+        onPointerDown={(e) =>
+          !(e.target as Element).closest("input, .iconbtn") &&
+          innerWidth > 560 &&
+          dragSide(e, dock.current)
+        }
+      >
         <Message size={15} />
         {naming ? (
           <input

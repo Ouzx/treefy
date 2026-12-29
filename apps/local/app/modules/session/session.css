@@ -42,13 +42,19 @@
   --rs-soft: color-mix(in srgb, var(--rs-a) 14%, transparent);
 }
 .dock {
+  --dw: min(424px, calc(calc(100 * var(--vw)) - 32px));
+  --dh: min(600px, calc(calc(100 * var(--vh)) - 120px));
   position: fixed;
+  /* Held at a side by its middle, all of it in the window (side.ts) */
   left: max(16px, env(safe-area-inset-left, 0px));
-  inset-block: 0;
-  margin-block: auto;
+  top: clamp(
+    8px,
+    calc(100 * var(--vh) * var(--y, 0.5) - var(--dh) / 2),
+    max(8px, calc(100 * var(--vh) - var(--dh) - 8px))
+  );
   z-index: 80;
-  width: min(424px, calc(calc(100 * var(--vw)) - 32px));
-  height: min(600px, calc(calc(100 * var(--vh)) - 120px));
+  width: var(--dw);
+  height: var(--dh);
   display: flex;
   flex-direction: column;
   border: 1px solid color-mix(in srgb, var(--rs-a) 16%, var(--border));
@@ -59,14 +65,31 @@
   transform-origin: left center;
   animation: dock-in var(--duration-medium) var(--ease-spring);
 }
+/* At the right it's left of a scrollbar and the cards' minimaps, and still in the window */
+.dock.right {
+  left: auto;
+  right: min(
+    var(--clear, 24px),
+    max(16px, calc(100 * var(--vw) - var(--dw) - 16px))
+  );
+  transform-origin: right center;
+}
+.dockh {
+  cursor: grab;
+}
+.dragged,
+.dragged * {
+  cursor: grabbing;
+}
 /* A phone's: at its foot, near the thumb */
 @media (max-width: 560px) {
-  .dock {
-    inset-block: auto max(16px, env(safe-area-inset-bottom, 0px));
+  .dock,
+  .dock.right {
+    inset: auto auto max(16px, env(safe-area-inset-bottom, 0px)) 16px;
     transform-origin: left bottom;
   }
 }
-/* Its right and bottom edges and their corner resize it, as a window's do (modules/session/size.ts#fitSize) */
+/* Its right and bottom edges, the left one at the right side, and their corner resize it, as a window's do (modules/session/size.ts#fitSize) */
 .dock-grip {
   position: absolute;
   z-index: 2;
@@ -92,6 +115,19 @@
   width: 16px;
   height: 16px;
   cursor: nwse-resize;
+}
+.dock.right > .dock-grip.right {
+  right: auto;
+  left: 0;
+}
+.dock.right > .dock-grip.foot {
+  left: 16px;
+  right: 0;
+}
+.dock.right > .dock-grip.corner {
+  right: auto;
+  left: 0;
+  cursor: nesw-resize;
 }
 /* Its name, a double-click on it a field: Enter keeps it, Esc leaves it */
 .dock .dname {
