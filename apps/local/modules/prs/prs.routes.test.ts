@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
@@ -15,7 +16,7 @@ import type {
 import { start, PR, fixture } from "../../shared/fixture";
 import { io } from "../../shared/io";
 import { fetchRemote } from "../repos/sync";
-import { lanes } from "./lanes";
+import { lanes, lanesHere } from "./lanes";
 import type { Gh } from "./prs";
 
 /** What gh says of PR 7 as an action on it is sent, but for its head. */
@@ -1001,6 +1002,22 @@ describe("where work stands", () => {
       )
     ).json()) as Lanes;
     expect(fresh.lanes.find((x) => x.name === "b")?.ahead).toBe(4);
+  });
+
+  test("in a workspace, the lanes of each repo inside it too, by its path (ADR-171)", async () => {
+    const ws = repo({ "README.md": "ws\n" });
+    const lib = repo({ "a.ts": "a\n" });
+    git(lib, "checkout", "-q", "-b", "wt/lid");
+    commit(lib, { "a.ts": "b\n" }, "a lid");
+    git(lib, "checkout", "-q", "main");
+    git(ws, "submodule", "add", "-q", lib, "lib");
+    git(join(ws, "lib"), "branch", "wt/lid", "origin/wt/lid");
+    const l = await lanesHere(io, ws);
+    expect(l.lanes).toEqual([]);
+    expect(
+      l.inside?.map((x) => [x.repo, x.base, x.lanes.map((y) => y.name)])
+    ).toEqual([["lib", "main", ["wt/lid"]]]);
+    expect((await lanesHere(io, lib)).inside).toBeUndefined();
   });
 
   test("the lanes are bounded: the branches with the newest commits, and how many more there are", async () => {

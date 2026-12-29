@@ -376,6 +376,8 @@ export interface Lanes {
   /** Each branch but the base, the newest commit first, a few dozen at most; `more` says how many were left out. */
   lanes: Lane[];
   more: number;
+  /** In a workspace, the same of each repo inside it, by its path from the top (ADR-171). */
+  inside?: (Lanes & { repo: string })[];
 }
 
 /** A branch as the lanes draw it: where it left the base, how far ahead and behind it is, what it was built on, where it's checked out. */

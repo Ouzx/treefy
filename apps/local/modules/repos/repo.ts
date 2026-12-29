@@ -11,7 +11,7 @@ import { io } from "../../shared/io";
 import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
-import { lanes as lanesOf } from "../prs/lanes";
+import { lanesHere } from "../prs/lanes";
 import { basesOf, graphIn, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
@@ -265,7 +265,7 @@ export const repoAt = (
       : (syncing ??= syncAll().finally(() => (syncing = undefined)));
   // Where the work stands: each branch against the base, read again behind the copy kept, as a project is
   const lanes = keep(
-    () => lanesOf(io, top),
+    () => lanesHere(io, top),
     0,
     disk("lanes"),
     async () => {

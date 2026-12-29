@@ -14,7 +14,7 @@ import { describe, expect, test } from "vitest";
 
 import { project } from "../../shared/data";
 import { io } from "../../shared/io";
-import { lanes } from "../prs/lanes";
+import { lanesHere } from "../prs/lanes";
 import {
   holding,
   lanesStamp,
@@ -96,7 +96,7 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
           said(project(io, w.top)).then(
             (x) => ["project", { said: x, stamp: projectStamp(scene) }] as const
           ),
-          said(lanes(io, w.top)).then(
+          said(lanesHere(io, w.top)).then(
             (x) => ["lanes", { said: x, stamp: lanesStamp(scene) }] as const
           ),
         ])

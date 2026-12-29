@@ -416,6 +416,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the lane under the pointer lit and the rest dimmed; pressed, it opens its review; read again as the server tells a change
 │   │   │     a lane there for uncommitted changes alone stands for its worktree: its section, its review read ahead and opened (apps/local/app/shared/inbox.ts#laneEntry)
 │   │   │     with no branch ahead, it isn't there (apps/local/app/modules/overview/Lanes.tsx)
+│   │   │     in a workspace, one graph of every repo's branches, the newest work first: each repo's base and lanes one under another, its lines in the color its avatar and its PRs' chips have; the ones with no work a line, +3 repos, that opens (ADR-171, apps/local/modules/prs/lanes.ts#lanesHere, apps/local/app/modules/overview/lanes.css, apps/local/modules/repos/repo.ts, apps/local/modules/repos/scene.ts#lanesStamp)
 │   │   └── Read ahead on intent → a row the pointer rests on 65 ms has its review read, as instant.page waits, so pressing it opens at once; leaving first cancels it → apps/local/app/shared/intent.ts#intent
 │   │         one pointer for the page: resting on another row waits its time again, for that one only (apps/local/app/shared/intent.ts#pointer, apps/local/app/shared/intent.ts#REST)
 │   │         the inbox's rows, the lanes', the merge order's and the recent commits', each through the one read a review has (apps/local/app/store.ts#loadReview, apps/local/app/modules/overview/Lanes.tsx#LaneGraph)

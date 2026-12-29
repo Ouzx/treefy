@@ -109,6 +109,63 @@ button.lg-row:active {
   stroke-width: 2;
   stroke-linecap: round;
 }
+/* A repo's lines in its own color, in a workspace; a tip still in its section's */
+.lg-repo :is(.lg-base, .lg-older, .lg-line) {
+  stroke: var(--repo);
+}
+.lg-repo .lg-line {
+  opacity: 0.7;
+}
+.lg-repo .lg-lane.hot .lg-line {
+  opacity: 1;
+}
+.lg-repo .lg-dot.base.tip {
+  fill: var(--repo);
+}
+.lg-of {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+.lg-of::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--repo);
+}
+.lg-of + .lg-name {
+  color: var(--fg-3);
+}
+.lg-more {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: none;
+  text-align: left;
+  transition:
+    background-color var(--duration-quick) var(--ease-smooth-out),
+    color var(--duration-quick) var(--ease-smooth-out);
+}
+.lg-more:hover {
+  background: var(--bg-2);
+  color: var(--fg);
+}
+.lg-more > svg {
+  transition: rotate var(--duration-fast) var(--ease-smooth-out);
+}
+.lg-more[aria-expanded="true"] > svg {
+  rotate: 90deg;
+}
 .lg-older {
   fill: none;
   stroke: var(--fg-3);

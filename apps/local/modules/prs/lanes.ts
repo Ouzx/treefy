@@ -1,3 +1,6 @@
+import { join } from "node:path";
+
+import { each, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import type { Lane, Lanes } from "../../app/types";
@@ -107,4 +110,19 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     lanes: list,
     more: Math.max(0, others.length - most),
   };
+}
+
+/** The same of a workspace: its own, and each repo's inside it, one that can't be read left out (ADR-171). */
+export async function lanesHere(io: Io, root: string): Promise<Lanes> {
+  const inner = await submodules(io, root).catch(() => []);
+  const [own, inside] = await Promise.all([
+    lanes(io, root),
+    each(inner, 6, async ([, prefix]) => {
+      const repo = prefix.slice(0, -1);
+      const its = await lanes(io, join(root, repo)).catch(() => undefined);
+      return its ? [{ ...its, repo }] : [];
+    }),
+  ]);
+  const here = inside.flat();
+  return { ...own, ...(here.length && { inside: here }) };
 }

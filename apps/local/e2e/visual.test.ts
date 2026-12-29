@@ -3531,6 +3531,34 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
+  test("where work stands is one graph of every repo, a line and a color each; the ones with no work are a line that opens (ADR-171)", async ({
+    page,
+  }) => {
+    await openQuay(page, "#overview");
+    const graph = page.locator(".lanes");
+    const bases = graph.locator(".lg-row.base .lg-of");
+    await expect(bases).toHaveCount(2);
+    expect((await bases.allTextContents()).toSorted()).toEqual([
+      "quay-api",
+      "quay-web",
+    ]);
+    await expect(graph.locator("button.lg-row")).toHaveCount(4);
+    const colors = await graph
+      .locator(".lg-base")
+      .evaluateAll((all) => all.map((x) => getComputedStyle(x).stroke));
+    expect(new Set(colors).size).toBe(2);
+    const more = graph.getByRole("button", { name: "+1 repo" });
+    await more.click();
+    await expect(bases).toHaveCount(3);
+    await expect(graph.locator(".lg-row.base").last()).toContainText(
+      "no work past its base"
+    );
+    expect(await overflow(page)).toEqual([]);
+    // A lane opens its change, whichever repo it's in
+    await graph.locator("button.lg-row", { hasText: "wt/empty-berth" }).click();
+    await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fempty-berth/);
+  });
+
   test("a piece of work by its title, its agent's or yours: yours is written in place, wins, and names it in the change switcher too (ADR-171)", async ({
     page,
   }) => {
