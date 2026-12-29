@@ -15,6 +15,7 @@ import {
   thumb,
   thumbOf,
 } from "./picture";
+import { SCENES } from "./scenes";
 
 /** The most a picture is blurred, in pixels: past it, only its colors are left. */
 const MOST = 40;
@@ -98,7 +99,8 @@ export function Background() {
       document.removeEventListener("paste", paste, true);
     };
   }, [mayKeep]);
-  const ours = picture !== "yours" && picture !== "none";
+  const scene =
+    picture === "yours" || picture === "none" ? undefined : SCENES[picture];
   return (
     <Groups>
       <h4>Background</h4>
@@ -159,13 +161,13 @@ export function Background() {
           </button>
         </Row>
       )}
-      {ours && (
+      {!!scene?.moves.length && (
         <Row
           label="Moving"
           hint={
             still()
               ? "Reduce motion holds it still."
-              : "It lives, slowly: mist drifts, light turns, a window goes dark."
+              : "It lives, slowly: mist drifts, light turns, a window goes dark, blobs wander."
           }
         >
           <Toggle
@@ -176,7 +178,7 @@ export function Background() {
           />
         </Row>
       )}
-      {picture !== "none" && (
+      {picture !== "none" && !scene?.sharp && (
         <Row label="Blur" hint="Of the picture alone.">
           <span class="vol">
             <input

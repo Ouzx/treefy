@@ -142,7 +142,7 @@ export const COLORS = [
   },
 ] as const;
 
-/** The pictures treefy draws itself, each a place, in the colors of the theme in use (modules/background/scenes.ts): the wood first, the default. */
+/** The pictures treefy draws itself, places and then plain grounds, in the colors of the theme in use (modules/background/scenes.ts): the wood first, the default. */
 export const PICTURES = [
   { id: "ours", name: "The wood" },
   { id: "lake", name: "The lake" },
@@ -150,6 +150,9 @@ export const PICTURES = [
   { id: "north", name: "The north" },
   { id: "city", name: "The city" },
   { id: "deep", name: "The deep" },
+  { id: "dots", name: "Dots" },
+  { id: "grid", name: "Grid" },
+  { id: "blobs", name: "Blobs" },
 ] as const;
 
 /** How the app looks and behaves, kept in this browser. */

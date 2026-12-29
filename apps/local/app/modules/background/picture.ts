@@ -189,7 +189,10 @@ async function show(
   const from = scene?.paint ?? own.peek();
   const look = wearing();
   const el =
-    from && (await made(from, frameOf(blur), look, on).catch(() => undefined));
+    from &&
+    (await made(from, frameOf(scene?.sharp ? 0 : blur), look, on).catch(
+      () => undefined
+    ));
   if (!el || !on()) {
     return;
   }

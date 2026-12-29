@@ -39,6 +39,18 @@
 .moves.back {
   animation: way-back 32s steps(32) infinite;
 }
+/* A blob's way is longer, round and not along, its layer larger by as much */
+.moves:is(.roam, .stray) {
+  inset: -20%;
+  width: 140%;
+  height: 140%;
+}
+.moves.roam {
+  animation: way-roam 48s steps(48) infinite;
+}
+.moves.stray {
+  animation: way-stray 56s steps(56) infinite;
+}
 .moves.sway {
   transform-origin: 60% 0;
   animation: way-sway 24s steps(24) infinite;
@@ -103,6 +115,60 @@
   75% {
     opacity: 1;
     transform: translate(7%, -1.5%);
+  }
+}
+@keyframes way-roam {
+  0%,
+  100% {
+    transform: translate(0%, 0%);
+  }
+  12.5% {
+    transform: translate(7%, -5%);
+  }
+  25% {
+    transform: translate(13%, 0%);
+  }
+  37.5% {
+    transform: translate(11%, 8%);
+  }
+  50% {
+    transform: translate(3%, 12%);
+  }
+  62.5% {
+    transform: translate(-6%, 9%);
+  }
+  75% {
+    transform: translate(-11%, 2%);
+  }
+  87.5% {
+    transform: translate(-7%, -3%);
+  }
+}
+@keyframes way-stray {
+  0%,
+  100% {
+    transform: translate(0%, 0%);
+  }
+  12.5% {
+    transform: translate(-6%, 5%);
+  }
+  25% {
+    transform: translate(-12%, 2%);
+  }
+  37.5% {
+    transform: translate(-14%, -6%);
+  }
+  50% {
+    transform: translate(-8%, -12%);
+  }
+  62.5% {
+    transform: translate(2%, -11%);
+  }
+  75% {
+    transform: translate(9%, -5%);
+  }
+  87.5% {
+    transform: translate(6%, 1%);
   }
 }
 @keyframes way-sway {

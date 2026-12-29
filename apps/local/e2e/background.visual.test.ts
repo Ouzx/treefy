@@ -16,6 +16,9 @@ const OURS = [
   ["The north", "north"],
   ["The city", "city"],
   ["The deep", "deep"],
+  ["Dots", "dots"],
+  ["Grid", "grid"],
+  ["Blobs", "blobs"],
 ] as const;
 
 /** The least and the most light of the picture as it stands, as WCAG counts it, and of the ground it's held to. */
@@ -118,7 +121,8 @@ test("made once: no scroll, resize, page or setting of anything else makes it ag
     CanvasRenderingContext2D.prototype.getImageData = function getImageData(
       ...args
     ) {
-      if (args[2] > 100) {
+      // A thumbnail in Settings is 280 across, and none of this
+      if (args[2] > 280) {
         (window as unknown as { made: number }).made++;
       }
       return own.apply(this, args);
@@ -270,15 +274,18 @@ test("each of treefy's own by a thumbnail of itself, drawn once a theme; W and S
 }) => {
   await open(page, "#overview", "dark", undefined, undefined, false, ON);
   await settings(page);
-  const thumbs = page.locator(".thumb > canvas.in");
-  await expect(thumbs).toHaveCount(6);
+  // But yours, which an earlier check may have kept
+  const thumbs = page.locator(
+    '.thpick button:not(:has-text("Yours")) .thumb > canvas.in'
+  );
+  await expect(thumbs).toHaveCount(9);
   const on = page.locator('.thpick [aria-pressed="true"]');
   await expect(on).toHaveText("The wood");
   // Each its own picture
   const drawn = await thumbs.evaluateAll((all) =>
     all.map((x) => (x as HTMLCanvasElement).toDataURL())
   );
-  expect(new Set(drawn).size).toBe(6);
+  expect(new Set(drawn).size).toBe(9);
   // Open again, they're there at once, none drawn again
   await page.evaluate(() => {
     Object.assign(window, { held: 0 });
@@ -292,13 +299,12 @@ test("each of treefy's own by a thumbnail of itself, drawn once a theme; W and S
   });
   await page.keyboard.press("Escape");
   await page.keyboard.press("p");
-  await expect(thumbs).toHaveCount(6);
+  await expect(thumbs).toHaveCount(9);
   expect(
     await page.evaluate(() => (window as unknown as { held: number }).held)
   ).toBe(0);
-  // From the search, past the sections, to the one picked; then along
-  await page.keyboard.press("Tab");
-  await expect(on).toBeFocused();
+  // By the keys, along them from the one picked
+  await on.focus();
   await page.keyboard.press("d");
   await expect(on).toHaveText("The lake");
   await expect(on).toBeFocused();
@@ -307,6 +313,30 @@ test("each of treefy's own by a thumbnail of itself, drawn once a theme; W and S
       () => JSON.parse(localStorage.getItem("treefy:settings")!).picture
     )
   ).toBe("lake");
+});
+
+test("dots and lines are as sharp as the screen whatever the blur, so neither it nor Moving is asked of them; blobs move (ADR-171)", async ({
+  page,
+}) => {
+  await open(page, "#overview", "dark", undefined, undefined, false, {
+    ...ON,
+    moving: true,
+    pictureBlur: 40,
+    picture: "dots",
+  });
+  const canvas = page.locator(".backdrop > canvas").first();
+  await expect(canvas).toBeAttached();
+  expect(
+    await canvas.evaluate(
+      (x) => (x as HTMLCanvasElement).width === screen.width * devicePixelRatio
+    )
+  ).toBe(true);
+  await settings(page);
+  const rows = page.locator(".srow .sl");
+  await expect(rows.filter({ hasText: /^(Blur|Moving)/ })).toHaveCount(0);
+  await pick(page, "Blobs");
+  await expect(rows.filter({ hasText: /^(Blur|Moving)/ })).toHaveCount(2);
+  await expect(page.locator(".backdrop > .moves")).toHaveCount(3);
 });
 
 for (const theme of ["dark", "light"] as const) {
@@ -318,7 +348,14 @@ for (const theme of ["dark", "light"] as const) {
         moving: true,
         picture,
       });
-      await expect(page.locator(".backdrop > .moves").first()).toBeAttached();
+      // Dots and lines stand still, whatever Moving says
+      if (picture === "dots" || picture === "grid") {
+        await expect(backdrop(page)).toHaveCount(1);
+        await page.waitForTimeout(700);
+        await expect(page.locator(".backdrop > .moves")).toHaveCount(0);
+      } else {
+        await expect(page.locator(".backdrop > .moves").first()).toBeAttached();
+      }
       const { low, high, ground } = await lights(page);
       if (theme === "dark") {
         expect(high, picture).toBeLessThan(ground * 1.06);

@@ -22,12 +22,22 @@ export interface Paint {
   day: boolean;
 }
 
-/** How a layer goes once the pictures move (background.css): along and back, the other way, swung from its top, brighter and dimmer, or up. */
-export type Way = "drift" | "back" | "sway" | "breathe" | "glimmer" | "rise";
+/** How a layer goes once the pictures move (background.css): along and back, the other way, swung from its top, brighter and dimmer, up, or round about. */
+export type Way =
+  | "drift"
+  | "back"
+  | "sway"
+  | "breathe"
+  | "glimmer"
+  | "rise"
+  | "roam"
+  | "stray";
 
 /** One of treefy's own pictures: what stands still, and the large soft shapes that move over it where that's asked for, each a layer. */
 export interface Scene {
   paint(p: Paint): void;
+  /** Made of thin lines, which a blur would leave nothing of: it has none, and as many pixels as the screen. */
+  sharp?: true;
   moves: readonly { way: Way; paint(p: Paint): void }[];
 }
 

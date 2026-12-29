@@ -7,6 +7,8 @@
 .away .moves.breathe,
 .away .moves.glimmer,
 .away .moves.rise,
+.away .moves.roam,
+.away .moves.stray,
 .away .pchk.pending::after,
 .away .ma-edge.lit,
 .away .ma:hover .ma-edge.lit,
