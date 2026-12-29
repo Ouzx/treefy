@@ -348,3 +348,31 @@ test("the session's tab and its window are dragged to a side and a height, and s
   await expect(dock).toHaveCount(0);
   await expect(tab).toHaveClass(/left/);
 });
+
+test("a tab's icon plays once as the pointer comes onto it, each its own way, and never with Reduce motion", async ({
+  page,
+}) => {
+  await start(page, "#overview");
+  const icon = (name: string) =>
+    page
+      .locator(".tabs")
+      .getByRole("button", { name, exact: true })
+      .locator(".nav-i");
+  for (const name of ["Overview", "Review", "Wizard", "Diff", "PRs", "Files"]) {
+    await page
+      .locator(".tabs")
+      .getByRole("button", { name, exact: true })
+      .hover();
+    await expect(icon(name)).toHaveClass(/play/);
+    // Still under the pointer, it's over
+    await expect(icon(name)).not.toHaveClass(/play/);
+    await page.waitForTimeout(150);
+    await expect(icon(name)).not.toHaveClass(/play/);
+  }
+  await open(page, "#overview", "dark", undefined, undefined, false, {
+    still: true,
+  });
+  await page.getByRole("button", { name: "Docs", exact: true }).hover();
+  await page.waitForTimeout(100);
+  await expect(icon("Docs")).not.toHaveClass(/play/);
+});

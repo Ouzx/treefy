@@ -1,5 +1,4 @@
 import { Fragment } from "preact";
-import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useState } from "preact/hooks";
 
 import { Avatar, Empty, Loading, useEvery, useSlide } from "../../shared/bits";
@@ -7,20 +6,13 @@ import { Guard } from "../../shared/Guard";
 import {
   Alert,
   Arrow,
-  Branch,
   Check,
-  Code,
-  Columns,
-  Diff,
   Folder,
   Logo,
-  Orbit,
-  Pulse,
   Question,
   Refresh,
   Search,
   UpDown,
-  Wand,
 } from "../../shared/icons";
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
@@ -86,6 +78,7 @@ import { Sheet } from "../time/Sheet";
 import { Timer } from "../time/Timer";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
+import { NavIcon, playIcon } from "./navIcons";
 import { viewTo } from "./pages";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, zen } from "./zen";
@@ -99,49 +92,41 @@ const TABS: {
   view: Tab;
   label: string;
   says: string;
-  icon: ComponentChildren;
 }[] = [
   {
     view: "overview",
     label: "Overview",
     says: "Whose move each change waits on",
-    icon: <Pulse size={15} />,
   },
   {
     view: "review",
     label: "Review",
     says: "The change by its flows",
-    icon: <Columns size={15} />,
   },
   {
     view: "wizard",
     label: "Wizard",
     says: "The change a step at a time",
-    icon: <Wand size={15} />,
   },
   {
     view: "diff",
     label: "Diff",
     says: "The change file by file",
-    icon: <Diff size={15} />,
   },
   {
     view: "prs",
     label: "PRs",
     says: "Every PR and branch on one map",
-    icon: <Branch size={15} />,
   },
   {
     view: "files",
     label: "Files",
     says: "Every file, and the nodes that name it",
-    icon: <Code size={15} />,
   },
   {
     view: "docs",
     label: "Docs",
     says: "Every tree doc on one map",
-    icon: <Orbit size={15} />,
   },
 ];
 /** The first of the views at the right. */
@@ -533,9 +518,10 @@ export function Shell() {
                 aria-label={t.label}
                 aria-current={r.view === t.view ? "page" : undefined}
                 onClick={() => goView(t.view)}
+                onPointerEnter={(e) => playIcon(e.currentTarget)}
                 {...tip(t.says, t.view)}
               >
-                {t.icon}
+                <NavIcon of={t.view} />
                 <span class="tlbl">{t.label}</span>
               </button>
             </Fragment>
