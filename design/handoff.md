@@ -46,8 +46,6 @@ Decided for the owner, his to change:
 
 Checked in the cloud, on another Chromium than Playwright's own: the whole visual suite ran by hand and all passed, some on a second run, but for how each page looked, as the recorded pictures are only on his PC. The speed budgets passed by hand too. The pre-push hook skipped both: run `pnpm --filter @treefy/local test:visual` and `test:speed` on his PC, and look at what the first says changed before `--update-snapshots`. The mod's typecheck was skipped too. No real GitHub and no real workspace was behind any check.
 
-Left of it: the plugin draws `commit#1a2b3c4` as plain words, with no sign yet (`mod/view.tsx`).
-
 v0.45.0 is the calm overhaul: the app cut down to what a reviewer needs, then made faster and gone over by reviewers who had built none of it. It was built over v0.44.1 on Dec 25 to 27, in three rounds, each after the owner had used the one before.
 
 | Round | What it brought | Decisions |
@@ -65,8 +63,6 @@ What it costs, what keeps it fast and what the reviews found is in [[design/calm
 - **Pictures and words of the old app.** The README's pictures, the site's text and pictures, and the snapshots under `/try` still show treefy before the overhaul. This release leaves them so, though the snapshots are usually built again with one: they are updated when the owner asks ([[docs/operations]]).
 - **A verdict on a real GitHub.** It goes there in a new way, as a review of the commit you read, and `gh` was a stand-in in every check. Approve one throwaway PR first.
 - **macOS and Windows.** The app was never opened there.
-- **A section that only changed its place in its doc** counts as a change of its node (`packages/core/src/doc.ts#docDiff`), so Review and the Wizard show that node as changed with nothing marked. Leave it out of what's to check, or say that the section moved.
-- **A star of its own, added to a doc's prose,** is there to read but isn't marked as new (`apps/local/app/modules/review/prose.ts#marked`): Markdown's own signs are kept out of the marks, and one that stands for itself is taken for such a sign.
 
 ## Goal
 

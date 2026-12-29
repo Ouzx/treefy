@@ -31,7 +31,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     a Legend line's markers are its filters, by name, All first; the picked one again, back to All (mod/view.tsx#view)
 │   │     a marker no line uses has no filter (mod/view.tsx#model)
 │   ├── Code ............. a file and its symbol or line as a chip after the words, its folders in its picture's words alone → mod/view.tsx#view
-│   ├── References ....... pr#42, branch#wt/upload, repo#owner/name: an icon and the name in one blue, no chip (mod/view.tsx#prose)
+│   ├── References ....... pr#42, branch#wt/upload, repo#owner/name, commit#1a2b3c4: an icon and the name in one blue, no chip (mod/view.tsx#prose)
 │   │     a pull request with its source branch, pr#42@wt/upload: its number, then the branch's icon and name
 │   │     a row that holds one draws each word as an item, so the words still wrap as words
 │   ├── Chips ............ a value in mono, a picture of its kind before it, which says what it is; an HTTP method in a hue of its own, its path beside it; a reference to code one too → mod/view.tsx#chipSvg, mod/view.tsx#pictured, mod/view.tsx#METHOD
@@ -75,7 +75,7 @@ When a tree lays out choices for a decision, each option's node starts with its 
 
 ## References
 
-A pull request, a branch or a repo written by its notation, `pr#42`, `branch#wt/upload` or `repo#owner/name` (FORMAT.md), draws as the app draws them: its icon and its name, `#42`, `wt/upload`, `owner/name`, both in one blue, with nothing under them, so it reads as a reference without a chip. A pull request written with its source branch, `pr#42@wt/upload`, draws its icon and `#42`, then a branch's icon and `wt/upload`, in the same blue, the branch's name in the row's own weight: the branch can't be looked up as a reply draws, on the phone least of all, so the reply names it. A picture can't sit inside a run of text, so a row or a note that holds one draws each of its words as an item of its own, a space apart, a mark written against a word kept with it: the words still wrap as words. A bare `#42` or a number stays text, and one in backticks stays code.
+A pull request, a branch, a repo or a commit written by its notation, `pr#42`, `branch#wt/upload`, `repo#owner/name` or `commit#1a2b3c4` (FORMAT.md), draws as the app draws them: its icon and its name, `#42`, `wt/upload`, `owner/name`, both in one blue, with nothing under them, so it reads as a reference without a chip. A pull request written with its source branch, `pr#42@wt/upload`, draws its icon and `#42`, then a branch's icon and `wt/upload`, in the same blue, the branch's name in the row's own weight: the branch can't be looked up as a reply draws, on the phone least of all, so the reply names it. A picture can't sit inside a run of text, so a row or a note that holds one draws each of its words as an item of its own, a space apart, a mark written against a word kept with it: the words still wrap as words. A bare `#42` or a number stays text, and one in backticks stays code.
 
 ## Fold
 

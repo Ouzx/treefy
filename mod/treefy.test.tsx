@@ -986,6 +986,20 @@ test("a pull request, branch or repo written pr#, branch# or repo# draws as its 
   }
 });
 
+test("a commit written commit# draws as its icon and the seven digits it's known by", async ($) => {
+  const ui = await $.ui.mount({
+    ...reply(fenced(t("Story", "└── since commit#1a2b3c4d5e"))),
+    surface: SURFACES[0]!,
+  });
+  expect(pictures(await ui.drawn()).map((p) => p.props?.alt)).toContain(
+    "commit"
+  );
+  expect(
+    (await ui.find({ type: "Text", text: /^1a2b3c4$/ }))?.props
+  ).toMatchObject({ color: REF_HUE });
+  await ui.unmount();
+});
+
 test("a tree's name is the words after tree on its fence, a diff tree's after diff, its title; with none, no title", async ($) => {
   const named = t("```tree Why uploads retry", SMALL, "```");
   for (const surface of SURFACES) {

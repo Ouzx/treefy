@@ -138,11 +138,11 @@ export const HUES = [
   "#7b8798",
 ];
 /**
- * A pull request, branch or repo by its notation (pr#42, branch#wt/upload, repo#owner/name; a pull request with its source branch,
+ * A pull request, branch, repo or commit by its notation (pr#42, branch#wt/upload, repo#owner/name, commit#1a2b3c4; a pull request with its source branch,
  * pr#42@wt/upload): its icon and name, in one hue.
  */
 export const REF_HUE = "#4f86e0";
-const GH = /^(pr|branch|repo)#(.+)$/;
+const GH = /^(pr|branch|repo|commit)#(.+)$/;
 const isGh = (r: Run) => r.kind === "ref" && GH.test(r.text);
 /** Drawn with a picture before it: a pull request, branch or repo, a chip, or a reference to code, which is one. */
 const pictured = (r: Run) =>
@@ -541,11 +541,12 @@ const pillSvg = (marker: string, on = false, h = PH, title?: string) => {
 };
 
 /** A code reference's mark: brackets, in the host's ink. */
-/** A pull request's, branch's and repo's icon, drawn as the app draws them (apps/local/app/shared/icons.tsx), a repo as a book. */
+/** A pull request's, branch's, repo's and commit's icon, drawn as the app draws them (apps/local/app/shared/icons.tsx), a repo as a book. */
 const GH_ICON: Record<string, string> = {
   pr: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="19" r="2.2"/><path d="M6 7.2v9.6M18 16.8V9a3 3 0 0 0-3-3h-4m2-2.5L10.5 6 13 8.5"/>`,
   branch: `<circle cx="6" cy="5" r="2.2"/><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="7" r="2.2"/><path d="M6 7.2v9.6M18 9.2c0 5-6 4-11.2 8"/>`,
   repo: `<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20M9 2v7l2.5-2L14 9V2"/>`,
+  commit: `<circle cx="12" cy="12" r="4"/><path d="M2.5 12H8M16 12h5.5"/>`,
 };
 /** A chip's sign, by its kind, as the app and the site draw it (packages/look/marks.css), in the host's ink. */
 const CHIP_ICON: Record<string, string> = {
@@ -575,6 +576,7 @@ const GH_ALT: Record<string, string> = {
   pr: "pull request",
   branch: "branch",
   repo: "repo",
+  commit: "commit",
 };
 
 const isDiff = (src: string) => /^\s*(?:`{3,}|~{3,})\s*diff(?!\S)/.test(src);
@@ -692,7 +694,11 @@ export function view(
         <Box flexDirection="row" alignItems="center" columnGap={0.25}>
           {icon(kind)}
           <Text {...r.look} dimColor={false} color={REF_HUE} weight="medium">
-            {kind === "pr" ? `#${ref}` : ref}
+            {kind === "pr"
+              ? `#${ref}`
+              : kind === "commit"
+                ? ref.slice(0, 7)
+                : ref}
           </Text>
           {from && (
             <Box
