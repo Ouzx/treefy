@@ -44,7 +44,7 @@ test("an option's letter and a step's number each draw as their own span, in the
   expect(words!.props.style).toEqual({ "--o": undefined });
 });
 
-test("a PR a tree names draws the mark of how its merging stands, where it's one of the PRs read; else its words alone", () => {
+test("a PR a tree names draws the mark of how its merging stands, where it's one of the PRs read, in a chip that opens its card; else its sign", () => {
   const p = {
     id: "pr:7",
     number: 7,
@@ -58,15 +58,18 @@ test("a PR a tree names draws the mark of how its merging stands, where it's one
     at: "ws",
     g: { base: "main", prs: [p], source: "github" },
   } as unknown as typeof prs.graph.value;
-  const ref = (line: string) =>
-    drawn(line).find((x) => x.props.class === "s-ref")!.props.children;
-  const [mark, , words] = ref("it waits for pr#7@wt/send") as [
-    VNode<{ prs: unknown[] }>,
-    string,
-    string,
-  ];
-  expect([mark.props.prs, words]).toEqual([[p], "pr#7@wt/send"]);
-  expect(ref("it waits for pr#8")).toBe("pr#8");
+  const chip = (line: string) => {
+    const v = drawn(line).find((x) => "c" in x.props)!;
+    return (v.type as unknown as (p: object) => VNode<Record<string, unknown>>)(
+      v.props
+    ).props;
+  };
+  const one = chip("it waits for pr#7@wt/send");
+  expect(one["data-git"]).toBe("pr#7@wt/send");
+  expect(one.class).toContain("s-own");
+  const [mark] = one.children as [VNode<{ prs: unknown[] }>];
+  expect(mark.props.prs).toEqual([p]);
+  expect(chip("it waits for pr#8").class).not.toContain("s-own");
   prs.graph.value = undefined;
   store.name.value = "";
 });

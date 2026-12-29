@@ -156,6 +156,16 @@ describe("inline marks", () => {
     ]);
   });
 
+  test("reference: a commit by its notation, commit# and 7 to 40 of its digits (ADR-171)", () => {
+    expect(
+      spans("since commit#1a2b3c4, not commit#1a2b or commit#main")
+    ).toEqual([
+      text("since "),
+      { kind: "ref", text: "commit#1a2b3c4" },
+      text(", not commit#1a2b or commit#main"),
+    ]);
+  });
+
   test("reference: a pull request, branch or repo by its notation, pr#, branch#, repo#", () => {
     expect(
       spans("pr#542, branch#wt/sync-upstream. on repo#Ouzx/treefy; apr#7 pr#x")

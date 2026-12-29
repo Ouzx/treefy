@@ -256,3 +256,44 @@
   text-decoration-thickness: 1.5px;
   text-underline-offset: 3px;
 }
+/* What a PR, a branch, a repo or a commit is: a small card, its title, how it stands, what it changes, and the ways on (InGit.tsx) */
+.pk.small {
+  width: min(420px, calc(100 * var(--vw) - 16px));
+}
+.pk-git {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  font-size: var(--text-md);
+}
+.pk-git h3 {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.pk-git p {
+  margin: 0;
+  color: var(--fg-2);
+}
+.pk-git .files {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-3);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+}
+.pk-git .files > li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pk-git .ways {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}

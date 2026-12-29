@@ -4,7 +4,7 @@ import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { Entry } from "../types";
-import { classOf, isRoute, pieces, written } from "./chips";
+import { gitOf, classOf, isRoute, pieces, written } from "./chips";
 import type { CodeRef } from "./chips";
 import { Branch, Commit, Worktree } from "./icons";
 import { PrMark } from "./PrMark";
@@ -335,6 +335,35 @@ export const CodeChip = ({
     </span>
   );
 };
+/**
+ * A PR, a branch, a repo or a commit named in a tree, as a chip; a PR with how its merging stands, where it's one of the PRs read. A
+ * press opens its card in place (modules/peek/InGit.tsx).
+ */
+const GitChip = ({
+  text,
+  c,
+}: {
+  text: string;
+  c: NonNullable<ReturnType<typeof gitOf>>;
+}) => {
+  const pr = c.is === "pr" ? prCalled(text) : undefined;
+  return (
+    <span
+      class={`s-chip ${pr ? "s-own" : ""}`}
+      role="button"
+      tabIndex={0}
+      data-is={c.is}
+      data-v={text}
+      title={text}
+      data-git={text}
+    >
+      {pr && <PrMark prs={[pr]} size={12} />}
+      {c.lead && <span class="s-as">{c.lead}</span>}
+      {c.value}
+      {c.tail && <span class="s-as">{c.tail}</span>}
+    </span>
+  );
+};
 /** Words with the chips and the code in them drawn, as a title's (shared/chips.ts draws them in HTML). */
 export const Words = ({ text }: { text: string }) => (
   <>
@@ -419,14 +448,9 @@ export function Spans({
             </span>
           );
         }
-        // A PR named in a tree, with how its merging stands where it's one of the PRs read
-        const pr = s.kind === "ref" ? prCalled(s.text) : undefined;
-        if (pr) {
-          return (
-            <span key={i} class="s-ref">
-              <PrMark prs={[pr]} size={13} /> {s.text}
-            </span>
-          );
+        const git = s.kind === "ref" ? gitOf(s.text) : undefined;
+        if (git) {
+          return <GitChip key={i} text={s.text} c={git} />;
         }
         // A step's number and an option's letter each in its hue (tree-rows.css)
         return (

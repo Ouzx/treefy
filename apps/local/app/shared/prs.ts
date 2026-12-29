@@ -5,6 +5,7 @@ import type { Bodies, Review } from "@treefy/core";
 import { name, project, reviewed } from "../store";
 import type { Route, View } from "../store";
 import type { Entry, Pr, PrGraph, Project } from "../types";
+import { certain } from "./chips";
 import { benched, folder, holds, perRepo, reviewOf } from "./inbox";
 import { ago } from "./util";
 
@@ -196,9 +197,12 @@ export function standingOf(p: Pr): Standing {
       : { tone: "ok", words: p.merge ? "open, ready to merge" : "open" };
 }
 
-/** The PR a tree's `pr#42@wt/upload` names, or `pr#42`: the one of that number, on that branch; none where two repos have it. */
+// A plain #543 is a PR for certain where there's one repo to have it, and it does: in a workspace each repo counts its own
+certain.is = (n) => !isWorkspace() && allPrs.value.some((p) => p.number === n);
+
+/** The PR a tree's `pr#42@wt/upload` names, `pr#42`, or `#42`: the one of that number, on that branch; none where two repos have it. */
 export function prCalled(ref: string): Pr | undefined {
-  const [, n, head] = /^pr#(\d+)(?:@(.+))?$/.exec(ref) ?? [];
+  const [, n, head] = /^(?:pr)?#(\d+)(?:@(.+))?$/.exec(ref) ?? [];
   const all = n
     ? allPrs.value.filter(
         (p) => p.number === Number(n) && (!head || p.head === head)

@@ -129,7 +129,8 @@ const docsOf = (repo?: string) =>
   project.value?.catalog;
 
 /**
- * What a peek shows: a name of code, where it's defined or used; a file, at its symbol or line; or a tree doc, at a node by its name.
+ * What a peek shows: a name of code, where it's defined or used; a file, at its symbol or line; a tree doc, at a node by its name; or what
+ * a PR, a branch, a repo or a commit named in words is.
  * `at` is where it's read, none the working tree.
  */
 export type Peeked = { at?: ReadAt } & (
@@ -143,6 +144,8 @@ export type Peeked = { at?: ReadAt } & (
     }
   | { path: string; line?: number; symbol?: string }
   | { doc: string; node?: string }
+  // A PR, a branch, a repo or a commit, as its writer names it (chips.ts#gitOf)
+  | { git: string }
 );
 /** The peek open: what it opened at, and what it showed, each step in it a press further, the last the one shown. */
 export interface Peeking {

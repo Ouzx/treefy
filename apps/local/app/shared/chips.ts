@@ -12,11 +12,37 @@ export const INS_ = "\u{FEFF}\u{E001}";
 export const DEL = "\u{E002}";
 export const DEL_ = "\u{FEFF}\u{E003}";
 
-/** A stretch of words, or a chip or a reference to code in them. */
+/** A stretch of words, or a chip, a reference to code, or a PR, a branch, a repo or a commit named in them. */
 export interface Piece {
   text: string;
   chip?: true;
   ref?: CodeRef;
+  git?: true;
+}
+
+/** Whether a plain `#543` is a PR whose repo is certain: the PRs read say so (prs.ts), as nothing in the words does. */
+export const certain = { is: (_number: number) => false };
+/**
+ * A PR, a branch, a repo or a commit as its writer names it (`pr#42@wt/upload`, `branch#`, `repo#`, `commit#`), or a plain `#543` that's
+ * certain, as a chip: its kind, what is shown, and what's round that, out of sight but in a copy (ADR-171).
+ */
+export function gitOf(text: string) {
+  const plain = /^#(\d+)$/.exec(text);
+  if (plain) {
+    return certain.is(Number(plain[1]))
+      ? { is: "pr", lead: "", value: text, tail: "" }
+      : undefined;
+  }
+  const [, is, hash, value = "", tail = ""] =
+    /^(pr)(#)(\d+)(@.+)?$/.exec(text) ??
+    /^(commit)(#)([\da-f]{7})(.*)$/.exec(text) ??
+    /^(branch|repo)(#)(.+)$/.exec(text) ??
+    [];
+  return is === undefined
+    ? undefined
+    : is === "pr"
+      ? { is, lead: is, value: `${hash}${value}`, tail }
+      : { is, lead: `${is}${hash}`, value, tail };
 }
 /** A text's chips and bare references to code, as the core reads them in a tree's line (packages/core/src/spans.ts), and the words between. */
 export function pieces(text: string): Piece[] {
@@ -27,12 +53,14 @@ export function pieces(text: string): Piece[] {
         walk(s.spans);
       } else if (s.kind === "chip") {
         out.push({ text: s.text, chip: true });
+      } else if (s.kind === "ref" && gitOf(s.text)) {
+        out.push({ text: s.text, git: true });
       } else if (s.kind === "coderef") {
         const { text, path, line, symbol } = s;
         out.push({ text, ref: { path, line, symbol } });
       } else {
         const last = out.at(-1);
-        if (last && !last.chip && !last.ref) {
+        if (last && !last.chip && !last.ref && !last.git) {
           last.text += textOf([s]);
         } else {
           out.push({ text: textOf([s]) });
@@ -73,6 +101,9 @@ const codeTag = (ref: CodeRef, text: string) =>
   )
     .map((k) => (ref[k] ? ` data-${k}="${escape(`${ref[k]}`)}"` : ""))
     .join("")}>`;
+/** What a chip of a PR, a branch, a repo or a commit opens with: pressed, it opens a card in place (modules/peek/InGit.tsx). */
+const gitTag = (is: string, text: string) =>
+  `<span class="s-chip" role="button" tabindex="0" data-is="${is}" data-v="${escape(text)}" title="${escape(text)}" data-git="${escape(text)}">`;
 /** A reference to code as a chip, as HTML (bits.tsx#CodeChip draws the same). */
 export function codeChip(ref: CodeRef, text = written(ref)) {
   const c = codeOf(text);
@@ -83,7 +114,7 @@ export function codeChip(ref: CodeRef, text = written(ref)) {
 
 /** Whether HTML may hold a chip at all: a word, `#` and more; and whether it may hold a reference to code, by a file's extension. */
 const MAY = /[a-z]#[^\s<]/;
-const MAY_NAME = /[\w-]\.[A-Za-z]/;
+const MAY_NAME = /[\w-]\.[A-Za-z]|#\d/;
 /** The elements whose words are drawn as they are: code, and what's pressed. */
 const KEEP = /^<(\/?)(?:code|pre|kbd|a|button)\b/i;
 const CHARS: Record<string, string> = {
@@ -147,7 +178,7 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
     text += mark ? "" : (CHARS[letter] ?? letter);
   });
   const all = pieces(text);
-  if (!all.some((p) => p.chip || (refs && p.ref))) {
+  if (!all.some((p) => p.chip || (refs && (p.ref || p.git)))) {
     return letters.join("");
   }
   // A reference whose words changed in part is its words, as half a name opens nothing
@@ -200,18 +231,26 @@ function words(letters: readonly string[], outer: string, refs: boolean) {
     }
   };
   for (const p of all) {
-    const ref = refs && !cut(end, end + p.text.length) && p.ref;
-    if (!p.chip && !ref) {
+    const whole = refs && !cut(end, end + p.text.length);
+    const ref = whole && p.ref;
+    const git = whole && p.git && gitOf(p.text);
+    if (!p.chip && !ref && !git) {
       go(p.text);
       continue;
     }
-    const c = ref ? codeOf(p.text) : chipOf(p.text);
+    const c = git
+      ? { ...git, parts: [{ text: git.value }] as ChipPart[], says: p.text }
+      : ref
+        ? codeOf(p.text)
+        : chipOf(p.text);
     // A mark that ends where the chip starts ends before its tag
     upTo(end, true);
     close();
-    out += ref
-      ? codeTag(ref, p.text)
-      : `<span class="s-chip${isRoute(c.parts) ? " s-http" : ""}" data-is="${c.is}" data-v="${escape(c.value)}" title="${escape(c.says)}">`;
+    out += git
+      ? gitTag(git.is, p.text)
+      : ref
+        ? codeTag(ref, p.text)
+        : `<span class="s-chip${isRoute(c.parts) ? " s-http" : ""}" data-is="${c.is}" data-v="${escape(c.value)}" title="${escape(c.says)}">`;
     go(c.lead, "s-as");
     for (const x of c.parts) {
       go(x.text, classOf(x), x.is === "method" ? ` data-is="${x.text}"` : "");

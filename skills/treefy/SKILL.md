@@ -33,7 +33,7 @@ Sending an order: packed, handed over and paid for once
 
 - The root at the left edge: the topic and its purpose. Branch by what fits (parts, stages, options, causes), the failures and tradeoffs too; every leaf ends in a concrete outcome.
 - 4 columns a level: `├── `, `└── ` for the last child, `│   ` under a node with siblings below it. More words go in a note line under the node. A lone `│` spaces groups. No tabs.
-- Marks: `1.` an ordered step; `A.` an option they answer by letter; `condition → outcome`; `label ... description`; `(an aside)`; `a │ b` alternatives; `← see …` something they can open; `src/job.ts#retry`, `src/job.ts:120`; `pr#42@wt/upload` (always with its branch), `branch#wt/upload`, `repo#owner/name`; `[[docs/retry]]` a tree doc; ① to ⑳, named by the legend.
+- Marks: `1.` an ordered step; `A.` an option they answer by letter; `condition → outcome`; `label ... description`; `(an aside)`; `a │ b` alternatives; `← see …` something they can open; `src/job.ts#retry`, `src/job.ts:120`; `pr#42@wt/upload` (always with its branch), `branch#wt/upload`, `repo#owner/name`, `commit#1a2b3c4`; `[[docs/retry]]` a tree doc; ① to ⑳, named by the legend.
 - Chips, for the few words a reader has to follow or look up: `state#SENT`, `http#404`, `event#order.shipped`, `table#orders.status`, `role#`, `env#`, `job#`, and `tag#` for anything else, a value with spaces in double quotes. You say what a word is, nothing is guessed; bare, as in backticks it's code. One or two on a line at most: a page full of chips highlights nothing.
 - Name it on its fence, after `tree`; one from a file by its path, a change's as `review <branch>`. How a tree changed: `treefy diff before.txt after.txt`, never lines marked by hand.
 

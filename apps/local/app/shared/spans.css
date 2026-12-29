@@ -100,3 +100,25 @@
 .onetree .s-chip::before {
   content: none;
 }
+/* A PR's, a branch's, a repo's or a commit's chip, which opens its card (modules/peek/InGit.tsx): the app's alone, so their signs are here */
+.s-chip[data-is="pr"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='5' r='2.4'/%3E%3Ccircle cx='6' cy='19' r='2.4'/%3E%3Ccircle cx='18' cy='19' r='2.4'/%3E%3Cpath d='M6 7.5v9M18 16.5V9a3 3 0 0 0-3-3h-3'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="branch"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='6' cy='5' r='2.4'/%3E%3Ccircle cx='6' cy='19' r='2.4'/%3E%3Ccircle cx='18' cy='7' r='2.4'/%3E%3Cpath d='M6 7.5v9M18 9.5c0 5-6 4-11 7.5'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="repo"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3.5h13v17H6a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2zM4 17h15'/%3E%3C/svg%3E");
+}
+.s-chip[data-is="commit"] {
+  --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3Cpath d='M2.5 12H8M16 12h5.5'/%3E%3C/svg%3E");
+}
+/* A PR with how its merging stands has that for its sign */
+.s-chip.s-own::before {
+  content: none;
+}
+.s-chip.s-own > svg,
+.s-chip.s-own > .prmk {
+  margin-right: 0.3em;
+  vertical-align: -0.15em;
+}

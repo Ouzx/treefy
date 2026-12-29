@@ -376,3 +376,61 @@ test("a tab's icon plays once as the pointer comes onto it, each its own way, an
   await page.waitForTimeout(100);
   await expect(icon("Docs")).not.toHaveClass(/play/);
 });
+
+test("a PR, a branch or a commit named in an agent's words opens a small card in place; only a way in the card leaves the page", async ({
+  page,
+}) => {
+  await page.route(/\/api\/prs\?(?!.*inside=1)/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    const g = (await r.json()) as { source: string; prs: { head: string }[] };
+    g.source = "github";
+    g.prs = g.prs.map((p) =>
+      p.head === "wt/big"
+        ? {
+            ...p,
+            id: "pr:14",
+            number: 14,
+            state: "open",
+            title: "A record of every cup",
+            url: "https://example.com/14",
+          }
+        : p
+    );
+    await route.fulfill({ response: r, json: g });
+  });
+  await page.route(/\/api\/tour\?/, (r) =>
+    r.fulfill({
+      json: {
+        entry: "branch:wt/steep-alarm",
+        title: "A reminder",
+        intro: `On pr#14, as branch#wt/big has it, since commit#${process.env.TREEFY_E2E_TWO!.slice(0, 10)}; #14 too, and never #99.`,
+        steps: [{ title: "The timer", at: { file: "src/timer.ts" }, text: "" }],
+        written: "2026-12-01T10:00:00Z",
+      },
+    })
+  );
+  await start(page, `#wizard?${STEEP}`);
+  const chips = page.locator(".whead .s-chip");
+  const card = page.locator(".pk");
+  await expect(chips).toHaveText(["pr#14", "branch#wt/big", /^commit#/, "#14"]);
+  const was = await at(page);
+  for (const [i, says] of [
+    [0, "A record of every cup"],
+    [1, "A record of every cup"],
+    [2, "in "],
+    [3, "A record of every cup"],
+  ] as const) {
+    await chips.nth(i).click();
+    await expect(card).toContainText(says);
+    await expect(card.locator(".num").first()).toContainText("+");
+    expect(await at(page)).toEqual(was);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  }
+  await chips.first().click();
+  await card.getByRole("button", { name: "Review it" }).click();
+  await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbig/);
+});

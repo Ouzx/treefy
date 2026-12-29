@@ -16,8 +16,9 @@ import { goLinked } from "../settings/LinkedRepos";
 import { InFile, Named } from "./Code";
 import type { Use } from "./Code";
 import { InDoc } from "./InDoc";
+import { InGit } from "./InGit";
 import { FileName, noted, Step } from "./Step";
-import type { At, Frame, Word } from "./Step";
+import type { At, Doc, File as FileAt, Frame, Word } from "./Step";
 
 export { marked } from "./Code";
 
@@ -152,6 +153,14 @@ export function PeekKeys() {
       lit(on ? wordAt(e.clientX, e.clientY)?.range : undefined);
     };
     const click = (e: MouseEvent) => {
+      // A PR, a branch, a repo or a commit named in words: its card, right there, whatever the words are on
+      const git = (e.target as Element).closest<HTMLElement>("[data-git]");
+      if (git && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        peek({ git: git.dataset.git! }, git);
+        return;
+      }
       if (
         (e.ctrlKey || e.metaKey) &&
         e.button === 0 &&
@@ -203,7 +212,7 @@ export function PeekKeys() {
 }
 
 /** Where a step's place is on a page of its own: its file in Files, its doc in Docs. */
-const pageOf = (s: Exclude<Peeked, Word>) =>
+const pageOf = (s: FileAt | Doc) =>
   "doc" in s
     ? { view: "docs" as const, doc: s.doc }
     : {
@@ -276,7 +285,7 @@ function Peek({ p }: { p: Peeking }) {
   const s = p.steps.at(-1)!;
   // The place picked among a name's: what Open and a note take
   const [place, setPlace] = useState<Use>();
-  const at = "word" in s ? place : s;
+  const at = "word" in s ? place : "git" in s ? undefined : s;
   // A change being read is never left from here, but for a use picked, which Back brings back as it was (ADR-171); nor a doc for itself
   const { view, doc } = route.value;
   const leaves =
@@ -475,15 +484,17 @@ function Peek({ p }: { p: Peeking }) {
   return (
     <div
       ref={box}
-      class={`pk ${"word" in s ? "wide" : ""} ${out ? "out" : ""}`}
+      class={`pk ${"word" in s ? "wide" : "git" in s ? "small" : ""} ${out ? "out" : ""}`}
       data-repo={repo}
       role="dialog"
       aria-label={
         "word" in s
           ? `${s.mode === "defs" ? "Where" : "Uses of"} ${s.word}`
-          : "doc" in s
-            ? (s.node ?? s.doc)
-            : (s.symbol ?? s.path)
+          : "git" in s
+            ? s.git
+            : "doc" in s
+              ? (s.node ?? s.doc)
+              : (s.symbol ?? s.path)
       }
       tabIndex={-1}
     >
@@ -549,6 +560,8 @@ function Shown({
 }) {
   return "word" in s ? (
     <Named s={s} onPlace={onPlace} onOpen={onOpen} {...frame} />
+  ) : "git" in s ? (
+    <InGit s={s} {...frame} />
   ) : "doc" in s ? (
     <InDoc s={s} {...frame} />
   ) : (

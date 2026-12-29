@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { spans } from "@treefy/core";
 import { expect, test } from "vitest";
 
-import { chipped, DEL, DEL_, INS, INS_ } from "./chips";
+import { certain, chipped, DEL, DEL_, INS, INS_ } from "./chips";
 import { prParts, render } from "./md";
 
 const as = (text: string) => `<span class="s-as">${text}</span>`;
@@ -125,4 +125,27 @@ test("a bare reference in a doc's words is a chip as one in backticks is, one ch
   expect(prParts("In src/job.ts#send.")).toEqual([
     { html: "<p>In src/job.ts#send.</p>\n" },
   ]);
+});
+
+test("a PR, a branch, a repo or a commit is a chip that opens its card, by what one looks for of it; a plain number only where its repo is certain (ADR-171)", () => {
+  const git = (is: string, text: string, html: string) =>
+    `<span class="s-chip" role="button" tabindex="0" data-is="${is}" data-v="${text}" title="${text}" data-git="${text}">${html}</span>`;
+  expect(render("After pr#42@wt/lid, on branch#wt/cup of repo#tea/pot.")).toBe(
+    `<p>After ${git("pr", "pr#42@wt/lid", `${as("pr")}#42${as("@wt/lid")}`)}, on ${git("branch", "branch#wt/cup", `${as("branch#")}wt/cup`)} of ${git("repo", "repo#tea/pot", `${as("repo#")}tea/pot`)}.</p>\n`
+  );
+  expect(render("commit#1a2b3c4d5e")).toBe(
+    `<p>${git("commit", "commit#1a2b3c4d5e", `${as("commit#")}1a2b3c4${as("d5e")}`)}</p>\n`
+  );
+  expect(render("`pr#42`, step #543")).toBe(
+    "<p><code>pr#42</code>, step #543</p>\n"
+  );
+  const was = certain.is;
+  certain.is = (n) => n === 543;
+  try {
+    expect(render("From #543, not #7")).toBe(
+      `<p>From ${git("pr", "#543", "#543")}, not #7</p>\n`
+    );
+  } finally {
+    certain.is = was;
+  }
 });
