@@ -61,7 +61,13 @@ async function github(lang: string, code: string) {
   const s = await gh;
   const chars = (theme: string) =>
     s
-      .codeToTokensBase(code, { lang, theme, tokenizeMaxLineLength: 2000 })
+      .codeToTokensBase(code, {
+        lang,
+        theme,
+        tokenizeMaxLineLength: 2000,
+        // Whole however slow the machine: past half a second on a line it would stop, as a grammar's rules are first compiled
+        tokenizeTimeLimit: 0,
+      })
       .map((line) =>
         line.flatMap((t) =>
           [...t.content].map(() => [t.color!.toLowerCase(), t.fontStyle ?? 0])
@@ -76,6 +82,8 @@ async function github(lang: string, code: string) {
 /** Each character's color in light and dark, and its font style, as the app colors a block: its roles as treefy's palette sets them. */
 async function ours(lang: string, code: string) {
   const lines: Tok[][] = [];
+  // Once before, so its grammar's rules are compiled: under load that alone can take a line past the time it has
+  await highlight(lang, code, () => {});
   await highlight(lang, code, (toks) => lines.push(...toks));
   const look = (style = "") => {
     const role = /color:var\(--(syn-[\w-]+)\)/.exec(style)?.[1] ?? "syn-fg";
