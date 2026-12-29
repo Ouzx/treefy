@@ -791,7 +791,7 @@ function Lab() {
       <Row
         label="Go on after a check"
         hint={
-          <Keyed text="By [[act]], to the next one left; off, it only marks." />
+          <Keyed text="By [[act]], to the next one left; off, it only checks." />
         }
       >
         <Switch of="advance" label="Go on after a check" />
@@ -799,7 +799,7 @@ function Lab() {
       <Row
         label="Double Space"
         hint={
-          <Keyed text="[[act]] twice marks what's picked, or unmarks it; once does nothing." />
+          <Keyed text="[[act]] twice checks what's picked, or unchecks it; once does nothing." />
         }
       >
         <Switch of="doubleSpace" label="Double Space" />

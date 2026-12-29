@@ -214,7 +214,8 @@ test.describe("a press never moves what it's on from under the pointer", () => {
       }
       const root = act === "KeyT" ? ".dock" : act ? ".modal" : "body";
       const all = await page
-        .locator(`${root} :is(button, summary, [role=button])`)
+        // The session's name, let go of elsewhere, drags its window (round-four.visual.test.ts)
+        .locator(`${root} :is(button, summary, [role=button]):not(.dockt)`)
         .all();
       let seen = 0;
       for (const el of all) {
@@ -317,7 +318,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
     await expect(page.locator(":popover-open, .toast")).toHaveCount(0);
   });
 
-  test("Settings: what's left to set, and what an older version kept of the rest changes nothing", async ({
+  test("Settings: what's left to set, and what an older version kept: the Lab's are there again, the rest changes nothing (ADR-171)", async ({
     page,
   }) => {
     await open(page, "#overview", "dark", undefined, undefined, true, {
@@ -339,7 +340,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
           ),
         ];
       })
-    ).toEqual(["", "1.3", "1.25", "14px"]);
+    ).toEqual(["centered show-keys", "0.8", "2", "32px"]);
     await page.keyboard.press("KeyP");
     const left: Record<string, string[]> = {};
     for (const tab of await page.locator(".snav [role=tab]").all()) {
@@ -1070,10 +1071,13 @@ test.describe("your agent commits while you read", () => {
     test(`${view}: what lands as you press is not marked by that press, which says so and leaves you there; the next marks it`, async ({
       page,
     }) => {
+      // The Wizard, sent to a doc, would open at the step that reads it, not at the one named
       const open = hash.startsWith("diff")
-        ? `file=${encodeURIComponent(file)}`
-        : "doc=docs%2Fbrew.md";
-      await go(page, `#${hash}&entry=${big}&${open}`);
+        ? `&file=${encodeURIComponent(file)}`
+        : hash.startsWith("wizard")
+          ? ""
+          : "&doc=docs%2Fbrew.md";
+      await go(page, `#${hash}&entry=${big}${open}`);
       const line = page.locator(".cl.add", { hasText: "never called" }).first();
       const done = () =>
         page.evaluate(() => document.querySelectorAll(".chg.done").length);
