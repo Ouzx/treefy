@@ -621,7 +621,7 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await times("Brewing a cup")).toBe(3);
   });
 
-  test("the whole tree lies over a step, its node picked, by a press on its way or a key: walked as in Review, it goes to a node's step; closed, all is where it was", async ({
+  test("the whole tree lies over a step, its node picked, by a press on its way or a key: walked as in Review, D goes to a node's step, a press opens it in Review; closed, all is where it was", async ({
     page,
   }) => {
     await open(page, "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=2");
@@ -654,7 +654,7 @@ test.describe("the Wizard keeps you in it", () => {
     await expect(sel.locator(".onename")).toHaveText(picked!);
     await page.keyboard.press("x");
     await expect(drawer).toHaveCount(0);
-    // A node pressed, or D on it, goes to the step that reads it
+    // D on a node goes to the step that reads it
     await page.keyboard.press("x");
     await page.keyboard.press("s");
     const to = await sel.locator(".onename").textContent();
@@ -664,14 +664,15 @@ test.describe("the Wizard keeps you in it", () => {
     expect(await page.locator(".wcard > h2").textContent()).not.toBe(title);
     // And no farther: the same press is none of the step's
     await expect(page.locator(".wizard")).toHaveAttribute("data-keys", "node");
-    // One no step reads says which key has it whole, and that key goes there with the tree still open
+    // One pressed opens in Review, read by a step or not, and Back is the step
+    const step = page.url();
     await page.keyboard.press("x");
     await drawer.getByText("2 untouched").click();
     await drawer.getByText("heat the water").click();
-    await expect(page.locator(".toast")).toContainText("2 has it whole");
-    await page.keyboard.press("2");
     await expect(page).toHaveURL(/#review\?.*doc=docs%2Fbrew.md&node=0.1/);
     await expect(drawer).toHaveCount(0);
+    await page.keyboard.press("Alt+ArrowLeft");
+    await expect(page).toHaveURL(step);
   });
 
   test("no key of its is mute: Esc leaves the changes as A does, more of the file opens with no card picked, and Space at its end names the verdict's", async ({

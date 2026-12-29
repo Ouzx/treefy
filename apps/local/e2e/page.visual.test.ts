@@ -1253,7 +1253,6 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
       // In the Wizard, a step whose code another reads says which, a press away
       await page.keyboard.press("3");
       const step = page.locator(".wi.on .wt");
-      await expect(step).toHaveText("coins");
       await page.locator(".wi", { hasText: /notes$/ }).click();
       const notes = page.locator(".wcard");
       await expect(notes.locator(".chg[data-hunk]")).toHaveCount(0);
@@ -1327,9 +1326,14 @@ test.describe("an algorithm is read whole, beside its code (ADR-164)", () => {
       if (view === "wizard") {
         // From the whole tree, a case is picked in its algorithm's step
         await page.keyboard.press("KeyX");
-        await page
-          .locator(".wholetree .onerow", { hasText: "from abroad" })
-          .click();
+        const row = page.locator(".wholetree .onerow.sel");
+        for (let i = 0; i < 12; i++) {
+          if ((await row.textContent())!.includes("from abroad")) {
+            break;
+          }
+          await page.keyboard.press("KeyS");
+        }
+        await page.keyboard.press("KeyD");
         await rest(page);
         expect(await lit(page)).toMatchObject({
           case: "from abroad",

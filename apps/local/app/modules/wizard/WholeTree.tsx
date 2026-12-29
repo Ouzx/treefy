@@ -18,15 +18,7 @@ import { covered, useLayer } from "../../shared/Modal";
 import { excusedIn } from "../../shared/prs";
 import { flash } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import {
-  go,
-  marks,
-  name,
-  prereviews,
-  project,
-  route,
-  toast,
-} from "../../store";
+import { marks, name, prereviews, project, route, toast } from "../../store";
 import {
   beside,
   covers,
@@ -43,6 +35,7 @@ import { check, said, titlesOf } from "../review/Review";
 import type { News } from "../review/since";
 import { Tree } from "../review/Tree";
 import type { Acts } from "../review/Tree";
+import { openOn } from "../shell/pages";
 import { stepOf } from "./steps";
 import type { Step } from "./steps";
 
@@ -62,8 +55,8 @@ interface Props {
 
 /**
  * The whole tree over the Wizard, Review's own, for where a step is in it (ADR-163): the step's node picked and brought to the middle. Its
- * key, or a press on the step's way down, opens it; W and S walk it as in Review, Space marks; a press, D or Enter goes to the step that
- * has the node. Its key again, Esc or a press outside closes it, and all under it is as it was.
+ * key, or a press on the step's way down, opens it; W and S walk it as in Review, Space marks; a press or Enter opens the node in Review,
+ * to look it up, and Back is the step (ADR-171); D goes to the step that has it. Its key again, Esc or a press outside closes it, and all under it is as it was.
  */
 export function WholeTree(props: Props) {
   const open = wholeTree.value;
@@ -160,8 +153,13 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
       ? void said(want)
       : check(keys, want, u, titles, o.group ? "code" : "tree", true) && want;
   };
+  /** Review at a node: the Wizard's step is there again by Back and by its tab. */
+  const openIn = (o: One) => {
+    close();
+    openOn("review", placeOf(o));
+  };
   const acts: Acts = {
-    pick: goTo,
+    pick: openIn,
     fold: (k, open) => setFolds((f) => new Map([...f, [k, open]])),
     check: (o) => void mark(o),
   };
@@ -194,12 +192,10 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
         walkTo(beside(tree.walk, pick, k === "down"));
       } else if (k === "out") {
         walkTo(pick.up);
-      } else if (k === "in" || k === "open") {
+      } else if (k === "in") {
         goTo(pick);
-      } else if (k === "review") {
-        // Review at the node picked, as for one no step reads, in place of where you left it
-        close();
-        go({ view: "review", entry, ...placeOf(pick) });
+      } else if (k === "review" || k === "open") {
+        openIn(pick);
       } else if (k === "fold") {
         const r = rows.find((x) => x.key === pick.key);
         acts.fold(pick.key, !(r && "one" in r && r.open));
@@ -219,7 +215,9 @@ function Drawer({ review, views, u, news, steps, step, to }: Props) {
     >
       <div class="mh">
         <h2>The whole tree</h2>
-        <span class="faint">a node pressed goes to its step</span>
+        <span class="faint">
+          a node pressed opens in Review, {keyName("in")} goes to its step
+        </span>
         <span class="spacer" />
         <button
           type="button"
