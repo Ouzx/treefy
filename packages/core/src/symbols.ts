@@ -225,6 +225,21 @@ export function symbolLines(
   return [lead(lines, at!) + 1, end(lines, at!) + 1];
 }
 
+/** Whether a name is defined on that very line, counted from 1, whatever holds it: a function, a class's method, a local. */
+export function definesAt(text: string, name: string, line: number): boolean {
+  const lines = linesOf(text);
+  const l = lines[line - 1];
+  if (l === undefined || COMMENT.test(l)) {
+    return false;
+  }
+  const { keyword, typed, member } = defines(escapeRegExp(name));
+  return (
+    keyword.test(l) ||
+    typed.test(l) ||
+    (member.test(l) && !calls(lines, line - 1))
+  );
+}
+
 /** A line that closes a block and opens its next branch, as `} else {` or `} catch (e) {` does; a do's `} while` or an object's `} as const` only closes it. */
 const BRANCH = /^\s*\}\s*(?:else|elseif|elsif|catch|finally)\b/;
 /** What may stand before a statement on its line: the closers of the one before. */

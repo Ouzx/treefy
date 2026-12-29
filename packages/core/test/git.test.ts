@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { patch, symbolLines, symbols } from "../src";
+import { definesAt, patch, symbolLines, symbols } from "../src";
 import { commit, cost, git, repo, t } from "./fixture";
 
 describe("patch reads git diff output, file by file", () => {
@@ -190,6 +190,31 @@ describe("patch reads git diff output, file by file", () => {
       },
     ]);
   });
+});
+
+test("definesAt: the very line that defines a name, under its doc comment and inside a class too; never one that calls it", () => {
+  const text = [
+    "/**",
+    " * steep: a cup's time.",
+    " */",
+    "export async function steep(time: number) {",
+    "  await steep(time - 1);",
+    "}",
+    "class Pot {",
+    "  fill(cups: number): void {",
+    "    this.fill(cups);",
+    "  }",
+    "}",
+    "const lid = () => steep(3);",
+  ].join("\n");
+  const on = (name: string) =>
+    text
+      .split("\n")
+      .flatMap((_, i) => (definesAt(text, name, i + 1) ? [i + 1] : []));
+  expect(on("steep")).toEqual([4]);
+  expect(on("fill")).toEqual([8]);
+  expect(on("lid")).toEqual([12]);
+  expect(definesAt(text, "lid", 99)).toBe(false);
 });
 
 describe("symbolLines: where a symbol is defined, to the end of its block", () => {

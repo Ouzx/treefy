@@ -133,7 +133,14 @@ const docsOf = (repo?: string) =>
  * `at` is where it's read, none the working tree.
  */
 export type Peeked = { at?: ReadAt } & (
-  | { word: string; path: string; line?: number; mode: "defs" | "uses" }
+  | {
+      word: string;
+      path: string;
+      line?: number;
+      mode: "defs" | "uses";
+      /** The place picked among them, for a peek opened again as it was left: what it shows is decided already. */
+      pick?: { path: string; line: number };
+    }
   | { path: string; line?: number; symbol?: string }
   | { doc: string; node?: string }
 );

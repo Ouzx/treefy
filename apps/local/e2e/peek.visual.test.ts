@@ -209,6 +209,73 @@ for (const [where, hash] of [
   });
 }
 
+for (const [where, hash, row] of [
+  ["Files", "#files?file=src%2Ftimer.ts", ".vbody .fl"],
+  ["Diff", "#diff?entry=branch%3Awt%2Fsteep-alarm", ".chg .cl"],
+] as const) {
+  test(`${where}: a name at its own definition opens on its uses at once, calls first, itself left out; Enter or a double click opens one in Files, and Back has the peek as it was (ADR-171)`, async ({
+    page,
+  }) => {
+    await open(page, hash, "dark", undefined, undefined, false, {
+      lines: "whole",
+    });
+    // Each tab the peek ever showed lit, from its first frame
+    await page.evaluate(() => {
+      const seen = ((window as unknown as { seen: string[] }).seen = []);
+      new MutationObserver(() => {
+        const on = document.querySelector('.pk-h [aria-pressed="true"]');
+        if (on) {
+          (seen as string[]).push(on.textContent!);
+        }
+      }).observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+      });
+    });
+    const line = page
+      .locator(row, { hasText: /function steep\(/ })
+      .last()
+      .locator(".src span", { hasText: /^steep$/ });
+    await line.scrollIntoViewIfNeeded();
+    await line.click({ modifiers: ["Control"] });
+    const rows = page.locator(".pk-rl");
+    await expect(rows.first()).toBeVisible();
+    expect(
+      new Set(
+        await page.evaluate(
+          () => (window as unknown as { seen: string[] }).seen
+        )
+      )
+    ).toEqual(new Set(["Uses"]));
+    const texts = await rows.allTextContents();
+    expect(texts.some((x) => /function steep/.test(x))).toBe(false);
+    const from = texts.findIndex((x) => /import/.test(x));
+    expect(texts[0]).not.toMatch(/import/);
+    expect(from).toBeGreaterThan(0);
+    const at = page.url();
+    for (const press of [
+      () => rows.nth(1).dblclick(),
+      async () => {
+        await rows.nth(1).click();
+        await page.keyboard.press("Enter");
+      },
+    ]) {
+      await press();
+      await expect(page).toHaveURL(/#files\?.*line=\d+/);
+      await expect(card(page)).toHaveCount(0);
+      await page.keyboard.press("Alt+ArrowLeft");
+      await expect(page).toHaveURL(at);
+      await expect(page.locator('.pk-rl[aria-selected="true"]')).toHaveText(
+        texts[1]!
+      );
+      await expect(line).toBeInViewport();
+    }
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+  });
+}
+
 test("F in a peek notes what it shows; the note's box closes before it", async ({
   page,
 }) => {

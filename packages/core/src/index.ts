@@ -219,7 +219,13 @@ export {
   type Place,
   type Span,
 } from "./spans";
-export { partLines, symbolLines, symbols, type Definition } from "./symbols";
+export {
+  definesAt,
+  partLines,
+  symbolLines,
+  symbols,
+  type Definition,
+} from "./symbols";
 export { tidy } from "./tidy";
 export {
   changed,

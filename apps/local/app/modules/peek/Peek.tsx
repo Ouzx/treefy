@@ -3,20 +3,21 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Arrow, ArrowLeft } from "../../shared/icons";
 import { controlOf, hit, inField, stepTo, which } from "../../shared/keys";
-import { wordAt, wordIn } from "../../shared/lit";
+import { asWord, wordAt, wordIn } from "../../shared/lit";
 import { useLayer } from "../../shared/Modal";
 import { peek, peeking } from "../../shared/named";
 import type { Peeked, Peeking } from "../../shared/named";
 import { scrollPane, sliding } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { popRoom, zoomOf } from "../../shared/util";
-import { go, route, writeNote } from "../../store";
+import { go, route, toHash, writeNote } from "../../store";
 import type { Side } from "../../types";
 import { goLinked } from "../settings/LinkedRepos";
 import { InFile, Named } from "./Code";
+import type { Use } from "./Code";
 import { InDoc } from "./InDoc";
 import { FileName, noted, Step } from "./Step";
-import type { At, File, Frame, Word } from "./Step";
+import type { At, Frame, Word } from "./Step";
 
 export { marked } from "./Code";
 
@@ -58,8 +59,67 @@ export const peekWord = (
   mode: Word["mode"] = "defs"
 ) => peek({ word, mode, ...place }, range);
 
+/** The peek a use was opened in Files from, as it was, and the step of history it was on: there again as you come back to that. */
+let left: { p: Peeking; step?: number; at: string } | undefined;
+const stepNow = () => (history.state as { id?: number } | null)?.id;
+
 // A move elsewhere closes it: what it opened at may be gone
-effect(() => void (route.value, (peeking.value = undefined)));
+effect(() => {
+  const at = toHash(route.value);
+  peeking.value = undefined;
+  if (left && left.at === at && left.step === stepNow()) {
+    const { p } = left;
+    left = undefined;
+    void again(p, at);
+  }
+});
+
+/** Opens a peek again at the name it was asked on, once the page has drawn that and its scroll is back; with that gone, near the middle. */
+async function again(p: Peeking, at: string) {
+  const [s] = p.steps;
+  let on: Range | undefined;
+  let y: number | undefined;
+  for (let i = 0; i < 90; i++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    if (toHash(route.peek()) !== at || peeking.peek()) {
+      return;
+    }
+    on = s && "word" in s ? nameAt(s) : undefined;
+    const now = on?.getBoundingClientRect().top;
+    // Where it was the frame before: the scroll is back
+    if (now !== undefined && now === y && i > 12) {
+      break;
+    }
+    y = now;
+  }
+  peeking.value = { ...p, on };
+}
+
+/** The name a peek was asked on, on the page: in the row of its file and line. */
+function nameAt(s: Word): Range | undefined {
+  const row = [
+    ...document.querySelectorAll<HTMLElement>(
+      `main [data-line="${s.line ?? 0}"]`
+    ),
+  ].find((x) => placeOf(x)?.path === s.path && x.textContent?.includes(s.word));
+  if (!row) {
+    return undefined;
+  }
+  const words = document.createTreeWalker(
+    row.querySelector(".src") ?? row,
+    NodeFilter.SHOW_TEXT
+  );
+  for (let n = words.nextNode(); n; n = words.nextNode()) {
+    const i = n.textContent!.search(asWord(s.word));
+    if (i !== -1) {
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + s.word.length);
+      return r;
+    }
+  }
+  return undefined;
+}
 
 /**
  * The peek (ADR-157), and the keys that ask for one of code: a reference pressed anywhere opens what it names right there
@@ -215,13 +275,13 @@ function Peek({ p }: { p: Peeking }) {
   const [out, setOut] = useState(false);
   const s = p.steps.at(-1)!;
   // The place picked among a name's: what Open and a note take
-  const [place, setPlace] = useState<File>();
+  const [place, setPlace] = useState<Use>();
   const at = "word" in s ? place : s;
-  // A change being read is never left from here, nor a doc for itself
+  // A change being read is never left from here, but for a use picked, which Back brings back as it was (ADR-171); nor a doc for itself
   const { view, doc } = route.value;
   const leaves =
     at &&
-    !["review", "wizard", "diff"].includes(view) &&
+    (!["review", "wizard", "diff"].includes(view) || place?.use) &&
     !("doc" in at && at.doc === doc);
   // Which way the last step went, for its slide
   const was = useRef(p.steps.length);
@@ -249,8 +309,32 @@ function Peek({ p }: { p: Peeking }) {
     }
   };
   const repo = at?.at?.repo;
-  const open = () =>
-    at && (repo ? void goLinked(repo, pageOf(at)) : go(pageOf(at)));
+  const open = () => {
+    if (!at) {
+      return;
+    }
+    if (repo) {
+      return void goLinked(repo, pageOf(at));
+    }
+    if ("word" in s && place) {
+      left = {
+        p: {
+          ...p,
+          steps: [
+            ...p.steps.slice(0, -1),
+            {
+              ...s,
+              mode: place.use ? "uses" : "defs",
+              pick: { path: place.path, line: place.line! },
+            },
+          ],
+        },
+        step: stepNow(),
+        at: toHash(route.peek()),
+      };
+    }
+    go(pageOf(at));
+  };
   useLayer(!out, close, box);
 
   useLayoutEffect(() => {
@@ -355,7 +439,9 @@ function Peek({ p }: { p: Peeking }) {
       if (
         !k ||
         ((k === "open" || k === "act") &&
-          controlOf(e.target, document.documentElement))
+          controlOf(e.target, document.documentElement) &&
+          // A use pressed has the keys: Enter opens it, as a second press does
+          !(k === "open" && (e.target as Element).closest(".pk-rl")))
       ) {
         return;
       }
@@ -407,6 +493,7 @@ function Peek({ p }: { p: Peeking }) {
         s={s}
         way={way}
         onPlace={setPlace}
+        onOpen={() => leaves && open()}
         lead={
           p.steps.length > 1 && (
             <button
@@ -453,10 +540,15 @@ function walkPlaces(el: Element, down: boolean) {
 function Shown({
   s,
   onPlace,
+  onOpen,
   ...frame
-}: Frame & { s: Peeked; onPlace: (p: File) => void }) {
+}: Frame & {
+  s: Peeked;
+  onPlace: (p: Use) => void;
+  onOpen: () => void;
+}) {
   return "word" in s ? (
-    <Named s={s} onPlace={onPlace} {...frame} />
+    <Named s={s} onPlace={onPlace} onOpen={onOpen} {...frame} />
   ) : "doc" in s ? (
     <InDoc s={s} {...frame} />
   ) : (

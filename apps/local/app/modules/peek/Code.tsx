@@ -1,4 +1,4 @@
-import { symbolLines } from "@treefy/core";
+import { definesAt, symbolLines } from "@treefy/core";
 import {
   useEffect,
   useLayoutEffect,
@@ -15,12 +15,14 @@ import { asWord } from "../../shared/lit";
 import { VList } from "../../shared/VList";
 import type { VApi } from "../../shared/VList";
 import type { Range as Marks } from "../../shared/words";
-import { askAt, src } from "../../store";
+import { askAt, fileNow, readFile, src } from "../../store";
 import { binaryOf, imageType } from "../../types";
 import { NotHere } from "../settings/LinkedRepos";
 import { ScrollMarks } from "./ScrollMarks";
 import { FileName, Step, useNow } from "./Step";
 import type { At, File, Frame, Word } from "./Step";
+import { usesOf } from "./uses";
+import type { Found } from "./uses";
 
 /** A line of text as HTML, with what was searched for marked; its indent left out, and a long one starting a little before its first mark. */
 export function marked(text: string, find: RegExp) {
@@ -193,25 +195,54 @@ function Lines({
   );
 }
 
-/** A place a name is at: lines of a file, and the text of the first. */
-interface Found {
+/** A place among a name's; `use`, one it's used at. */
+export type Use = File & { use?: true };
+
+const asFound = (d: {
   path: string;
   lines: [number, number];
   text: string;
-}
+}): Found => ({
+  path: d.path,
+  lines: d.lines,
+  text: d.text.split("\n")[0]!,
+});
 
-/** A name's definitions or its uses, matched by name, as git grep and the core's finder read them. */
+/** Whether a name was asked for on the line that defines it, in the file's text as it's shown. */
+const onDefinition = (s: Word, text: string | null | undefined) =>
+  !!text && s.line !== undefined && definesAt(text, s.word, s.line);
+
+/**
+ * A name's definitions or its uses, matched by name, as git grep and the core's finder read them. Asked for on the line that defines it,
+ * its uses, as they say more there: decided by that line, before anything shows.
+ */
 export function Named({
   s,
   onPlace,
+  onOpen,
   ...frame
-}: Frame & { s: Word; onPlace: (p: File) => void }) {
-  const [mode, setMode] = useState(s.mode);
+}: Frame & {
+  s: Word;
+  onPlace: (p: Use) => void;
+  onOpen: () => void;
+}) {
+  const known = s.mode === "uses" || s.pick || s.line === undefined;
+  const [own, setOwn] = useState(() => {
+    const text = known ? undefined : fileNow(s.path, s.at);
+    return known || text ? onDefinition(s, text) : undefined;
+  });
+  const [picked, setMode] = useState<Word["mode"]>();
+  const mode = picked ?? (own ? "uses" : s.mode);
+  useEffect(() => {
+    if (own === undefined) {
+      void readFile(s.path, s.at).then((text) => setOwn(onDefinition(s, text)));
+    }
+  }, []);
   const [found, setFound] = useState<
     Partial<Record<Word["mode"], Found[] | string>>
   >({});
   useEffect(() => {
-    if (found[mode] !== undefined) {
+    if (own === undefined || found[mode] !== undefined) {
       return;
     }
     const { definitions, grep } = src.value;
@@ -222,35 +253,28 @@ export function Named({
         return "Finding a name needs treefy app: this page is a snapshot.";
       }
       if (mode === "uses") {
-        const { hits } = await grep(
-          of,
-          { pattern: s.word, word: true, case: true },
-          side
+        const [{ hits }, { defs }, text] = await Promise.all([
+          grep(of, { pattern: s.word, word: true, case: true }, side),
+          definitions(of, s.word, s.path, side),
+          readFile(s.path, s.at),
+        ]);
+        return usesOf(
+          hits.map((h) => ({
+            path: h.path,
+            lines: [h.line, h.line],
+            text: h.text,
+          })),
+          defs.map(asFound),
+          s.word,
+          onDefinition(s, text) ? s : undefined
         );
-        return hits.map((h): Found => ({
-          path: h.path,
-          lines: [h.line, h.line],
-          text: h.text,
-        }));
       }
       const { defs } = await definitions(of, s.word, s.path, side);
-      // Asked from the line that defines it: where it's used says more
-      if (
-        defs.length === 1 &&
-        defs[0]!.path === s.path &&
-        defs[0]!.lines[0] === s.line
-      ) {
-        setMode("uses");
-      }
-      return defs.map((d): Found => ({
-        path: d.path,
-        lines: d.lines,
-        text: d.text.split("\n")[0]!,
-      }));
+      return defs.map(asFound);
     };
     ask().then(put, (e) => put(e instanceof Error ? e.message : String(e)));
-  }, [mode]);
-  const got = found[mode];
+  }, [mode, own]);
+  const got = own === undefined ? undefined : found[mode];
   return (
     <Step
       title={
@@ -278,7 +302,10 @@ export function Named({
           all={got}
           s={s}
           find={mode === "uses" ? asWord(s.word) : undefined}
-          onPlace={onPlace}
+          onOpen={onOpen}
+          onPlace={(p) =>
+            onPlace({ ...p, ...(mode === "uses" && { use: true }) })
+          }
         />
       ) : (
         <p class="pk-none">
@@ -300,16 +327,23 @@ function Places({
   s,
   find,
   onPlace,
+  onOpen,
 }: {
   all: Found[];
   s: Word;
   find?: RegExp;
   onPlace: (p: File) => void;
+  /** Opens the one picked in Files: a second press on it. */
+  onOpen: () => void;
 }) {
   const files = [...Map.groupBy(all, (p) => p.path)];
   const [pick, setPick] = useState<{ path: string; line: number }>(() => {
+    const { pick } = s;
     const p =
-      all.find((x) => x.path === s.path && x.lines[0] !== s.line) ?? all[0]!;
+      all.find((x) => x.path === pick?.path && x.lines[0] === pick.line) ??
+      // The first but the one asked from, which is on screen already
+      all.find((x) => x.path !== s.path || x.lines[0] !== s.line) ??
+      all[0]!;
     return { path: p.path, line: p.lines[0] };
   });
   useLayoutEffect(
@@ -348,6 +382,7 @@ function Places({
                   aria-selected={path === pick.path && x.lines[0] === pick.line}
                   class="pk-rl"
                   onClick={() => setPick({ path, line: x.lines[0] })}
+                  onDblClick={onOpen}
                 >
                   <span class="ln">{x.lines[0]}</span>
                   <span
