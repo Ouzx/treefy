@@ -414,6 +414,12 @@
 .wcard :is(h2, h3) del:has(+ :is(ins, .s-chip)) {
   margin-right: 3px;
 }
+/* A code word among words that came or went is one of them: their color, not the grey ground code has alone */
+:is(.says, .onetitle) :is(ins, del) code,
+.wcard :is(h2, h3) :is(ins, del) code {
+  background: none;
+  color: inherit;
+}
 .says pre.sd {
   padding: 10px 12px;
   border-radius: var(--radius-s);

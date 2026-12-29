@@ -131,3 +131,9 @@ test("your agent's marks by call read in both themes: each glyph 3:1 or more aga
     expect(ratio(surface, tok("red"))).toBeGreaterThanOrEqual(3);
   }
 });
+
+test("code among words that came or went has their color, not its own grey", () => {
+  expect(css).toMatch(
+    /:is\(\.says, \.onetitle\) :is\(ins, del\) code,\n[^{]*\{\n {2}background: none;/
+  );
+});
