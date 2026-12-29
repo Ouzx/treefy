@@ -27,6 +27,27 @@ Nov 30, 2026
 
 ## Start here, v0.45.0
 
+**Not released yet: round four, on the branch `wt/round-four`** (Dec 29, over v0.45.0, ADR-171). The owner tries it on his PC first; nothing of it is on `main`, tagged or versioned. All fifteen points of his list are built, a commit each:
+
+| | What it brought |
+| --- | --- |
+| Stay in place | Each page of a change is as you left it, and a pick opens on the others. A check never takes you up: "3 left above" says what's behind. The right-click opens a line on the other two pages. A node pressed in the Wizard's tree opens in Review. A must-read step always shows code. A name at its own definition opens on its uses, and a use opens in Files with a way back |
+| Look | Code among added or removed words has their color. Nothing in the bar moves between pages. Icons that play once. Dots, a grid and blobs behind the app. The session dragged to a side |
+| New | A Lab in Settings with twelve settings back. A title for each piece of work, `treefy task set --title`. One commit graph for a workspace. PRs, branches, repos and commits named in words are chips with a card |
+
+Decided for the owner, his to change:
+
+- **A scroll is no pick.** Only a press or a key takes the other pages along; where you scrolled in Review moves nothing else.
+- **In the Wizard's tree, D still goes to the node's step**; a press and Enter open Review.
+- **The Lab's settings kept from before 0.45.0 are on again** on his PC, as they have their old names. Read first and Squeeze stay out, as today's header leaves them nothing to do.
+- **A plain `#543` is a chip only where the project is one repo and that PR is among the ones read.** In a workspace it stays text; `pr#543` is a chip there too.
+- **A merge order's rows are no longer all as tall**: that was the hole.
+- **A title isn't asked for by `treefy ready`**, so no open branch is suddenly unready; the skill asks for it.
+
+Checked in the cloud, on another Chromium than Playwright's own: the whole visual suite ran by hand and all passed, some on a second run, but for how each page looked, as the recorded pictures are only on his PC. The speed budgets passed by hand too. The pre-push hook skipped both: run `pnpm --filter @treefy/local test:visual` and `test:speed` on his PC, and look at what the first says changed before `--update-snapshots`. The mod's typecheck was skipped too. No real GitHub and no real workspace was behind any check.
+
+Left of it: the plugin draws `commit#1a2b3c4` as plain words, with no sign yet (`mod/view.tsx`).
+
 v0.45.0 is the calm overhaul: the app cut down to what a reviewer needs, then made faster and gone over by reviewers who had built none of it. It was built over v0.44.1 on Dec 25 to 27, in three rounds, each after the owner had used the one before.
 
 | Round | What it brought | Decisions |
