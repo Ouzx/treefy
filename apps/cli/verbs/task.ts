@@ -1,6 +1,14 @@
 import { basename, join } from "node:path";
 
-import { lineOf, plural, saysOf, submodules, waitsOf } from "@treefy/core";
+import {
+  lineOf,
+  plural,
+  saysOf,
+  submodules,
+  titleIn,
+  titleOfTask,
+  waitsOf,
+} from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
 import { changeTaskLine, dropFile } from "@treefy/local/shared/notes";
 import {
@@ -18,6 +26,8 @@ import { branchAt, changeAt, sessionHere } from "../shared/repo";
 export interface TaskSays {
   /** One sentence on what it does. */
   says?: string;
+  /** The feature's name, in two or three words. */
+  title?: string;
   /** The branches to merge before it; "none", none. */
   after?: string[];
   /** The repos its PRs merge in, the first to merge first. */
@@ -36,7 +46,7 @@ export interface TaskSays {
 async function taskHere(
   dir: string,
   word?: string,
-  { says, after, repos: first, other, alone }: TaskSays = {},
+  { says, title, after, repos: first, other, alone }: TaskSays = {},
   drop = false
 ) {
   const { root, store, target } = await changeAt(dir, word);
@@ -89,7 +99,7 @@ async function taskHere(
   } else if (other) {
     joinTask(store, name, await here(other));
   }
-  if (says !== undefined || after || first) {
+  if (says !== undefined || title !== undefined || after || first) {
     const before = after?.filter((b) => b !== "none");
     // One to wait for may be another machine's, which only origin has here: its PR is in the merge order all the same
     const refs = ["refs/heads", "refs/remotes/origin"];
@@ -104,6 +114,7 @@ async function taskHere(
         `no repo ${unknown} here: the repos are ${repos.map(nameOf).join(", ")}`
       );
     }
+    const called = title === undefined ? undefined : titleIn(title);
     const session = sessionHere();
     const entry = `branch:${name}`;
     // What isn't given is kept as the line has it now, once all of that is checked: an agent may make two of these calls at once
@@ -113,8 +124,10 @@ async function taskHere(
           `${name} has no sentence yet: give it one with --says "<what it does>"`
         );
       }
+      const its = called ?? own?.title;
       return {
         entry,
+        ...(its && { title: its }),
         says: says === undefined ? own!.says : saysOf(says),
         after: before ?? own?.after ?? [],
         repos: first ?? own?.repos ?? [],
@@ -125,6 +138,7 @@ async function taskHere(
   }
   const all = tasksSaid(store);
   const line = lineOf(all, name);
+  const called = titleOfTask(all, name);
   return {
     branch: name,
     branches: await Promise.all(
@@ -133,6 +147,7 @@ async function taskHere(
         repos: await holding(branch),
       }))
     ),
+    ...(called && { title: called }),
     ...(line && { says: line.says }),
     after: waitsOf(all, name),
     repos: line?.repos ?? [],
@@ -149,6 +164,7 @@ const inWords = (t: Awaited<ReturnType<typeof taskHere>>) =>
       (b) =>
         `- ${b.branch}: ${b.repos.join(", ") || "in no repo here any more"}`
     ),
+    ...(t.title ? [`Its title: ${t.title}`] : []),
     t.says === undefined
       ? 'It says nothing yet: treefy task set --says "<one sentence: what it does>"'
       : `It says: ${t.says}`,
@@ -156,19 +172,26 @@ const inWords = (t: Awaited<ReturnType<typeof taskHere>>) =>
     ...(t.repos.length ? [`Its PRs in: ${t.repos.join(", ")}`] : []),
   ].join("\n")}\n`;
 
-const OPTIONS = ["--says", "--after", "--repos", "--with", "--alone"];
+const OPTIONS = [
+  "--title",
+  "--says",
+  "--after",
+  "--repos",
+  "--with",
+  "--alone",
+];
 export const task: Command = {
   name: "task",
   does: "a branch's line in the merge order: what it does, what merges before it, its other branches",
   use: [
     "task [<branch>] [--json]",
-    'task set [<branch>] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]',
+    'task set [<branch>] [--title "<two or three words>"] [--says "<one sentence>"] [--after <branch>]... [--repos <first>,<next>]',
     "task set [<branch>] (--with <branch> | --alone)",
     "task delete [<branch>]",
   ],
-  more: `--says is 140 characters at most, in the words of someone who uses it. --after names a branch that merges before it, past what its PRs are stacked on; "none" clears them. --repos, with PRs in several repos, puts the one that merges first, first. What isn't given stays.
+  more: `--title names the feature in two or three words, 40 characters at most: the person's own words for it where they gave them. The one they write in the app wins over it. --says is 140 characters at most, in the words of someone who uses it. --after names a branch that merges before it, past what its PRs are stacked on; "none" clears them. --repos, with PRs in several repos, puts the one that merges first, first. What isn't given stays.
 A task is one branch name in every repo: --with makes this branch part of that one's task, --alone a task of its own again. set can be left out.
---json: branch, branches (each with its repos), says, after, repos.`,
+--json: branch, branches (each with its repos), title, says, after, repos.`,
   writes: (words) =>
     ["set", "delete"].includes(words[0] ?? "") || has(words, ...OPTIONS),
   async run(words, ctx) {
@@ -176,6 +199,7 @@ A task is one branch name in every repo: --with makes this branch part of that o
     const { values: v, rest } = read(
       after,
       {
+        title: { type: "string" },
         says: { type: "string" },
         after: { type: "string", multiple: true },
         repos: { type: "string" },
@@ -197,6 +221,7 @@ A task is one branch name in every repo: --with makes this branch part of that o
       ctx.dir,
       rest[0],
       {
+        title: v.title,
         says: v.says,
         after: v.after?.flatMap((x) => list(x)!),
         repos: list(v.repos),

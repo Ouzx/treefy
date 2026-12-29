@@ -14,18 +14,15 @@
 .mo-card {
   overflow: hidden;
 }
-/* Every row as tall as the page's tallest, whose sentence is whole as each one's is, so the numbers keep one step down the card */
+/* A row is as tall as what it says: as tall as the page's tallest, one with a single PR had a hole between its sentence and that */
 .mo-list {
   position: relative;
   display: grid;
-  grid-auto-rows: 1fr;
 }
 .mo-row {
   position: relative;
   isolation: isolate;
   display: grid;
-  /* Its sentence at the top, with the room its row has; its PRs at the foot, in one place in every row */
-  grid-template-rows: 1fr auto;
   gap: 8px;
   overflow: hidden;
   padding: 14px 16px 14px 0;
@@ -51,8 +48,80 @@
   pointer-events: none;
 }
 .mo-main,
+.mo-named,
 .mo-prs {
   padding-left: 68px;
+}
+/* Its title, on the sentence it names; its pen there under the pointer or the keys, over the row's own press */
+.mo-named {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 20px;
+  margin-bottom: -6px;
+}
+.mo-title {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mo-title ~ *,
+.mo-named:has(> .mo-title) + .mo-main {
+  color: var(--fg-2);
+}
+.mo-named:has(> .mo-title) + .mo-main > .mo-says {
+  font-weight: 400;
+}
+.mo-pen {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-block: -2px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg-3);
+  opacity: 0;
+  transition: opacity var(--duration-quick) var(--ease-smooth-out);
+}
+.mo-row:hover .mo-pen,
+.mo-pen:focus-visible {
+  opacity: 1;
+}
+.mo-pen:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+@media (hover: none) {
+  .mo-pen {
+    opacity: 1;
+  }
+}
+/* With no title the row is as it was, the pen in its corner */
+.mo-named.none:not(:has(> input)) {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.mo-name {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  height: 28px;
+  margin: -4px 16px 0 -9px;
+  font-size: var(--text-base);
 }
 /* Its sentence's button is the whole row's, but for the PRs over it */
 .mo-main {

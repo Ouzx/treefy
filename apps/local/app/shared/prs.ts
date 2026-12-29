@@ -371,14 +371,25 @@ export const changesOf = (
 /**
  * A change's name as it's read: a PR's number and title, its branch and the one it merges into beneath (`wt/x → main`); PRs in several
  * repos, the first one's title, each one's repo and number beneath; else its label and its newest commit's subject. In a workspace,
- * the repos it's in (`repos`, reposOf) first beneath.
+ * the repos it's in (`repos`, reposOf) first beneath. One whose task has a title is by that, its PRs' numbers beneath (ADR-171).
  */
 export function titleOf(
   e: Entry,
   prs: readonly Pr[] = [],
-  repos: readonly string[] = []
-) {
+  repos: readonly string[] = [],
+  named?: string
+): { title: string; sub?: string } {
   const [pr] = prs;
+  if (named) {
+    const { title, sub } = titleOf(e, prs, repos);
+    return {
+      title: named,
+      sub:
+        [prs.length === 1 ? `#${pr!.number}` : "", pr ? sub : title]
+          .filter(Boolean)
+          .join(" · ") || undefined,
+    };
+  }
   const beneath = (...parts: (string | undefined)[]) =>
     parts.filter(Boolean).join(" · ") || undefined;
   return pr && prs.length > 1

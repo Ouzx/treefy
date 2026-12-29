@@ -187,6 +187,9 @@ export {
   type TaskLine,
   taskOf,
   type TasksSaid,
+  TITLE,
+  titleIn,
+  titleOfTask,
   waitsFor,
   waitsOf,
 } from "./task";

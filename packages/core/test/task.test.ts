@@ -7,6 +7,8 @@ import {
   mergeOrder,
   SAYS,
   saysOf,
+  titleIn,
+  titleOfTask,
   waitsOf,
 } from "../src";
 
@@ -22,6 +24,46 @@ const work = (
   ...(draft && { draft }),
 });
 const ids = (all: { id: string }[]) => all.map((x) => x.id).join(" ");
+
+describe("a task's title (ADR-171)", () => {
+  const line = (branch: string, title?: string) => ({
+    entry: `branch:${branch}`,
+    says: "Tea pours slower.",
+    ...(title && { title }),
+    after: [],
+    repos: [],
+    written: "2026-12-29T10:00:00Z",
+  });
+
+  test("its agent's, the task's own line first; none said, none", () => {
+    const links = { "wt/pour-docs": "wt/pour" };
+    const said = {
+      lines: [line("wt/pour-docs", "Pour docs"), line("wt/pour", "Slow pour")],
+      links,
+    };
+    expect(titleOfTask(said, "wt/pour")).toBe("Slow pour");
+    expect(titleOfTask(said, "wt/pour-docs")).toBe("Slow pour");
+    expect(
+      titleOfTask({ lines: [line("wt/lid")], links }, "wt/lid")
+    ).toBeUndefined();
+  });
+
+  test("the person's wins, whichever of its branches it was given on", () => {
+    const said = {
+      lines: [line("wt/pour", "Slow pour")],
+      links: { "wt/pour-docs": "wt/pour" },
+      titles: { "wt/pour-docs": "The good pour" },
+    };
+    expect(titleOfTask(said, "wt/pour")).toBe("The good pour");
+  });
+
+  test("a few words on one line, no more", () => {
+    expect(titleIn(" Slow pour ")).toBe("Slow pour");
+    expect(() => titleIn(" ")).toThrow(/empty/);
+    expect(() => titleIn("a\nb")).toThrow(/several lines/);
+    expect(() => titleIn("x".repeat(41))).toThrow(/41 characters/);
+  });
+});
 
 describe("the merge order", () => {
   test("the smallest first, a draft last, and none before what it waits for", () => {

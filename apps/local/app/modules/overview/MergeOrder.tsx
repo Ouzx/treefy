@@ -1,15 +1,18 @@
-import { plural } from "@treefy/core";
+import { plural, TITLE } from "@treefy/core";
 import type { Work } from "@treefy/core";
 import { Fragment } from "preact";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { Arrow, Commit } from "../../shared/icons";
+import { Arrow, Commit, Pencil } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
+import { hit } from "../../shared/keys";
 import { works } from "../../shared/merge";
 import { PrMark } from "../../shared/PrMark";
 import { graphs, isWorkspace, repoName, routeTo } from "../../shared/prs";
 import { still } from "../../shared/still";
+import { nameTask } from "../../shared/tasks";
+import { tip } from "../../shared/Tip";
 import { hue } from "../../shared/util";
 import { go, src } from "../../store";
 import type { Pr } from "../../types";
@@ -93,6 +96,70 @@ const PrChip = ({ p }: { p: Pr }) => {
   );
 };
 
+/**
+ * What a piece of work is called, over its sentence (ADR-171), and yours to change: the pen beside it, or in its place on one with no
+ * title, opens it as a field; Enter or a press elsewhere keeps it, Esc doesn't, and with no words your agent's is back.
+ */
+function Title({ w }: { w: Work }) {
+  const [open, setOpen] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useLayoutEffect(() => field.current?.select(), [open]);
+  if (open) {
+    return (
+      <input
+        ref={field}
+        class="input mo-name"
+        defaultValue={w.title ?? ""}
+        maxLength={TITLE}
+        placeholder="Its feature, in two or three words"
+        aria-label={`The title of: ${w.says}`}
+        autofocus
+        onBlur={(e) => {
+          const to = e.currentTarget.value.trim();
+          setOpen(false);
+          if (to !== (w.title ?? "")) {
+            void nameTask(w.id, to);
+          }
+        }}
+        onKeyDown={(e) => {
+          // Enter that ends a word being composed is the keyboard's
+          if (e.isComposing) {
+            return;
+          }
+          if (hit(e, "close")) {
+            e.preventDefault();
+            e.stopPropagation();
+            e.currentTarget.value = w.title ?? "";
+          }
+          if (hit(e, "close") || e.key === "Enter") {
+            e.currentTarget.blur();
+          }
+        }}
+      />
+    );
+  }
+  // A fork's branch is no task's here, and a snapshot keeps none
+  const mine = src.value.nameTask && !w.id.startsWith("pr:");
+  return (
+    <>
+      {w.title && <b class="mo-title">{w.title}</b>}
+      {mine && (
+        <button
+          type="button"
+          class={`mo-pen ${w.title ? "" : "none"}`}
+          aria-label={
+            w.title ? `Rename ${w.title}` : `Give a title to: ${w.says}`
+          }
+          onClick={() => setOpen(true)}
+          {...tip(w.title ? "Rename it" : "Give it a title")}
+        >
+          <Pencil size={12} />
+        </button>
+      )}
+    </>
+  );
+}
+
 /** Whether there's an order to show: a PR open, or one that may be; none where no repo here is on GitHub. */
 export const ordered = () =>
   works.value.length > 0 ||
@@ -114,7 +181,7 @@ export function MergeOrder() {
   const waits = (w: Work) =>
     w.after.map((id) => {
       const n = all.findIndex((x) => x.id === id);
-      return `After ${n + 1}: ${all[n]!.says}`;
+      return `After ${n + 1}: ${all[n]!.title ?? all[n]!.says}`;
     });
   const loose = all.filter((w) => !w.placed).length;
   const read = prsRead();
@@ -151,6 +218,9 @@ export function MergeOrder() {
                 style={{ "--i": i }}
                 {...ahead(reviewOf(w.prs[0]!))}
               >
+                <div class={`mo-named ${w.title ? "" : "none"}`}>
+                  <Title w={w} />
+                </div>
                 <button
                   type="button"
                   class="mo-main"

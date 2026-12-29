@@ -191,6 +191,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     one stacked on a branch here that moved on since is marked for a restack; each names its worktree (apps/local/shared/data.ts#worktrees)
 │   │   │     in this workspace alone, a worktree of another repo refused (apps/local/modules/files/worktree.ts#inside)
 │   │   ├── /api/tasks ...... what the agents here say of their work, and the branches linked into one task, which the page works the merge order out from → apps/local/modules/tasks/tasks.routes.ts#tasksRoutes ← see [[docs/tasks]]
+│   │   ├── /api/tasks/title PUT names a branch's task as the person does, or with no words leaves it to its agent (ADR-171) → apps/local/modules/tasks/tasks.routes.ts#tasksRoutes
 │   │   ├── /api/linked ..... the repos linked to the project, by the first folder of the links into them, the folders at its top, and the ones dismissed → apps/local/modules/linked/linked.routes.ts#linkedRoutes
 │   │   │     POST links one by its name and an absolute path in a git repo, its top kept; DELETE ?name= unlinks one, else 404; JSON only (apps/local/shared/links.ts#linkRepo, apps/local/shared/links.ts#nameFlaw)
 │   │   │     kept in the store's linked.json, beside the review file, out of the repo, where treefy link writes too
@@ -370,7 +371,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   ├── The merge order → beside what's next, its title on the same line: a row a piece of work with a PR open, as the agents arranged them: its place, its sentence, its PRs as they merge, its commits and lines (ADR-142, ADR-146) → apps/local/app/modules/overview/MergeOrder.tsx#MergeOrder, apps/local/app/shared/merge.ts#works ← see [[docs/tasks]]
 │   │   │     its place large behind the row's left edge, cut by it (apps/local/app/modules/overview/merge-order.css)
 │   │   │     each PR a chip in its repo's color: its mark, the repo, then its number on a deeper tint, its checks' dot, a draft said so (apps/local/app/modules/overview/MergeOrder.tsx#PrChip); a press on it opens its review, one on the row its first PR's; one with none opens on the PRs page (apps/local/app/shared/prs.ts#routeTo)
-│   │   │     every row as tall as the page's tallest, its sentence whole, its PRs and size at its foot (apps/local/app/modules/overview/merge-order.css)
+│   │   │     a row as tall as what it says, its sentence whole, its PRs and size right under it (apps/local/app/modules/overview/merge-order.css)
+│   │   │     the work's title over its sentence, where it has one: its agent's, or yours, written in place by the pen that shows under the pointer; the change switcher and the timesheet name it so too (ADR-171, apps/local/app/modules/overview/MergeOrder.tsx#Title, apps/local/app/shared/tasks.ts, apps/local/app/shared/prs.ts#titleOf, apps/local/app/modules/shell/EntryMenu.tsx, apps/local/app/modules/time/Sheet.tsx, apps/local/modules/time/time.routes.ts)
 │   │   │     Arrange, in its head, asks your agent for the order; beside it how many have no place yet (apps/local/app/modules/overview/MergeOrder.tsx)
 │   │   │     what a row waits for in its tooltip alone
 │   │   │     read with the PRs, and again as the server tells a change, so an agent's new line moves its row by itself (apps/local/app/modules/prs/Prs.tsx#readPrs)

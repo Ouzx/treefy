@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { taskOf } from "@treefy/core";
+import { taskOf, titleIn } from "@treefy/core";
 import type { TasksSaid } from "@treefy/core";
 
 import { edit, got, put, taskLines } from "./notes";
@@ -69,12 +69,30 @@ export const arrange = (
     written: new Date().toISOString(),
   });
 
-/** What the agents here said of their work, the branches that are one task, and the order they arranged. */
+const titleFile = (store: string) => join(store, "titles.json");
+/** The titles the person gave tasks in the app, by a branch of each. */
+export const titled = (store: string): Record<string, string> =>
+  got(titleFile(store)) ?? {};
+/** Names a branch's task as the person does, or with no words leaves that to its agent again. */
+export function nameTask(store: string, branch: string, title: string) {
+  const all = branchesOf(store, branch);
+  const named = title.trim() && titleIn(title);
+  edit<Record<string, string>>(titleFile(store), (was = {}) => ({
+    ...Object.fromEntries(
+      Object.entries(was).filter(([b]) => !all.includes(b))
+    ),
+    ...(named && { [all[0]!]: named }),
+  }));
+}
+
+/** What the agents here said of their work, the branches that are one task, the order they arranged, and the person's titles. */
 export const tasksSaid = (store: string): TasksSaid => {
   const order = arranged(store);
+  const titles = titled(store);
   return {
     lines: taskLines(store),
     links: joined(store),
     ...(order.length && { order }),
+    ...(Object.keys(titles).length && { titles }),
   };
 };

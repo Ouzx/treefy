@@ -1,10 +1,16 @@
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { saveTaskLine } from "../shared/notes";
+import { dropFile, saveTaskLine } from "../shared/notes";
 import { arrange } from "../shared/tasks";
 import { drawn, open, overflow } from "./open";
 import { test } from "./test";
@@ -3447,11 +3453,16 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(rows.nth(0)).toHaveText(
       /^1The quay's bells rest between ten and six, but for a storm\.quay-api#12quay-web#5.*\+6 −2$/
     );
-    // Every row as tall as the tallest
-    const tall = await rows.evaluateAll((all) =>
-      all.map((x) => Math.round(x.getBoundingClientRect().height))
+    // No hole in a row: its PRs right under its sentence, one or several (ADR-171)
+    const holes = await rows.evaluateAll((all) =>
+      all.map((x) =>
+        Math.round(
+          x.querySelector(".mo-prs")!.getBoundingClientRect().top -
+            x.querySelector(".mo-says")!.getBoundingClientRect().bottom
+        )
+      )
     );
-    expect(new Set(tall).size).toBe(1);
+    expect(Math.max(...holes)).toBeLessThanOrEqual(10);
     // Its place large, cut by the row's left and foot, as the band's icons are by their cells'
     const cut = await rows.nth(0).evaluate((row) => {
       const [r, n] = [row, row.querySelector(".mo-n")!].map((el) =>
@@ -3520,7 +3531,57 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     );
   });
 
-  test("a long sentence is read whole, and every row is as tall as its row", async ({
+  test("a piece of work by its title, its agent's or yours: yours is written in place, wins, and names it in the change switcher too (ADR-171)", async ({
+    page,
+  }) => {
+    const store = join(process.env.TREEFY_E2E_QUAY!, ".git/treefy");
+    await quayPrs(page, {});
+    const row = page.locator(".mo-row", { hasText: "The quay's bells" });
+    const title = row.locator(".mo-title");
+    try {
+      await openQuay(page, "#overview");
+      await expect(row).toHaveCount(1);
+      await expect(title).toHaveCount(0);
+      const says = (await row.locator(".mo-says").textContent())!;
+      saveTaskLine(store, {
+        entry: "branch:wt/quiet-bells",
+        title: "Quiet nights",
+        says,
+        after: [],
+        repos: [],
+        written: "2026-12-01T10:00:00Z",
+      });
+      await expect(title).toHaveText("Quiet nights", { timeout: 15_000 });
+      // Esc leaves it, Enter keeps it
+      for (const [key, is] of [
+        ["Escape", "Quiet nights"],
+        ["Enter", "Bells at rest"],
+      ] as const) {
+        await row.hover();
+        await row.getByRole("button", { name: "Rename Quiet nights" }).click();
+        await row.getByRole("textbox").fill("Bells at rest");
+        await page.keyboard.press(key);
+        await expect(title).toHaveText(is);
+      }
+      await expect(page).toHaveURL(/#overview/);
+      await row.locator(".mo-main").click();
+      await expect(
+        page.locator('.topbar .switch[title*="Bells at rest"] .label')
+      ).toHaveText("Bells at rest");
+      // With no words, the agent's again
+      await page.goBack();
+      await row.hover();
+      await row.getByRole("button", { name: "Rename Bells at rest" }).click();
+      await row.getByRole("textbox").fill("");
+      await page.keyboard.press("Enter");
+      await expect(title).toHaveText("Quiet nights");
+    } finally {
+      dropFile(store, "branch:wt/quiet-bells", "lines");
+      rmSync(join(store, "titles.json"), { force: true });
+    }
+  });
+
+  test("a long sentence is read whole, and a row is as tall as what it says", async ({
     page,
   }) => {
     const long =
@@ -3555,9 +3616,9 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     expect(over).toBeGreaterThanOrEqual(0);
     const tall = await page
       .locator(".mo-row")
-      .evaluateAll((all) => all.map((x) => getComputedStyle(x).height));
+      .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().height));
     expect(tall.length).toBeGreaterThan(1);
-    expect(new Set(tall).size).toBe(1);
+    expect(tall[0]).toBeGreaterThan(tall[1]!);
   });
 
   test("an agent's new line moves its row while you look, sliding there, and says why in its tooltip; one that merged leaves", async ({

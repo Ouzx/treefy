@@ -12,6 +12,7 @@ Tasks: one piece of work, whatever repos it's in, and the order to merge them, a
 │   └── --alone → a task of its own again, the ones that had joined it staying together → apps/local/shared/tasks.ts#aloneTask
 ├── 2. What its agent says of it → one line a branch
 │   ├── What it does → one sentence, 140 characters at most → packages/core/src/task.ts#saysOf
+│   ├── Its title → the feature in two or three words, 40 characters at most, by --title; the person's own, written in the app, wins, and with no words is the agent's again → packages/core/src/task.ts#titleOfTask, packages/core/src/task.ts#titleIn, apps/local/shared/tasks.ts#nameTask
 │   ├── --after → the branches that merge before it, past its PRs' own bases, one only origin has too; none clears them; the task waits for what any of its branches says → apps/cli/verbs/task.ts#taskText, packages/core/src/task.ts#waitsOf
 │   ├── --repos → with a PR in several repos, the one that merges first, first
 │   └── Not said, not placed, or waiting for work that waits for it → treefy ready lists it → apps/cli/verbs/ready.ts#placeLeft

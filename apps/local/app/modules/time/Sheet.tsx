@@ -274,7 +274,9 @@ function Change({
     <>
       <i class="ts-hue" style={{ "--hue": hue(id(c)) }} />
       <span class="ts-what">
-        <span class="ts-title">{pr?.title ?? c.name}</span>
+        <span class="ts-title" title={c.title && pr?.title}>
+          {c.title ?? pr?.title ?? c.name}
+        </span>
         <span class="ts-where faint">
           {c.prs.map((p) => (
             <span key={`${p.repo}${p.number}`}>

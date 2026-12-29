@@ -52,6 +52,21 @@ describe("/api/time: how long you read a change", () => {
     expect(
       new Set(days.flatMap((d) => d.changes.map((c) => c.project)))
     ).toEqual(new Set([own, other]));
+    // By its task's title as that is now, in the one project that gives it one (ADR-171)
+    await send(
+      "PUT",
+      `/api/tasks/title?project=${own}`,
+      JSON.stringify({ branch: "wt/lid", title: "The lid" }),
+      json
+    );
+    const named = (await get(
+      `/api/timesheet?from=${dayOf(now - 86_400_000)}&to=${dayOf(now)}`
+    )) as { changes: { project: string; title?: string }[] }[];
+    expect(
+      Object.fromEntries(
+        named.flatMap((d) => d.changes.map((c) => [c.project, c.title]))
+      )
+    ).toEqual({ [own!]: "The lid", [other!]: undefined });
     // A PR by its number and title, nothing more of it
     expect(days[0]!.changes[0]!.prs).toEqual([{ number: 12, title: "A lid" }]);
   });

@@ -1,7 +1,7 @@
 // The merge order's pieces of work, from the PRs GitHub has open and what the agents say of them: the app draws it, `treefy order`
 // prints it, both by these rules
 
-import { lineOf, mergeOrder, taskOf, waitsOf } from "./task";
+import { lineOf, mergeOrder, taskOf, titleOfTask, waitsOf } from "./task";
 import type { TasksSaid } from "./task";
 
 /** What the merge order reads of a PR. */
@@ -28,6 +28,8 @@ export interface MergePr {
 export interface Work<P extends MergePr = MergePr> {
   /** The name its branches share; of names linked by hand, the one the others joined. */
   id: string;
+  /** The feature's name, as the person or its agent gave it. */
+  title?: string;
   /** What its agent says it does, else its first PR's title. */
   says: string;
   prs: P[];
@@ -130,8 +132,10 @@ export function worksOf<P extends MergePr>(
     ];
     const added = its.reduce((n, p) => n + p.additions, 0);
     const removed = its.reduce((n, p) => n + p.deletions, 0);
+    const title = titleOfTask(tasks, id);
     return {
       id,
+      ...(title && { title }),
       says: line?.says ?? plain(order[0]!.title),
       prs: order,
       after: [...new Set(waits)].filter((x) => x !== id && groups.has(x)),

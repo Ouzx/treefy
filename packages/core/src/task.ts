@@ -6,6 +6,8 @@ export interface TaskLine {
   entry: string;
   /** One sentence, in the words of someone who uses it. */
   says: string;
+  /** The feature's name, in two or three words, the person's own where they gave them (ADR-171). */
+  title?: string;
   /** The branches to merge before it, past the ones its PRs are stacked on. */
   after: string[];
   /** The repos its PRs merge in, by their folders' names, the first to merge first; one left out comes after them. */
@@ -22,6 +24,8 @@ export interface TasksSaid {
   links: Readonly<Record<string, string>>;
   /** The tasks by name, the first to merge first, as an agent last arranged them (`treefy order`); none, before one has. */
   order?: readonly string[];
+  /** The titles the person gave tasks in the app, by a branch of each: they win over an agent's (ADR-171). */
+  titles?: Readonly<Record<string, string>>;
 }
 
 /** The task a branch is of: the one it was linked to, else its own name's. */
@@ -51,6 +55,36 @@ export function lineOf(said: TasksSaid, branch: string): TaskLine | undefined {
 export const waitsOf = (said: TasksSaid, branch: string) => [
   ...new Set(linesOf(said, branch).flatMap((l) => l.after)),
 ];
+
+/** What a branch's task is called: as the person named it, else as an agent did, its task's own first; none, before one has. */
+export function titleOfTask(said: TasksSaid, branch: string) {
+  const task = taskOf(said.links, branch);
+  const own = [
+    task,
+    ...Object.keys(said.links)
+      .filter((b) => said.links[b] === task)
+      .sort(),
+  ].find((b) => said.titles?.[b]);
+  return own === undefined
+    ? linesOf(said, branch).find((l) => l.title)?.title
+    : said.titles![own]!;
+}
+
+/** The most a title has, in characters: a few words on one line. */
+export const TITLE = 40;
+
+/** A title as it's kept, one that isn't a few words on a line refused. */
+export function titleIn(text: string) {
+  const title = text.trim();
+  if (!title || /\n/.test(title) || title.length > TITLE) {
+    throw new Error(
+      title
+        ? `the title is ${title.length} characters${/\n/.test(title) ? " over several lines" : ""}: name the feature in two or three words, ${TITLE} characters at most`
+        : "the title is empty: name the feature in two or three words"
+    );
+  }
+  return title;
+}
 
 /** The most a sentence has, in characters: two lines of the list. */
 export const SAYS = 140;

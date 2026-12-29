@@ -532,6 +532,12 @@ export function api(key?: string): Source {
     lanes: (name, fresh) => kept<Lanes>(`/api/lanes?${of(name)}`, fresh),
     about: (name, fresh) => kept<About>(`/api/about?${of(name)}`, fresh),
     tasks: (name) => json<TasksSaid>(`/api/tasks?${of(name)}`),
+    nameTask: (name, branch, title) =>
+      json<TasksSaid>(`/api/tasks/title?${of(name)}`, {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ branch, title }),
+      }),
     recorded: () => json<Recorded>("/api/record"),
     picture: async () => {
       const r = await ok(await fetch("/api/picture"));

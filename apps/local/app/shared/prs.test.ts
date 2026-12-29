@@ -419,6 +419,16 @@ describe("PR-first: a change is read as its PR, its branch and commits how it's 
     });
   });
 
+  test("titleOf: a task's title over its PR's number and branch, or the branch's name with none (ADR-171)", () => {
+    expect(
+      titleOf(entries[1]!, by.get("branch:pour"), [], "Second cup")
+    ).toEqual({ title: "Second cup", sub: "#12 · pour → main" });
+    expect(titleOf(entries[0]!, [], [], "Wider")).toEqual({
+      title: "Wider",
+      sub: "wide",
+    });
+  });
+
   test("titleOf: in a workspace, the repo it's in; a branch with PRs in several, its first one's title and each one's repo and number", () => {
     const kettle = { ...ghPr(3, "pour", "open", "Boil"), repo: "parts/kettle" };
     expect(titleOf(entries[1]!, [kettle], ["kettle"])).toEqual({

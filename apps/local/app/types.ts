@@ -408,6 +408,8 @@ export interface Timed {
   entry: string;
   name: string;
   prs: { number: number; title: string; repo?: string }[];
+  /** What its task is called now, in a project still served. */
+  title?: string;
   ms: number;
 }
 /** A day's reading, 2026-12-25: all of it, and each change's, the most first. */
@@ -740,6 +742,8 @@ export interface Source {
   about?(name: string, fresh?: (a: About) => void): Promise<About>;
   /** The server only: what the agents say of their work, and the branches that are one task. */
   tasks?(name: string): Promise<TasksSaid>;
+  /** The server only: names a branch's task as you do, over its agent's title, or with no words leaves it to that again. */
+  nameTask?(name: string, branch: string, title: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */
   recorded?(): Promise<Recorded>;
   /** The server only: the picture you put behind the app, none till you did; and one kept in its place. */

@@ -13,6 +13,7 @@ import {
   titleOf,
   withWorktrees,
 } from "../../shared/prs";
+import { namedAs } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
 import type { Entry } from "../../types";
 import { readPrs } from "../prs/Prs";
@@ -32,7 +33,10 @@ export function EntryMenu({
 }) {
   // A PR is what you review; its branch, its worktree and its commits are how it's made
   const by = withWorktrees(entries, prsHere());
-  const now = current && titleOf(current, by.get(current.id), reposOf(current));
+  const now =
+    current &&
+    titleOf(current, by.get(current.id), reposOf(current), namedAs(current));
+  const [pr] = (current && by.get(current.id)) ?? [];
   return (
     <Menu
       name="change"
@@ -41,7 +45,17 @@ export function EntryMenu({
         <button
           type="button"
           class="switch"
-          title={now && [now.title, now.sub].filter(Boolean).join("\n")}
+          title={
+            now &&
+            // Its PR's own title too, which a task's stands for
+            [
+              now.title,
+              now.title.includes(pr?.title ?? "") ? "" : pr!.title,
+              now.sub,
+            ]
+              .filter(Boolean)
+              .join("\n")
+          }
         >
           {current && by.has(current.id) ? (
             <PrMark prs={by.get(current.id)!} />
@@ -141,7 +155,7 @@ function Picks({
             )}
             {!shut &&
               g.rows.map(({ entry: e, prs }) => {
-                const t = titleOf(e, prs, reposOf(e));
+                const t = titleOf(e, prs, reposOf(e), namedAs(e));
                 const pr = prs.length > 0;
                 const at = placeMark(e);
                 return (

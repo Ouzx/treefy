@@ -4,7 +4,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { lineOf } from "@treefy/core";
 import * as fx from "@treefy/core/test/fixture";
 import { saveNote } from "@treefy/local/shared/notes";
-import { joined, tasksSaid } from "@treefy/local/shared/tasks";
+import { joined, nameTask, tasksSaid } from "@treefy/local/shared/tasks";
 import { describe, expect, test } from "vitest";
 
 import { CLI } from "../shared/fixture";
@@ -81,6 +81,29 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     expect(run(["task", "--after", "wt/away"], wt)[1]).toContain(
       "\nAfter: wt/away\n"
     );
+  });
+
+  test("--title names its feature, kept as the rest changes; the person's own title is the one said (ADR-171)", () => {
+    const { wt, store } = workspace();
+    expect(
+      run(
+        ["task", "set", "--title", "Empty batches", "--says", "None sent."],
+        wt
+      )[1]
+    ).toContain("\nIts title: Empty batches\nIt says: None sent.\n");
+    run(["task", "--says", "An empty batch waits."], wt);
+    expect(lineOf(tasksSaid(store), "wt/send")).toMatchObject({
+      title: "Empty batches",
+      says: "An empty batch waits.",
+    });
+    const long = run(["task", "--title", "x".repeat(41)], wt);
+    expect([long[0], long[1]]).toEqual([1, expect.stringContaining("41 char")]);
+    nameTask(store, "wt/send", "Quiet batches");
+    expect(run(["task", "--title", "Other words"], wt)[1]).toContain(
+      "\nIts title: Quiet batches\n"
+    );
+    nameTask(store, "wt/send", "");
+    expect(run(["task"], wt)[1]).toContain("\nIts title: Other words\n");
   });
 
   test("a sentence saved while another call looks for the branch to merge after stays: both changes hold, as of an agent's two calls at once", async () => {

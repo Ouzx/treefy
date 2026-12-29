@@ -1,7 +1,10 @@
+import { titleOfTask } from "@treefy/core";
+
 import type { Span } from "../../app/shared/stretches";
-import type { Timed } from "../../app/types";
+import type { Timed, TimedDay } from "../../app/types";
 import { fail, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
+import { tasksSaid } from "../../shared/tasks";
 import { addTime, sheet, timeOf } from "../../shared/time";
 import type { Served } from "../repos/repo";
 
@@ -35,6 +38,29 @@ function told(body: unknown) {
     : undefined;
 }
 
+/** The days with what each change's task is called now, as the merge order has it; one of a project no longer served has none (ADR-171). */
+async function withTitles(
+  days: TimedDay[],
+  repos: Served["repos"]
+): Promise<TimedDay[]> {
+  const said = new Map(
+    await Promise.all(
+      [...repos.values()].map(
+        async (r) => [r.top, tasksSaid(await r.store())] as const
+      )
+    )
+  );
+  return days.map((d) => ({
+    ...d,
+    changes: d.changes.map((c) => {
+      const all = said.get(c.top);
+      const branch = /^branch:(.+)$/.exec(c.entry)?.[1];
+      const title = all && branch && titleOfTask(all, branch);
+      return title ? { ...c, title } : c;
+    }),
+  }));
+}
+
 /**
  * How long you read each change (ADR-162), kept on this computer alone: told by the page as you read, asked for one change, or a
  * sheet of days for every project's.
@@ -46,7 +72,7 @@ export async function timeRoutes(
   const route = `${req.method} ${url.pathname}`;
   if (route === "GET /api/timesheet") {
     return DAY.test(q("from")) && DAY.test(q("to"))
-      ? Response.json(sheet(q("from"), q("to")))
+      ? Response.json(await withTitles(sheet(q("from"), q("to")), repos))
       : fail(400, "from and to are days, as 2026-12-25");
   }
   if (route !== "GET /api/time" && route !== "POST /api/time") {
