@@ -6,6 +6,7 @@ import { Avatar, Empty, Loading, useEvery, useSlide } from "../../shared/bits";
 import { Guard } from "../../shared/Guard";
 import {
   Alert,
+  Arrow,
   Branch,
   Check,
   Code,
@@ -25,6 +26,7 @@ import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
+import { leftOver } from "../../shared/onward";
 import {
   entryIn,
   graph,
@@ -589,6 +591,7 @@ export function Shell() {
       <Confirm />
       <Tip />
       <div class="toasts" aria-live="polite">
+        <LeftOver />
         {toasts.value.map((t) => (
           <div key={t.id} class={`toast ${t.out ? "out" : ""}`}>
             <span>
@@ -599,6 +602,17 @@ export function Shell() {
       </div>
     </div>
   );
+}
+
+/** What a check left the other way (shared/onward.ts): quiet, in the toasts' corner, a press going there. */
+function LeftOver() {
+  const at = leftOver.value;
+  return at ? (
+    <button type="button" class="toast leftover" onClick={at.go}>
+      {at.n} left {at.up ? "above" : "below"}
+      <Arrow size={13} class={at.up ? "up" : "down"} />
+    </button>
+  ) : null;
 }
 
 function Page({ view }: { view: View }) {

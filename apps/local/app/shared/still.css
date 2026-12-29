@@ -48,6 +48,10 @@
 .still .nkind::before {
   transform: none !important;
 }
+.still .leftover:hover > .up,
+.still .leftover:hover > .down {
+  translate: none;
+}
 .still .edgetab:active {
   transform: translate(0, -50%);
 }

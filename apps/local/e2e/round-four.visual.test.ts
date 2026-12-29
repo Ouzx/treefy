@@ -94,3 +94,74 @@ test("Diff comes back at its card and its scroll", async ({ page }) => {
     3
   );
 });
+
+/** What a check left the other way, in the corner. */
+const leftover = (page: Page) => page.locator(".leftover");
+
+test("Diff: a press checks and the page stays; by a key it goes on down, and at the lowest it stays and says what's left above", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  const cards = page.locator(".chgpane .chg[data-hunk]");
+  const many = await cards.count();
+  expect(many).toBeGreaterThan(1);
+  await cards.last().locator(".ch").first().click();
+  await page.waitForTimeout(500);
+  const was = await at(page);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(600);
+  expect(await at(page)).toEqual(was);
+  await expect(leftover(page)).toHaveText(`${many - 1} left above`);
+  await leftover(page).click();
+  await page.waitForTimeout(600);
+  expect(await at(page)).not.toEqual(was);
+  await expect(leftover(page)).toHaveCount(0);
+  // From there, a key goes on to the next below
+  const first = await at(page);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(500);
+  if (many > 2) {
+    expect(await at(page)).not.toEqual(first);
+  }
+});
+
+test("Review: the lowest node checked stays, by a press and by a key", async ({
+  page,
+}) => {
+  await start(page, `#review?${STEEP}`);
+  const rows = page.locator(".flowpane .onerow[data-key]");
+  // Down the walk to its last node
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press("s");
+  }
+  await page.waitForTimeout(700);
+  await expect(rows.first()).toBeVisible();
+  const was = await at(page);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(700);
+  const now = await at(page);
+  expect({ doc: now.doc, node: now.node }).toEqual({
+    doc: was.doc,
+    node: was.node,
+  });
+  await expect(leftover(page)).toHaveText(/^\d+ left above$/);
+  await leftover(page).click();
+  await page.waitForTimeout(700);
+  expect(await at(page)).not.toEqual(now);
+});
+
+test("the Wizard: the last step done stays there, and says how many are left above", async ({
+  page,
+}) => {
+  await start(page, `#wizard?${STEEP}`);
+  const steps = page.locator(".wlist .wi");
+  const many = await steps.count();
+  await steps.last().click();
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(500);
+  expect((await at(page)).step).toBe(String(many - 1));
+  await expect(leftover(page)).toHaveText(`${many - 1} left above`);
+  await leftover(page).click();
+  await page.waitForTimeout(400);
+  expect((await at(page)).step).toBe("0");
+});

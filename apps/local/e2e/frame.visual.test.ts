@@ -794,6 +794,12 @@ test.describe("a change read by Space alone, to its verdict", () => {
       await page.keyboard.press("Space");
       await page.waitForTimeout(80);
     }
+    // What's over the node it began at is said, a press away
+    await page.getByRole("button", { name: /left above/ }).click();
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(80);
+    }
     await expect(read(page)).toHaveText("5/5");
     await expect(page.locator(".toast").last()).toContainText(/approves it/);
     await expect(
@@ -807,7 +813,7 @@ test.describe("a change read by Space alone, to its verdict", () => {
   test("the Wizard: from its first step to its verdict, on its own foot; an open must-fix is named as it's approved", async ({
     page,
   }) => {
-    // A step skipped on the way is where the last one leads
+    // The step it starts from is read in the others too
     await open(page, `#wizard?entry=${steep}&step=0`);
     await page.keyboard.press("KeyS");
     await page.keyboard.press("KeyD");

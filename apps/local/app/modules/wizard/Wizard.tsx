@@ -43,6 +43,8 @@ import type { Units } from "../../shared/marks";
 import { render as md } from "../../shared/md";
 import { covered } from "../../shared/Modal";
 import { openDoc } from "../../shared/named";
+import { around, onward, useLeft } from "../../shared/onward";
+import type { Around } from "../../shared/onward";
 import { entryIn, excusedIn, prsHere } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -361,8 +363,8 @@ function Walk({
       : seenAt(seenKey).has(stepId(s));
   const doneAt = (k: number) => isDone(steps[k]!);
   const done = every.filter(isDone).length;
-  /** At its last step with all of it reviewed. */
-  const over = i === steps.length - 1 && done === every.length;
+  /** All of it reviewed, at whichever step that was: the verdict is next, never a step back up. */
+  const over = done > 0 && done === every.length;
   // All it may do at once done: a step with only must-read changes left waits for their own checks
   const allDone =
     done > 0 &&
@@ -433,22 +435,30 @@ function Walk({
       to(i + 1, among ? HEAD : undefined);
     }
   };
-  // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next, its keys said to a
-  // press that had nothing left to mark
-  const finish = (among = false) => {
+  // On to the next step left the way you read, never back to one skipped: that's said, a press away (ADR-171). With none left at all, the
+  // verdict beside its button is what's next, its keys said to a press that had nothing left to mark
+  const finish = (among = false, key = false) => {
     if (!step) {
       return;
     }
     const was = over;
+    const had = doneAt(i);
     if (!markStep(i, true) && !doneAt(i)) {
       return;
     }
-    const skipped = steps.findIndex((_, k) => !doneAt(k));
-    if (i < steps.length - 1) {
+    if (!step.keys.length) {
+      seeing(i, true);
+    }
+    const goes = key ? down.current : true;
+    const at = leftBy(i);
+    const on = onward(at, goes);
+    if (typeof on === "number") {
+      to(on, among ? HEAD : undefined);
+    } else if (had && i < steps.length - 1) {
+      // Read already, the walk goes on
       next(among);
-    } else if (skipped !== -1) {
-      to(skipped, among ? HEAD : undefined);
-      toast(`Back to step ${skipped + 1}, which you skipped`, "edge");
+    } else if (at.above.length + at.below.length) {
+      behind(i, goes);
     } else if (was) {
       allRead();
     }
@@ -494,6 +504,32 @@ function Walk({
   // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
   // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on; in the route, so it's there again with the step
   const setPick = (key?: string) => patch({ pick: key });
+  // The way you read, as the keys last went
+  const down = useRef(true);
+  /** What's left around a step, or around a card of this one, by its key. */
+  const leftBy = (at: number | string): Around<number | string> =>
+    typeof at === "number"
+      ? around(
+          steps.map((_, k) => k),
+          at,
+          (k) => !doneAt(k)
+        )
+      : around(
+          stops.map((x) => x.key),
+          stops.findIndex((x) => x.key === at),
+          (key) =>
+            !keysOf(stops.find((x) => x.key === key)!).every((k) =>
+              marks.value.has(k)
+            )
+        );
+  const behind = useLeft(`${i} ${pick ?? ""}`, leftBy, (at) => {
+    down.current = true;
+    if (typeof at === "number") {
+      to(at);
+    } else {
+      setPick(at);
+    }
+  });
   const left = useRef(new Map<number, string>());
   const acted = useRef<string>(undefined);
   // The closing step's groups open, by title: each a line until then
@@ -617,15 +653,15 @@ function Walk({
     if (!check(all, on, u, titles, "code", true) || !on) {
       return;
     }
-    const at = stops.indexOf(c);
-    const next = [...stops.slice(at + 1), ...stops.slice(0, at)].find(
-      (x) => !keysOf(x).every(has)
-    );
-    if (next) {
-      if (stops.indexOf(next) > at) {
+    const at = leftBy(c.key);
+    const next = onward(at, down.current);
+    if (typeof next === "string") {
+      if (down.current) {
         acted.current = c.key;
       }
-      setPick(next.key);
+      setPick(next);
+    } else if (at.above.length + at.below.length) {
+      behind(c.key, down.current);
     } else {
       toast(
         `All of this step is reviewed: ${keyName("act")} again goes on`,
@@ -706,6 +742,15 @@ function Walk({
       first.current = undefined;
       clearTimeout(lone.current);
       const atHead = pick === HEAD;
+      const goes: Partial<Record<typeof k, boolean>> = {
+        up: false,
+        jumpUp: false,
+        prevNode: false,
+        down: true,
+        jumpDown: true,
+        nextNode: true,
+      };
+      down.current = goes[k] ?? down.current;
       const row = () => sideRow();
       const ends = (down: boolean) =>
         toast(down ? "The tour's last step" : "The tour's first step", "edge");
@@ -817,11 +862,11 @@ function Walk({
         const on = k !== "uncheck";
         // All of the step reviewed already, Space goes on into the next
         if (card && on && step?.keys.length && doneAt(i)) {
-          finish(true);
+          finish(true, true);
         } else if (card) {
           checkCard(card, on);
         } else if (on) {
-          finish();
+          finish(false, true);
         } else if (step) {
           markStep(i, false);
         }
@@ -884,6 +929,11 @@ function Walk({
       "code",
       true
     );
+    // The page stays, and says what's left over it once nothing is under it
+    const stop = stops.find((c) => c.its.some((x) => its.includes(x)));
+    if (on && stop && !leftBy(stop.key).below.length) {
+      behind(stop.key);
+    }
   };
   /** A file's changes as a card, `node` the one they're read under. */
   const cardOn = (
@@ -908,7 +958,10 @@ function Walk({
             }))
           : undefined
       }
-      onPick={() => setPick(its[0]!.key)}
+      onPick={() => {
+        down.current = true;
+        setPick(its[0]!.key);
+      }}
       onCheck={() => checkIts(its)}
     />
   );
@@ -1062,7 +1115,10 @@ function Walk({
                   <button
                     type="button"
                     class={`wi ${k === i ? "on" : ""} ${doneAt(k) ? "done" : ""}`}
-                    onClick={() => to(k)}
+                    onClick={() => {
+                      down.current = true;
+                      to(k);
+                    }}
                     aria-current={k === i ? "step" : undefined}
                   >
                     <span class="wn">
@@ -1258,7 +1314,8 @@ function Walk({
                   ? "Reviewed"
                   : "Mark reviewed"
                 : "Read"}
-              {i < steps.length - 1 ? (
+              {i < steps.length - 1 &&
+              (doneAt(i) || leftBy(i).below.length > 0) ? (
                 <>
                   , next <Arrow size={14} />
                 </>

@@ -27,6 +27,7 @@ import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { covered } from "../../shared/Modal";
 import { flip, hidden, hides } from "../../shared/NoiseMenu";
+import { around, onward, useLeft } from "../../shared/onward";
 import { excusedIn } from "../../shared/prs";
 import { flash, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -496,21 +497,52 @@ export function Panes({
   };
   const inside = (list: readonly Item[]) =>
     list.find((x) => !marks.value.has(u.change.get(x.key) ?? "")) ?? list[0];
-  /** The next node with something left to review, from one on and around; none once all is. */
-  const onward = (from: One) => {
+  // The way you read, as the keys last went: a check goes on that way, and never back (ADR-171)
+  const down = useRef(true);
+  /** The nodes with something left around one, itself with what's behind you in it: a card of it you skipped. */
+  const leftBy = (from: One) => {
     const i = walk.indexOf(from);
-    return [...walk.slice(i + 1), ...walk.slice(0, Math.max(0, i))].find(
+    const before = beside(walk, from, false, wayRead);
+    const { above, below } = around(
+      walk,
+      i === -1 ? (before ? walk.indexOf(before) : -1) + 0.5 : i,
       unread
     );
+    const its = unread(from) ? [from] : [];
+    return down.current
+      ? { above: [...above, ...its], below }
+      : { above, below: [...its, ...below] };
   };
-  /** On to what's left; with nothing left, to the verdict at the page's end. */
+  /** To a node, at the first of its changes left when some of it is read. */
+  const goLeft = (o: One) => {
+    down.current = true;
+    const its = page.find((x) => x.o === o)?.items ?? [];
+    const it = its.find((x) => !marks.value.has(u.change.get(x.key) ?? ""));
+    if (it && its[0] !== it) {
+      pickChange(o, it);
+    } else {
+      pickNode(o);
+    }
+  };
+  const behind = useLeft(`${pick.key} ${change ?? ""}`, leftBy, goLeft);
+  /** On to what's left the way you read; with none there, it stays; with nothing left at all, to the verdict at the page's end. */
   const goOn = (from: One) => {
-    const to = onward(from);
+    const at = leftBy(from);
+    const to = onward(at, down.current);
     if (to) {
       pickNode(to);
-    } else if (!unread(from)) {
+    } else if (at.above.length + at.below.length) {
+      behind(from, down.current);
+    } else {
       api.current?.end();
       allRead();
+    }
+  };
+  /** A press's check: the page stays, and says what's left above once nothing is below. */
+  const stays = (o: One, on: boolean | undefined) => {
+    down.current = true;
+    if (on && !leftBy(o).below.length) {
+      behind(o);
     }
   };
   // A check marks the node, or, with its row folded or a heading, all under it. Space only marks and Ctrl and Space only unmarks (`to`),
@@ -520,7 +552,7 @@ export function Panes({
     const done = keys.every((k) => marks.value.has(k));
     const on = to ?? !done;
     if (keys.length && (on ? done : !keys.some((k) => marks.value.has(k)))) {
-      return said(on);
+      return void said(on);
     }
     return (
       keys.length > 0 &&
@@ -683,6 +715,17 @@ export function Panes({
       clearTimeout(lone.current);
       const among = side.current === "change";
       const card = () => (item ? cardEl(item.key) : undefined);
+      const goes: Partial<Record<typeof k, boolean>> = {
+        up: false,
+        jumpUp: false,
+        prevNode: false,
+        prevFlow: false,
+        down: true,
+        jumpDown: true,
+        nextNode: true,
+        nextFlow: true,
+      };
+      down.current = goes[k] ?? down.current;
       if (k === "up" || k === "down") {
         const down = k === "down";
         if (among) {
@@ -748,14 +791,18 @@ export function Panes({
           }
           if (checkCard(pick, its, on)) {
             const { items } = mine!;
-            const i = items.indexOf(its.at(-1)!);
-            const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
-              (x) => !marks.value.has(u.change.get(x.key) ?? "")
+            const next = onward(
+              around(
+                items,
+                items.indexOf(down.current ? its.at(-1)! : its[0]!),
+                (x) => !marks.value.has(u.change.get(x.key) ?? "")
+              ),
+              down.current
             );
             if (next) {
               pickChange(pick, next);
               // The card it marked stays in sight over the next, unless the next is back up the page
-              acted.current = items.indexOf(next) > i ? item.key : undefined;
+              acted.current = down.current ? item.key : undefined;
             } else {
               goOn(pick);
             }
@@ -848,6 +895,7 @@ export function Panes({
   const acts = {
     pick: (o: One) => {
       toSide("node");
+      down.current = true;
       pickNode(o);
       setPhone("read");
     },
@@ -862,7 +910,7 @@ export function Panes({
         }
       }
     },
-    check: (o: One) => void checkNode(o),
+    check: (o: One) => stays(o, checkNode(o)),
   };
   return (
     <div
@@ -903,6 +951,7 @@ export function Panes({
           api={api}
           acts={{
             pick: (o, it) => {
+              down.current = true;
               if (it) {
                 pickChange(o, it);
               } else {
@@ -916,9 +965,12 @@ export function Panes({
                 pickNode(one);
               }
             },
-            check: (o) => void checkNode(o),
+            check: acts.check,
             checkCard: (o, it) =>
-              void checkCard(o, cardOf(it, page.find((x) => x.o === o)?.code)),
+              stays(
+                o,
+                checkCard(o, cardOf(it, page.find((x) => x.o === o)?.code))
+              ),
             unfold: (o) => acts.fold(o.key, true),
           }}
           onRead={(o, it) => {
@@ -940,7 +992,11 @@ export function Panes({
             </p>
           )}
           {walk.some(unread) && (
-            <button type="button" class="btn ghost" onClick={() => goOn(pick)}>
+            <button
+              type="button"
+              class="btn ghost"
+              onClick={() => goLeft(walk.find(unread)!)}
+            >
               To what's left
             </button>
           )}

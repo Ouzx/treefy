@@ -318,7 +318,31 @@
   border-radius: 50%;
   background: var(--accent);
 }
-.toast:nth-last-child(n + 4) {
+/* What a check left above or below: it stands till you go there */
+.toast.leftover {
+  pointer-events: auto;
+  cursor: pointer;
+  transition: color var(--duration-fast) var(--ease-smooth-out);
+}
+.leftover > svg {
+  transition: translate var(--duration-fast) var(--ease-smooth-out);
+}
+.leftover > .up {
+  rotate: -90deg;
+}
+.leftover > .down {
+  rotate: 90deg;
+}
+.leftover:hover {
+  color: var(--fg);
+}
+.leftover:hover > .up {
+  translate: 0 -2px;
+}
+.leftover:hover > .down {
+  translate: 0 2px;
+}
+.toast:not(.leftover):nth-last-child(n + 4) {
   display: none;
 }
 .toast.out {

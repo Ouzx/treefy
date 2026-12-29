@@ -39,6 +39,7 @@ import {
   NoiseMenu,
   useGenerated,
 } from "../../shared/NoiseMenu";
+import { around, onward, useLeft } from "../../shared/onward";
 import { entryIn, prsHere } from "../../shared/prs";
 import { flash, landFirst, reveal, revealCard } from "../../shared/scroll";
 import { SideLine } from "../../shared/SideLine";
@@ -230,8 +231,26 @@ function Cards({
       revealCard(cardEl(sel), marked, sel);
     }
   }, [sel]);
-  // A card's check, as Review's: on to the next one left
-  const checkCard = (its: Item[], on: boolean) => {
+  // The way you read, as the keys last went: a check goes on that way, and never back (ADR-171)
+  const down = useRef(true);
+  /** The cards left around one, in the files' order. */
+  const leftBy = (key: string) =>
+    around(
+      cards.map((c) => c.its),
+      // Its card may be gone from the page by its check, as the filter hides what's reviewed
+      cards.findIndex((c) => c.its.some((x) => x.key === key)) === -1
+        ? cards.filter(
+            (c) => all.indexOf(c.its[0]!) < all.findIndex((x) => x.key === key)
+          ).length - 0.5
+        : cards.findIndex((c) => c.its.some((x) => x.key === key)),
+      (its) => !keysOf(its, u).every((k) => marks.value.has(k))
+    );
+  const left = useLeft(sel, leftBy, (its) => {
+    down.current = true;
+    pick(its[0]!);
+  });
+  // A card's check, as Review's: by a key on to the next one left the way you read, by a press the page stays
+  const checkCard = (its: Item[], on: boolean, key = false) => {
     const keys = keysOf(its, u);
     const has = (k: string) => marks.value.has(k);
     if (!keys.length) {
@@ -243,15 +262,14 @@ function Cards({
     if (!check(keys, on, u, titles, "code", true) || !on) {
       return;
     }
-    const i = items.indexOf(its.at(-1)!);
-    const next = [...items.slice(i + 1), ...items.slice(0, i)].find(
-      (x) => !its.includes(x) && !has(u.change.get(x.key) ?? "")
-    );
-    if (next) {
-      if (items.indexOf(next) > i) {
+    const next = onward(leftBy(its[0]!.key), key ? down.current : true);
+    if (!next) {
+      left(its[0]!.key, key ? down.current : true);
+    } else if (key) {
+      if (down.current) {
         acted.current = its[0]!.key;
       }
-      pick(next);
+      pick(next[0]!);
     }
   };
   // Each card is drawn again for what it shows alone, not as another is picked; its check goes by the list as it is then
@@ -371,6 +389,9 @@ function Cards({
       const item = selItem ?? inView();
       const card = item && cardOf(item);
       const el = () => card && cardEl(card[0]!.key);
+      if (k === "up" || k === "down" || k === "jumpUp" || k === "jumpDown") {
+        down.current = k === "down" || k === "jumpDown";
+      }
       if (k === "up" || k === "down") {
         // The card heading the pane, not picked yet, is picked first; at an end, it blinks and says so
         const list = cards.map((c) => c.its);
@@ -393,7 +414,7 @@ function Cards({
         if (reveal(el(), false)) {
           flash(el());
         }
-        checkCard(card, k === "act");
+        checkCard(card, k === "act", true);
       } else if (k === "markNode" || k === "unmarkNode") {
         // Twice, every change listed, as the list's All: the must-read ones left for their own check. Once, it says so
         const on = k === "markNode";
@@ -546,7 +567,10 @@ function Cards({
                           sel={on}
                           lead={lead}
                           must
-                          onPick={() => pick(its[0]!)}
+                          onPick={() => {
+                            down.current = true;
+                            pick(its[0]!);
+                          }}
                           onCheck={() =>
                             acts.current(
                               its,
