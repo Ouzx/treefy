@@ -21,6 +21,7 @@ const {
   fromTour,
   placesOf,
   readUnder,
+  shownIn,
   stayedOn,
   stepOf,
   stepsSince,
@@ -342,10 +343,10 @@ test("a node of the whole tree goes to its own step, else to the one with its co
 });
 
 test("a node whose change another reads says which, in another step or its own; one the walk leaves out, nothing", () => {
-  const walk = (must: string) => {
+  const walk = (must: string, notes = "") => {
     const tree = (words: string) =>
       treeDoc(
-        `# Till\n\n\`\`\`tree\n${must && "Legend: ① must read\n"}Till\n├── ${must}coins → ${words} (src/count.ts, src/tin.ts)\n└── notes → ${words} (src/count.ts)\n\`\`\`\n`
+        `# Till\n\n\`\`\`tree\n${must && "Legend: ① must read\n"}Till\n├── ${must}coins → ${words} (src/count.ts, src/tin.ts)\n└── ${notes}notes → ${words} (src/count.ts)\n\`\`\`\n`
       )!;
     const review = {
       files: [file("src/count.ts"), file("src/tin.ts")],
@@ -394,7 +395,9 @@ test("a node whose change another reads says which, in another step or its own; 
         x.name,
         x.key.split("\0")[0],
       ]);
-    return { titles: steps.map((s) => s.title), under };
+    const shown = (name: string) =>
+      shownIn(review, v, id(name), items(id(name))).map((x) => x.f.path);
+    return { titles: steps.map((s) => s.title), under, shown };
   };
   // A must-read change is a step of its own, and any node that names it
   const apart = walk("① ");
@@ -402,6 +405,13 @@ test("a node whose change another reads says which, in another step or its own; 
   expect(apart.under("notes")).toEqual([[0, "coins", "src/count.ts"]]);
   expect(apart.under("coins")).toEqual([]);
   expect(apart.under("notes", new Map())).toEqual([]);
+  // One that's must-read itself shows them where it stands too: there's always something to judge it by
+  expect(apart.shown("notes")).toEqual([]);
+  expect(walk("① ", "① ").shown("notes")).toEqual(["src/count.ts"]);
+  expect(walk("① ", "① ").shown("coins")).toEqual([
+    "src/count.ts",
+    "src/tin.ts",
+  ]);
   // Else a flow is one step, its nodes by their names in it
   const one = walk("");
   expect(one.titles).toEqual(["The till"]);

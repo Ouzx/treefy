@@ -594,6 +594,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │         shift stretches the range from the commit picked last in that branch, each branch its own
 │   ├── Wizard → the tour an agent wrote, a step at a time; with none, what wants a look, then a step a flow; everything else folded in one last step → apps/local/app/modules/wizard/Wizard.tsx
 │   │     each change in one step alone; a node that explains one read elsewhere says where, by the name it goes by there, and a press goes to the change itself, as in Review (apps/local/app/modules/wizard/steps.ts#readUnder, apps/local/app/modules/wizard/steps.ts#placesOf, apps/local/app/modules/review/Title.tsx#ReadUnder)
+│   │     but a must-read node whose changes are all read in other steps shows them in its own too, checked in either, so none says only where its change is (ADR-171, apps/local/app/modules/wizard/steps.ts#shownIn)
 │   │     the last step's groups say why nothing in them needs its own reading, each with its check, the nodes whose chips alone changed one of them, each opening over the page (apps/local/app/modules/wizard/walk.ts#walkOf, apps/local/app/modules/wizard/walk.ts#Fold, apps/local/app/modules/wizard/Folds.tsx#Folds)
 │   │     left out of the tour, excused by its agent with why, then tests, docs, styles, generated files, versions, imports, submodules; a flow's step draws its nodes one under another
 │   │     W and S stop at each group, D or Shift and Space opens it, Space checks it all; a match or a note's place in one opens it

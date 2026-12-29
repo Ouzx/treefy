@@ -128,6 +128,7 @@ import {
   placesOf,
   readUnder,
   readWith,
+  shownIn,
   stayedOn,
   stepId,
   stepOf,
@@ -560,6 +561,11 @@ function Walk({
   /** An algorithm's code, whole though a step before this one reads some of it: but for what's old to you. */
   const codeIn = (o: One) =>
     codeOf(o, review).filter((x) => !news?.old.has(u.change.get(x.key) ?? ""));
+  /** The changes a node of the step shows: a must-read one with none of its own, those read in other steps. */
+  const itsOf = (items: Item[], node?: string) =>
+    step?.v && node !== undefined
+      ? shownIn(review, step.v, node, items)
+      : items;
   // What the keys stop at in the step, in the order it draws them: its cases, its cards, each node's own in a flow's step; the groups
   // of the closing one, an open group's cards after it
   const stops = useMemo<Stop[]>(() => {
@@ -583,8 +589,13 @@ function Walk({
           ...(open.has(fold.title) ? of(fold.items) : []),
         ])
       : step?.parts
-        ? step.parts.flatMap((x) => of(x.items, algoAt(x.node, x.cases)))
-        : of(step?.items ?? [], algoAt(step?.node, step?.cases));
+        ? step.parts.flatMap((x) =>
+            of(itsOf(x.items, x.node), algoAt(x.node, x.cases))
+          )
+        : of(
+            itsOf(step?.items ?? [], step?.node),
+            algoAt(step?.node, step?.cases)
+          );
   }, [step, open, tree]);
   const card = stops.find(
     (c) => c.key === pick || c.its.some((x) => x.key === pick)
@@ -905,7 +916,9 @@ function Walk({
   const long = useMemo(
     (): string[][] =>
       step?.parts?.map((x) => x.items.map((y) => y.f.path)) ??
-      cardsOf(step?.items ?? []).map((c) => [c.its[0]!.f.path]),
+      cardsOf(itsOf(step?.items ?? [], step?.node)).map((c) => [
+        c.its[0]!.f.path,
+      ]),
     [step]
   );
   const grow = {
@@ -1046,6 +1059,7 @@ function Walk({
   };
   /** The step's algorithm, where its node names one's function. */
   const mine = algoAt(step?.node, step?.cases);
+  const its = itsOf(step?.items ?? [], step?.node);
   return (
     <div class="wizard" data-keys={pick === undefined ? "node" : "change"}>
       <aside class="wside">
@@ -1190,7 +1204,7 @@ function Walk({
             {step.v &&
               step.node !== undefined &&
               !mine &&
-              words(step.node, step.items, pick === HEAD)}
+              words(step.node, its, pick === HEAD)}
             {step.parts && (
               <Grow {...grow}>
                 {(a, b) =>
@@ -1203,8 +1217,8 @@ function Walk({
                         algo(algoAt(x.node, x.cases)!, x.node, x.items)
                       ) : (
                         <>
-                          {words(x.node, x.items)}
-                          {listed(x.items, x.node)}
+                          {words(x.node, itsOf(x.items, x.node))}
+                          {listed(itsOf(x.items, x.node), x.node)}
                         </>
                       )}
                     </section>
@@ -1212,11 +1226,11 @@ function Walk({
                 }
               </Grow>
             )}
-            {!step.parts && !step.folds && !mine && step.items.length > 0 && (
+            {!step.parts && !step.folds && !mine && its.length > 0 && (
               <div class="chglist">
                 <Grow {...grow}>
                   {(a, b) =>
-                    cardsOf(step.items)
+                    cardsOf(its)
                       .slice(a, b)
                       .map((c) => cardOn(c, step.node))
                   }

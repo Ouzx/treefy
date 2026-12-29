@@ -136,6 +136,18 @@ export function placesOf(steps: readonly Step[]): ReadonlyMap<string, ReadAt> {
   }
   return out;
 }
+/**
+ * What a node's step shows: its own changes; or, for a must-read node whose changes are all read in other steps, those, so there's always
+ * something to judge it by (ADR-171). Checked in either step, they're checked in both.
+ */
+export function shownIn(
+  r: Review,
+  v: DocView,
+  id: string,
+  items: readonly Item[]
+): Item[] {
+  return items.length || !v.must.has(id) ? [...items] : changesOf(r, v, id);
+}
 /** Where a node's changes are read that aren't with it, `items`: each place once, none for one the walk leaves out. */
 export const readUnder = (
   r: Review,

@@ -1193,6 +1193,41 @@ test("the Wizard: a change read under one node says it's must-read by another, w
   );
 });
 
+test("the Wizard: a must-read step whose code another reads shows that code itself, checked here or there (ADR-171)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await committed(
+    {
+      "docs/brew.md": (text) =>
+        text
+          .replace("```tree\n", "```tree\nLegend: ① must read\n")
+          .replace(
+            "└── 3. steep",
+            "├── ① the record → src/meta/snapshot.json\n├── ① its reader → src/meta/snapshot.json\n└── 3. steep"
+          ),
+    },
+    async () => {
+      await go(page, `#wizard?entry=${big}`);
+      for (const name of ["the record", "its reader"]) {
+        await page.locator(".wi", { hasText: name }).click();
+        await expect(page.locator(".wmain .chg[data-hunk]")).toContainText(
+          "snapshot.json"
+        );
+        await expect(page.locator(".wmain .onehint")).toHaveCount(0);
+      }
+      // By the keys too, and its check is the other's
+      await page.keyboard.press("KeyD");
+      await page.keyboard.press("KeyS");
+      await page.keyboard.press("Space");
+      await page.locator(".wi", { hasText: "the record" }).click();
+      await expect(
+        page.locator(".wmain .chg[data-hunk] .ck").first()
+      ).toHaveClass(/done/);
+    }
+  );
+});
+
 test.describe("words that read as they're meant", () => {
   test("what the change did to a node is said beside its name, not struck through with it", async ({
     page,
