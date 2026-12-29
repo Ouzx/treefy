@@ -404,6 +404,8 @@ interface Word {
   text: string;
   is: string;
   chip?: true;
+  /** A star or a tilde that stands for itself, with a space on each side, as in 3 * 4: none of Markdown's. */
+  own?: true;
 }
 /** Whether two pieces say the same: a word may have become a chip or code, or stopped being one, but a chip of another kind says another thing. */
 const alike = (p: Word, q: Word) =>
@@ -416,7 +418,7 @@ function wordsIn(s: string, cut?: RegExp): Word[] {
     (cut ? text.split(cut) : [text]).flatMap((x, i): Word[] =>
       i % 2 ? [{ text: x, is: wordsOnly(x) }] : eachWord(x)
     );
-  return s
+  const words = s
     .split(WHOLE)
     .flatMap((x, i) =>
       i % 2
@@ -427,6 +429,12 @@ function wordsIn(s: string, cut?: RegExp): Word[] {
               : plain(p.text)
           )
     );
+  const open = (w?: Word) => !w || !w.text.trim();
+  return words.map((w, i) =>
+    isMark(w.text) && open(words[i - 1]) && open(words[i + 1])
+      ? { ...w, own: true }
+      : w
+  );
 }
 /** Two versions of a line in pieces, what's a chip or code in one a piece of the other too, where it has its words. */
 function piecesOf(a: string, b: string): [Word[], Word[]] {
@@ -471,8 +479,11 @@ const marked: Marks = (words, on, off) => {
     out += run.trim() ? `${on}${run}${off}` : run;
     run = "";
   };
-  for (const { text } of words) {
-    if (isMark(text)) {
+  for (const { text, own } of words) {
+    if (own) {
+      // Escaped, as a mark beside it would make it one of Markdown's
+      run += text.replaceAll(/./g, String.raw`\$&`);
+    } else if (isMark(text)) {
       end();
       out += on === INS ? text : "";
     } else {

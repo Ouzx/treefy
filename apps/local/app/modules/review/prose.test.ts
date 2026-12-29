@@ -28,6 +28,16 @@ describe("a section's changed words, marked where they are", () => {
     );
   });
 
+  test("a star or a tilde that stands for itself is a word as any, marked where it came; one of Markdown's is still none", () => {
+    expect(html("-Pour 3 cups in 4 pots.", "+Pour 3 * 4 cups in 4 pots.")).toBe(
+      "<p>Pour 3 <ins>* 4 </ins>cups in 4 pots.</p>"
+    );
+    expect(html("+A price * of tea and *more* ~ or less")).toBe(
+      "<p><ins>A price * of tea and </ins><em><ins>more</ins></em><ins> ~ or less</ins></p>"
+    );
+    expect(html(" Pour 3 * 4 cups.")).toBe("<p>Pour 3 * 4 cups.</p>");
+  });
+
   test("a paragraph too unlike what it was reads as the old one gone and the new one come", () => {
     expect(html("-It rains.", "+The shop opens at nine on weekdays.")).toBe(
       "<p><del>It rains.</del></p>\n<p><ins>The shop opens at nine on weekdays.</ins></p>"
