@@ -1,7 +1,7 @@
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { caps, isMac, keyed, KEYS, TWICE } from "./keys";
+import { cap, caps, isMac, keyed, KEYS, TWICE } from "./keys";
 import type { Action } from "./keys";
 import { zoomOf } from "./util";
 
@@ -56,11 +56,15 @@ export const Keyed = ({ text }: { text: string }) => (
   </>
 );
 
-/** A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). */
+/**
+ * A control's tooltip, with its key: the words, and the actions whose keys it draws (shared/Tip.tsx#Tip). With the Lab's Show shortcuts
+ * on, its key is on the control too, from data-cap (shared/keycaps.css).
+ */
 export const tip = (words: string, ...keys: Action[]) => ({
   "data-tip": words,
   ...(keys.length && {
     "data-keys": keys.join(","),
+    "data-cap": keys.map((a) => cap(a, MAC)).join(" "),
     "aria-keyshortcuts": keys
       .flatMap((a) =>
         KEYS[a].map((c) => c.replace("Mod", MAC ? "Meta" : "Control"))

@@ -31,6 +31,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  doubled,
   stillDown,
   keyName,
   stepTo,
@@ -67,6 +68,7 @@ import {
   revNow,
   route,
   sessionOpen,
+  settings,
   toast,
   tours,
   writeNote,
@@ -450,6 +452,9 @@ function Walk({
     if (!step.keys.length) {
       seeing(i, true);
     }
+    if (key && !settings.value.advance) {
+      return;
+    }
     const goes = key ? down.current : true;
     const at = leftBy(i);
     const on = onward(at, goes);
@@ -664,6 +669,9 @@ function Walk({
     if (!check(all, on, u, titles, "code", true) || !on) {
       return;
     }
+    if (!settings.value.advance) {
+      return;
+    }
     const at = leftBy(c.key);
     const next = onward(at, down.current);
     if (typeof next === "string") {
@@ -723,7 +731,7 @@ function Walk({
         judgeKey(v, id, review);
         return;
       }
-      const k = which(e, [
+      let k = which(e, [
         "up",
         "down",
         "out",
@@ -762,6 +770,16 @@ function Walk({
         nextNode: true,
       };
       down.current = goes[k] ?? down.current;
+      if (k === "act" && settings.value.doubleSpace) {
+        e.preventDefault();
+        if (doubled(card?.key ?? me ?? "", e, toast) === "wait") {
+          return;
+        }
+        const all = card ? keysOf(card) : (step?.keys ?? []);
+        if (all.length && all.every((x) => marks.value.has(x))) {
+          k = "uncheck";
+        }
+      }
       const row = () => sideRow();
       const ends = (down: boolean) =>
         toast(down ? "The tour's last step" : "The tour's first step", "edge");

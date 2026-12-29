@@ -277,7 +277,7 @@ test("a snapshot page's settings have no section with nothing in it", async ({
   await page.keyboard.press("p");
   const tabs = page.locator(".modal.settings").getByRole("tab");
   await expect(tabs.last()).toHaveText("Review marks");
-  await expect(tabs).toHaveCount(7);
+  await expect(tabs).toHaveCount(8);
   for (const tab of await tabs.all()) {
     await tab.click();
     await expect(page.locator(".settings .srow").first()).toBeVisible();

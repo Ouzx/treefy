@@ -6,7 +6,14 @@ import type { Review } from "@treefy/core";
 import { fromRoute } from "./shared/from";
 import { asked, still } from "./shared/still";
 import { used } from "./shared/used";
-import { codeSize, paced, rowOf, sizeOf, store as kept } from "./shared/util";
+import {
+  codeSize,
+  MINIMAP_WIDE,
+  paced,
+  rowOf,
+  sizeOf,
+  store as kept,
+} from "./shared/util";
 import { applied } from "./types";
 import type {
   Anchor,
@@ -188,6 +195,31 @@ export interface Settings {
   zen: boolean;
   /** The review session's tab at the window's left edge; off, T, F4 and the box open the session (ADR-154). */
   sessionTab: boolean;
+  // The Lab's (ADR-171): settings the calm overhaul dropped, under the names they had, so one set before it is there again
+  /** Unchecking rings too, with sounds of its own. */
+  unsound: boolean;
+  /** After a check by a key, go on to the next thing to review. */
+  advance: boolean;
+  /** Reviewed changes show as one line until opened. */
+  fold: boolean;
+  /** A file's changes in a list each a card of its own, else one card. */
+  split: boolean;
+  /** Where a change's check sits in its header: at its right end, as GitHub's Viewed, or at its left, before its file. */
+  check: "left" | "right";
+  /** The space between lines, a multiple of the usual: trees, code, the files' rows and text. */
+  space: number;
+  /** How far a tree's level steps in, a multiple of the usual. */
+  indent: number;
+  /** What you read in a column of readable width in the middle, not the pane's whole width. */
+  centered: boolean;
+  /** The indentation every shown line of a change shares, left out, so deep code reads at the left. */
+  dedent: boolean;
+  /** One Space only waits; a second soon after marks what's picked, or unmarks it. */
+  doubleSpace: boolean;
+  /** How wide a card's minimap is (shared/util.ts#MINIMAP_WIDE). */
+  minimapSize: keyof typeof MINIMAP_WIDE;
+  /** Each button's key small on it, as its tooltip says it (shared/keycaps.css). */
+  showKeys: boolean;
 }
 export const DEFAULTS: Settings = {
   theme: "system",
@@ -209,6 +241,18 @@ export const DEFAULTS: Settings = {
   still: false,
   zen: false,
   sessionTab: true,
+  unsound: false,
+  advance: true,
+  fold: true,
+  split: false,
+  check: "right",
+  space: 1.3,
+  indent: 1.25,
+  centered: false,
+  dedent: true,
+  doubleSpace: false,
+  minimapSize: "m",
+  showKeys: false,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */
 export const minimapOf = (
@@ -256,6 +300,7 @@ if (typeof window !== "undefined") {
 export const rowHeight = computed(() =>
   rowOf(
     settings.value.code,
+    settings.value.space,
     typeof screen === "undefined"
       ? 1
       : sizeOf(settings.value.scale, screen.width),
@@ -286,6 +331,11 @@ effect(() => {
   root.style.setProperty("--zoom", String(size));
   root.style.setProperty("--row", `${rowHeight.value}px`);
   root.classList.toggle("wrap-code", s.wrap);
+  root.style.setProperty("--space", String(s.space));
+  root.style.setProperty("--indent", String(s.indent));
+  root.style.setProperty("--mmw", `${MINIMAP_WIDE[s.minimapSize]}px`);
+  root.classList.toggle("centered", s.centered);
+  root.classList.toggle("show-keys", s.showKeys);
   asked.value = s.still;
   root.classList.toggle("still", still());
 });

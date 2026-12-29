@@ -7,6 +7,14 @@
 .chglist > .chg + .chg {
   margin-top: 12px;
 }
+/* The Lab's Center the content: what you read in a column of readable width; off, the pane's whole width */
+.centered .wcard {
+  max-width: 1040px;
+}
+.centered :is(.oneread, .chgpane > .chglist, .diffpanes .chglist) {
+  max-width: 1120px;
+  margin-inline: auto;
+}
 .chg {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -71,6 +79,10 @@
   align-items: center;
   margin: -8px -12px -8px 0;
   padding: 8px 12px 8px 8px;
+}
+.chz.left {
+  margin: -8px 0 -8px -12px;
+  padding: 8px 4px 8px 12px;
 }
 .chz:hover > .ck:not(.done) {
   border-color: var(--green);

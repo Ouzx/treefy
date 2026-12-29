@@ -3,6 +3,7 @@ import type { FileChange, Review } from "@treefy/core";
 import { hk } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { runs } from "../../shared/util";
+import { settings } from "../../store";
 
 /** A change as the changes panel lists it: its file, its hunk's index (-1 for a file with none) and its key. */
 export interface Item {
@@ -11,8 +12,9 @@ export interface Item {
   key: string;
 }
 
-/** Whether two changes next to each other in a list read on one card: a file's. */
-export const oneCard = (a: Item, b: Item) => a.f.path === b.f.path;
+/** Whether two changes next to each other in a list read on one card: a file's, but where the Lab splits it by its changes. */
+export const oneCard = (a: Item, b: Item) =>
+  !settings.value.split && a.f.path === b.f.path;
 
 /** A list's cards in order, each with whether it's its file's first: the calls on the whole file read there. */
 export const cardsOf = (items: readonly Item[]) => {

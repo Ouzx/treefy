@@ -22,6 +22,7 @@ import {
 } from "../../shared/icons";
 import {
   controlOf,
+  doubled,
   stillDown,
   keyName,
   stepTo,
@@ -58,6 +59,7 @@ import {
   revNow,
   route,
   sessionOpen,
+  settings,
   toast,
   writeNote,
 } from "../../store";
@@ -265,7 +267,7 @@ function Cards({
     const next = onward(leftBy(its[0]!.key), key ? down.current : true);
     if (!next) {
       left(its[0]!.key, key ? down.current : true);
-    } else if (key) {
+    } else if (key && settings.value.advance) {
       if (down.current) {
         acted.current = its[0]!.key;
       }
@@ -349,7 +351,7 @@ function Cards({
       }
       // Space and Enter on a control the keys focused are the control's; after a click they're the pick's
       const control = controlOf(e.target, document.documentElement);
-      const k = which(e, [
+      let k = which(e, [
         "up",
         "down",
         "uncheck",
@@ -388,6 +390,14 @@ function Cards({
       clearTimeout(lone.current);
       const item = selItem ?? inView();
       const card = item && cardOf(item);
+      if (k === "act" && card && settings.value.doubleSpace) {
+        if (doubled(card[0]!.key, e, toast) === "wait") {
+          return;
+        }
+        if (keysOf(card, u).every((x) => marks.value.has(x))) {
+          k = "uncheck";
+        }
+      }
       const el = () => card && cardEl(card[0]!.key);
       if (k === "up" || k === "down" || k === "jumpUp" || k === "jumpDown") {
         down.current = k === "down" || k === "jumpDown";

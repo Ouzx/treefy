@@ -13,6 +13,7 @@ import { holds, typedIn } from "../../shared/found";
 import {
   CheckAll,
   Code,
+  Flask,
   Folder,
   Gear,
   Link,
@@ -383,6 +384,7 @@ const APP: Section[] = [
     id: "github",
     title: "GitHub",
   },
+  { Rows: Lab, icon: <Flask size={15} />, id: "lab", title: "Lab" },
   { Rows: Yours, icon: <Pencil size={15} />, id: "data", title: "Your data" },
 ];
 const PROJECT: Section[] = [
@@ -746,6 +748,132 @@ function CodeRows() {
       </Row>
       <Row label="Wrap long lines">
         <Switch of="wrap" label="Wrap long lines" />
+      </Row>
+    </Groups>
+  );
+}
+
+/** A slider for a number that multiplies the usual, what it is beside it. */
+const Times = ({
+  of,
+  label,
+  min,
+  max,
+}: {
+  of: "space" | "indent";
+  label: string;
+  min: number;
+  max: number;
+}) => (
+  <span class="vol">
+    <input
+      type="range"
+      min={min}
+      max={max}
+      step={0.05}
+      value={settings.value[of]}
+      aria-label={label}
+      onInput={(e) => set({ [of]: Number(e.currentTarget.value) })}
+    />
+    <span class="num faint">{settings.value[of].toFixed(2)}×</span>
+  </span>
+);
+
+/**
+ * What the calm overhaul dropped and some still want (ADR-171): each as it is without it, at first. What earns its place moves to a section
+ * of its own kind.
+ */
+function Lab() {
+  const s = settings.value;
+  return (
+    <Groups>
+      <h4>Lab</h4>
+      <Row
+        label="Go on after a check"
+        hint={
+          <Keyed text="By [[act]], to the next one left; off, it only marks." />
+        }
+      >
+        <Switch of="advance" label="Go on after a check" />
+      </Row>
+      <Row
+        label="Double Space"
+        hint={
+          <Keyed text="[[act]] twice marks what's picked, or unmarks it; once does nothing." />
+        }
+      >
+        <Switch of="doubleSpace" label="Double Space" />
+      </Row>
+      <Row label="Fold reviewed changes" hint="To one line, till you open it.">
+        <Switch of="fold" label="Fold reviewed changes" />
+      </Row>
+      <Row
+        label="Split a file by its changes"
+        hint="Each a card of its own, checked on its own."
+      >
+        <Switch of="split" label="Split a file by its changes" />
+      </Row>
+      <Row label="A change's check" hint="At which end of its header.">
+        <Seg
+          value={s.check}
+          onChange={(check) => set({ check })}
+          options={[
+            { value: "left", label: "Left" },
+            { value: "right", label: "Right" },
+          ]}
+        />
+      </Row>
+      <Row label="Chime when you uncheck">
+        <span class="vol">
+          {s.unsound && (
+            <button
+              type="button"
+              class="iconbtn"
+              title="Play them: one unchecked, then all"
+              aria-label="Play the uncheck chimes"
+              onClick={() => (
+                chime("undo", s.volume),
+                setTimeout(() => chime("undoAll", s.volume), 600)
+              )}
+            >
+              <Volume />
+            </button>
+          )}
+          <Switch of="unsound" label="Chime when you uncheck" />
+        </span>
+      </Row>
+      <Row label="Line height" hint="In trees, code, files and text.">
+        <Times of="space" label="Line height" min={0.8} max={1.5} />
+      </Row>
+      <Row label="Tree indent" hint="How far each level steps in.">
+        <Times of="indent" label="Tree indent" min={1} max={2} />
+      </Row>
+      <Row
+        label="Center the content"
+        hint="What you read in a column of readable width."
+      >
+        <Switch of="centered" label="Center the content" />
+      </Row>
+      <Row
+        label="Leave out shared indentation"
+        hint="Deep code reads from the left edge."
+      >
+        <Switch of="dedent" label="Leave out shared indentation" />
+      </Row>
+      <Row label="Minimap size">
+        <Seg
+          value={s.minimapSize}
+          onChange={(minimapSize) => set({ minimapSize })}
+          options={[
+            { value: "s", label: "S" },
+            { value: "m", label: "M" },
+            { value: "l", label: "L" },
+            { value: "xl", label: "XL" },
+          ]}
+        />
+      </Row>
+      <Row label="Show shortcuts" hint="Each button's key, small on it.">
+        <Switch of="showKeys" label="Show shortcuts" />
       </Row>
     </Groups>
   );

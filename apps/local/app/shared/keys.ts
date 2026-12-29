@@ -150,6 +150,21 @@ export const TWICE: ReadonlySet<Action> = new Set([
   "switchPr",
 ]);
 
+/** The long names as signs, on every keyboard, where a key has a button's corner to fit in. */
+const SIGNS: Record<string, string> = {
+  Shift: "⇧",
+  Enter: "↵",
+  Return: "↵",
+  Backspace: "⌫",
+};
+
+/** An action's first key as it fits on a button: its signs close to what follows them, ×2 on one pressed twice: ⇧G, Alt T, ⌘K, ↵×2. */
+export const cap = (a: Action, mac = isMac()) =>
+  caps(KEYS[a][0], mac)
+    .map((c) => SIGNS[c] ?? c)
+    .join(" ")
+    .replaceAll(/([⇧⌘⌥⌃]) /g, "$1") + (TWICE.has(a) ? "×2" : "");
+
 /** "Mod+K" as its parts; a chord of "+" alone, or ending in it, keeps it as its key. */
 const parts = (chord: string) => {
   const ps = chord.split("+");
@@ -262,6 +277,31 @@ export const twice = (
   what: string,
   at: number
 ) => !!last && last.what === what && at - last.at <= 400;
+
+/** The first Space of the Lab's Double Space, and the word that one alone does nothing. */
+let first: { what: string; at: number } | undefined;
+let alone: ReturnType<typeof setTimeout> | undefined;
+/**
+ * What a Space on `what` does with Double Space on: a first one waits, and says so when no second comes; the second, soon after, turns
+ * the mark. So neither a mark nor its undoing comes of one slip.
+ */
+export function doubled(
+  what: string,
+  e: Pick<KeyboardEvent, "repeat" | "timeStamp">,
+  say: (text: string) => void
+): "wait" | "turn" {
+  clearTimeout(alone);
+  if (!e.repeat && twice(first, what, e.timeStamp)) {
+    first = undefined;
+    return "turn";
+  }
+  first = { what, at: e.timeStamp };
+  alone = setTimeout(
+    () => say("Double Space is on: twice marks it reviewed, or unmarks it"),
+    450
+  );
+  return "wait";
+}
 
 /**
  * A key pressed again and again, each within 400 ms of the one before: how many in a row, and when the last was. The backtick's

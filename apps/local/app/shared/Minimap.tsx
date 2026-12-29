@@ -2,6 +2,7 @@ import type { Doubted, Hunk, TourStep } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+import { settings } from "../store";
 import { body } from "./derive";
 import { selection } from "./lit";
 import {
@@ -58,6 +59,7 @@ export function Minimap({
   every: boolean;
 }) {
   const sel = selection.value;
+  const size = settings.value.minimapSize;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<HTMLDivElement>(null);
@@ -197,7 +199,8 @@ export function Minimap({
               : m.kind === "sel"
                 ? LANES.sel
                 : LANES.agent;
-          g.fillRect(x, m.y, w, m.h);
+          // As wide as the Lab has the strip, whose usual is 14 px
+          g.fillRect((x * wide) / 14, m.y, (w * wide) / 14, m.h);
         }
       }
       place();
@@ -313,7 +316,7 @@ export function Minimap({
       pane.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(settle);
     };
-  }, [parts, gaps, sel, every]);
+  }, [parts, gaps, sel, every, size]);
   // A press or a drag on the strip: that part of the card to the view's middle
   const go = (e: PointerEvent) => {
     const el = of.current;

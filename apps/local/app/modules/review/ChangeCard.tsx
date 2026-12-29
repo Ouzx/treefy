@@ -203,7 +203,8 @@ function Card({
     [parts, placed, doubted]
   );
   const inner = useRef<HTMLDivElement>(null);
-  const shut = done && !stays;
+  const { check, dedent, fold, tabWidth } = settings.value;
+  const shut = done && !stays && fold;
   const [open, setOpen] = useState(!shut);
   // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
   // and folds in a frame, and an ease over its whole height would only slide past them
@@ -251,17 +252,18 @@ function Card({
   const sides2 = parts.some((p) => twoSided(p.h));
   const gaps = useGaps(read?.f ?? f, ix, useNear(card), f, fns);
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out: deep code reads at the left
-  const { tabWidth } = settings.value;
   const cut = useMemo(
     () =>
-      columns(
-        indentOf([
-          ...hs.flatMap((x) => body(x.lines).map((l) => l.slice(1))),
-          ...gaps.texts,
-        ]),
-        tabWidth
-      ),
-    [hs, gaps.texts, tabWidth]
+      dedent
+        ? columns(
+            indentOf([
+              ...hs.flatMap((x) => body(x.lines).map((l) => l.slice(1))),
+              ...gaps.texts,
+            ]),
+            tabWidth
+          )
+        : 0,
+    [hs, gaps.texts, dedent, tabWidth]
   );
   // A call or a doubt on lines pins to them as the agent's mark in their numbers' room, which the card widens for it
   const pins = doubted.length > 0 || placed.at.some((x) => x.length > 0);
@@ -273,6 +275,26 @@ function Card({
   );
   const agent = (headCalls.length > 0 || headDoubts.length > 0) && (
     <CallPop calls={headCalls} doubts={headDoubts} />
+  );
+  const zone = (
+    <span
+      class={`chz ${check}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        // A press marks it where it is, as the check does
+        if (onPick && !sel) {
+          quietPick = true;
+        }
+        onPick?.();
+        onCheck();
+      }}
+    >
+      <CheckButton
+        state={done ? "done" : "todo"}
+        label={its.length > 1 ? "this file's changes" : "this change"}
+        onClick={onCheck}
+      />
+    </span>
   );
   return (
     <div
@@ -298,7 +320,7 @@ function Card({
       <div
         class="ch"
         title={open ? "Fold it to this line" : "Unfold it"}
-        // Two zones: its check's, at the right end, marks it; the rest folds it, as a reviewed one folded shut opens to be read again,
+        // Two zones: its check's, at the right end, or the left where the Lab has it, marks it; the rest folds it, as a reviewed one folded shut opens to be read again,
         // its mark kept. Its buttons keep their own press. Presses in a row pick no words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
         onClick={() => {
@@ -313,6 +335,7 @@ function Card({
           setOpen(!open);
         }}
       >
+        {check === "left" && zone}
         <PathIcon path={f.path} size={14} />
         <span class="fp" title={f.path}>
           <span class="dir">{dir}</span>
@@ -350,24 +373,7 @@ function Card({
           </button>
         )}
         {agent}
-        <span
-          class="chz"
-          onClick={(e) => {
-            e.stopPropagation();
-            // A press marks it where it is, as the check does
-            if (onPick && !sel) {
-              quietPick = true;
-            }
-            onPick?.();
-            onCheck();
-          }}
-        >
-          <CheckButton
-            state={done ? "done" : "todo"}
-            label={its.length > 1 ? "this file's changes" : "this change"}
-            onClick={onCheck}
-          />
-        </span>
+        {check === "right" && zone}
       </div>
       {drawn.shown && (
         <div class={`cbody ${big ? "big" : drawn.state}`}>

@@ -254,6 +254,13 @@ export const Picture = (p: P) =>
     p,
     "rotate(-4deg)"
   );
+/** The Lab: a flask, its drops shaken. */
+export const Flask = (p: P) =>
+  svg(
+    <path d="M9.5 3.5h5M10.5 3.5v6L5.2 18a1.7 1.7 0 0 0 1.4 2.5h10.8a1.7 1.7 0 0 0 1.4-2.5L13.5 9.5v-6M7.5 15h9" />,
+    p,
+    "rotate(-10deg)"
+  );
 export const Swatches = (p: P) =>
   svg(
     <>

@@ -54,6 +54,14 @@ const SOUNDS = {
     gap: 0.085,
     dur: 1.8,
   },
+  // Unchecked, where the Lab has it ring: a check's bell turned round, falling and soft; everything unchecked goes on down
+  undo: { partials: WOOD, notes: [880, 587.33], gap: 0.09, dur: 0.7 },
+  undoAll: {
+    partials: WOOD,
+    notes: [1174.66, 880, 698.46, 587.33, 440],
+    gap: 0.075,
+    dur: 1,
+  },
 };
 
 /**

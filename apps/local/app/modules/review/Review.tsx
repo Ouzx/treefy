@@ -290,6 +290,11 @@ export function check(
   const s = settings.value;
   if (on && s.sound && keys.length) {
     chime(all ? "all" : flow ? "flow" : kind, s.volume);
+  } else if (!on && s.sound && s.unsound && fresh.length) {
+    chime(
+      u.all.length > 1 && !u.all.some((k) => after.has(k)) ? "undoAll" : "undo",
+      s.volume
+    );
   }
   return true;
 }

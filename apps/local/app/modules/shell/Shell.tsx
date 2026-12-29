@@ -554,7 +554,8 @@ export function Shell() {
               </Empty>
             )}
           >
-            <Page view={r.view} />
+            {/* Drawn anew as a file's changes are split into cards or joined */}
+            <Page key={String(settings.value.split)} view={r.view} />
           </Guard>
         ) : failure.value ? (
           <Empty icon={<Alert />} title="This repo can't be read">

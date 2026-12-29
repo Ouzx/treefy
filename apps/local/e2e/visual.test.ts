@@ -75,7 +75,7 @@ for (const theme of ["light", "dark"] as const) {
         await expect(page).toHaveScreenshot(`settings-${width}-${theme}.png`);
         const tall = (await dialog.boundingBox())!.height;
         const tabs = dialog.getByRole("tab");
-        await expect(tabs).toHaveCount(8);
+        await expect(tabs).toHaveCount(9);
         for (const tab of await tabs.all()) {
           await expect(tab).toBeInViewport({ ratio: 1 });
           await tab.click();

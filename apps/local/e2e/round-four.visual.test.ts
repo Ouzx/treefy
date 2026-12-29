@@ -205,3 +205,73 @@ test("the right-click's menu opens the line on the other two pages, and Back is 
     ).toBeLessThan(3);
   }
 });
+
+test("the Lab: each setting does what it says, and none is on at first", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const look = (more: Record<string, unknown>, hash = `#diff?${STEEP}`) =>
+    open(page, hash, "dark", undefined, undefined, false, more);
+  const cards = page.locator(".chgpane .chg[data-hunk]");
+  const first = cards.first();
+  const zone = async () => {
+    const [z, f] = [
+      (await first.locator(".chz").boundingBox())!,
+      (await first.locator(".fp").boundingBox())!,
+    ];
+    return z.x < f.x ? "left" : "right";
+  };
+  const size = () =>
+    page.evaluate(() => {
+      const css = getComputedStyle(document.documentElement);
+      return ["--row", "--indent", "--mmw"].map((x) => css.getPropertyValue(x));
+    });
+  await look({});
+  const many = await cards.count();
+  expect(await zone()).toBe("right");
+  expect(await size()).toEqual(["27px", "1.25", "14px"]);
+  const wide = (await first.boundingBox())!.width;
+  expect(
+    await page
+      .locator(".syncb, .lk-at")
+      .last()
+      .evaluate((el) => getComputedStyle(el, "::after").content)
+  ).toBe("none");
+
+  await look({
+    check: "left",
+    space: 1,
+    indent: 2,
+    minimapSize: "xl",
+    centered: true,
+    showKeys: true,
+    fold: false,
+    advance: false,
+  });
+  expect(await zone()).toBe("left");
+  expect(await size()).toEqual(["21px", "2", "32px"]);
+  expect((await first.boundingBox())!.width).toBeLessThan(wide);
+  await expect(page.locator(".lk-at")).toHaveAttribute("data-cap", "P");
+  // A check by a key marks alone, and what's marked stays open
+  await page.keyboard.press("s");
+  await page.keyboard.press("s");
+  await page.waitForTimeout(400);
+  const was = await at(page);
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(500);
+  expect(await at(page)).toEqual(was);
+  await expect(page.locator(".chg.sel")).toHaveClass(/done.*open/);
+
+  await look({ doubleSpace: true, split: true });
+  expect(await cards.count()).toBeGreaterThanOrEqual(many);
+  await page.keyboard.press("s");
+  const sel = page.locator(".chg.sel");
+  const key = await sel.getAttribute("data-hunk");
+  const it = page.locator(`.chg[data-hunk]`).first();
+  const done = () => it.evaluate((el) => el.classList.contains("done"));
+  expect(key).toBeTruthy();
+  const before = await done();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".toast")).toContainText("Double Space is on");
+  expect(await done()).toBe(before);
+});

@@ -164,17 +164,20 @@ export const CODE_SIZES = [12, 13, 14, 15];
 export const codeSize = (px: number) =>
   Math.min(Math.max(Math.round(px), CODE_SIZES[0]!), CODE_SIZES.at(-1)!);
 
+/** How wide a card's minimap is at each size the Lab offers, in pixels: the page's --mmw, which its styles and its drawing read. */
+export const MINIMAP_WIDE = { s: 8, m: 14, l: 22, xl: 32 };
+
 /** The app's size on a screen this wide, in CSS pixels, at 100% zoom: a laptop's at 100%, a 27-inch 2560-wide one at 120%. */
 export const autoSize = (width: number) =>
   width < 1800 ? 1 : width < 2200 ? 1.1 : width < 3000 ? 1.2 : 1.4;
 
 /**
- * A code row's height in CSS pixels, its lines `code` pixels and spaced as the app's are (--space, shared/base.css): whole device
+ * A code row's height in CSS pixels, its lines `code` pixels and spaced by `space`, as the app's are (--space): whole device
  * pixels at the app's `zoom` and the screen's density `dpr`, so a list of rows has no seams where a fraction of a pixel falls between
  * two of them.
  */
-export const rowOf = (code: number, zoom: number, dpr: number) =>
-  Math.round(code * 1.6 * 1.3 * zoom * dpr) / (zoom * dpr);
+export const rowOf = (code: number, space: number, zoom: number, dpr: number) =>
+  Math.round(code * 1.6 * space * zoom * dpr) / (zoom * dpr);
 
 /** The size the settings ask for: the one picked, else auto by the screen's width. */
 export const sizeOf = (size: number | "auto", width: number) =>

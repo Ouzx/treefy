@@ -17,6 +17,7 @@ import { sideOf, sides, twoSided, useWidth } from "../../shared/Hunk";
 import { ArrowLeft, FileIcon } from "../../shared/icons";
 import {
   controlOf,
+  doubled,
   stillDown,
   inField,
   keyName,
@@ -43,6 +44,7 @@ import {
   project,
   route,
   sessionOpen,
+  settings,
   toast,
   writeNote,
 } from "../../store";
@@ -677,7 +679,7 @@ export function Panes({
       }
       // Space and Enter on a control the keys focused are the control's; after a click they're the pick's
       const control = controlOf(e.target, document.documentElement);
-      const k = which(e, [
+      let k = which(e, [
         "up",
         "down",
         "out",
@@ -715,6 +717,18 @@ export function Panes({
       clearTimeout(lone.current);
       const among = side.current === "change";
       const card = () => (item ? cardEl(item.key) : undefined);
+      if (k === "act" && settings.value.doubleSpace) {
+        e.preventDefault();
+        if (doubled(item?.key ?? pick.key, e, toast) === "wait") {
+          return;
+        }
+        const all = item
+          ? cardOf(item).flatMap((x) => u.change.get(x.key) ?? [])
+          : marksOf(marked);
+        if (all.length && all.every((x) => marks.value.has(x))) {
+          k = "uncheck";
+        }
+      }
       const goes: Partial<Record<typeof k, boolean>> = {
         up: false,
         jumpUp: false,
@@ -789,7 +803,7 @@ export function Panes({
           if (reveal(card(), false)) {
             flash(card());
           }
-          if (checkCard(pick, its, on)) {
+          if (checkCard(pick, its, on) && settings.value.advance) {
             const { items } = mine!;
             const next = onward(
               around(
@@ -807,7 +821,7 @@ export function Panes({
               goOn(pick);
             }
           }
-        } else if (checkNode(pick, on)) {
+        } else if (checkNode(pick, on) && settings.value.advance) {
           goOn(pick);
         }
       } else if (k === "markNode" || k === "unmarkNode") {
