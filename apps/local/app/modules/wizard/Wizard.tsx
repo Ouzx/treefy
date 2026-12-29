@@ -69,7 +69,9 @@ import {
   tours,
   writeNote,
 } from "../../store";
+import type { Route } from "../../store";
 import type { Entry, Tour } from "../../types";
+import { itemAt } from "../diff/items";
 import { findOpen, walked } from "../find/FindBar";
 import { Chain } from "../prs/Chain";
 import { Algo, landCase } from "../review/Algo";
@@ -79,8 +81,8 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { Count } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
-import { casesOf, codeOf, oneTree, partsOf } from "../review/one";
-import type { One } from "../review/one";
+import { casesOf, codeOf, oneTree, partsOf, placeOf } from "../review/one";
+import type { One, OneTree } from "../review/one";
 import {
   Message as Letter,
   textInView,
@@ -126,6 +128,7 @@ import {
   readWith,
   stayedOn,
   stepId,
+  stepOf,
   stepsSince,
   turnOf,
   wasOf,
@@ -144,6 +147,38 @@ interface Stop {
 }
 /** The pick that stands for a case; no change's key looks so. */
 const caseKey = (o: One) => `@case:${o.key}`;
+
+/** Where a walk reads a place of the change: its step, what's picked in it, and the closing step's group it's in; none where no step does. */
+function readAt(
+  at: Route,
+  steps: readonly Step[],
+  review: Review,
+  views: readonly DocView[],
+  tree: () => OneTree
+): { step: number; pick?: string; fold?: string } | undefined {
+  const it =
+    at.file === undefined
+      ? undefined
+      : itemAt({ file: at.file, hunk: at.hunk }, review, views);
+  const read = it && placesOf(steps).get(it.key);
+  if (read) {
+    return { step: read.step, pick: read.key, fold: read.fold };
+  }
+  const o = at.doc === undefined ? undefined : tree().at(at.doc, at.node);
+  const k = o ? stepOf(steps, o) : -1;
+  if (!o || k === -1) {
+    return undefined;
+  }
+  const [part] = partsOf(o);
+  const its = steps[k]!.parts?.find((x) => x.node === part?.id)?.items;
+  return {
+    step: k,
+    pick:
+      part && readWith(part.v, part.id) !== undefined
+        ? caseKey(o)
+        : its?.[0]?.key,
+  };
+}
 
 /** What it asks your agent for where a walk has none. */
 const ASK =
@@ -272,7 +307,19 @@ function Walk({
     return () => void (walked.value = undefined);
   }, [review, steps]);
   // The walk made again, as its agent commits or writes a tour, may have put a step before the one you read: that one stays the one
-  const { step: asked } = route.value;
+  // Sent here by another page, at the place picked there: the step that reads it, and what of it (ADR-171)
+  const at = route.value;
+  const sent = useMemo(
+    () =>
+      at.doc === undefined && at.file === undefined
+        ? undefined
+        : readAt(at, steps, review, views, () =>
+            oneTree(p.catalog, review, views, u, excused, "", [], news)
+          ),
+    [at, steps]
+  );
+  const asked = sent?.step ?? at.step;
+  const pick = sent ? sent.pick : at.pick;
   const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
   const i = useMemo(() => {
     const at = Math.max(0, Math.min(steps.length - 1, asked ?? 0));
@@ -285,7 +332,19 @@ function Walk({
   const me = step && turnOf(steps, i);
   useLayoutEffect(() => {
     read.current = step && { asked, steps, step };
-    if (i !== (asked ?? 0)) {
+    if (at.doc !== undefined || at.file !== undefined) {
+      if (sent?.fold !== undefined) {
+        unfold(sent.fold, true);
+      }
+      fill({
+        step: i,
+        pick,
+        doc: undefined,
+        node: undefined,
+        file: undefined,
+        hunk: undefined,
+      });
+    } else if (i !== (asked ?? 0)) {
       fill({ step: i });
     }
   });
@@ -312,8 +371,9 @@ function Walk({
         isDone(s) ||
         (s.keys.length > 0 && s.keys.every((x) => m.has(x) || u.must.has(x)))
     );
-  const to = (k: number) =>
-    patch({ step: Math.max(0, Math.min(steps.length - 1, k)) });
+  /** Goes to a step, at one of its cards, its words or a case of it, or at none. */
+  const to = (k: number, pick?: string) =>
+    patch({ step: Math.max(0, Math.min(steps.length - 1, k)), pick });
   // A step with nothing to mark is done once read, and not done again when you say so
   const seeing = (k: number, on: boolean) => {
     const n = new Set(seenAt(seenKey));
@@ -365,17 +425,17 @@ function Walk({
       startedOver();
     }
   };
-  const next = () => {
+  const next = (among = false) => {
     if (step && !step.keys.length) {
       seeing(i, true);
     }
     if (i < steps.length - 1) {
-      to(i + 1);
+      to(i + 1, among ? HEAD : undefined);
     }
   };
   // At the last step, one skipped before it comes next; with none, the verdict beside its button is what's next, its keys said to a
   // press that had nothing left to mark
-  const finish = () => {
+  const finish = (among = false) => {
     if (!step) {
       return;
     }
@@ -385,9 +445,9 @@ function Walk({
     }
     const skipped = steps.findIndex((_, k) => !doneAt(k));
     if (i < steps.length - 1) {
-      next();
+      next(among);
     } else if (skipped !== -1) {
-      to(skipped);
+      to(skipped, among ? HEAD : undefined);
       toast(`Back to step ${skipped + 1}, which you skipped`, "edge");
     } else if (was) {
       allRead();
@@ -401,7 +461,26 @@ function Walk({
     here.note = step && (() => writeNote(textInView() ?? step.at));
     // The arrows scroll the step's cards, whichever side the keys are on
     here.read = () => textRead() ?? document.querySelector(".wmain");
-    return () => void ((here.note = undefined), (here.read = undefined));
+    // The change's other pages open at the card or the case picked, else at the step's node, else at its first change
+    here.place = () => {
+      const it =
+        card?.its[0] ??
+        (step?.v ? undefined : (step?.items[0] ?? step?.folds?.[0]?.items[0]));
+      const node = step?.node ?? step?.parts?.[0]?.node;
+      return picked
+        ? placeOf(picked)
+        : {
+            ...(step?.v &&
+              node !== undefined && { doc: step.v.doc.path, node }),
+            ...(it && { file: it.f.path, hunk: it.i }),
+          };
+    };
+    return () =>
+      void (
+        (here.note = undefined),
+        (here.read = undefined),
+        (here.place = undefined)
+      );
   });
   useLayoutEffect(
     () => document.querySelector(".wmain")?.scrollTo({ top: 0 }),
@@ -413,11 +492,9 @@ function Walk({
   const { inSight } = useStill(news, main);
   // A card picked among the step's changes: the keys are among them, as in Review once D went in; none picked, on the steps. Each
   // step's card left by A, for D to go back to; the card a check just marked, to keep in sight above the next
-  // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on
-  const [pick, setPick] = useState<string>();
+  // A card picked, or HEAD: the step's own words above its cards, the first stop D lands on; in the route, so it's there again with the step
+  const setPick = (key?: string) => patch({ pick: key });
   const left = useRef(new Map<number, string>());
-  const into = useRef(false);
-  const landOn = useRef<string>(undefined);
   const acted = useRef<string>(undefined);
   // The closing step's groups open, by title: each a line until then
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
@@ -501,24 +578,21 @@ function Walk({
               `.case[data-key="${CSS.escape(key.slice(6))}"]`
             )
           : hunkIn(main.current, key)?.closest(".chg");
-  // A new step opens on the steps; gone on from among the changes, at its first change left
-  useLayoutEffect(() => {
-    const go = into.current;
-    into.current = false;
-    setPick(landOn.current ?? (go ? HEAD : undefined));
-    landOn.current = undefined;
-  }, [me]);
   // What the keys pick heads the pane; the card a check marked stays above it, shut. A press on a card moves nothing
+  const opened = useRef(true);
   useLayoutEffect(() => {
     const marked = cardEl(acted.current);
+    // At once as the page opens on it, under a scroll put back
+    const cut = opened.current;
+    opened.current = false;
     acted.current = undefined;
     if (!pressed() && pick) {
       if (pick === HEAD) {
-        reveal(main.current?.querySelector(".wcard"), true, !!marked);
+        reveal(main.current?.querySelector(".wcard"), true, !!marked || cut);
       } else if (picked) {
         landCase(main.current, picked);
       } else {
-        revealCard(cardEl(pick), marked, pick);
+        revealCard(cardEl(pick), marked, pick, false, cut);
       }
     }
   }, [pick]);
@@ -698,8 +772,7 @@ function Walk({
           if (down && step && !step.keys.length) {
             seeing(i, true);
           }
-          into.current = !!card || atHead;
-          to(j);
+          to(j, card || atHead ? HEAD : undefined);
         }
       } else if (k === "markNode" || k === "unmarkNode") {
         const on = k === "markNode";
@@ -744,8 +817,7 @@ function Walk({
         const on = k !== "uncheck";
         // All of the step reviewed already, Space goes on into the next
         if (card && on && step?.keys.length && doneAt(i)) {
-          into.current = true;
-          finish();
+          finish(true);
         } else if (card) {
           checkCard(card, on);
         } else if (on) {
@@ -898,8 +970,7 @@ function Walk({
     if (k === i) {
       setPick(key);
     } else {
-      landOn.current = key;
-      to(k);
+      to(k, key);
     }
   };
   /** A node's words by themselves, where the changes it has elsewhere are said under them. */
@@ -1164,7 +1235,7 @@ function Walk({
               <button
                 type="button"
                 class="btn ghost"
-                onClick={next}
+                onClick={() => next()}
                 {...tip("Skip to the next step", "nextNode")}
               >
                 Skip
@@ -1175,7 +1246,7 @@ function Walk({
             <button
               type="button"
               class={`btn ${over ? "ghost" : "primary"}`}
-              onClick={finish}
+              onClick={() => finish()}
               {...tip(
                 "Mark it reviewed and go on",
                 ...(pick === undefined ? (["act"] as const) : [])
@@ -1213,8 +1284,7 @@ function Walk({
           if (k === i) {
             setPick(key);
           } else {
-            landOn.current = key;
-            to(k);
+            to(k, key);
           }
         }}
       />

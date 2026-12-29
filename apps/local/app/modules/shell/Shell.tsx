@@ -32,7 +32,6 @@ import {
   leadEntry,
   prsHere,
   remotes,
-  viewOn,
 } from "../../shared/prs";
 import { flash, scrollerOf, scrollPane } from "../../shared/scroll";
 import { Keyed, Keys, Tip, tip } from "../../shared/Tip";
@@ -48,7 +47,6 @@ import {
   name,
   names,
   paletteOpen,
-  patch,
   project,
   redo,
   route,
@@ -86,6 +84,7 @@ import { Sheet } from "../time/Sheet";
 import { Timer } from "../time/Timer";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
+import { viewTo } from "./pages";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, zen } from "./zen";
 import { ZenTab } from "./ZenTab";
@@ -153,12 +152,8 @@ export const firstEntry = (entries: Entry[]) => leadEntry(entries, prsHere());
 export const prsRead = () =>
   graph.value?.at === name.value && inside.value?.at === name.value;
 
-/** Goes to a view, on the change open; Review and the Wizard on the lead one when none is; the PRs on the open change's PR. */
+/** Goes to a view, on the change open, as it was left there or at what's picked here (pages.ts#viewTo). */
 export const goView = (view: View) => go(viewTo(view));
-
-/** Where a tab, its key or the box goes for a view (viewOn). */
-export const viewTo = (view: View) =>
-  viewOn(view, project.value?.entries ?? [], prsHere(), route.value.entry);
 
 /** The keys that open something over the page. */
 const OVER: ReadonlySet<Action> = new Set([
@@ -497,22 +492,8 @@ export function Shell() {
                   entries={p.entries}
                   remote={remotes.value}
                   current={entry}
-                  // Another change: nothing picked in the old one carries over
-                  onPick={(e) =>
-                    patch({
-                      entry: e.id,
-                      doc: undefined,
-                      node: undefined,
-                      file: undefined,
-                      hunk: undefined,
-                      commits: undefined,
-                      step: undefined,
-                      line: undefined,
-                      to: undefined,
-                      symbol: undefined,
-                      side: undefined,
-                    })
-                  }
+                  // Another change: this page of it as it was left, nothing picked in the old one carried over
+                  onPick={(e) => go(viewTo(r.view, e.id))}
                 />
               </>
             )}

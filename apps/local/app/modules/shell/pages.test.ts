@@ -1,0 +1,136 @@
+import type { Review } from "@treefy/core";
+import { describe, expect, test } from "vitest";
+
+import type { Route } from "../../store";
+import type { Pages } from "./pages";
+
+// The store sets the page's theme on the document: a stand-in for the browser's
+(globalThis as { document?: unknown }).document = {
+  documentElement: {
+    setAttribute() {},
+    removeAttribute() {},
+    style: { setProperty() {} },
+    classList: { toggle() {} },
+  },
+};
+(globalThis as { screen?: unknown }).screen = { width: 1440 };
+const { left, opens, picked, placeIn } = await import("./pages");
+
+const hunk = (at: number) => ({
+  old: at,
+  oldLines: 0,
+  new: at,
+  newLines: 1,
+  lines: [`+line ${at}`],
+});
+/** A made-up change: a kettle whose alarm two nodes explain, one of them with no code. */
+const change = {
+  target: { kind: "branch", name: "kettle" },
+  repos: [],
+  docs: [],
+  links: [],
+  flags: [],
+  files: [
+    { path: "src/kettle.ts", status: "modified", hunks: [hunk(2), hunk(40)] },
+    { path: "tea.png", status: "added", binary: true, hunks: [] },
+  ],
+} as unknown as Review;
+const entry = "branch:kettle";
+const none: Pages = { n: 0, was: {} };
+const scroll = { ".wmain": { top: 640, left: 0 } };
+/** A page picked on, then left. */
+const pick = (c: Pages, r: Route, place = {}) =>
+  left({ ...c, n: c.n + 1, by: r.view }, r, scroll, place);
+
+describe("a change's pages keep their places", () => {
+  const step: Route = { view: "wizard", entry, step: 4, pick: "@head" };
+  const node = { doc: "docs/kettle.md", node: "0.1" };
+
+  test("the Wizard, Review and back: the same step, what's picked in it and its scroll", () => {
+    const c = pick(none, step, node);
+    const there = opens(c, { view: "review", entry }, change);
+    expect(there.route).toEqual({ view: "review", entry, ...node });
+    // Read there, scrolled, nothing picked by hand
+    const back = opens(
+      left(c, there.route, {}, {}),
+      { view: "wizard", entry },
+      change
+    );
+    expect(back).toEqual({ route: step, spots: scroll });
+  });
+
+  test("a node picked on Review since: the Wizard opens at it, from the step it was left at", () => {
+    const c = pick(pick(none, step, node), { view: "review", entry }, node);
+    expect(opens(c, { view: "wizard", entry }, change).route).toEqual({
+      ...step,
+      ...node,
+    });
+  });
+
+  test("a page that has no such place is as it was left", () => {
+    const at: Route = {
+      view: "diff",
+      entry,
+      file: "src/kettle.ts",
+      hunk: 1,
+    };
+    const c = pick(left(none, at, scroll, {}), { view: "review", entry }, node);
+    expect(opens(c, { view: "diff", entry }, change)).toEqual({
+      route: at,
+      spots: scroll,
+    });
+  });
+
+  test("a change picked opens Diff at it, and Files at its first line", () => {
+    const place = { file: "src/kettle.ts", hunk: 1 };
+    const c = pick(none, step, place);
+    expect(opens(c, { view: "diff", entry }, change).route).toEqual({
+      view: "diff",
+      entry,
+      ...place,
+    });
+    expect(opens(c, { view: "files", entry }, change).route).toEqual({
+      view: "files",
+      entry,
+      file: "src/kettle.ts",
+      line: 40,
+    });
+  });
+
+  test("a page never opened opens as before", () => {
+    const first: Route = { view: "review", entry };
+    expect(opens(undefined, first, change)).toEqual({ route: first });
+    expect(opens(none, first, change)).toEqual({ route: first });
+  });
+
+  test("a file read in Files is a place where the change has it: the change its line is in, else its first", () => {
+    const at = { view: "files", entry, file: "src/kettle.ts" } as const;
+    expect(placeIn({ ...at, line: 40 }, change)).toEqual({
+      file: "src/kettle.ts",
+      hunk: 1,
+    });
+    expect(placeIn(at, change)).toEqual({ file: "src/kettle.ts", hunk: 0 });
+    expect(placeIn({ ...at, file: "tea.png" }, change).hunk).toBe(-1);
+    expect(placeIn({ ...at, file: "src/cup.ts" }, change)).toEqual({});
+  });
+
+  test("with commits of it picked, a change is its file's: its number is another in the whole", () => {
+    expect(
+      placeIn(
+        {
+          view: "review",
+          entry,
+          commits: "abc",
+          file: "src/kettle.ts",
+          hunk: 7,
+        },
+        change
+      )
+    ).toEqual({ file: "src/kettle.ts", hunk: 0 });
+  });
+
+  test("a step, a node or a card is a pick; another side isn't", () => {
+    expect(picked(step, { ...step, step: 5 })).toBe(true);
+    expect(picked(step, { ...step, side: "base" })).toBe(false);
+  });
+});

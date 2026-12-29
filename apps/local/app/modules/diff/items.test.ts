@@ -18,7 +18,7 @@ import { units } from "../../shared/marks";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const { cardsOf, changesFor } = await import("../review/cards");
-const { diffItems, keysOf } = await import("./items");
+const { diffItems, itemAt, keysOf } = await import("./items");
 
 /** A hunk of one added line. */
 const hunk = (at: number) => ({
@@ -54,6 +54,22 @@ describe("Diff's cards: the change file by file, as GitHub's Files changed", () 
       ["img.png", -1],
       ["README.md", 0],
     ]);
+  });
+
+  test("a place: the change it names, its file's first, or its node's, or the first under a node with no code", () => {
+    const at = (p: Parameters<typeof itemAt>[0], v: unknown[] = []) => {
+      const it = itemAt(p, change, v as Parameters<typeof itemAt>[2]);
+      return it && [it.f.path, it.i];
+    };
+    expect(at({ file: "src/a.ts", hunk: 1 })).toEqual(["src/a.ts", 1]);
+    expect(at({ file: "src/a.ts" })).toEqual(["src/a.ts", 0]);
+    expect(at({ file: "gone.ts" })).toBeUndefined();
+    const v = {
+      doc: { path: "docs/a.md" },
+      links: new Map([["0.1.2", [{ file: "src/a.ts", hunk: 1 }]]]),
+    };
+    expect(at({ doc: "docs/a.md", node: "0.1" }, [v])).toEqual(["src/a.ts", 1]);
+    expect(at({ doc: "docs/a.md", node: "0.2" }, [v])).toBeUndefined();
   });
 
   test("one card a file, a file with no lines too", () => {

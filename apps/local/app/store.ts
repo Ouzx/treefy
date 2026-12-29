@@ -73,6 +73,8 @@ export interface Route {
   side?: Side;
   /** Wizard: the step shown, from 0. */
   step?: number;
+  /** Wizard: what's picked in its step, by the key its cards, its words, its cases and its groups go by. */
+  pick?: string;
   /** The PRs' atlas: the PR picked, pr:<number> or branch:<name>. */
   pr?: string;
   /** Review: the branch's commits shown, one (<rev>) or a range (<from>..<to>); all of them when left out. */
@@ -974,6 +976,8 @@ export const here: {
   note?: () => void;
   /** The pane the arrows scroll, what you read: a view's right side, whichever side the keys are on (ADR-111). */
   read?: () => Element | null | undefined;
+  /** What's picked, for the change's other pages to open at, where the route doesn't say it: the Wizard's step (modules/shell/pages.ts). */
+  place?: () => Pick<Route, "doc" | "node" | "file" | "hunk"> | undefined;
 } = {};
 
 /** A note written in place: the place, the change it's on and where in the app, as they were when its box opened. */

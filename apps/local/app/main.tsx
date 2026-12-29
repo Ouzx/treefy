@@ -4,6 +4,7 @@ import { render } from "preact";
 import { watchPicture } from "./modules/background/picture";
 import { keepSynced } from "./modules/prs/Prs";
 import { load } from "./modules/record/recorder";
+import { scrollFor, watchPages } from "./modules/shell/pages";
 import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
@@ -123,6 +124,14 @@ const putBack = (id: number) => {
     { stop: () => moved !== at }
   );
 };
+/** A page a tab went back to, its scroll kept with the page and not with a step: put back as a step's is (modules/shell/pages.ts). */
+const arrive = (r: Route, id: number) => {
+  const at = scrollFor(r);
+  if (at) {
+    spots.set(id, at);
+    putBack(id);
+  }
+};
 let last = route.value;
 let first = true;
 // Each step is in the project it was taken in, since a change's name alone is another's in another project. The tour's sample, its
@@ -167,6 +176,7 @@ if (data) {
     if (!(popping || first || isFilling()) && pushes(last, r)) {
       save(steps.id());
       steps.to(step);
+      arrive(r, steps.id());
     } else {
       steps.replace(step);
     }
@@ -217,6 +227,7 @@ if (data) {
       // The page still shows the step it leaves: its scroll kept before the next draws
       save(at);
       history.pushState({ ...step, id: (at = made++) }, "", h);
+      arrive(r, at);
     } else if (h !== location.hash || history.state?.project !== here) {
       history.replaceState(step, "", h);
     }
@@ -297,6 +308,7 @@ void (async () => {
   }
   // Listening first: a tour started while the first repo reads swaps the source, and its sample has no events to listen to
   listen();
+  watchPages();
   // The project open synced with its remote, as it opens and every five minutes (ADR-117)
   keepSynced();
   watchTime();

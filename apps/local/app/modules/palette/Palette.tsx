@@ -107,7 +107,8 @@ import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs, sync } from "../prs/Prs";
 import { openPr } from "../review/Review";
-import { prsRead, viewTo } from "../shell/Shell";
+import { viewTo } from "../shell/pages";
+import { prsRead } from "../shell/Shell";
 import { zen } from "../shell/zen";
 
 interface Item extends Found {
