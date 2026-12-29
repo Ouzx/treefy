@@ -690,6 +690,20 @@
   color: var(--rs-ink);
   outline: none;
 }
+/* A page with no such place: named, with why */
+.mmenu button:disabled {
+  flex-wrap: wrap;
+  height: auto;
+  min-height: 36px;
+  padding-block: 8px;
+  background: none;
+  color: var(--fg-3);
+}
+.mmenu .why {
+  flex-basis: 100%;
+  padding-left: 22px;
+  font-size: var(--text-sm);
+}
 .mmenu .mmf {
   padding: 8px 12px 4px;
   font-size: var(--text-sm);

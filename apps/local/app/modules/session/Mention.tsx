@@ -1,17 +1,36 @@
 import { placeText } from "@treefy/core";
+import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
-import { CopyIcon, External, Message, Search } from "../../shared/icons";
+import {
+  Columns,
+  CopyIcon,
+  Diff,
+  External,
+  Message,
+  Search,
+  Wand,
+} from "../../shared/icons";
 import { hit } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { peek } from "../../shared/named";
 import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
-import { go, noting, project, route, toast, writeNote } from "../../store";
+import {
+  go,
+  noting,
+  project,
+  reviews,
+  route,
+  toast,
+  writeNote,
+} from "../../store";
 import type { Anchor } from "../../types";
 import { findable } from "../find/FindBar";
 import { peekableAt, peekWord } from "../peek/Peek";
+import { isRead, openOn, READ, reads } from "../shell/pages";
+import type { Place, Read } from "../shell/pages";
 import { anchorWords } from "./Session";
 
 /**
@@ -53,6 +72,12 @@ export function placeOf(el: Element, range?: Range): Anchor | undefined {
 const QUIET =
   '.dock, .scrim, .mpop, .mmenu, .notebox, input, textarea, select, [contenteditable="true"]';
 const elOf = (n: Node) => (n instanceof Element ? n : n.parentElement);
+
+const VIEWS: Record<Read, { name: string; icon: ComponentChildren }> = {
+  review: { name: "Review", icon: <Columns size={14} /> },
+  wizard: { name: "Wizard", icon: <Wand size={14} /> },
+  diff: { name: "Diff", icon: <Diff size={14} /> },
+};
 
 /** The words picked in something with a place, with where they are, unless they're in the session or a field. */
 function picked(): { at: Anchor; rect: DOMRect } | undefined {
@@ -136,6 +161,10 @@ export function Mention() {
     on: Element;
     quote?: string;
     word?: ReturnType<typeof peekableAt>;
+    /** On a page a change is read on: the place on each of them, or why it has none; and whether the line is one it took away. */
+    to?: Record<Read, Place | string>;
+    line?: number;
+    gone?: boolean;
   }>();
   // Each is a layer while it shows: Esc closes it when it's on top
   useLayer(!!pop || !!menu, () => (setPop(undefined), setMenu(undefined)));
@@ -233,13 +262,32 @@ export function Mention() {
       // On a name in code: what Ctrl+click on it opens
       const word = peekableAt(e.clientX, e.clientY);
       const z = zoomOf();
+      const r2 = route.value;
+      const review =
+        isRead(r2.view) &&
+        reviews.value.get(
+          r2.commits ? `commit:${r2.commits}` : (r2.entry ?? "")
+        );
+      // A line the change took away has no number after it: it goes by where it stood
+      const row = el.closest<HTMLElement>("[data-line], [data-pos]");
+      const gone = !!el.closest(".cl.del");
+      const line =
+        row && Number(row.dataset.line ?? row.dataset.pos ?? Number.NaN);
+      const high = 170 + (word ? 40 : 0) + (review ? 80 : 0);
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
-        y: Math.min(e.clientY, innerHeight - (word ? 210 : 170) * z) / z,
+        y: Math.min(e.clientY, innerHeight - high * z) / z,
         at,
         on: el,
         ...(quote && { quote }),
         ...(word && { word }),
+        ...(line && { line }),
+        gone,
+        ...(review && {
+          to: Object.fromEntries(
+            READ.map((x) => [x, reads(x, at, review, line ?? undefined)])
+          ) as Record<Read, Place | string>,
+        }),
       });
     };
     document.addEventListener("pointerup", up);
@@ -275,6 +323,7 @@ export function Mention() {
     setMenu(undefined);
     writeNote(at, on);
   };
+  const { view } = route.value;
   // Where it is, and the words a place quotes of itself, as a pre-review's call does
   const place = menu && anchorWords(menu.at);
   const said =
@@ -337,6 +386,26 @@ export function Mention() {
               <Message size={14} /> Add the selected words
             </button>
           )}
+          {isRead(view) &&
+            READ.filter((x) => x !== view).map((x) => {
+              const its = VIEWS[x];
+              const to = menu.to?.[x];
+              return (
+                <button
+                  key={x}
+                  type="button"
+                  disabled={typeof to !== "object"}
+                  onClick={done(
+                    () =>
+                      typeof to === "object" &&
+                      openOn(x, to, menu.line, menu.gone)
+                  )}
+                >
+                  {its.icon} Open in {its.name}
+                  {typeof to === "string" && <span class="why">{to}</span>}
+                </button>
+              );
+            })}
           {menu.at.file && (
             // The file at the line: over a change you read, as after it or, on a line it took away, before it; elsewhere in Files
             <button type="button" onClick={done(() => openFile(menu))}>

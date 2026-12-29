@@ -1,14 +1,24 @@
 import { effect, untracked } from "@preact/signals";
-import type { Review } from "@treefy/core";
+import type { FileChange, Review } from "@treefy/core";
 
-import { docView } from "../../shared/derive";
+import { docView, hk } from "../../shared/derive";
 import { span } from "../../shared/marks";
 import { spotsOf } from "../../shared/nav";
 import type { Spots } from "../../shared/nav";
 import { prsHere, viewOn } from "../../shared/prs";
+import { flash, reveal } from "../../shared/scroll";
 import { store as kept } from "../../shared/util";
-import { here, isFilling, name, project, reviews, route } from "../../store";
+import {
+  go,
+  here,
+  isFilling,
+  name,
+  project,
+  reviews,
+  route,
+} from "../../store";
 import type { Route, View } from "../../store";
+import type { Anchor } from "../../types";
 import { itemAt } from "../diff/items";
 
 /** A place in a change, as any of its pages says it: a node, a file, one of its changes. Each page finds its own way to one (ADR-171). */
@@ -56,16 +66,7 @@ export function placeIn(r: Route, review: Review | undefined): Place {
     if (!f) {
       return {};
     }
-    const at = f.hunks.findIndex((h) => {
-      const lines = span(h);
-      return (
-        lines &&
-        r.line !== undefined &&
-        lines[0] <= r.line &&
-        r.line <= lines[1]
-      );
-    });
-    return { file: f.path, hunk: f.hunks.length ? Math.max(0, at) : -1 };
+    return { file: f.path, hunk: hunkAt(f, r.line, r.side === "base") };
   }
   // Commits of it picked: a change's number is another in the whole of it
   const hunk = r.commits
@@ -133,6 +134,75 @@ export function opens(
   return was ? { route: was.route, spots: was.spots } : { route: first };
 }
 
+/** The pages a change is read on, each of which the others' menu goes to. */
+export const READ = ["review", "wizard", "diff"] as const;
+export type Read = (typeof READ)[number];
+export const isRead = (view: View): view is Read =>
+  (READ as readonly View[]).includes(view);
+
+/** Where a page has a place of the change, by what was right-clicked: its route there, or why it has none. */
+export function reads(
+  view: Read,
+  at: Anchor,
+  review: Review,
+  /** The line it's on, in the file as the change leaves it. */
+  line = at.lines?.[0]
+): Place | string {
+  if (at.pr || at.text || (at.doc === undefined && at.file === undefined)) {
+    return "It's no place in the code or the tree";
+  }
+  const doc = review.docs.find((d) => d.path === (at.doc ?? at.file));
+  const v = doc && docView(review, doc);
+  if (at.doc === undefined) {
+    const f = review.files.find((x) => x.path === at.file);
+    if (!f) {
+      if (!v) {
+        return "This change leaves the file alone";
+      }
+      return view === "diff"
+        ? "Diff has the code alone, not the tree docs"
+        : { doc: v.doc.path };
+    }
+    return { file: f.path, hunk: hunkAt(f, line) };
+  }
+  // By its id, as a renamed node has two names
+  const id =
+    v?.m.order.find((x) => x === at.node || v.m.names.get(x) === at.node) ??
+    at.node;
+  const place = said({ doc: at.doc, node: id });
+  if (view === "review") {
+    return place;
+  }
+  const under = (x: string) =>
+    id === undefined || x === id || x.startsWith(`${id}.`);
+  if (view === "diff") {
+    const it = v && itemAt(place, review, [v]);
+    return it
+      ? { file: it.f.path, hunk: it.i }
+      : "It names no code this change touches";
+  }
+  return v &&
+    [...v.changed, ...v.chips, ...v.links.keys()].some((x) => under(x))
+    ? place
+    : "This change leaves the node alone";
+}
+
+/** The change of a file a line is in, else the nearest to it, else its first; -1 for a file with none. */
+function hunkAt(f: FileChange, line: number | undefined, gone = false) {
+  if (!f.hunks.length) {
+    return -1;
+  }
+  if (line === undefined) {
+    return 0;
+  }
+  const far = f.hunks.map((h) => {
+    const from = gone ? h.old : h.new;
+    const to = from + Math.max(1, gone ? h.oldLines : h.newLines) - 1;
+    return line < from ? from - line : Math.max(0, line - to);
+  });
+  return far.indexOf(Math.min(...far));
+}
+
 const KEY = "treefy:pages";
 /** How many changes' pages are kept, the ones left last, as Review keeps its places (modules/review/Panes.tsx). */
 const MANY = 80;
@@ -197,6 +267,51 @@ export function viewTo(view: View, entry = route.value.entry): Route {
   return mine;
 }
 
+/**
+ * Opens a place on another page of the change, as the right-click's menu asks (modules/session/Mention.tsx), at its line where the page
+ * draws it, lit; Back is the page left, exactly as it was, and so is its tab.
+ */
+export function openOn(view: Read, place: Place, line?: number, gone = false) {
+  const r = route.value;
+  leave(r, name.value);
+  const key = keyOf(name.value, r.entry);
+  const c = pagesOf().get(key)!;
+  const n = c.n + 1;
+  put(key, {
+    n,
+    by: r.view,
+    place,
+    was: { ...c.was, [r.view]: { ...c.was[r.view]!, n } },
+  });
+  const to: Route = { view, entry: r.entry, ...place };
+  tabbed.add(to);
+  go(to);
+  if (line !== undefined && place.file !== undefined) {
+    void lineOf(place, line, gone);
+  }
+}
+/** Brings a line of a change's card into view once it's drawn, lit a moment; nothing where the page draws it not, or you moved on. */
+async function lineOf(place: Place, line: number, gone: boolean) {
+  const { view } = route.value;
+  for (let i = 0; i < 90 && route.value.view === view; i++) {
+    await new Promise((done) => requestAnimationFrame(done));
+    const card = [...document.querySelectorAll<HTMLElement>("main [data-hunk]")]
+      .find((x) => x.dataset.hunk === hk(place.file!, place.hunk ?? 0))
+      ?.closest(".chg");
+    const row = [
+      ...(card?.querySelectorAll<HTMLElement>(
+        `[data-pos="${line}"], [data-line="${line}"]`
+      ) ?? []),
+    ].find((x) => x.classList.contains("del") === gone);
+    // A card reading its file still moves its lines
+    if (row && !card!.hasAttribute("data-reading") && i > 8) {
+      reveal(row, false, true, 60);
+      flash(row);
+      return;
+    }
+  }
+}
+
 /** Follows where you are, for the pages to come back to: each page as you leave it, and what you pick by hand on one. */
 export function watchPages() {
   let last = route.peek();
@@ -212,7 +327,8 @@ export function watchPages() {
     untracked(() => {
       const moved =
         was.view !== r.view || was.entry !== r.entry || from !== now;
-      if (moved && !filling && was.entry && from) {
+      // A tab, and the menu, kept the page they left already
+      if (moved && !filling && was.entry && from && !tabbed.has(r)) {
         leave(was, from);
       }
       if (filling || !r.entry || !now) {

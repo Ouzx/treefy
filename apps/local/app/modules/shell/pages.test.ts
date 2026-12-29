@@ -14,7 +14,7 @@ import type { Pages } from "./pages";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { left, opens, picked, placeIn } = await import("./pages");
+const { left, opens, picked, placeIn, reads } = await import("./pages");
 
 const hunk = (at: number) => ({
   old: at,
@@ -132,5 +132,26 @@ describe("a change's pages keep their places", () => {
   test("a step, a node or a card is a pick; another side isn't", () => {
     expect(picked(step, { ...step, step: 5 })).toBe(true);
     expect(picked(step, { ...step, side: "base" })).toBe(false);
+  });
+
+  test("a right-click's place on another page: the change its line is in or nearest to, or why there is none", () => {
+    const file = "src/kettle.ts";
+    expect(reads("review", { file, lines: [40, 40] }, change)).toEqual({
+      file,
+      hunk: 1,
+    });
+    // Between two changes, the nearer
+    expect(reads("diff", { file, lines: [9, 9] }, change)).toEqual({
+      file,
+      hunk: 0,
+    });
+    expect(reads("wizard", { file: "src/cup.ts" }, change)).toMatch(
+      /leaves the file alone/
+    );
+    const at = { doc: "docs/kettle.md", node: "Boil" };
+    expect(reads("review", at, change)).toEqual(at);
+    expect(reads("diff", at, change)).toMatch(/names no code/);
+    expect(reads("wizard", at, change)).toMatch(/leaves the node alone/);
+    expect(reads("diff", { pr: "pr:12" }, change)).toMatch(/no place/);
   });
 });

@@ -165,3 +165,43 @@ test("the Wizard: the last step done stays there, and says how many are left abo
   await page.waitForTimeout(400);
   expect((await at(page)).step).toBe("0");
 });
+
+test("the right-click's menu opens the line on the other two pages, and Back is where it was", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  await page.mouse.move(700, 500);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(600);
+  const was = await at(page);
+  const y = await top(page, ".diffpanes > .chgpane");
+  const row = page.locator(".chgpane .cl.add[data-line]").last();
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const y2 = await top(page, ".diffpanes > .chgpane");
+  expect(y2).toBeGreaterThanOrEqual(y);
+  const line = await row.getAttribute("data-line");
+  for (const [name, main] of [
+    ["Review", ".chgpane"],
+    ["Wizard", ".wmain"],
+  ] as const) {
+    await row.click({ button: "right" });
+    await expect(page.locator(".mmenu")).not.toContainText("Open in Diff");
+    await page
+      .locator(".mmenu")
+      .getByRole("button", { name: `Open in ${name}` })
+      .click();
+    await expect(page.locator(`${main} .cl.flash`).first()).toHaveAttribute(
+      "data-line",
+      line!
+    );
+    await expect(page.locator(`${main} .cl.flash`).first()).toBeInViewport();
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Alt+ArrowLeft");
+    await page.waitForTimeout(800);
+    expect(await at(page)).toEqual(was);
+    expect(
+      Math.abs((await top(page, ".diffpanes > .chgpane")) - y2)
+    ).toBeLessThan(3);
+  }
+});
