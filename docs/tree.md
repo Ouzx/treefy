@@ -31,6 +31,7 @@ Reading a tree: plain text with box characters becomes nodes with typed marks, e
     │     a line kept as it was under another node is a removed one there and an added one here, so no move goes unsaid (packages/core/src/pairs.ts#movesOf)
     │     a section goes on under its node's new name, its lines compared; another node's now, it went from the one and came to the other
     │     a new title and other names for the markers go before the root's words, so they're shown and checked with it: must-read taken away never passes unseen (packages/core/src/doc.ts#docDiff, packages/core/src/doc.ts#wordsIn)
+    │     a section that only stands elsewhere in its doc is no change; of two under one heading none is told from the other, and they stay a change (packages/core/src/doc.ts#docDiff)
     ├── One node under another name ... a removed line and an added one, paired, the surest first; in doubt they stay two
     ├── A node's own links attach other trees, opened in place → packages/core/src/links.ts
     │     the root is index.md, else docs/index.md (packages/core/src/links.ts#rootDoc); a link after ← attaches nothing

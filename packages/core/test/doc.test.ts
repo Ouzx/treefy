@@ -260,6 +260,48 @@ describe("docDiff: the tree diff, and each section added, removed or changed, ti
     ]);
   });
 
+  test("a section that only stands elsewhere in its doc is no change, and one that moved and says another thing is that change alone", () => {
+    const doc = (...sections: string[]) =>
+      treeDoc(
+        t(
+          "# Tea",
+          "```tree",
+          "Tea",
+          "├── boil",
+          "├── pour",
+          "└── steep",
+          "```",
+          ...sections
+        )
+      );
+    const boil = ["", "## boil", "", "Hot."];
+    const pour = ["", "## pour", "", "Slow."];
+    const steep = ["", "## steep", "", "Three minutes."];
+    const said = (now: ReturnType<typeof doc>) =>
+      docDiff(doc(...boil, ...pour, ...steep), now).sections.map((s) => [
+        s.heading,
+        s.change,
+      ]);
+    expect(said(doc(...steep, ...boil, ...pour))).toEqual([
+      ["steep", undefined],
+      ["boil", undefined],
+      ["pour", undefined],
+    ]);
+    const other = ["", "## steep", "", "Four minutes."];
+    expect(said(doc(...other, ...boil, ...pour))).toEqual([
+      ["steep", "~"],
+      ["boil", undefined],
+      ["pour", undefined],
+    ]);
+    // Of two under one heading, none is told from the other
+    const notes = ["", "## notes", "", "None."];
+    const twice = docDiff(
+      doc(...boil, ...boil, ...pour, ...steep, ...notes),
+      doc(...pour, ...steep, ...notes, ...boil, ...boil)
+    ).sections;
+    expect(twice.some((s) => s.change)).toBe(true);
+  });
+
   test("a new title and a legend that goes are changes too, said before the root's words, as no node's line has them", () => {
     const doc = (title: string, legend: string[], ...words: string[]) =>
       treeDoc(

@@ -148,6 +148,39 @@ function byHeading(
 }
 
 /**
+ * Sections in steps, one that only stands elsewhere in its doc as one, where it is now: its words are compared, not its place, which says
+ * nothing of its node. Of two under one heading none is told from the other, and they stay as they are.
+ */
+function settled(
+  steps: readonly Step<Section>[],
+  was: (s: Section) => string,
+  is: (s: Section) => string,
+  /** Whether both are one node's. */
+  same: (a: Section, b: Section) => boolean
+): Step<Section>[] {
+  const gone = new Map<string, Section[]>();
+  const come = new Map<string, Section[]>();
+  for (const s of steps) {
+    if (s.op === "-") {
+      gone.set(was(s.a), [...(gone.get(was(s.a)) ?? []), s.a]);
+    } else if (s.op === "+") {
+      come.set(is(s.b), [...(come.get(is(s.b)) ?? []), s.b]);
+    }
+  }
+  const one = (key: string) => {
+    const [a, b] = [gone.get(key) ?? [], come.get(key) ?? []];
+    return a.length === 1 && b.length === 1 && same(a[0]!, b[0]!);
+  };
+  return steps.flatMap((s): Step<Section>[] =>
+    s.op === "-" && one(was(s.a))
+      ? []
+      : s.op === "+" && one(is(s.b))
+        ? [{ op: " ", a: gone.get(is(s.b))![0]!, b: s.b }]
+        : [s]
+  );
+}
+
+/**
  * Two versions of a tree doc (undefined where there is none): the tree as Diff draws it; which of its removed nodes are added ones too
  * (`pairsOf`); and each section, added, removed, changed or the same, with its node in the diff tree. Sections pair by heading, and one
  * whose node got another name goes on under that one; one that is another node's now, the first of its name, went from the one and came to
@@ -233,10 +266,20 @@ export function docDiff(
       ];
     })
   );
-  const kept = merge(
-    before?.sections ?? [],
-    after?.sections ?? [],
-    (x, y) => headings.get(x.heading) === spaced(y.heading)
+  // Each heading tidied once: every comparison reads it
+  const tidy = new Map(after?.sections.map((s) => [s, spaced(s.heading)]));
+  const kept = settled(
+    merge(
+      before?.sections ?? [],
+      after?.sections ?? [],
+      (x, y) => headings.get(x.heading) === tidy.get(y)
+    ),
+    (x) => headings.get(x.heading)!,
+    (y) => tidy.get(y)!,
+    (x, y) => {
+      const had = there.get(spaced(x.heading));
+      return (had && (to.get(had) ?? had)) === here.get(tidy.get(y)!);
+    }
   ).flatMap((s): Step<Section>[] => {
     const had = s.a?.heading && there.get(spaced(s.a.heading));
     const has = s.b?.heading && here.get(spaced(s.b.heading));
