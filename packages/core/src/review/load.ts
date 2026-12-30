@@ -83,7 +83,7 @@ export async function load(io: Io, p: Part) {
         : []
     )
   );
-  // One changed in no word a node or a section has, as renamed alone, by its title or how its tree is fenced: nothing else says so
+  // One changed in no word a node or a section has, as renamed alone or by how its tree is fenced: nothing else says so
   const quiet = new Set(
     docs.flatMap(({ doc, tree }) =>
       (doc.status === "modified" || doc.status === "renamed") &&

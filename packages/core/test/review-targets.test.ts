@@ -877,7 +877,7 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
-  test("a tree doc changed in no node's words is a file to check: renamed alone, by its title, by its fence; one with a word of a node changed is its nodes' alone", async () => {
+  test("a tree doc changed in no node's words is a file to check: renamed alone, by its fence; one with a word of a node changed is its nodes' alone", async () => {
     const says = doc(...NODES);
     const files = async (path: string, text: string) => {
       dir = repo({ "docs/job.md": says, "src/job.ts": JOB });
@@ -895,8 +895,9 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(
       await files("docs/job.md", says.replace("```text", "```tree"))
     ).toEqual([[["docs/job.md", "modified"]], true]);
+    // Its title is read with its first node
     expect(await files("docs/job.md", says.replace(/^# /, "# The "))).toEqual([
-      [["docs/job.md", "modified"]],
+      [],
       true,
     ]);
     expect(await files("docs/job.md", says.replace("send", "send on"))).toEqual(
