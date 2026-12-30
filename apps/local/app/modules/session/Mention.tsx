@@ -1,9 +1,11 @@
 import { placeText } from "@treefy/core";
+import type { Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
 import {
+  Book,
   Columns,
   CopyIcon,
   Diff,
@@ -29,6 +31,7 @@ import {
 import type { Anchor } from "../../types";
 import { findable } from "../find/FindBar";
 import { peekableAt, peekWord } from "../peek/Peek";
+import { whyOf } from "../peek/why";
 import { isRead, openOn, READ, reads } from "../shell/pages";
 import type { Place, Read } from "../shell/pages";
 import { anchorWords } from "./Session";
@@ -121,6 +124,21 @@ export function notePicked() {
   return true;
 }
 
+/** The node that explains the line of a change right-clicked in Diff, for a peek; null where none does. */
+function explained(review: Review, at: Anchor, el: Element, line?: number) {
+  const place = reads("review", at, review, line);
+  // A line the change took away is told by its number before it, the first on its row
+  const gone = el.closest(".cl.del");
+  const its = gone
+    ? Number(gone.querySelector(".ln")?.textContent) || undefined
+    : line;
+  return (
+    (typeof place === "object" &&
+      whyOf(review, route.value.entry!, place, its, !!gone)) ||
+    null
+  );
+}
+
 /** The file a place names, at its line: right there over a change you read, else in Files. */
 function openFile({ at, on }: { at: Anchor; on: Element }) {
   const { entry, side = "head" } = route.value;
@@ -165,6 +183,8 @@ export function Mention() {
     to?: Record<Read, Place | string>;
     line?: number;
     gone?: boolean;
+    /** In Diff: the node that explains the line, or null for none. */
+    why?: ReturnType<typeof explained>;
   }>();
   // Each is a layer while it shows: Esc closes it when it's on top
   useLayer(!!pop || !!menu, () => (setPop(undefined), setMenu(undefined)));
@@ -273,7 +293,11 @@ export function Mention() {
       const gone = !!el.closest(".cl.del");
       const line =
         row && Number(row.dataset.line ?? row.dataset.pos ?? Number.NaN);
-      const high = 170 + (word ? 40 : 0) + (review ? 80 : 0);
+      const high =
+        170 +
+        (word ? 40 : 0) +
+        (review ? 80 : 0) +
+        (r2.view === "diff" ? 40 : 0);
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
         y: Math.min(e.clientY, innerHeight - high * z) / z,
@@ -287,6 +311,9 @@ export function Mention() {
           to: Object.fromEntries(
             READ.map((x) => [x, reads(x, at, review, line ?? undefined)])
           ) as Record<Read, Place | string>,
+          ...(r2.view === "diff" && {
+            why: explained(review, at, el, line ?? undefined),
+          }),
         }),
       });
     };
@@ -384,6 +411,17 @@ export function Mention() {
               onClick={note({ ...menu.at, quote: menu.quote })}
             >
               <Message size={14} /> Add the selected words
+            </button>
+          )}
+          {menu.why !== undefined && (
+            // Its words beside the line, with Diff as it is under them
+            <button
+              type="button"
+              disabled={!menu.why}
+              onClick={done(() => menu.why && peek(menu.why, menu.on))}
+            >
+              <Book size={14} /> Explain here
+              {!menu.why && <span class="why">No node explains it</span>}
             </button>
           )}
           {isRead(view) &&

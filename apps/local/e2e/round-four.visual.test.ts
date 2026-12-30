@@ -206,6 +206,38 @@ test("the right-click's menu opens the line on the other two pages, and Back is 
   }
 });
 
+test("Explain here: the node's words in a card beside the line, with Diff as it was under it", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  const row = page.locator(".chgpane .cl.add[data-line]").last();
+  await row.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  const [was, y] = [await at(page), await top(page, ".diffpanes > .chgpane")];
+  const explain = page
+    .locator(".mmenu")
+    .getByRole("button", { name: "Explain here" });
+  await row.click({ button: "right" });
+  await explain.click();
+  const card = page.locator(".pk");
+  await expect(card.locator(".pk-doc h3")).not.toBeEmpty();
+  await expect(card).toBeInViewport();
+  const [r, c] = [(await row.boundingBox())!, (await card.boundingBox())!];
+  expect(c.y >= r.y + r.height - 1 || c.y + c.height <= r.y + 1).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveCount(0);
+  expect(await at(page)).toEqual(was);
+  expect(await top(page, ".diffpanes > .chgpane")).toBe(y);
+  // Review has the words on the page already
+  await start(page, `#review?${STEEP}`);
+  await page
+    .locator(".chgpane .cl.add[data-line]")
+    .first()
+    .click({ button: "right" });
+  await expect(page.locator(".mmenu")).toContainText("Open in Diff");
+  await expect(explain).toHaveCount(0);
+});
+
 test("the Lab: each setting does what it says, and none is on at first", async ({
   page,
 }) => {
