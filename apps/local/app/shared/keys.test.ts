@@ -557,3 +557,19 @@ describe("keys for one hand: the left hand on W A S D, the right on the arrows (
     expect(all.filter((c) => chrome.includes(c))).toEqual([]);
   });
 });
+
+test("on a Mac, Ctrl with a letter is the field's own, as Ctrl K cuts the line: Mod is ⌘ alone; a chord of Ctrl stays", () => {
+  const ctrl = press("k", "KeyK", { ctrlKey: true });
+  const cmd = press("k", "KeyK", { metaKey: true });
+  expect([ctrl, cmd].map((e) => matches(e, "Mod+K", true))).toEqual([
+    false,
+    true,
+  ]);
+  expect([ctrl, cmd].map((e) => matches(e, "Mod+K", false))).toEqual([
+    true,
+    true,
+  ]);
+  expect(
+    matches(press(" ", "Space", { ctrlKey: true }), "Ctrl+Space", true)
+  ).toBe(true);
+});

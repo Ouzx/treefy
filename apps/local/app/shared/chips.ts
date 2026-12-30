@@ -145,7 +145,8 @@ export function chipped(html: string, refs = false): string {
     .map((part, i) => {
       if (i % 2) {
         const tag = KEEP.exec(part);
-        kept += tag ? (tag[1] ? -1 : 1) : 0;
+        // One closed that was never opened closes nothing, as a browser reads it
+        kept = Math.max(0, kept + (tag ? (tag[1] ? -1 : 1) : 0));
         if (within || part.startsWith('<span class="s-chip"')) {
           within += part.startsWith("</") ? -1 : 1;
         }

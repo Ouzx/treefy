@@ -148,7 +148,7 @@ export function Modal({
       if (e.key === "Tab" && m && onTop(m)) {
         const all = [
           ...m.querySelectorAll<HTMLElement>(
-            "button, a[href], input, select, textarea, summary"
+            "button, a[href], input, select, textarea, summary, [tabindex]"
           ),
         ].filter(
           (x) =>
@@ -243,7 +243,14 @@ export function Modal({
           <h2 id={id}>{title}</h2>
           <span class="spacer" />
           {tools}
-          <Keys k="close" />
+          <button
+            type="button"
+            class="mhclose"
+            aria-label="Close"
+            onClick={() => onClose(false)}
+          >
+            <Keys k="close" />
+          </button>
         </div>
         {children}
       </div>

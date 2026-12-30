@@ -1488,6 +1488,30 @@ test("each stop of both tours points at a part the page has, and its words fit t
   }
 });
 
+test("a dialog's Esc is a press too, drawn as the key alone, and Tab stays in it", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, "#overview");
+  await page.keyboard.press("F1");
+  const key = page.locator(".modal .mh kbd");
+  await key.waitFor();
+  await page.waitForTimeout(400);
+  const box = await key.boundingBox();
+  const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
+  // As it stands with no button around it
+  await close.evaluate((b) => b.replaceWith(b.firstElementChild!));
+  expect(await key.boundingBox()).toEqual(box);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("F1");
+  await page.keyboard.press("Shift+Tab");
+  expect(
+    await page.evaluate(() => !!document.activeElement!.closest(".modal"))
+  ).toBe(true);
+  await close.click();
+  await expect(page.locator(".modal")).toHaveCount(0);
+});
+
 test("a first run: the tour is offered on Overview, over nothing there, and never lies over another page's buttons", async ({
   page,
 }) => {

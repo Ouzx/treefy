@@ -157,6 +157,21 @@
   font-weight: 600;
   letter-spacing: -0.02em;
 }
+/* Esc as a press too, drawn as the key alone; a finger's size around it where there's no pointer */
+.modal .mhclose {
+  display: flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  text-rendering: inherit;
+}
+@media (hover: none) {
+  .modal .mhclose {
+    margin: -12px;
+    padding: 12px;
+  }
+}
 .modal .mb {
   padding: 8px 20px 20px;
   display: grid;

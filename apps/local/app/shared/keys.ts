@@ -173,9 +173,9 @@ const parts = (chord: string) => {
 
 /**
  * Whether a key press is the chord: its modifiers exactly, its letter or digit where it sits, any other key by what it types. Mod is
- * Ctrl or ⌘; Ctrl is Ctrl alone.
+ * Ctrl or ⌘, on a Mac ⌘ alone, where Ctrl with K, P or F edits the text you write; Ctrl is Ctrl alone.
  */
-export function matches(e: KeyboardEvent, chord: string) {
+export function matches(e: KeyboardEvent, chord: string, mac = isMac()) {
   const ps = parts(chord);
   const key = ps.at(-1)!;
   const mods = new Set(ps.slice(0, -1));
@@ -183,6 +183,7 @@ export function matches(e: KeyboardEvent, chord: string) {
   if (
     mod !== (mods.has("Mod") || mods.has("Ctrl")) ||
     (mods.has("Ctrl") && (!e.ctrlKey || e.metaKey)) ||
+    (mac && mods.has("Mod") && e.ctrlKey) ||
     e.altKey !== mods.has("Alt")
   ) {
     return false;

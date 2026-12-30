@@ -31,6 +31,14 @@ test("a chip is drawn by its value, its kind there for a copy and in its tooltip
   );
 });
 
+test("a tag closed that was never opened changes nothing after it: what's in a link stays its words, what isn't still draws", () => {
+  const link = '<a href="https://example.com">state#OPEN</a>';
+  expect(chipped(`</a>${link}`)).toBe(`</a>${link}`);
+  expect(chipped("</code><code>state#OPEN</code> state#NEW")).toBe(
+    `</code><code>state#OPEN</code> ${chip("state", "State", "NEW")}`
+  );
+});
+
 test("an HTTP chip's method and path each for what it is; one it can't make sense of whole, in a frame as any other", () => {
   expect(chipped("http#&quot;PATCH /orders/{id}&quot;")).toBe(
     http("PATCH /orders/{id}", `${m("PATCH")} /orders/${id("{id}")}`)

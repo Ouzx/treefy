@@ -103,7 +103,6 @@ test("Diff: a press checks and the page stays; by a key it goes on down, and at 
 }) => {
   await start(page, `#diff?${STEEP}`);
   const cards = page.locator(".chgpane .chg[data-hunk]");
-  const many = await cards.count();
   expect(many).toBeGreaterThan(1);
   await cards.last().locator(".ch").first().click();
   await page.waitForTimeout(500);
@@ -399,7 +398,6 @@ test("the Lab: each setting does what it says, and none is on at first", async (
       return ["--row", "--indent", "--mmw"].map((x) => css.getPropertyValue(x));
     });
   await look({});
-  const many = await cards.count();
   expect(await zone()).toBe("right");
   expect(await size()).toEqual(["27px", "1.25", "14px"]);
   const wide = (await first.boundingBox())!.width;
@@ -434,8 +432,17 @@ test("the Lab: each setting does what it says, and none is on at first", async (
   expect(await at(page)).toEqual(was);
   await expect(page.locator(".chg.sel")).toHaveClass(/done.*open/);
 
+  // A file changed in two places far apart: one card, or with Split one each, checked on its own
+  const two = `#diff?${TWO()}`;
+  await look({}, two);
+  await expect(cards).toHaveCount(1);
+  await look({ split: true, advance: false }, two);
+  await expect(cards).toHaveCount(2);
+  await cards.nth(1).locator(".chz").click();
+  await expect(cards.nth(1)).toHaveClass(/done/);
+  await expect(cards.first()).not.toHaveClass(/done/);
+
   await look({ doubleSpace: true, split: true });
-  expect(await cards.count()).toBeGreaterThanOrEqual(many);
   await page.keyboard.press("s");
   const sel = page.locator(".chg.sel");
   const key = await sel.getAttribute("data-hunk");
