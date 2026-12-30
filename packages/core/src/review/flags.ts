@@ -9,7 +9,7 @@ import { symbolLines } from "../symbols";
 import { mustRead } from "../view";
 import { grouped } from "../works";
 import type { Loaded } from "./load";
-import { generated, needless } from "./needless";
+import { alone, generated, needless } from "./needless";
 import type { Needless, NeedlessKind } from "./needless";
 import { placed } from "./parts";
 import { resolve } from "./paths";
@@ -102,9 +102,11 @@ export async function unexplained(
         file: out(f.path),
         hunks: missing.filter((i) => i >= 0),
         text: `${out(f.path)}: ${
-          f.hunks.length
-            ? `${plural(missing.length, "hunk")} no node explains`
-            : "no node explains the change"
+          alone(f)
+            ? f.unread
+            : f.hunks.length
+              ? `${plural(missing.length, "hunk")} no node explains`
+              : "no node explains the change"
         }${must.has(f.path) ? ", beside must-read code: it needs its node" : ""}`,
         ...(must.has(f.path) && { must: true as const }),
       });

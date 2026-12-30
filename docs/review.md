@@ -27,6 +27,7 @@ Legend: ① must read
 │     lines that aren't UTF-8 read as signs that stand for any letter, so their file's blob tells one from another, uncommitted too (packages/core/src/git.ts#garbled, packages/core/src/git.ts#patch, packages/core/src/review/target.ts#blobOf, packages/core/src/marks.ts#changeMark)
 │     one git calls binary for an attribute alone, which the change itself may have given it, has its lines; one that is by its bytes has none (packages/core/src/review/target.ts#compared)
 │     between two commits read the same way for another look, as what an approval may cover (packages/core/src/review/target.ts#between, packages/core/src/review/shown.ts#unshown)
+│     a repo inside that no .gitmodules names, tracked or not yet, is its commit alone, as git keeps it, and says that its files are in no review; its check is of that commit (packages/core/src/review/target.ts#lonely, packages/core/src/review/target.ts#repoAt, packages/core/src/review/target.ts#NOWHERE, packages/core/src/review/repo.ts#modulesIn)
 ├── 4. The tree docs → packages/core/src/review/load.ts#load
 │     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once), and its repos and their worktrees read side by side, never more than eight gits at once (packages/core/src/review/repo.ts#atMost); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
@@ -56,7 +57,7 @@ Legend: ① must read
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)
-│   │   │     tests, plain docs, submodule pointers, generated files, styles, import lines alone, each ending at its path (packages/core/src/review/needless.ts#importsOnly, packages/core/src/review/needless.ts#GLUE), version numbers alone
+│   │   │     tests, plain docs, submodule pointers (.gitmodules has to name it: packages/core/src/review/needless.ts#alone), generated files, styles, import lines alone, each ending at its path (packages/core/src/review/needless.ts#importsOnly, packages/core/src/review/needless.ts#GLUE), version numbers alone
 │   │   │     generated: a lockfile, or marked so in .gitattributes, both before the change and in it (packages/core/src/review/flags.ts#unexplained), read as git reads it, whatever its pattern (packages/core/src/review/needless.ts#generated, packages/core/src/review/needless.ts#glob)
 │   │   ├── Needs none, says its agent → its flag answered in the PR body, the reason shown to the reviewer (packages/core/src/body.ts#excused, apps/local/app/shared/prs.ts#excusedIn)
 │   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)

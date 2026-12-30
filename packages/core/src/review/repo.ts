@@ -77,9 +77,9 @@ export async function each<T, R>(
   return out;
 }
 
-/** The paths a repo's .gitmodules names, read line by line: one in conflict, which git can't read, names both sides'. */
-const namedIn = async (io: Pick<Io, "read">, dir: string) =>
-  ((await io.read(dir, ".gitmodules")) ?? "").split("\n").flatMap((line) => {
+/** The paths a .gitmodules names, read line by line: one in conflict, which git can't read, names both sides'. */
+export const modulesIn = (text = "") =>
+  text.split("\n").flatMap((line) => {
     const path = /^\s*path\s*=(.*)$/i.exec(line)?.[1]?.trim();
     return path?.startsWith('"')
       ? [path.slice(1, path.lastIndexOf('"')).replaceAll(/\\(.)/g, "$1")]
@@ -87,6 +87,8 @@ const namedIn = async (io: Pick<Io, "read">, dir: string) =>
         ? [path]
         : [];
   });
+const namedIn = async (io: Pick<Io, "read">, dir: string) =>
+  modulesIn(await io.read(dir, ".gitmodules"));
 
 /** Those of the paths named that the repo's index holds as repos of their own, each once, as a conflict holds one several times. */
 const gitlinks = async (

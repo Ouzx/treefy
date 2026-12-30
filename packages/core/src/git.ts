@@ -70,7 +70,7 @@ export interface Hunk {
  * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
  * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
  * an untracked file past the ones read keeps its size too, where the `Io` gives one. One whose lines aren't UTF-8 (`garbled`) keeps
- * its blob id too. `unread` says why an untracked file's
+ * its blob id too. `unread` says why a repo inside shows no files, or why an untracked file's
  * lines weren't read. `retyped`, a file that became a link or the other way: its one hunk is all of both, no change of lines to undo.
  * `executable`, one that is new as a program, or that git's mode made one, or one no longer.
  */

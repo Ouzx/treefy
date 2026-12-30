@@ -231,12 +231,17 @@ function versionsOnly(h: Hunk) {
   return named["+"].size > 0 && [...named["+"]].every((n) => named["-"].has(n));
 }
 
-/** A submodule's pointer: each line its change adds or removes is a `Subproject commit`. */
-const pointer = (f: FileChange) =>
+/** A line git writes for a repo inside this one, by the commit it's at. */
+const COMMIT = /^Subproject commit [0-9a-f]{40,64}(-dirty)?$/;
+/** A pointer to a repo inside: each line its change adds or removes is its commit. */
+export const pointer = (f: FileChange) =>
   f.hunks.length > 0 &&
-  f.hunks.every((h) =>
-    changedLines(h).every((l) => l.text.startsWith("Subproject commit "))
-  );
+  f.hunks.every((h) => changedLines(h).every((l) => COMMIT.test(l.text)));
+
+/** How a repo inside that is no submodule says why none of its files are shown (`unread`). */
+export const ALONE = "a git repo of its own, no submodule";
+/** Whether a change is a repo inside whose files no review reads. */
+export const alone = (f: FileChange) => !!f.unread?.startsWith(ALONE);
 
 /** Why a change of a file needs no node (its hunk `i`, -1 for a file with none), `gen` saying which paths a tool made; undefined when it needs one. */
 export function needless(
@@ -250,7 +255,7 @@ export function needless(
   if (/\.md$/i.test(f.path)) {
     return "docs";
   }
-  if (f.path === ".gitmodules" || pointer(f)) {
+  if (f.path === ".gitmodules" || (pointer(f) && !alone(f))) {
     return "submodules";
   }
   if (gen(f.path)) {

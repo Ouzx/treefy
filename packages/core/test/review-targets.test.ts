@@ -877,6 +877,64 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a repo inside that is no submodule says its files are in no review, and is marked by its commit, before it's added and after", async () => {
+    dir = base();
+    const inside = write(`${dir}/nested`, { "evil.ts": "one\n" });
+    git(inside, "init", "-qb", "main");
+    const here: Target = { kind: "worktree", path: dir };
+    const read = async (target: Target) => {
+      const r = await review(io, dir, target);
+      const f = r.files.find((x) => x.path === "nested")!;
+      return { f, r, mark: changeMark(f, f.hunks.length ? 0 : -1) };
+    };
+    // git won't add one with no commit
+    const none = await read(here);
+    expect(none.f).toEqual({
+      path: "nested",
+      status: "added",
+      hunks: [],
+      unread:
+        "a git repo of its own, no submodule, with no commit: git won't add it",
+    });
+    const first = commit(inside, { "evil.ts": "one\n" });
+    const loose = await read(here);
+    expect(loose.f.hunks[0]!.lines).toEqual([`+Subproject commit ${first}`]);
+    const why =
+      "a git repo of its own, no submodule: its files are in no review";
+    expect(loose.f.unread).toBe(why);
+    // Another commit in it is another change to check
+    const next = commit(inside, { "evil.ts": "two\n" });
+    const moved = await read(here);
+    expect(new Set([none.mark, loose.mark, moved.mark]).size).toBe(3);
+
+    git(dir, "checkout", "-qb", "wt/nested");
+    git(dir, "add", "-A");
+    expect((await read(here)).mark).toBe(moved.mark);
+    git(dir, "commit", "-qm", "nested");
+    const { f, r, mark } = await read({ kind: "branch", name: "wt/nested" });
+    expect([f.unread, f.hunks[0]!.lines, mark]).toEqual([
+      why,
+      [`+Subproject commit ${next}`],
+      moved.mark,
+    ]);
+    expect(r.needless ?? []).toEqual([]);
+    expect(r.flags.map((x) => x.text)).toEqual([`nested: ${why}`]);
+    const rev = git(dir, "rev-parse", "HEAD").trim();
+    expect((await read({ kind: "commit", rev })).f.unread).toBe(why);
+
+    // A submodule's files are in its own part
+    git(dir, "rm", "-qf", "--cached", "nested");
+    const lib = repo({ "a.ts": "a\n" });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "lib");
+    const sub = await review(io, dir, { kind: "branch", name: "wt/nested" });
+    const its = sub.files.find((x) => x.path === "lib")!;
+    expect([its.unread, sub.needless]).toEqual([
+      undefined,
+      expect.arrayContaining([{ file: "lib", hunks: [0], why: "submodules" }]),
+    ]);
+  });
+
   test("a submodule moved on a branch is a change there, even one its .gitmodules sets to ignore", async () => {
     dir = base();
     git(dir, "submodule", "add", "-q", repo({ "lib.ts": "one\n" }), "lib");

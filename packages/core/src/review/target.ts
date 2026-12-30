@@ -1,6 +1,7 @@
 import { garbled, patch } from "../git";
 import type { FileChange, Hunk, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
+import { ALONE, pointer } from "./needless";
 import {
   baseOf,
   each,
@@ -9,6 +10,7 @@ import {
   integration,
   isEmpty,
   lookingIn,
+  modulesIn,
   rootless,
   SIDE,
   submodules,
@@ -28,6 +30,7 @@ export const idOf = (t: Target) =>
 /** An untracked file over this size is listed with no lines, and so is each past this many untracked files: neither is read. */
 const BIG = 2 ** 20;
 const MANY = 300;
+const NOWHERE = `${ALONE}: its files are in no review`;
 
 /** A file's blob id as it is, no filter run: one the repo's config names would run a command. */
 async function blobOf(io: Io, dir: string, path: string) {
@@ -87,6 +90,53 @@ const linkTo = (path: string, to: string): FileChange => ({
   status: "added",
   hunks: added(to.split("\n"), false),
 });
+
+/**
+ * A repo inside a folder that git doesn't track yet, as git will add it: the commit it's at is its one line, and none of its files. One
+ * with no commit git won't take. Its own git folder is named, as git would read the repo around it where that one can't be read.
+ */
+async function repoAt(io: Io, dir: string, path: string): Promise<FileChange> {
+  const head = (
+    await io
+      .git([
+        "-C",
+        `${dir}/${path}`,
+        "--git-dir=.git",
+        "rev-parse",
+        "-q",
+        "--verify",
+        "HEAD",
+      ])
+      .catch(() => "")
+  ).trim();
+  return {
+    path,
+    status: "added",
+    hunks: head ? added([`Subproject commit ${head}`], true) : [],
+    unread: head ? NOWHERE : `${ALONE}, with no commit: git won't add it`,
+  };
+}
+
+/** Says of each repo inside that no .gitmodules names, so no review reads it, that its files aren't here: a submodule's are in its own part. */
+async function lonely(
+  io: Io,
+  dir: string,
+  head: string,
+  changes: FileChange[]
+): Promise<FileChange[]> {
+  const repos = changes.filter((f) => f.status !== "deleted" && pointer(f));
+  if (repos.length) {
+    const named = modulesIn(
+      await (head
+        ? io.git(["-C", dir, "show", `${head}:.gitmodules`]).catch(() => "")
+        : io.read(dir, ".gitmodules"))
+    );
+    for (const f of repos.filter((x) => !named.includes(x.path))) {
+      f.unread = NOWHERE;
+    }
+  }
+  return changes;
+}
 
 /** A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id. */
 export async function untracked(
@@ -238,10 +288,18 @@ export async function parts(
       from ||
       (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() ||
       (await emptyTree(io, dir));
-    const changes = await compared(io, dir, LIVE, [base]);
-    const loose = z(
+    const changes = await lonely(
+      io,
+      dir,
+      "",
+      await compared(io, dir, LIVE, [base])
+    );
+    const others = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     );
+    // git names a repo inside by its folder, with a slash, and nothing in it
+    const loose = others.filter((path) => !path.endsWith("/"));
+    const inside = others.filter((path) => path.endsWith("/"));
     // Past the first ones read, each by its size and its blob id, so a change to it is a new mark, as long as it was or not
     const past = loose.slice(MANY);
     const links = await Promise.all(past.map((path) => io.link?.(dir, path)));
@@ -257,7 +315,8 @@ export async function parts(
     changes.push(
       ...(await each(loose.slice(0, MANY), 8, (path) =>
         untracked(io, dir, path)
-      ))
+      )),
+      ...(await each(inside, 8, (path) => repoAt(io, dir, path.slice(0, -1))))
     );
     for (const [i, path] of past.entries()) {
       const [size, blob, to] = [sizes[i], blobs.get(path), links[i]];
@@ -357,7 +416,12 @@ export async function parts(
         prefix,
         base,
         head,
-        changes: await between(io, dir, base, head),
+        changes: await lonely(
+          io,
+          dir,
+          head,
+          await between(io, dir, base, head)
+        ),
       },
     ];
   }
@@ -404,7 +468,12 @@ export async function parts(
       past.split("\n").map((l) => l.split(" ") as [string, string])
     );
     const tip = refs.flatMap((r) => tips.get(r) ?? [])[0];
-    const changes = await between(io, dir, base, head);
+    const changes = await lonely(
+      io,
+      dir,
+      head,
+      await between(io, dir, base, head)
+    );
     return [{ dir, prefix, base, head, ...(tip && { tip }), changes }];
   });
   const out: Part[] = found.flat();
