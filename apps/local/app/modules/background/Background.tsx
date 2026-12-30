@@ -161,13 +161,13 @@ export function Background() {
           </button>
         </Row>
       )}
-      {!!scene?.moves.length && (
+      {!!scene && ("sheets" in scene || !!scene.moves.length) && (
         <Row
           label="Moving"
           hint={
             still()
               ? "Reduce motion holds it still."
-              : "It lives, slowly: mist drifts, light turns, a window goes dark, blobs wander."
+              : "It lives, slowly: mist drifts, light turns, a window goes dark, blobs wander, rings turn."
           }
         >
           <Toggle

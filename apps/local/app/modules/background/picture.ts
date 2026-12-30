@@ -4,8 +4,10 @@ import { media } from "../../shared/media";
 import { still } from "../../shared/still";
 import { settings, src } from "../../store";
 import type { Settings } from "../../store";
-import type { Paint } from "./paint";
+import type { Color, Paint } from "./paint";
 import { SCENES } from "./scenes";
+import { elements, image, WIDE } from "./sheets";
+import type { Drawing } from "./sheets";
 import { bandOf, tone } from "./tone";
 import type { Band, Rgb } from "./tone";
 
@@ -63,7 +65,30 @@ function wearing() {
   ) as Record<"accent" | "purple" | "teal" | "agent", string>;
   const band = bandOf(rgb("hover"), rgb("fg"));
   probe.remove();
-  return { band, colors };
+  const color: Color = (token, light, rich = 1, seen = 1) =>
+    token === "blue"
+      ? `oklch(from ${colors.teal} ${light} ${0.15 * rich} calc(h + 60) / ${seen})`
+      : `oklch(from ${colors[token]} ${light} ${0.15 * rich} h / ${seen})`;
+  return { band, color, day: band[0] > 0 };
+}
+
+/** What an SVG is drawn with: the same colors, each held to the theme's light by itself, as no pixel of it is looked at after. */
+function inkOf(
+  { band, color, day }: ReturnType<typeof wearing>,
+  small = false
+) {
+  const [, c] = canvas(1, 1);
+  return {
+    color: (...of: Parameters<Color>) => {
+      c.fillStyle = color(...of);
+      c.fillRect(0, 0, 1, 1);
+      const px = c.getImageData(0, 0, 1, 1).data;
+      tone(px, band);
+      return `rgb(${px[0]},${px[1]},${px[2]})`;
+    },
+    day,
+    small,
+  };
 }
 
 /** A picture ready to draw: yours decoded, or ours on its own canvas. */
@@ -100,7 +125,7 @@ function fit(
 async function made(
   from: Blob | ((p: Paint) => void),
   { w, h, soft }: Frame,
-  { band, colors }: ReturnType<typeof wearing>,
+  { band, color, day }: ReturnType<typeof wearing>,
   on: () => boolean,
   layer = false
 ): Promise<HTMLCanvasElement | undefined> {
@@ -112,11 +137,8 @@ async function made(
     const [paper, p] = canvas(w, h);
     from({
       c: p,
-      color: (token, light, rich = 1, seen = 1) =>
-        token === "blue"
-          ? `oklch(from ${colors.teal} ${light} ${0.15 * rich} calc(h + 60) / ${seen})`
-          : `oklch(from ${colors[token]} ${light} ${0.15 * rich} h / ${seen})`,
-      day: band[0] > 0,
+      color,
+      day,
       h,
       w,
     });
@@ -186,21 +208,32 @@ async function show(
   const on = () => mine === asked;
   const scene =
     picture === "yours" || picture === "none" ? undefined : SCENES[picture];
-  const from = scene?.paint ?? own.peek();
   const look = wearing();
-  const el =
-    from &&
-    (await made(from, frameOf(scene?.sharp ? 0 : blur), look, on).catch(
-      () => undefined
-    ));
-  if (!el || !on()) {
-    return;
-  }
-  const before = document.querySelectorAll(".backdrop");
   const box = document.createElement("div");
   box.className = "backdrop";
   box.setAttribute("aria-hidden", "true");
-  box.append(el);
+  if (scene && "sheets" in scene) {
+    // Its sheets go from the start: there's nothing to make before them
+    box.append(
+      ...elements(
+        scene.sheets(inkOf(look)),
+        (blur * WIDE) / screen.width,
+        moves
+      )
+    );
+  } else {
+    const from = scene?.paint ?? own.peek();
+    const el =
+      from &&
+      (await made(from, frameOf(scene?.sharp ? 0 : blur), look, on).catch(
+        () => undefined
+      ));
+    if (!el || !on()) {
+      return;
+    }
+    box.append(el);
+  }
+  const before = document.querySelectorAll(".backdrop");
   document.body.prepend(box);
   // Under the one before, which goes as soon as this one has come up over it
   for (const old of before) {
@@ -211,7 +244,11 @@ async function show(
     old.remove();
   }
   const layers: HTMLCanvasElement[] = [];
-  for (const { way, paint } of (moves && scene?.moves) || []) {
+  for (const { way, paint } of (moves &&
+    scene &&
+    "moves" in scene &&
+    scene.moves) ||
+    []) {
     // oxlint-disable-next-line no-await-in-loop -- one at a time, so none holds the page up
     const over = await made(paint, frameOf(blur, LAYER), look, on, true);
     if (!over || !on()) {
@@ -234,6 +271,14 @@ export const theme = computed(() => {
   return `${theme} ${colors} ${dark.value}`;
 });
 
+/** An SVG, small. */
+async function shot(of: Drawing) {
+  const { w, h } = SMALL;
+  const [el, c] = canvas(w, h);
+  c.drawImage(await image(of.sheets(inkOf(wearing(), true)), w, h), 0, 0);
+  return el;
+}
+
 /** The pictures drawn small so far, each by its name, in the theme they're drawn in. */
 const small = { in: "", of: new Map<string, HTMLCanvasElement>() };
 let drawing = Promise.resolve<unknown>(undefined);
@@ -248,11 +293,14 @@ export function thumb(picture: Exclude<Settings["picture"], "none">) {
       small.in = now;
       small.of.clear();
     }
-    const from = picture === "yours" ? own.peek() : SCENES[picture].paint;
-    if (from && !small.of.has(picture)) {
+    const of = picture === "yours" ? own.peek() : SCENES[picture];
+    if (of && !small.of.has(picture)) {
       await turn();
       const on = () => theme.peek() === now;
-      const el = await made(from, SMALL, wearing(), on);
+      const el =
+        "sheets" in of
+          ? await shot(of)
+          : await made("paint" in of ? of.paint : of, SMALL, wearing(), on);
       if (el) {
         small.of.set(picture, el);
       }

@@ -51,6 +51,66 @@
 .moves.stray {
   animation: way-stray 56s steps(56) infinite;
 }
+/* The sheets of an SVG (ADR-171): each as large as the picture is, cut by the window, and drawn past its own edges, so none shows its
+   end. A sheet's edge is sharp, so a step is half a pixel, or little more */
+.backdrop {
+  container-type: size;
+}
+.backdrop > svg {
+  position: absolute;
+  inset: -100%;
+  width: max(100cqw, 177.8cqh);
+  aspect-ratio: 16 / 9;
+  margin: auto;
+  overflow: visible;
+}
+.moves.lean {
+  animation: way-lean calc(var(--s) * 1s) steps(var(--s)) infinite;
+}
+.moves.turn {
+  transform-origin: 72% 36%;
+  animation: way-turn calc(var(--s) * 1s) steps(calc(var(--s) * 8)) infinite;
+}
+.moves.slide {
+  animation: way-slide calc(var(--s) * 1s) steps(calc(var(--s) * 8)) infinite;
+}
+@keyframes way-lean {
+  0%,
+  100% {
+    transform: translate(0%, 0%);
+  }
+  12.5% {
+    transform: translate(calc(var(--by) * 0.71%), calc(var(--by) * -0.29%));
+  }
+  25% {
+    transform: translate(calc(var(--by) * 1%), calc(var(--by) * -1%));
+  }
+  37.5% {
+    transform: translate(calc(var(--by) * 0.71%), calc(var(--by) * -1.71%));
+  }
+  50% {
+    transform: translate(0%, calc(var(--by) * -2%));
+  }
+  62.5% {
+    transform: translate(calc(var(--by) * -0.71%), calc(var(--by) * -1.71%));
+  }
+  75% {
+    transform: translate(calc(var(--by) * -1%), calc(var(--by) * -1%));
+  }
+  87.5% {
+    transform: translate(calc(var(--by) * -0.71%), calc(var(--by) * -0.29%));
+  }
+}
+@keyframes way-turn {
+  to {
+    transform: rotate(calc(var(--by) * 1deg));
+  }
+}
+@keyframes way-slide {
+  to {
+    transform: translateX(calc(var(--by) * 1%));
+  }
+}
 .moves.sway {
   transform-origin: 60% 0;
   animation: way-sway 24s steps(24) infinite;
