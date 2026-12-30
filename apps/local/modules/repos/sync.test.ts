@@ -108,7 +108,7 @@ describe("fetchRemote: the remote's branches brought in, by itself (ADR-117)", (
       "utf-8"
     ).split("\n");
     expect(args).toMatch(
-      /^-c core\.fsmonitor=false -c credential\.interactive=false -C .* fetch --prune --quiet --no-recurse-submodules origin$/
+      /^-c core\.fsmonitor=false -c credential\.interactive=false -c core\.hooksPath=\/dev\/null -C .* fetch --prune --quiet --no-recurse-submodules origin$/
     );
     // An empty GIT_ASKPASS makes git skip core.askPass and SSH_ASKPASS, the desktop's password window
     expect([terminal, askpass, sshAskpass, ssh]).toEqual([
@@ -139,6 +139,95 @@ describe("fetchRemote: the remote's branches brought in, by itself (ADR-117)", (
     );
     await withEnv({ GIT_SSH_COMMAND: "ssh -F /my/config" }, async () =>
       expect(await ssh()).toBe("ssh -F /my/config -o BatchMode=yes")
+    );
+  });
+
+  test("a repo's own config never has the fetch run a program: one that would is left alone, saying which setting; a key of your own there still fetches", async () => {
+    const ran = join(scratch(), "ran");
+    const run = `touch ${ran}`;
+    const outcome = async (set: (dir: string) => void) => {
+      const { origin, here } = cloned();
+      git(origin, "branch", "wt/new", "main");
+      set(here);
+      return withEnv(
+        { GIT_SSH_COMMAND: undefined, GIT_SSH: undefined },
+        async () => {
+          try {
+            return await fetchRemote(here);
+          } catch (e) {
+            return (e as Error).message;
+          }
+        }
+      );
+    };
+    const own = (key: string, value: string) =>
+      outcome((dir) => {
+        git(dir, "config", "remote.origin.url", "ssh://127.0.0.1:1/r.git");
+        git(dir, "config", key, value);
+      });
+    for (const [key, value] of [
+      ["core.sshCommand", `sh -c '${run}' #`],
+      ["core.sshCommand", `ssh -i $(${run})`],
+      ["core.sshCommand", `ssh -o ProxyCommand="${run}"`],
+      ["core.sshCommand", "./ssh"],
+      ["core.sshCommand", "ssh -F evil"],
+      ["credential.helper", `!${run}`],
+      ["credential.https://github.com.helper", `store; ${run}`],
+      ["credential.helper", "/tmp/helper"],
+      ["core.gitProxy", run],
+      ["remote.origin.uploadpack", run],
+      ["protocol.ext.allow", "always"],
+      ["hook.x.event", "reference-transaction"],
+    ] as const) {
+      expect(await own(key, value), `${key} ${value}`).toMatch(
+        /own \.git\/config sets .*, which can run a program/
+      );
+    }
+    // Its own hooks aren't run by it either
+    expect(
+      await outcome((dir) => {
+        write(dir, {
+          ".git/hooks/reference-transaction": `#!/bin/sh\n${run}\n`,
+        });
+        chmodSync(join(dir, ".git/hooks/reference-transaction"), 0o755);
+        git(dir, "config", "core.hooksPath", ".git/hooks");
+      })
+    ).toBe(true);
+    expect(existsSync(ran)).toBe(false);
+    // Fetched, and refused by the port alone
+    for (const [key, value] of [
+      ["core.sshCommand", "ssh -i ~/.ssh/id_work -o IdentitiesOnly=yes"],
+      ["core.sshCommand", 'ssh -i "$HOME/.ssh/id work" -F /dev/null'],
+      ["core.sshCommand", "ssh -i C:/Users/me/.ssh/id_work"],
+      ["core.sshCommand", "C:/Windows/System32/OpenSSH/ssh.exe"],
+      ["credential.helper", ""],
+      ["credential.helper", "cache --timeout=3600"],
+      ["credential.https://github.com.helper", "!gh auth git-credential"],
+    ] as const) {
+      expect(await own(key, value), `${key} ${value}`).not.toMatch(
+        /can run a program/
+      );
+    }
+  }, 30_000);
+
+  test("what your own config sets is yours, for one folder alone too", async () => {
+    const { here } = cloned();
+    const at = join(scratch(), "gitconfig");
+    write(join(at, ".."), {
+      gitconfig: `[includeIf "gitdir:${here}/"]\n\tpath = work\n`,
+      work: '[core]\n\tsshCommand = "~/bin/ssh-work --as me"\n',
+    });
+    const { git: fake, said } = stalled();
+    await withEnv(
+      {
+        GIT_CONFIG_GLOBAL: at,
+        GIT_SSH_COMMAND: undefined,
+        GIT_SSH: undefined,
+      },
+      () => fetchRemote(here, { git: fake, limit: 100 }).catch(() => {})
+    );
+    expect(readFileSync(said, "utf-8").split("\n")[4]).toBe(
+      "~/bin/ssh-work --as me -o BatchMode=yes"
     );
   });
 

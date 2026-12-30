@@ -177,6 +177,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     ended after a minute with all it started, its own process group; a fetch that fails gives git's words, or that the remote didn't answer
 │   │   │     an ask while one runs gets that one; the answer says when, whether there is a remote, whether it moved any of the remote's branches here or found an open PR on another base, so its review is read against that at once, and why the fetch failed (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   │     one under five minutes old answered again, nothing fetched and nothing moved, unless asked again=1, as Refresh asks: each tab keeps its own clock, and they share one fetch (apps/local/app/types.ts#SYNC_EVERY)
+│   │   │     and no program of the repo's own: its hooks aren't run, and a setting of its .git/config that names one leaves it to you, but an ssh with a key, a git helper by name and gh (apps/local/modules/repos/sync.ts#runsIn)
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, one put back as its base has it too, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/suggestion . POST applies a note's suggested fix to its worktree's file, or undoes it, while those lines read as it expects ← see [[docs/notes]]
@@ -218,6 +219,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     a branch checked out nowhere rebases in a worktree made for it, removed after; a branch name as git takes one, never one it expands
 │   │   │     a worktree with uncommitted changes → 409, nothing moved; a conflict stops it, the rebase aborted, the files named; git refusing one, in git's words, what moved before it said (apps/local/shared/io.ts#gitDo); nothing pushed
 │   │   │     each worktree read without writing its index, for this and for clean up, so an agent's commit there never meets git's lock
+│   │   │     the hooks it runs are your main checkout's, never the ones the branch there holds, for this and for checkout (apps/local/modules/prs/actions.ts#yourHooks)
 │   │   ├── /api/prs/cleanup  the branches here whose PRs merged, and their worktrees, deleted, after a dry run the same way → apps/local/modules/prs/actions.ts#cleanupPlan, apps/local/modules/prs/actions.ts#cleanup
 │   │   │     never a branch other PRs merge into: a release PR's dev, a back-merge's main; its rules above it (apps/local/modules/prs/prs.ts)
 │   │   │     kept, with why: one an open PR still comes from, your own checkout's, one holding a commit its newest merged PR's head didn't, or with uncommitted changes, its worktree locked or with submodules checked out; one git refuses as it runs stays, and the others go on

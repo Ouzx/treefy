@@ -44,6 +44,23 @@ describe("gh: the GitHub CLI, run in a repo's folder", () => {
       expect(await ghCli(args, bin, 200)).toBe("done\n");
     }
   });
+
+  test("the git it runs is told what it's given, beside what the environment says", async () => {
+    const bin = scratch();
+    writeFileSync(
+      `${bin}/gh`,
+      "#!/bin/sh\ngit config user.name\ngit config core.hooksPath\n",
+      { mode: 0o755 }
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}:${path}`;
+    onTestFinished(() => void (process.env.PATH = path));
+    expect(
+      await ghCli(["pr", "checkout", "7"], bin, undefined, [
+        ["core.hooksPath", "/mine/.githooks"],
+      ])
+    ).toBe("t\n/mine/.githooks\n");
+  });
 });
 
 describe("prGraph: the PRs and the branches with none, as the PR atlas draws them", () => {

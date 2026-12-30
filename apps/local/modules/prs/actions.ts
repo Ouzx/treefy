@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
-import { headBranch, submodules } from "@treefy/core";
+import { headBranch, submodules, worktrees as listed } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { MAYBE, VIEWED_AT_ONCE } from "../../app/types";
@@ -442,6 +442,28 @@ export async function restackPlan(
 }
 
 /**
+ * Your hooks for a git that treefy runs in another worktree, when core.hooksPath names their folder from the checkout's own top, as
+ * `.githooks` or husky's `.husky/_`: your main checkout's, as git would run the ones the branch there holds, which its author wrote.
+ * None to say where the path is whole, or git's own hooks folder, which every worktree shares.
+ */
+async function yourHooks(io: Io, root: string): Promise<[string, string][]> {
+  const path = (
+    await io
+      .git(["-C", root, "config", "--type=path", "--get", "core.hooksPath"])
+      .catch(() => "")
+  ).trim();
+  if (!path || isAbsolute(path)) {
+    return [];
+  }
+  // A bare repo has no checkout of its own: the one you opened
+  const bare = /^worktree .+\nbare$/m.test(
+    await io.git(["-C", root, "worktree", "list", "--porcelain"])
+  );
+  const main = bare ? root : ((await listed(io, root))[0]?.path ?? root);
+  return [["core.hooksPath", resolve(main, path)]];
+}
+
+/**
  * Runs a restack's plan, a rebase a step, nothing pushed: the branches moved; else where it stopped, the rebase in progress aborted,
  * with the files that conflict, or what git said. A worktree with uncommitted changes refuses it before anything moves.
  */
@@ -458,6 +480,10 @@ export async function restack(
   }
   // A worktree whose folder is gone still holds its branch, till git forgets it
   await gitDo(["-C", root, "worktree", "prune"]);
+  const hooks = (await yourHooks(io, root)).flatMap(([k, v]) => [
+    "-c",
+    `${k}=${v}`,
+  ]);
   const done: string[] = [];
   for (const s of plan.steps) {
     const box = s.worktree
@@ -470,9 +496,19 @@ export async function restack(
     });
     try {
       if (box) {
-        await gitDo(["-C", root, "worktree", "add", "--quiet", at, s.branch]);
+        await gitDo([
+          ...hooks,
+          "-C",
+          root,
+          "worktree",
+          "add",
+          "--quiet",
+          at,
+          s.branch,
+        ]);
       }
       const failed = await gitDo([
+        ...hooks,
         "-C",
         at,
         "rebase",
@@ -498,7 +534,7 @@ export async function restack(
         )
           .split("\n")
           .filter(Boolean);
-        await gitDo(["-C", at, "rebase", "--abort"]);
+        await gitDo([...hooks, "-C", at, "rebase", "--abort"]);
         // Stopped with nothing in conflict, as by a commit git couldn't sign: git's words say why
         return stop(files, files.length ? undefined : failed);
       }
@@ -753,7 +789,9 @@ export async function checkout(
   }
   await run(
     ["pr", "checkout", String(plan.number), "--worktree", at],
-    root
+    root,
+    undefined,
+    await yourHooks(io, root)
   ).catch((e: unknown) => {
     throw new Refusal(502, said(e));
   });

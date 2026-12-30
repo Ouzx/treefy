@@ -1,11 +1,12 @@
 import {
+  chmodSync,
   existsSync,
   readFileSync,
   rmSync,
   statSync,
   utimesSync,
 } from "node:fs";
-import { basename } from "node:path";
+import { basename, join } from "node:path";
 
 import {
   branch,
@@ -40,6 +41,11 @@ const stack = () => {
 /** Whether a branch holds every commit of another; and a branch's commits over main, newest first. */
 const holds = (dir: string, b: string, other: string) =>
   git(dir, "rev-list", "--count", `${b}..${other}`).trim() === "0";
+/** The folder a branch is checked out in. */
+const worktreeOf = (dir: string, b: string) =>
+  new RegExp(`^worktree (.+)\\n.*\\nbranch refs/heads/${b}$`, "m").exec(
+    git(dir, "worktree", "list", "--porcelain")
+  )![1]!;
 const subjects = (dir: string, b: string) =>
   git(dir, "log", "--format=%s", `main..${b}`).trim().split("\n");
 
@@ -476,6 +482,100 @@ describe("restack: a stack whose parent moved on, rebased onto its new tip with 
         status,
       });
     }
+  });
+});
+
+describe("hooks: yours run where treefy starts git in another worktree, never the ones the branch there holds", () => {
+  /** A repo whose hooks are its own folder's, on main; `said` lists the hooks that ran, each by whose it is. */
+  const hooked = (path: string) => {
+    const said = join(scratch(), "said");
+    const hook = (whose: string) =>
+      `#!/bin/sh\necho "${whose} $(basename "$0")" >> "${said}"\n`;
+    const names = ["pre-rebase", "post-checkout", "post-rewrite"];
+    const all = (whose: string) =>
+      Object.fromEntries(names.map((n) => [`${path}/${n}`, hook(whose)]));
+    const arm = (dir: string) => {
+      for (const n of names) {
+        chmodSync(join(dir, path, n), 0o755);
+      }
+    };
+    return {
+      ran: () => (existsSync(said) ? readFileSync(said, "utf-8") : ""),
+      all,
+      arm,
+    };
+  };
+  /** Runs `go` with the hooks this machine's tests turn off by the environment turned to `path`. */
+  const using = async (path: string, go: () => Promise<unknown>) => {
+    const was = process.env.GIT_CONFIG_VALUE_3;
+    process.env.GIT_CONFIG_VALUE_3 = path;
+    try {
+      return await go();
+    } finally {
+      process.env.GIT_CONFIG_VALUE_3 = was;
+    }
+  };
+
+  test("a restack in the branch's worktree, and in one made for it", async () => {
+    const { ran, all, arm } = hooked(".githooks");
+    const dir = stack();
+    write(dir, all("mine"));
+    arm(dir);
+    for (const b of ["b", "c"]) {
+      const at = join(scratch(), b);
+      git(dir, "worktree", "add", "-q", at, b);
+      write(at, all("theirs"));
+      arm(at);
+      git(at, "add", "-A");
+      git(at, "commit", "-qm", "hooks");
+    }
+    git(dir, "worktree", "remove", "--force", join(worktreeOf(dir, "c")));
+    const g = await prGraph(io, dir, gh([]));
+    const plan = await restackPlan(io, dir, g, "b");
+    expect(plan.steps.map((s) => !!s.worktree)).toContain(true);
+    await using(".githooks", async () =>
+      expect(await restack(io, dir, plan)).toMatchObject({
+        done: expect.arrayContaining(["b", "c"]),
+      })
+    );
+    expect(ran()).toContain("mine pre-rebase");
+    expect(ran()).not.toContain("theirs");
+  });
+
+  test("gh told the same for the git it runs, after what the environment says", async () => {
+    const dir = repo({ "src/a.ts": "a\n" });
+    const told: unknown[] = [];
+    const run: Gh = async (args, _cwd, _limit, config) => {
+      if (args[1] === "checkout") {
+        told.push(config);
+        git(dir, "worktree", "add", "-qb", "wt/x", args[4]!);
+      }
+      return args[1] === "list"
+        ? JSON.stringify([pr(5, "wt/x", "main")])
+        : "{}";
+    };
+    const g = await prGraph(io, dir, run);
+    const { tag } = (await act(io, run, dir, g, "checkout", {
+      number: 5,
+      dry: true,
+    })) as { tag: string };
+    await using(".husky/_", () =>
+      act(io, run, dir, g, "checkout", { number: 5, tag })
+    );
+    expect(told).toEqual([[["core.hooksPath", join(dir, ".husky/_")]]]);
+  });
+
+  test("a folder named whole, or git's own, is left as it is", async () => {
+    const dir = stack();
+    const { ran, all, arm } = hooked("hooks");
+    const at = scratch();
+    write(at, all("mine"));
+    arm(at);
+    const g = await prGraph(io, dir, gh([]));
+    await using(join(at, "hooks"), async () =>
+      restack(io, dir, await restackPlan(io, dir, g, "b"))
+    );
+    expect(ran()).toContain("mine pre-rebase");
   });
 });
 

@@ -19,17 +19,38 @@ export class NoAnswer extends Error {}
  * network that dropped or behind a keyring's window, since whatever waits for it would wait for good. Two minutes hold a thousand
  * open PRs, ten asks GitHub itself ends at ten seconds each; a clone and a checkout bring a repo's commits, so they have no limit.
  */
-export type Gh = (args: string[], cwd: string) => Promise<string>;
+export type Gh = (
+  args: string[],
+  cwd: string,
+  /** How long it may take, in ms. */
+  limit?: number,
+  /** What the git it runs is told over your config, a `key` and its value each. */
+  config?: readonly (readonly [string, string])[]
+) => Promise<string>;
 
-export const gh = (args: string[], cwd: string, limit = 120_000) =>
+export const gh: Gh = (args, cwd, limit = 120_000, config = []) =>
   new Promise<string>((resolve, reject) => {
     const what = args.slice(0, 2).join(" ");
     const timeout = what === "repo clone" || what === "pr checkout" ? 0 : limit;
+    // After the ones the environment has already
+    const had = Number(process.env.GIT_CONFIG_COUNT) || 0;
     execFile(
       "gh",
       args,
       {
         cwd,
+        ...(config.length && {
+          env: {
+            ...process.env,
+            GIT_CONFIG_COUNT: String(had + config.length),
+            ...Object.fromEntries(
+              config.flatMap(([key, value], i) => [
+                [`GIT_CONFIG_KEY_${had + i}`, key],
+                [`GIT_CONFIG_VALUE_${had + i}`, value],
+              ])
+            ),
+          },
+        }),
         encoding: "utf-8",
         maxBuffer: Infinity,
         timeout,
