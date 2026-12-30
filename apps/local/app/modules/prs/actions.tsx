@@ -149,6 +149,14 @@ export async function askCleanup(
             </>
           )}
           .
+          {r.loses && (
+            <>
+              {" "}
+              Also gone, as git doesn't keep it:{" "}
+              <b>{r.loses.slice(0, 5).join(", ")}</b>
+              {r.loses.length > 5 && ` and ${r.loses.length - 5} more`}.
+            </>
+          )}
         </>
       )),
       ...kept.map((k) => (

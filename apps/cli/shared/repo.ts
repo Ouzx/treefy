@@ -1,4 +1,5 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
+import type { ExecFileException } from "node:child_process";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -243,7 +244,8 @@ const NONE = /no pull requests found|no git remotes|none of the git remotes/i;
 /**
  * A branch's open PR, as gh reads it from GitHub: the branch it merges into, its URL, its body, and what shows its flows (ADR-128): the
  * body, then each comment they continue in; none without gh, GitHub or an open PR of that very branch, as gh takes a branch named
- * `412` for the PR of that number. A repo on GitHub whose PR gh couldn't read has gh's words given to `unread`: it may have one.
+ * `412` for the PR of that number. A repo on GitHub, your company's own too, whose PR gh couldn't read has gh's words given to `unread`,
+ * or that it said none: it may have one.
  */
 export async function prOf(
   top: string,
@@ -251,7 +253,7 @@ export async function prOf(
   unread?: (why: string) => void
 ) {
   const { failed, stdout, stderr } = await new Promise<{
-    failed: boolean;
+    failed: ExecFileException | null;
     stdout: string;
     stderr: string;
   }>((done) =>
@@ -265,15 +267,17 @@ export async function prOf(
         "baseRefName,body,comments,headRefName,state,url",
       ],
       { cwd: top, encoding: "utf-8", maxBuffer: Infinity },
-      (e, stdout, stderr) => done({ failed: e !== null, stdout, stderr })
+      (e, stdout, stderr) => done({ failed: e, stdout, stderr })
     )
   );
   if (failed) {
-    const [why = ""] = stderr.trim().split("\n");
+    const [said] = stderr.trim().split("\n");
+    const why =
+      said || `nothing, and ended with ${failed.code ?? failed.signal}`;
     if (
-      why &&
+      failed.code !== "ENOENT" &&
       !NONE.test(why) &&
-      git("-C", top, "remote", "-v").includes("github.com")
+      /github\.|\.ghe\.com/.test(git("-C", top, "remote", "-v"))
     ) {
       unread?.(why);
     }

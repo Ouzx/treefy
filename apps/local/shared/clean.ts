@@ -1,7 +1,10 @@
 import {
+  closeSync,
   existsSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   rmSync,
   statSync,
 } from "node:fs";
@@ -63,10 +66,32 @@ const maybe = <T>(read: () => T) => {
   }
 };
 
-/** The review a copy holds, past its first line, which says when it was built and from what (modules/repos/keep.ts#keep). */
-const copyIn = (path: string) => {
+/** A review's target as its JSON starts with it: words, and one object in it, the bases of its repos. */
+const TARGET = (() => {
+  const plain = String.raw`"(?:[^"\\]|\\.)*"|[^"{}]`;
+  return new RegExp(
+    String.raw`^\{"target":(\{(?:${plain}|\{(?:${plain})*\})*\}),`
+  );
+})();
+/**
+ * What a copy is a review of, past its first line, which says when it was built and from what (modules/repos/keep.ts#keep): read from
+ * its start, as hundreds of megabytes of copies held the server for seconds; whole only where that doesn't say.
+ */
+const targetIn = (path: string) => {
+  const head = Buffer.alloc(16_384);
+  const file = openSync(path, "r");
+  let start: string;
+  try {
+    start = head.toString("utf-8", 0, readSync(file, head));
+  } finally {
+    closeSync(file);
+  }
+  const found = TARGET.exec(start.slice(start.indexOf("\n") + 1))?.[1];
+  if (found) {
+    return JSON.parse(found) as Review["target"];
+  }
   const all = readFileSync(path, "utf-8");
-  return JSON.parse(all.slice(all.indexOf("\n") + 1)) as Review;
+  return (JSON.parse(all.slice(all.indexOf("\n") + 1)) as Review).target;
 };
 
 /**
@@ -108,7 +133,7 @@ export async function stale(
         const target =
           /^review-.*\.json$/.test(name) &&
           at(path) < before &&
-          maybe(() => copyIn(join(store, path)).target);
+          maybe(() => targetIn(join(store, path)));
         if (target) {
           copies.push({
             path,

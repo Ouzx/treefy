@@ -303,9 +303,12 @@ export interface Restacked {
   stopped?: { branch: string; on: string; files: string[]; error?: string };
 }
 
-/** What a clean up does: each branch it deletes, with its worktree; each it keeps, with why. */
+/**
+ * What a clean up does: each branch it deletes, with its worktree, and what goes with that one that git ignores and nothing makes again
+ * (`loses`); each it keeps, with why.
+ */
 export interface CleanPlan {
-  remove: { branch: string; pr: number; worktree?: string }[];
+  remove: { branch: string; pr: number; worktree?: string; loses?: string[] }[];
   kept: { branch: string; pr: number; why: string }[];
 }
 

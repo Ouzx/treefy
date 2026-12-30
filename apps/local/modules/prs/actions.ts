@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -561,6 +562,46 @@ export async function restack(
 const unmerged = (n: number) =>
   `it has ${n === 1 ? "1 commit" : `${n} commits`} the merged PR doesn't`;
 
+/** What an install, a build or a tool makes again, by its name or a folder's above it. */
+const MADE =
+  /^(node_modules|dist|build|out|target|coverage|vendor|venv|__pycache__|test-results|playwright-report|\.(next|nuxt|astro|output|turbo|cache|vite|venv|gradle|pytest_cache|svelte-kit|parcel-cache|DS_Store|eslintcache)|_|.*\.(log|tsbuildinfo|pyc))$/;
+
+/**
+ * What git ignores in a worktree and removes with it, that can't be had back: not what's made again, a link, or a file your own
+ * checkout holds the same.
+ */
+async function losesIn(io: Io, root: string, at: string) {
+  const ignored = (
+    await io.git([
+      "-C",
+      at,
+      "--no-optional-locks",
+      "status",
+      "--porcelain",
+      "-z",
+      "--untracked-files=normal",
+      "--ignored=matching",
+    ])
+  )
+    .split("\0")
+    .flatMap((l) => (l.startsWith("!! ") ? [l.slice(3)] : []));
+  return ignored.filter((path) => {
+    if (path.split("/").some((p) => MADE.test(p))) {
+      return false;
+    }
+    try {
+      const s = lstatSync(join(at, path));
+      return !(
+        s.isSymbolicLink() ||
+        (s.isFile() &&
+          readFileSync(join(at, path)).equals(readFileSync(join(root, path))))
+      );
+    } catch {
+      return true;
+    }
+  });
+}
+
 /**
  * The branches here whose PRs merged, each with its worktree, to delete; or `only` those. One is kept when other PRs merge into it
  * (a release PR from dev, a back-merge from main), an open PR still comes from it, your own checkout is on it, it holds a commit the
@@ -659,10 +700,12 @@ export async function cleanupPlan(
         `submodules are checked out in its worktree ${shown(root, at)}, which git won't remove`
       );
     } else {
+      const loses = at ? await losesIn(io, root, at) : [];
       plan.remove.push({
         branch: p.head,
         pr: p.number,
         ...(at && { worktree: shown(root, at) }),
+        ...(loses.length && { loses }),
       });
     }
   }

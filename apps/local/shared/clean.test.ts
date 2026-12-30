@@ -62,6 +62,8 @@ function fixture() {
   // As the server writes one: when it was built and from what, a line, then what it holds
   const review = (target: unknown) =>
     `{"built":1,"stamp":"s"}\n${JSON.stringify({ target, files: [] })}`;
+  // One of hundreds of megabytes says what it's of at its start, all that's read of it: here the rest was never written
+  const cut = (target: unknown) => review(target).slice(0, -5);
   write(store, {
     version: "1\n",
     [`tours/${at("branch:wt/send")}`]: "{}",
@@ -74,7 +76,11 @@ function fixture() {
     [`lines/${at("branch:wt/send")}`]: "{}",
     "tours/notes.txt": "not a tour",
     "tours/%E0%A4%A.json": "{}",
-    "cache/v1/r1/review-a.json": review({ kind: "branch", name: "wt/old" }),
+    "cache/v1/r1/review-a.json": cut({
+      kind: "branch",
+      name: "wt/old",
+      bases: { "": "main", 'a"}b': "x{" },
+    }),
     "cache/v1/r1/review-b.json": review({ kind: "branch", name: "wt/send" }),
     "cache/v1/r1/review-c.json": "{",
     "cache/v1/r1/project.json": "{}",

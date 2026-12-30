@@ -328,6 +328,10 @@ describe("treefy notes and treefy tour", () => {
     ]);
     says('no pull requests found for branch "wt/send"');
     expect(ready()[1]).not.toContain("GitHub");
+    // Ended with no word, and on a company's own GitHub
+    fx.git(wt, "remote", "set-url", "origin", "git@github.tea.example:o/l.git");
+    writeFileSync(`${bin}/gh`, "#!/bin/sh\nexit 4\n");
+    expect(ready()[1]).toContain('gh said "nothing, and ended with 4"');
   });
 
   test("a branch named by a number has its own PR read, never the PR of that number, as gh would take it", () => {

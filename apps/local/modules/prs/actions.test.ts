@@ -4,6 +4,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
 } from "node:fs";
 import { basename, join } from "node:path";
@@ -649,6 +650,39 @@ describe("cleanup: the branches here and their worktrees whose PRs merged, delet
 });
 
 describe("cleanup where git refuses, or knows better", () => {
+  test("what a worktree holds that git ignores and nothing makes again is named: a filled .env, a local database; not an install, a build, a link or a copy of yours", async () => {
+    const dir = repo({
+      "a.ts": "a\n",
+      ".gitignore": "node_modules/\n.env*\n.data/\ndist/\n*.log\n",
+    });
+    branch(dir, "done", { "b.ts": "b\n" });
+    const at = join(scratch(), "wt");
+    git(dir, "worktree", "add", "-q", at, "done");
+    write(dir, { ".env.shared": "same\n", ".env": "yours\n" });
+    write(at, {
+      ".env": "filled by hand\n",
+      ".env.shared": "same\n",
+      ".data/dev.sqlite": "rows\n",
+      "app/node_modules/x/index.js": "x\n",
+      "dist/a.js": "a\n",
+      "run.log": "x\n",
+    });
+    symlinkSync(join(dir, ".env"), join(at, ".env.link"));
+    const g = await prGraph(
+      io,
+      dir,
+      gh([
+        pr(1, "done", "main", {
+          state: "MERGED",
+          headRefOid: git(dir, "rev-parse", "done").trim(),
+        }),
+      ])
+    );
+    expect((await cleanupPlan(io, dir, g)).remove).toEqual([
+      { branch: "done", pr: 1, worktree: at, loses: [".data/", ".env"] },
+    ]);
+  });
+
   /** A repo with branches whose PRs merged as they are, each with a worktree of its own; and its PRs as gh lists them. */
   const merged = async (names: string[], dir = repo({ "src/a.ts": "a\n" })) => {
     for (const b of names) {

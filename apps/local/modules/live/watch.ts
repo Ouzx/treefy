@@ -167,6 +167,15 @@ export function watchRepo(
                 );
               }
             });
+            // Windows says a folder removed as an error, which would end the app with no one listening
+            w.on("error", () => {
+              w.close();
+              if (watchers.get(dir) === w) {
+                watchers.delete(dir);
+              }
+              count++;
+              settle(true, true);
+            });
             watchers.set(dir, w);
           } catch {
             missed();
@@ -284,6 +293,7 @@ export function watchReview(
           timer = setTimeout(changed, wait);
         }
       });
+      watcher.on("error", () => watcher?.close());
     })
     .catch(() => {});
   return {
@@ -323,17 +333,17 @@ export function watchStore(
         mkdirSync(f, { recursive: true });
       }
       for (const f of folders) {
-        watchers.push(
-          watch(f, (_, file) => {
-            if (
-              !file ||
-              !/^(review\.json|cache)$|\.(lock|tmp)$/.test(String(file))
-            ) {
-              clearTimeout(timer);
-              timer = setTimeout(changed, wait);
-            }
-          })
-        );
+        const w = watch(f, (_, file) => {
+          if (
+            !file ||
+            !/^(review\.json|cache)$|\.(lock|tmp)$/.test(String(file))
+          ) {
+            clearTimeout(timer);
+            timer = setTimeout(changed, wait);
+          }
+        });
+        w.on("error", () => w.close());
+        watchers.push(w);
       }
     })
     .catch(() => {});
