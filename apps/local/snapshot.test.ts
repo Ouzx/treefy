@@ -1,5 +1,5 @@
-import { chmodSync, readFileSync, symlinkSync } from "node:fs";
-import { basename, delimiter } from "node:path";
+import { chmodSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
+import { basename, delimiter, join } from "node:path";
 
 import type { Doubt } from "@treefy/core";
 import {
@@ -697,6 +697,14 @@ describe("snapshot", () => {
     await expect(snapshot(io, [a, a], { dist: build() })).rejects.toThrow(
       `two repos are named ${basename(a)}`
     );
+  });
+
+  test("writes a NUL of the build's script as an escape: a browser reads one in a page as another character, and the script is no longer the one its policy lets run", async () => {
+    const dist = build();
+    writeFileSync(join(dist, "app.js"), "const key = 'a\0b';\n");
+    const html = await snapshot(io, [repo({ "a.ts": "a\n" })], { dist });
+    expect(html).not.toContain("\0");
+    expect(html).toContain(String.raw`const key = 'a\x00b';`);
   });
 
   test("inlines the build's script and stylesheet, after the data, so nothing in them or the data closes their tag", async () => {
