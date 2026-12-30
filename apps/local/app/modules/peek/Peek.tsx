@@ -10,7 +10,7 @@ import type { Peeked, Peeking } from "../../shared/named";
 import { scrollPane, sliding } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { popRoom, zoomOf } from "../../shared/util";
-import { go, route, toHash, writeNote } from "../../store";
+import { go, isFilling, route, toHash, writeNote } from "../../store";
 import type { Side } from "../../types";
 import { goLinked } from "../settings/LinkedRepos";
 import { InFile, Named } from "./Code";
@@ -64,9 +64,17 @@ export const peekWord = (
 let left: { p: Peeking; step?: number; at: string } | undefined;
 const stepNow = () => (history.state as { id?: number } | null)?.id;
 
-// A move elsewhere closes it: what it opened at may be gone
+// A move elsewhere closes it: what it opened at may be gone. The page saying in the address what you read on it is none, as Review
+// does once a scroll rests: a name pressed right after one had its peek closed by it
+let page = "";
 effect(() => {
-  const at = toHash(route.value);
+  const r = route.value;
+  const at = toHash(r);
+  const was = page;
+  page = `${r.view} ${r.entry ?? ""}`;
+  if (isFilling() && page === was) {
+    return;
+  }
   peeking.value = undefined;
   if (left && left.at === at && left.step === stepNow()) {
     const { p } = left;
