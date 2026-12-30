@@ -733,12 +733,21 @@ function Dock() {
         class="dockh"
         // Dragged by its head, as its tab is; a phone's stays at its foot
         onPointerDown={(e) =>
-          !(e.target as Element).closest("input, .iconbtn") &&
+          !(e.target as Element).closest("input, .iconbtn:not(.dockm)") &&
           innerWidth > 560 &&
           dragSide(e, dock.current)
         }
       >
-        <Message size={15} />
+        {/* As the minus at its end; dragged, it drags the window */}
+        <button
+          type="button"
+          class="iconbtn dockm"
+          onClick={() => (sessionOpen.value = false)}
+          {...tip("Fold it away", "session")}
+          aria-label="Fold the window away"
+        >
+          <Message size={15} />
+        </button>
         {naming ? (
           <input
             ref={nameBox}

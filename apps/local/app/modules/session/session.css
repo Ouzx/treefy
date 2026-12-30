@@ -171,6 +171,11 @@
 .dockh .iconbtn {
   color: rgba(255, 255, 255, 0.85);
 }
+/* Its icon where it stood before it was a button */
+.dockm {
+  flex: none;
+  margin-inline: -8.5px;
+}
 .dockh .iconbtn:hover {
   background: rgba(255, 255, 255, 0.16);
   color: #fff;

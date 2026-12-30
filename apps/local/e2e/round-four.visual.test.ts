@@ -518,6 +518,18 @@ test("the session's tab and its window are dragged to a side and a height, and s
   await dock.getByRole("button", { name: "Fold the review session" }).click();
   await expect(dock).toHaveCount(0);
   await expect(tab).toHaveClass(/left/);
+  // The message at its left folds it too, by a press or a key; held and moved, it drags the window as the rest of the head does
+  const fold = dock.getByRole("button", { name: "Fold the window away" });
+  await page.keyboard.press("t");
+  await page.waitForTimeout(700);
+  const m = (await fold.boundingBox())!;
+  await drag([m.x + 16, m.y + 16], [1300, 300]);
+  await expect(dock).toHaveClass(/right/);
+  await fold.click();
+  await expect(dock).toHaveCount(0);
+  await page.keyboard.press("t");
+  await fold.press("Enter");
+  await expect(dock).toHaveCount(0);
 });
 
 test("a tab's icon plays once as the pointer comes onto it, each its own way, and never with Reduce motion", async ({
