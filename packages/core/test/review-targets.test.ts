@@ -877,6 +877,33 @@ describe("targets: a branch, a worktree, a commit", () => {
     ]);
   });
 
+  test("a tree doc changed in no node's words is a file to check: renamed alone, by its title, by its fence; one with a word of a node changed is its nodes' alone", async () => {
+    const says = doc(...NODES);
+    const files = async (path: string, text: string) => {
+      dir = repo({ "docs/job.md": says, "src/job.ts": JOB });
+      git(dir, "checkout", "-qb", "wt/doc");
+      git(dir, "rm", "-q", "docs/job.md");
+      commit(dir, { [path]: text }, "doc");
+      const r = await wt("wt/doc");
+      expect(r.docs.map((d) => d.path)).toEqual([path]);
+      return [r.files.map((f) => [f.path, f.status]), checksOf(r).length > 0];
+    };
+    expect(await files("docs/work.md", says)).toEqual([
+      [["docs/work.md", "renamed"]],
+      true,
+    ]);
+    expect(
+      await files("docs/job.md", says.replace("```text", "```tree"))
+    ).toEqual([[["docs/job.md", "modified"]], true]);
+    expect(await files("docs/job.md", says.replace(/^# /, "# The "))).toEqual([
+      [["docs/job.md", "modified"]],
+      true,
+    ]);
+    expect(await files("docs/job.md", says.replace("send", "send on"))).toEqual(
+      [[], true]
+    );
+  });
+
   test("a repo inside that is no submodule says its files are in no review, and is marked by its commit, before it's added and after", async () => {
     dir = base();
     const inside = write(`${dir}/nested`, { "evil.ts": "one\n" });

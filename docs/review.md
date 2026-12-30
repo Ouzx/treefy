@@ -30,6 +30,7 @@ Legend: ① must read
 │     a repo inside that no .gitmodules names, tracked or not yet, is its commit alone, as git keeps it, and says that its files are in no review; its check is of that commit (packages/core/src/review/target.ts#lonely, packages/core/src/review/target.ts#repoAt, packages/core/src/review/target.ts#NOWHERE, packages/core/src/review/repo.ts#modulesIn)
 ├── 4. The tree docs → packages/core/src/review/load.ts#load
 │     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once), and its repos and their worktrees read side by side, never more than eight gits at once (packages/core/src/review/repo.ts#atMost); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
+│     one changed in no word of a node or a section, as renamed alone, by its title or its fence, is a file to check, with its lines, as nothing else says it changed (packages/core/src/review/load.ts#load)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
 │   │     a node renamed, reworded or moved is one, before and after, for all that reads the review ← see [[docs/tree#One node under another name]]

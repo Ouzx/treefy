@@ -1,7 +1,9 @@
 import { docDiff, treeDoc } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
+import { wordMarks } from "../marks";
 import type { Diff, Tree } from "../parse";
+import { onlyChips } from "../same";
 import { walk } from "./refs";
 import { docPaths, filesAt, isEmpty, texts } from "./repo";
 import type { Part } from "./target";
@@ -81,6 +83,16 @@ export async function load(io: Io, p: Part) {
         : []
     )
   );
+  // One changed in no word a node or a section has, as renamed alone, by its title or how its tree is fenced: nothing else says so
+  const quiet = new Set(
+    docs.flatMap(({ doc, tree }) =>
+      (doc.status === "modified" || doc.status === "renamed") &&
+      !wordMarks(doc, tree).length &&
+      !onlyChips(doc, tree).size
+        ? [doc.path]
+        : []
+    )
+  );
   // A doc the change renamed is read at its new path alone: never again at its old one, which main's tip may still hold
   const moved = new Set(docs.flatMap(({ doc }) => doc.from ?? []));
   const rest = found.filter((path) => !changed.has(path) && !moved.has(path));
@@ -98,7 +110,7 @@ export async function load(io: Io, p: Part) {
     docs,
     // A tree doc's lines are its nodes' to show; a new mode is in none of them, so it's a change of the file, with no lines
     code: p.changes.flatMap((f) =>
-      !changed.has(f.path) || plain.has(f.path)
+      !changed.has(f.path) || plain.has(f.path) || quiet.has(f.path)
         ? [f]
         : f.executable === undefined
           ? []
