@@ -206,6 +206,68 @@ test("the right-click's menu opens the line on the other two pages, and Back is 
   }
 });
 
+test("Files is one of the menu's pages: from Diff at the line, on its side, and from there back to the others, where the change has the file", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  const menu = page.locator(".mmenu");
+  const item = (name: string) => menu.getByRole("button", { name });
+  const rows = page.locator(".vbody .fl.target");
+  for (const [css, side, says] of [
+    [".chgpane .cl.add[data-line]", "head", "after the change"],
+    [".chgpane .cl.del", "base", "before the change"],
+  ] as const) {
+    const row = page.locator(css).last();
+    await row.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const [was, y] = [await at(page), await top(page, ".diffpanes > .chgpane")];
+    const text = await row.locator(".src").textContent();
+    await row.click({ button: "right" });
+    // The one goes to the page, the other stays on this one, and each says so
+    await expect(item("Peek at the file, line")).toHaveCount(1);
+    await item("Open in Files").click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator(".src")).toHaveText(text!);
+    expect(await at(page)).toMatchObject({ side, view: "files" });
+    await expect(page.locator(".split2")).toContainText(says);
+    // And from Files to the line on each of the others, Back in Files as it was
+    const there = await at(page);
+    for (const name of ["Diff", "Review", "Wizard"]) {
+      await rows.click({ button: "right" });
+      await expect(item("Open in Files")).toHaveCount(0);
+      await item(`Open in ${name}`).click();
+      const lit = page.locator("main .cl.flash").first();
+      await expect(lit.locator(".src")).toHaveText(text!);
+      expect((await at(page)).view).toBe(name.toLowerCase());
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Alt+ArrowLeft");
+      await expect(rows).toHaveCount(1);
+      expect(await at(page)).toEqual(there);
+    }
+    await page.keyboard.press("Alt+ArrowLeft");
+    await page.waitForTimeout(800);
+    expect(await at(page)).toEqual(was);
+    expect(
+      Math.abs((await top(page, ".diffpanes > .chgpane")) - y)
+    ).toBeLessThan(3);
+  }
+});
+
+test("in Files, a file the change leaves alone has no way to its pages", async ({
+  page,
+}) => {
+  await start(page, `#files?${STEEP}&file=src%2Fteas.ts`);
+  await page.locator(".vbody .fl").first().click({ button: "right" });
+  const menu = page.locator(".mmenu");
+  await expect(menu).toContainText("Go to line 1");
+  await expect(menu).not.toContainText("Open in ");
+  await page.keyboard.press("Escape");
+  await page
+    .locator('.xtree [data-path="src/timer.ts"]')
+    .click({ button: "right" });
+  await expect(menu).toContainText("Open in Diff");
+});
+
 test("Explain here: the node's words in a card beside the line, with Diff as it was under it", async ({
   page,
 }) => {

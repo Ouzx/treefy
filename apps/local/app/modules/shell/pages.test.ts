@@ -14,7 +14,7 @@ import type { Pages } from "./pages";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { keptAt, left, nowAt, opens, picked, placeIn, reads } =
+const { holds, inFiles, keptAt, left, nowAt, opens, picked, placeIn, reads } =
   await import("./pages");
 
 const hunk = (at: number) => ({
@@ -95,7 +95,39 @@ describe("a change's pages keep their places", () => {
       entry,
       file: "src/kettle.ts",
       line: 40,
+      side: "head",
     });
+  });
+
+  test("Files opens a place on the side its line is on, a file renamed since by its name then, and what the change leaves alone too", () => {
+    const pot = {
+      path: "src/pot.ts",
+      from: "src/can.ts",
+      status: "renamed",
+      hunks: [hunk(3)],
+    };
+    const review = { ...change, files: [...change.files, pot] } as Review;
+    const at = { file: "src/pot.ts", hunk: 0 };
+    expect(inFiles(at, review, 3)).toEqual({
+      file: "src/pot.ts",
+      line: 3,
+      side: "head",
+    });
+    expect(inFiles(at, review, 3, 5)).toEqual({
+      file: "src/can.ts",
+      line: 5,
+      side: "base",
+    });
+    const alone = reads("files", { file: "src/cup.ts" }, review);
+    expect(alone).toEqual({ file: "src/cup.ts" });
+    expect(inFiles({ file: "src/cup.ts" }, review, 9)).toEqual({
+      file: "src/cup.ts",
+      line: 9,
+    });
+    // From Files the other pages have what the change does, by either name
+    expect(holds(review, "src/can.ts")).toBe(true);
+    expect(holds(review, "src/cup.ts")).toBe(false);
+    expect(reads("diff", { file: "src/can.ts" }, review)).toEqual(at);
   });
 
   test("a page never opened opens as before", () => {

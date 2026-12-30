@@ -6,6 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { appWindow } from "../../shared/appwin";
 import {
   Book,
+  Code,
   Columns,
   CopyIcon,
   Diff,
@@ -15,6 +16,7 @@ import {
   Wand,
 } from "../../shared/icons";
 import { hit } from "../../shared/keys";
+import { afterOf } from "../../shared/lines";
 import { useLayer } from "../../shared/Modal";
 import { peek } from "../../shared/named";
 import { tip } from "../../shared/Tip";
@@ -32,7 +34,7 @@ import type { Anchor } from "../../types";
 import { findable } from "../find/FindBar";
 import { peekableAt, peekWord } from "../peek/Peek";
 import { whyOf } from "../peek/why";
-import { isRead, openOn, READ, reads } from "../shell/pages";
+import { holds, isRead, openOn, READ, reads } from "../shell/pages";
 import type { Place, Read } from "../shell/pages";
 import { anchorWords } from "./Session";
 
@@ -80,6 +82,7 @@ const VIEWS: Record<Read, { name: string; icon: ComponentChildren }> = {
   review: { name: "Review", icon: <Columns size={14} /> },
   wizard: { name: "Wizard", icon: <Wand size={14} /> },
   diff: { name: "Diff", icon: <Diff size={14} /> },
+  files: { name: "Files", icon: <Code size={14} /> },
 };
 
 /** The words picked in something with a place, with where they are, unless they're in the session or a field. */
@@ -124,14 +127,15 @@ export function notePicked() {
   return true;
 }
 
+/** The number a line the change took away had before it, the first on its row in a card. */
+const wasAt = (el: Element) =>
+  Number(el.closest(".cl.del")?.querySelector(".ln")?.textContent) || undefined;
+
 /** The node that explains the line of a change right-clicked in Diff, for a peek; null where none does. */
 function explained(review: Review, at: Anchor, el: Element, line?: number) {
   const place = reads("review", at, review, line);
-  // A line the change took away is told by its number before it, the first on its row
   const gone = el.closest(".cl.del");
-  const its = gone
-    ? Number(gone.querySelector(".ln")?.textContent) || undefined
-    : line;
+  const its = gone ? wasAt(el) : line;
   return (
     (typeof place === "object" &&
       whyOf(review, route.value.entry!, place, its, !!gone)) ||
@@ -179,10 +183,11 @@ export function Mention() {
     on: Element;
     quote?: string;
     word?: ReturnType<typeof peekableAt>;
-    /** On a page a change is read on: the place on each of them, or why it has none; and whether the line is one it took away. */
+    /** On a page a change is read on: the place on each of them, or why it has none; and whether the line is one it took away, and its number before. */
     to?: Record<Read, Place | string>;
     line?: number;
     gone?: boolean;
+    was?: number;
     /** In Diff: the node that explains the line, or null for none. */
     why?: ReturnType<typeof explained>;
   }>();
@@ -299,9 +304,19 @@ export function Mention() {
           reviews.value.get(`commit:${r2.commits}`));
       // A line the change took away has no number after it: it goes by where it stood
       const row = el.closest<HTMLElement>("[data-line], [data-pos]");
-      const gone = !!el.closest(".cl.del");
-      const line =
+      const its =
         row && Number(row.dataset.line ?? row.dataset.pos ?? Number.NaN);
+      // Files' lines before the change are found on the other pages by where the change has them
+      const f =
+        review &&
+        el.closest('[data-side="base"]') &&
+        (review.files.find((x) => x.path === at.file) ??
+          review.files.find((x) => x.from === at.file));
+      const { line, gone } =
+        f && its
+          ? afterOf(f.hunks, its)
+          : { line: its, gone: !!el.closest(".cl.del") };
+      const was = wasAt(el);
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
         y: e.clientY / z,
@@ -311,14 +326,17 @@ export function Mention() {
         ...(word && { word }),
         ...(line && { line }),
         gone,
-        ...(review && {
-          to: Object.fromEntries(
-            READ.map((x) => [x, reads(x, at, review, line ?? undefined)])
-          ) as Record<Read, Place | string>,
-          ...(r2.view === "diff" && {
-            why: explained(review, at, el, line ?? undefined),
+        ...(was && { was }),
+        ...(review &&
+          // Files has the whole repo: what the change leaves alone is on none of the others
+          (r2.view !== "files" || (at.file && holds(review, at.file))) && {
+            to: Object.fromEntries(
+              READ.map((x) => [x, reads(x, at, review, line ?? undefined)])
+            ) as Record<Read, Place | string>,
+            ...(r2.view === "diff" && {
+              why: explained(review, at, el, line ?? undefined),
+            }),
           }),
-        }),
       });
     };
     document.addEventListener("pointerup", up);
@@ -429,7 +447,7 @@ export function Mention() {
               {!menu.why && <span class="why">No node explains it</span>}
             </button>
           )}
-          {isRead(view) &&
+          {menu.to &&
             READ.filter((x) => x !== view).map((x) => {
               const its = VIEWS[x];
               const to = menu.to?.[x];
@@ -441,7 +459,7 @@ export function Mention() {
                   onClick={done(
                     () =>
                       typeof to === "object" &&
-                      openOn(x, to, menu.line, menu.gone)
+                      openOn(x, to, menu.line, menu.gone, menu.was)
                   )}
                 >
                   {its.icon} Open in {its.name}
@@ -450,10 +468,18 @@ export function Mention() {
               );
             })}
           {menu.at.file && (
-            // The file at the line: over a change you read, as after it or, on a line it took away, before it; elsewhere in Files
+            // The file at the line: in a card over a change you read, as after it or, on a line it took away, before it; elsewhere in
+            // Files. Its words say which, apart from Open in Files, which goes there
             <button type="button" onClick={done(() => openFile(menu))}>
-              <External size={14} /> Open the file
-              {menu.at.lines ? ` at line ${menu.at.lines[0]}` : ""}
+              <External size={14} />{" "}
+              {findable()
+                ? "Peek at the file"
+                : view === "files" && menu.at.lines
+                  ? "Go to"
+                  : "Open the file"}
+              {menu.at.lines
+                ? `${findable() ? "," : view === "files" ? "" : " at"} line ${menu.at.lines[0]}`
+                : ""}
             </button>
           )}
           <button

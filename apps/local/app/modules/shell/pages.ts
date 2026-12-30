@@ -3,6 +3,7 @@ import { revOf } from "@treefy/core";
 import type { FileChange, Review } from "@treefy/core";
 
 import { docView, hk } from "../../shared/derive";
+import { sideIn } from "../../shared/files";
 import { span } from "../../shared/marks";
 import { spotsOf, yourMove } from "../../shared/nav";
 import type { Spots } from "../../shared/nav";
@@ -185,7 +186,7 @@ export function opens(
       ];
       const line = h && span(h)?.[0];
       return {
-        route: { ...first, file: place.file, ...(line && { line }) },
+        route: { ...first, ...inFiles(place, review, line) },
       };
     }
   }
@@ -214,11 +215,16 @@ export function opens(
   return { route: was.route, spots: was.spots };
 }
 
-/** The pages a change is read on, each of which the others' menu goes to. */
-export const READ = ["review", "wizard", "diff"] as const;
+/** The pages a change's code is on, each of which the others' menu goes to. */
+export const READ = ["review", "wizard", "diff", "files"] as const;
 export type Read = (typeof READ)[number];
 export const isRead = (view: View): view is Read =>
   (READ as readonly View[]).includes(view);
+
+/** Whether a change has a file, by its name now or before it, or changes it as a tree doc: Files has more than that. */
+export const holds = (review: Review, path: string) =>
+  review.files.some((f) => f.path === path || f.from === path) ||
+  review.docs.some((d) => d.path === path && d.status !== "unchanged");
 
 /** Where a page has a place of the change, by what was right-clicked: its route there, or why it has none. */
 export function reads(
@@ -234,8 +240,13 @@ export function reads(
   const doc = review.docs.find((d) => d.path === (at.doc ?? at.file));
   const v = doc && docView(review, doc);
   if (at.doc === undefined) {
-    const f = review.files.find((x) => x.path === at.file);
+    const f =
+      review.files.find((x) => x.path === at.file) ??
+      review.files.find((x) => x.from === at.file);
     if (!f) {
+      if (view === "files") {
+        return { file: at.file };
+      }
       if (!v) {
         return "This change leaves the file alone";
       }
@@ -250,7 +261,7 @@ export function reads(
     v?.m.order.find((x) => x === at.node || v.m.names.get(x) === at.node) ??
     at.node;
   const place = said({ doc: at.doc, node: id });
-  if (view === "review") {
+  if (view === "review" || view === "files") {
     return place;
   }
   const under = (x: string) =>
@@ -362,26 +373,58 @@ export function viewTo(view: View, entry = route.value.entry): Route {
   return mine;
 }
 
+/** A place as Files opens it: its file on the side its line is on, `was` that line's number before the change where it took it away. */
+export function inFiles(
+  place: Place,
+  review: Review | undefined,
+  line?: number,
+  was?: number
+): Pick<Route, "file" | "line" | "side"> {
+  const path = place.file ?? place.doc;
+  const f = review?.files.find((x) => x.path === path);
+  const file = was === undefined ? path : (f?.from ?? path);
+  const side =
+    file === undefined
+      ? undefined
+      : sideIn(review?.files, file, was === undefined ? "head" : "base");
+  const at = was ?? line;
+  return { file, ...(at && { line: at }), ...(side && { side }) };
+}
+
 /**
  * Opens a place on another page of the change, as the right-click's menu asks (modules/session/Mention.tsx), at its line where the page
- * draws it, lit; Back is the page left, exactly as it was, and so is its tab.
+ * draws it, lit, and in Files on its side (`was`, inFiles); Back is the page left, exactly as it was, and so is its tab.
  */
-export function openOn(view: Read, place: Place, line?: number, gone = false) {
+export function openOn(
+  view: Read,
+  place: Place,
+  line?: number,
+  gone = false,
+  was?: number
+) {
   const r = route.value;
   leave(r, name.value);
   const key = keyOf(name.value, r.entry);
   const c = pagesOf().get(key)!;
-  const n = c.n + 1;
-  put(key, {
-    n,
-    by: r.view,
-    place,
-    was: { ...c.was, [r.view]: { ...c.was[r.view]!, n } },
-  });
-  const to: Route = { view, entry: r.entry, ...place };
+  const review = reviews.peek().get(r.entry ?? "");
+  // A file the change leaves alone is nowhere on its other pages, so it's no pick for them
+  if (place.doc !== undefined || place.hunk !== undefined) {
+    const n = c.n + 1;
+    put(key, {
+      n,
+      by: r.view,
+      place,
+      was: { ...c.was, [r.view]: { ...c.was[r.view]!, n } },
+    });
+  }
+  const to: Route = {
+    view,
+    entry: r.entry,
+    ...(view === "files" ? inFiles(place, review, line, was) : place),
+  };
   made.set(to, "menu");
   go(to);
-  if (line !== undefined && place.file !== undefined) {
+  if (view !== "files" && line !== undefined && place.file !== undefined) {
     void lineOf(place, line, gone);
   }
 }

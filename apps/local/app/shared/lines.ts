@@ -253,6 +253,32 @@ export function rewritten(lines: readonly string[]) {
   );
 }
 
+/**
+ * A line of a file as it was before its change, as the change's cards have it: one they removed, by the line it was removed before
+ * (`gone`); any other by its number after the change.
+ */
+export function afterOf(
+  hunks: readonly Hunk[],
+  line: number
+): { line: number; gone: boolean } {
+  for (const h of hunks) {
+    const lines = h.lines.filter((l) => l[0] !== "\\");
+    const i = numbered(lines, h.old, h.new).findIndex((r) => r.old === line);
+    if (i !== -1) {
+      return { line: positions(lines, h.new)[i]!, gone: lines[i]![0] === "-" };
+    }
+  }
+  const shift =
+    gapsOf(
+      hunks,
+      hunks.map((_, i) => i)
+    ).find((g) => {
+      const n = line + g.shift;
+      return n >= g.from && (g.to === undefined || n <= g.to);
+    })?.shift ?? 0;
+  return { line: line + shift, gone: false };
+}
+
 /** Where each line of a hunk's body sits after the change: its own line, or for a removed one, the line it was removed before. */
 export function positions(lines: readonly string[], start: number): number[] {
   let n = start;

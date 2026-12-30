@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Anchor } from "../types";
 import {
+  afterOf,
   ALL,
   askFor,
   baseOf,
@@ -27,6 +28,19 @@ const hunk = (
 ): Hunk => ({ old, oldLines, new: n, newLines, context: "", lines: [] });
 const file = (count: number) =>
   Array.from({ length: count }, (_, i) => `line ${i + 1}`);
+
+test("afterOf: a line as it was, found where the change has it: a removed one by the line it stood before, the rest by their number now", () => {
+  const hs = [
+    { ...hunk(2, 2, 2, 1), lines: ["-two", "-three", "+2 and 3"] },
+    { ...hunk(9, 1, 8, 3), lines: [" nine", "+new", "+newer"] },
+  ];
+  expect(afterOf(hs, 1)).toEqual({ line: 1, gone: false });
+  expect(afterOf(hs, 3)).toEqual({ line: 2, gone: true });
+  expect(afterOf(hs, 5)).toEqual({ line: 4, gone: false });
+  expect(afterOf(hs, 9)).toEqual({ line: 8, gone: false });
+  expect(afterOf(hs, 12)).toEqual({ line: 13, gone: false });
+  expect(afterOf([], 12)).toEqual({ line: 12, gone: false });
+});
 
 describe("gapsOf: what a file's card leaves out around its hunks", () => {
   const hs = [hunk(1, 4, 1, 5), hunk(10, 5, 11, 5), hunk(30, 3, 31, 3)];

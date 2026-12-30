@@ -606,14 +606,14 @@ for (const [name, at, css] of [
   ["the Wizard", WIZARD, ".wmain .chg .src"],
   ["Diff", DIFF, ".chg .src"],
 ] as const) {
-  test(`${name}: a right-click's Open the file opens it over the page, at its line, and leaves you on the change`, async ({
+  test(`${name}: a right-click's Peek at the file opens it over the page, at its line, and leaves you on the change`, async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page, at);
     const url = page.url();
     await page.locator(css).nth(3).click({ button: "right" });
-    await page.getByRole("button", { name: /^Open the file/ }).click();
+    await page.getByRole("button", { name: /^Peek at the file/ }).click();
     await expect(page.locator(".pk .pk-l.hit")).toBeVisible();
     expect(page.url()).toBe(url);
     await page.keyboard.press("Escape");
