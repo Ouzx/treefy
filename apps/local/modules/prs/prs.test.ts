@@ -660,6 +660,23 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
     expect(asked).toHaveLength(2);
   });
 
+  test("the PRs just read say it, with no ask of its own: one moved to another base since is told at once", async () => {
+    const dir = repo({ "README.md": "moved\n" });
+    git(dir, "branch", "wt/m");
+    let [into, asks] = ["wt/parent", 0];
+    const run: Gh = async (args) => {
+      asks += args[0] === "pr" ? 1 : 0;
+      return JSON.stringify([pr(7, "wt/m", into), pr(3, "wt/m", "old")]);
+    };
+    expect(await basesOf(io, dir, "wt/m", run)).toEqual({ "": "wt/parent" });
+    into = "main";
+    asks = 0;
+    await prGraph(io, dir, run);
+    expect(await basesOf(io, dir, "wt/m", run)).toEqual({ "": "main" });
+    // The graph's own two lists
+    expect(asks).toBe(2);
+  });
+
   test("a branch only origin has asks its repo too, as its review reads origin's copy (ADR-121)", async () => {
     const dir = repo({ "README.md": "ws\n" });
     git(dir, "update-ref", "refs/remotes/origin/wt/o", "HEAD");

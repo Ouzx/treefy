@@ -241,10 +241,19 @@ export async function prGraph(
   // One list of the two says too little: the PRs only the other holds would read as gone, so GitHub answered when both did
   const missing = outs.filter((o) => o === undefined).length;
   const byNumber = new Map<number, GhPr>();
-  for (const out of outs) {
+  for (const [i, out] of outs.entries()) {
     try {
-      for (const p of out ? (JSON.parse(out) as GhPr[]) : []) {
+      const some = out ? (JSON.parse(out) as GhPr[]) : [];
+      for (const p of some) {
         byNumber.set(p.number, p);
+      }
+      // Which branch each open one merges into, as a review asks it (basesOf): none asks GitHub again for what just came, and one moved
+      // to another base is reviewed against that from here on
+      if (out && i === 0) {
+        opened.set(root, {
+          at: Date.now(),
+          bases: Promise.resolve(intoOf(some)),
+        });
       }
     } catch {}
   }
@@ -337,8 +346,10 @@ export async function prGraph(
   // else on the base; one cut from another as its bottom is on none from where it was cut down
   const was = new Map<string, string[]>();
   const floors = new Map<string, string>();
-  for (const h of heads.filter((x) => x !== base)) {
-    const { commits, floor } = await held(io, root, h);
+  const own = heads.filter((x) => x !== base);
+  const helds = await each(own, 6, (h) => held(io, root, h));
+  for (const [i, h] of own.entries()) {
+    const { commits, floor } = helds[i]!;
     if (floor) {
       floors.set(h, floor);
     }
@@ -350,7 +361,8 @@ export async function prGraph(
   const fromPr = new Set(
     prs.filter((p) => p.entry && holds(p)).map((p) => p.head)
   );
-  for (const b of heads.filter((h) => h !== base && !fromPr.has(h)).sort()) {
+  const alone = own.filter((h) => !fromPr.has(h)).sort();
+  const locals = await each(alone, 6, async (b): Promise<Pr[]> => {
     // A branch git can't read is left out, not the atlas
     try {
       const { tip } = tips.get(b)!;
@@ -366,7 +378,7 @@ export async function prGraph(
         .split("\n")
         .filter(Boolean);
       if (!own.length) {
-        continue;
+        return [];
       }
       const floor = floors.has(b) ? own.indexOf(floors.get(b)!) : -1;
       const at = own
@@ -378,9 +390,8 @@ export async function prGraph(
           was.get(at)!.find((h) => h !== b)!)
         : ref;
       const since = at ?? ref;
-      const [subject, author, first] = await Promise.all([
-        io.git(["-C", root, "log", "-1", "--format=%s", tip]),
-        io.git(["-C", root, "log", "-1", "--format=%an", tip]),
+      const [said, first] = await Promise.all([
+        io.git(["-C", root, "log", "-1", "--format=%s%x00%an", tip]),
         io.git([
           "-C",
           root,
@@ -390,6 +401,7 @@ export async function prGraph(
           `${since}..${tip}`,
         ]),
       ]);
+      const [subject = "", author = ""] = said.trim().split("\0");
       // Each file's lines added and removed, and its path as it is, never quoted; a renamed one's old path before its new one
       const numbers = ["diff", "--numstat", "-z", `${since}...${tip}`];
       const stat = [
@@ -397,24 +409,29 @@ export async function prGraph(
           /([^\t\0]+)\t([^\t\0]+)\t(?:\0[^\0]+\0)?([^\0]+)\0/g
         ),
       ].map(([, added, removed, file]) => ({ added, removed, file }));
-      prs.push({
-        id: `branch:${b}`,
-        title: emojify(subject.trim()),
-        state: "local",
-        base: on === ref ? base : on,
-        head: b,
-        author: author.trim(),
-        created: isoDate(first.split("\n")[0]!.trim()),
-        additions: stat.reduce((n, s) => n + (Number(s.added) || 0), 0),
-        deletions: stat.reduce((n, s) => n + (Number(s.removed) || 0), 0),
-        files: stat.map((s) => s.file!),
-        mentions: [],
-        entry: `branch:${b}`,
-        tip: tips.get(b)!.tip,
-        updated: tips.get(b)!.date,
-      });
-    } catch {}
-  }
+      return [
+        {
+          id: `branch:${b}`,
+          title: emojify(subject),
+          state: "local",
+          base: on === ref ? base : on,
+          head: b,
+          author,
+          created: isoDate(first.split("\n")[0]!.trim()),
+          additions: stat.reduce((n, s) => n + (Number(s.added) || 0), 0),
+          deletions: stat.reduce((n, s) => n + (Number(s.removed) || 0), 0),
+          files: stat.map((s) => s.file!),
+          mentions: [],
+          entry: `branch:${b}`,
+          tip: tips.get(b)!.tip,
+          updated: tips.get(b)!.date,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+  prs.push(...locals.flat());
 
   // Stacked: on the one whose head is its base, an open one before a merged or closed one; never one into the base itself, one from
   // a fork, whose head is none of this repo's branches, nor one that hangs, through others, from it already, as bases that go round
@@ -593,6 +610,14 @@ const opened = new Map<
   string,
   { at: number; bases: Promise<Map<string, string>> }
 >();
+/** The branch each of these open PRs, the newest first as gh lists them, merges into, by its head: the newest of two from one, and none from a fork. */
+const intoOf = (open: readonly GhPr[]) =>
+  new Map(
+    open
+      .filter((p) => !p.isCrossRepository)
+      .reverse()
+      .map((p) => [p.headRefName, p.baseRefName])
+  );
 function openIn(dir: string, run: Gh, wait: number) {
   let o = opened.get(dir);
   if (!o || Date.now() - o.at > 60_000) {
@@ -600,15 +625,7 @@ function openIn(dir: string, run: Gh, wait: number) {
     const list = ["pr", "list", "--state", "open", "--limit", "1000"];
     const before = o?.bases ?? Promise.resolve(new Map<string, string>());
     const read = run([...list, "--json", fields], dir)
-      .then(
-        (out) =>
-          new Map(
-            (JSON.parse(out) as GhPr[])
-              .filter((p) => !p.isCrossRepository)
-              .reverse()
-              .map((p) => [p.headRefName, p.baseRefName])
-          )
-      )
+      .then((out) => intoOf(JSON.parse(out)))
       .catch(() => before);
     let late: ReturnType<typeof setTimeout> | undefined;
     const kept: { at: number; bases: Promise<Map<string, string>> } = {
@@ -629,6 +646,9 @@ function openIn(dir: string, run: Gh, wait: number) {
   }
   return o.bases;
 }
+
+/** The same as last read in a repo, asking no one; none before the first. */
+export const basesRead = (dir: string) => opened.get(dir)?.bases;
 
 /** The repos of the workspace at `top` that have a branch, here or as origin's copy, which it's reviewed as (ADR-121), by their paths. */
 async function having(io: Io, top: string, name: string) {

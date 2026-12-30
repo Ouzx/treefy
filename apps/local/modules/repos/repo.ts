@@ -12,7 +12,7 @@ import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanesHere } from "../prs/lanes";
-import { basesOf, graphIn, prGraph } from "../prs/prs";
+import { basesOf, basesRead, graphIn, prGraph } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
@@ -221,7 +221,7 @@ export const repoAt = (
       return Number(n) || 0;
     };
     let error: string | undefined;
-    const before = await branches();
+    const [before, into] = [await branches(), await basesRead(there)];
     const remote = await fetch(there).catch(
       (e: unknown) => ((error = message(e)), true)
     );
@@ -230,10 +230,21 @@ export const repoAt = (
     await prsIn(at)
       .again()
       .catch(() => {});
+    // A PR moved to another base is another change to review, though no branch moved
+    const now = await basesRead(there);
+    const rebased = [...(into ?? [])].some(
+      ([head, base]) => now?.has(head) && now.get(head) !== base
+    );
     if (unread.has(there)) {
       error ??= "GitHub didn't answer for its PRs: the ones read before stay";
     }
-    return { name: basename(there), remote, changed, commits, error };
+    return {
+      name: basename(there),
+      remote,
+      changed: changed || rebased,
+      commits,
+      error,
+    };
   };
   const syncAll = async (): Promise<Synced> => {
     const inner = await submodules(io, top).catch(() => []);

@@ -79,7 +79,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     each one's check kept by its tip while main's tips stay: a read checks again only the branches origin moved
 │   │   ├── /api/review ..... each made again behind the one kept, a commit's too, as it reads the tree docs around it as their working trees hold them
 │   │   │     the newest 100 asked for held, the one asked for longest ago dropped first; asked again, it starts from its copy on disk (apps/local/modules/repos/repo.ts#repoAt)
-│   │   │     a branch's from the base of its open PR in each repo, as GitHub compares it, gh read once a minute a repo; its copy kept by those bases too (apps/local/modules/prs/prs.ts#basesOf)
+│   │   │     a branch's from the base of its open PR in each repo, as GitHub compares it, as the repo's PRs were read last, or asked alone where that's over a minute ago; its copy kept by those bases too (apps/local/modules/prs/prs.ts#basesOf, apps/local/modules/prs/prs.ts#intoOf)
 │   │   │     a gh slower than three seconds holds no review: the bases read before then, else none, its answer kept for the next ask; one that fails leaves them too (apps/local/modules/prs/prs.ts#openIn)
 │   │   │     a worktree of this repo or a submodule only, as any entry a route names: a link in a doc can't name another repo's folder (packages/core/src/review/target.ts#targetOf)
 │   │   │     a branch only origin has read as origin's copy, nothing checked out, its PR's base asked for it too (ADR-121) (packages/core/src/review/target.ts#parts)
@@ -174,7 +174,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     origin, else the remote it has; a repo with none fetches nothing, its PRs read again all the same (apps/local/modules/repos/keep.ts#keep)
 │   │   │     nothing asks for a password, git nor ssh, on a terminal or in a window: no askpass (GIT_ASKPASS empty), credential.interactive off, ssh in batch mode on your ssh command
 │   │   │     ended after a minute with all it started, its own process group; a fetch that fails gives git's words, or that the remote didn't answer
-│   │   │     an ask while one runs gets that one; the answer says when, whether there is a remote, whether it moved any of the remote's branches here, and why the fetch failed (apps/local/modules/prs/prs.routes.ts#prsRoutes)
+│   │   │     an ask while one runs gets that one; the answer says when, whether there is a remote, whether it moved any of the remote's branches here or found an open PR on another base, so its review is read against that at once, and why the fetch failed (apps/local/modules/prs/prs.routes.ts#prsRoutes)
 │   │   │     one under five minutes old answered again, nothing fetched and nothing moved, unless asked again=1, as Refresh asks: each tab keeps its own clock, and they share one fetch (apps/local/app/types.ts#SYNC_EVERY)
 │   │   ├── /api/picks ...... a branch's own commits since its base, oldest first, along its first parents, to pick from; none outside the repo's top → apps/local/shared/data.ts#commitsOf, apps/local/modules/review/review.routes.ts#reviewRoutes
 │   │   ├── /api/interdiff .. what a branch's files changed between two of its heads, one put back as its base has it too, and the lines that came only with its base → apps/local/modules/review/review.routes.ts#reviewRoutes

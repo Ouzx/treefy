@@ -186,6 +186,28 @@ describe("syncing with the remote (ADR-117)", () => {
     expect(after.prs.map((p: { id: string }) => p.id)).toEqual(["pr:7"]);
   });
 
+  test("a PR moved to another base since says something moved, though no branch did, so its review is read again against that base", async () => {
+    let into = "main";
+    const { send, json } = await start(fixture(), {
+      gh: async (args) =>
+        JSON.stringify(args[0] === "pr" ? [{ ...PR, baseRefName: into }] : {}),
+      fetch: async () => true,
+    });
+    await json("/api/prs");
+    const again = async () =>
+      (
+        await (
+          await send("POST", "/api/sync?again=1", "{}", {
+            "content-type": "application/json",
+          })
+        ).json()
+      ).moved;
+    expect(await again()).toBe(false);
+    into = "dev";
+    expect(await again()).toBe(true);
+    expect(await again()).toBe(false);
+  });
+
   test("a fetch that fails says so, the PRs read again all the same; a repo with no remote says it has none", async () => {
     const f = fetcher();
     f.fail = "could not read from remote repository";

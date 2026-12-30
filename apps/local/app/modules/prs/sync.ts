@@ -28,10 +28,9 @@ export function foundBy(
     const [why] = s.error.split("\n");
     return s.failed ? `Not all fetched: ${why}` : `Refresh failed: ${why}`;
   }
-  const was = new Map(before.map((p) => [p.id, `${p.state} ${p.title}`]));
-  const prs = after.filter(
-    (p) => p.number && was.get(p.id) !== `${p.state} ${p.title}`
-  ).length;
+  const said = (p: Pr) => `${p.state} ${p.base} ${p.title}`;
+  const was = new Map(before.map((p) => [p.id, said(p)]));
+  const prs = after.filter((p) => p.number && was.get(p.id) !== said(p)).length;
   const news = [
     ...(s.commits ? [plural(s.commits, "new commit")] : []),
     // Read for the first time, they're not news

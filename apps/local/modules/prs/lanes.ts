@@ -59,12 +59,9 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     at.set(tip!, [...(at.get(tip!) ?? []), h!]);
   }
   const out = await worktrees(io, root);
-  const list: Lane[] = [];
-  for (const [name, rev, short, subject, author, date] of others.slice(
-    0,
-    most
-  )) {
-    const place = await placed(`${top} ${rev} ${cut}`, async () => {
+  const shown = others.slice(0, most);
+  const places = await each(shown, 6, ([, rev]) =>
+    placed(`${top} ${rev} ${cut}`, async () => {
       const fork = (await run("merge-base", top, rev!).catch(() => "")).trim();
       if (!fork) {
         return undefined;
@@ -80,7 +77,14 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
         ahead,
         chain: commits.split("\n").filter(Boolean),
       };
-    });
+    })
+  );
+  const list: Lane[] = [];
+  for (const [
+    i,
+    [name, rev, short, subject, author, date],
+  ] of shown.entries()) {
+    const place = places[i];
     if (!place) {
       continue;
     }
