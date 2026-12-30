@@ -457,6 +457,51 @@ describe("project", () => {
     });
   });
 
+  test("a branch says how many pushed commits its review lacks, in all its repos: none the base has, nor one rebased here (ADR-171)", async () => {
+    const pushed = (files: Record<string, string>) => {
+      const from = repo(files);
+      const origin = `${scratch()}/origin.git`;
+      git(from, "clone", "-q", "--bare", from, origin);
+      return origin;
+    };
+    const lib = pushed({ "lib.ts": "lib\n" });
+    const top = pushed({ "src/job.ts": JOB });
+    const dir = `${scratch()}/here`;
+    git(dir.slice(0, -5), "clone", "-q", top, dir);
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    git(dir, "commit", "-qm", "lib");
+    git(dir, "push", "-q", "origin", "main");
+    const missing = async () =>
+      (await project(io, dir)).entries.find((x) => x.id === "branch:wt/x")
+        ?.missing;
+    for (const at of [dir, `${dir}/lib`]) {
+      branch(at, "wt/x", { "x.ts": "one\n" });
+      git(at, "push", "-q", "-u", "origin", "wt/x");
+    }
+    expect(await missing()).toBeUndefined();
+    // Someone else pushes main's next commit, merged in, and one of their own to each
+    for (const [origin, main] of [
+      [top, true],
+      [lib, false],
+    ] as const) {
+      const other = `${scratch()}/other`;
+      git(dir, "clone", "-q", origin, other);
+      if (main) {
+        commit(other, { "main.ts": "main\n" }, "main goes on");
+        git(other, "push", "-q", "origin", "main");
+      }
+      git(other, "checkout", "-q", "wt/x");
+      commit(other, { "theirs.ts": "theirs\n" }, "theirs");
+      if (main) {
+        git(other, "rebase", "-q", "main");
+      }
+      git(other, "push", "-qf", "origin", "wt/x");
+    }
+    git(dir, "fetch", "-q", "origin");
+    git(`${dir}/lib`, "fetch", "-q", "origin");
+    expect(await missing()).toBe(2);
+  });
+
   test("the 30 branches only origin has are the newest still to merge, merged ones dropped first; each checked again only when origin moves it (ADR-121)", async () => {
     const from = repo({ "src/job.ts": JOB });
     const origin = `${scratch()}/origin.git`;

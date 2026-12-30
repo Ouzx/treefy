@@ -20,6 +20,7 @@ const view = (page: Page) =>
   page.evaluate(() => location.hash.slice(1).split("?")[0]);
 
 const REF = "refs/heads/wt/steep-alarm";
+const ORIGIN = "refs/remotes/origin/wt/steep-alarm";
 const repo = () => join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
 const git = (args: string[], env = {}) =>
   String(
@@ -61,6 +62,7 @@ test.beforeEach(() => {
 // The next check on this server has the branch as it was
 test.afterEach(() => {
   git(["update-ref", REF, was]);
+  git(["update-ref", "-d", ORIGIN]);
   for (const x of ["index", "text"]) {
     rmSync(join(repo(), `.git/e2e-${x}`), { force: true });
   }
@@ -116,6 +118,23 @@ test("a change that can't be read again stays, says since when, takes no verdict
   await stale(page).getByRole("button", { name: "Try again" }).click();
   await expect(stale(page)).toHaveCount(0);
   await expect(card(page, "src/late.ts")).toHaveCount(1);
+});
+
+test("a branch whose pushed commits aren't all here says how many, on each page", async ({
+  page,
+}) => {
+  // Someone pushed two more to it, fetched and not pulled
+  commit("src/one.ts");
+  commit("src/two.ts");
+  git(["update-ref", ORIGIN, REF]);
+  git(["update-ref", REF, was]);
+  await start(page, `#diff?${STEEP}`);
+  for (const name of ["Diff", "Review", "Wizard"]) {
+    await tab(page, name);
+    await expect(stale(page)).toHaveText("2 pushed commits aren't here");
+  }
+  git(["update-ref", REF, ORIGIN]);
+  await expect(stale(page)).toHaveCount(0);
 });
 
 test("a read that fails once and then works says nothing", async ({ page }) => {

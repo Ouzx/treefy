@@ -83,7 +83,7 @@ import { cardsOf } from "../review/cards";
 import type { Item } from "../review/cards";
 import { ChangeCard, pressed } from "../review/ChangeCard";
 import { GoneLine } from "../review/gone";
-import { Count, StaleLine } from "../review/Head";
+import { Count, MissingLine, StaleLine } from "../review/Head";
 import { useUnits } from "../review/news";
 import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
 import { casesOf, codeOf, oneTree, partsOf, placeOf } from "../review/one";
@@ -1101,6 +1101,7 @@ function Walk({
           </div>
           <Chain entry={entry} review={review} tight />
           <StaleLine />
+          <MissingLine entry={entry} />
           <GoneLine />
           {tour?.title && <h2>{tour.title}</h2>}
           {tour?.intro && (

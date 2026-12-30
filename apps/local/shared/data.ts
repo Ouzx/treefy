@@ -214,6 +214,32 @@ async function whereOf(
   };
 }
 
+/** How many commits origin's branch of a name has that the one here lacks, in one repo (`Entry.missing`); nothing is asked where they agree. */
+async function missingIn(
+  io: Io,
+  dir: string,
+  name: string,
+  { refs, branches, origin }: Awaited<ReturnType<typeof pulseOf>>
+) {
+  const [here, there] = [branches.get(name)?.tip, origin.get(name)?.tip];
+  if (!here || !there || here === there) {
+    return 0;
+  }
+  const n = await io
+    .git([
+      "-C",
+      dir,
+      "rev-list",
+      "--count",
+      "--cherry-pick",
+      "--right-only",
+      `${here}...${there}`,
+      ...refs.map((r) => `^${r}`),
+    ])
+    .catch(() => "");
+  return Number(n) || 0;
+}
+
 /** How many of the branches only origin has the change switcher lists of each repo, the newest first (ADR-121). */
 const REMOTE = 30;
 
@@ -467,9 +493,21 @@ export async function project(
   // Where each branch is, eight at a time: one that tracks nothing is counted against origin's of its name
   const places = await each(cat.variants, 8, async (v) => {
     const where = join(root, v.repos[0] ?? "");
-    return v.target.kind === "branch"
-      ? whereOf(io, where, v.target.name, await pulse(where))
-      : {};
+    if (v.target.kind !== "branch") {
+      return {};
+    }
+    const { name } = v.target;
+    const lacks = await Promise.all(
+      v.repos.map(async (repo) => {
+        const dir = join(root, repo);
+        return missingIn(io, dir, name, await pulse(dir));
+      })
+    );
+    const missing = lacks.reduce((a, b) => a + b, 0);
+    return {
+      ...(await whereOf(io, where, name, await pulse(where))),
+      ...(missing && { missing }),
+    };
   });
   for (const [i, v] of cat.variants.entries()) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules

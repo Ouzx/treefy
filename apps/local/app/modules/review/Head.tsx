@@ -6,7 +6,7 @@ import { checkedAll } from "../../shared/first";
 import { Alert, CheckAll, History } from "../../shared/icons";
 import type { Units } from "../../shared/marks";
 import { tip } from "../../shared/Tip";
-import { clock } from "../../shared/util";
+import { clock, plural } from "../../shared/util";
 import { active, marks, reread, stale, toast } from "../../store";
 import type { Entry } from "../../types";
 import { Chain } from "../prs/Chain";
@@ -41,6 +41,24 @@ export function StaleLine() {
   );
 }
 
+/** A branch with commits on origin that aren't here, which its review can't show: how many, quietly; nothing while it has them all. */
+export function MissingLine({ entry }: { entry?: Entry }) {
+  const n = entry?.missing;
+  return n ? (
+    <span
+      class="cstale faint"
+      {...tip(
+        "Your copy of this branch is what's reviewed, and origin's has more: pull them to review them too"
+      )}
+    >
+      <Alert size={14} />
+      <span class="word">
+        {plural(n, "pushed commit")} {n === 1 ? "isn't" : "aren't"} here
+      </span>
+    </span>
+  ) : null;
+}
+
 /**
  * A change's header, the same in Review and in Diff (ADR-159): one low row, never two. What the change is, in the chain of its branches;
  * how many of its files are reviewed, and all of it checked or unchecked at once; then what the page has for its cards.
@@ -65,6 +83,7 @@ export function Head({
       {says}
       <span class="spacer" />
       <StaleLine />
+      <MissingLine entry={entry} />
       <GoneLine />
       {count}
       {children}

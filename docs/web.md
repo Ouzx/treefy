@@ -453,6 +453,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the filter hides the noise: reviewed, tests, generated (lockfiles, linguist-generated) and deleted, saying how many changes it hides of the whole; the change picked stays, the choice kept in this browser; Shift+F opens it
 │   │   │     (apps/local/app/shared/NoiseMenu.tsx#NoiseMenu, apps/local/app/shared/NoiseMenu.tsx#hides, apps/local/app/shared/noise.ts#NOISE)
 │   │   │     generated as git reads .gitattributes at the review's head, at its top and each repo's (apps/local/app/shared/NoiseMenu.tsx#useGenerated, apps/local/app/shared/noise.ts#tally)
+│   │   │     a branch origin has more of, fetched and not pulled, says it: 2 pushed commits aren't here, in all its repos, but for the base's and those rebased here (apps/local/app/modules/review/Head.tsx#MissingLine, apps/local/shared/data.ts#missingIn)
 │   │   ├── The one tree → the root tree with every doc in the place of the node that opens it, across a workspace's repos → apps/local/app/modules/review/one.ts#oneTree, apps/local/app/modules/review/Tree.tsx#Tree
 │   │   │     what the change touches unfolded, what it leaves alone quiet, two or more in a row folded to one line, as a diff folds the lines it leaves (apps/local/app/modules/review/one.ts#rowsOf)
 │   │   │     one button at its top unfolds all of it, and folds it back; the row picked stays where it was on screen (apps/local/app/modules/review/Panes.tsx#Panes)
