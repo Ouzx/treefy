@@ -161,6 +161,22 @@ describe("code that needs no node, by rule, told apart from code with none", () 
       [" export {", "+  a,", ' } from "./a";'],
       [" export type {", "+  A,"],
       ["@import {", "   a,", "+  b,", "   c,"],
+      ["+from a import (  # noqa", "+    b,", "+    c as d,", "+)"],
+      ["+from a import b  # noqa: F401"],
+      ["+import (", '+\t"fmt"', "+", '+\tlog "x.io/log" // ours', "+)"],
+      [" import (", ' \t"fmt"', '+\t_ "embed"', " )", " ", " func a() {"],
+      ["@import (", ' \t"a"', '-\t"b"', '+\t"c"', ' \t"d"'],
+      ['-import "fmt"', "+import (", '+\t"fmt"', '+\t"os"', "+)"],
+      ["+use std::{", "+    io,", "+    sync::{Arc, Mutex as M},", "+};"],
+      [
+        "-use std::{",
+        "+pub use core::{",
+        "     fmt::{",
+        "+        self,",
+        "     },",
+        " };",
+      ],
+      ["+pub(crate) use a::b;"],
       ["@import type {", "+  A,", ' } from "./a";', '+import b from "./b";'],
     ]) {
       expect([lines, why(...lines)]).toEqual([lines, "imports"]);
@@ -183,6 +199,14 @@ describe("code that needs no node, by rule, told apart from code with none", () 
       ['+import { a } from "./x"; charge();'],
       [" import {", '-} from "./x";', '+} from "./x"; charge();'],
       ["+from x import y; charge()"],
+      // A string alone on a line is no import but in a group of them
+      ["@func a() string {", ' \treturn "a" +', '+\t\t"b"'],
+      [" import (", ' \t"a"', " )", " var x = f(", '+\t"b"'],
+      ["+import (", '+\t"a"', "+)", "+", "+func b() { charge() }"],
+      ["@use std::{", " struct Charge {", "+    amount: u32,", " }"],
+      ["@use std::{", " };", " enum Kind {", "+    Refund,", " }"],
+      [" use std::{", "     io,", "+    amount: u32,"],
+      [" from a import (", "+    b, charge()", " )"],
       ["+import.meta.hot.accept(charge);"],
     ]) {
       expect([lines, why(...lines)]).toEqual([lines, undefined]);

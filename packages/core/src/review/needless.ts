@@ -46,9 +46,9 @@ export const GLUE = new RegExp(
     String.raw`(?:import|const|let|var)\s[\w$\s{},:]+=\s*require\(\s*["'][^"']*["']\s*\)\s*(?:;\s*)?(?:\/\/.*)?$`,
     // import a.b as c, d; import java.util.*;
     String.raw`import\s[\w.$*,\s{}]+(?:;\s*)?$`,
-    String.raw`from\s+[\w.]+\s+import\s[\w*,\s()]+$`,
+    String.raw`from\s+[\w.]+\s+import\s[\w*,\s()]+(?:#.*)?$`,
     String.raw`#include\s*[<"][^<>"]+[>"]\s*(?:\/\/.*)?$`,
-    String.raw`use\s[\w:{}*,\s]+(?:;\s*)?$`,
+    String.raw`(?:pub(?:\([\w:\s]+\))?\s+)?use\s[\w:{}*,\s]+(?:;\s*)?$`,
   ].join("|")})`
 );
 
@@ -174,6 +174,54 @@ const OPENS =
 const EXPORTS = /^\s*export\s+(type\s+)?\{\s*$/;
 const CLOSES = new RegExp(String.raw`^\s*\}\s*from\s*${ENDS}`);
 
+/** An import's group over several lines, which closes on a line of its own: what opens it, what each line in it is, and the signs it's held by. */
+const GROUPS: { opens: RegExp; line: (l: string) => boolean; by: string }[] = [
+  {
+    // Go: import ( … ), a package a line
+    opens: /^\s*import\s*\(\s*$/,
+    line: (l) => /^\s*(?:[\w.]+\s+)?"[^"]*"\s*(?:\/\/.*)?$/.test(l),
+    by: "()",
+  },
+  {
+    // Python: from a import ( … ), names
+    opens: /^\s*from\s+[\w.]+\s+import\s*\(\s*(?:#.*)?$/,
+    line: (l) => /^\s*[\w\s,]+(?:#.*)?$/.test(l),
+    by: "()",
+  },
+  {
+    // Rust: use a::{ … }, paths and braces in it, never two words beside each other or a type after a name, as a struct has
+    opens: /^\s*(?:pub(?:\([\w:\s]+\))?\s+)?use\s[\w:{},*\s]*\{[\w:{},*\s]*$/,
+    line: (l) =>
+      /^\s+[\w:{},*\s]+$/.test(l) &&
+      !/\w\s+[\w{]|(?<!:):(?!:)/.test(l.replaceAll(/\sas\s+\w+/g, "")),
+    by: "{}",
+  },
+];
+/** How many more of the sign that opens than of the one that closes. */
+const depth = (l: string, by: string) =>
+  l.split(by[0]!).length - l.split(by[1]!).length;
+/** Which of these lines, a file's one after another, are in an import's group, or open or close it. */
+function grouped(lines: readonly string[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const g = GROUPS.find((x) => x.opens.test(lines[i]!));
+    if (!g) {
+      continue;
+    }
+    out.push(i);
+    for (let open = depth(lines[i]!, g.by); open > 0 && ++i < lines.length;) {
+      const l = lines[i]!;
+      open += depth(l, g.by);
+      if (open <= 0 ? /^\s*[)}];?\s*(?:#.*)?$/.test(l) : g.line(l)) {
+        out.push(i);
+      } else if (l.trim()) {
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /**
  * Whether a hunk changes imports alone: whole lines, and the names inside an import's braces, opened or closed in the hunk, or
  * opened before it, as its header says.
@@ -205,6 +253,15 @@ function importsOnly(h: Hunk) {
       for (const k of [i, ...names(i - 1, -1).lines]) {
         inside.add(k);
       }
+    }
+  }
+  // The file's lines before the change, then after it: a group's own, whatever stands between them in the hunk
+  for (const other of ["+", "-"]) {
+    const its = [...text.keys()].filter(
+      (k) => k === 0 || h.lines[k - 1]![0] !== other
+    );
+    for (const k of grouped(its.map((x) => text[x]!))) {
+      inside.add(its[k]!);
     }
   }
   const own = changedLines(h);

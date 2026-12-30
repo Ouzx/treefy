@@ -57,7 +57,7 @@ Legend: ① must read
 ├── 6. Flags: what a machine can tell before anyone reads
 │   ├── A change no node explains → packages/core/src/review/flags.ts#unexplained
 │   │   ├── Needs none, by rule → no flag; listed with why, hunk by hunk (packages/core/src/review/needless.ts#needless)
-│   │   │     tests, plain docs, submodule pointers (.gitmodules has to name it: packages/core/src/review/needless.ts#alone), generated files, styles, import lines alone, each ending at its path (packages/core/src/review/needless.ts#importsOnly, packages/core/src/review/needless.ts#GLUE), version numbers alone
+│   │   │     tests, plain docs, submodule pointers (.gitmodules has to name it: packages/core/src/review/needless.ts#alone), generated files, styles, import lines alone, each ending at its path (packages/core/src/review/needless.ts#importsOnly, packages/core/src/review/needless.ts#GLUE), and a group's own lines in Go, Python and Rust (packages/core/src/review/needless.ts#GROUPS, packages/core/src/review/needless.ts#grouped), version numbers alone
 │   │   │     generated: a lockfile, or marked so in .gitattributes, both before the change and in it (packages/core/src/review/flags.ts#unexplained), read as git reads it, whatever its pattern (packages/core/src/review/needless.ts#generated, packages/core/src/review/needless.ts#glob)
 │   │   ├── Needs none, says its agent → its flag answered in the PR body, the reason shown to the reviewer (packages/core/src/body.ts#excused, apps/local/app/shared/prs.ts#excusedIn)
 │   │   ├── In a file a must-read node names → no answer in a PR body closes it: it needs its node (packages/core/src/review/flags.ts#guarded)
