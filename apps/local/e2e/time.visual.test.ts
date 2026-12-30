@@ -287,15 +287,17 @@ for (const [width, height, theme] of [
     await weeks(page);
     await open(page, "#time", theme);
     await expect(page.locator(".ts-row").first()).toBeVisible();
-    await page.waitForTimeout(1200);
-    expect(await overflow(page)).toEqual([]);
-    expect(
-      await page.evaluate(
-        () =>
-          document.getAnimations().filter((a) => a.playState === "running")
-            .length
+    // By its frames, as a busy machine draws them later than any wait: one that never ended would still be told
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            document.getAnimations().filter((a) => a.playState === "running")
+              .length
+        )
       )
-    ).toBe(0);
+      .toBe(0);
+    expect(await overflow(page)).toEqual([]);
     await expect(page).toHaveScreenshot(`timesheet-${width}-${theme}.png`);
   });
 }

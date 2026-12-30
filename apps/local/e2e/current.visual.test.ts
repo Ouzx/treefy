@@ -35,8 +35,8 @@ const git = (args: string[], env = {}) =>
       },
     })
   ).trim();
-/** Its agent commits a new file on the branch, on top of `from`; no folder has it checked out. */
-function commit(path: string, from = REF) {
+/** Its agent commits a new file on the branch, or on `on`, on top of `from`; no folder has it checked out. */
+function commit(path: string, from = REF, on = REF) {
   const index = { GIT_INDEX_FILE: join(repo(), ".git/e2e-index") };
   const text = join(repo(), ".git/e2e-text");
   writeFileSync(text, `export const at = "${path}";\n`);
@@ -49,7 +49,7 @@ function commit(path: string, from = REF) {
   const tree = git(["write-tree"], index);
   git([
     "update-ref",
-    REF,
+    on,
     git(["commit-tree", tree, "-p", from, "-m", `feat: ${path}`]),
   ]);
 }
@@ -123,11 +123,9 @@ test("a change that can't be read again stays, says since when, takes no verdict
 test("a branch whose pushed commits aren't all here says how many, on each page", async ({
   page,
 }) => {
-  // Someone pushed two more to it, fetched and not pulled
-  commit("src/one.ts");
-  commit("src/two.ts");
-  git(["update-ref", ORIGIN, REF]);
-  git(["update-ref", REF, was]);
+  // Someone pushed two more to it, fetched and not pulled: this branch never had them
+  commit("src/one.ts", REF, ORIGIN);
+  commit("src/two.ts", ORIGIN, ORIGIN);
   await start(page, `#diff?${STEEP}`);
   for (const name of ["Diff", "Review", "Wizard"]) {
     await tab(page, name);
