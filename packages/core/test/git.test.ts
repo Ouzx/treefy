@@ -577,6 +577,11 @@ describe("symbolLines: where a symbol is defined, to the end of its block", () =
     const long = t("struct Job;", `impl${" ".repeat(3000)}x`);
     expect(symbolLines(long, "Job.run")).toBeUndefined();
     expect(await cost(() => symbolLines(long, "Job.run"))).toBeLessThan(1000);
+    // Nor on one line of a long run of spaces
+    const wide = " ".repeat(200_000);
+    for (const line of [`use${wide}x`, `x()${wide}!`, `# x${wide}!`]) {
+      expect(await cost(() => symbolLines(line, "x"))).toBeLessThan(200);
+    }
     expect(
       symbolLines(
         t(

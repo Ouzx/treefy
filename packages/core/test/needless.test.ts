@@ -213,6 +213,28 @@ describe("code that needs no node, by rule, told apart from code with none", () 
     }
   });
 
+  test("a line of a long run of spaces is told at once, and is no import or version", async () => {
+    const spaces = " ".repeat(200_000);
+    const why = (path: string, ...lines: string[]) =>
+      needless(
+        {
+          path,
+          status: "modified",
+          hunks: [
+            { old: 1, oldLines: 1, new: 1, newLines: 1, context: "", lines },
+          ],
+        },
+        0,
+        () => false
+      );
+    const took = await cost(() => {
+      expect(why("package.json", `+"zod"${spaces}!`)).toBeUndefined();
+      expect(why("a.rs", `+use a${spaces}!`, "+use b;")).toBeUndefined();
+      expect(why("a.rs", `+use a${"{".repeat(200_000)}!`)).toBeUndefined();
+    });
+    expect(took).toBeLessThan(200);
+  });
+
   test("a new dependency is no version bump: it needs its node", async () => {
     const dir = repo({
       "src/job.ts": JOB,

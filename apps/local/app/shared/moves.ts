@@ -17,10 +17,15 @@ const doubtful = (lines: readonly string[]) =>
 
 /** A line without the space that says nothing: at its ends, and each run of it as one before its first quote or slash. */
 const bare = (line: string) => {
-  const own = line.slice(1).replaceAll(/^[ \t]+|[ \t\r]+$/g, "");
+  // By hand, as a pattern for the end would try each run of spaces within it from every place
+  let end = line.length;
+  while (end > 1 && " \t\r".includes(line[end - 1]!)) {
+    end--;
+  }
+  const own = line.slice(1, end).replace(/^[ \t]+/, "");
   const code = own.search(/["'/]/);
-  const end = code === -1 ? own.length : code;
-  return own.slice(0, end).replaceAll(/[ \t]+/g, " ") + own.slice(end);
+  const text = code === -1 ? own.length : code;
+  return own.slice(0, text).replaceAll(/[ \t]+/g, " ") + own.slice(text);
 };
 
 /** Whether a hunk's changes only move whitespace: its lines before and after, those around it too, the same in the same order but for that and blank ones. */

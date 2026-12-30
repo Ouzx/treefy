@@ -5,6 +5,14 @@ const MOD = String.raw`(?:(?:export|default|async|static|public|private|protecte
 /** Keywords that open a definition, across languages. */
 const KEYWORD = String.raw`(?:function\*?|def|fn|fun|func|class|interface|type|enum|struct|trait|impl|module|namespace|const|let|var|val|sub|proc|object|record)`;
 
+/** How much of a line is read for the definition it opens: a pattern tries a long run of spaces every way it can be cut. */
+const READ = 1000;
+/** A pattern held against a line's start alone. */
+const early = (re: RegExp) => ({
+  test: (l: string) => re.test(l.slice(0, READ)),
+  exec: (l: string) => re.exec(l.slice(0, READ)),
+});
+
 const indent = (line: string) => line.length - line.trimStart().length;
 
 /**
@@ -14,19 +22,25 @@ const indent = (line: string) => line.length - line.trimStart().length;
  * with typed parameters or a block on its line.
  */
 const defines = (n: string) => ({
-  keyword: new RegExp(
-    String.raw`^\s*${MOD}(${KEYWORD})\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`
+  keyword: early(
+    new RegExp(
+      String.raw`^\s*${MOD}(${KEYWORD})\s+(?:\([^)]*\)\s*)?\*?${n}(?![\w$])`
+    )
   ),
-  typed: new RegExp(
-    String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo|go|defer)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`
+  typed: early(
+    new RegExp(
+      String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo|go|defer)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`
+    )
   ),
   // A line of a condition starts with a name too, compared: `==`, `<=` or `<` with a space after it, which no type's has
-  member: new RegExp(
-    String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*(?!==|<[=\s])([(<=:])`
+  member: early(
+    new RegExp(
+      String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*(?!==|<[=\s])([(<=:])`
+    )
   ),
 });
 /** A line that only calls something, as a statement or an item of a list. */
-const CALL = /^\s*[\w$.]+\s*\(.*\)\s*[;,]?\s*$/;
+const CALL = /^\s*[\w$.]+\s*\(.*\)\s*(?:[;,]\s*)?$/;
 
 /**
  * Whether the member-like line at `i` only calls something: on one line, or over several or handed a callback, its parentheses
@@ -86,7 +100,7 @@ function find(
 ): number | undefined {
   const n = escapeRegExp(name);
   const { keyword, typed, member } = defines(n);
-  const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*#*\s*$`);
+  const heading = new RegExp(String.raw`^#{1,6}\s+${n}\s*(?:#+\s*)?$`);
   // A signature with no body, an overload or a prototype: no `{` in its lines, and a `;` ends them
   const bare = (i: number) => {
     const last = end(lines, i);

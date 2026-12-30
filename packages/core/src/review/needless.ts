@@ -159,6 +159,9 @@ export function generated(attributes: [dir: string, text: string][]) {
     )?.on;
 }
 
+/** A line longer than this is no import's and no version's: a pattern tries a long run of spaces every way it can be cut. */
+const LONG = 2000;
+
 /** The lines a hunk adds and removes, without their marks. */
 const changedLines = (h: Hunk) =>
   h.lines.flatMap((l, i) =>
@@ -227,7 +230,7 @@ function grouped(lines: readonly string[]): number[] {
  * opened before it, as its header says.
  */
 function importsOnly(h: Hunk) {
-  const text = [h.context, ...h.lines.map((l) => l.slice(1))];
+  const text = [h.context, ...h.lines.map((l) => l.slice(1, LONG))];
   const inside = new Set<number>();
   /** The lines from one on, that way, that are names, and the line that ends them; none at the hunk's end. */
   const names = (from: number, by: 1 | -1) => {
@@ -265,6 +268,9 @@ function importsOnly(h: Hunk) {
     }
   }
   const own = changedLines(h);
+  if (own.some((l) => l.text.length > LONG)) {
+    return false;
+  }
   return (
     own.some((l) => l.text.trim()) &&
     own.every((l) => GLUE.test(l.text) || inside.has(l.i + 1))
@@ -279,7 +285,7 @@ const VERSION =
 function versionsOnly(h: Hunk) {
   const named = { "+": new Set<string>(), "-": new Set<string>() };
   for (const l of changedLines(h)) {
-    const name = VERSION.exec(l.text)?.[1];
+    const name = l.text.length > LONG ? "" : VERSION.exec(l.text)?.[1];
     if (!name) {
       return false;
     }
