@@ -38,8 +38,14 @@ export function tally(
 
 /** Whether a hunk only moves whitespace, worked out once a hunk: the panels ask on every render. */
 const spaced = new WeakMap<Hunk, boolean>();
-const space = (h: Hunk) =>
-  spaced.get(h) ?? (spaced.set(h, spaceOnly(h.lines)), spaced.get(h)!);
+const space = (f: FileChange, h: Hunk) =>
+  spaced.get(h) ?? (spaced.set(h, spaceOnly(h.lines, f.path)), spaced.get(h)!);
+/** Whether a file's lines are all that changed of it: a new name or mode is no space, nor are bytes that read alike (its blob). */
+const linesOnly = (f: FileChange) =>
+  f.status === "modified" &&
+  !f.retyped &&
+  !f.blob &&
+  f.executable === undefined;
 
 /** The noise a changed file, or a hunk of it, is apart from being reviewed: a test, generated, deleted, whitespace alone. */
 export const noiseOf = (
@@ -50,11 +56,10 @@ export const noiseOf = (
   ...(isTest(f.path) ? (["tests"] as const) : []),
   ...(gen(f.path) ? (["generated"] as const) : []),
   ...(f.status === "deleted" ? (["deleted"] as const) : []),
-  ...((
-    hunk === undefined
-      ? f.hunks.length > 0 && f.hunks.every(space)
-      : hunk >= 0 && space(f.hunks[hunk]!)
-  )
+  ...(linesOnly(f) &&
+  (hunk === undefined
+    ? f.hunks.length > 0 && f.hunks.every((h) => space(f, h))
+    : hunk >= 0 && space(f, f.hunks[hunk]!))
     ? (["space"] as const)
     : []),
 ];

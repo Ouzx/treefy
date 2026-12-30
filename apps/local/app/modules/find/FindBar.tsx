@@ -543,7 +543,10 @@ async function linesIn(
   const split = list.classList.contains("split");
   const ws = hidden.value.includes("space");
   const lines = body(h.lines);
-  const [a, b] = [rowOf(lines, i, split, ws), rowOf(lines, j, split, ws)];
+  const [a, b] = [i, j].map((n) => rowOf(lines, n, split, ws, file)) as [
+    number,
+    number,
+  ];
   const [k, last] = [Math.min(a, b), Math.max(a, b)];
   const pane = scrollerOf(list);
   if (pane) {

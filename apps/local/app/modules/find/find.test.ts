@@ -200,20 +200,20 @@ describe("rowOf: the row a hunk's line draws in, so the list brings it into view
 
   test("in one column, its place; with whitespace hidden, a removed line re-indented reads as the added one beside it", () => {
     expect(
-      [0, 1, 2, 3, 4, 5].map((i) => rowOf(lines, i, false, false))
+      [0, 1, 2, 3, 4, 5].map((i) => rowOf(lines, i, false, false, "a.ts"))
     ).toEqual([0, 1, 2, 3, 4, 5]);
     // Removed and added lines pair by place, b with c and "  c" with d: none is the other but for spaces, so nothing folds
-    expect(rowOf(lines, 5, false, true)).toBe(5);
+    expect(rowOf(lines, 5, false, true, "a.ts")).toBe(5);
     const re = [" a", "-  b", "+b", " c"];
-    expect([0, 1, 2, 3].map((i) => rowOf(re, i, false, true))).toEqual([
+    expect([0, 1, 2, 3].map((i) => rowOf(re, i, false, true, "a.ts"))).toEqual([
       0, 1, 1, 2,
     ]);
   });
 
   test("old beside new, the row that holds it on either side", () => {
-    expect([0, 1, 2, 3, 4, 5].map((i) => rowOf(lines, i, true, false))).toEqual(
-      [0, 1, 2, 1, 2, 3]
-    );
+    expect(
+      [0, 1, 2, 3, 4, 5].map((i) => rowOf(lines, i, true, false, "a.ts"))
+    ).toEqual([0, 1, 2, 1, 2, 3]);
   });
 });
 

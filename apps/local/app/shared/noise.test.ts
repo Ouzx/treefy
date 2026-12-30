@@ -52,5 +52,18 @@ describe("tally: how many of a list are each kind of noise", () => {
     expect(
       tally([[{ ...f, hunks: [f.hunks[0]!] }, false]], generated([])).space
     ).toBe(1);
+    // More than its lines changed: a new name, a new mode, or bytes that read alike
+    for (const more of [
+      { status: "renamed", from: "src/b.ts" },
+      { executable: true },
+      { blob: "1f" },
+    ] as const) {
+      expect(
+        tally(
+          [[{ ...f, hunks: [f.hunks[0]!], ...more }, false, 0]],
+          generated([])
+        ).space
+      ).toBe(0);
+    }
   });
 });

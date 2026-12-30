@@ -50,8 +50,8 @@ export function Lines({
   // With whitespace hidden (w), a removed line and the added one that is it but for spaces read as one unchanged line
   const ws = hidden.value.includes("space");
   const same = useMemo(
-    () => (ws ? respaced(lines) : new Map<number, number>()),
-    [lines, ws]
+    () => (ws ? respaced(lines, path) : new Map<number, number>()),
+    [lines, path, ws]
   );
   // The rows shown, each a line of the hunk's
   const shown = useMemo(() => {

@@ -279,8 +279,8 @@ export function Split({
   // A removed line beside the added one that is it but for spaces: one row, as respaced pairs them
   const ws = hidden.value.includes("space");
   const same = useMemo(
-    () => (ws ? respaced(lines) : new Map<number, number>()),
-    [lines, ws]
+    () => (ws ? respaced(lines, path) : new Map<number, number>()),
+    [lines, path, ws]
   );
   const pins = useMemo(
     () =>

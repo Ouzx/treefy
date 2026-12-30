@@ -162,12 +162,13 @@ export function rowOf(
   lines: readonly string[],
   i: number,
   split: boolean,
-  ws: boolean
+  ws: boolean,
+  path: string
 ) {
   if (split) {
     return sideRows(lines).findIndex(([a, b]) => a === i || b === i);
   }
-  const same = ws ? respaced(lines) : new Map<number, number>();
+  const same = ws ? respaced(lines, path) : new Map<number, number>();
   const gone = new Set(same.values());
   const to = gone.has(i) ? [...same].find(([, b]) => b === i)![0] : i;
   let k = 0;

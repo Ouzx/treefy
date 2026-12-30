@@ -30,7 +30,7 @@ export function weigh(
       continue;
     }
     // A line only re-indented, and the line it was, weigh nothing
-    const same = respaced(c.lines);
+    const same = respaced(c.lines, c.path);
     const quiet = new Set([...same.keys(), ...same.values()]);
     c.lines.forEach((l, k) => {
       if (/^[+-]/.test(l) && !GLUE.test(l.slice(1)) && !quiet.has(k)) {

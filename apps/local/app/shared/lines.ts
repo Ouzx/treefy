@@ -246,10 +246,11 @@ export function sideRows(
 export function rewritten(lines: readonly string[]) {
   const gone = lines.filter((l) => l[0] === "-").length;
   const come = lines.filter((l) => l[0] === "+").length;
+  // By how its lines look alone, whatever its language: nothing is hidden by it
   return (
     gone >= 3 &&
     come >= 3 &&
-    (gone + come - 2 * respaced(lines).size) * 2 >= lines.length
+    (gone + come - 2 * respaced(lines, "a.ts").size) * 2 >= lines.length
   );
 }
 
