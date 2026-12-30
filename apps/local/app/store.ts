@@ -1182,15 +1182,19 @@ export async function putNote(note: Note) {
 }
 /** Deletes a note: what it was as the store held it then, a reply your agent wrote since the page read it in it, for undo to bring back. */
 export async function dropNote(id: string) {
+  // In the project it was written in, another opened meanwhile
+  const at = name.value;
   const session = notes.value.find((n) => n.id === id)?.session;
   const was = session
-    ? (await src.value.notes(name.value, session).catch(() => [])).find(
+    ? (await src.value.notes(at, session).catch(() => [])).find(
         (n) => n.id === id
       )
     : undefined;
-  await src.value.deleteNote(name.value, id);
-  notes.value = notes.value.filter((n) => n.id !== id);
-  void loadNotes(true);
+  await src.value.deleteNote(at, id);
+  if (name.value === at) {
+    notes.value = notes.value.filter((n) => n.id !== id);
+    void loadNotes(true);
+  }
   return was;
 }
 /** Names a review session, or with no words takes its name away: the list and the panel show it, and `treefy notes --sessions`. */

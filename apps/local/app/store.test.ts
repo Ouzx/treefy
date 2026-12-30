@@ -681,11 +681,19 @@ test("a note deleted is given back as the store held it, so its undo brings back
   store.src.value = {
     ...was,
     notes: async () => [held],
-    deleteNote: async (_: string, id: string) => void deleted.push(id),
+    deleteNote: async (of: string, id: string) =>
+      void deleted.push(`${of}: ${id}`),
   } as Source;
   store.notes.value = [page];
   expect(await store.dropNote("n1")).toEqual(held);
-  expect(deleted).toEqual(["n1"]);
+  // Another project opened while the store is asked: it's deleted where it was written
+  const at = store.name.value;
+  store.notes.value = [page];
+  const gone = store.dropNote("n1");
+  store.name.value = "other";
+  await gone;
+  expect(deleted).toEqual([`${at}: n1`, `${at}: n1`]);
+  store.name.value = at;
   store.src.value = was;
 });
 
