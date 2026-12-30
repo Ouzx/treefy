@@ -613,6 +613,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     the verdict's and the look's types beside your review's, in the core, so the server needs none of the UI's code (packages/core/src/marks.ts, packages/core/src/marks.ts#Verdict, packages/core/src/marks.ts#Seen, packages/core/src/marks.ts#Reviewed)
 │   │   │     G, anywhere, opens the next of Overview's Your turn, in its order and by its sorting, so never one that waits on your agent; found by the copies kept, else by reading each anew (apps/local/app/modules/overview/turns.ts#nextYours, apps/local/modules/review/review.routes.ts#reviewRoutes)
 │   │   │     and the rest of its file (apps/local/app/modules/review/Verdict.tsx)
+│   │   │     a branch with no PR in the list here has GitHub asked again before its verdict goes, and where it can't be, that's said; files checked while no PR is known are marked Viewed with the first check once there is one (apps/local/app/modules/review/Verdict.tsx#onPr, apps/local/app/modules/review/Verdict.tsx#tellViewed)
 │   │   └── Its commits → a branch's, all, one, or a range with shift, picked by C; the tree of those, the marks, verdict and turn the branch's → apps/local/app/modules/review/Commits.tsx#Commits
 │   │         (apps/local/app/modules/review/picked.ts#picked, apps/local/app/modules/review/picked.ts#pickOf); the files read at the commits picked (apps/local/app/store.ts#shown)
 │   │         shift stretches the range from the commit picked last in that branch, each branch its own

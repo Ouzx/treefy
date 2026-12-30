@@ -694,6 +694,51 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     expect(said().at(-1)).toBe("Not marked Viewed on GitHub: gh: offline");
   });
 
+  test("Viewed: what's checked while no PR is known is told with the first check once there is one", async () => {
+    const had = graph.value!;
+    inside.value = { at: "tea-timer", graphs: [] };
+    graph.value = { ...had, g: { ...had.g, prs: [] } };
+    tellViewed(ENTRY, []);
+    tellViewed(ENTRY, ["a.ts"]);
+    await settle();
+    expect(posted).toEqual([]);
+    graph.value = had;
+    tellViewed(ENTRY, ["a.ts", "b.ts"]);
+    await settle();
+    expect(asks()).toEqual([[true, "a.ts", "b.ts"]]);
+  });
+
+  test("a branch with no PR in the list here has GitHub asked again before its verdict; where it can't be, that's said", async () => {
+    const had = graph.value!;
+    inside.value = { at: "tea-timer", graphs: [] };
+    const none = { ...had, g: { ...had.g, prs: [] } };
+    const asked: unknown[] = [];
+    let now = had.g;
+    src.value = {
+      ...src.value,
+      prs: async (_: string, again: boolean) => (asked.push(again), now),
+    } as unknown as Source;
+    graph.value = none;
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(asked).toEqual([true]);
+    expect(posted.map((p) => p[1])).toEqual(["review"]);
+    // Back, and GitHub away now
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    posted = [];
+    now = { ...had.g, prs: [], source: "local" };
+    graph.value = none;
+    project.value = {
+      ...project.value!,
+      github: "https://github.com/o/tea-timer",
+    };
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect(posted).toEqual([]);
+    expect(said().at(-1)).toMatch(/^Kept here, and not sent to GitHub: /);
+  });
+
   test("Viewed: a failure keeps what it held, and what was checked while it waited, for the next check", async () => {
     let fail = () => {};
     tellViewed(ENTRY, []);

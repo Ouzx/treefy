@@ -133,8 +133,14 @@ async function onPr(
   const given = verdicts.value[entry]?.at;
   // A workspace's own may be read before those of the repos in it
   const read = graph.value?.at === at && inside.value?.at === at;
-  if (!read && src.value?.act) {
-    await readPrs().catch(() => {});
+  const its = () => (prsHere().get(entry) ?? []).filter((p) => p.number);
+  // With none for a branch in the list here, it may be older than its PR: GitHub is asked again
+  const sends =
+    !!src.value?.act &&
+    entry.startsWith("branch:") &&
+    settings.value.ghVerdict !== "never";
+  if (src.value?.act && (!read || (sends && !its().length))) {
+    await readPrs(read).catch(() => {});
   }
   if (name.value !== at || verdicts.value[entry]?.at !== given) {
     return;
@@ -169,6 +175,22 @@ async function onPr(
       : [];
   });
   if (!prs.length || !src.value?.act) {
+    // Not known is never none
+    if (
+      kind &&
+      sends &&
+      !its().length &&
+      graphs.value.some(
+        (g) =>
+          g.source === "local" &&
+          r.repos.some((x) => x.path === (g.repo ?? "")) &&
+          (g.repo ? project.value?.inner?.[g.repo] : project.value?.github)
+      )
+    ) {
+      toast(
+        "Kept here, and not sent to GitHub: its PRs couldn't be read, so whether this has one isn't known"
+      );
+    }
     return;
   }
   if (!kind) {
@@ -321,10 +343,15 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
         t.repos.map((x) => x.path),
         path
       );
+    // Those of a repo with no PR known are told with the first check made once it has one
+    const waits: (() => void)[] = [];
     for (;;) {
       const turns = viewedTurns(t.sent, t.now);
       const [first] = turns;
       if (!first) {
+        for (const back of waits) {
+          back();
+        }
         return;
       }
       // Those of one repo and one way in one ask, as a step checked whole is dozens
@@ -340,6 +367,11 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
       const pr = prs.find((p) => (p.repo ?? "") === repo);
       const read = t.repos.find((x) => x.path === repo);
       if (!pr?.number || !read) {
+        waits.push(() => {
+          for (const path of paths) {
+            t.sent[viewed ? "delete" : "add"](path);
+          }
+        });
         continue;
       }
       try {
@@ -363,6 +395,9 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
         failing = true;
         for (const path of paths) {
           t.sent[viewed ? "delete" : "add"](path);
+        }
+        for (const back of waits) {
+          back();
         }
         return;
       }
