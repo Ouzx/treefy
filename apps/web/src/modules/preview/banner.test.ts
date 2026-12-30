@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -50,5 +52,20 @@ describe(banner, () => {
     expect(body).not.toMatch(/\sstyle=|\son[a-z]+=/u);
     expect(body.match(/<script>/gu)).toHaveLength(1);
     expect(head.match(/<style>/gu)).toHaveLength(1);
+  });
+
+  it("takes its height off the app by what the app measures the window with, so no page scrolls for it", () => {
+    const base = readFileSync(
+      path.resolve(
+        import.meta.dirname,
+        "../../../../local/app/shared/base.css"
+      ),
+      "utf-8"
+    );
+
+    expect(base).toContain("--vh: calc(1vh / var(--zoom));");
+    expect(banner("en").head).toContain(
+      "--vh: calc(1vh / var(--zoom, 1) - var(--try) / 100);"
+    );
   });
 });

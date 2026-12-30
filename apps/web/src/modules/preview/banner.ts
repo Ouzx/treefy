@@ -8,16 +8,17 @@ import { m } from "@orkide/i18n/messages";
  * by their hashes (`policy`).
  *
  * It sticks to the top, over the app's own sticky bar, and takes its height off the app, so nothing hides under it and the page
- * never scrolls for it. The app's stylesheet (apps/local/app/styles.css) makes a full-height view the window less `--top`, its two
- * bars' 101px, fills the window with `#app` and sticks `.topbar` to the top: here `--top` adds the banner, `#app` fills what's left
- * and the bar sticks under the banner. Its script keeps the banner's height in `--try` as it wraps, and closed, it's gone, for the
+ * never scrolls for it. The app measures the window by `--vh`, a hundredth of its height (apps/local/app/shared/base.css), fills it
+ * with `#app`, sticks `.topbar` to the top and hangs its find bar there: here `--vh` leaves the banner out, `#app` fills what's left
+ * and the two stand under the banner. Its script keeps the banner's height in `--try` as it wraps, and closed, it's gone, for the
  * rest of the tab's session.
  */
 
 const STYLE = `
-:root { --try: 41px; --top: calc(101px + var(--try)); }
+:root { --try: 41px; --vh: calc(1vh / var(--zoom, 1) - var(--try) / 100); }
 #app { min-height: calc(100% - var(--try)); }
 .topbar { top: var(--try); }
+.fd { margin-top: var(--try); }
 .try-bar {
   position: sticky;
   top: 0;

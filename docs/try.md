@@ -16,6 +16,7 @@ A preview: `/try/<sample>` opens a prebuilt snapshot of the app on a sample repo
 ├── 4. The banner → a demo on a sample, and a way to install treefy for your own repo; added as the page streams through, so no snapshot is rebuilt for it → apps/web/src/modules/preview/banner.ts#withBanner
 │   ├── Allowed in → the policy gains the hashes of the banner's own style and script → apps/web/src/modules/preview/banner.ts#policy
 │   └── It sticks above the app's own bar and gives its height back to the app, closing for the rest of the tab's session
+│         by what the app measures the window with, so no page scrolls for it (apps/web/src/modules/preview/banner.ts, apps/local/app/shared/base.css)
 ├── 5. Served → the page with the policy as its CSP and `private, max-age=60`; this Worker never caches it, so every open is counted → apps/web/src/worker.ts
 ├── 6. Counted → a `preview_open` event with the sample's name, sent with the visitor's address, agent and country, so bots stay out ← see [[docs/downloads]]
 └── 7. Changed → a new snapshot is an upload to the bucket; its notice purges the cached pages ← see [[docs/publish-previews]]

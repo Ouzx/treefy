@@ -171,7 +171,10 @@ function page(dist: string, data: string) {
     /<script\b([^>]*?)\s+src="([^"]*)"([^>]*)><\/script>/gi,
     (tag, before: string, src: string, after: string) =>
       local(src)
-        ? `<script${before}${after}>${read(src).replaceAll(/<(\/script|!--)/gi, "\\x3C$1")}</script>`
+        ? // A NUL as an escape: a page's parser reads one as another character, so the code is another and its policy's hash (/try) refuses it
+          `<script${before}${after}>${read(src)
+            .replaceAll(/<(\/script|!--)/gi, "\\x3C$1")
+            .replaceAll("\0", String.raw`\x00`)}</script>`
         : tag
   );
 }
