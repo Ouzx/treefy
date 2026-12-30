@@ -6,7 +6,7 @@ import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
 import { savePrereview } from "../shared/notes";
-import { open } from "./open";
+import { open, still } from "./open";
 import { test } from "./test";
 
 /** The app's frame and the Wizard (ADR-156): what a press, a key and a scroll do there. */
@@ -252,6 +252,8 @@ test.describe("a press never moves what it's on from under the pointer", () => {
   }) => {
     await open(page, `#wizard?entry=${steep}&step=9`);
     const row = page.locator(".wfold").first();
+    await row.waitFor();
+    await still(page);
     const at = (await row.boundingBox())!;
     const line = page.locator(".wfold-h").first();
     let on = false;
@@ -1003,6 +1005,7 @@ test.describe("your agent commits while you read", () => {
     // Where it is on screen, not how far the pane is scrolled: a card above it may grow as its file comes
     const top = () => card.evaluate((el) => el.getBoundingClientRect().top);
     await page.waitForTimeout(700);
+    await still(page);
     const was = await top();
     expect(await read.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
     await committed(
@@ -1496,7 +1499,7 @@ test("a dialog's Esc is a press too, drawn as the key alone, and Tab stays in it
   await page.keyboard.press("F1");
   const key = page.locator(".modal .mh kbd");
   await key.waitFor();
-  await page.waitForTimeout(400);
+  await still(page);
   const box = await key.boundingBox();
   const close = page.getByRole("dialog").getByRole("button", { name: "Close" });
   // As it stands with no button around it

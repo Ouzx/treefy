@@ -48,6 +48,21 @@ export async function open(
   await page.waitForTimeout(800);
 }
 
+/**
+ * Waits till nothing on the page is on its way to its place: a view comes in from 6 px lower, later than `open` waits on a busy machine,
+ * and where something is measured before that is no place to hold it to. What never ends, as a picture that moves, isn't waited for.
+ */
+export const still = (page: Page) =>
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (a) =>
+          a.playState !== "running" ||
+          a.effect?.getComputedTiming().endTime === Infinity
+      )
+  );
+
 /** What sticks out of the window, past what clips it: none on a page laid out right. */
 export const overflow = (page: Page) =>
   page.evaluate(() => {

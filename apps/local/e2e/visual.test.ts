@@ -12,7 +12,7 @@ import type { Page } from "@playwright/test";
 
 import { dropFile, saveTaskLine } from "../shared/notes";
 import { arrange } from "../shared/tasks";
-import { drawn, open, overflow } from "./open";
+import { drawn, open, overflow, still } from "./open";
 import { test } from "./test";
 
 const views = {
@@ -1813,6 +1813,7 @@ for (const width of widths) {
         const row = page.locator(".ix-row", { hasText: "#12" });
         await row.scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);
+        await still(page);
         const r = (await row.boundingBox())!;
         await page.mouse.move(
           x > 0 ? r.x + x : r.x + r.width + x,
@@ -1927,6 +1928,8 @@ test.describe("Files says what the code is, not which docs name it (ADR-157)", (
   }) => {
     await open(page, views.files);
     const line = page.locator('.vbody .fl[data-line="8"]');
+    await line.waitFor();
+    await still(page);
     const y = (await line.boundingBox())!.y;
     await line.hover();
     await page.waitForTimeout(300);
@@ -3869,6 +3872,7 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
         .evaluate((h) => Math.round(h.getBoundingClientRect().top));
     await expect(page.locator(".mo-card .mo-row")).toHaveCount(2);
     await expect(page.locator(".mo-card h2, .mo-card .mo-head")).toHaveCount(0);
+    await still(page);
     expect(await top("Merge order")).toBe(await top("What's next"));
   });
 
@@ -5571,6 +5575,7 @@ test.describe("what a view reads itself follows the files as the server tells a 
     await page.waitForTimeout(400);
     const at = await page.locator(".onerow.sel").textContent();
     const line = page.locator(".chg:has(.cl)").last();
+    await still(page);
     const was = (await line.boundingBox())!.y;
     more = "\n+└── a biscuit with it";
     await page.evaluate(() => dispatchEvent(new Event("told")));
