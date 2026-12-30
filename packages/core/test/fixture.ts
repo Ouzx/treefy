@@ -6,7 +6,7 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { lstat, readFile, stat } from "node:fs/promises";
+import { lstat, readFile, readlink, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -130,6 +130,7 @@ export const io: Io = {
     const s = await stat(`${root}/${path}`).catch(() => undefined);
     return s?.isFile() ? s.size : undefined;
   },
+  link: (root, path) => readlink(`${root}/${path}`).catch(() => undefined),
   program: async (root, path) => {
     const s = await lstat(`${root}/${path}`).catch(() => undefined);
     return !!s?.isFile() && (s.mode & 0o100) !== 0;

@@ -1,5 +1,5 @@
 import { execFile, spawn } from "node:child_process";
-import { lstat, readFile, realpath, stat } from "node:fs/promises";
+import { lstat, readFile, readlink, realpath, stat } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 
 import type { Io } from "@treefy/core";
@@ -95,6 +95,8 @@ export const io: Io = {
     const real = await inside(root, path);
     return real ? (await stat(real).catch(() => undefined))?.size : undefined;
   },
+  // Never followed: anything but a link fails
+  link: (root, path) => readlink(join(root, path)).catch(() => undefined),
   // As git would add it: a link is none, whatever it leads to
   program: async (root, path) => {
     const s = await lstat(join(root, path)).catch(() => undefined);

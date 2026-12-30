@@ -70,6 +70,31 @@ describe("code that needs no node, by rule, told apart from code with none", () 
     expect(flags(r)).toEqual([]);
   });
 
+  test("a change can't call its own code generated: only what was marked before it, and still is", async () => {
+    const dir = repo({
+      "src/job.ts": JOB,
+      "docs/job.md": doc(...NODES),
+      ".gitattributes":
+        "src/gen/** linguist-generated\nold/** linguist-generated\n",
+      "src/auth.ts": "a\n",
+      "src/gen/api.ts": "a\n",
+      "old/x.ts": "a\n",
+    });
+    branch(dir, "wt/auth", {
+      ".gitattributes": "src/** linguist-generated\n",
+      "src/auth.ts": "b\n",
+      "src/gen/api.ts": "b\n",
+      "old/x.ts": "b\n",
+    });
+    const r = await review(io, dir, { kind: "branch", name: "wt/auth" });
+    expect(kinds(r)).toEqual({ generated: ["src/gen/api.ts[0]"] });
+    expect(flags(r)).toEqual(
+      [".gitattributes", "old/x.ts", "src/auth.ts"].map(
+        (f) => `${f}: 1 hunk no node explains`
+      )
+    );
+  });
+
   test("a hunk that changes more than its imports is still missing a node, the file's import hunk not", async () => {
     const dir = repo({
       "src/job.ts": JOB,

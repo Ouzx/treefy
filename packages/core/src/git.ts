@@ -43,6 +43,8 @@ export interface Io {
   size?(root: string, path: string): Promise<number | undefined>;
   /** Whether it is a file its owner may run, for one git doesn't track yet; never a link. Without it, none is said to be. */
   program?(root: string, path: string): Promise<boolean>;
+  /** Where a link leads, as it's written in it; undefined for anything that isn't one. Without it, an untracked link reads as the file it leads to. */
+  link?(root: string, path: string): Promise<string | undefined>;
   /**
    * The text of each file named `<commit>:<path>` in the repo at `dir`, in the names' order, undefined for one that isn't there: read by
    * one git, however many. Without it, each is a `git show` of its own (review/repo.ts#texts).

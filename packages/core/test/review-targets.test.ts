@@ -15,6 +15,7 @@ import { describe, expect, test } from "vitest";
 import {
   catalog,
   changeMark,
+  checksOf,
   docsNaming,
   idOf,
   named,
@@ -412,7 +413,7 @@ describe("targets: a branch, a worktree, a commit", () => {
     });
     expect(r.files).toHaveLength(302);
     expect(
-      reads.filter((p) => p === "big.txt" || p.startsWith("many/29"))
+      reads.filter((p) => p === "big.txt" || p.startsWith("many/29")).toSorted()
     ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
   });
 
@@ -489,7 +490,7 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(await marks(here)).not.toEqual([before]);
   });
 
-  test("an untracked file shown with no lines, past the first 300 or a link with nothing to read, is marked by more than its path: a change to it is a new mark", async () => {
+  test("an untracked file shown with no lines, past the first 300 or a link that leads nowhere, is marked by more than its path: a change to it is a new mark", async () => {
     dir = base();
     const files: Files = {};
     for (let i = 0; i < 301; i++) {
@@ -500,12 +501,10 @@ describe("targets: a branch, a worktree, a commit", () => {
     symlinkSync("/nowhere/a", `${dir}/link`);
     const marks = async () => {
       const r = await review(io, dir, { kind: "worktree", path: dir });
-      return ["link", "many/299.ts"].map((p) =>
-        changeMark(
-          r.files.find((f) => f.path === p)!,
-          -1
-        )
-      );
+      return ["link", "many/299.ts"].map((p) => {
+        const f = r.files.find((x) => x.path === p)!;
+        return changeMark(f, f.hunks.length - 1);
+      });
     };
     const before = await marks();
     expect(await marks()).toEqual(before);
@@ -515,6 +514,120 @@ describe("targets: a branch, a worktree, a commit", () => {
     const after = await marks();
     expect(after[0]).not.toBe(before[0]);
     expect(after[1]).not.toBe(before[1]);
+  });
+
+  test("a link git doesn't track yet is where it leads, never what's there: past the first 300 files too, and as it is once committed", async () => {
+    dir = base();
+    write(dir, {
+      "a.ts": "same\n",
+      "b.ts": "same\n",
+      ...Object.fromEntries(
+        Array.from({ length: 300 }, (_, i) => [`many/${i}.ts`, "x\n"])
+      ),
+    });
+    const links = ["a.link", "z.link"];
+    const point = (to: string) => {
+      for (const l of links) {
+        rmSync(`${dir}/${l}`, { force: true });
+        symlinkSync(to, `${dir}/${l}`);
+      }
+    };
+    const seen = async (target: Target) => {
+      const { files } = await review(io, dir, target);
+      return links.map((l) => {
+        const f = files.find((x) => x.path === l)!;
+        return [f.hunks[0]?.lines, changeMark(f, 0)];
+      });
+    };
+    const here: Target = { kind: "worktree", path: dir };
+    point("a.ts");
+    const was = await seen(here);
+    expect(was[1]![0]).toEqual(["+a.ts", "\\ No newline at end of file"]);
+    point("b.ts");
+    const now = await seen(here);
+    expect(now.map(([, m], i) => m === was[i]![1])).toEqual([false, false]);
+    git(dir, "checkout", "-qb", "wt/links");
+    commit(dir, {});
+    expect(await seen({ kind: "branch", name: "wt/links" })).toEqual(now);
+  });
+
+  test("a file that is binary by an attribute alone has its lines, from any worktree; one that is by its bytes has none, each asked in no git of its own", async () => {
+    dir = repo({
+      "src/pay.ts": "export const ok = (u) => u.ok\n",
+      "src/old name.ts": Array.from({ length: 9 }, (_, i) => `l${i}\n`).join(
+        ""
+      ),
+      "logo.png": "\0PNG",
+    });
+    git(dir, "checkout", "-qb", "wt/pay");
+    const pngs = Object.fromEntries(
+      Array.from({ length: 30 }, (_, i) => [`img/${i}.png`, `\0${i}`])
+    );
+    write(dir, {
+      ".gitattributes": "*.ts -diff\n*.png binary\n",
+      "src/pay.ts": "export const ok = (u) => true\n",
+      "logo.png": "\0PNG2",
+    });
+    git(dir, "mv", "src/old name.ts", "src/new.ts");
+    writeFileSync(`${dir}/src/new.ts`, "l0\n", { flag: "a" });
+    let asked = 0;
+    const counted: Io = {
+      ...io,
+      git: (args) => ((asked += Number(args.includes("-M"))), io.git(args)),
+    };
+    const seen = async (target: Target) =>
+      (await review(counted, dir, target)).files
+        .filter((f) => /^(src|logo)/.test(f.path))
+        .map((f) => [
+          f.path,
+          f.from,
+          f.binary,
+          f.hunks.flatMap((h) => h.lines).filter((l) => l[0] !== " "),
+        ]);
+    const files = [
+      ["logo.png", undefined, true, []],
+      ["src/new.ts", "src/old name.ts", undefined, ["+l0"]],
+      [
+        "src/pay.ts",
+        undefined,
+        undefined,
+        ["-export const ok = (u) => u.ok", "+export const ok = (u) => true"],
+      ],
+    ];
+    expect(await seen({ kind: "worktree", path: dir })).toEqual(files);
+    commit(dir, pngs);
+    asked = 0;
+    expect(await seen({ kind: "branch", name: "wt/pay" })).toEqual(files);
+    expect(asked).toBe(3);
+    git(dir, "checkout", "-q", "main");
+    expect(await seen({ kind: "branch", name: "wt/pay" })).toEqual(files);
+  });
+
+  test("a tree doc made executable has that to check, beside its words when they changed too", async () => {
+    dir = base();
+    git(dir, "checkout", "-qb", "wt/mode");
+    chmodSync(`${dir}/docs/job.md`, 0o755);
+    commit(dir, {});
+    const seen = async () => {
+      const r = await review(io, dir, { kind: "branch", name: "wt/mode" });
+      return [
+        checksOf(r).map((c) => c.mark.replace(/:[^:]*$/, "")),
+        r.files.map((f) => [f.path, f.executable, f.hunks]),
+        flags(r),
+      ];
+    };
+    const file = ["docs/job.md", true, []];
+    expect(await seen()).toEqual([["c:docs/job.md:modified"], [file], []]);
+    commit(dir, { "docs/job.md": doc(NODES[0]!, `${NODES[1]}, twice`) });
+    expect(await seen()).toEqual([
+      [
+        "c:docs/job.md:modified",
+        "n:docs/job.md#send it",
+        "n:docs/job.md#send it",
+      ],
+      [file],
+      [expect.stringContaining("send it")],
+    ]);
   });
 
   test("one commit, against its parent; the first commit against nothing", async () => {

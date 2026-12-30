@@ -96,7 +96,14 @@ export async function load(io: Io, p: Part) {
     at,
     files,
     docs,
-    code: p.changes.filter((f) => !changed.has(f.path) || plain.has(f.path)),
+    // A tree doc's lines are its nodes' to show; a new mode is in none of them, so it's a change of the file, with no lines
+    code: p.changes.flatMap((f) =>
+      !changed.has(f.path) || plain.has(f.path)
+        ? [f]
+        : f.executable === undefined
+          ? []
+          : [{ ...f, hunks: [] }]
+    ),
     out: (path: string) => `${p.prefix}${path}`,
   };
 }

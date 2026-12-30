@@ -1,5 +1,5 @@
 import { garbled, patch } from "../git";
-import type { FileChange, Io } from "../git";
+import type { FileChange, Hunk, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
 import {
   baseOf,
@@ -67,15 +67,37 @@ async function blobsOf(
   return (await each(some, 8, ask)).flat();
 }
 
-/**
- * A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id, and a
- * link with no file inside the folder to read (one out of it, or dangling) by its own, as git would add it.
- */
+/** Lines that are all added, as git writes a new file's. */
+const added = (lines: string[], newline: boolean): Hunk[] => [
+  {
+    old: 0,
+    oldLines: 0,
+    new: 1,
+    newLines: lines.length,
+    context: "",
+    lines: [
+      ...lines.map((l) => `+${l}`),
+      ...(newline ? [] : ["\\ No newline at end of file"]),
+    ],
+  },
+];
+/** A link git doesn't track yet, as git will add it: where it leads is its one line, whatever is there. */
+const linkTo = (path: string, to: string): FileChange => ({
+  path,
+  status: "added",
+  hunks: added(to.split("\n"), false),
+});
+
+/** A file git doesn't track yet, as an added file: its lines, unless it is over 1 MB; that one and a binary by their blob id. */
 export async function untracked(
   io: Io,
   dir: string,
   path: string
 ): Promise<FileChange> {
+  const to = await io.link?.(dir, path);
+  if (to !== undefined) {
+    return linkTo(path, to);
+  }
   const big = ((await io.size?.(dir, path)) ?? 0) > BIG;
   const read = big ? "" : await io.read(dir, path);
   if (read === undefined) {
@@ -126,21 +148,7 @@ export async function untracked(
   if (!lines.length) {
     return { path, status: "added", hunks: [] };
   }
-  const end = newline ? [] : ["\\ No newline at end of file"];
-  return {
-    path,
-    status: "added",
-    hunks: [
-      {
-        old: 0,
-        oldLines: 0,
-        new: 1,
-        newLines: lines.length,
-        context: "",
-        lines: [...lines.map((l) => `+${l}`), ...end],
-      },
-    ],
-  };
+  return { path, status: "added", hunks: added(lines, newline) };
 }
 
 /**
@@ -154,6 +162,47 @@ export interface Part {
   head: string;
   tip?: string;
   changes: FileChange[];
+}
+
+/**
+ * What git's diff says changed, by `how` (DIFF, or a worktree's LIVE). A file it calls binary for an attribute alone (`-diff`, `binary`),
+ * which the change itself may have given it, has its lines: git is asked about those with no .gitattributes read, so by their bytes, then
+ * for the lines of the ones that are text. One that isn't stays as it is, never read out; so do all for a git before 2.41, which can't be asked so.
+ */
+async function compared(io: Io, dir: string, how: string[], revs: string[]) {
+  const ask = (before: string[], after: string[] = [], paths: string[] = []) =>
+    io.git([
+      "-C",
+      dir,
+      ...before,
+      ...how,
+      ...after,
+      ...revs,
+      ...(paths.length ? ["--", ...paths] : []),
+    ]);
+  const changes = patch(
+    await (how === LIVE ? lookingIn((...more) => ask([], more)) : ask([]))
+  );
+  const both = (list: FileChange[]) =>
+    list.flatMap((f) => (f.from ? [f.from, f.path] : [f.path]));
+  const shut = changes.filter((f) => f.binary);
+  if (!shut.length) {
+    return changes;
+  }
+  const bare = `--attr-source=${await emptyTree(io, dir)}`;
+  const some = Array.from({ length: Math.ceil(shut.length / 200) }, (_, i) =>
+    shut.slice(i * 200, (i + 1) * 200)
+  );
+  const read = await each(some, 4, async (list) => {
+    const text = patch(
+      await ask([bare, "--literal-pathspecs"], [], both(list)).catch(() => "")
+    ).filter((f) => !f.binary);
+    return text.length
+      ? patch(await ask(["--literal-pathspecs"], ["--text"], both(text)))
+      : [];
+  });
+  const lines = new Map(read.flat().map((f) => [f.path, f]));
+  return changes.map((f) => lines.get(f.path) ?? f);
 }
 
 /** The branch a PR merges into, as its ref: origin's copy, else the local one; none when neither is here. */
@@ -185,21 +234,20 @@ export async function parts(
       from ||
       (await run(dir, "rev-parse", "-q", "--verify", "HEAD")).trim() ||
       (await emptyTree(io, dir));
-    const changes = patch(
-      await lookingIn((...more) => run(dir, ...LIVE, ...more, base))
-    );
+    const changes = await compared(io, dir, LIVE, [base]);
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     );
     // Past the first ones read, each by its size and its blob id, so a change to it is a new mark, as long as it was or not
     const past = loose.slice(MANY);
+    const links = await Promise.all(past.map((path) => io.link?.(dir, path)));
     const sizes = await Promise.all(past.map((path) => io.size?.(dir, path)));
     // Only one with a size is a file in the folder: git would read a link to /dev/zero forever
     const blobs = new Map(
       await blobsOf(
         io,
         dir,
-        past.filter((_, i) => sizes[i] !== undefined)
+        past.filter((_, i) => links[i] === undefined && sizes[i] !== undefined)
       )
     );
     changes.push(
@@ -208,7 +256,11 @@ export async function parts(
       ))
     );
     for (const [i, path] of past.entries()) {
-      const [size, blob] = [sizes[i], blobs.get(path)];
+      const [size, blob, to] = [sizes[i], blobs.get(path), links[i]];
+      if (to !== undefined) {
+        changes.push(linkTo(path, to));
+        continue;
+      }
       changes.push({
         path,
         status: "added",
@@ -219,9 +271,9 @@ export async function parts(
       });
     }
     // The programs among them, as git will add them: where it is told that no file's mode counts, none
-    const added = new Set(loose);
+    const isNew = new Set(loose);
     const programs = await Promise.all(
-      changes.map((f) => added.has(f.path) && io.program?.(dir, f.path))
+      changes.map((f) => isNew.has(f.path) && io.program?.(dir, f.path))
     );
     if (
       programs.some(Boolean) &&
@@ -301,7 +353,7 @@ export async function parts(
         prefix,
         base,
         head,
-        changes: patch(await run(dir, ...DIFF, base, head)),
+        changes: await compared(io, dir, DIFF, [base, head]),
       },
     ];
   }
@@ -348,7 +400,7 @@ export async function parts(
       past.split("\n").map((l) => l.split(" ") as [string, string])
     );
     const tip = refs.flatMap((r) => tips.get(r) ?? [])[0];
-    const changes = patch(await run(dir, ...DIFF, base, head));
+    const changes = await compared(io, dir, DIFF, [base, head]);
     return [{ dir, prefix, base, head, ...(tip && { tip }), changes }];
   });
   const out: Part[] = found.flat();

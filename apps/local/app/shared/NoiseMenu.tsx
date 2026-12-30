@@ -15,27 +15,34 @@ import { store as kept } from "./util";
 export const hidden = signal<Noise[]>(kept.get<Noise[]>("treefy:hide", []));
 effect(() => kept.set("treefy:hide", hidden.value));
 
-/** Whether a review's paths are generated: lockfiles, and what the .gitattributes at its top and each repo's top mark, read at its head. */
+/** Whether a review's paths are generated: lockfiles, and what the .gitattributes at its top and each repo's top mark, before the change and in it: it can't call its own code generated. */
 export function useGenerated(r: Review) {
-  const [attrs, setAttrs] = useState<[string, string][]>([]);
+  const [sides, setSides] = useState<[string, string][][]>([]);
   useEffect(() => {
     let live = true;
     const entry = shown.value;
     const dirs = [...new Set(["", ...r.repos.map((x) => x.path)])];
-    void Promise.all(
-      dirs.map(async (dir): Promise<[string, string][]> => {
-        const text = await readFile(
-          dir ? `${dir}/.gitattributes` : ".gitattributes",
-          entry ? { entry, side: "head" } : undefined
-        );
-        return text ? [[dir, text]] : [];
-      })
-    ).then((found) => live && setAttrs(found.flat()));
+    const read = (side: "head" | "base") =>
+      Promise.all(
+        dirs.map(async (dir): Promise<[string, string][]> => {
+          const text = await readFile(
+            dir ? `${dir}/.gitattributes` : ".gitattributes",
+            entry ? { entry, side } : undefined
+          );
+          return text ? [[dir, text]] : [];
+        })
+      ).then((found) => found.flat());
+    void Promise.all([read("head"), read("base")]).then(
+      (found) => live && setSides(found)
+    );
     return () => {
       live = false;
     };
   }, [r]);
-  return useMemo(() => generated(attrs), [attrs]);
+  return useMemo(() => {
+    const gens = (sides.length ? sides : [[]]).map(generated);
+    return (path: string) => gens.every((gen) => gen(path));
+  }, [sides]);
 }
 
 /** Whether a file, or a hunk of it, is hidden as noise, `done` saying whether all of it is reviewed. */

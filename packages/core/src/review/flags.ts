@@ -53,16 +53,23 @@ export async function unexplained(
 ): Promise<{ flags: Flag[]; needless: Needless[] }> {
   const { p, at, files, code, out } = c;
   const must = guarded(c);
-  const gen = generated(
-    await Promise.all(
-      [...files["+"]]
-        .filter((f) => /(^|\/)\.gitattributes$/.test(f))
-        .map(async (f): Promise<[string, string]> => [
-          f.replace(/\/?\.gitattributes$/, ""),
-          (await at(p.head, f)) ?? "",
-        ])
-    )
-  );
+  const marked = async (rev: string, held: ReadonlySet<string>) =>
+    generated(
+      await Promise.all(
+        [...held]
+          .filter((f) => /(^|\/)\.gitattributes$/.test(f))
+          .map(async (f): Promise<[string, string]> => [
+            f.replace(/\/?\.gitattributes$/, ""),
+            (await at(rev, f)) ?? "",
+          ])
+      )
+    );
+  // Only what was marked before the change too: one can't call its own code generated
+  const [now, was] = await Promise.all([
+    marked(p.head, files["+"]),
+    marked(p.base, files["-"]),
+  ]);
+  const gen = (path: string) => now(path) && was(path);
   const flags: Flag[] = [];
   const spare: Needless[] = [];
   const by = Map.groupBy(links, (l) => l.file);
