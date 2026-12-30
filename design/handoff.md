@@ -44,7 +44,18 @@ Decided for the owner, his to change:
 - **A merge order's rows are no longer all as tall**: that was the hole.
 - **A title isn't asked for by `treefy ready`**, so no open branch is suddenly unready; the skill asks for it.
 
-Checked in the cloud, on another Chromium than Playwright's own: the whole visual suite ran by hand and all passed, some on a second run, but for how each page looked, as the recorded pictures are only on his PC. The speed budgets passed by hand too. The pre-push hook skipped both: run `pnpm --filter @treefy/local test:visual` and `test:speed` on his PC, and look at what the first says changed before `--update-snapshots`. The mod's typecheck was skipped too. No real GitHub and no real workspace was behind any check.
+Then, on Dec 30, over the fifteen:
+
+- **Two fresh reviews**, by agents that built none of it, found nine bugs, each made to happen first and fixed with a test. None had marked a change read when it wasn't. The worst: a page come back to by its tab turned "Since your last check" off; a kept place went to another node of the same name; a project that can't be read took down the timesheet of all.
+- **Speed.** One rule of the round's stylesheet had halved Review's scroll over 150 files; it's as in v0.45.0 again. What's past the view no longer holds up the page's first frame. The numbers are in [[design/calm-perf]].
+- **What was left of v0.45.0:** a section that only moved in its doc is no change, a star of its own in prose is marked, the plugin draws `commit#1a2b3c4`.
+- **Explain here**, in Diff's right-click menu, in a commit of its own, `50c8bcc6`: the owner hasn't said yes to it. Taken out by reverting that commit and the lines of `why.ts` in the last review's.
+
+Decided there: come back to a page by its tab and an old place gives way to what's new; "Open in …", a note and the find still bring all of the change back. A title of yours goes along as its task's branches join and leave, and is cleaned 30 days after they're gone. Two windows on one same change still share its places, the last one left winning.
+
+**The public pages are on `wt/pages`**, cut from this branch, so the app can be released without them: the README's words and pictures, the site, and two fixes without which the new app opens as a blank page at `/try`. Upload no snapshot of 0.45.0 or later built without those. The pictures come from a workspace made up for them, shoebox.
+
+Checked in the cloud, on another Chromium than Playwright's own: the whole visual suite and the speed budgets by hand, but not how each page looks, as the recorded pictures are only on his PC. The pre-push hook skipped both: run `pnpm --filter @treefy/local test:visual` and `test:speed` on his PC, and look at what the first says changed before `--update-snapshots`. Skipped too: the mod's typecheck, and the site's tests of `/try` and of downloads, as its API didn't start there. `/try` was opened with its own policy and banner instead. No real GitHub and no real workspace was behind any check.
 
 v0.45.0 is the calm overhaul: the app cut down to what a reviewer needs, then made faster and gone over by reviewers who had built none of it. It was built over v0.44.1 on Dec 25 to 27, in three rounds, each after the owner had used the one before.
 
@@ -60,7 +71,7 @@ What it costs, what keeps it fast and what the reviews found is in [[design/calm
 
 **Left, to pick up from:**
 
-- **Pictures and words of the old app.** The README's pictures, the site's text and pictures, and the snapshots under `/try` still show treefy before the overhaul. This release leaves them so, though the snapshots are usually built again with one: they are updated when the owner asks ([[docs/operations]]).
+- **Pictures and words of the old app.** The README's pictures, the site and the snapshots under `/try` show treefy before the overhaul until `wt/pages` is merged and the snapshots are built and uploaded again ([[docs/operations]]).
 - **A verdict on a real GitHub.** It goes there in a new way, as a review of the commit you read, and `gh` was a stand-in in every check. Approve one throwaway PR first.
 - **macOS and Windows.** The app was never opened there.
 
