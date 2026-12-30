@@ -1,6 +1,7 @@
 import { signal } from "@preact/signals";
 
 import { glide, gliding, letGo, placed, scrollerOf, YOURS } from "./camera";
+import { yourMove } from "./nav";
 import { still } from "./still";
 import { aim, zoomOf } from "./util";
 
@@ -24,8 +25,9 @@ export interface Slide {
 export const sliding = signal<Slide | undefined>(undefined);
 
 /**
- * Holds `el` where it is on screen for `ms` while what's over it changes its height, each frame before it's drawn: till a hand of yours
- * takes the pane, or it's on its way to what you picked.
+ * Holds `el` where it is on screen for `ms` while what's over it changes its height, each frame before it's drawn, and on till nothing
+ * has moved it for 12 frames, as a slow machine starts and ends a fold later: till a hand of yours takes the pane, or it's on its way
+ * to what you picked.
  */
 function hold(box: Element, el: Element, ms: number) {
   const y = el.getBoundingClientRect().top;
@@ -37,26 +39,30 @@ function hold(box: Element, el: Element, ms: number) {
       signal: stop.signal,
     });
   }
-  // The pane moved and what's held as far with it: another hand scrolled, the keys'. The browser moves the pane too, for what's drawn
-  // over the view on the way, and that isn't as far
+  // The pane moved and what's held as far with it, after a key of yours: that scrolled it. The browser moves the pane too, for what's
+  // drawn over the view on the way, and now and then as far as a fold moves what's held in the same frame
+  const yours = yourMove();
   let was = box.scrollTop;
+  let quiet = 0;
   const frame = () => {
     if (stop.signal.aborted || !el.isConnected || gliding(box)) {
       return;
     }
     const by = (el.getBoundingClientRect().top - y) / zoomOf();
     const moved = box.scrollTop - was;
-    if (Math.abs(moved) > 1 && Math.abs(by + moved) < 2) {
+    if (yours() && Math.abs(moved) > 1 && Math.abs(by + moved) < 2) {
       return stop.abort();
     }
+    quiet += 1;
     if (Math.abs(by) > 0.5) {
+      quiet = 0;
       box.scrollBy({ top: by, behavior: "instant" });
     }
     if (box.scrollTop !== was) {
       placed(box);
     }
     was = box.scrollTop;
-    if (performance.now() < end) {
+    if (performance.now() < end || quiet < 12) {
       requestAnimationFrame(frame);
     } else {
       stop.abort();

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { open } from "./open";
+import { open, rests } from "./open";
 import { test } from "./test";
 
 // Review as one page beside its tree (ADR-158), on a made-up bakery (e2e/bakehouse.ts): the two go together, and what you read never
@@ -106,7 +106,10 @@ const stands = (page: Page) =>
       steps: history.length,
     };
   });
-const rest = (page: Page, ms = 700) => page.waitForTimeout(ms);
+const rest = async (page: Page, ms = 700) => {
+  await page.waitForTimeout(ms);
+  await rests(page);
+};
 /** Puts the pointer over the page and turns the wheel, a notch at a time. */
 async function wheel(page: Page, notches: number, by = 120, gap = 30) {
   const r = (await page.locator(".chgpane").boundingBox())!;
@@ -175,21 +178,28 @@ async function strays(
       const from = el.getBoundingClientRect().top;
       const out = { most: 0, frames: 0, stop: false };
       Object.assign(window, { strays: out });
+      // As each frame is drawn: an observer of a size changed in it is told once all of it is laid out, before it's painted. A task after
+      // the frame may come after another one, and sees what that changed before the page has held it in place
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.cssText = "position: fixed; height: 1px; width: 1px";
+      const drawn = new ResizeObserver(() => {
+        out.frames += 1;
+        out.most = Math.max(
+          out.most,
+          el.isConnected
+            ? Math.abs(el.getBoundingClientRect().top - from)
+            : Infinity
+        );
+      });
+      drawn.observe(probe);
       const frame = () => {
-        const { port1, port2 } = new MessageChannel();
-        port1.onmessage = () => {
-          out.frames += 1;
-          out.most = Math.max(
-            out.most,
-            el.isConnected
-              ? Math.abs(el.getBoundingClientRect().top - from)
-              : Infinity
-          );
-        };
-        port2.postMessage(0);
-        if (!out.stop) {
-          requestAnimationFrame(frame);
+        if (out.stop) {
+          drawn.disconnect();
+          probe.remove();
+          return;
         }
+        probe.style.width = probe.style.width === "1px" ? "2px" : "1px";
+        requestAnimationFrame(frame);
       };
       frame();
     },
@@ -727,6 +737,37 @@ test.describe("what you read stays where it is", () => {
     for (const by of steps) {
       expect(Math.abs(by - 60)).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("on a machine that stalls as a card folds over it, till the fold is over", async ({
+    page,
+  }) => {
+    await read(page);
+    await row(page, "Old Bridge").click();
+    await rest(page);
+    await wheel(page, 4, 100);
+    await rest(page);
+    const card = page.locator(".chg", { hasText: "old-bridge.ts" }).first();
+    // Half a second with no frame, as the fold sets off
+    await card.evaluate((el) =>
+      el.querySelector(".ch")!.addEventListener(
+        "click",
+        () =>
+          requestAnimationFrame(() => {
+            const end = performance.now() + 500;
+            while (performance.now() < end) {
+              // the page's own work
+            }
+          }),
+        { once: true }
+      )
+    );
+    expect(
+      await strays(page, ".blk h3", "Church Hill", async () => {
+        await card.locator(".ch .fp").click();
+        await rest(page, 900);
+      })
+    ).toBeLessThanOrEqual(1);
   });
 
   test("its end is its end before it's drawn too; and in the middle of a card, what grows over the line read moves it no more than what grows over the card", async ({
