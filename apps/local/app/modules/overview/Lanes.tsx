@@ -6,7 +6,8 @@ import { laneEntry } from "../../shared/inbox";
 import type { Sorted } from "../../shared/inbox";
 import { pointer } from "../../shared/intent";
 import { repoName } from "../../shared/prs";
-import { hue, plural } from "../../shared/util";
+import { repoLine } from "../../shared/repo-colors";
+import { plural } from "../../shared/util";
 import { go, loadReview } from "../../store";
 import type { Lane, Lanes } from "../../types";
 import { SECTION } from "./sections";
@@ -155,8 +156,7 @@ export function LaneGraph({
   const height = row * ROW;
   const open = (x: Lane) => go({ view: "review", entry: laneEntry(x, dirty) });
   const keyOf = (p: Part, x: Lane) => `${p.repo}\0${x.name}`;
-  const tint = (p: Part) =>
-    several ? { "--repo": hue(repoName(p.repo)) } : {};
+  const tint = (p: Part) => (several ? { "--repo": repoLine(p.repo) } : {});
   return (
     <details class="card ix-sec lanes" open>
       <summary class="ix-head">

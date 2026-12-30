@@ -451,7 +451,7 @@ export function Shell() {
                   class="switch"
                   aria-busy={!p && !failure.value}
                 >
-                  <Avatar name={name.value || "treefy"} />
+                  <Avatar repo name={name.value || "treefy"} />
                   <span class="label" title={name.value}>
                     {name.value || "…"}
                   </span>

@@ -10,10 +10,10 @@ import { hit } from "../../shared/keys";
 import { works } from "../../shared/merge";
 import { PrMark } from "../../shared/PrMark";
 import { graphs, isWorkspace, repoName, routeTo } from "../../shared/prs";
+import { repoLine } from "../../shared/repo-colors";
 import { still } from "../../shared/still";
 import { nameTask } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
-import { hue } from "../../shared/util";
 import { go, src } from "../../store";
 import type { Pr } from "../../types";
 import { CheckDot } from "../prs/Prs";
@@ -83,7 +83,7 @@ const PrChip = ({ p }: { p: Pr }) => {
     <button
       type="button"
       class="mo-pr"
-      style={{ "--hue": hue(repo) }}
+      style={{ "--hue": repoLine(p.repo) }}
       onClick={() => go(routeTo(p))}
       title={p.title}
     >

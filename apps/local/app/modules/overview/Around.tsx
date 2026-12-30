@@ -37,7 +37,7 @@ export function Around({ about }: { about: About }) {
                 onClick={() => void openRepo(r)}
                 title={`Open ${r.name} here: ${r.path}`}
               >
-                <Avatar name={r.name} />
+                <Avatar repo name={r.name} />
                 <span class="ov-name">{r.name}</span>
                 {r.branch && (
                   <span class="ov-sub mono">

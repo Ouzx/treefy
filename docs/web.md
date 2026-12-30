@@ -898,6 +898,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │         a reference to code one too, by its symbol's or its file's name, wherever it stands: under a node, in its words, in a tree in full, in a doc in backticks or bare, in a PR's message in backticks alone; a press or Enter opens it over the page (apps/local/app/shared/bits.tsx#CodeChip, apps/local/app/shared/chips.ts#codeChip)
 │         the one under the pointer lights its like and its word in the code (apps/local/app/shared/lit.ts#lightChips)
 │         an avatar's color one lightness for every hue, so its initial reads (apps/local/app/shared/util.ts#hue)
+│         a workspace's repos in colors clearly apart, to a color-blind eye too, one a repo in the wave, the lanes, the chips and the avatars, a line's lighter on the dark theme; each its name's where none is near (ADR-171, apps/local/app/shared/repo-colors.ts#colorsOf, apps/local/app/shared/repo-colors.ts#repoLine, apps/local/app/shared/repo-colors.ts#projectColor, apps/local/app/modules/overview/Shares.tsx#tint)
 │         the review session in the app's own blue, a quiet emphasis: its tab, its header, the button that sends, no glow; in its composer, a note's kind in its color: must-fix red, question blue, FYI teal
 │         a switch between two or more is a line of words high, 26 px, and pressed from 6 px past its edge too (ADR-160, apps/local/app/shared/bits.tsx#Seg)
 │         one set of motion: controls ease, pills slide, checks draw in, folds ease, overlays open from their anchors

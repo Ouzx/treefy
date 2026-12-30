@@ -118,15 +118,21 @@ export const store = {
   },
 };
 
-/** A colour for a name, stable across renders, from a small palette of hues. */
-export function hue(name: string) {
+/** A number for a name, the same each time. */
+export function numberOf(name: string) {
   let h = 0;
   for (const c of name) {
     h = (h * 31 + c.charCodeAt(0)) >>> 0;
   }
-  // One lightness for every hue, so its white initial reads at 4.5:1 or more on any of them
-  return `oklch(53% 0.14 ${h % 360})`;
+  return h;
 }
+/** Where a name's color is around the wheel, in degrees. */
+export const angle = (name: string) => numberOf(name) % 360;
+/**
+ * A colour for a name, one lightness for every hue, so its white initial reads at 4.5:1 or more on any of them. A repo of a workspace has
+ * its own from repo-colors.ts, clearly apart from the others'.
+ */
+export const hue = (name: string) => `oklch(53% 0.14 ${angle(name)})`;
 
 /**
  * How much the app is zoomed (the Size setting, CSS zoom on the page): pointer positions and bounding boxes are in screen pixels,

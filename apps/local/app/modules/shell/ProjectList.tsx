@@ -184,7 +184,7 @@ export function ProjectList({
             }
           }}
         >
-          <Avatar name={n.name} />
+          <Avatar repo name={n.name} />
           {/* On one line, cut short past the menu's widest, whole in its tooltip */}
           <span class="pj-name" title={n.name}>
             {n.name}

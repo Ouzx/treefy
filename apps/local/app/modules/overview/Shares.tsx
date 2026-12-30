@@ -2,8 +2,8 @@ import { signal } from "@preact/signals";
 import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 import { repoName } from "../../shared/prs";
+import { repoLine } from "../../shared/repo-colors";
 import { under } from "../../shared/under";
-import { hue } from "../../shared/util";
 import { parted } from "./split";
 import type { Share } from "./split";
 
@@ -53,7 +53,7 @@ export function untell(now = false) {
 export const telling = () => !!shown.peek();
 
 /** What holds a repo's color: its row here, its part of the wave. */
-export const tint = (repo: string) => ({ "--repo": hue(repoName(repo)) });
+export const tint = (repo: string) => ({ "--repo": repoLine(repo) });
 
 /** Each repo's share in words, for who can't see the popover. */
 export const inWords = (shares: readonly Share[]) =>

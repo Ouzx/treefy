@@ -334,7 +334,7 @@ export function Palette() {
         label: n,
         hint: n === name.value ? "open now" : "a project",
         kind: "project",
-        icon: <Avatar name={n} />,
+        icon: <Avatar repo name={n} />,
         run: () => {
           if (n !== name.value) {
             go(home());

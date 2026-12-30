@@ -9,6 +9,7 @@ import type { CodeRef } from "./chips";
 import { Branch, Commit, Worktree } from "./icons";
 import { PrMark } from "./PrMark";
 import { prCalled } from "./prs";
+import { projectColor } from "./repo-colors";
 import { tip } from "./Tip";
 import { hue } from "./util";
 
@@ -35,8 +36,13 @@ export const Badge = ({
   </span>
 );
 
-export const Avatar = ({ name }: { name: string }) => (
-  <span class="avatar" style={{ background: hue(name) }} aria-hidden="true">
+/** A person's initial on their name's color, or a project's (`repo`) on its repo's. */
+export const Avatar = ({ name, repo }: { name: string; repo?: boolean }) => (
+  <span
+    class="avatar"
+    style={{ background: repo ? projectColor(name) : hue(name) }}
+    aria-hidden="true"
+  >
     {name.slice(0, 1).toUpperCase()}
   </span>
 );

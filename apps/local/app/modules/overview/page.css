@@ -78,7 +78,7 @@
   fill: color-mix(in srgb, var(--repo) 16%, transparent);
 }
 .hw-line.hw-repo {
-  stroke: color-mix(in srgb, var(--repo) 85%, var(--fg));
+  stroke: var(--repo);
 }
 .hw-line.hw-none {
   stroke: var(--border-2);
@@ -90,7 +90,7 @@
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--repo) 85%, var(--fg));
+  background: var(--repo);
   box-shadow: 0 0 0 1px var(--bg-2);
   translate: 0 -50%;
 }
