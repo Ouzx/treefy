@@ -255,6 +255,59 @@ test("Files is one of the menu's pages: from Diff at the line, on its side, and 
   }
 });
 
+test("a right-click as Files is still put back in its place, after Back: the menu stays as the app scrolls, and goes as you do", async ({
+  page,
+}) => {
+  await start(
+    page,
+    `#files?${BIG}&file=src%2Fmeta%2Fsnapshot.json&line=900&side=head`
+  );
+  const row = page.locator(".vbody .fl.target");
+  await expect(row).toBeVisible();
+  const y = await top(page, ".vbody");
+  expect(y).toBeGreaterThan(0);
+  await tab(page, "Diff");
+  await expect(row).toHaveCount(0);
+  // As soon as a line of it is drawn, the pane's scroll to its place still to be told: a busy machine has a right-click there
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      const el = document.querySelector(".vbody .fl .src");
+      if (el) {
+        seen.disconnect();
+        document.addEventListener(
+          "scroll",
+          () => Object.assign(window, { scrolled: true }),
+          { capture: true, once: true }
+        );
+        el.dispatchEvent(
+          new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            clientX: 700,
+            clientY: 300,
+          })
+        );
+      }
+    });
+    seen.observe(document, { childList: true, subtree: true });
+  });
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(() => top(page, ".vbody")).toBe(y);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { scrolled?: boolean }).scrolled
+    )
+  ).toBe(true);
+  await page.waitForTimeout(300);
+  const menu = page.locator(".mmenu");
+  await expect(
+    menu.getByRole("button", { name: "Open in Review" })
+  ).toBeVisible();
+  await page.mouse.move(700, 250);
+  await page.mouse.wheel(0, 200);
+  await expect(menu).toHaveCount(0);
+});
+
 test("in Files, a file the change leaves alone has no way to its pages", async ({
   page,
 }) => {

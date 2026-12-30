@@ -19,6 +19,7 @@ import { hit } from "../../shared/keys";
 import { afterOf } from "../../shared/lines";
 import { useLayer } from "../../shared/Modal";
 import { peek } from "../../shared/named";
+import { yourMove } from "../../shared/nav";
 import { tip } from "../../shared/Tip";
 import { copy, zoomOf } from "../../shared/util";
 import {
@@ -294,6 +295,14 @@ export function Mention() {
       was = !!n;
     });
     const away = () => (setPop(undefined), setMenu(undefined));
+    // The app scrolls too, as it puts a page back in its place after Back: only your own scroll closes the menu
+    let yours = yourMove();
+    const scrolled = () => {
+      setPop(undefined);
+      if (yours()) {
+        setMenu(undefined);
+      }
+    };
     const down = (e: PointerEvent) => {
       touch = e.pointerType === "touch";
       if (!(e.target as Element).closest?.(".mmenu")) {
@@ -331,6 +340,7 @@ export function Mention() {
       const row = el.closest<HTMLElement>("[data-line], [data-pos]");
       const line = Number(row?.dataset.line ?? row?.dataset.pos) || undefined;
       const was = wasAt(el);
+      yours = yourMove();
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
         y: e.clientY / z,
@@ -346,7 +356,7 @@ export function Mention() {
     document.addEventListener("keydown", key);
     document.addEventListener("keyup", key);
     document.addEventListener("selectionchange", gone);
-    document.addEventListener("scroll", away, true);
+    document.addEventListener("scroll", scrolled, true);
     document.addEventListener("pointerdown", down);
     document.addEventListener("contextmenu", ctx);
     addEventListener("blur", away);
@@ -357,7 +367,7 @@ export function Mention() {
       document.removeEventListener("keydown", key);
       document.removeEventListener("keyup", key);
       document.removeEventListener("selectionchange", gone);
-      document.removeEventListener("scroll", away, true);
+      document.removeEventListener("scroll", scrolled, true);
       document.removeEventListener("pointerdown", down);
       document.removeEventListener("contextmenu", ctx);
       removeEventListener("blur", away);
