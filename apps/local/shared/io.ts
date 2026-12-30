@@ -87,6 +87,11 @@ export const io: Io = {
     const real = await inside(root, path);
     return real ? (await stat(real).catch(() => undefined))?.size : undefined;
   },
+  // As git would add it: a link is none, whatever it leads to
+  program: async (root, path) => {
+    const s = await lstat(join(root, path)).catch(() => undefined);
+    return !!s?.isFile() && (s.mode & 0o100) !== 0;
+  },
   // One git reads them all: a name a line, each answered by a line that says its kind and its size in bytes, then the bytes
   texts: async (dir, names) => {
     // A name with a line break would be two, and git leaves out a return at its end: git show takes it as it is

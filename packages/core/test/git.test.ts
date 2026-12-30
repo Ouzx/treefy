@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { definesAt, patch, symbolLines, symbols } from "../src";
+import { definesAt, modeSaid, patch, symbolLines, symbols } from "../src";
 import { commit, cost, git, repo, t } from "./fixture";
 
 describe("patch reads git diff output, file by file", () => {
@@ -159,6 +159,25 @@ describe("patch reads git diff output, file by file", () => {
       ["old.sh", "modified", false, 0],
       ["both.sh", "modified", true, 1],
       ["new.sh", "renamed", true, 0],
+    ]);
+  });
+
+  test("a new file that is a program says so; a plain one doesn't", () => {
+    const added = (name: string, mode: string) => [
+      `diff --git a/${name} b/${name}`,
+      `new file mode ${mode}`,
+      "index 0000000..1111111",
+      "--- /dev/null",
+      `+++ b/${name}`,
+      "@@ -0,0 +1 @@",
+      "+a",
+    ];
+    const out = patch(
+      t(...added("run.sh", "100755"), ...added("a.ts", "100644"), "")
+    );
+    expect(out.map((f) => [f.path, f.executable, modeSaid(f)])).toEqual([
+      ["run.sh", true, "executable"],
+      ["a.ts", undefined, undefined],
     ]);
   });
 

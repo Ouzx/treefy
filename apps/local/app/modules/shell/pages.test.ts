@@ -116,17 +116,20 @@ describe("a change's pages keep their places", () => {
   });
 
   test("a place of the change as it was is found again by its line, whatever number its change has now; and so is a page's own", () => {
-    const then = { ...change, repos: [{ head: "aaa" }] } as unknown as Review;
+    const then = {
+      ...change,
+      repos: [{ base: "b", head: "aaa" }],
+    } as unknown as Review;
     const file = "src/kettle.ts";
     // The agent put a change before the two
     const [f, ...rest] = then.files;
     const now = {
       ...then,
-      repos: [{ head: "bbb" }],
+      repos: [{ base: "b", head: "bbb" }],
       files: [{ ...f!, hunks: [hunk(1), hunk(4), hunk(42)] }, ...rest],
     } as unknown as Review;
     const at = keptAt({ file, hunk: 1 }, then);
-    expect(at).toEqual({ file, hunk: 1, line: 40, rev: "aaa" });
+    expect(at).toEqual({ file, hunk: 1, line: 40, rev: "aaa@b" });
     expect(nowAt(at, then)).toEqual({ file, hunk: 1 });
     expect(nowAt(at, now)).toEqual({ file, hunk: 2 });
     // Its file gone from the change, there's nothing of it to go to
@@ -148,7 +151,7 @@ describe("a change's pages keep their places", () => {
       ({
         ...change,
         docs: [{ path: "d.md", pairs: [], sections: [], tree }],
-        repos: [{ path: "", head }],
+        repos: [{ path: "", base: "b", head }],
       }) as unknown as Review;
     const kept = keptAt(
       { doc: "d.md", node: "0.0.0" },

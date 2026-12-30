@@ -41,6 +41,8 @@ export interface Io {
   read(root: string, path: string): Promise<string | undefined>;
   /** Its size in bytes, as `read` would find it, or undefined. Without it, an untracked file is read whole to be measured. */
   size?(root: string, path: string): Promise<number | undefined>;
+  /** Whether it is a file its owner may run, for one git doesn't track yet; never a link. Without it, none is said to be. */
+  program?(root: string, path: string): Promise<boolean>;
   /**
    * The text of each file named `<commit>:<path>` in the repo at `dir`, in the names' order, undefined for one that isn't there: read by
    * one git, however many. Without it, each is a `git show` of its own (review/repo.ts#texts).
@@ -65,10 +67,10 @@ export interface Hunk {
 /**
  * A changed file: its path (after the change), the path it had before a rename, and its hunks; a binary file has none. One shown
  * with no lines, a binary or an untracked file not read, keeps its new blob id when it has one, so its mark follows its content;
- * an untracked file past the ones read keeps its size instead, where the `Io` gives one. One whose lines aren't UTF-8 (`garbled`) keeps
+ * an untracked file past the ones read keeps its size too, where the `Io` gives one. One whose lines aren't UTF-8 (`garbled`) keeps
  * its blob id too. `unread` says why an untracked file's
  * lines weren't read. `retyped`, a file that became a link or the other way: its one hunk is all of both, no change of lines to undo.
- * `executable`, one git's mode made a program, or a program no longer.
+ * `executable`, one that is new as a program, or that git's mode made one, or one no longer.
  */
 export interface FileChange {
   path: string;
@@ -83,12 +85,17 @@ export interface FileChange {
   unread?: string;
 }
 
-/** What a change did to its file's mode, in words; none where it left it. */
-export const modeSaid = ({ executable }: Pick<FileChange, "executable">) =>
+/** What a change did to its file's mode, in words; none where it left it, or a new file is no program. */
+export const modeSaid = ({
+  executable,
+  status,
+}: Pick<FileChange, "executable" | "status">) =>
   executable === undefined
     ? undefined
     : executable
-      ? "now executable"
+      ? status === "added"
+        ? "executable"
+        : "now executable"
       : "no longer executable";
 
 /** Whether a change's lines hold a sign that stands for a byte that isn't UTF-8: two such lines read alike whatever letters they hold, so only the file's blob tells them apart. */
@@ -174,6 +181,9 @@ export function patch(text: string): FileChange[] {
       file.path = unquote(line.slice(10));
     } else if (line.startsWith("new file mode")) {
       file.status = "added";
+      if (line.endsWith("755")) {
+        file.executable = true;
+      }
     } else if (line.startsWith("deleted file mode")) {
       file.status = "deleted";
     } else if (line.startsWith("new mode ")) {

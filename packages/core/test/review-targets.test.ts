@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -404,6 +405,7 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(got.get("many/298.ts")).toEqual({
       path: "many/298.ts",
       status: "added",
+      blob: blob("many/298.ts"),
       size: 21,
       hunks: [],
       unread: "past the first 300 untracked files",
@@ -412,6 +414,48 @@ describe("targets: a branch, a worktree, a commit", () => {
     expect(
       reads.filter((p) => p === "big.txt" || p.startsWith("many/29"))
     ).toEqual([...Array(8).keys()].map((i) => `many/29${i}.ts`));
+  });
+
+  test("an untracked file past the first 300 is a new mark once it says something else, as long as it was; one that can't be read holds up no other", async () => {
+    dir = base();
+    const at = (i: number) => `many/${String(i).padStart(3, "0")}.ts`;
+    write(
+      dir,
+      Object.fromEntries([...Array(304).keys()].map((i) => [at(i), `${i % 9}`]))
+    );
+    symlinkSync("nowhere", `${dir}/many/302.link`);
+    const marks = async () =>
+      new Map(
+        (await review(io, dir, { kind: "worktree", path: dir })).files.map(
+          (f) => [f.path, changeMark(f, f.hunks.length ? 0 : -1)]
+        )
+      );
+    const was = await marks();
+    write(dir, { [at(301)]: "x", [at(303)]: "y" });
+    const now = await marks();
+    expect([...was].filter(([p, m]) => now.get(p) !== m)).toHaveLength(2);
+    expect(now.get(at(300))).toBe(was.get(at(300)));
+  });
+
+  test("an untracked program is said and marked as the one it is once committed, unless git is told no file's mode counts", async () => {
+    dir = base();
+    write(dir, { "run.sh": "echo\n", "plain.sh": "echo\n" });
+    chmodSync(`${dir}/run.sh`, 0o755);
+    symlinkSync("run.sh", `${dir}/link.sh`);
+    const here: Target = { kind: "worktree", path: dir };
+    const programs = async (target: Target) =>
+      (await review(io, dir, target)).files
+        .filter((f) => f.executable)
+        .map((f) => changeMark(f, 0));
+    const was = await programs(here);
+    expect(was).toEqual([expect.stringMatching(/^c:run\.sh:\w+:\+x$/)]);
+    git(dir, "checkout", "-qb", "wt/run");
+    git(dir, "add", "run.sh", "plain.sh");
+    git(dir, "commit", "-qm", "run");
+    expect(await programs({ kind: "branch", name: "wt/run" })).toEqual(was);
+    git(dir, "reset", "-q", "HEAD~");
+    git(dir, "config", "core.fileMode", "false");
+    expect(await programs(here)).toEqual([]);
   });
 
   test("a change of a letter that isn't UTF-8 is a new mark, though both read as one sign: committed, uncommitted or not tracked yet; the rest go by their lines", async () => {

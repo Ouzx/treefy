@@ -3,6 +3,7 @@ import type { FileChange, Io } from "../git";
 import { DIFF, LIVE } from "./diff-options";
 import {
   baseOf,
+  each,
   emptyTree,
   headBranch,
   integration,
@@ -35,6 +36,34 @@ async function blobOf(io: Io, dir: string, path: string) {
       .catch(() => "")
   ).trim();
   return blob ? { blob } : {};
+}
+
+/**
+ * The blob ids of many files, by path, as `blobOf` has one's: git reads them some at a time, and as it stops at the first it can't read
+ * (gone since it was listed, or closed to you), those asked with it are asked again by halves.
+ */
+async function blobsOf(
+  io: Io,
+  dir: string,
+  paths: string[]
+): Promise<[string, string][]> {
+  const some = Array.from({ length: Math.ceil(paths.length / 200) }, (_, i) =>
+    paths.slice(i * 200, (i + 1) * 200)
+  );
+  const ask = async (list: string[]): Promise<[string, string][]> => {
+    const ids = await io
+      .git(["-C", dir, "hash-object", "--no-filters", "--", ...list])
+      .then((out) => out.trim().split("\n"))
+      .catch(() => undefined);
+    if (ids) {
+      return list.map((path, i) => [path, ids[i]!]);
+    }
+    const half = list.length >> 1;
+    return half
+      ? [...(await ask(list.slice(0, half))), ...(await ask(list.slice(half)))]
+      : [];
+  };
+  return (await each(some, 8, ask)).flat();
 }
 
 /**
@@ -161,23 +190,47 @@ export async function parts(
     const loose = z(
       await run(dir, "ls-files", "-z", "--others", "--exclude-standard")
     );
-    // Past the first ones read, each by its size, so a change to it is a new mark: asked at once, as each is only a stat
-    const sizes = await Promise.all(
-      loose.slice(MANY).map((path) => io.size?.(dir, path))
+    // Past the first ones read, each by its size and its blob id, so a change to it is a new mark, as long as it was or not
+    const past = loose.slice(MANY);
+    const sizes = await Promise.all(past.map((path) => io.size?.(dir, path)));
+    // Only one with a size is a file in the folder: git would read a link to /dev/zero forever
+    const blobs = new Map(
+      await blobsOf(
+        io,
+        dir,
+        past.filter((_, i) => sizes[i] !== undefined)
+      )
     );
     for (const [i, path] of loose.entries()) {
       const size = sizes[i - MANY];
+      const blob = blobs.get(path);
       changes.push(
         i < MANY
           ? await untracked(io, dir, path)
           : {
               path,
               status: "added",
+              ...(blob && { blob }),
               ...(size !== undefined && { size }),
               hunks: [],
               unread: `past the first ${MANY} untracked files`,
             }
       );
+    }
+    // The programs among them, as git will add them: where it is told that no file's mode counts, none
+    const added = new Set(loose);
+    const programs = await Promise.all(
+      changes.map((f) => added.has(f.path) && io.program?.(dir, f.path))
+    );
+    if (
+      programs.some(Boolean) &&
+      (
+        await run(dir, "config", "--type=bool", "--get", "core.fileMode")
+      ).trim() !== "false"
+    ) {
+      for (const f of changes.filter((_, i) => programs[i])) {
+        f.executable = true;
+      }
     }
     // git gives no blob for what isn't committed
     for (const f of changes.filter(garbled)) {

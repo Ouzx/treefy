@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Review, ReviewNote as Note } from "../src";
 import { heldAt, review, revOf, turnOf } from "../src";
-import { git, io, repo, write } from "./fixture";
+import { branch, commit, git, io, repo, write } from "./fixture";
 import { base, doc, NODES, SEND } from "./review-helpers";
 
 const note = (id: string, more: Partial<Note> = {}): Note => ({
@@ -17,7 +17,7 @@ const note = (id: string, more: Partial<Note> = {}): Note => ({
 const T = (h: number) => `2026-11-28T${String(h).padStart(2, "0")}:00:00.000Z`;
 
 describe("revOf: the revision a change is at", () => {
-  test("a branch's or a commit's head commits; a worktree's, a hash of what it changed, new as soon as it changes", () => {
+  test("a branch's or a commit's head commits, each with the one it's compared with; a worktree's, a hash of what it changed, new as soon as it changes", () => {
     const r = (
       kind: "branch" | "worktree",
       heads: string[],
@@ -49,12 +49,39 @@ describe("revOf: the revision a change is at", () => {
       links: [],
       flags: [],
     });
-    expect(revOf(r("branch", ["abc", "def"]))).toBe("abc,def");
+    expect(revOf(r("branch", ["abc", "def"]))).toBe("abc@b,def@b");
     expect(revOf(r("worktree", [""]))).toMatch(/^w:/);
     expect(revOf(r("worktree", [""]))).toBe(revOf(r("worktree", [""])));
     expect(revOf(r("worktree", [""]))).not.toBe(
       revOf(r("worktree", [""], "+b"))
     );
+  });
+
+  test("what you said of a branch holds as main goes on, and once it's merged; not once it's compared with another base, as its lines are others", async () => {
+    const dir = base();
+    branch(dir, "wt/parent", { "src/parent.ts": "export const a = 1\n" });
+    git(dir, "checkout", "-qb", "wt/child", "wt/parent");
+    commit(dir, { "src/child.ts": "export const b = 1\n" });
+    git(dir, "checkout", "-q", "main");
+    const at = async (into?: string) =>
+      revOf(
+        await review(io, dir, {
+          kind: "branch",
+          name: "wt/child",
+          ...(into && { bases: { "": into } }),
+        })
+      );
+    const stacked = await at("wt/parent");
+    commit(dir, { "src/other.ts": "export const c = 1\n" });
+    expect(await at("wt/parent")).toBe(stacked);
+    const onMain = await at();
+    expect(heldAt(stacked, onMain)).toBe(false);
+    commit(dir, { "src/other.ts": "export const c = 2\n" });
+    expect(await at()).toBe(onMain);
+    // One kept before a revision named its base holds by the commit alone
+    expect(heldAt(git(dir, "rev-parse", "wt/child").trim(), onMain)).toBe(true);
+    git(dir, "merge", "-q", "--no-ff", "-m", "in", "wt/child");
+    expect(heldAt(stacked, await at())).toBe(true);
   });
 
   test("a worktree of a repo in a workspace is at one revision, read from the workspace or from the repo", async () => {

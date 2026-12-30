@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { changeMark, hash, reviewFile } from "../src";
 import type { FileChange, Hunk, Reviewed } from "../src";
+import { cost } from "./fixture";
 
 const mine = (over: Partial<Reviewed> = {}): Reviewed => ({
   marks: [],
@@ -65,6 +66,17 @@ describe("changeMark: a code change's mark, by its file and what it says", () =>
       "c:src/a.ts:zea519:2",
       "c:src/a.ts:zea519:3",
     ]);
+  });
+
+  test("a file of thousands of changes has its marks in one pass, each repeat numbered", async () => {
+    const f = file(
+      ...Array.from({ length: 10_000 }, (_, i) => hunk(" a", `+${i % 5000}`))
+    );
+    const marks = new Set<string>();
+    expect(
+      await cost(() => f.hunks.forEach((_, i) => marks.add(changeMark(f, i))))
+    ).toBeLessThan(100);
+    expect(marks.size).toBe(10_000);
   });
 
   test("a file made executable after its lines were checked is to check again: with its first change, or alone", () => {

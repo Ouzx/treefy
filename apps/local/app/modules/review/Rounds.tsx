@@ -8,17 +8,21 @@ import { useLayer } from "../../shared/Modal";
 import { plural } from "../../shared/util";
 import { marked, name, revNow, route, src } from "../../store";
 
-/** The revisions of a branch you marked at, oldest first, each with when you last marked at it, the one on screen apart. */
+/** The commit a revision of one repo is at, whatever it's compared with (core's marks.ts#revOf). */
+const headOf = (rev = "") => rev.split("@")[0]!;
+
+/** The commits of a branch you marked at, oldest first, each with when you last marked at it, the one on screen apart. */
 function roundsOf(now: string) {
   const at = new Map<string, string>();
   for (const m of Object.values(marked.value)) {
+    const head = headOf(m.rev);
     if (
-      m.rev &&
-      m.rev !== now &&
+      head &&
+      head !== now &&
       !m.rev.includes(",") &&
-      (at.get(m.rev) ?? "") < m.at
+      (at.get(head) ?? "") < m.at
     ) {
-      at.set(m.rev, m.at);
+      at.set(head, m.at);
     }
   }
   return [...at].sort(([, a], [, b]) => a.localeCompare(b));
@@ -30,7 +34,7 @@ function roundsOf(now: string) {
  * holds the change and its progress alone (ADR-116).
  */
 export function Rounds({ review }: { review: Review }) {
-  const now = revNow.value;
+  const now = headOf(revNow.value);
   // Of a branch in the repo open alone: only its own heads are diffed here (review.routes.ts)
   const [at, more] = review.repos;
   const rounds = at?.path === "" && !more ? roundsOf(now) : [];
@@ -98,7 +102,7 @@ function Interdiff({
         <h2>
           <span class="mono">{from.slice(0, 7)}</span> →{" "}
           <span class="mono">
-            {to === revNow.value ? "now" : to.slice(0, 7)}
+            {to === headOf(revNow.value) ? "now" : to.slice(0, 7)}
           </span>
         </h2>
         <span class="spacer" />

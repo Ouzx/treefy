@@ -27,6 +27,26 @@ export const hash = (s: string) => {
 };
 
 /**
+ * Which time its file holds each hunk, line for line, 0 at its first: counted once a file, as each hunk held against all before it is
+ * millions of looks in a file of thousands.
+ */
+const times = new WeakMap<Hunk[], number[]>();
+const timeOf = (hunks: Hunk[], i: number) => {
+  let list = times.get(hunks);
+  if (list?.length !== hunks.length) {
+    const seen = new Map<string, number>();
+    list = hunks.map((h) => {
+      const key = h.lines.join("\n");
+      const n = seen.get(key) ?? 0;
+      seen.set(key, n + 1);
+      return n;
+    });
+    times.set(hunks, list);
+  }
+  return list[i]!;
+};
+
+/**
  * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
  * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
  * hunks is marked by its new blob id when it has one (a binary), else by its status, and its size when it has one. What was done to the
@@ -39,13 +59,7 @@ export function changeMark(f: FileChange, i: number) {
     return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}${mode}`;
   }
   const { lines } = f.hunks[i]!;
-  const before = f.hunks
-    .slice(0, i)
-    .filter(
-      (h) =>
-        h.lines.length === lines.length &&
-        h.lines.every((l, k) => l === lines[k])
-    ).length;
+  const before = timeOf(f.hunks, i);
   // Lines that aren't UTF-8 are told apart by their file's blob
   return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}${mode}`;
 }
@@ -171,6 +185,7 @@ export function checksOf(
     return `${doc}#${d?.names.get(d.now.get(id) ?? id) ?? id}`;
   };
   const must = mustReads(r);
+  const links = Map.groupBy(r.links, (l) => `${l.file}\0${l.hunk}`);
   const code = r.files.flatMap((f) =>
     (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i): Check => {
       const mark = changeMark(f, i);
@@ -183,9 +198,7 @@ export function checksOf(
         ...(lines && { lines }),
         nodes: [
           ...new Set(
-            r.links
-              .filter((l) => l.file === f.path && l.hunk === i)
-              .map((l) => at(l.doc, l.node))
+            (links.get(`${f.path}\0${i}`) ?? []).map((l) => at(l.doc, l.node))
           ),
         ],
       };
@@ -330,12 +343,13 @@ export function reviewFile(text: string | undefined, path: string): ReviewFile {
 }
 
 /**
- * The revision a change is at: a branch's or a commit's head commits, or a hash of what a worktree changed, its code and its tree docs,
+ * The revision a change is at: a branch's or a commit's head commits, each with the commit it's compared with (`<head>@<base>`), as
+ * another base shows other lines of the same head; or a hash of what a worktree changed, its code and its tree docs,
  * new as soon as it changes; its paths from its own repo's top, so a workspace and the repo in it read the same one.
  */
 export const revOf = (r: Review) => {
   if (r.target.kind !== "worktree") {
-    return r.repos.map((x) => x.head).join(",");
+    return r.repos.map((x) => `${x.head}@${x.base.slice(0, 12)}`).join(",");
   }
   const top = r.repos[0]?.path ? `${r.repos[0].path}/` : "";
   const own = <T extends { path: string; from?: string }>(x: T): T => ({
@@ -356,11 +370,26 @@ export const revOf = (r: Review) => {
 
 /**
  * Whether what was said of a change at the revision `was` holds at `now`: at the same one, or with a repo less, as a part merged with
- * its branch gone leaves the other repos' commits the ones it was said of.
+ * its branch gone leaves the other repos' commits the ones it was said of; one merged whose branch is still here has nothing left to
+ * show. A head kept with no base, as they were before v0.46, holds whatever it's compared with.
  */
-export const heldAt = (was: string, now: string) =>
-  was === now ||
-  (!!now && now.split(",").every((head) => was.split(",").includes(head)));
+export const heldAt = (was: string, now: string) => {
+  const had = was.split(",");
+  return (
+    was === now ||
+    (!!now &&
+      now.split(",").every((part) => {
+        const [head = "", base] = part.split("@");
+        return (
+          had.includes(part) ||
+          had.includes(head) ||
+          (!!base &&
+            head.startsWith(base) &&
+            had.some((x) => x.startsWith(`${head}@`)))
+        );
+      }))
+  );
+};
 
 /** Whose move a change waits on: yours, the agent's, or nobody's once you approved it. */
 export type Turn = "yours" | "agent" | "done";
