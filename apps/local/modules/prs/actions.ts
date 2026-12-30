@@ -13,7 +13,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { headBranch, submodules } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
-import { MAYBE } from "../../app/types";
+import { MAYBE, VIEWED_AT_ONCE } from "../../app/types";
 import type {
   CheckoutPlan,
   CleanPlan,
@@ -222,13 +222,19 @@ export async function review(
   return { number, verdict };
 }
 
-const VIEWED = (mark: boolean) =>
-  `mutation($id: ID!, $path: String!) { ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $path}) { clientMutationId } }`;
+/** One mutation for many files, its variables `p0`, `p1`, …: a path in the query itself could say more than a path. */
+const VIEWED = (mark: boolean, paths: readonly string[]) =>
+  `mutation($id: ID!${paths.map((_, i) => `, $p${i}: String!`).join("")}) {${paths
+    .map(
+      (_, i) =>
+        ` f${i}: ${mark ? "markFileAsViewed" : "unmarkFileAsViewed"}(input: {pullRequestId: $id, path: $p${i}}) { clientMutationId }`
+    )
+    .join("")} }`;
 
 /**
- * A file of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
- * markFileAsViewed and unmarkFileAsViewed, through `gh api graphql`, at the head you reviewed (`sha`), GitHub's read fresh with
- * the PR's id. Viewed is the reviewer's own, so no one is told.
+ * Files of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
+ * markFileAsViewed and unmarkFileAsViewed, up to VIEWED_AT_ONCE in one `gh api graphql`, at the head you reviewed (`sha`), GitHub's read
+ * fresh with the PR's id: two gh however many files, as a step checked whole is dozens. Viewed is the reviewer's own, so no one is told.
  */
 export async function viewed(
   run: Gh,
@@ -236,30 +242,35 @@ export async function viewed(
   g: PrGraph,
   input: unknown
 ) {
+  // One file by its path, as a page opened before this server sends it
+  const { path: alone, ...rest } = object(input) ? input : {};
+  const asked = alone === undefined ? input : { ...rest, paths: [alone] };
   const ok =
-    object(input) &&
-    Object.keys(input).sort().join(",") === "number,path,sha,viewed" &&
-    typeof input.sha === "string" &&
-    SHA.test(input.sha) &&
-    Number.isInteger(input.number) &&
-    (input.number as number) > 0 &&
-    typeof input.path === "string" &&
-    safe(input.path) &&
-    typeof input.viewed === "boolean";
+    object(asked) &&
+    Object.keys(asked).sort().join(",") === "number,paths,sha,viewed" &&
+    typeof asked.sha === "string" &&
+    SHA.test(asked.sha) &&
+    Number.isInteger(asked.number) &&
+    (asked.number as number) > 0 &&
+    Array.isArray(asked.paths) &&
+    asked.paths.length > 0 &&
+    asked.paths.length <= VIEWED_AT_ONCE &&
+    asked.paths.every((p) => typeof p === "string" && safe(p)) &&
+    typeof asked.viewed === "boolean";
   if (!ok) {
     throw new Refusal(
       400,
-      'send {"number": <the PR>, "path": <a file of the repo>, "viewed": true or false, "sha": <the head you reviewed>}'
+      `send {"number": <the PR>, "paths": [<files of the repo, at most ${VIEWED_AT_ONCE}>], "viewed": true or false, "sha": <the head you reviewed>}`
     );
   }
   const {
     number,
-    path,
+    paths,
     viewed: on,
     sha,
-  } = input as {
+  } = asked as {
     number: number;
-    path: string;
+    paths: string[];
     viewed: boolean;
     sha: string;
   };
@@ -267,8 +278,12 @@ export async function viewed(
     throw new Refusal(404, `no PR #${number}`);
   }
   const { id, host } = await reviewedHead(run, root, number, sha);
-  await mutate(run, root, number, host, { query: VIEWED(on), id, path });
-  return { number, path, viewed: on };
+  await mutate(run, root, number, host, {
+    query: VIEWED(on, paths),
+    id,
+    ...Object.fromEntries(paths.map((p, i) => [`p${i}`, p])),
+  });
+  return { number, paths, viewed: on };
 }
 
 /** A folder the app shows, as git takes it: from the repo's own folder unless it's absolute. */
@@ -746,7 +761,7 @@ export async function checkout(
   return { entry: `branch:${branch}`, path: plan.path };
 }
 
-/** The last action asked of each repo: the next waits for it, so two at once can't undo each other's rebase. */
+/** The last action asked of each repo: the next waits for it, so two at once can't undo each other's rebase. Viewed has a line of its own there, as it touches nothing here: no merge or verdict waits on it. */
 const lanes = new Map<string, Promise<unknown>>();
 
 /**
@@ -762,11 +777,12 @@ export function act(
   action: string,
   input: unknown
 ): Promise<object> {
-  const next = (lanes.get(root) ?? Promise.resolve()).then(() =>
+  const lane = action === "viewed" ? `${root}\0viewed` : root;
+  const next = (lanes.get(lane) ?? Promise.resolve()).then(() =>
     actNow(io, run, root, g, action, input)
   );
   lanes.set(
-    root,
+    lane,
     next.catch(() => {})
   );
   return next;

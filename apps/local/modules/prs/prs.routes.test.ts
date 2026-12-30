@@ -783,11 +783,36 @@ describe("acting on PRs", () => {
       "-f",
       "id=PR_kwDOnode7",
       "-f",
-      "path=src/job.ts",
+      "p0=src/job.ts",
+    ]);
+    // A step checked whole is one ask, however many files
+    asked.length = 0;
+    const paths = ["src/a.ts", 'src/"b".ts'];
+    const all = await action(send, "/api/prs/viewed", {
+      number: 7,
+      paths,
+      viewed: true,
+      sha: SHA,
+    });
+    expect(await all.json()).toEqual({ number: 7, paths, viewed: true });
+    expect(asked).toHaveLength(2);
+    expect(asked[1]!.args.slice(5)).toEqual([
+      expect.stringMatching(
+        /^query=mutation\(\$id: ID!, \$p0: String!, \$p1: String!\) \{ f0: markFileAsViewed\(.*path: \$p0.* f1: markFileAsViewed\(.*path: \$p1/
+      ),
+      "-f",
+      "id=PR_kwDOnode7",
+      "-f",
+      "p0=src/a.ts",
+      "-f",
+      'p1=src/"b".ts',
     ]);
     expect(mutations[1]!.args[5]).toMatch(/unmarkFileAsViewed\(input/);
     for (const bad of [
       { number: 7, path: "../x", viewed: true, sha: SHA },
+      { number: 7, paths: ["src/a.ts", "../x"], viewed: true, sha: SHA },
+      { number: 7, paths: [], viewed: true, sha: SHA },
+      { number: 7, paths: Array(51).fill("a.ts"), viewed: true, sha: SHA },
       { number: 7, path: "src/job.ts", sha: SHA },
       { number: 7, path: "src/job.ts", viewed: "yes", sha: SHA },
       { number: 7, path: "src/job.ts", viewed: true },

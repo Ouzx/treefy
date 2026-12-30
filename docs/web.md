@@ -209,7 +209,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     Request changes without words → 400, as GitHub needs them; a PR it doesn't list → 404; gh's own refusal → 502, in its words
 │   │   │     sent with the head you reviewed, its sha: GitHub's head read fresh by gh pr view first, and any other → 409, nothing posted; the review says that commit, so one pushed as it's sent isn't in it (apps/local/modules/prs/actions.ts#review, apps/local/modules/prs/actions.ts#reviewedHead)
 │   │   ├── /api/prs/viewed . a PR's file marked Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed or unmarkFileAsViewed → apps/local/modules/prs/actions.ts#viewed
-│   │   │     the PR's GraphQL id and GitHub's head read fresh by gh pr view at each, the head you reviewed or 409, as a verdict's; a path in the repo only, else 400 (apps/local/modules/prs/actions.ts)
+│   │   │     the PR's GraphQL id and GitHub's head read fresh by gh pr view at each ask, then its files in one mutation, 50 at most (apps/local/app/types.ts#VIEWED_AT_ONCE), the head you reviewed or 409, as a verdict's; a path in the repo only, else 400 (apps/local/modules/prs/actions.ts)
+│   │   │     asked one at a time in a repo, in a line of their own: a merge or a verdict waits for none of them (apps/local/modules/prs/actions.ts#act)
 │   │   ├── /api/prs/restack  a stack whose parent here moved on, rebased with --update-refs at each of its worktrees, bottom up → apps/local/modules/prs/actions.ts#restackPlan, apps/local/modules/prs/actions.ts#restack
 │   │   │     {"dry": true} says each rebase, where, and the branches that move with it, and gives a tag; only that tag runs it, else 409 (apps/local/modules/prs/actions.ts#actNow)
 │   │   │     each replays every commit it holds past where it met the one below, the newest of them that one's tip held, so none of its own is dropped

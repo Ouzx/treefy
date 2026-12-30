@@ -344,6 +344,8 @@ export interface PrGraph {
  * tabs' clocks cost one fetch.
  */
 export const SYNC_EVERY = 5 * 60_000;
+/** The most files told Viewed in one ask, as GitHub ends one that takes it ten seconds. */
+export const VIEWED_AT_ONCE = 50;
 
 /**
  * A repo synced with its remote (ADR-117), and each repo inside it with its own (ADR-142): when, whether any has a remote to fetch,
