@@ -334,12 +334,12 @@ Two runs of one build are up to 15 % apart here, some rows of a few frames more,
 
 ### Another model's review: the core, the commands and the server
 
-A model of another maker read the code alone and named 25 things, each held here against a real size before it was touched. These numbers are of the laptop, 32 threads, the median of three to five runs, on this repo or on made-up ones.
+A model of another maker read the code alone and named 25 things, each held here against a real size before it was touched. These numbers are of the laptop, 32 threads, the median of three to five runs, the first two rows measured twice, by turns, on this repo or on made-up ones.
 
 | | before | now |
 | --- | ---: | ---: |
-| A commit of this repo reviewed, its 70 tree docs left alone | 292 ms | 165 ms |
-| Five releases of it as one change, 555 files | 748 ms | 597 ms |
+| A commit of this repo reviewed, its 70 tree docs left alone | 241 ms | 159 ms |
+| Five releases of it as one change, 555 files | 697 ms | 630 ms |
 | What there is to check in a change of 1,500 files with 9,000 links | 149 ms | 23 ms |
 | The flags of code no node explains, in the same | 123 ms | 1 ms |
 | The marks of a file with 500 changes, with 5,000 | 3 ms, 133 ms | under 1 ms, 2 ms |
