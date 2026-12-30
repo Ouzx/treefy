@@ -103,6 +103,7 @@ test("Diff: a press checks and the page stays; by a key it goes on down, and at 
 }) => {
   await start(page, `#diff?${STEEP}`);
   const cards = page.locator(".chgpane .chg[data-hunk]");
+  const many = await cards.count();
   expect(many).toBeGreaterThan(1);
   await cards.last().locator(".ch").first().click();
   await page.waitForTimeout(500);
