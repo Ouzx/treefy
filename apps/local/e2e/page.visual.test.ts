@@ -1446,6 +1446,27 @@ test("a stack's names never lie under the header's buttons: with no room for the
       await expect(chain.locator(".chn-here b"), at).toBeInViewport();
     }
   }
+  // On a phone, with a quiet line in the header and its press: what the change is ends before it, cut
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.keyboard.press("4");
+  await expect(page.locator(".tab[aria-current]")).toContainText("Diff");
+  for (const said of ["Show", "Try again"]) {
+    const over = await page.locator(".chead").evaluate((head, text) => {
+      const line = document.createElement("span");
+      line.className = "cstale";
+      line.innerHTML = `<svg width="14" height="14"></svg><button class="linkish">${text}</button>`;
+      head.querySelector(".ccount")!.before(line);
+      const starts = line.getBoundingClientRect().left;
+      const here = head.querySelector(".chn-here")!;
+      const cut = getComputedStyle(here).overflowX !== "visible";
+      const drawn = cut ? [here] : [here, ...here.querySelectorAll("*")];
+      const ends = drawn.map((x) => x.getBoundingClientRect().right);
+      line.remove();
+      return Math.max(...ends) - starts;
+    }, said);
+    expect(over, said).toBeLessThanOrEqual(0);
+  }
+  await page.keyboard.press("2");
   await chain.locator(".chn-more.narrow button").first().click();
   await page.locator(".chn-mi", { hasText: "wt/ribbon" }).click();
   await expect(chain.locator(".chn-here")).toContainText("wt/ribbon");

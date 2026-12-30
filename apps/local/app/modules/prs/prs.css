@@ -241,7 +241,9 @@
   .chn-more.narrow {
     display: inline-flex;
   }
+  /* Its number too is cut where a quiet line and its press leave it no room: never drawn under them */
   .chn-here {
+    overflow: hidden;
     padding: 0;
     background: none;
   }
