@@ -276,7 +276,7 @@ function Cards({
     }
   };
   // Each card is drawn again for what it shows alone, not as another is picked; its check goes by the list as it is then
-  const drawn = useKept();
+  const drawn = useKept(review);
   const acts = useRef(checkCard);
   acts.current = checkCard;
   // The card heading the pane, under its held header: where the keys start when none is picked

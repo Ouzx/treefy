@@ -58,7 +58,6 @@ export function Minimap({
   /** On every card, a short one too (the setting's On), not only a long one. */
   every: boolean;
 }) {
-  const sel = selection.value;
   const size = settings.value.minimapSize;
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -151,6 +150,7 @@ export function Minimap({
       });
       // A selection's matches: in the changes' lines and in the lines opened around them
       const gapEls = [...el.querySelectorAll<HTMLElement>(".cgaps")];
+      const sel = selection.peek();
       const found = sel
         ? matchMarks(
             [
@@ -290,6 +290,8 @@ export function Minimap({
       settle = requestAnimationFrame(step);
     };
     pane.addEventListener("scroll", scrolled, { passive: true });
+    // A selection's matches: drawn again where it's in sight alone, every strip's watchers left as they are
+    const unlit = selection.subscribe(later);
     // Drawn now when its card is in sight already, as it first shows
     const r = el.getBoundingClientRect();
     const p = pane.getBoundingClientRect();
@@ -309,6 +311,7 @@ export function Minimap({
       cancelAnimationFrame(frame);
       moving?.cancel();
       unslide();
+      unlit();
       sight.disconnect();
       sized.disconnect();
       themed.disconnect();
@@ -316,7 +319,7 @@ export function Minimap({
       pane.removeEventListener("scroll", scrolled);
       cancelAnimationFrame(settle);
     };
-  }, [parts, gaps, sel, every, size]);
+  }, [parts, gaps, every, size]);
   // A press or a drag on the strip: that part of the card to the view's middle
   const go = (e: PointerEvent) => {
     const el = of.current;

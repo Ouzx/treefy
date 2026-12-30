@@ -64,12 +64,19 @@ export function Grow({
 /**
  * What a long list has drawn, kept: gives an item's as it was while all it's drawn `from` is the same, and draws it again only then. A
  * list of 1,500 cards drawn again as one is picked, or as it grows, draws that one or those. What a press in one does is asked of
- * the list as it is then (a ref), not of when it was drawn.
+ * the list as it is then (a ref), not of when it was drawn. As `of` changes all of it is let go, or a card no longer in the list would hold
+ * the whole review it was drawn from.
  */
-export function useKept() {
-  const { current: kept } = useRef(
-    new Map<string, { from: readonly unknown[]; v: VNode }>()
-  );
+export function useKept(of: unknown) {
+  const { current: list } = useRef({
+    kept: new Map<string, { from: readonly unknown[]; v: VNode }>(),
+    of,
+  });
+  const { kept } = list;
+  if (list.of !== of) {
+    list.of = of;
+    kept.clear();
+  }
   return (key: string, from: readonly unknown[], draw: () => VNode) => {
     const was = kept.get(key);
     if (

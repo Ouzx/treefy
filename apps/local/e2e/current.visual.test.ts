@@ -34,13 +34,13 @@ const git = (args: string[], env = {}) =>
       },
     })
   ).trim();
-/** Its agent commits a new file on the branch, which no folder has checked out. */
-function commit(path: string) {
+/** Its agent commits a new file on the branch, on top of `from`; no folder has it checked out. */
+function commit(path: string, from = REF) {
   const index = { GIT_INDEX_FILE: join(repo(), ".git/e2e-index") };
   const text = join(repo(), ".git/e2e-text");
   writeFileSync(text, `export const at = "${path}";\n`);
   const blob = git(["hash-object", "-w", text]);
-  git(["read-tree", REF], index);
+  git(["read-tree", from], index);
   git(
     ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
     index
@@ -49,7 +49,7 @@ function commit(path: string) {
   git([
     "update-ref",
     REF,
-    git(["commit-tree", tree, "-p", REF, "-m", `feat: ${path}`]),
+    git(["commit-tree", tree, "-p", from, "-m", `feat: ${path}`]),
   ]);
 }
 let was = "";
@@ -259,4 +259,69 @@ test("a line on its way into view, by the right-click's menu, lets go once you s
   await expect(page.locator(".chgpane [data-reading]")).toHaveCount(0);
   await page.waitForTimeout(600);
   await expect(page.locator(".cl.flash")).toHaveCount(0);
+});
+
+test("Diff lets go of a review once a newer one is drawn, whatever files left it", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  await page.evaluate(() => {
+    const seen = window as unknown as { reviews: WeakRef<object>[] };
+    seen.reviews = [];
+    const real = Response.prototype.json;
+    Response.prototype.json = async function json() {
+      const v = await real.call(this);
+      if (v && typeof v === "object" && "flags" in v && "links" in v) {
+        seen.reviews.push(new WeakRef(v));
+      }
+      return v;
+    };
+  });
+  for (let i = 0; i < 6; i++) {
+    commit(`src/late${i}.ts`, was);
+    await expect(card(page, `src/late${i}.ts`)).toHaveCount(1);
+  }
+  await page.waitForTimeout(500);
+  await page.requestGC();
+  const [read, held] = await page.evaluate(() => {
+    const { reviews } = window as unknown as { reviews: WeakRef<object>[] };
+    return [reviews.length, reviews.filter((r) => r.deref()).length];
+  });
+  expect(read).toBeGreaterThanOrEqual(6);
+  // The one drawn, and the one before it by what the browser still has of its last frame
+  expect(held).toBeLessThanOrEqual(3);
+});
+
+test("a selection lights its other places on the minimaps, none of them set up again for it", async ({
+  page,
+}) => {
+  await start(page, `#diff?entry=commit%3A${process.env.TREEFY_E2E_TWO}`);
+  await expect(page.locator(".minimap.on").first()).toBeVisible();
+  const strip = () =>
+    page
+      .locator(".minimap.on canvas.mm")
+      .first()
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.waitForTimeout(500);
+  const plain = await strip();
+  await page.evaluate(() => {
+    const seen = window as unknown as { made: number };
+    seen.made = 0;
+    const Real = window.IntersectionObserver;
+    window.IntersectionObserver = class extends Real {
+      constructor(...args: ConstructorParameters<typeof Real>) {
+        super(...args);
+        seen.made++;
+      }
+    };
+  });
+  // Its first word, export, which every line has
+  await page
+    .locator(".chgpane .cl .src")
+    .first()
+    .dblclick({ position: { x: 20, y: 8 } });
+  await expect.poll(strip).not.toBe(plain);
+  expect(
+    await page.evaluate(() => (window as unknown as { made: number }).made)
+  ).toBe(0);
 });

@@ -198,6 +198,17 @@ export function FileTree({
   const drawn = useRef(
     new Map<string, { sig: string; of: unknown; v: VNode }>()
   );
+  // One no longer in the tree is let go: it would hold the whole review it was drawn from
+  useLayoutEffect(() => {
+    if (drawn.current.size > rows.length) {
+      const here = new Set(rows.map((r) => r.path));
+      for (const path of drawn.current.keys()) {
+        if (!here.has(path)) {
+          drawn.current.delete(path);
+        }
+      }
+    }
+  });
   const onRow = useRef({ flip, onPick });
   onRow.current = { flip: (path) => !all && flip(path), onPick };
   const row = (r: Row, j: number): VNode => {

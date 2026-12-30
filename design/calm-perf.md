@@ -356,3 +356,23 @@ A model of another maker read the code alone and named 25 things, each held here
 - A peek at a name's uses searches twice, side by side: 29 ms, from 23 for the one search.
 - A file of 20,000 lines with 500 symbols named takes 1.4 s to link, nearly all of it finding the symbols; with 40 named, 0.1 s. Asking each of 500 changes about each symbol is 70 ms of it.
 - `treefy task` asks five repos twice for a branch, side by side, some 3 ms of 50; `treefy review` lists the worktrees once more, 2 ms of 100.
+
+### The same review: the page
+
+The page's part of those 25, on the same laptop, on the bench's made-up repo: 150 files a big review, 1,500 the large end.
+
+| | before | now |
+| --- | ---: | ---: |
+| The box opened, to its first row | 119 ms | 48 ms |
+| The page kept as it opens | 6 times | none |
+| Diff of 150 files open, 20 commits later: the heap, from 13 MB | 31.5 MB | 15.7 MB |
+| The same of 1,500 files, from 62 MB | 120 MB | 69 MB |
+| A word selected in Diff of 1,500 files, the page's work | 89 ms | 20 ms |
+| The same of 150 files | 12 ms | 6 ms |
+
+**What made the difference:** the box finds where a view opens as you go there, not for each view as it draws. The cards and the file list's rows kept what they had drawn of files no longer in the change, and each held the whole review it came from (apps/local/app/shared/grow.tsx#useKept, apps/local/app/shared/FileTree.tsx#FileTree). A minimap hears of a selection itself, and only one in sight draws it, where each was set up again (apps/local/app/shared/Minimap.tsx#Minimap).
+
+**Real, and not felt, so left as they are:**
+
+- With the Lab's Split a file by its changes, each card puts the file before the change together again: 2 ms a card in a file of 20,000 lines.
+- The Wizard's search for what's left in a step goes over its cards for each of them: 0.1 ms at 150 cards, 0.5 at 500, 2.8 at 1,500.
