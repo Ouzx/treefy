@@ -78,9 +78,9 @@ export function namedIn(
 
 const SIDES = (d?: Diff): Diff[] => (d ? [d] : ["+", "-"]);
 
-/** A doc's diff tree, walked: its nodes, by id, and each node's references. */
-export function walk(doc: DocChange) {
-  const all = nodes(parse(doc.tree));
+/** A doc's diff tree, walked: its nodes, by id, and each node's references; `tree` is it as read, where the caller has it. */
+export function walk(doc: DocChange, tree = parse(doc.tree)) {
+  const all = nodes(tree);
   const refs = new Map<string, Ref[]>();
   for (const [id, n] of all) {
     refs.set(id, [
@@ -105,7 +105,7 @@ export function walk(doc: DocChange) {
         )
       );
   }
-  return { doc, all, byId: new Map(all), refs };
+  return { doc, tree, all, byId: new Map(all), refs };
 }
 
 export const name = (n: Node) => label(n) || textOf(n.spans);

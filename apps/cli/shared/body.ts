@@ -57,6 +57,7 @@ export function reviewMarkdown(
   const must = new Map(
     r.docs.map((d) => [d.path, mustRead(parse(d.tree), d.pairs)])
   );
+  const by = Map.groupBy(r.links, (l) => `${l.file}\0${l.hunk}`);
   for (const f of r.files) {
     out.push(
       `- ${f.path} (${[`${f.status}${f.from ? ` from ${f.from}` : ""}`, modeSaid(f)].filter(Boolean).join(", ")})`
@@ -74,12 +75,10 @@ export function reviewMarkdown(
           ],
         ] as const);
     for (const [i, head] of units) {
-      const links = r.links
-        .filter((l) => l.file === f.path && l.hunk === i)
-        .map(
-          (l) =>
-            `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})${must.get(l.doc)?.has(l.node) ? ", must read" : ""}`
-        );
+      const links = (by.get(`${f.path}\0${i}`) ?? []).map(
+        (l) =>
+          `${l.doc} › ${names.get(l.doc)?.get(l.node) ?? l.node} (${l.ref})${must.get(l.doc)?.has(l.node) ? ", must read" : ""}`
+      );
       out.push(`  - ${head}${links.length ? ` → ${links.join("; ")}` : ""}`);
     }
   }

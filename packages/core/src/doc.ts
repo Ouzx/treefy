@@ -3,9 +3,10 @@ import type { Step } from "./diff";
 import { blocks } from "./fences";
 import { movesOf, pairsOf } from "./pairs";
 import { isTree, parse } from "./parse";
-import type { Diff, Node } from "./parse";
+import type { Diff, Node, Tree } from "./parse";
 import { bare, spans, textOf } from "./spans";
 import type { Span } from "./spans";
+import { rows } from "./tidy";
 import { nodes } from "./view";
 
 /** A Markdown file whose first block after its title is a tree; a section under it for each node that needs more words. */
@@ -180,18 +181,48 @@ function settled(
   );
 }
 
+/** A tree doc against itself, as `docDiff` has two that say the same, its tree read once; none where that tree is itself a diff's, whose marks go. */
+function unchanged(doc: TreeDoc, drawn: Tree[]): DocDiff | undefined {
+  const now = parse(doc.tree);
+  const all = nodes(now);
+  if (all.some(([, n]) => n.diff || n.notes.some((x) => x.diff))) {
+    return undefined;
+  }
+  drawn.push(now);
+  const at = doc.sections.length
+    ? byHeading(all, new Map(all.map(([id, n]) => [n, id])))
+    : new Map<string, string>();
+  const root = all[0]?.[0];
+  return {
+    tree: drawSteps(rows(now).map((r) => ({ op: " ", a: r, b: r }))),
+    sections: doc.sections.map(({ heading, body }) => {
+      const node = heading ? at.get(spaced(heading)) : root;
+      return {
+        heading,
+        ...(node !== undefined && { node }),
+        lines: body.split("\n").map((l) => ` ${l}`),
+      };
+    }),
+  };
+}
+
 /**
  * Two versions of a tree doc (undefined where there is none): the tree as Diff draws it; which of its removed nodes are added ones too
  * (`pairsOf`); and each section, added, removed, changed or the same, with its node in the diff tree. Sections pair by heading, and one
  * whose node got another name goes on under that one; one that is another node's now, the first of its name, went from the one and came to
  * the other. One of the version after finds its node among the lines not removed, a removed one among the lines not added.
  * A new title, or other names for the markers, no node's line says: they go before the root's words, so a reader is shown them, and
- * that must-read went.
+ * that must-read went. `drawn` is given the diff tree as read.
  */
 export function docDiff(
   before: TreeDoc | undefined,
-  after: TreeDoc | undefined
+  after: TreeDoc | undefined,
+  drawn: Tree[] = []
 ): DocDiff {
+  const same = before && before === after && unchanged(before, drawn);
+  if (same) {
+    return same;
+  }
   const [old, now] = [parse(before?.tree ?? ""), parse(after?.tree ?? "")];
   const lines = treeSteps(old, now);
   const {
@@ -208,7 +239,9 @@ export function docDiff(
     : { steps: lines, pairs: [], moved: new Set<Node>() };
   const tree = drawSteps(steps);
   const made: Node[] = [];
-  const all = nodes(parse(tree, made));
+  const read = parse(tree, made);
+  drawn.push(read);
+  const all = nodes(read);
   const byId = new Map(all);
   const idOf = new Map(all.map(([id, n]) => [n, id]));
   // Each line of a node is one of the diff tree's, in the same order. A tree whose first line is a branch has a root with none of its own

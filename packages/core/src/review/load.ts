@@ -1,7 +1,7 @@
 import { docDiff, treeDoc } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
-import type { Diff } from "../parse";
+import type { Diff, Tree } from "../parse";
 import { walk } from "./refs";
 import { docPaths, filesAt, isEmpty, texts } from "./repo";
 import type { Part } from "./target";
@@ -27,22 +27,30 @@ export async function load(io: Io, p: Part) {
   const files: Record<Diff, Set<string>> = { "+": after, "-": before };
 
   // The tree docs the change touched, then the rest, unchanged
-  const docs: DocChange[] = [];
+  const docs: ReturnType<typeof walk>[] = [];
   const make = (
     path: string,
     from: string | undefined,
     status: DocChange["status"],
     a?: TreeDoc,
     b?: TreeDoc
-  ) =>
-    docs.push({
-      path,
-      ...(from && { from }),
-      status,
-      title: (b ?? a)!.title,
-      ...docDiff(a, b),
-      attach: [],
-    });
+  ) => {
+    const drawn: Tree[] = [];
+    const diff = docDiff(a, b, drawn);
+    docs.push(
+      walk(
+        {
+          path,
+          ...(from && { from }),
+          status,
+          title: (b ?? a)!.title,
+          ...diff,
+          attach: [],
+        },
+        drawn[0]
+      )
+    );
+  };
   const docAt = async (rev: string, path: string) =>
     treeDoc((await at(rev, path)) ?? "");
   const touched = p.changes.filter(
@@ -62,7 +70,7 @@ export async function load(io: Io, p: Part) {
       make(f.path, f.from, f.status, a, b);
     }
   }
-  const changed = new Set(docs.map((d) => d.path));
+  const changed = new Set(docs.map(({ doc }) => doc.path));
   // One that is a tree doc on one side alone is a plain file on the other, whose words no tree holds: its lines are read too
   const plain = new Set(
     touched.flatMap((f, i) =>
@@ -74,7 +82,7 @@ export async function load(io: Io, p: Part) {
     )
   );
   // A doc the change renamed is read at its new path alone: never again at its old one, which main's tip may still hold
-  const moved = new Set(docs.flatMap((d) => d.from ?? []));
+  const moved = new Set(docs.flatMap(({ doc }) => doc.from ?? []));
   const rest = found.filter((path) => !changed.has(path) && !moved.has(path));
   const same = await Promise.all(rest.map((path) => docAt(left, path)));
   for (const [i, path] of rest.entries()) {
@@ -87,7 +95,7 @@ export async function load(io: Io, p: Part) {
     p,
     at,
     files,
-    docs: docs.map(walk),
+    docs,
     code: p.changes.filter((f) => !changed.has(f.path) || plain.has(f.path)),
     out: (path: string) => `${p.prefix}${path}`,
   };

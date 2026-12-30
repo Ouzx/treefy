@@ -2,7 +2,6 @@ import { docDiff, label, wordsIn } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
-import { parse } from "../parse";
 import type { Diff } from "../parse";
 import { saidIn } from "../same";
 import { bare } from "../spans";
@@ -32,8 +31,8 @@ export const plural = (n: number, word: string) =>
 /** The files a doc's must-read nodes name: code in one is read by its node, never waved through. */
 const guarded = ({ files, docs }: Loaded) =>
   new Set(
-    docs.flatMap(({ doc, refs }) =>
-      [...mustRead(parse(doc.tree), doc.pairs)].flatMap((id) =>
+    docs.flatMap(({ doc, tree, refs }) =>
+      [...mustRead(tree, doc.pairs)].flatMap((id) =>
         (refs.get(id) ?? []).flatMap((r) => {
           const hit = r.path ? resolve(files["+"], doc.path, r.path) : [];
           return hit.length === 1 ? hit : [];
@@ -64,10 +63,9 @@ export async function unexplained(
   );
   const flags: Flag[] = [];
   const spare: Needless[] = [];
+  const by = Map.groupBy(links, (l) => l.file);
   for (const f of code) {
-    const linked = new Set(
-      links.filter((l) => l.file === out(f.path)).map((l) => l.hunk)
-    );
+    const linked = new Set(by.get(out(f.path))?.map((l) => l.hunk));
     const missing: number[] = [];
     const whys = new Map<NeedlessKind, number[]>();
     for (const i of f.hunks.length ? f.hunks.keys() : [-1]) {

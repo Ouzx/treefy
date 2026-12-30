@@ -556,3 +556,20 @@ describe("attaching: a node opens the tree docs its own text links to, so the ap
     ]);
   });
 });
+
+test("a doc against itself is as one that says the same is, whatever its tree holds", () => {
+  const texts = [
+    ...["flow.txt", "format.txt", "syntax.txt", "flow.before.txt"].map(
+      (f) =>
+        `# T\n\n${"```"}\n${readFileSync(new URL(`samples/${f}`, import.meta.url), "utf-8").replaceAll(/^```.*$/gm, "")}\n${"```"}\n\nThe root's.\n`
+    ),
+    `# T\n\n${FLOW}\n\n## pick  the batch\n\nWords.\n\n## no node\n\nMore.\n\n## pick the batch\n\nAgain.\n`,
+    "# T\n\n```\n├── a\n└── b\n```\n\nWords.\n\n## b\n",
+    "# T\n\n```diff\n Root\n-├── a\n+├── c\n └── b\n```\n\nWords.\n\n## c\n",
+  ];
+  const docs = texts.flatMap((x) => treeDoc(x) ?? []);
+  expect(docs).toHaveLength(texts.length);
+  for (const doc of docs) {
+    expect(docDiff(doc, doc)).toEqual(docDiff(doc, { ...doc }));
+  }
+});

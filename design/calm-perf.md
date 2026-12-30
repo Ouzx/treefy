@@ -331,3 +331,28 @@ Two runs of one build are up to 15 % apart here, some rows of a few frames more,
 **The rest:** the processes of each answer, the server's start, its memory and its answers are as they were. A file saved with Overview open started 209 processes, from 118, as the project is at times read a second time, on both. The page's own files are 841 KB of JS at the start, from 812 (286 gzipped, from 275), and 223 KB of CSS, from 212. The commands took 5 to 25 % longer in one run of three, with the same processes; whether that is the machine wasn't looked into.
 
 **Tried and dropped:** every list of rows measured in one go once all of them are drawn, not each by itself: Review opened with 11 layouts for 15, and 1 to 5 ms sooner, no more than two runs differ.
+
+### Another model's review: the core, the commands and the server
+
+A model of another maker read the code alone and named 25 things, each held here against a real size before it was touched. These numbers are of the laptop, 32 threads, the median of three to five runs, on this repo or on made-up ones.
+
+| | before | now |
+| --- | ---: | ---: |
+| A commit of this repo reviewed, its 70 tree docs left alone | 292 ms | 165 ms |
+| Five releases of it as one change, 555 files | 748 ms | 597 ms |
+| What there is to check in a change of 1,500 files with 9,000 links | 149 ms | 23 ms |
+| The flags of code no node explains, in the same | 123 ms | 1 ms |
+| The marks of a file with 500 changes, with 5,000 | 3 ms, 133 ms | under 1 ms, 2 ms |
+| A repo of 30 branches: its PRs read, GitHub aside | 243 ms, 186 processes | 75 ms, 156 |
+| The same, its lanes the first time | 129 ms | 54 ms |
+| A search that meets a line of 5 MB, of 20 MB | 32 ms, 295 ms | 13 ms, 37 ms |
+
+**What made the difference:** a tree doc a change leaves alone was compared with itself, its tree read five times for one answer; it's read once. Links are looked up by their place, not gone through for each change. Branches are read six at a time.
+
+**Real, and not felt, so left as they are:**
+
+- A check writes the whole file of marks: 3 ms at 1.2 MB, 20 changes of 60 marks each, and 35 at 12 MB, a hundred open changes of 100 each.
+- "Since your last check" holds each change against each one you had checked in its file: 7 ms for 400 of them in 40 files, 82 where one file holds all, and 400 are the most it remembers.
+- A peek at a name's uses searches twice, side by side: 29 ms, from 23 for the one search.
+- A file of 20,000 lines with 500 symbols named takes 1.4 s to link, nearly all of it finding the symbols; with 40 named, 0.1 s. Asking each of 500 changes about each symbol is 70 ms of it.
+- `treefy task` asks five repos twice for a branch, side by side, some 3 ms of 50; `treefy review` lists the worktrees once more, 2 ms of 100.
