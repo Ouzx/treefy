@@ -402,3 +402,16 @@ Held to four threads, two cores, the large one is as much better: the project 10
 - `treefy verdict` reads each tree doc three times: 50 ms on five releases as one change.
 - A new doc of 2,000 nodes asked what's behind each: 1.5 ms. The parts named in this repo's docs, found twice: 2.6 ms each time.
 - A review's copy of 6.5 MB written to disk: 1 ms. Which base its PR has, asked four times a build: no process while a page is open.
+
+### A third model's review: the page
+
+Its three ways to a faster press were measured and none taken: at 150 files each press shows in the next frame as it is.
+
+| To the frame that shows it | 150 files | 1,500 files |
+| --- | ---: | ---: |
+| S in Review, Diff, the Wizard | 5, 8, 15 ms | 8, 33, 81 ms |
+| Space in the same | 13, 13, 15 ms | 15, 48, 91 ms |
+
+- The shell draws the page again as a toast comes, fades and goes: 6 to 9 ms each time at 150 files, 43 in Diff at 1,500, and none of it before a press shows.
+- A check has the whole view read the marks again: some 10 ms of drawing in Diff at 150 files, 31 at 1,500, where most of a press is the page measuring its cards after the scroll.
+- Each card of Diff watches for itself whether it's near: 1,500 watchers are made in 3.5 ms, one for all in 2.1, and scroll the same.
