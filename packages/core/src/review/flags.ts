@@ -7,6 +7,7 @@ import { saidIn } from "../same";
 import { bare } from "../spans";
 import { symbolLines } from "../symbols";
 import { mustRead } from "../view";
+import { grouped } from "../works";
 import type { Loaded } from "./load";
 import { generated, needless } from "./needless";
 import type { Needless, NeedlessKind } from "./needless";
@@ -72,7 +73,7 @@ export async function unexplained(
   const gen = (path: string) => now(path) && was(path);
   const flags: Flag[] = [];
   const spare: Needless[] = [];
-  const by = Map.groupBy(links, (l) => l.file);
+  const by = grouped(links, (l) => l.file);
   for (const f of code) {
     const linked = new Set(by.get(out(f.path))?.map((l) => l.hunk));
     const missing: number[] = [];

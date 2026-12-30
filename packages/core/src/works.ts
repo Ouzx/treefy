@@ -63,7 +63,12 @@ export function grouped<T>(all: readonly T[], by: (x: T) => string) {
   const out = new Map<string, T[]>();
   for (const x of all) {
     const key = by(x);
-    out.set(key, [...(out.get(key) ?? []), x]);
+    const its = out.get(key);
+    if (its) {
+      its.push(x);
+    } else {
+      out.set(key, [x]);
+    }
   }
   return out;
 }

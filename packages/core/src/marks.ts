@@ -194,7 +194,7 @@ export function checksOf(
     return `${doc}#${d?.names.get(d.now.get(id) ?? id) ?? id}`;
   };
   const must = mustReads(r);
-  const links = Map.groupBy(r.links, (l) => `${l.file}\0${l.hunk}`);
+  const links = grouped(r.links, (l) => `${l.file}\0${l.hunk}`);
   const code = r.files.flatMap((f) =>
     (f.hunks.length ? f.hunks.map((_, i) => i) : [-1]).map((i): Check => {
       const mark = changeMark(f, i);
