@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import { branch, commit, git, repo, scratch } from "@treefy/core/test/fixture";
+import type { Files } from "@treefy/core/test/fixture";
 import { describe, expect, test, vi } from "vitest";
 
 import type {
@@ -763,46 +764,90 @@ describe("acting on PRs", () => {
     ]);
   });
 
-  test("POST /api/prs/review and /viewed refuse a PR that shows more on GitHub than was reviewed, with the same head: moved to another base; one reviewed against an older commit goes", async () => {
-    const dir = fixture();
-    const [older = "", mid = ""] = [1, 2].map((n) =>
-      commit(dir, { "src/base.ts": `${n}\n` }, `base ${n}`)
-    );
-    let from = older;
-    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
-      args[1] === "view"
-        ? JSON.stringify({ ...HEAD, baseRefName: "wt/a#1", headRefOid: SHA })
-        : args.includes("--jq")
-          ? from
-          : ""
-    );
-    const { send } = await start(dir, { gh });
-    const asks = [
-      ["/api/prs/review", { number: 7, verdict: "approve", sha: SHA }],
-      [
-        "/api/prs/viewed",
-        { number: 7, paths: ["src/job.ts"], viewed: true, sha: SHA },
-      ],
-    ] as const;
-    for (const [path, body] of asks) {
-      const r = await action(send, path, { ...body, base: mid });
-      expect([path, r.status, (await r.json()).error]).toEqual([
-        path,
-        409,
-        "#7 on GitHub isn't the change you reviewed: it merges into wt/a#1 there and shows more than was here. Refresh, and review that first",
-      ]);
-    }
-    expect(asked.some((a) => a.args.includes("graphql"))).toBe(false);
-    expect(asked[1]!.args[3]).toBe(
-      `repos/o/shop/compare/wt/a%231...${SHA}?per_page=1`
-    );
-    from = mid;
-    for (const [path, body] of asks) {
-      for (const base of [mid, older]) {
-        const r = await action(send, path, { ...body, base });
-        expect([path, r.status]).toEqual([path, 200]);
-      }
-    }
+  describe("POST /api/prs/review and /viewed against the commit GitHub compares the PR with", () => {
+    /** main ← a guard added ← what the PR is, on top; `from` is what GitHub compares it with. Gives what each ask is answered. */
+    const against = async (pr: Files) => {
+      const dir = fixture();
+      const at = {
+        main: commit(dir, { "src/a.ts": "run()\n" }, "main"),
+        parent: commit(dir, { "src/a.ts": "requireAdmin()\nrun()\n" }, "a"),
+        pr: "",
+      };
+      at.pr = commit(dir, pr, "pr");
+      let from = "";
+      const { gh, asked } = stand([{ ...PR, headRefOid: at.pr }], (args) =>
+        args[1] === "view"
+          ? JSON.stringify({
+              ...HEAD,
+              baseRefName: "wt/a#1",
+              headRefOid: at.pr,
+            })
+          : args.includes("--jq")
+            ? from
+            : ""
+      );
+      const { send } = await start(dir, { gh });
+      const ask = async (base: string, onGitHub: string) => {
+        from = onGitHub;
+        asked.length = 0;
+        const all = [];
+        for (const [path, body] of [
+          ["review", { number: 7, verdict: "approve" }],
+          ["viewed", { number: 7, paths: ["src/b.ts"], viewed: true }],
+        ] as const) {
+          const r = await action(send, `/api/prs/${path}`, {
+            ...body,
+            sha: at.pr,
+            base,
+          });
+          all.push(r.status === 200 ? 200 : (await r.json()).error);
+        }
+        const sent = asked.filter((x) => x.args.includes("graphql")).length;
+        expect([all.length, sent]).toEqual([2, all[0] === 200 ? 2 : 0]);
+        expect(all[0]).toBe(all[1]);
+        return all[0];
+      };
+      return { at, ask, asked };
+    };
+    const no = (why: string) =>
+      `#7 on GitHub isn't the change you reviewed: it merges into wt/a#1 there and ${why}, and review that first`;
+
+    test("refused where it shows more there, with the same head: moved to another base; the PR undoing what came between, though the commit here is older", async () => {
+      const { at, ask, asked } = await against({
+        "src/a.ts": "run()\n",
+        "src/b.ts": "b\n",
+      });
+      expect(await ask(at.main, at.parent)).toBe(
+        no("shows more than was here, as in src/a.ts. Refresh")
+      );
+      expect(await ask(at.parent, at.main)).toBe(200);
+      expect(await ask(at.pr, at.parent)).toBe(
+        no("shows more than was here, as in src/a.ts. Refresh")
+      );
+      expect(asked[1]!.args[3]).toBe(
+        `repos/o/shop/compare/wt/a%231...${at.pr}?per_page=1`
+      );
+    });
+
+    test("sent where all it shows was here: the same commit, or an older one with nothing undone", async () => {
+      const { at, ask } = await against({ "src/b.ts": "b\n" });
+      expect(await ask(at.parent, at.parent)).toBe(200);
+      expect(await ask(at.main, at.parent)).toBe(200);
+      // The other way, it shows the parent's too
+      expect(await ask(at.parent, at.main)).toBe(
+        no("shows more than was here, as in src/a.ts. Refresh")
+      );
+    });
+
+    test("refused, saying why, where git can't tell: a commit that isn't here, or none named", async () => {
+      const { at, ask } = await against({ "src/b.ts": "b\n" });
+      expect(await ask(at.main, "c".repeat(40))).toBe(
+        no("is compared with ccccccc, which can't be read here. Fetch")
+      );
+      expect(await ask(at.main, "")).toBe(
+        no("is compared with no commit, which can't be read here. Fetch")
+      );
+    });
   });
 
   test("POST /api/prs/viewed marks a file Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed and unmarkFileAsViewed", async () => {

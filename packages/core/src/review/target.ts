@@ -205,6 +205,10 @@ async function compared(io: Io, dir: string, how: string[], revs: string[]) {
   return changes.map((f) => lines.get(f.path) ?? f);
 }
 
+/** What changed between two commits, each file as a review shows it. */
+export const between = (io: Io, dir: string, base: string, head: string) =>
+  compared(io, dir, DIFF, [base, head]);
+
 /** The branch a PR merges into, as its ref: origin's copy, else the local one; none when neither is here. */
 async function prBase(
   io: Io,
@@ -353,7 +357,7 @@ export async function parts(
         prefix,
         base,
         head,
-        changes: await compared(io, dir, DIFF, [base, head]),
+        changes: await between(io, dir, base, head),
       },
     ];
   }
@@ -400,7 +404,7 @@ export async function parts(
       past.split("\n").map((l) => l.split(" ") as [string, string])
     );
     const tip = refs.flatMap((r) => tips.get(r) ?? [])[0];
-    const changes = await compared(io, dir, DIFF, [base, head]);
+    const changes = await between(io, dir, base, head);
     return [{ dir, prefix, base, head, ...(tip && { tip }), changes }];
   });
   const out: Part[] = found.flat();

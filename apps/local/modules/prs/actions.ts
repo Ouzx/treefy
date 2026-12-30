@@ -11,7 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 
-import { headBranch, submodules, worktrees as listed } from "@treefy/core";
+import {
+  headBranch,
+  submodules,
+  unshown,
+  worktrees as listed,
+} from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 import { MAYBE, VIEWED_AT_ONCE } from "../../app/types";
@@ -120,6 +125,7 @@ const unread = (e: unknown) => {
  * A PR as GitHub has it now, read fresh as a verdict or Viewed is sent: its GraphQL id and its GitHub's host, once its head is the one
  * you reviewed, and all it shows there was in what you reviewed, which was compared with `base`; else refused. A push from another
  * machine moves its head, another branch to merge into, or that one rewritten, shows more with the same head, and nothing here fetches.
+ * An older commit to compare with doesn't show all a newer one does: what came between and the PR undoes is in neither end (\`unshown\`).
  */
 async function reviewedNow(
   { io, run, root }: { io: Io; run: Gh; root: string },
@@ -163,16 +169,26 @@ async function reviewedNow(
         root
       ).catch(unread)
     ).trim();
-    // Compared with an older commit here, you saw all it shows there, and more
-    const older = async () =>
-      (
-        await io.git(["-C", root, "merge-base", base, from]).catch(() => "")
-      ).trim() === base;
-    if (from !== base && !(SHA.test(from) && (await older()))) {
+    const refuse = (why: string) => {
       throw new Refusal(
         409,
-        `#${number} on GitHub isn't the change you reviewed: it merges into ${now.baseRefName} there and shows more than was here. Refresh, and review that first`
+        `#${number} on GitHub isn't the change you reviewed: it merges into ${now.baseRefName} there and ${why}, and review that first`
       );
+    };
+    if (from !== base) {
+      const more =
+        SHA.test(from) &&
+        (await unshown(io, root, { base, from, head: sha }).then(
+          (path) => ({ path }),
+          () => undefined
+        ));
+      if (!more) {
+        refuse(
+          `is compared with ${from.slice(0, 7) || "no commit"}, which can't be read here. Fetch`
+        );
+      } else if (more.path !== undefined) {
+        refuse(`shows more than was here, as in ${more.path}. Refresh`);
+      }
     }
   }
   return { id: now.id, host };
