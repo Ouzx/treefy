@@ -7,6 +7,7 @@ import type { Node } from "./parse";
 import { name } from "./review/refs";
 import type { DocChange, Review } from "./review/types";
 import { onlyChips } from "./same";
+import { sha256 } from "./sha256";
 import { textOf } from "./spans";
 import { mustRead, nodes } from "./view";
 import { grouped } from "./works";
@@ -46,6 +47,12 @@ const timeOf = (hunks: Hunk[], i: number) => {
   return list[i]!;
 };
 
+/** What a code change is told by: its lines, and its file's blob where they aren't UTF-8, which only that tells apart; with no lines, the blob or the status. */
+const toldBy = (f: FileChange, i: number) =>
+  i < 0
+    ? (f.blob ?? f.status)
+    : `${f.hunks[i]!.lines.join("\n")}${f.blob ?? ""}`;
+
 /**
  * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
  * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
@@ -58,10 +65,8 @@ export function changeMark(f: FileChange, i: number) {
   if (i < 0) {
     return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}${mode}`;
   }
-  const { lines } = f.hunks[i]!;
   const before = timeOf(f.hunks, i);
-  // Lines that aren't UTF-8 are told apart by their file's blob
-  return `c:${f.path}:${hash(`${lines.join("\n")}${f.blob ?? ""}`)}${before ? `:${before + 1}` : ""}${mode}`;
+  return `c:${f.path}:${hash(toldBy(f, i))}${before ? `:${before + 1}` : ""}${mode}`;
 }
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
@@ -80,41 +85,42 @@ export function mustReads(r: Review): Set<string> {
 /** A doc's sections by the node each is of. */
 const sectionsOf = (doc: DocChange) =>
   grouped(doc.sections, (s) => s.node ?? "");
-/** The mark of a node's words: the doc, its name, and what its line, notes and section, one of `sections`, say; `also` tells it from another that says the same. */
-const nodeMark = (
-  doc: DocChange,
-  id: string,
-  n: Node,
-  sections: ReturnType<typeof sectionsOf>,
-  also = ""
-) => {
-  const text = [
+/** What a node's words are told by: its line, notes and section, one of `sections`. */
+const saidBy = (id: string, n: Node, sections: ReturnType<typeof sectionsOf>) =>
+  [
     `${n.diff ?? " "}${textOf(n.spans)}`,
     ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
     ...(sections.get(id) ?? []).flatMap((s) => s.lines),
   ].join("\n");
-  return `n:${doc.path}#${name(n)}:${hash(`${text}${also}`)}`;
-};
+/** The mark of a node's words, `text`: the doc, its name, and what they say. */
+const nodeMark = (doc: DocChange, n: Node, text: string) =>
+  `n:${doc.path}#${name(n)}:${hash(text)}`;
 
 /**
  * Each change of words in a doc, by its mark and the node it's read with: a node whose line, notes or section changed, whatever code its
  * hunks are checked as, but one whose chips alone did (`chipsIn`); and the sections no node holds, once some of them changed, with the first node. A blank line is nothing to read.
  * Of nodes of one name that say the same, each is its own to check: the first has the mark it would have alone, the next ones another.
  */
-export function wordMarks(
+export const wordMarks = (
   doc: DocChange,
   tree = parse(doc.tree)
-): { node: string; mark: string }[] {
+): { node: string; mark: string }[] =>
+  wordsOf(doc, tree).map(({ node, mark }) => ({ node, mark }));
+/** Those, each with the text its mark is of. */
+function wordsOf(doc: DocChange, tree = parse(doc.tree)) {
   const sections = sectionsOf(doc);
   const loose = sections.get("") ?? [];
   const chips = onlyChips(doc, tree);
   const times = new Map<string, number>();
   const markOf = (id: string, n: Node) => {
-    const mark = nodeMark(doc, id, n, sections);
+    const text = saidBy(id, n, sections);
+    const mark = nodeMark(doc, n, text);
     const before = times.get(mark) ?? 0;
     times.set(mark, before + 1);
-    return before ? nodeMark(doc, id, n, sections, `\0${before + 1}`) : mark;
+    const own = before ? `${text}\0${before + 1}` : text;
+    return { node: id, mark: nodeMark(doc, n, own), text: own };
   };
+  const apart = loose.flatMap((s) => [s.heading, ...s.lines]).join("\n");
   return nodes(tree).flatMap(([id, n], i) => {
     const changed =
       !chips.has(id) &&
@@ -122,14 +128,9 @@ export function wordMarks(
         n.notes.some((x) => x.diff) ||
         !!sections.get(id)?.some((s) => s.change));
     return [
-      ...(changed ? [{ node: id, mark: markOf(id, n) }] : []),
+      ...(changed ? [markOf(id, n)] : []),
       ...(i === 0 && loose.some((s) => s.change)
-        ? [
-            {
-              node: id,
-              mark: `n:${doc.path}#:${hash(loose.flatMap((s) => [s.heading, ...s.lines]).join("\n"))}`,
-            },
-          ]
+        ? [{ node: id, mark: `n:${doc.path}#:${hash(apart)}`, text: apart }]
         : []),
     ];
   });
@@ -149,7 +150,9 @@ export function chipsIn(r: Pick<Review, "docs">) {
         // Its doc by its title: its path is another one in the workspace around its repo
         said.push(
           doc.title +
-            nodeMark(doc, id, n, sections).slice(`n:${doc.path}`.length)
+            nodeMark(doc, n, saidBy(id, n, sections)).slice(
+              `n:${doc.path}`.length
+            )
         );
         out.push(...(n.diff === "-" ? [] : [{ doc: doc.path, node: id }]));
       }
@@ -321,8 +324,47 @@ export interface Reviewed {
   marks: string[];
   marked: Record<string, Marked>;
   answers: Record<string, string>;
+  /** What each mark was of, whole, as its SHA-256 (`sumsIn`): kept for every mark; one made before v0.46.2 has none. */
+  sums?: Record<string, string>;
   verdict?: Verdict;
   seen?: Seen;
+}
+
+/** The sums of a review's marks asked for before, by mark. */
+const summed = new WeakMap<object, Map<string, string>>();
+/**
+ * What these marks are of in a review, whole, as SHA-256: a mark's own hash is short, so other lines can be written to have it, and
+ * none can for this one. Each is worked out once a review, as it's asked for; one the review doesn't have has none.
+ */
+export function sumsIn(
+  r: Pick<Review, "files"> & Partial<Pick<Review, "docs">>,
+  asked: Iterable<string>
+): Map<string, string> {
+  const known = summed.get(r) ?? new Map<string, string>();
+  summed.set(r, known);
+  const want = new Set([...asked].filter((m) => !known.has(m)));
+  const put = (mark: string, text: () => string) => {
+    if (want.delete(mark)) {
+      known.set(mark, sha256(text()));
+    }
+  };
+  if ([...want].some((m) => m.startsWith("c:"))) {
+    for (const f of r.files) {
+      for (const i of f.hunks.length ? f.hunks.keys() : [-1]) {
+        put(changeMark(f, i), () => toldBy(f, i));
+      }
+    }
+  }
+  if ([...want].some((m) => m.startsWith("n:"))) {
+    for (const { mark, text } of (r.docs ?? []).flatMap((d) => wordsOf(d))) {
+      put(mark, () => text);
+    }
+  }
+  // One it doesn't have isn't looked for again
+  for (const m of want) {
+    known.set(m, "");
+  }
+  return known;
 }
 
 export const sameLines = (a: readonly string[], b: readonly string[]) =>
@@ -330,14 +372,29 @@ export const sameLines = (a: readonly string[], b: readonly string[]) =>
 
 /**
  * Your marks as they hold in a review: all but one that a change has now which isn't the one you checked. A mark's hash is short, so
- * other lines can be written to have it, and it says nothing of a renamed file's old path: what the mark remembers tells. One that
- * remembers neither holds as it is. Only the files marked are looked at, and only those that moved hashed.
+ * other lines can be written to have it, and it says nothing of a renamed file's old path: what the mark remembers tells, or its sum.
+ * One that has neither holds as it is. Only the files marked are looked at, and only those that moved hashed.
  */
 export function marksFor(
-  r: Pick<Review, "files"> | undefined,
-  mine: Pick<Reviewed, "marks" | "marked"> | undefined
+  r: (Pick<Review, "files"> & Partial<Pick<Review, "docs">>) | undefined,
+  mine: Pick<Reviewed, "marks" | "marked" | "sums"> | undefined
 ): Set<string> {
   const out = new Set(mine?.marks);
+  // Lines remembered are held against the ones there, below, which takes no sum
+  const held = Object.entries(mine?.sums ?? {}).filter(
+    ([mark]) => !(mine!.marked[mark]?.file && mine!.marked[mark].lines)
+  );
+  if (r && held.length) {
+    const now = sumsIn(
+      r,
+      held.map(([mark]) => mark)
+    );
+    for (const [mark, sum] of held) {
+      if (now.get(mark) && now.get(mark) !== sum) {
+        out.delete(mark);
+      }
+    }
+  }
   const files = new Map(r?.files.map((f) => [f.path, f]));
   for (const [mark, m] of Object.entries(mine?.marked ?? {})) {
     const f = files.get(m.file ?? "");

@@ -46,6 +46,11 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
             m.lines.every((l) => typeof l === "string"))) &&
         (m.whole === undefined || (Number.isInteger(m.whole) && +m.whole! > 0))
     );
+  const sums = (v: unknown) =>
+    v === undefined ||
+    (object(v) &&
+      marks(v) &&
+      Object.values(v).every((s) => string(s) && /^[0-9a-f]{64}$/.test(s)));
   const answers = (v: unknown) =>
     object(v) &&
     Object.keys(v).length <= 20_000 &&
@@ -64,6 +69,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
   const MARKS = "marks are at most 20000, each 1 to 5000 characters";
   const MARKED =
     "what a mark remembers is {rev, at, file?, from?, lines?, whole?, gone?}: its revision, an ISO 8601 date and time, a path in the repo, the one it had before a rename, its lines, how many things its file held once read whole, true once you know the change holds it no more";
+  const SUMS = "sums are {<mark>: the SHA-256 of what it's of, in hex}";
   const ANSWERS =
     "answers are {<flag>: <answer>}, at most 20000, each at most 20000 characters";
   const VERDICT =
@@ -71,7 +77,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
   const SEEN = "seen is {rev, at}: a revision, an ISO 8601 date and time";
   if (merge) {
     if (!object(x) || Object.keys(x).length > 20_000) {
-      return 'send {"<entry>": {"marks", "marked", "answers", "verdict"?, "seen"?}}, at most 20000 entries';
+      return 'send {"<entry>": {"marks", "marked", "answers", "sums"?, "verdict"?, "seen"?}}, at most 20000 entries';
     }
     for (const [e, v] of Object.entries(x)) {
       const r = v as Record<string, unknown>;
@@ -80,8 +86,8 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
         [
           () =>
             object(v) &&
-            only(r, ["marks", "marked", "answers", "verdict", "seen"]),
-          `${e} is {"marks", "marked", "answers", "verdict"?, "seen"?}`,
+            only(r, ["marks", "marked", "answers", "sums", "verdict", "seen"]),
+          `${e} is {"marks", "marked", "answers", "sums"?, "verdict"?, "seen"?}`,
         ],
         [
           () => Array.isArray(r.marks) && marks(r.marks) && marks(r.marked),
@@ -89,6 +95,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
         ],
         [() => remembers(r.marked), `${e}: ${MARKED}`],
         [() => answers(r.answers), `${e}: ${ANSWERS}`],
+        [() => sums(r.sums), `${e}: ${SUMS}`],
         [
           () => r.verdict === undefined || verdict(r.verdict),
           `${e}: ${VERDICT}`,
@@ -102,7 +109,15 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
     return undefined;
   }
   const c = object(x) ? x : {};
-  const keys = ["entry", "mark", "unmark", "answers", "verdict", "seen"];
+  const keys = [
+    "entry",
+    "mark",
+    "sums",
+    "unmark",
+    "answers",
+    "verdict",
+    "seen",
+  ];
   return first([
     [() => object(x), "a change is a JSON object"],
     [
@@ -121,6 +136,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
       `mark is {<mark>: what it remembers}: ${MARKS}`,
     ],
     [() => c.mark === undefined || remembers(c.mark), MARKED],
+    [() => sums(c.sums), SUMS],
     [
       () =>
         c.unmark === undefined || (Array.isArray(c.unmark) && marks(c.unmark)),

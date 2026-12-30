@@ -87,6 +87,7 @@ function joined(repo: string, all: [at: string, r: Reviewed][]): Reviewed {
   const marks: string[] = [];
   const marked: Reviewed["marked"] = {};
   const answers: Reviewed["answers"] = {};
+  const sums: Reviewed["sums"] = {};
   for (const [at, r] of all) {
     const mark = (k: string) => markAs(k, at, repo);
     marks.push(...r.marks.flatMap((k) => mark(k) ?? []));
@@ -101,6 +102,7 @@ function joined(repo: string, all: [at: string, r: Reviewed][]): Reviewed {
         ...(from && { from }),
       });
     }
+    Object.assign(sums, under(r.sums ?? {}, mark));
     Object.assign(
       answers,
       under(r.answers, (k) => flagAs(k, at, repo))
@@ -123,7 +125,7 @@ function joined(repo: string, all: [at: string, r: Reviewed][]): Reviewed {
   const seen = looks.length
     ? { rev: revs(looks), at: looks.at(-1)!.at }
     : undefined;
-  return tidy({ marks, marked, answers, verdict, seen });
+  return tidy({ marks, marked, answers, sums, verdict, seen });
 }
 
 /** Whether two repos share their review: the same one, or one in the other. */

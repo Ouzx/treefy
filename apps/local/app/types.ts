@@ -476,27 +476,32 @@ export interface About {
   pulse?: { to: string; days: number[] };
 }
 
-/** A change to an entry's review: marks made, each with what it remembers, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */
+/** A change to an entry's review: marks made, each with what it remembers and its sum, or taken back; answers set, an empty one removing it; the verdict set, or cleared by null; when you looked. */
 export interface ReviewChange {
   entry: string;
   mark?: Record<string, Marked>;
+  /** What those marks are of, whole, as SHA-256 (packages/core/src/marks.ts#sumsIn). */
+  sums?: Record<string, string>;
   unmark?: string[];
   answers?: Record<string, string>;
   verdict?: Verdict | null;
   seen?: Seen;
 }
 
-/** A review as kept: each mark once, what the newest 400 marks remember, no empty answer, no verdict or look left undefined. */
+/** A review as kept: each mark once, what the newest 400 marks remember, the sum of each that has one, no empty answer, no verdict or look left undefined. */
 export function tidy(r: {
   marks: string[];
   marked: Record<string, Marked>;
   answers: Record<string, string>;
+  sums?: Record<string, string> | undefined;
   verdict?: Verdict | undefined;
   seen?: Seen | undefined;
 }): Reviewed {
   const all = Object.entries(r.marked);
+  const marks = new Set(r.marks);
+  const sums = Object.entries(r.sums ?? {}).filter(([k]) => marks.has(k));
   return {
-    marks: [...new Set(r.marks)],
+    marks: [...marks],
     marked:
       all.length > 400
         ? Object.fromEntries(
@@ -508,6 +513,7 @@ export function tidy(r: {
     answers: Object.fromEntries(
       Object.entries(r.answers).filter(([, a]) => a !== "")
     ),
+    ...(sums.length && { sums: Object.fromEntries(sums) }),
     ...(r.verdict && { verdict: r.verdict }),
     ...(r.seen && { seen: r.seen }),
   };
@@ -524,6 +530,7 @@ export function applied(r: Reviewed | undefined, c: ReviewChange): Reviewed {
       Object.entries({ ...r?.marked, ...c.mark }).filter(([k]) => !off.has(k))
     ),
     answers: { ...r?.answers, ...c.answers },
+    sums: { ...r?.sums, ...c.sums },
     verdict: c.verdict === undefined ? r?.verdict : (c.verdict ?? undefined),
     seen: c.seen ?? r?.seen,
   });
@@ -547,6 +554,7 @@ export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
     marks: [...(a?.marks ?? []), ...b.marks],
     marked,
     answers: { ...b.answers, ...a?.answers },
+    sums: { ...b.sums, ...a?.sums },
     verdict: newer(a?.verdict, b.verdict),
     seen: newer(a?.seen, b.seen),
   });

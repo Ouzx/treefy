@@ -78,6 +78,7 @@ export {
   hash,
   lastReviewed,
   marksFor,
+  sumsIn,
   mustNodes,
   mustReads,
   plural,

@@ -7,6 +7,7 @@ import {
   hash,
   marksFor,
   reviewFile,
+  sumsIn,
   wordMarks,
 } from "../src";
 import type { FileChange, Hunk, Reviewed } from "../src";
@@ -152,6 +153,34 @@ describe("marksFor: your marks as they hold in a review", () => {
     expect(marksFor({ files: [now] }, marked(was, {})).size).toBe(2);
     expect(marksFor({ files: [] }, its).size).toBe(2);
     expect(marksFor(undefined, undefined).size).toBe(0);
+  });
+
+  test("a mark's sum tells them apart once its lines are no longer remembered, a node's words too; one with no sum holds as it did", () => {
+    const [was, now] = [f({}, ...read), f({}, ...forged)];
+    const mark = changeMark(was, 0);
+    const sums = Object.fromEntries(sumsIn({ files: [was] }, [mark]));
+    expect(sums[mark]).toMatch(/^[0-9a-f]{64}$/);
+    const its = mine({ marks: [mark], sums });
+    expect(marksFor({ files: [was] }, its).size).toBe(1);
+    expect(marksFor({ files: [now] }, its).size).toBe(0);
+    expect(marksFor({ files: [] }, its).size).toBe(1);
+    expect(marksFor({ files: [now] }, mine({ marks: [mark] })).size).toBe(1);
+
+    const text = (says: string) =>
+      treeDoc(`# Pay\n\n\`\`\`tree\nPay\n└── check → ${says}\n\`\`\`\n`)!;
+    const doc = {
+      path: "docs/pay.md",
+      status: "modified" as const,
+      title: "Pay",
+      ...docDiff(text("who may pay"), text("who may pay, verified")),
+      attach: [],
+    };
+    const r = { files: [], docs: [doc] };
+    const [word] = wordMarks(doc).map((x) => x.mark);
+    const own = Object.fromEntries(sumsIn(r, [word!]));
+    const held = (sum: string) =>
+      marksFor(r, mine({ marks: [word!], sums: { [word!]: sum } })).size;
+    expect([held(own[word!]!), held("0".repeat(64))]).toEqual([1, 0]);
   });
 
   test("a rename checked is that rename: from another file it's to check, with lines or none", () => {

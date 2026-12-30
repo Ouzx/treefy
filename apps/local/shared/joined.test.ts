@@ -162,6 +162,15 @@ describe("reviewAt: a workspace and its inner repos read one review", () => {
     expect(at(f, "shop").marked["c:a.ts:1"]!.gone).toBe(true);
   });
 
+  test("each mark's sum goes with it, by the names the repo open has", () => {
+    const sum = "a".repeat(64);
+    const f = file({
+      shop: { marks: ["c:a.ts:1"], sums: { "c:a.ts:1": sum } },
+    });
+    expect(at(f, "").sums).toEqual({ "c:shop/a.ts:1": sum });
+    expect(at(f, "shop").sums).toEqual({ "c:a.ts:1": sum });
+  });
+
   test("the newest 400 a review remembers, as the page keeps them, its own marks last", () => {
     const many = (repo: string, from: number) =>
       Object.fromEntries(

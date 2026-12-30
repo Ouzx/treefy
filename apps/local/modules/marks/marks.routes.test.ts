@@ -111,9 +111,12 @@ describe("your review, kept for every app", () => {
         { rev: "h2", at: new Date(Date.parse(LATER) + i * 1000).toISOString() },
       ])
     );
+    const sums = { "c:a.ts:0": "a".repeat(64), "c:gone:1": "b".repeat(64) };
     const all = (
-      await (await post({ entry: "branch:many", mark: many })).json()
+      await (await post({ entry: "branch:many", mark: many, sums })).json()
     )["branch:many"];
+    // And the sum of each, what's remembered of it or not
+    expect(all.sums).toEqual({ "c:a.ts:0": sums["c:a.ts:0"] });
     expect([
       all.marks.length,
       Object.keys(all.marked).length,
@@ -164,6 +167,8 @@ describe("your review, kept for every app", () => {
       { ...ok, mark: { [CODE]: { ...DONE, gone: false } } },
       { ...ok, mark: { [CODE]: { ...DONE, color: "red" } } },
       { ...ok, mark: { "": DONE } },
+      { ...ok, sums: { [CODE]: "short" } },
+      { ...ok, sums: [CODE] },
       { entry: "branch:wt/send", unmark: CODE },
       { entry: "branch:wt/send", unmark: [7] },
       { entry: "branch:wt/send", answers: { "Why?": 7 } },

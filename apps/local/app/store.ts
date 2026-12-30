@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Signal } from "@preact/signals";
-import { marksFor, placeText } from "@treefy/core";
+import { marksFor, placeText, sumsIn } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
@@ -1001,9 +1001,16 @@ export function mark(
     used({ t: "check", change: active.value, on, by, n });
   }
   const at = new Date().toISOString();
+  const r = itsReview.value;
+  const its = r && on ? sumsIn(r, keys) : undefined;
+  const sums = keys.flatMap((k) => {
+    const sum = its?.get(k);
+    return sum ? [[k, sum] as const] : [];
+  });
   changeReview(
     on
       ? {
+          ...(sums.length && { sums: Object.fromEntries(sums) }),
           mark: Object.fromEntries(
             keys.map((k) => {
               const w = what?.(k);
