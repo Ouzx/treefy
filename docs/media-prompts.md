@@ -3,7 +3,7 @@
 ```tree
 Media: the site's pictures are drawn in code, and files exist only for what must live outside a page (ADR-039, ADR-047)
 ├── 1. Drawn → `pnpm --filter @orkide/web brand` draws the brand originals in the app's tokens into `design/incoming/` → apps/web/scripts/brand.ts
-├── 2. Recorded → `pnpm --filter @orkide/web capture` records the app from the public preview of a sample repo, never a real workspace → apps/web/scripts/capture.ts
+├── 2. Recorded → `pnpm --filter @orkide/web capture` records this checkout's app on a made-up workspace, never a real one → apps/web/scripts/capture.ts, scripts/preview/shoebox.ts
 ├── 3. Turned into the served files → `pnpm --filter @orkide/web media` (with ffmpeg) ← see [[docs/flows/brand-assets]] → apps/web/scripts/media.ts
 └── The assets → one id each, as the table below lists them
     ├── `favicon` → the browser tab → apps/web/public/favicon.svg, apps/web/public/favicon.ico
@@ -17,7 +17,7 @@ Media: the site's pictures are drawn in code, and files exist only for what must
 
 The site's skin is treefy's app (ADR-039): its pictures are drawn in code, as the app draws its own, so the site ships no hand-made pictures or videos. Files exist for what must live outside a page: the browser and app icons, the link preview, the email header and the README's pictures, a walk through the real app at the top of the README among them. The landing page plays the app live instead, drawn by the site (ADR-047).
 
-**Pipeline:** `pnpm --filter @orkide/web brand` draws the brand originals in the app's tokens into `design/incoming/` (git-ignored; Playwright's Chromium, Geist from Google Fonts). `pnpm --filter @orkide/web capture` records the app's originals there from the public preview of a sample repo, `https://treefy.ouzx.me/try/hyper-sync`, in headless Chromium: never `treefy app` on a real workspace, whose repos may be private. A made-up review session and a made-up agent tour are added in that browser only, so the session and the Wizard have something to show, and the preview's banner starts closed. `pnpm --filter @orkide/web media` (scripts/media.ts, with ffmpeg) turns `design/incoming/` into the served files. The `add-media-asset` skill describes adding one.
+**Pipeline:** `pnpm --filter @orkide/web brand` draws the brand originals in the app's tokens into `design/incoming/` (git-ignored; Playwright's Chromium, Geist from Google Fonts). `pnpm --filter @orkide/web capture` records the app's originals there from this checkout's `treefy app` on shoebox, a workspace made up for it (scripts/preview/shoebox.ts), in headless Chromium: never on a real workspace, whose repos may be private, and with settings and a store of its own, so nothing of the machine shows. `pnpm --filter @orkide/web media` (scripts/media.ts, with ffmpeg) turns `design/incoming/` into the served files. The `add-media-asset` skill describes adding one.
 
 ## The assets
 

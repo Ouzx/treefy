@@ -1,125 +1,71 @@
 /**
- * Records the app's pictures from the public preview of a sample repo (https://treefy.ouzx.me/try/hyper-sync) into
- * `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through the app as the frames Chromium
- * paints, twice as dense (`app-tour-<theme>/`, 2560×1600 JPEGs and `frames.txt`, saying how long each shows), light and dark.
- * `pnpm --filter @orkide/web media` turns them into the README's pictures and its animated walk.
+ * Records the app's pictures into `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through
+ * the app as the frames Chromium paints, twice as dense (`app-tour-<theme>/`, 2560×1600 JPEGs and `frames.txt`, saying how long each
+ * shows), light and dark. `pnpm --filter @orkide/web media` turns them into the README's pictures and its animated walk.
  *
- * The preview is the real app on a public sample's data. A made-up review session and a made-up agent tour are added in this
- * headless browser only, so the session and the Wizard have something to show; the page and its policy stay as served.
+ * It is this checkout's app, `treefy app`, on shoebox: a made-up workspace of two repos and a stand-in for `gh`, with what its agents
+ * wrote and a review session (scripts/preview/shoebox.ts), in a temporary folder that is gone afterwards.
  *
- * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; needs the network). `TREEFY_PREVIEW=<url>` records
- * another page of the app instead, such as a snapshot built locally with `scripts/preview/publish.sh --no-upload`.
+ * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; Bun runs the app, which it builds first when it's old).
  */
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
 const incoming = path.resolve(import.meta.dirname, "../../../design/incoming");
-// TREEFY_PREVIEW points it at a local build of the snapshot, to record an app that is not live yet
-const preview =
-  process.env.TREEFY_PREVIEW ?? "https://treefy.ouzx.me/try/hyper-sync";
+const root = path.resolve(import.meta.dirname, "../../..");
 const size = { height: 800, width: 1280 };
 const themes = ["light", "dark"] as const;
 
-/** The tour an agent could have written for the sample's ctl-toggle change, its anchors checked against that review. */
-const tour = {
-  entry: "branch:ctl-toggle",
-  intro:
-    "One request turns the lights off, or back on with the last effect. The daemon's side first, then the three clients that send it.",
-  steps: [
+/** The change the pictures read: a branch of both repos. */
+const CHANGE = "entry=branch:wt/patient-uploads";
+
+/** treefy app on the sample, from this checkout: its link, and how to stop it. */
+const serve = async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "treefy-capture-"));
+  // Nothing of this machine's: its own settings and store
+  const own = {
+    ...process.env,
+    XDG_CONFIG_HOME: path.join(dir, "config"),
+    XDG_DATA_HOME: path.join(dir, "data"),
+  };
+  const { gh, top } = JSON.parse(
+    execFileSync("bun", [path.join(root, "scripts/preview/shoebox.ts"), dir], {
+      encoding: "utf-8",
+      env: own,
+    })
+  ) as { gh: string; top: string };
+  const app = spawn(
+    "bun",
+    [path.join(root, "apps/cli/treefy.ts"), "app", "--no-open", "--port", "0"],
     {
-      at: { doc: "docs/settings.md", node: "Toggle" },
-      text: "The daemon answers `Toggle`: off when anything runs, else the effect the status kept. Check that a Toggle before any effect starts screen sync.",
-      title: "The request",
+      cwd: top,
+      env: { ...own, PATH: `${gh}:${process.env.PATH}` },
+      stdio: ["ignore", "pipe", "inherit"],
+    }
+  );
+  process.once("exit", () => app.kill());
+  // Its link is the first thing it says
+  const [said] = (await once(app.stdout, "data", {
+    signal: AbortSignal.timeout(60_000),
+  })) as [Buffer];
+  return {
+    link: String(said).trim(),
+    stop: async () => {
+      app.kill();
+      await rm(dir, { force: true, recursive: true });
     },
-    {
-      at: { doc: "docs/daemon.md", node: "one effect at a time" },
-      text: "Each effect that isn't off is kept in the status as it starts. Check that off itself is never kept.",
-      title: "What it turns back on",
-    },
-    {
-      at: { file: "src/daemon/state.rs", lines: [130, 139] },
-      text: "The field the status keeps. No node explains this hunk yet; the flag is answered in the PR body.",
-      title: "The kept effect",
-    },
-    {
-      at: { doc: "docs/widget.md", node: "click" },
-      text: "A click sends Toggle now, instead of switching the mode itself.",
-      title: "The tray icon",
-    },
-    {
-      at: { doc: "docs/widget.md", node: "the switch" },
-      text: "Shown at once, then sent with `ctl toggle`: the daemon decides what comes back.",
-      title: "The widget's switch",
-    },
-  ],
-  title: "Toggle, from every client",
-  written: "2026-11-29T09:00:00Z",
+  };
 };
-
-/** A review session on that change: a question the agent answered, a must-fix and an FYI. */
-const minutesAgo = (n: number) =>
-  new Date(Date.now() - n * 60_000).toISOString();
-const notes = [
-  {
-    at: { doc: "docs/settings.md", node: "Toggle" },
-    created: minutesAgo(42),
-    entry: tour.entry,
-    id: "demo-question",
-    kind: "question",
-    reply: "Screen sync, as the node's note says. A test covers it now.",
-    resolved: minutesAgo(31),
-    session: "demo",
-    text: "What does Toggle turn on when nothing ran since the daemon started?",
-  },
-  {
-    at: { file: "src/daemon/state.rs", lines: [130, 139] },
-    created: minutesAgo(38),
-    entry: tour.entry,
-    id: "demo-must-fix",
-    kind: "must-fix",
-    session: "demo",
-    text: "No node explains the kept effect: name it under *one effect at a time*.",
-  },
-  {
-    at: { doc: "docs/widget.md", node: "the switch" },
-    created: minutesAgo(35),
-    entry: tour.entry,
-    id: "demo-fyi",
-    kind: "fyi",
-    session: "demo",
-    text: "The switch can flick back for a moment on a slow daemon. Fine for now.",
-  },
-];
-
-/** Runs in the page before its own scripts: the tour joins the snapshot's data as it's set, and the session is seeded. */
-const stage = (data: { notes: typeof notes; tour: typeof tour }) => {
-  let kept: { projects: Record<string, { tours: Record<string, unknown> }> };
-  Object.defineProperty(window, "TREEFY_SNAPSHOT", {
-    configurable: true,
-    get: () => kept,
-    set(value: typeof kept) {
-      const [project] = Object.values(value.projects);
-      if (project) {
-        project.tours[data.tour.entry] = data.tour;
-      }
-      kept = value;
-    },
-  });
-  // The project by the page's name: /try/hyper-sync live, hyper-sync.html as a local build serves it
-  const name = location.pathname
-    .split("/")
-    .pop()
-    ?.replace(/\.html$/u, "");
-  localStorage.setItem(`treefy:notes:${name}`, JSON.stringify(data.notes));
-  localStorage.setItem(`treefy:session:${name}`, "demo");
-  // The preview's banner closed, as a visitor closes it, so the pictures show the app alone (src/modules/preview/banner.ts)
-  sessionStorage.setItem("treefy-try", "closed");
-  // The app's own tour offered already: its offer would sit in the pictures, and a press outside it only closes it
+/** Runs in the page before its own scripts: the app's tour offered already, and the review session folded until its picture. */
+const stage = () => {
   localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }));
-  // Each picture starts with the review session folded: the one that shows it opens it
   localStorage.setItem("treefy:session-open", "false");
 };
 
@@ -174,17 +120,24 @@ const tab = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Views" })
     .getByRole("button", { name: new RegExp(`^${name}`, "u") });
-const exact = (page: Page, text: string) =>
-  page.getByText(text, { exact: true }).first();
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
-/** The preview loaded, drawn and settled. */
-const load = async (page: Page) => {
-  await page.goto(preview, { timeout: 90_000, waitUntil: "load" });
+/** The app loaded, drawn and settled, on Overview. */
+const load = async (page: Page, link: string) => {
+  await page.goto(`${link}#overview`, { timeout: 90_000, waitUntil: "load" });
   await page
-    .getByRole("heading", { level: 1, name: "hyper-sync" })
+    .getByRole("heading", { level: 1, name: "shoebox" })
     .waitFor({ timeout: 30_000 });
-  await pause(page, 1200);
+  // Its PRs and the numbers beside them, read once the page is up
+  await page.getByText("Upload progress").first().waitFor();
+  await pause(page, 2500);
+};
+/** Goes to a view as a link does. */
+const to = async (page: Page, hash: string) => {
+  await page.evaluate((next) => {
+    location.hash = next;
+  }, hash);
+  await pause(page, 1800);
 };
 
 /** Moves the pointer to an element in steps, as a hand would, wheeling its pane until it's in view, then presses it. */
@@ -218,130 +171,95 @@ const glide = async (page: Page, target: Locator) => {
   await page.mouse.up();
 };
 
-/** The flow a change touches, one of its nodes picked: its code beside it. */
-const pickNode = async (page: Page) => {
-  await tab(page, "Review").click();
-  await pause(page, 1200);
-  // The root tree's panel, folded at some widths: its flows come back beside the flow, when they aren't there already
-  if (!(await exact(page, "Settings").isVisible())) {
-    await page.getByRole("button", { name: "The root tree's panel" }).click();
-    await pause(page, 600);
-  }
-  await exact(page, "Settings").click();
-  await pause(page, 800);
-  await exact(page, "Toggle").click();
-  await pause(page, 1200);
-};
-
-/** Each still: how to reach its view from the Overview. */
+/** Each still: how to reach its view from Overview. */
 const stills: Record<string, (page: Page) => Promise<void>> = {
   diff: async (page) => {
-    // The change file by file, its first card marked as Space marks it: folded shut, the next one picked
-    await tab(page, "Diff").click();
-    await pause(page, 1500);
-    await page.keyboard.press(" ");
+    // Both repos' files in one list, the first card marked as Space marks it: folded shut, the next one picked
+    await to(page, `#diff?${CHANGE}`);
+    await page.keyboard.press("Space");
     await pause(page, 1200);
   },
   docs: async (page) => {
+    // With the change picked, so the docs it changes are lit
+    await to(page, `#review?${CHANGE}`);
     await tab(page, "Docs").click();
     await pause(page, 2500);
   },
   files: async (page) => {
-    // From the change's review, so Files reads its files as the change leaves them
-    await tab(page, "Review").click();
-    await pause(page, 1200);
-    await tab(page, "Files").click();
-    await page.getByPlaceholder("Filter").fill("ipc.rs");
-    await exact(page, "ipc.rs").click();
-    await pause(page, 1000);
-    // The request the change adds, in the middle, the pointer on it to show the nodes that hold it. Files draws only the lines near
-    // its view, so it's scrolled to until it's drawn
-    const line = exact(page, "IpcRequest::Toggle => {");
-    await page.mouse.move(size.width * 0.6, size.height * 0.5);
-    for (let turn = 0; turn < 40; turn += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- a wheel turns one notch after another, the line looked for each time.
-      if (await line.count()) {
-        break;
-      }
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await page.mouse.wheel(0, 400);
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await pause(page, 60);
-    }
-    await line.scrollIntoViewIfNeeded();
+    await to(page, `#files?${CHANGE}&side=head&file=phone/src/retry.ts`);
     await pause(page, 600);
-    await line.hover();
-    await pause(page, 900);
   },
   overview: async (page) => {
     await pause(page, 600);
   },
   prs: async (page) => {
     await tab(page, "PRs").click();
+    // The phone's: a PR stacked on another
+    await page.getByText("#42 Show how far an upload is").first().click();
     await pause(page, 2500);
   },
-  review: pickNode,
+  review: async (page) => {
+    await to(page, `#review?${CHANGE}`);
+    await row(page, "2. send it").click();
+    await pause(page, 1200);
+  },
   session: async (page) => {
-    await pickNode(page);
-    await page.getByRole("button", { name: /^Talk to your agent/u }).click();
-    await pause(page, 700);
-    await page.locator(".dock .dockl").evaluate((list) => list.scrollTo(0, 0));
-    await pause(page, 500);
+    await to(page, `#review?${CHANGE}`);
+    await page.keyboard.press("t");
+    await pause(page, 900);
   },
   wizard: async (page) => {
-    await tab(page, "Wizard").click();
-    await pause(page, 1800);
+    await to(page, `#wizard?${CHANGE}`);
+    await page.locator(".wi", { hasText: "Two sends of one photo" }).click();
+    await pause(page, 1500);
   },
 };
+const row = (page: Page, name: string) =>
+  page.locator(".onerow", { hasText: name }).first();
 
-/** A walk through the app: the inbox, a change by its flows, the PR atlas, the docs' atlas, the agent's tour, the session. */
+/** A walk through the app: what's next, a change of two repos by its flows, checked off, its tour, then file by file, and a note. */
 const walk = async (page: Page) => {
   await page.mouse.move(size.width * 0.62, size.height * 0.4);
   await pause(page, 1500);
-  await glide(page, tab(page, "Review"));
-  await pause(page, 1200);
-  if (!(await exact(page, "Settings").isVisible())) {
-    await glide(
-      page,
-      page.getByRole("button", { name: "The root tree's panel" })
-    );
-    await pause(page, 700);
-  }
-  await glide(page, exact(page, "Settings"));
-  await pause(page, 800);
-  await glide(page, exact(page, "Toggle"));
-  await pause(page, 2300);
-  await glide(page, tab(page, "PRs"));
-  await pause(page, 2200);
-  await glide(page, tab(page, "Docs"));
+  await glide(page, page.locator('[data-work="wt/patient-uploads"] .mo-main'));
+  await pause(page, 1800);
+  await glide(page, row(page, "wait twice as long each time"));
+  await pause(page, 2000);
+  await page.keyboard.press("Space");
+  await pause(page, 1600);
+  await glide(page, row(page, "HEAD"));
   await pause(page, 2000);
   await glide(page, tab(page, "Wizard"));
-  await pause(page, 1700);
-  await glide(
-    page,
-    page.getByRole("button", { name: /^Mark reviewed, next/u })
-  );
   await pause(page, 1500);
-  await glide(page, page.getByRole("button", { name: /^Talk to your agent/u }));
-  await pause(page, 700);
-  await page.keyboard.type("Add a test for Toggle before any effect ran.", {
+  await glide(page, page.locator(".wi", { hasText: "Two sends of one photo" }));
+  await pause(page, 2200);
+  await glide(page, tab(page, "Diff"));
+  await pause(page, 1800);
+  await page.keyboard.press("f");
+  await pause(page, 600);
+  await page.keyboard.type("Lock the draft while it's added to.", {
     delay: 26,
   });
+  await pause(page, 500);
   await page.keyboard.press("Enter");
-  await pause(page, 2000);
+  await pause(page, 1500);
 };
 
-const shoot = async (browser: Browser, theme: (typeof themes)[number]) => {
+const shoot = async (
+  browser: Browser,
+  theme: (typeof themes)[number],
+  link: string
+) => {
   const context = await browser.newContext({
     colorScheme: theme,
     deviceScaleFactor: 2,
     viewport: size,
   });
-  await context.addInitScript(stage, { notes, tour });
+  await context.addInitScript(stage);
   const page = await context.newPage();
   for (const [view, reach] of Object.entries(stills)) {
     // oxlint-disable-next-line no-await-in-loop -- one view after another, each from a fresh load of the same page.
-    await load(page);
+    await load(page, link);
     // oxlint-disable-next-line no-await-in-loop -- as above.
     await reach(page);
     // oxlint-disable-next-line no-await-in-loop -- as above.
@@ -356,7 +274,11 @@ const shoot = async (browser: Browser, theme: (typeof themes)[number]) => {
  * The walk, as the frames Chromium paints it (its screencast), at twice the density: each frame as it was painted, and how long it
  * stayed, so the encoder places each at its time. A recorded video would be smaller, but its encoder smears text.
  */
-const record = async (browser: Browser, theme: (typeof themes)[number]) => {
+const record = async (
+  browser: Browser,
+  theme: (typeof themes)[number],
+  link: string
+) => {
   const dir = path.join(incoming, `app-tour-${theme}`);
   await rm(dir, { force: true, recursive: true });
   await mkdir(dir, { recursive: true });
@@ -365,10 +287,10 @@ const record = async (browser: Browser, theme: (typeof themes)[number]) => {
     deviceScaleFactor: 2,
     viewport: size,
   });
-  await context.addInitScript(stage, { notes, tour });
+  await context.addInitScript(stage);
   await context.addInitScript(pointer);
   const page = await context.newPage();
-  await load(page);
+  await load(page, link);
   const cdp = await context.newCDPSession(page);
   const frames: { file: string; at: number }[] = [];
   const saving: Promise<void>[] = [];
@@ -405,10 +327,15 @@ const record = async (browser: Browser, theme: (typeof themes)[number]) => {
 await mkdir(incoming, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 for (const theme of themes) {
-  // oxlint-disable-next-line no-await-in-loop -- one theme at a time keeps the machine and the preview unhurried.
-  await shoot(browser, theme);
-  // oxlint-disable-next-line no-await-in-loop -- as above.
-  await record(browser, theme);
+  // A sample of its own for each, so none shows what was marked for another
+  for (const each of [shoot, record]) {
+    // oxlint-disable-next-line no-await-in-loop -- one at a time keeps the machine unhurried, which the walk's frames show.
+    const { link, stop } = await serve();
+    // oxlint-disable-next-line no-await-in-loop -- as above.
+    await each(browser, theme, link);
+    // oxlint-disable-next-line no-await-in-loop -- as above.
+    await stop();
+  }
 }
 await browser.close();
 process.stdout.write(
