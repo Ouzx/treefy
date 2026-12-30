@@ -1,7 +1,7 @@
-import { headBranch, submodules, worktrees } from "@treefy/core";
+import { atMost, headBranch, submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
-import type { About } from "../../app/types";
+import type { About, PrCount } from "../../app/types";
 import { superOf } from "../../shared/data";
 import { baseOf, refOf } from "../prs/prs";
 import type { Gh } from "../prs/prs";
@@ -16,16 +16,19 @@ const TOP = 5;
  * Each repo's base counted, by the base's tip: its commits, and when and by whom the newest were made, the two that walk its history,
  * asked again only once the base moves, so Overview's read again on every change an agent writes costs neither.
  */
-const tallied = new Map<
-  string,
-  { tip: string; commits: string; log: [when: number, who: string][] }
->();
+const tallied = new Map<string, { tip: string; commits: string; log: Log }>();
 
 const QUERY =
-  "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { open: pullRequests(states: OPEN) { totalCount } merged: pullRequests(states: MERGED) { totalCount } closed: pullRequests(states: CLOSED) { totalCount } } }";
+  "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { nameWithOwner open: pullRequests(states: OPEN) { totalCount } merged: pullRequests(states: MERGED) { totalCount } closed: pullRequests(states: CLOSED) { totalCount } } }";
+
+/** A repo's PRs by state and its name on GitHub. */
+export type Counted = PrCount & { of?: string };
 
 /** A repo's PRs by state, as GitHub counts them: one GraphQL ask through gh, its owner and name gh's own for the folder; none when gh can't. */
-export async function prCounts(run: Gh, root: string): Promise<About["prs"]> {
+export async function prCounts(
+  run: Gh,
+  root: string
+): Promise<Counted | undefined> {
   try {
     const r = JSON.parse(
       await run(
@@ -43,6 +46,7 @@ export async function prCounts(run: Gh, root: string): Promise<About["prs"]> {
       )
     ).data.repository;
     return {
+      ...(r.nameWithOwner && { of: String(r.nameWithOwner) }),
       open: Number(r.open.totalCount),
       merged: Number(r.merged.totalCount),
       closed: Number(r.closed.totalCount),
@@ -53,21 +57,37 @@ export async function prCounts(run: Gh, root: string): Promise<About["prs"]> {
 }
 
 /** The PRs of several repos counted as one: those gh could read; none when it could read none. */
-export const sumPrs = (counts: About["prs"][]): About["prs"] =>
-  counts.reduce(
-    (a, b) =>
-      a && b
-        ? {
-            open: a.open + b.open,
-            merged: a.merged + b.merged,
-            closed: a.closed + b.closed,
-          }
-        : (a ?? b),
-    undefined
-  );
+const sumPrs = (counts: (PrCount | undefined)[]) => {
+  const read = counts.filter((c) => c !== undefined);
+  const all = (state: keyof PrCount) => read.reduce((n, c) => n + c[state], 0);
+  return read.length
+    ? { open: all("open"), merged: all("merged"), closed: all("closed") }
+    : undefined;
+};
+
+/** Each GitHub repo's count once, the first folder's: two may lead to one, as the clones of one repo do, or a fork, whose PRs gh reads from its upstream. */
+function once(counts: (Counted | undefined)[]) {
+  const seen = new Set<string>();
+  return counts.map((c): PrCount | undefined => {
+    if (!c || (c.of && seen.has(c.of))) {
+      return undefined;
+    }
+    const { of, ...prs } = c;
+    if (of) {
+      seen.add(of);
+    }
+    return prs;
+  });
+}
+
+type Log = [when: number, who: string][];
+
+/** The commits of the days to `newest`; a repo's own go back from its own newest, so further than the workspace's. */
+const within = (log: Log, newest: number) =>
+  log.filter(([when]) => newest - when <= DAYS * DAY);
 
 /** How many commits each of the days to the newest saw, the oldest first. */
-function daysOf(log: readonly [number, string][], newest: number) {
+function daysOf(log: Log, newest: number) {
   const days = Array.from({ length: DAYS }, () => 0);
   for (const [when] of log) {
     // One whose date is off, as a rebase leaves it, counts at the end it's past
@@ -77,40 +97,25 @@ function daysOf(log: readonly [number, string][], newest: number) {
   return days;
 }
 
-/**
- * What Overview tells of the repo at `root` beyond its tree docs: its base's commits, its branches and its worktrees but its own
- * folder, with those of the repos inside it (ADR-142), its PRs as `prs` counted them; the repos `linked` to it, each with the branch
- * it has out and its name when `served`; the repo it's a submodule of and its upstream remote; and, on the base in the 90 days to its
- * newest, the five who made the most commits, and how many each day saw.
- */
-export async function aboutOf(
-  io: Io,
-  root: string,
-  {
-    prs,
-    linked,
-    served,
-  }: {
-    prs: Promise<About["prs"]>;
-    linked: Record<string, string>;
-    served: (top: string) => string | undefined;
-  }
-): Promise<About> {
-  const run = (...args: string[]) => io.git(["-C", root, ...args]);
-  const line = (p: Promise<string>) => p.then((s) => s.trim()).catch(() => "");
+const line = (p: Promise<string>) => p.then((s) => s.trim()).catch(() => "");
+
+/** One repo alone: its base, the commits it holds and the ones of the 90 days to its newest, its branches, its worktrees but its own folder. */
+async function countsOf(io: Io, dir: string) {
+  const run = (...args: string[]) => io.git(["-C", dir, ...args]);
+  const trees = worktrees(io, dir).catch(() => []);
   const heads = (
     await run("for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads")
   )
     .split("\n")
     .filter(Boolean);
-  const base = await baseOf(io, root, heads);
+  const base = await baseOf(io, dir, heads);
   const ref = refOf(base, heads);
   const [tip = "", when = ""] = (
     await line(run("log", "-1", "--format=%H %ct", ref))
   ).split(" ");
   const newest = Number(when);
   const tally = async () => {
-    const was = tallied.get(root);
+    const was = tallied.get(dir);
     if (tip && was?.tip === tip) {
       return was;
     }
@@ -130,45 +135,85 @@ export async function aboutOf(
     const log = said
       .split("\n")
       .filter(Boolean)
-      .map((l): [number, string] => {
+      .map((l): Log[number] => {
         const at = l.indexOf("\t");
         return [Number(l.slice(0, at)), l.slice(at + 1).trim()];
       });
     if (tip && commits) {
-      tallied.set(root, { tip, commits, log });
+      tallied.set(dir, { tip, commits, log });
     }
     return { commits, log };
   };
-  const inner = (await submodules(io, root).catch(() => [])).map(([d]) => d);
-  const [{ commits, log }, trees, others, sup, upstream, related, counted] =
-    await Promise.all([
-      tally(),
-      Promise.all(
-        [root, ...inner].map((d) => worktrees(io, d).catch(() => []))
-      ),
-      Promise.all(
-        inner.map((d) =>
-          io
-            .git(["-C", d, "for-each-ref", "--format=%(refname)", "refs/heads"])
-            .catch(() => "")
+  const { commits, log } = await tally();
+  return {
+    base,
+    newest,
+    log,
+    commits: Number(commits) || 0,
+    branches: heads.length,
+    worktrees: Math.max(0, (await trees).length - 1),
+  };
+}
+
+/**
+ * What Overview tells of the repo at `root` beyond its tree docs: its base's commits, its branches, its worktrees but its own folder and
+ * its PRs as `prs` counts a folder's; on the base in the 90 days to its newest, how many commits each day saw, and the five who made
+ * the most. In a workspace all of that is every repo's as one, and each repo's own beside it (ADR-171), one that can't be read left
+ * out. Then the repos `linked` to it, each with the branch it has out and its name when `served`; the repo it's a submodule of and its
+ * upstream remote.
+ */
+export async function aboutOf(
+  given: Io,
+  root: string,
+  {
+    prs,
+    linked,
+    served,
+  }: {
+    prs: (dir: string) => Promise<Counted | undefined>;
+    linked: Record<string, string>;
+    served: (top: string) => string | undefined;
+  }
+): Promise<About> {
+  const io = atMost(given);
+  const [own, inside, sup, upstream, related] = await Promise.all([
+    Promise.all([countsOf(io, root), prs(root)]),
+    submodules(io, root)
+      .catch(() => [])
+      .then((inner) =>
+        Promise.all(
+          inner.map(async ([dir, prefix]) => {
+            const [its, count] = await Promise.all([
+              countsOf(io, dir).catch(() => undefined),
+              prs(dir),
+            ]);
+            return its ? [{ ...its, repo: prefix.slice(0, -1), count }] : [];
+          })
         )
       ),
-      superOf(io, root),
-      line(run("remote", "get-url", "upstream")),
-      Promise.all(
-        Object.entries(linked).map(async ([name, path]) => {
-          const branch = await headBranch(io, path).catch(() => undefined);
-          const project = served(path);
-          return {
-            name,
-            path,
-            ...(branch && { branch }),
-            ...(project && { project }),
-          };
-        })
-      ),
-      prs,
-    ]);
+    superOf(io, root),
+    line(io.git(["-C", root, "remote", "get-url", "upstream"])),
+    Promise.all(
+      Object.entries(linked).map(async ([name, path]) => {
+        const branch = await headBranch(io, path).catch(() => undefined);
+        const project = served(path);
+        return {
+          name,
+          path,
+          ...(branch && { branch }),
+          ...(project && { project }),
+        };
+      })
+    ),
+  ]);
+  const repos = [{ ...own[0], repo: "", count: own[1] }, ...inside.flat()];
+  const counted = once(repos.map((r) => r.count));
+  const newest = Math.max(...repos.map((r) => r.newest));
+  const logs = repos.map((r) => within(r.log, newest));
+  const log = logs.flat();
+  const all = (what: "commits" | "branches" | "worktrees") =>
+    repos.reduce((n, r) => n + r[what], 0);
+  const sum = sumPrs(counted);
   const project = sup && served(sup);
   // A password or token an https URL carries stays out; an ssh URL's user is no secret
   const url = upstream.replace(/^(https?:\/\/)[^@/]+@/i, "$1");
@@ -177,15 +222,21 @@ export async function aboutOf(
     ...(url && { upstream: url }),
   };
   return {
-    base,
-    commits: Number(commits) || 0,
-    branches: [
-      heads,
-      ...others.map((o) => o.split("\n").filter(Boolean)),
-    ].flat().length,
-    worktrees: trees.reduce((n, t) => n + Math.max(0, t.length - 1), 0),
-    ...(inner.length && { repos: inner.length + 1 }),
-    ...(counted && { prs: counted }),
+    base: own[0].base,
+    commits: all("commits"),
+    branches: all("branches"),
+    worktrees: all("worktrees"),
+    ...(sum && { prs: sum }),
+    ...(repos.length > 1 && {
+      repos: repos.map(({ repo, commits, branches, worktrees }, i) => ({
+        repo,
+        commits,
+        branches,
+        worktrees,
+        ...(counted[i] && { prs: counted[i] }),
+        days: daysOf(logs[i]!, newest),
+      })),
+    }),
     related,
     ...((sup || url) && { parent }),
     contributors: [...Map.groupBy(log, ([, who]) => who)]

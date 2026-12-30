@@ -18,6 +18,8 @@ export interface Facts {
   refs: number;
   files: number;
   byFile: Map<string, string[]>;
+  /** How many nodes and code places each doc has, by its path. */
+  byDoc: Map<string, { nodes: number; refs: number }>;
   /** Whether a repo here has a root doc; without one, nothing checks reach. */
   rooted: boolean;
   reached: number;
@@ -32,6 +34,7 @@ export function factsOf(
 ): Facts {
   let [count, refs] = [0, 0];
   const byFile = new Map<string, string[]>();
+  const byDoc: Facts["byDoc"] = new Map();
   for (const f of cat.flows) {
     const all = walk({
       path: f.path,
@@ -43,8 +46,10 @@ export function factsOf(
     });
     count += all.all.length;
     const onLines = [...all.refs.values()].flat().flatMap((r) => r.path ?? []);
-    for (const path of [...onLines, ...(f.named ?? [])]) {
-      refs++;
+    const places = [...onLines, ...(f.named ?? [])];
+    refs += places.length;
+    byDoc.set(f.path, { nodes: all.all.length, refs: places.length });
+    for (const path of places) {
       const at = fileOf(f.path, path);
       const list = byFile.get(at) ?? [];
       if (!list.includes(f.title)) {
@@ -64,6 +69,7 @@ export function factsOf(
     refs,
     files: byFile.size,
     byFile,
+    byDoc,
     rooted,
     reached: reached.size,
     loose: cat.flows.filter((f) => f.loose),

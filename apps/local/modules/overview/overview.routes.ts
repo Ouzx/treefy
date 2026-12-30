@@ -1,5 +1,3 @@
-import { submodules } from "@treefy/core";
-
 import type { About } from "../../app/types";
 import { fail, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
@@ -7,7 +5,8 @@ import { io } from "../../shared/io";
 import { linkedRepos } from "../../shared/links";
 import { keep } from "../repos/keep";
 import type { Repo, Served } from "../repos/repo";
-import { aboutOf, prCounts, sumPrs } from "./about";
+import { aboutOf, prCounts } from "./about";
+import type { Counted } from "./about";
 
 /** How long gh's count of the PRs is kept: an agent committing fast asks for the rest again and again, GitHub's count once a minute. */
 const COUNTED = 60_000;
@@ -26,21 +25,21 @@ export async function overviewRoutes(
   }
   let about = kept.get(repo);
   if (!about) {
-    let counted: { at: number; prs: Promise<About["prs"]> } | undefined;
+    let counted: {
+      at: number;
+      prs: Map<string, Promise<Counted | undefined>>;
+    } = { at: 0, prs: new Map() };
     const build = async () => {
-      if (!counted || Date.now() - counted.at > COUNTED) {
-        const inner = await submodules(io, repo.top).catch(() => []);
-        counted = {
-          at: Date.now(),
-          prs: Promise.all(
-            [repo.top, ...inner.map(([dir]) => dir)].map((dir) =>
-              prCounts(gh, dir)
-            )
-          ).then(sumPrs),
-        };
+      if (Date.now() - counted.at > COUNTED) {
+        counted = { at: Date.now(), prs: new Map() };
       }
+      const { prs } = counted;
       return aboutOf(io, repo.top, {
-        prs: counted.prs,
+        prs: (dir) => {
+          const count = prs.get(dir) ?? prCounts(gh, dir);
+          prs.set(dir, count);
+          return count;
+        },
         linked: linkedRepos(await repo.store()),
         served: (top) => [...repos].find(([, r]) => r.top === top)?.[0],
       });
@@ -48,7 +47,7 @@ export async function overviewRoutes(
     about = keep(build, 0, undefined, async () => {
       const places = await repo.places();
       // The count of the PRs read again once it is due; the repos linked, and the ones served, which it names
-      return counted && Date.now() - counted.at <= COUNTED && places
+      return Date.now() - counted.at <= COUNTED && places
         ? `${places} ${JSON.stringify([linkedRepos(await repo.store()), [...repos.keys()]])}`
         : undefined;
     });

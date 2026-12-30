@@ -2,7 +2,7 @@ import type { Io } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import type { Gh } from "../prs/prs";
-import { aboutOf, prCounts, sumPrs } from "./about";
+import { aboutOf, prCounts } from "./about";
 
 /** git as a repo with these answers prints them, by the command's words after -C <folder>; an answer left out fails, as git does. */
 const fake = (
@@ -62,11 +62,13 @@ const none: Gh = async () => {
   throw new Error("no gh here");
 };
 
+const uncounted = async () => undefined;
+
 describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
   test("its base's commits, its branches, its worktrees but its own folder and a deleted one, and the five who wrote most on the base", async () => {
     const asked: string[] = [];
     const about = await aboutOf(fake(repo(), asked), ROOT, {
-      prs: Promise.resolve(undefined),
+      prs: uncounted,
       linked: {},
       served: () => undefined,
     });
@@ -101,33 +103,93 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     expect(asked.join("\n")).not.toMatch(/%[ac][eE]|email/);
   });
 
-  test("in a workspace, the branches and worktrees of every repo inside it, and how many repos (ADR-142); the commits its own", async () => {
+  /** The workspace: kettle, and lid inside it, whose base saw `its` up to its own newest commit, `ago` days before kettle's. */
+  const workspace = (its: string, ago: number) => {
+    const at = NEWEST - ago * 86_400;
+    const since = new Date((at - 90 * 86_400) * 1000).toISOString();
+    return fake(
+      repo({
+        [`${ROOT}: --literal-pathspecs ls-files -s -z -- .gitmodules lid`]: `160000 ${TIP} 0\tlid\0`,
+        [`${ROOT}/lid: --literal-pathspecs --git-dir=.git ls-files -s -z -- .gitmodules`]:
+          "",
+        [`${ROOT}/lid: symbolic-ref --short refs/remotes/origin/HEAD`]:
+          "origin/next\n",
+        [`${ROOT}/lid: for-each-ref --format=%(refname:lstrip=2) refs/heads`]:
+          "next\nwt/lid\n",
+        [`${ROOT}/lid: log -1 --format=%H %ct refs/heads/next`]: `${"e".repeat(39)}${ago} ${at}\n`,
+        [`${ROOT}/lid: rev-list --count refs/heads/next`]: "66\n",
+        [`${ROOT}/lid: log --since=${since} --format=%ct%x09%aN refs/heads/next`]:
+          its,
+        [`${ROOT}/lid: worktree list --porcelain`]: [
+          `worktree ${ROOT}/lid\nHEAD aaa\nbranch refs/heads/next\n`,
+          "worktree /work/lid-2\nHEAD bbb\nbranch refs/heads/wt/lid\n",
+        ].join("\n"),
+        [`${ROOT}/lid: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}/lid\n`,
+      }),
+      [],
+      '[submodule "lid"]\n\tpath = lid\n'
+    );
+  };
+
+  test("in a workspace, every number is all its repos', each one's own beside it, its base's commits by its own base (ADR-171)", async () => {
     const about = await aboutOf(
-      fake(
-        repo({
-          [`${ROOT}: --literal-pathspecs ls-files -s -z -- .gitmodules lid`]: `160000 ${TIP} 0\tlid\0`,
-          [`${ROOT}/lid: --literal-pathspecs --git-dir=.git ls-files -s -z -- .gitmodules`]:
-            "",
-          [`${ROOT}/lid: for-each-ref --format=%(refname) refs/heads`]:
-            "refs/heads/main\nrefs/heads/wt/lid\n",
-          [`${ROOT}/lid: worktree list --porcelain`]: [
-            `worktree ${ROOT}/lid\nHEAD aaa\nbranch refs/heads/main\n`,
-            "worktree /work/lid-2\nHEAD bbb\nbranch refs/heads/wt/lid\n",
-          ].join("\n"),
-          [`${ROOT}/lid: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}/lid\n`,
-        }),
-        [],
-        '[submodule "lid"]\n\tpath = lid\n'
-      ),
+      workspace(log(["Sam Lee", 6, 10], ["Al Fern", 1, 95]), 10),
       ROOT,
-      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+      {
+        prs: async (dir) =>
+          dir === ROOT ? undefined : { open: 1, merged: 7, closed: 0 },
+        linked: {},
+        served: () => undefined,
+      }
     );
     expect(about).toMatchObject({
-      commits: 1234,
+      base: "main",
+      commits: 1300,
       branches: 5,
       worktrees: 3,
-      repos: 2,
+      prs: { open: 1, merged: 7, closed: 0 },
+      repos: [
+        { repo: "", commits: 1234, branches: 3, worktrees: 2 },
+        {
+          repo: "lid",
+          commits: 66,
+          branches: 2,
+          worktrees: 1,
+          prs: { open: 1, merged: 7, closed: 0 },
+        },
+      ],
     });
+    // One that gh can't read says nothing of its PRs, not none
+    expect(about.repos![0]).not.toHaveProperty("prs");
+    // Over the same 90 days, to the workspace's newest commit: one from before them is in no day
+    const days = about.repos!.map((r) =>
+      r.days.flatMap((n, i) => (n ? [[89 - i, n]] : []))
+    );
+    expect(days[1]).toEqual([[10, 6]]);
+    expect(about.pulse!.to).toBe("2026-11-18T10:00:00.000Z");
+    expect(about.pulse!.days).toEqual(
+      about.repos![0]!.days.map((n, i) => n + about.repos![1]!.days[i]!)
+    );
+    expect(about.contributors.slice(0, 2)).toEqual([
+      { name: "Sam Lee", commits: 13 },
+      { name: "Robin Ash", commits: 12 },
+    ]);
+  });
+
+  test("two folders of one GitHub repo, as a fork whose PRs gh reads from the upstream beside it, have its PRs counted once", async () => {
+    const about = await aboutOf(workspace("", 0), ROOT, {
+      prs: async () => ({
+        of: "example/kettle",
+        open: 2,
+        merged: 5,
+        closed: 1,
+      }),
+      linked: {},
+      served: () => undefined,
+    });
+    const prs = { open: 2, merged: 5, closed: 1 };
+    expect(about.prs).toEqual(prs);
+    expect(about.repos!.map((r) => r.prs)).toEqual([prs, undefined]);
   });
 
   test("the base as git has it: origin's when there is no branch of its name here, as a fresh clone has", async () => {
@@ -141,7 +203,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
         [`${ROOT}: ${LOG} refs/remotes/origin/main`]: log(["Robin Ash", 40]),
       }),
       ROOT,
-      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+      { prs: uncounted, linked: {}, served: () => undefined }
     );
     expect([about.base, about.commits, about.branches]).toEqual([
       "main",
@@ -153,7 +215,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
 
   test("its PRs by state, as gh counted them; none when gh can't", async () => {
     const about = await aboutOf(fake(repo()), ROOT, {
-      prs: Promise.resolve({ open: 4, merged: 310, closed: 12 }),
+      prs: async () => ({ open: 4, merged: 310, closed: 12 }),
       linked: {},
       served: () => undefined,
     });
@@ -171,7 +233,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
       ),
       ROOT,
       {
-        prs: Promise.resolve(undefined),
+        prs: uncounted,
         linked: { teapot: "/work/teapot", cups: "/work/cups", gone: "/x" },
         served: (top) => (top === "/work/teapot" ? "teapot" : undefined),
       }
@@ -200,7 +262,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
       ),
       ROOT,
       {
-        prs: Promise.resolve(undefined),
+        prs: uncounted,
         linked: {},
         served: (top) => (top === "/work/harbor" ? "harbor" : undefined),
       }
@@ -219,7 +281,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
         })
       ),
       ROOT,
-      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+      { prs: uncounted, linked: {}, served: () => undefined }
     );
     expect(ssh.parent).toEqual({
       upstream: "git@github.com:example/kettle-base.git",
@@ -232,7 +294,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
         })
       ),
       ROOT,
-      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+      { prs: uncounted, linked: {}, served: () => undefined }
     );
     expect(sub.parent).toEqual({ of: { path: "/work/harbor" } });
   });
@@ -243,7 +305,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     const asked: string[] = [];
     const ask = () =>
       aboutOf(fake(answers, asked), ROOT, {
-        prs: Promise.resolve(undefined),
+        prs: uncounted,
         linked: {},
         served: () => undefined,
       });
@@ -267,7 +329,7 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
         [`${ROOT}: rev-parse --git-dir --show-toplevel`]: `.git\n${ROOT}\n`,
       }),
       ROOT,
-      { prs: Promise.resolve(undefined), linked: {}, served: () => undefined }
+      { prs: uncounted, linked: {}, served: () => undefined }
     );
     expect(about).toEqual({
       base: "main",
@@ -280,16 +342,6 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
   });
 });
 
-test("sumPrs: the PRs of every repo gh could read, as one count; none when it could read none", () => {
-  const a = { open: 2, merged: 5, closed: 1 };
-  expect(sumPrs([a, undefined, { open: 1, merged: 0, closed: 3 }])).toEqual({
-    open: 3,
-    merged: 5,
-    closed: 4,
-  });
-  expect(sumPrs([undefined, undefined])).toBeUndefined();
-});
-
 describe("prCounts: a repo's PRs by state, as GitHub counts them", () => {
   test("one GraphQL ask through gh, its owner and name the folder's own; drafts counted among the open", async () => {
     const asks: [string[], string][] = [];
@@ -298,6 +350,7 @@ describe("prCounts: a repo's PRs by state, as GitHub counts them", () => {
       return JSON.stringify({
         data: {
           repository: {
+            nameWithOwner: "example/kettle",
             open: { totalCount: 4 },
             merged: { totalCount: 310 },
             closed: { totalCount: 12 },
@@ -306,6 +359,7 @@ describe("prCounts: a repo's PRs by state, as GitHub counts them", () => {
       });
     };
     expect(await prCounts(run, ROOT)).toEqual({
+      of: "example/kettle",
       open: 4,
       merged: 310,
       closed: 12,

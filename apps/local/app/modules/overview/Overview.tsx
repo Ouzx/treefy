@@ -34,7 +34,7 @@ import {
   reviews,
   src,
 } from "../../store";
-import type { About, Lanes } from "../../types";
+import type { About, Entry, Lanes } from "../../types";
 import { TourOffer } from "../help/Tour";
 import { readPrs } from "../prs/Prs";
 import { linked } from "../settings/LinkedRepos";
@@ -49,6 +49,10 @@ import { MergeOrder, ordered } from "./MergeOrder";
 import { MiniAtlas } from "./MiniAtlas";
 import { pageOf, Pager } from "./pager";
 import { SECTION } from "./sections";
+import { Shares, sharing, toldOf } from "./Shares";
+import type { Told } from "./Shares";
+import { sharesHere, sharesOf } from "./split";
+import type { Share } from "./split";
 import { sorting } from "./turns";
 
 /** The inbox's reads of the PRs, as the server tells changes. */
@@ -258,7 +262,7 @@ export function Overview() {
         <Band
           cat={cat}
           facts={facts}
-          open={p.entries.length - commits.length}
+          open={p.entries.filter((e) => e.target.kind !== "commit")}
           about={about}
         />
         <div class="grid-2">
@@ -372,6 +376,7 @@ export function Overview() {
           </div>
         </div>
       </div>
+      <Shares />
     </div>
   );
 }
@@ -404,7 +409,10 @@ const Part = ({
 /** The size of a number's icon in the band, as tall as its figures and their room. */
 const ICON = 20;
 
-/** The project in numbers, one slim band: the docs' cluster, then the repo's; git's and GitHub's from the server alone (ADR-122). */
+/**
+ * The project in numbers, one slim band: the docs' cluster, then the repo's; git's and GitHub's from the server alone (ADR-122). In a
+ * workspace each is all its repos', and shows what each of them has of it (Shares.tsx).
+ */
 function Band({
   cat,
   facts,
@@ -413,11 +421,23 @@ function Band({
 }: {
   cat: Catalog;
   facts?: Facts;
-  open: number;
+  open: Entry[];
   about?: About;
 }) {
-  const inRepos = about?.repos ? `in ${about.repos} repos` : undefined;
-  const { prs } = about ?? {};
+  const { prs, repos } = about ?? {};
+  const here = useMemo(
+    () =>
+      repos &&
+      sharesHere(
+        repos.map((r) => r.repo),
+        cat,
+        open,
+        facts?.byDoc
+      ),
+    [repos, cat, open, facts]
+  );
+  const twice =
+    !!here && here.changes.reduce((n, s) => n + s.n, 0) > open.length;
   return (
     <div class="card band">
       <div class="band-group">
@@ -426,31 +446,47 @@ function Band({
           icon={<Book size={ICON} />}
           n={cat.flows.length}
           title={facts?.rooted ? `${facts.reached} reached from the root` : ""}
+          shares={here?.docs}
         />
-        <Stat k="Nodes" icon={<Tree size={ICON} />} n={facts?.nodes} />
+        <Stat
+          k="Nodes"
+          icon={<Tree size={ICON} />}
+          n={facts?.nodes}
+          shares={here?.nodes}
+        />
         <Stat
           k="References"
           icon={<Code size={ICON} />}
           n={facts?.refs}
           title={facts && `in ${plural(facts.files, "file")}`}
+          shares={here?.refs}
         />
       </div>
       <div class="band-group">
-        <Stat k="Open changes" icon={<Diff size={ICON} />} n={open} />
+        <Stat
+          k="Open changes"
+          icon={<Diff size={ICON} />}
+          n={open.length}
+          title={twice ? "One in several repos counts in each" : ""}
+          shares={here?.changes}
+        />
         {src.value.about && (
           <>
             <Stat
               k="Commits"
               icon={<Commit size={ICON} />}
               n={about?.commits}
-              title={about && `on ${about.base}`}
+              title={
+                about && (repos ? "on each repo's base" : `on ${about.base}`)
+              }
+              shares={repos && sharesOf(repos, (r) => r.commits)}
             />
             <Stat
               k="Pull requests"
               title={
                 about && !prs
                   ? "gh can't read its PRs: no GitHub remote, or gh not installed or signed out"
-                  : inRepos
+                  : ""
               }
             >
               {prs
@@ -460,6 +496,14 @@ function Band({
                       icon={<PrIcon state={s} size={ICON} />}
                       pr={s}
                       title={`${prs[s].toLocaleString()} ${s}`}
+                      told={
+                        repos &&
+                        toldOf(
+                          `Pull requests ${s}`,
+                          prs[s],
+                          sharesOf(repos, (r) => r.prs?.[s])
+                        )
+                      }
                     >
                       <Count of={s} n={prs[s]} />
                     </Figure>
@@ -470,13 +514,13 @@ function Band({
               k="Branches"
               icon={<Branch size={ICON} />}
               n={about?.branches}
-              title={inRepos}
+              shares={repos && sharesOf(repos, (r) => r.branches)}
             />
             <Stat
               k="Worktrees"
               icon={<Worktree size={ICON} />}
               n={about?.worktrees}
-              title={inRepos}
+              shares={repos && sharesOf(repos, (r) => r.worktrees)}
             />
           </>
         )}
@@ -490,36 +534,53 @@ const Figure = ({
   icon,
   pr,
   title,
+  told,
   children,
 }: {
   icon: ComponentChildren;
   pr?: string;
   title?: string;
+  told?: Told;
   children: ComponentChildren;
 }) => (
-  <span class="fig" data-pr={pr} title={title}>
+  <span
+    class="fig"
+    data-pr={pr}
+    title={told ? undefined : title}
+    {...(told && sharing(told))}
+  >
     <span class="fig-ico">{icon}</span>
     {children}
   </span>
 );
 
-/** A number of the band under its word, what more there is to say in its title; a skeleton while it's read. The PRs' cell has three. */
+/**
+ * A number of the band under its word, what more there is to say in its title, or under each repo's share of it where it has them; a
+ * skeleton while it's read. The PRs' cell has three.
+ */
 const Stat = ({
   k,
   icon,
   n,
   title,
+  shares,
   children = n !== undefined && <Count of={k} n={n} />,
 }: {
   k: string;
   icon?: ComponentChildren;
   n?: number;
   title?: string;
+  shares?: Share[];
   children?: ComponentChildren;
 }) => {
   const said = children || <span class="skel" />;
+  const told = shares && n !== undefined;
   return (
-    <div class="stat" title={title || undefined}>
+    <div
+      class="stat"
+      title={told ? undefined : title || undefined}
+      {...(told && sharing(toldOf(k, n, shares, title)))}
+    >
       <div class="k">{k}</div>
       <div class="v">{icon ? <Figure icon={icon}>{said}</Figure> : said}</div>
     </div>

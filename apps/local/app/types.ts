@@ -423,26 +423,44 @@ export interface TimedDay {
   changes: Timed[];
 }
 
+/** PRs as GitHub counts them, the drafts among the open. */
+export interface PrCount {
+  open: number;
+  merged: number;
+  closed: number;
+}
+
+/** What one repo of a workspace has of what Overview counts, by its path from the workspace's top; its PRs only when gh can read them. */
+export interface RepoCount {
+  repo: string;
+  commits: number;
+  branches: number;
+  worktrees: number;
+  prs?: PrCount;
+  /** Its base's commits on each of the days of the workspace's wave. */
+  days: number[];
+}
+
 /**
  * What Overview tells of a repo beyond its tree docs (ADR-119): its base's commits, its branches, worktrees and PRs counted, the
  * repos around it, and who writes it.
  */
 export interface About {
-  /** The branch PRs merge into, as the PRs read it, and how many commits it holds. */
+  /** The branch PRs merge into, as the PRs read it. */
   base: string;
+  /** How many commits it holds; its branches here; its worktrees but its own folder. A workspace's: those of every repo in it. */
   commits: number;
-  /** Its branches here; its worktrees but its own folder; those of the repos inside it among them. */
   branches: number;
   worktrees: number;
-  /** How many repos those are in, when there are others inside it. */
-  repos?: number;
-  /** Its PRs as GitHub counts them, and those of the repos inside it, the drafts among the open; none when gh can't read any. */
-  prs?: { open: number; merged: number; closed: number };
+  /** Its PRs, and those of the repos inside it, each GitHub repo once; none when gh can't read any. */
+  prs?: PrCount;
+  /** A workspace's repos, its own first: what each has of the above, and of the days of `pulse`. */
+  repos?: RepoCount[];
   /** The repos linked to it: each one's name, folder, the branch it has out, and its name here when it's served. */
   related: { name: string; path: string; branch?: string; project?: string }[];
   /** The repo it's a submodule of, by its folder and its name here when served; the URL its upstream remote fetches, no password in it. */
   parent?: { of?: { path: string; project?: string }; upstream?: string };
-  /** Who made the most commits on the base in the 90 days to its newest, by name, the five first: names and counts, no emails. */
+  /** Who made the most commits on the base, or on every repo's, in the 90 days to the newest, by name, the five first: names and counts, no emails. */
   contributors: { name: string; commits: number }[];
   /** How many commits each of those days saw, the oldest first, up to its newest commit's; none on a base with no commit. */
   pulse?: { to: string; days: number[] };

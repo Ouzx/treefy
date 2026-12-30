@@ -7,7 +7,8 @@ import { goLink } from "../settings/LinkedRepos";
 /**
  * The repos around this one and who writes it, each a card under Health and the atlas, shown only with something to say (ADR-119):
  * the repos linked to it, each opened here by a press, as Settings links them; the repo it's a submodule of, opened when it's served
- * here, and its upstream remote; the five who made the most commits on its base in the 90 days to the newest.
+ * here, and its upstream remote; the five who made the most commits on its base, or on every repo's in a workspace, in the 90 days to the
+ * newest.
  */
 export function Around({ about }: { about: About }) {
   const { related, parent, contributors } = about;
@@ -94,7 +95,11 @@ export function Around({ about }: { about: About }) {
         <section class="card">
           <div class="ov-head">
             <h3>Contributors</h3>
-            <span class="ov-about">on {about.base}, its last 90 days</span>
+            <span class="ov-about">
+              {about.repos
+                ? `in ${about.repos.length} repos, the last 90 days`
+                : `on ${about.base}, its last 90 days`}
+            </span>
           </div>
           <div class="ov-list">
             {contributors.map((c, i) => (

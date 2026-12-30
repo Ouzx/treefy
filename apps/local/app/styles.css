@@ -58,6 +58,7 @@
 @import "./modules/overview/inbox.css";
 @import "./modules/overview/lanes.css";
 @import "./modules/overview/mini-atlas.css";
+@import "./modules/overview/shares.css";
 @import "./modules/time/time.css";
 @import "./modules/overview/merge-order.css";
 @import "./modules/help/tour.css";

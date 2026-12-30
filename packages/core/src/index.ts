@@ -163,6 +163,7 @@ export { unplaced } from "./review/parts";
 export { factsOf, type Facts, standing, type Standing } from "./review/health";
 export { LIVE } from "./review/diff-options";
 export {
+  atMost,
   branchOf,
   docPaths,
   headBranch,

@@ -73,12 +73,36 @@
   stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
+/* A workspace's: a part a repo, in its own color, one on the other; where none saw a commit the line is no one's (wave.ts) */
+.hw-fill.hw-repo {
+  fill: color-mix(in srgb, var(--repo) 16%, transparent);
+}
+.hw-line.hw-repo {
+  stroke: color-mix(in srgb, var(--repo) 85%, var(--fg));
+}
+.hw-line.hw-none {
+  stroke: var(--border-2);
+}
+.hw-dot {
+  position: absolute;
+  top: var(--y);
+  left: -3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--repo) 85%, var(--fg));
+  box-shadow: 0 0 0 1px var(--bg-2);
+  translate: 0 -50%;
+}
 /* The day under the pointer: a hairline, and what it saw beside it */
 .hw-day {
   position: absolute;
   inset-block: 0;
   left: calc(var(--at) * 100%);
   border-left: 1px solid var(--accent);
+}
+.hw-day.hw-glide {
+  transition: left var(--duration-micro) linear;
 }
 .hw-day > span,
 .ma-name {

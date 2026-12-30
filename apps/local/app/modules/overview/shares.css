@@ -1,0 +1,76 @@
+/* Each repo's share of a number of Overview's, or of a day of its wave, in one popover on the tips' glass: a repo a row, its dot and
+   bar in the color its lanes and its PRs' chips have. It glides to the next number, or along the days, and its bars with it */
+.shares {
+  position: fixed;
+  z-index: 200;
+  top: 0;
+  left: 0;
+  width: min(260px, calc(100vw - 16px));
+  pointer-events: none;
+}
+.shares[data-placed] {
+  transition: translate var(--duration-quick) var(--ease-smooth-out);
+}
+.sh-box {
+  position: static;
+  display: grid;
+  gap: 6px;
+  max-width: none;
+  padding: 10px 12px;
+  border-radius: var(--radius-l);
+}
+.sh-head,
+.sh-row {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+}
+.sh-head {
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-weight: 600;
+}
+.sh-row {
+  grid-template-columns: minmax(0, 1fr) 72px minmax(4ch, auto);
+  color: var(--fg-2);
+}
+.shares .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.sh-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sh-name::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--repo);
+}
+.sh-row > i {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--repo);
+  transform: scaleX(var(--of));
+  transform-origin: left;
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+  animation: share-out var(--duration-medium) var(--ease-smooth-out) backwards;
+  animation-delay: calc(var(--i) * var(--duration-stagger));
+}
+.sh-quiet {
+  color: var(--fg-3);
+}
+/* A number that has shares answers the keyboard as it does the pointer */
+.band [role="group"] {
+  cursor: default;
+}
+.band .stat[role="group"]:focus-visible {
+  outline-offset: -3px;
+}
+.band .fig[role="group"]:focus-visible {
+  border-radius: var(--radius-s);
+}

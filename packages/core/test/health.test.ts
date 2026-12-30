@@ -28,6 +28,7 @@ test("a repo's docs in numbers, the ones the root can't reach, and the ones chan
     rooted: true,
     reached: 2,
   });
+  expect(facts.byDoc.get("docs/send.md")).toEqual({ nodes: 3, refs: 3 });
   expect(facts.byFile.get("src/a.ts")).toEqual(["Alone", "Sends"]);
   expect(facts.loose.map((f) => f.path)).toEqual(["docs/alone.md"]);
   expect(facts.overlaps.map((f) => [f.path, f.variants])).toEqual([

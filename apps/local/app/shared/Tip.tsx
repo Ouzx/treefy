@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { cap, caps, isMac, keyed, KEYS, TWICE } from "./keys";
 import type { Action } from "./keys";
-import { zoomOf } from "./util";
+import { under } from "./under";
 
 const MAC = isMac();
 
@@ -139,26 +139,14 @@ export function Tip() {
   if (!at?.el.isConnected) {
     return null;
   }
-  // In the page's own pixels, as the app's size zooms it: under the control, else over it, kept in the window
-  const z = zoomOf();
-  const r = {
-    x: at.r.x / z,
-    y: at.r.y / z,
-    w: at.r.width / z,
-    h: at.r.height / z,
-  };
-  const [vw, vh] = [innerWidth / z, innerHeight / z];
-  const below = r.y + r.h + 8 + size.h <= vh - 8;
+  const { left, top } = under(at.r, size);
   const keys = at.el.dataset.keys?.split(",") as Action[] | undefined;
   return (
     <div
       ref={box}
       class="keytip"
       aria-hidden="true"
-      style={{
-        left: `${Math.max(8, Math.min(r.x + r.w / 2 - size.w / 2, vw - size.w - 8))}px`,
-        top: `${below ? r.y + r.h + 8 : r.y - 8 - size.h}px`,
-      }}
+      style={{ left: `${left}px`, top: `${top}px` }}
     >
       <span>{at.el.dataset.tip}</span>
       {keys && <Keys k={keys} />}

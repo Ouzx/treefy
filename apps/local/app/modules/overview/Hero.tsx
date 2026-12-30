@@ -1,4 +1,4 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Arrow, Branch, ChevronRight, Link } from "../../shared/icons";
 import { PrRefs } from "../../shared/PrMark";
@@ -8,7 +8,8 @@ import { go, project } from "../../store";
 import type { About, Entry } from "../../types";
 import { goLink, needLink } from "../settings/LinkedRepos";
 import { lightAt } from "./light";
-import { wave } from "./wave";
+import { inWords, tell, telling, tint, untell } from "./Shares";
+import { wave, waves } from "./wave";
 
 /** How many of the days saw a commit for there to be a wave: with fewer it's a step at its end. */
 const ACTIVE = 6;
@@ -23,7 +24,8 @@ const dayOf = (to: string, back: number) =>
 
 /**
  * The project's name over what its base saw in 90 days, a wave of its commits, and on its row the change to review next: its PR's number
- * and branch, else its name. The grid behind lights up around the pointer, and the wave says the day under it.
+ * and branch, else its name. The grid behind lights up around the pointer, and the wave says the day under it. A workspace's wave is
+ * every repo's, a line and a color each, and says what each saw that day (ADR-171).
  */
 export function Hero({ lead, about }: { lead?: Entry; about?: About }) {
   const p = project.value!;
@@ -32,42 +34,145 @@ export function Hero({ lead, about }: { lead?: Entry; about?: About }) {
     (about?.pulse?.days.filter(Boolean).length ?? 0) >= ACTIVE
       ? about?.pulse
       : undefined;
+  const repos = about?.repos;
   const path = useMemo(() => pulse && wave(pulse.days), [pulse]);
+  const bands = useMemo(
+    () => pulse && repos && waves(repos.map((r) => r.days)),
+    [pulse, repos]
+  );
   const [day, setDay] = useState<number>();
   const last = (pulse?.days.length ?? 1) - 1;
+  const box = useRef<HTMLElement>(null);
+  const waveBox = useRef<HTMLDivElement>(null);
+  // The repos as the wave has them, the busiest of its days first, whichever day is under the pointer: no row changes place along it
+  const sharesOn = (d: number) =>
+    (bands ?? []).flatMap(({ at }) => {
+      const { repo, days } = repos![at]!;
+      return days[d] ? [{ repo, n: days[d] }] : [];
+    });
+  const said = (d: number) => dayOf(pulse!.to, last - d);
+  /** Says a day, or none: in the popover a workspace's repos are told in, else in the pill by its line. */
+  const say = (d?: number) => {
+    if (d !== day) {
+      setDay(d);
+    } else if (d === undefined || telling()) {
+      return;
+    }
+    if (!bands) {
+      return;
+    }
+    if (d === undefined) {
+      untell();
+      return;
+    }
+    tell(
+      {
+        name: said(d),
+        all: plural(pulse!.days[d]!, "commit"),
+        shares: sharesOn(d),
+      },
+      // Under the whole of the name's part, so neither the wave nor the words over it are covered
+      () => {
+        const r = waveBox.current!.getBoundingClientRect();
+        const hero = box.current!.getBoundingClientRect();
+        return new DOMRect(r.x + (r.width * d) / last, hero.y, 0, hero.height);
+      },
+      true
+    );
+  };
+  // A press anywhere takes the day away, as it does the popover; one on the wave says its own right after
+  useEffect(() => {
+    const off = () => setDay(undefined);
+    addEventListener("pointerdown", off, true);
+    return () => removeEventListener("pointerdown", off, true);
+  }, []);
+  /** The day at a place on the wave alone, not on the words above it. */
+  const dayAt = ({ x, y }: { x: number; y: number }) =>
+    pulse && y > 1 - 0.42 ? Math.round(x * last) : undefined;
   return (
     <section
+      ref={box}
       class="hero"
       onPointerMove={(e) => {
         const at = lightAt(e.currentTarget, e);
-        // Over the wave alone, not over the words above it
-        const on = pulse && at.y > 1 - 0.42 && e.pointerType !== "touch";
-        setDay(on ? Math.round(at.x * last) : undefined);
+        if (e.pointerType !== "touch") {
+          say(dayAt(at));
+        }
       }}
-      onPointerLeave={() => setDay(undefined)}
+      onPointerLeave={(e) => e.pointerType !== "touch" && say(undefined)}
+      // A finger has no rest: the day it taps, till it taps elsewhere
+      onClick={(e) => say(dayAt(lightAt(e.currentTarget, e)))}
     >
       {pulse && about && (
         <div
+          ref={waveBox}
           class="hero-wave"
-          role="img"
+          role="slider"
+          tabIndex={0}
           aria-label={`${plural(
             pulse.days.reduce((a, b) => a + b, 0),
             "commit"
-          )} on ${about.base} in 90 days`}
+          )} ${repos ? `in ${plural(repos.length, "repo")}` : `on ${about.base}`} in 90 days`}
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={day ?? last}
+          aria-valuetext={`${said(day ?? last)}: ${plural(pulse.days[day ?? last]!, "commit")}${bands ? `. ${inWords(sharesOn(day ?? last))}` : ""}`}
+          onFocus={(e) =>
+            e.currentTarget.matches(":focus-visible") && say(last)
+          }
+          onBlur={() => say(undefined)}
+          onKeyDown={(e) => {
+            const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+            if (by && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              e.preventDefault();
+              e.stopPropagation();
+              say(Math.max(0, Math.min(last, (day ?? last) + by)));
+            }
+          }}
         >
           <svg viewBox={`0 0 ${last} 100`} preserveAspectRatio="none">
-            <path class="hw-fill" d={`${path}V100H0Z`} />
-            <path class="hw-line" d={path} />
+            {bands ? (
+              <>
+                <path class="hw-line hw-none" d={path} />
+                {bands.map((b) => (
+                  <g key={b.at} style={tint(repos![b.at]!.repo)}>
+                    <path class="hw-fill hw-repo" d={b.fill} />
+                    <path class="hw-line hw-repo" d={b.line} />
+                  </g>
+                ))}
+              </>
+            ) : (
+              <>
+                <path class="hw-fill" d={`${path}V100H0Z`} />
+                <path class="hw-line" d={path} />
+              </>
+            )}
           </svg>
           {day !== undefined && (
             <span
-              class={`hw-day ${day > last / 2 ? "left" : ""}`}
+              class={`hw-day ${bands ? "hw-glide" : day > last / 2 ? "left" : ""}`}
               style={{ "--at": day / last }}
             >
-              <span class="num">
-                {plural(pulse.days[day]!, "commit")}
-                <span class="faint"> {dayOf(pulse.to, last - day)}</span>
-              </span>
+              {bands ? (
+                bands.map(
+                  (b) =>
+                    repos![b.at]!.days[day]! > 0 && (
+                      <i
+                        key={b.at}
+                        class="hw-dot"
+                        style={{
+                          ...tint(repos![b.at]!.repo),
+                          "--y": `${b.ys[day]}%`,
+                        }}
+                      />
+                    )
+                )
+              ) : (
+                <span class="num">
+                  {plural(pulse.days[day]!, "commit")}
+                  <span class="faint"> {said(day)}</span>
+                </span>
+              )}
             </span>
           )}
         </div>
