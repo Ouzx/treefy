@@ -119,6 +119,7 @@ import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
 import { LinkAsk } from "../settings/LinkedRepos";
+import { byTab } from "../shell/pages";
 import { firstEntry } from "../shell/Shell";
 import { Folds, FOLD, foldKey } from "./Folds";
 import {
@@ -325,7 +326,10 @@ function Walk({
   );
   // Sent to what "since your last check" leaves out: all of the change is back, and the step with it
   const away =
-    !sent && !!news && (at.doc !== undefined || at.file !== undefined);
+    !sent &&
+    !!news &&
+    (at.doc !== undefined || at.file !== undefined) &&
+    !byTab(at);
   useEffect(() => {
     if (away) {
       since?.flip();

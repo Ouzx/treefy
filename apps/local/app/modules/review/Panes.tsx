@@ -50,6 +50,7 @@ import {
 } from "../../store";
 import type { Route } from "../../store";
 import { findOpen } from "../find/FindBar";
+import { byTab } from "../shell/pages";
 import { cardsOf, changesFor } from "./cards";
 import type { Item } from "./cards";
 import { pressed } from "./ChangeCard";
@@ -408,9 +409,19 @@ export function Panes({
   // Asked for by a note's place, the find or an address, a change that's out of the page has all of it back
   const away =
     !!news && !reads && !item && news.old.has(u.change.get(change ?? "") ?? "");
+  /** The change it had as its tab brought it back, not one asked for. */
+  const [byIt] = useState(() => (byTab(route.peek()) ? change : undefined));
   const back = useRef(false);
   useEffect(() => {
-    if (away) {
+    // Come back to by its tab, the place it had gives way to what's new
+    if (away && change === byIt) {
+      fill({
+        doc: undefined,
+        node: undefined,
+        file: undefined,
+        hunk: undefined,
+      });
+    } else if (away) {
       back.current = true;
       since?.flip();
     }

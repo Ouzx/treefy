@@ -80,4 +80,19 @@ describe("the node that explains a line", () => {
     expect(whyOf(review(), "x", at, 12)).toBeUndefined();
     expect(whyOf(all, "x", { ...at, hunk: 1 }, 12)).toBeUndefined();
   });
+
+  test("a name that comes twice in the doc is told by the node over it, as the peek finds it", () => {
+    const twice = review(link("0.1.0"));
+    twice.docs[0]!.tree = [
+      "```diff",
+      " Pay",
+      " ├── by card",
+      " │   └── a failure",
+      " └── by cash",
+      "     └── a failure → src/tea.ts",
+      "```",
+      "",
+    ].join("\n");
+    expect(node(twice)).toBe("by cash › a failure");
+  });
 });

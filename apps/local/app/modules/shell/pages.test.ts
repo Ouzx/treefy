@@ -143,6 +143,27 @@ describe("a change's pages keep their places", () => {
     expect(opens(c, { view: "wizard", entry }, then).spots).toEqual(scroll);
   });
 
+  test("of two nodes of one name, a place kept is the one under the same nodes, wherever that is now", () => {
+    const at = (tree: string, head: string) =>
+      ({
+        ...change,
+        docs: [{ path: "d.md", pairs: [], sections: [], tree }],
+        repos: [{ path: "", head }],
+      }) as unknown as Review;
+    const kept = keptAt(
+      { doc: "d.md", node: "0.0.0" },
+      at(
+        "Pay\n├── by card\n│   └── a failure\n└── by cash\n    └── a failure",
+        "a"
+      )
+    );
+    const now = at(
+      "Pay\n├── by goat\n│   └── a failure\n├── by card\n│   └── a failure\n└── by cash\n    └── a failure",
+      "b"
+    );
+    expect(nowAt(kept, now)).toEqual({ doc: "d.md", node: "0.1.0" });
+  });
+
   test("a step, a node or a card is a pick; another side isn't", () => {
     expect(picked(step, { ...step, step: 5 })).toBe(true);
     expect(picked(step, { ...step, side: "base" })).toBe(false);

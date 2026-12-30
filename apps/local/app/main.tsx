@@ -4,7 +4,7 @@ import { render } from "preact";
 import { watchPicture } from "./modules/background/picture";
 import { keepSynced } from "./modules/prs/Prs";
 import { load } from "./modules/record/recorder";
-import { scrollFor, watchPages } from "./modules/shell/pages";
+import { came, scrollFor, watchPages } from "./modules/shell/pages";
 import { watchRing } from "./modules/shell/ring";
 import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
@@ -152,6 +152,7 @@ const gone = (project: string) => {
 };
 /** Goes back or forward to a step: its route, and its project with it, opened again when another is open now. */
 async function goTo(to: Route, project: string | undefined) {
+  came(to);
   if (!project || project === here || src.value !== own) {
     if (toHash(to) !== toHash(route.value)) {
       route.value = to;
@@ -212,6 +213,10 @@ if (data) {
   });
 } else {
   route.value = fromHash(location.hash) ?? home();
+  // A page reloaded, not a link opened: it picks nothing
+  if (history.state?.id !== undefined) {
+    came(route.value);
+  }
   // Each step's id and project, in its history state, which a reload keeps, each tab its own: the id is what its scroll is kept under
   // The one a link names at once, as a reload may come before it's open
   here = asked || (history.state?.project ?? "");

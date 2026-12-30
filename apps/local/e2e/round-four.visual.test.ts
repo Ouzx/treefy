@@ -238,6 +238,83 @@ test("Explain here: the node's words in a card beside the line, with Diff as it 
   await expect(explain).toHaveCount(0);
 });
 
+for (const how of ["reload", "Back"]) {
+  test(`a ${how} picks nothing: what you only scrolled to in Review leaves the Wizard at its step`, async ({
+    page,
+  }) => {
+    const entry = "entry=branch:wt/order-again";
+    const { origin, searchParams } = new URL(process.env.TREEFY_E2E_URL!);
+    await page.request.post(`${origin}/api/projects`, {
+      data: { path: process.env.TREEFY_E2E_BAKEHOUSE },
+      headers: { authorization: `Bearer ${searchParams.get("key")}`, origin },
+    });
+    await open(page, `#wizard?${entry}`, "dark", "bakehouse", undefined, false);
+    await page.locator(".wlist .wi").first().click();
+    await page.waitForTimeout(400);
+    expect((await at(page)).step).toBe("0");
+    await page.keyboard.press("2");
+    await page.waitForTimeout(900);
+    await page.mouse.move(900, 500);
+    await page.mouse.wheel(0, 2500);
+    await page.waitForTimeout(900);
+    if (how === "reload") {
+      await page.reload();
+    } else {
+      await page.keyboard.press("7");
+      await page.waitForTimeout(700);
+      await page.keyboard.press("Alt+ArrowLeft");
+    }
+    await page.waitForTimeout(1500);
+    await page.keyboard.press("3");
+    await page.waitForTimeout(900);
+    expect((await at(page)).step).toBe("0");
+  });
+}
+
+test("two windows on different changes each keep their pages", async ({
+  page,
+}) => {
+  await start(page, `#overview?${STEEP}`);
+  const other = await page.context().newPage();
+  await other.goto(`${process.env.TREEFY_E2E_URL!}#diff?${TWO()}`);
+  await other.locator(".chg").first().waitFor();
+  await other.keyboard.press("1");
+  await other.waitForTimeout(500);
+  await page.goto(page.url().replace(/#.*$/, `#wizard?${STEEP}`));
+  await page.locator(".wlist .wi").nth(2).click();
+  await page.waitForTimeout(400);
+  await page.keyboard.press("1");
+  await page.waitForTimeout(400);
+  await other.keyboard.press("4");
+  await other.waitForTimeout(400);
+  await other.keyboard.press("1");
+  await other.waitForTimeout(400);
+  await page.reload();
+  await page.waitForTimeout(1200);
+  await page.keyboard.press("3");
+  await page.waitForTimeout(900);
+  expect((await at(page)).step).toBe("2");
+});
+
+test("the right-click's menu is whole in the window, however low it's asked for", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await start(page, `#diff?${STEEP}`);
+  // One no node explains, which says why under an entry, brought to the pane's foot
+  const row = page
+    .locator('.chg[data-hunk^="src/log.ts"] .cl[data-line]')
+    .first();
+  await row.evaluate((el) => el.scrollIntoView({ block: "end" }));
+  await page.waitForTimeout(400);
+  const box = (await row.boundingBox())!;
+  expect(box.y).toBeGreaterThan(600);
+  await row.click({ button: "right" });
+  const menu = (await page.locator(".mmenu").boundingBox())!;
+  expect(menu.y + menu.height).toBeLessThanOrEqual(900);
+  await expect(page.locator(".mmenu")).toContainText("No node explains it");
+});
+
 test("the Lab: each setting does what it says, and none is on at first", async ({
   page,
 }) => {

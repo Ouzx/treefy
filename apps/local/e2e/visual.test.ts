@@ -2344,7 +2344,11 @@ test.describe("round 19's frame (ADR-141)", () => {
       .poll(() => page.evaluate(() => CSS.highlights.get("set-all")?.size ?? 0))
       .toBeGreaterThan(1);
     await field.fill("mnmap");
-    await expect(rows.filter({ hasText: "Minimap" })).toHaveCount(1);
+    // The Lab's too, in a section of its own
+    await expect(rows.filter({ hasText: "Minimap" })).toHaveText([
+      "Minimap",
+      "Minimap size",
+    ]);
     await field.fill("ferry");
     await expect(page.getByText("Nothing called that.")).toBeVisible();
     await page.keyboard.press("Escape");

@@ -1241,6 +1241,58 @@ test("the Wizard's step is there again by its place, though its agent put a step
   );
 });
 
+for (const [name, key] of [
+  ["the Wizard", "3"],
+  ["Diff", "4"],
+  ["Review", "2"],
+] as const) {
+  test(`${name} opened again by its key once the agent committed shows what's new since your check, not all of it for the place you had (ADR-171)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await go(page, `#diff?entry=${big}`);
+    const cards = page.locator(".chgpane .chg[data-hunk]");
+    await cards.first().waitFor();
+    for (let i = 0; i < 12; i++) {
+      if (!(await page.locator(".chgpane .chg:not(.done)").count())) {
+        break;
+      }
+      await page.keyboard.press("Space");
+      await page.waitForTimeout(350);
+    }
+    // Left at a place there too, or, for Review, only on Diff
+    if (key !== "2") {
+      await page.keyboard.press(key);
+      await page.waitForTimeout(700);
+    }
+    await page.keyboard.press("1");
+    await page.waitForTimeout(400);
+    await committed(
+      {
+        "src/notify.ts": (text) => `// How a cup calls you\n${text}`,
+      },
+      async () => {
+        await page.waitForTimeout(3000);
+        await page.reload();
+        await page.waitForTimeout(1200);
+        await page.keyboard.press(key);
+        await page.waitForTimeout(1200);
+        await expect(
+          page.getByRole("button", { name: "Since your last check" })
+        ).toHaveAttribute("aria-pressed", "true");
+        // The Wizard has it under its node's step, the others as its card
+        await (key === "3"
+          ? expect(page.locator(".wlist .wi")).toHaveCount(2)
+          : expect(
+              page
+                .locator("main .chg:not(.done)", { hasText: "notify.ts" })
+                .first()
+            ).toBeVisible());
+      }
+    );
+  });
+}
+
 test("the Wizard: a must-read step whose code another reads shows that code itself, checked here or there (ADR-171)", async ({
   page,
 }) => {
