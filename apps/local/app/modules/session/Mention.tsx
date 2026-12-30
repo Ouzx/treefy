@@ -34,7 +34,7 @@ import type { Anchor } from "../../types";
 import { findable } from "../find/FindBar";
 import { peekableAt, peekWord } from "../peek/Peek";
 import { whyOf } from "../peek/why";
-import { holds, isRead, openOn, READ, reads } from "../shell/pages";
+import { holds, inFiles, isRead, openOn, READ, reads } from "../shell/pages";
 import type { Place, Read } from "../shell/pages";
 import { anchorWords } from "./Session";
 
@@ -148,11 +148,14 @@ function openFile({ at, on, was }: { at: Anchor; on: Element; was?: number }) {
   const { entry, side = "head" } = route.value;
   const line = was ?? at.lines?.[0];
   if (entry && findable()) {
+    // A line the change took away is in the file as it was before, by the name it had
+    const gone = on.closest(".cl.del") ? (line ?? 0) : undefined;
+    const review = reviews.value.get(entry);
     peek(
       {
-        path: at.file!,
+        path: inFiles({ file: at.file }, review, line, gone).file!,
         line,
-        at: { entry, side: on.closest(".cl.del") ? "base" : "head" },
+        at: { entry, side: gone === undefined ? "head" : "base" },
       },
       on
     );

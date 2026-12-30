@@ -128,6 +128,15 @@ describe("a change's pages keep their places", () => {
     expect(holds(review, "src/can.ts")).toBe(true);
     expect(holds(review, "src/cup.ts")).toBe(false);
     expect(reads("diff", { file: "src/can.ts" }, review)).toEqual(at);
+    const two = {
+      ...review,
+      files: [{ ...pot, hunks: [hunk(3), hunk(60)] }],
+    } as unknown as Review;
+    const old = { view: "files", entry, file: "src/can.ts" } as const;
+    expect(placeIn({ ...old, line: 60, side: "base" }, two)).toEqual({
+      file: "src/pot.ts",
+      hunk: 1,
+    });
   });
 
   test("a page never opened opens as before", () => {

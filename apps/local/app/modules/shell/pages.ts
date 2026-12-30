@@ -68,10 +68,15 @@ const PICKS = [
 export const picked = (from: Route, to: Route) =>
   PICKS.some((k) => from[k] !== to[k]);
 
+/** A change's file by its name now, else by the one it had before. */
+const fileIn = (review: Review | undefined, path: string | undefined) =>
+  review?.files.find((f) => f.path === path) ??
+  review?.files.find((f) => f.from !== undefined && f.from === path);
+
 /** The place a page's route names in a change, as the others say it; none where the change has no such file. */
 export function placeIn(r: Route, review: Review | undefined): Place {
-  const f = review?.files.find((x) => x.path === r.file);
   if (r.view === "files") {
+    const f = fileIn(review, r.file);
     if (!f) {
       return {};
     }
@@ -223,7 +228,7 @@ export const isRead = (view: View): view is Read =>
 
 /** Whether a change has a file, by its name now or before it, or changes it as a tree doc: Files has more than that. */
 export const holds = (review: Review, path: string) =>
-  review.files.some((f) => f.path === path || f.from === path) ||
+  !!fileIn(review, path) ||
   review.docs.some((d) => d.path === path && d.status !== "unchanged");
 
 /** Where a page has a place of the change, by what was right-clicked: its route there, or why it has none. */
@@ -240,9 +245,7 @@ export function reads(
   const doc = review.docs.find((d) => d.path === (at.doc ?? at.file));
   const v = doc && docView(review, doc);
   if (at.doc === undefined) {
-    const f =
-      review.files.find((x) => x.path === at.file) ??
-      review.files.find((x) => x.from === at.file);
+    const f = fileIn(review, at.file);
     if (!f) {
       if (view === "files") {
         return { file: at.file };
@@ -413,9 +416,10 @@ export function openOn(
     put(key, {
       n,
       by: r.view,
-      place,
+      place: keptAt(place, review),
       was: { ...c.was, [r.view]: { ...c.was[r.view]!, n } },
     });
+    store(key);
   }
   const to: Route = {
     view,
