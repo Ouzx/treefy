@@ -347,7 +347,7 @@ test("a must-read node's file asks for a doubt where the agent guesses", async (
       "treefy: tree docs in /shop name src/pay.ts. Read them before you change it further, and update their nodes and sections in the same change:",
       "docs/pay.md: Pay",
       "- charge the card (src/pay.ts#charge), must read",
-      "Some are must-read: the person reads their changes first, one at a time. Where you guess there, say so with treefy doubt <file>:<first>[-<last>] <why>."
+      "Some are must-read: the person reads their changes first, and Check all leaves them out. Where you guess there, say so with treefy doubt <file>:<first>[-<last>] <why>."
     ),
   ]);
 });

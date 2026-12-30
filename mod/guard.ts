@@ -243,7 +243,7 @@ export async function handOver(
   if (named?.trim()) {
     const must = named.includes(", must read\n")
       ? [
-          "Some are must-read: the person reads their changes first, one at a time. Where you guess there, say so with treefy doubt <file>:<first>[-<last>] <why>.",
+          "Some are must-read: the person reads their changes first, and Check all leaves them out. Where you guess there, say so with treefy doubt <file>:<first>[-<last>] <why>.",
         ]
       : [];
     return {

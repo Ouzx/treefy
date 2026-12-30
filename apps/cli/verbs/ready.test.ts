@@ -127,6 +127,10 @@ test("a repo inside a repo inside is its own: its code isn't explained by its pa
   expect(run(["ready", "wt/deep"], ws)[1]).toContain(
     "- No flow explains any of its code in libs/ui, so its trees are empty"
   );
+  // Its flag is its own part's, never its parent's too
+  expect(run(["ready", "wt/deep"], ws)[1]!.match(/open flags? in .*/g)).toEqual(
+    [expect.stringContaining("open flag in libs/ui")]
+  );
   run(
     ["tour", "wt/deep", "--write", "-"],
     ws,
@@ -294,7 +298,7 @@ describe("treefy notes and treefy tour", () => {
     const bin = fx.scratch();
     writeFileSync(
       `${bin}/gh`,
-      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,comments,headRefName,state,url" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
+      `#!/bin/sh\n[ "$*" = "pr view wt/send --json baseRefName,body,comments,headRefName,headRefOid,state,url" ] && cat "${bin}/$(basename "$(pwd -P)").json" 2>/dev/null || exit 1\n`,
       { mode: 0o755 }
     );
     const cli = (words: string[], at = cwd) => {
@@ -338,12 +342,13 @@ describe("treefy notes and treefy tour", () => {
     const { wt } = workspace();
     fx.git(wt, "branch", "-m", "412");
     const { bin, cli } = faked(wt);
-    const pr = (headRefName: string) =>
+    const pr = (headRefName: string, headRefOid?: string) =>
       writeFileSync(
         `${bin}/gh`,
         `#!/bin/sh\ncat <<'EOF'\n${JSON.stringify({
           baseRefName: "main",
           headRefName,
+          headRefOid,
           body: "Theirs.",
           comments: [],
           state: "OPEN",
@@ -355,6 +360,16 @@ describe("treefy notes and treefy tour", () => {
     expect(cli(["ready"])[1]).not.toContain("The PR's flows");
     pr("412");
     expect(cli(["ready"])[1]).toContain("The PR's flows");
+    // And whether GitHub has what's here
+    const at = (rev: string) => fx.git(wt, "rev-parse", rev).trim();
+    pr("412", at("HEAD"));
+    expect(cli(["ready"])[1]).not.toContain("pushed");
+    pr("412", at("HEAD~"));
+    expect(cli(["ready"])[1]).toContain("- 1 commit not pushed to the PR: ");
+    pr("412", "1".repeat(40));
+    expect(cli(["ready"])[1]).toContain(
+      "- GitHub has the PR at another commit than the branch here: git fetch"
+    );
   });
 
   test("treefy ready lists at once what's left before a change is ready to merge: open flags, its PR body's flows, its tour and pre-review, their ✗ calls and its open notes; a worktree named by its path reads as treefy run in it", () => {

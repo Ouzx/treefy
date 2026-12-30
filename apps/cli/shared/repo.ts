@@ -242,7 +242,7 @@ export const linkedAt = async (dir: string) =>
 const NONE = /no pull requests found|no git remotes|none of the git remotes/i;
 
 /**
- * A branch's open PR, as gh reads it from GitHub: the branch it merges into, its URL, its body, and what shows its flows (ADR-128): the
+ * A branch's open PR, as gh reads it from GitHub: the branch it merges into, its URL, the commit its head is at there, its body, and what shows its flows (ADR-128): the
  * body, then each comment they continue in; none without gh, GitHub or an open PR of that very branch, as gh takes a branch named
  * `412` for the PR of that number. A repo on GitHub, your company's own too, whose PR gh couldn't read has gh's words given to `unread`,
  * or that it said none: it may have one.
@@ -264,7 +264,7 @@ export async function prOf(
         "view",
         branch,
         "--json",
-        "baseRefName,body,comments,headRefName,state,url",
+        "baseRefName,body,comments,headRefName,headRefOid,state,url",
       ],
       { cwd: top, encoding: "utf-8", maxBuffer: Infinity },
       (e, stdout, stderr) => done({ failed: e, stdout, stderr })
@@ -288,6 +288,7 @@ export async function prOf(
     body: string;
     comments: { body: string }[];
     headRefName: string;
+    headRefOid?: string;
     state: string;
     url: string;
   };
@@ -296,6 +297,7 @@ export async function prOf(
     ? {
         base: pr.baseRefName,
         url: pr.url,
+        head: pr.headRefOid,
         body: lf(pr.body),
         texts: [
           pr.body,

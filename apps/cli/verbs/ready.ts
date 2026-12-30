@@ -212,6 +212,32 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
   ];
 }
 
+/** What a PR's branch has here that GitHub lacks, or the other way: a verdict given in the app is of the commits here, and GitHub refuses it on any other. */
+function pushLeft(at: string, here = "", there = "", where = ""): Left[] {
+  if (!here || !there || here === there) {
+    return [];
+  }
+  const count = (...revs: string[]) => {
+    try {
+      return Number(git("-C", at, "rev-list", "--count", ...revs));
+    } catch {
+      return undefined;
+    }
+  };
+  const ours = count(here, `^${there}`);
+  return [
+    ours === undefined || count(there, `^${here}`)
+      ? {
+          text: `GitHub has the PR${where} at another commit than the branch here`,
+          how: "git fetch, then bring the two together: a verdict on this one is refused there",
+        }
+      : {
+          text: `${plural(ours, "commit")}${where} not pushed to the PR`,
+          how: "git push, or tell the person they wait here: a verdict on them is refused until then",
+        },
+  ];
+}
+
 /**
  * The doubts said on a change that it has no place for any more, nor what isn't committed yet where its branch is checked out: their
  * lines were edited since, so its reviewer never reads them, and their agent has to hear of it (ADR-168). Of uncommitted changes, the
@@ -322,12 +348,16 @@ export async function readyOf(dir: string, word?: string) {
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
       const word = from && rev ? ` ${idOf({ kind: "commit", from, rev })}` : "";
+      // A repo inside it has a part of its own
+      const inner = r.repos.flatMap((x) => (x.path ? [x.path] : []));
+      const own = (file: string) =>
+        r === whole || repoIn(inner, file) === undefined;
       const left =
         r === whole
           ? openFlags(whole, bodies)
-          : pr
-            ? unanswered(r, pr.body)
-            : r.flags;
+          : (pr ? unanswered(r, pr.body) : r.flags).filter((f) =>
+              own(f.kind === "unexplained" ? f.file : f.doc)
+            );
       const kept = keptAnswers(r, all, of, r === whole ? "" : path);
       const ids = flagIds(r, r === whole ? "" : path);
       const open = left.filter((f) => !kept[f.text]);
@@ -343,6 +373,12 @@ export async function readyOf(dir: string, word?: string) {
           `fix what each points at, or keep an answer to it with treefy flag set <id> "<why>"${word && ` --of${word}`}, for the PR body: why the code needs no node, not that no doc covers it yet`,
           open.map((f) => `${ids.get(f.text)} ${quiet(f.text)}`)
         ),
+        ...pushLeft(
+          at,
+          whole.repos.find((x) => x.path === path)?.head,
+          pr?.head,
+          where
+        ),
         ...one(
           unsaid,
           `${plural(unsaid, "answer")} you keep${where} ${unsaid > 1 ? "aren't" : "isn't"} in the PR's body`,
@@ -351,6 +387,7 @@ export async function readyOf(dir: string, word?: string) {
         ...(pr &&
         r.docs.some(
           (d) =>
+            own(d.path) &&
             !(path ? [] : elsewhere).some((p) => d.path.startsWith(`${p}/`)) &&
             !carries(pr.texts, d)
         )

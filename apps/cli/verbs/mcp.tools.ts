@@ -27,7 +27,7 @@ export const TOOLS = [
   {
     name: "write",
     description:
-      'Changes what you keep in treefy, one piece at a time: tree docs (doc, node, section), your answers to a review\'s flags (flag), where you were unsure (doubt), replies to the person\'s notes (note), what you write for the reviewer (tour, prereview, message), the merge order (task, order). As ["node", "set", "docs/a.md#Send it", "--label", "Ship it"]; what a command takes on stdin goes in text. read ["help", "node"] says how to call one.',
+      'Changes what you keep in treefy, one piece at a time: tree docs (doc, node, section), your answers to a review\'s flags (flag), where you were unsure (doubt), replies to the person\'s notes (note), what you write for the reviewer (tour, prereview), the merge order (task, order). As ["node", "set", "docs/a.md#Send it", "--label", "Ship it"]; what a command takes on stdin goes in text. read ["help", "node"] says how to call one.',
     inputSchema: {
       type: "object",
       properties: {

@@ -58,7 +58,7 @@ const MUST = /(?:^|·)\s*must[\s-]?read(?![\p{L}\d])/iu;
 /**
  * The ids of a tree's must-read nodes: each whose line or notes carry a marker the legend names must read, and every node under
  * it. In a diff tree, one node before the change and after it (`pairs`, as `docDiff` gives them) is must-read where either is. Their
- * changes are read first, and checked one at a time.
+ * changes are read first, and checked where they're read, never by Check all.
  */
 export function mustRead(
   tree: Tree,

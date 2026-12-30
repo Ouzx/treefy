@@ -22,7 +22,7 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   └── The rest ....................... the app, trees drawn, linked repos, the store kept
 ├── 3. A shell
 ├── 4. An MCP client → the same commands, in two tools
-│   ├── A call that changes something → by the write tool alone #`if (name === "read"`
+│   ├── A call that changes something → by the write tool alone, but for what a read leaves behind: treefy notes marks the session read, treefy order gives a PR that is the only one its place #`if (name === "read"`
 │   └── A command that fails → its error is the answer, for the model to read #`(e: unknown) => ({`
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
