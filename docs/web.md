@@ -721,7 +721,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │   ├── Time on a change → how long you read the one open, always in the top bar, and a timesheet behind it (ADR-162) → apps/local/app/modules/time/clock.ts#watchTime, apps/local/app/modules/time/Timer.tsx#Timer
 │   │     it counts while the window is in front and a change is open in Review, the Wizard or Diff (apps/local/app/shared/front.ts#front)
 │   │     by the signs of you, a key, the wheel, the pointer: a pause between two of them of up to five minutes is reading, a longer one none of it (apps/local/app/shared/stretches.ts#Stretches, apps/local/app/modules/time/clock.ts#PAUSE)
-│   │     `--m` where no change is open, as wide whatever it says, so nothing beside it moves; the way to the timesheet either way (ADR-170, apps/local/app/modules/time/Timer.tsx#Timer)
+│   │     `--m` where no change is open; the way to the timesheet either way (ADR-170, apps/local/app/modules/time/Timer.tsx#Timer)
+│   │     as wide as what it says, the search field beside it having the rest of a room the two share: no gap between them, and a longer time takes only of the field's right end (ADR-171, apps/local/app/modules/shell/topbar.css)
 │   │     so no timer runs for it: a sign more than a minute after the last telling tells the server, and the minutes shown change with a small rise
 │   │     told as the window goes behind, as another change opens and as the page goes, so at most a minute is lost with the browser, or with a clock set back
 │   │     none on a page with no change, on a phone's bar, nor where nothing keeps it: a snapshot, the tour's sample

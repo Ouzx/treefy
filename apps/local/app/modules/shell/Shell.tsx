@@ -499,17 +499,19 @@ export function Shell() {
               </>
             )}
           <span class="spacer" />
-          <button
-            type="button"
-            class="search"
-            onClick={() => (paletteOpen.value = true)}
-            aria-label="Search and run commands"
-          >
-            <Search size={14} />
-            <span class="lbl">Search flows, nodes, files…</span>
-            <Keys chord="Mod+K" />
-          </button>
-          <Timer />
+          <div class="seek">
+            <button
+              type="button"
+              class="search"
+              onClick={() => (paletteOpen.value = true)}
+              aria-label="Search and run commands"
+            >
+              <Search size={14} />
+              <span class="lbl">Search flows, nodes, files…</span>
+              <Keys chord="Mod+K" />
+            </button>
+            <Timer />
+          </div>
           {src.value.sync && <SyncButton />}
           <SettingsButton />
           <button
