@@ -1,4 +1,10 @@
-import { existsSync, readdirSync, rmSync, statSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 
 import { gone, ID, idOf, unheld } from "@treefy/core";
@@ -57,6 +63,12 @@ const maybe = <T>(read: () => T) => {
   }
 };
 
+/** The review a copy holds, past its first line, which says when it was built and from what (modules/repos/keep.ts#keep). */
+const copyIn = (path: string) => {
+  const all = readFileSync(path, "utf-8");
+  return JSON.parse(all.slice(all.indexOf("\n") + 1)) as Review;
+};
+
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
  * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; an answer to a flag of work that's gone; a session with no note that isn't
@@ -96,7 +108,7 @@ export async function stale(
         const target =
           /^review-.*\.json$/.test(name) &&
           at(path) < before &&
-          maybe(() => (got(join(store, path)) as Review).target);
+          maybe(() => copyIn(join(store, path)).target);
         if (target) {
           copies.push({
             path,

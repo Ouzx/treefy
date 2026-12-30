@@ -59,7 +59,9 @@ function fixture() {
   git(dir, "worktree", "add", "-q", "-b", "wt/deleted", deleted);
   rmSync(deleted, { recursive: true });
   const store = `${dir}/.git/treefy`;
-  const review = (target: unknown) => json({ target, files: [] });
+  // As the server writes one: when it was built and from what, a line, then what it holds
+  const review = (target: unknown) =>
+    `{"built":1,"stamp":"s"}\n${JSON.stringify({ target, files: [] })}`;
   write(store, {
     version: "1\n",
     [`tours/${at("branch:wt/send")}`]: "{}",
