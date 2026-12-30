@@ -107,8 +107,7 @@ import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs, sync } from "../prs/Prs";
 import { openPr } from "../review/Review";
-import { viewTo } from "../shell/pages";
-import { prsRead } from "../shell/Shell";
+import { goView, prsRead } from "../shell/Shell";
 import { zen } from "../shell/zen";
 
 interface Item extends Found {
@@ -324,7 +323,8 @@ export function Palette() {
         label,
         icon,
         keys: view,
-        route: viewTo(view),
+        // Where it opens is found as it's gone to: finding it keeps the page on screen, and it's no place in it to stay for
+        run: () => goView(view),
       });
     }
     // The projects connected, to switch to, as the switcher at the top does
@@ -870,7 +870,7 @@ export function Palette() {
     }
     // Nothing typed: your recent places and commands, then where to go and what to run, then the changes and flows
     const back = recents.flatMap((x): Item[] =>
-      x.route
+      x.route && x.group !== "Go to"
         ? [
             {
               ...x,
@@ -880,7 +880,7 @@ export function Palette() {
             },
           ]
         : items
-            .filter((i) => i.group === "Commands" && i.label === x.label)
+            .filter((i) => i.group === x.group && i.label === x.label)
             .map((i) => ({ ...i, group: "Recent", kept: x }))
     );
     return plain([
@@ -930,7 +930,7 @@ export function Palette() {
                 route: i.route,
                 path: i.path,
               }
-            : { group: "Commands", label: i.label })
+            : { group: i.group, label: i.label })
       );
       setRecents(next);
       kept.set(recentKey, next);

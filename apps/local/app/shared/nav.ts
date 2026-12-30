@@ -52,6 +52,19 @@ export function spotsOf(
   return out;
 }
 
+let moves = 0;
+/** Counts your scrolls, presses and typing, for what moves a page by itself to end at one. */
+export function watchMoves() {
+  for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
+    addEventListener(type, () => moves++, { capture: true, passive: true });
+  }
+}
+/** Says, once asked, whether you did one since this. */
+export const yourMove = () => {
+  const at = moves;
+  return () => moves !== at;
+};
+
 /**
  * Puts each pane back where it was as the page draws it: every frame sets the panes found that aren't there yet, so content drawn
  * late (a review read, a lazy list's lines, a file) gets there in steps. A pane is done once it has held its place for `hold` frames,

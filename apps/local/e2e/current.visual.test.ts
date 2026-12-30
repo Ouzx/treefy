@@ -16,6 +16,8 @@ const start = (page: Page, hash: string) =>
   open(page, hash, "dark", undefined, undefined, false);
 const tab = (page: Page, name: string) =>
   page.locator(".tabs").getByRole("button", { name, exact: true }).click();
+const view = (page: Page) =>
+  page.evaluate(() => location.hash.slice(1).split("?")[0]);
 
 const REF = "refs/heads/wt/steep-alarm";
 const repo = () => join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
@@ -162,4 +164,99 @@ test("an older read of a change that comes in last doesn't take the newer one's 
   late();
   await page.waitForTimeout(700);
   await expect(card(page, "src/two.ts")).toHaveCount(1);
+});
+
+test("left right as something new came, the next page takes an approval once there was time to see it", async ({
+  page,
+}) => {
+  await start(page, `#review?${STEEP}`);
+  await page.evaluate(() => {
+    // The moment it's there, sooner than a hand is
+    const count = () => document.querySelector(".ccount .num")?.textContent;
+    const had = count();
+    const seen = new MutationObserver(() => {
+      if (count() !== had) {
+        seen.disconnect();
+        [...document.querySelectorAll<HTMLElement>(".tabs button")]
+          .find((b) => b.textContent === "Diff")!
+          .click();
+      }
+    });
+    seen.observe(document.body, {
+      characterData: true,
+      childList: true,
+      subtree: true,
+    });
+  });
+  commit("src/late.ts");
+  await expect.poll(() => view(page)).toBe("diff");
+  await page.waitForTimeout(2000);
+  await approve(page).click();
+  await page.waitForTimeout(400);
+  await approve(page).click();
+  await expect(approve(page)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Go to Diff in the box goes to Diff, a file picked in Review or not; and the box, opened and closed, keeps no page", async ({
+  page,
+}) => {
+  await start(page, `#review?${STEEP}`);
+  await page.locator(".chgpane .chg .ch").first().click();
+  await page.waitForTimeout(400);
+  await page.evaluate(() => {
+    const seen = window as unknown as { kept: number };
+    seen.kept = 0;
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function setItem(k: string, v: string) {
+      seen.kept += k === "treefy:pages" ? 1 : 0;
+      set.call(this, k, v);
+    };
+  });
+  const kept = () =>
+    page.evaluate(() => (window as unknown as { kept: number }).kept);
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".pi").first()).toBeVisible();
+  expect(await kept()).toBe(0);
+  await page.locator(".pi", { hasText: /^Diff/ }).first().click();
+  await expect.poll(() => view(page)).toBe("diff");
+  // As its tab goes there: at the file picked
+  expect(page.url()).toContain("file=");
+  // And again from its row among the recent ones, a file picked still
+  await tab(page, "Review");
+  await expect.poll(() => view(page)).toBe("review");
+  await page.keyboard.press("Control+k");
+  await expect(page.locator(".pi").first()).toHaveText(/^Diff/);
+  await page.keyboard.press("Enter");
+  await expect.poll(() => view(page)).toBe("diff");
+});
+
+test("a line on its way into view, by the right-click's menu, lets go once you scroll or pick something else", async ({
+  page,
+}) => {
+  // Its card reads its file for a while yet
+  let free = () => {};
+  const held = new Promise<void>((done) => {
+    free = done;
+  });
+  await page.route(/\/api\/file\?/, async (r) => {
+    await held;
+    await r.continue();
+  });
+  await start(page, `#diff?${STEEP}`);
+  const row = page.locator(".chgpane .cl.add[data-line]").last();
+  await row.scrollIntoViewIfNeeded();
+  await row.click({ button: "right" });
+  await page
+    .locator(".mmenu")
+    .getByRole("button", { name: "Open in Review" })
+    .click();
+  await expect.poll(() => view(page)).toBe("review");
+  await expect(page.locator(".chgpane [data-reading]").first()).toBeVisible();
+  await page.mouse.move(900, 500);
+  await page.mouse.wheel(0, -4000);
+  await page.waitForTimeout(200);
+  free();
+  await expect(page.locator(".chgpane [data-reading]")).toHaveCount(0);
+  await page.waitForTimeout(600);
+  await expect(page.locator(".cl.flash")).toHaveCount(0);
 });

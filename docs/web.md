@@ -334,6 +334,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     branches: lists every branch and worktree by its name, one with a PR naming it, and those only origin has (apps/local/app/modules/palette/Palette.tsx#branchItem)
 │   │     no PR of these words, but a branch: one row says so and opens the branch
 │   │     Ctrl or ⌘ and K or P open it, with Shift and P at its commands, as VS Code's do; projects: or repos: switch the project; ` twice opens it at prs:, to switch to a PR by its name, a third time at projects:, counted on the key wherever the third lands (apps/local/app/shared/keys.ts#ticks); a word alone, pr or commits, lists that kind first; a change is found by its subject too (apps/local/app/modules/palette/Palette.tsx#Palette, apps/local/app/modules/shell/Shell.tsx, apps/local/app/modules/shell/Projects.tsx)
+│   │     Go to a view does what its tab does, a file picked or not, and its row among the recent ones too (apps/local/app/modules/shell/Shell.tsx#goView)
 │   │     # matches the symbols tree docs name as you type, and asks the server where a whole name is defined
 │   │     your recents kept in this browser, a project's own, the newest first, eight at most, a project switched to none of them (apps/local/app/shared/box.ts#remember)
 │   │     on a page a change is read on, Review, the Wizard or Diff, nothing picked leaves it (ADR-156): a changed file is its card there, a flow the change touches its row in Review, another change the same view of it, and a file, a symbol or a doc the page doesn't hold opens over it; a note's place the same (apps/local/app/modules/find/stay.ts#stay, apps/local/app/modules/find/FindBar.tsx#showFile)
@@ -560,7 +561,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     it rings on the click: a press wakes the sound's way out first, kept awake a minute after the last one (apps/local/app/shared/sound.ts#wake, apps/local/app/main.tsx)
 │   │   │     each check a step that undoes instead of asking first: Ctrl or ⌘+Z takes it back, goes back where it was, says what came back and lights it (apps/local/app/store.ts#step, apps/local/app/store.ts#undo)
 │   │   │     one the server doesn't take isn't shown as read: what it last had is, and why it wasn't saved (apps/local/app/store.ts#changeReview)
-│   │   │     a press marks and approves nothing that landed as it was made, the change read again as your agent works; it says so, and stays there (apps/local/app/modules/review/news.ts#tooNew)
+│   │   │     a press marks and approves nothing that landed as it was made, the change read again as your agent works; it says so, and stays there (apps/local/app/modules/review/news.ts#isNews, apps/local/app/modules/review/news.ts#tooNew)
 │   │   │     an unmark undone leaves each mark as it was, remembering when, at what revision and what lines it marked
 │   │   │     and with Shift, or Ctrl or ⌘+Y, takes it again, there, lit; a new step ends what's left to redo (apps/local/app/store.ts#redo)
 │   │   │     a node's words are marked beside its code, so code read and checked under one node still brings you to the words of the next (ADR-153, packages/core/src/marks.ts#nodeMark)

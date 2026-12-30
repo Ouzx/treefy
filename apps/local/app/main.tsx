@@ -13,7 +13,15 @@ import { appWindow, browserKey } from "./shared/appwin";
 import { watchFront } from "./shared/front";
 import { color, warm } from "./shared/highlight";
 import { lightChips, lightSelections } from "./shared/lit";
-import { pushes, restore, spotsOf, Steps, travel } from "./shared/nav";
+import {
+  pushes,
+  restore,
+  spotsOf,
+  Steps,
+  travel,
+  watchMoves,
+  yourMove,
+} from "./shared/nav";
 import type { Spots } from "./shared/nav";
 import { wake } from "./shared/sound";
 import { used } from "./shared/used";
@@ -111,19 +119,14 @@ const stored = (id: number): Spots => {
   }
 };
 // Scrolling, pressing or typing yourself ends a step's scroll being put back
-let moved = 0;
-for (const type of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-  addEventListener(type, () => moved++, { capture: true, passive: true });
-}
-const putBack = (id: number) => {
-  const at = moved;
+watchMoves();
+const putBack = (id: number) =>
   void restore(
     spots.get(id) ?? stored(id),
     find,
     () => new Promise((done) => requestAnimationFrame(done)),
-    { stop: () => moved !== at }
+    { stop: yourMove() }
   );
-};
 /** A page a tab went back to, its scroll kept with the page and not with a step: put back as a step's is (modules/shell/pages.ts). */
 const arrive = (r: Route, id: number) => {
   const at = scrollFor(r);

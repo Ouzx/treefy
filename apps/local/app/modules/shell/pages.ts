@@ -4,7 +4,7 @@ import type { FileChange, Review } from "@treefy/core";
 
 import { docView, hk } from "../../shared/derive";
 import { span } from "../../shared/marks";
-import { spotsOf } from "../../shared/nav";
+import { spotsOf, yourMove } from "../../shared/nav";
 import type { Spots } from "../../shared/nav";
 import { prsHere, viewOn } from "../../shared/prs";
 import { flash, reveal } from "../../shared/scroll";
@@ -388,8 +388,12 @@ export function openOn(view: Read, place: Place, line?: number, gone = false) {
 /** Brings a line of a change's card into view once it's drawn, lit a moment; nothing where the page draws it not, or you moved on. */
 async function lineOf(place: Place, line: number, gone: boolean) {
   const { view } = route.value;
-  for (let i = 0; i < 90 && route.value.view === view; i++) {
+  const stop = yourMove();
+  for (let i = 0; i < 90; i++) {
     await new Promise((done) => requestAnimationFrame(done));
+    if (stop() || route.value.view !== view) {
+      return;
+    }
     const card = [...document.querySelectorAll<HTMLElement>("main [data-hunk]")]
       .find((x) => x.dataset.hunk === hk(place.file!, place.hunk ?? 0))
       ?.closest(".chg");
