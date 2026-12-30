@@ -1,9 +1,10 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import {
   CONTINUED,
+  each,
   headBranch,
   nodeIn,
   plural,
@@ -245,24 +246,31 @@ const NONE = /no pull requests found|no git remotes|none of the git remotes/i;
  * body, then each comment they continue in; none without gh, GitHub or an open PR of that very branch, as gh takes a branch named
  * `412` for the PR of that number. A repo on GitHub whose PR gh couldn't read has gh's words given to `unread`: it may have one.
  */
-export function prOf(
+export async function prOf(
   top: string,
   branch: string,
   unread?: (why: string) => void
 ) {
-  const { status, stdout, stderr } = spawnSync(
-    "gh",
-    [
-      "pr",
-      "view",
-      branch,
-      "--json",
-      "baseRefName,body,comments,headRefName,state,url",
-    ],
-    { cwd: top, encoding: "utf-8", maxBuffer: Infinity }
+  const { failed, stdout, stderr } = await new Promise<{
+    failed: boolean;
+    stdout: string;
+    stderr: string;
+  }>((done) =>
+    execFile(
+      "gh",
+      [
+        "pr",
+        "view",
+        branch,
+        "--json",
+        "baseRefName,body,comments,headRefName,state,url",
+      ],
+      { cwd: top, encoding: "utf-8", maxBuffer: Infinity },
+      (e, stdout, stderr) => done({ failed: e !== null, stdout, stderr })
+    )
   );
-  if (status !== 0) {
-    const [why = ""] = (stderr ?? "").trim().split("\n");
+  if (failed) {
+    const [why = ""] = stderr.trim().split("\n");
     if (
       why &&
       !NONE.test(why) &&
@@ -296,20 +304,20 @@ export function prOf(
     : undefined;
 }
 
-/** Each repo's open PR for a branch, by the repo's path in the workspace at `root` (`prOf`); none with no branch. Why gh couldn't read one goes in `unread`, by the same path. */
-export const prsOf = (
+/** Each repo's open PR for a branch, by the repo's path in the workspace at `root` (`prOf`), GitHub asked of six at once; none with no branch. Why gh couldn't read one goes in `unread`, by the same path. */
+export const prsOf = async (
   root: string,
   repos: readonly { path: string }[],
   branch?: string,
   unread?: Map<string, string>
 ) =>
   new Map(
-    repos.map(({ path }) => [
-      path,
-      branch
-        ? prOf(join(root, path), branch, (why) => unread?.set(path, why))
-        : undefined,
-    ])
+    await each([...repos], 6, async ({ path }) => {
+      const pr = branch
+        ? await prOf(join(root, path), branch, (why) => unread?.set(path, why))
+        : undefined;
+      return [path, pr] as const;
+    })
   );
 
 /** The open PRs of the branch a change is of (`of`, its piece of work), each by its repo's path in the review. */

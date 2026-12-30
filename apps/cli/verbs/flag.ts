@@ -74,7 +74,7 @@ export async function flagsOf(dir: string, word?: string) {
   const ids = flagIds(r, at);
   const said = {
     agent: kept,
-    pr: answered(r, bodiesOf(prsFor(top, r, of))),
+    pr: answered(r, bodiesOf(await prsFor(top, r, of))),
     reviewer: reviewed(store, at)[idOf(r.target)]?.answers ?? {},
   };
   const names = new Map(

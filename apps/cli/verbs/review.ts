@@ -123,7 +123,7 @@ export async function reviewHere(dir: string, word?: string) {
  */
 export async function prPartsOf(dir: string, word?: string) {
   const { top, store, r, of, kept } = await reviewHere(dir, word);
-  const prs = prsFor(top, r, of);
+  const prs = await prsFor(top, r, of);
   return parts(
     r,
     doubtsIn(r.files, doubts(store)),

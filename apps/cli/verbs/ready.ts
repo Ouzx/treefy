@@ -281,7 +281,7 @@ export async function readyOf(dir: string, word?: string) {
   const name = target.kind === "branch" ? target.name : undefined;
   const repos = name ? whole.repos : [{ path: "" }];
   const unread = new Map<string, string>();
-  const prs = prsOf(root, repos, name, unread);
+  const prs = await prsOf(root, repos, name, unread);
   // Each repo's part, as treefy review --body and treefy check read it there; the home's own is the whole change, but for the flows
   // another of its PRs shows
   const elsewhere = Object.keys(elsewhereOf(prs));
