@@ -13,7 +13,7 @@ import type { Check } from "@treefy/core";
 import { basesOf, gh } from "@treefy/local/modules/prs/prs";
 import { io } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
-import { active, notes, reviewed } from "@treefy/local/shared/notes";
+import { asked, reviewed } from "@treefy/local/shared/notes";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
@@ -46,12 +46,9 @@ export async function verdictOf(dir: string, word?: string) {
   );
   const mine = reviewed(store, "")[entry];
   const rev = revOf(r);
-  const session = active(store);
   const { state, turn, why } = turnOf({
     rev,
-    notes: (session ? notes(store, session) : []).filter(
-      (n) => n.entry === entry
-    ),
+    notes: asked(store).filter((n) => n.entry === entry),
     seen: mine?.seen,
     verdict: mine?.verdict,
   });

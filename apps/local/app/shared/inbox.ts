@@ -1,7 +1,7 @@
 import { heldAt, turnOf } from "@treefy/core";
 import type { Seen, Verdict } from "@treefy/core";
 
-import type { Entry, Lane, Note, Pr } from "../types";
+import type { Asked, Entry, Lane, Pr } from "../types";
 
 /** The inbox's sections, in Overview's order: your turn, the agent's, ready to merge, in progress, merged lately. */
 export const SECTIONS = [
@@ -39,11 +39,14 @@ export interface Change {
   rev?: string;
   /** The head its review read in each repo, by its path (headsOf): what its marks and an approval here are for. */
   heads?: Readonly<Record<string, string>>;
-  notes?: readonly Note[];
+  /** What the notes on it ask, in every session. */
+  notes?: readonly Pick<Asked, "kind" | "resolved">[];
   seen?: Seen;
   verdict?: Verdict;
   /** Every change of it marked reviewed here. */
   marked?: boolean;
+  /** Its review couldn't be read again, so what you said here is of what it was. */
+  old?: boolean;
   /** A PR whose branch isn't here changed since you looked (isNews). */
   news?: boolean;
   /** Other PRs merge into its branch (the base, a dev or main): never one to clean up. */
@@ -78,7 +81,7 @@ const live = (p: Pr) =>
  * The section a change sits in, why in a few words, and what to do next, by all of its PRs, a word on one of several naming it; none
  * for closed PRs, or ones merged over a week ago whose branch is gone. Merged, every one: clean-up offered while its branch is here
  * and hasn't moved past what merged. The agent's: a must-fix open or changes requested, or on GitHub for a PR not reviewed here.
- * Ready to merge: approved here or on GitHub, or every change reviewed, its checks passing or running; failing checks or a conflict
+ * Ready to merge: approved here or on GitHub, or every change reviewed, none of it here by a review that couldn't be read again, its checks passing or running; failing checks or a conflict
  * with its base make it the agent's again. In progress: still being written, with no verdict and nothing looked at as it is: a draft,
  * uncommitted changes, a commit in the last few minutes. Else yours: ready, or new since you looked. A branch that is no longer
  * anyone's turn (in the integration branch already, gone on origin, or idle) sits in none, but merged lately, unless an open PR or
@@ -164,6 +167,13 @@ export function sortOf(c: Change, now = Date.now()): Sorted | undefined {
           : c.marked
             ? "every change reviewed"
             : undefined;
+  if (how && c.old && how !== "approved on GitHub") {
+    return {
+      section: "yours",
+      why: `${how}, but it couldn't be read again since`,
+      next: look,
+    };
+  }
   if (how) {
     const fails = open.find((p) => p.checks?.state === "fail");
     if (fails) {

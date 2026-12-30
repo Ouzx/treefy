@@ -84,6 +84,81 @@ describe("your verdict on GitHub, for a PR's change (ADR-113)", () => {
     ).toBe("- Retry three times, not twice.");
   });
 
+  test("an ask says itself that the app wrote it; a note of yours that names the skill is yours", () => {
+    const n = (text: string, more: Partial<Note> = {}): Note => ({
+      id: text,
+      session: "s1",
+      entry: "pr:7",
+      at: {},
+      text,
+      created: "2026-12-14T10:00:00Z",
+      ...more,
+    });
+    expect(
+      wordsOf(
+        [
+          n("Say what this does.", { ask: true }),
+          n(
+            "Arrange the merge order. `treefy order` lists every open PR's work"
+          ),
+          n("Update the treefy skill to document this."),
+          n("Why Bun here?", { kind: "btw" }),
+          n("Main has a new linter.", { kind: "fyi" }),
+          n("Is this on purpose?", { kind: "question" }),
+        ],
+        "pr:7"
+      )
+    ).toBe(
+      "- Update the treefy skill to document this.\n- Is this on purpose?"
+    );
+  });
+
+  test("each note goes with its place, its suggestion and that it has an image, a place of another repo only to that repo's PR", () => {
+    const n = (more: Partial<Note>): Note => ({
+      id: "n",
+      session: "s1",
+      entry: "branch:x",
+      at: {},
+      text: "Wrong order.",
+      created: "2026-12-14T10:00:00Z",
+      ...more,
+    });
+    const all = [
+      n({
+        at: { file: "web/pay.ts", lines: [40, 41] },
+        suggest: { from: "a\nb", to: "b\n\n`a`" },
+        images: ["x.png"],
+      }),
+      n({ at: { doc: "docs/pay.md", node: "Hold" }, text: "Say why." }),
+      n({
+        at: { file: "web/ui/a.ts", symbol: "tap" },
+        refs: [{ file: "web/b.ts" }],
+        text: "Two of these.",
+      }),
+      n({ at: { pr: "pr:web:3", text: "description" }, text: "Too long." }),
+    ];
+    const repos = ["", "web", "web/ui"];
+    const say = (repo: string) => wordsOf(all, "branch:x", repo, repos);
+    expect(say("")).toBe("- `docs/pay.md › Hold`: Say why.");
+    expect(say("web")).toBe(
+      [
+        "- `pay.ts:40-41`: Wrong order.",
+        "",
+        "  Suggested instead:",
+        "  ```",
+        "  b",
+        "",
+        "  `a`",
+        "  ```",
+        "",
+        "  (1 image not sent along)",
+        "- `b.ts`: Two of these.",
+        "- the description: Too long.",
+      ].join("\n")
+    );
+    expect(say("web/ui")).toBe("- `a.ts#tap`: Two of these.");
+  });
+
   test("a file whose every change is checked turns Viewed; one unchecked turns back; nothing else is told", () => {
     expect(
       viewedTurns(new Set(["a.ts", "b.ts"]), new Set(["b.ts", "c.ts"]))

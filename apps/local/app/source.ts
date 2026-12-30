@@ -3,6 +3,7 @@ import type { TasksSaid, FileChange } from "@treefy/core";
 
 import {
   applied,
+  askedIn,
   fileKey,
   IMAGE_CAP,
   newestFirst,
@@ -11,6 +12,7 @@ import {
 } from "./types";
 import type {
   About,
+  Asked,
   Commit,
   Lanes,
   Linked,
@@ -407,9 +409,12 @@ export function api(key?: string): Source {
       return r.status === 404 ? undefined : (await ok(r)).json();
     },
     sessions: (name) =>
-      json<{ active: string | null; sessions: Session[]; images: string }>(
-        `/api/sessions?${of(name)}`
-      ),
+      json<{
+        active: string | null;
+        sessions: Session[];
+        images: string;
+        asked: Asked[];
+      }>(`/api/sessions?${of(name)}`),
     async activate(name, id) {
       await ok(
         await fetch(`/api/sessions/active?${of(name)}`, {
@@ -690,6 +695,7 @@ export function snapshot(s: Snapshot): Source {
           active && !list.some((x) => x.id === active)
             ? [{ id: active, title: "", notes: 0, open: 0 }, ...list]
             : list,
+        asked: askedIn(kept(name)),
       };
     },
     activate: async (name, id) => write(`treefy:session:${name}`, id),

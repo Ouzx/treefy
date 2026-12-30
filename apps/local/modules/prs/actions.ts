@@ -111,34 +111,71 @@ export async function merge(run: Gh, root: string, g: PrGraph, input: unknown) {
   ).trim();
 }
 
+/** Why nothing was sent, as GitHub couldn't be read first: in gh's words. */
+const unread = (e: unknown) => {
+  throw new Refusal(502, said(e));
+};
+
 /**
  * A PR as GitHub has it now, read fresh as a verdict or Viewed is sent: its GraphQL id and its GitHub's host, once its head is the one
- * you reviewed, else refused, so nothing goes to a head you never saw (a push from another machine moves it, and nothing here fetches).
+ * you reviewed, and all it shows there was in what you reviewed, which was compared with `base`; else refused. A push from another
+ * machine moves its head, another branch to merge into, or that one rewritten, shows more with the same head, and nothing here fetches.
  */
-async function reviewedHead(
-  run: Gh,
-  root: string,
-  number: number,
-  sha: string
+async function reviewedNow(
+  { io, run, root }: { io: Io; run: Gh; root: string },
+  { number, sha, base }: { number: number; sha: string; base?: string }
 ) {
   const now = await run(
-    ["pr", "view", String(number), "--json", "id,headRefOid,url"],
+    ["pr", "view", String(number), "--json", "id,headRefOid,baseRefName,url"],
     root
   )
     .then(
       (out) =>
-        JSON.parse(out) as { id: string; headRefOid: string; url: string }
+        JSON.parse(out) as {
+          id: string;
+          headRefOid: string;
+          baseRefName: string;
+          url: string;
+        }
     )
-    .catch((e: unknown) => {
-      throw new Refusal(502, said(e));
-    });
+    .catch(unread);
   if (now.headRefOid !== sha) {
     throw new Refusal(
       409,
       `#${number} on GitHub isn't at the head you reviewed: ${String(now.headRefOid).slice(0, 7)} there, ${sha.slice(0, 7)} here. Fetch or push it, and review that first`
     );
   }
-  return { id: now.id, host: new URL(now.url).hostname };
+  const { hostname: host, pathname } = new URL(now.url);
+  if (base) {
+    // The commit GitHub compares it with, asked of it, as the branch it merges into may be another here
+    const [owner, repo] = pathname.split("/").slice(1);
+    const into = now.baseRefName.split("/").map(encodeURIComponent).join("/");
+    const from = (
+      await run(
+        [
+          "api",
+          "--hostname",
+          host,
+          `repos/${owner}/${repo}/compare/${into}...${sha}?per_page=1`,
+          "--jq",
+          ".merge_base_commit.sha",
+        ],
+        root
+      ).catch(unread)
+    ).trim();
+    // Compared with an older commit here, you saw all it shows there, and more
+    const older = async () =>
+      (
+        await io.git(["-C", root, "merge-base", base, from]).catch(() => "")
+      ).trim() === base;
+    if (from !== base && !(SHA.test(from) && (await older()))) {
+      throw new Refusal(
+        409,
+        `#${number} on GitHub isn't the change you reviewed: it merges into ${now.baseRefName} there and shows more than was here. Refresh, and review that first`
+      );
+    }
+  }
+  return { id: now.id, host };
 }
 
 /** A mutation sent through `gh api graphql` to the GitHub a PR is on, which is no other one gh is signed in to, with its fields. */
@@ -166,10 +203,11 @@ const REVIEWED =
 /**
  * Your verdict on a PR, sent to GitHub under your own name as gh is logged in: Approve, or Request changes with your words, which
  * GitHub needs: `gh pr review`'s own mutation, addPullRequestReview, and the commit it's said of, which that command can't be given
- * and would leave to be the newest: one pushed a moment before. An open PR only, at the head you reviewed (`sha`), GitHub's read
- * fresh; GitHub's refusal comes back in gh's words. A review once sent stays there: taking a verdict back in treefy leaves it.
+ * and would leave to be the newest: one pushed a moment before. An open PR only, at the head you reviewed (`sha`) and against the
+ * commit you reviewed it against (`base`), GitHub's read fresh; GitHub's refusal comes back in gh's words. A review once sent stays there: taking a verdict back in treefy leaves it.
  */
 export async function review(
+  io: Io,
   run: Gh,
   root: string,
   g: PrGraph,
@@ -178,10 +216,11 @@ export async function review(
   const ok =
     object(input) &&
     Object.keys(input).every((k) =>
-      ["number", "verdict", "body", "sha"].includes(k)
+      ["number", "verdict", "body", "sha", "base"].includes(k)
     ) &&
-    typeof input.sha === "string" &&
-    SHA.test(input.sha) &&
+    [input.sha, input.base].every(
+      (x) => typeof x === "string" && SHA.test(x)
+    ) &&
     Number.isInteger(input.number) &&
     (input.number as number) > 0 &&
     (input.verdict === "approve" ||
@@ -193,14 +232,15 @@ export async function review(
   if (!ok) {
     throw new Refusal(
       400,
-      'send {"number": <the PR>, "verdict": "approve", "sha": <the head you reviewed>}, or "changes" with "body": <your words, at most 65536 characters>'
+      'send {"number": <the PR>, "verdict": "approve", "sha": <the head you reviewed>, "base": <the commit it was compared with>}, or "changes" with "body": <your words, at most 65536 characters>'
     );
   }
-  const { number, verdict, body, sha } = input as {
+  const { number, verdict, body, sha, base } = input as {
     number: number;
     verdict: "approve" | "changes";
     body?: string;
     sha: string;
+    base: string;
   };
   const p = g.prs.find((q) => q.number === number);
   if (!p) {
@@ -212,7 +252,10 @@ export async function review(
       `#${number} is ${p.state}: only an open PR takes a review`
     );
   }
-  const { id, host } = await reviewedHead(run, root, number, sha);
+  const { id, host } = await reviewedNow(
+    { io, run, root },
+    { number, sha, base }
+  );
   await mutate(run, root, number, host, {
     query: REVIEWED,
     id,
@@ -234,18 +277,19 @@ const VIEWED = (mark: boolean, paths: readonly string[]) =>
 
 /**
  * Files of a PR marked Viewed on GitHub, or not, as your own, as its page's checkbox does: the GraphQL mutations
- * markFileAsViewed and unmarkFileAsViewed, up to VIEWED_AT_ONCE in one `gh api graphql`, at the head you reviewed (`sha`), GitHub's read
- * fresh with the PR's id: two gh however many files, as a step checked whole is dozens. Viewed is the reviewer's own, so no one is told.
+ * markFileAsViewed and unmarkFileAsViewed, up to VIEWED_AT_ONCE in one `gh api graphql`, at the head you reviewed (`sha`), against the commit
+ * you reviewed it against (`base`), GitHub's read fresh with the PR's id: three gh however many files, as a step checked whole is dozens. Viewed is the reviewer's own, so no one is told.
  */
 export async function viewed(
+  io: Io,
   run: Gh,
   root: string,
   g: PrGraph,
   input: unknown
 ) {
-  // One file by its path, as a page opened before this server sends it
-  const { path: alone, ...rest } = object(input) ? input : {};
-  const asked = alone === undefined ? input : { ...rest, paths: [alone] };
+  // One file by its path, and no base, as a page opened before this server sends it
+  const { path: alone, base, ...rest } = object(input) ? input : {};
+  const asked = alone === undefined ? rest : { ...rest, paths: [alone] };
   const ok =
     object(asked) &&
     Object.keys(asked).sort().join(",") === "number,paths,sha,viewed" &&
@@ -257,11 +301,12 @@ export async function viewed(
     asked.paths.length > 0 &&
     asked.paths.length <= VIEWED_AT_ONCE &&
     asked.paths.every((p) => typeof p === "string" && safe(p)) &&
-    typeof asked.viewed === "boolean";
+    typeof asked.viewed === "boolean" &&
+    (base === undefined || (typeof base === "string" && SHA.test(base)));
   if (!ok) {
     throw new Refusal(
       400,
-      `send {"number": <the PR>, "paths": [<files of the repo, at most ${VIEWED_AT_ONCE}>], "viewed": true or false, "sha": <the head you reviewed>}`
+      `send {"number": <the PR>, "paths": [<files of the repo, at most ${VIEWED_AT_ONCE}>], "viewed": true or false, "sha": <the head you reviewed>, "base": <the commit it was compared with>}`
     );
   }
   const {
@@ -278,7 +323,10 @@ export async function viewed(
   if (!g.prs.some((q) => q.number === number)) {
     throw new Refusal(404, `no PR #${number}`);
   }
-  const { id, host } = await reviewedHead(run, root, number, sha);
+  const { id, host } = await reviewedNow(
+    { io, run, root },
+    { number, sha, base }
+  );
   await mutate(run, root, number, host, {
     query: VIEWED(on, paths),
     id,
@@ -881,10 +929,10 @@ async function actNow(
     return { said: await merge(run, root, g, input) };
   }
   if (action === "review") {
-    return review(run, root, g, input);
+    return review(io, run, root, g, input);
   }
   if (action === "viewed") {
-    return viewed(run, root, g, input);
+    return viewed(io, run, root, g, input);
   }
   const fields = {
     restack: ["branch", "dry", "tag"],

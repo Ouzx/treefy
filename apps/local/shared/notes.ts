@@ -34,7 +34,7 @@ import type {
   Tour,
 } from "@treefy/core";
 
-import { APPLIED, resolvedAs } from "../app/types";
+import { APPLIED, askedIn, resolvedAs } from "../app/types";
 import type { PrLink, ReviewChange, Reviewed } from "../app/types";
 import { isIn } from "./io";
 import { changedAt, reviewAt } from "./joined";
@@ -539,6 +539,10 @@ export function sessions(store: string): Session[] {
     ? [{ id: on, title: "", notes: 0, open: 0 }, ...list]
     : list;
 }
+
+/** What each session's notes ask of each change, their words left out: whose turn a change is goes by all of them. */
+export const asked = (store: string) =>
+  ids(store).flatMap((id) => askedIn(notes(store, id)));
 
 /** The connections drawn between PRs, oldest first. */
 export const links = (store: string): PrLink[] =>

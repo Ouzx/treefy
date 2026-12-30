@@ -199,6 +199,7 @@ describe("notes and tours", () => {
       active: null,
       sessions: [],
       images,
+      asked: [],
     });
     await post(NOTE);
     await post({
@@ -227,7 +228,17 @@ describe("notes and tours", () => {
           open: 1,
         },
       ],
+      asked: [],
     });
+    // A must-fix still holds its change, in a session no longer shown
+    const must = { ...NOTE, entry: "branch:wt/a", kind: "must-fix" };
+    await post(must);
+    expect((await json("/api/sessions")).asked).toEqual([
+      { session: "s1", entry: "branch:wt/a", kind: "must-fix" },
+    ]);
+    // What the app asked by itself says so
+    expect((await post({ ...must, ask: true })).status).toBe(200);
+    expect((await post({ ...must, ask: "yes" })).status).toBe(400);
     const put = (
       body: string,
       headers: Record<string, string> = { "content-type": "application/json" }

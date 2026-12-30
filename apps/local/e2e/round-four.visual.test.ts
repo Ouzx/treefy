@@ -7,6 +7,7 @@ import { test } from "./test";
 // The fourth round of the calm app (ADR-171): each page of a change keeps its place, and what's picked on one opens on the others
 
 const STEEP = "entry=branch%3Awt%2Fsteep-alarm";
+const BIG = "entry=branch%3Awt%2Fbig";
 const TWO = () => `entry=commit%3A${process.env.TREEFY_E2E_TWO}`;
 const tab = (page: Page, name: string) =>
   page.locator(".tabs").getByRole("button", { name, exact: true }).click();
@@ -693,4 +694,145 @@ test("a PR, a branch or a commit named in an agent's words opens a small card in
   await chips.first().click();
   await card.getByRole("button", { name: "Review it" }).click();
   await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Fbig/);
+});
+
+test("a note half written in the session's window is whole after a reload, on another change too, and says which it's for", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  const dock = page.locator(".dock");
+  const line = page.locator(".chgpane .cl.add .src").last();
+  await line.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(300);
+  await line.click({ button: "right" });
+  await page
+    .locator(".mmenu button", { hasText: "Add to the review session" })
+    .click();
+  await page.keyboard.press("F4");
+  await expect(dock.locator(".dchip")).toHaveCount(1);
+  await dock.getByRole("button", { name: "Must-fix" }).click();
+  await dock.getByLabel("Your note").fill("Ring it once");
+  await page.goto(page.url().replace(/#.*/, `#diff?${BIG}`));
+  await page.reload();
+  await expect(dock.locator(".dchip")).toHaveCount(1);
+  await expect(dock.getByLabel("Your note")).toHaveValue("Ring it once");
+  await expect(dock.getByRole("button", { name: "Must-fix" })).toHaveAttribute(
+    "aria-pressed",
+    "true"
+  );
+  await expect(dock.locator(".dockto")).toHaveText(
+    "For wt/steep-alarm, where you began it"
+  );
+  await expect(dock).toHaveScreenshot("draft-elsewhere.png");
+  const saved = page.waitForRequest(
+    (r) => r.method() === "POST" && /\/api\/notes\?/.test(r.url())
+  );
+  await dock.getByLabel("Your note").press("Enter");
+  expect((await saved).postDataJSON()).toMatchObject({
+    entry: "branch:wt/steep-alarm",
+    kind: "must-fix",
+    text: "Ring it once",
+  });
+  await expect(dock.locator(".dockto")).toHaveCount(0);
+});
+
+test("your notes not read: the window says so, no verdict is given, and the next press asks for them again", async ({
+  page,
+}) => {
+  await page.route(/\/api\/sessions\?/, (r) =>
+    r.fulfill({ status: 500, json: { error: "the store is locked" } })
+  );
+  await start(page, `#review?${STEEP}`);
+  await page.keyboard.press("KeyT");
+  const says = page.locator(".dockempty");
+  await expect(says).toHaveText("Your notes couldn’t be read · Try again");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.locator(".toast")).toContainText(
+    "Your notes couldn't be read: no verdict till they are"
+  );
+  await page.unroute(/\/api\/sessions\?/);
+  await page.getByRole("button", { name: "Approve", exact: true }).click();
+  await expect(page.locator(".toast").last()).toContainText("files not read");
+});
+
+test("Request changes on PRs in two repos asks with each one's own words, and posts each its own", async ({
+  page,
+}) => {
+  await page.route(/\/api\/review\?/, async (route) => {
+    const r = await route.fetch();
+    if (r.status() !== 200) {
+      return route.fulfill({ response: r });
+    }
+    const json = await r.json();
+    const [own] = json.repos;
+    json.repos.push({ ...own, path: "web" });
+    await route.fulfill({ response: r, json });
+  });
+  const sha = "a".repeat(40);
+  const pr = (repo: string, number: number) => ({
+    ...(repo && { repo }),
+    id: repo ? `pr:${repo}:${number}` : `pr:${number}`,
+    number,
+    title: `The reminder${repo && " on the page"}`,
+    state: "open",
+    base: "main",
+    head: "wt/steep-alarm",
+    entry: "branch:wt/steep-alarm",
+    author: "sam",
+    created: "2026-11-28T10:00:00Z",
+    files: [],
+    refs: [],
+    sha,
+    tip: sha,
+  });
+  await page.route(/\/api\/prs\?/, async (route) => {
+    const g = (repo: string, n: number) => ({
+      ...(repo && { repo }),
+      base: "main",
+      source: "github",
+      prs: [pr(repo, n)],
+    });
+    const inside = route.request().url().includes("inside=1");
+    await route.fulfill({ json: inside ? [g("web", 3)] : g("", 7) });
+  });
+  const posted: [string | null, unknown][] = [];
+  await page.route(/\/api\/prs\/review\?/, async (route) => {
+    const q = new URL(route.request().url()).searchParams;
+    posted.push([q.get("repo"), route.request().postDataJSON().body]);
+    await route.fulfill({ json: {} });
+  });
+  const note = (id: string, file: string, text: string) => ({
+    id,
+    session: "s1",
+    entry: "branch:wt/steep-alarm",
+    kind: "must-fix",
+    created: `2026-11-30T10:00:0${id}Z`,
+    at: { file, lines: [4, 6] },
+    text,
+  });
+  const notes = [
+    note("1", "src/timer.ts", "Ring it once"),
+    note("2", "web/tea.ts", "Say the tea's name"),
+  ];
+  await page.route(/\/api\/sessions\?/, (r) =>
+    r.fulfill({ json: { active: "s1", sessions: [], asked: [] } })
+  );
+  await page.route(/\/api\/notes\?/, (r) => r.fulfill({ json: notes }));
+  await start(page, `#review?${STEEP}`);
+  await page.keyboard.press("Shift+KeyR");
+  await page.keyboard.press("Escape");
+  const ask = page.getByRole("alertdialog");
+  await expect(ask.locator("textarea")).toHaveCount(2);
+  await expect(ask.locator("label b")).toHaveText(["tea-timer #7", "web #3"]);
+  await expect(ask.locator("textarea").nth(1)).toHaveValue(
+    "- `tea.ts:4-6`: Say the tea's name"
+  );
+  await expect(page).toHaveScreenshot("verdict-two-repos.png");
+  await ask.getByRole("button", { name: "Post to GitHub" }).click();
+  await expect(page.locator(".toast").last()).toContainText("web #3");
+  expect(posted).toEqual([
+    [null, "- `src/timer.ts:4-6`: Ring it once"],
+    ["web", "- `tea.ts:4-6`: Say the tea's name"],
+  ]);
 });

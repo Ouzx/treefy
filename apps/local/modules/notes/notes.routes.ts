@@ -6,6 +6,7 @@ import type { Ask } from "../../shared/http";
 import {
   activate,
   active,
+  asked,
   deleteNote,
   doubts,
   ID,
@@ -205,6 +206,7 @@ function flaw(x: unknown): string | undefined {
         "kind",
         "suggest",
         "from",
+        "ask",
         "edited",
       ].includes(k)
   );
@@ -214,6 +216,9 @@ function flaw(x: unknown): string | undefined {
   // A note sent again carries the mark the store gave it, which the store sets again itself (shared/notes.ts#saveNote)
   if (x.edited !== undefined && !date(x.edited)) {
     return "edited is an ISO 8601 date and time";
+  }
+  if (x.ask !== undefined && x.ask !== true) {
+    return "ask is true, or left out";
   }
   if (x.from !== undefined) {
     const why = written(x.from, "from");
@@ -305,6 +310,7 @@ export async function notesRoutes(
         active: active(await store()) ?? null,
         sessions: sessions(await store()),
         images: imageFolder(await store()),
+        asked: asked(await store()),
       });
     }
     // An image pasted into a note: its bytes in base64, as every action is JSON; kept under a random name, which the note then holds

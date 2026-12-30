@@ -7,7 +7,7 @@ import type { VNode } from "preact";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { MAYBE } from "../../types";
-import type { Pr, PrGraph, Project, Source } from "../../types";
+import type { Note, Pr, PrGraph, Project, Source } from "../../types";
 
 // The store, which keeps your review, sets the page's theme on the document: a stand-in for the browser's
 (globalThis as { document?: unknown }).document = {
@@ -29,9 +29,12 @@ const {
 } = await import("./Verdict");
 const { nextYours } = await import("../overview/turns");
 const {
+  loadNotes,
   marksFrom,
   name,
   notes,
+  notesFrom,
+  notesWhy,
   noting,
   project,
   reviewed,
@@ -234,6 +237,7 @@ test("the next change whose turn is yours, by the copies kept, else by a new rea
   const mine = { "branch:a": approved(r), "branch:b": approved(r) };
   let now = r;
   src.value = {
+    sessions: async () => ({ active: null, sessions: [], asked: [] }),
     // The copy kept, as the server gives it; asked again, a new read
     review: async (_: string, id: string, _fresh: unknown, again?: boolean) =>
       again && id === "branch:b" ? now : r,
@@ -253,11 +257,13 @@ test("the next change whose turn is yours, by the copies kept, else by a new rea
   now = later;
   await nextYours();
   expect(route.value).toMatchObject({ view: "review", entry: "branch:b" });
+  // What opens is what was found, not the copy it was approved at
+  expect(revOf(reviews.value.get("branch:b")!)).toBe(revOf(later));
   expect(toasts.value.at(-1)!.text).toMatch(/^Your turn: b, /);
 });
 
 describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to the project they were given in (ADR-113)", () => {
-  const HEAD = r.repos[0]!.head;
+  const { head: HEAD, base: BASE } = r.repos[0]!;
   const G = {
     prs: [
       {
@@ -294,6 +300,8 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     tellViewed(undefined, []);
     name.value = "tea-timer";
     marksFrom.value = "tea-timer";
+    notesFrom.value = "tea-timer";
+    notes.value = [];
     graph.value = { at: "tea-timer", g: G };
     reviews.value = new Map([[ENTRY, r]]);
     settings.value = { ...settings.value, ghVerdict: "always", ghViewed: true };
@@ -356,6 +364,136 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     notes.value = [];
   });
 
+  test("a must-fix in another session holds an approval as one in this does, and it says where", async () => {
+    src.value = {
+      ...src.value,
+      sessions: async () => ({
+        active: "s2",
+        sessions: [],
+        asked: [{ session: "s1", entry: ENTRY, kind: "must-fix" }],
+      }),
+      notes: async () => [],
+    } as unknown as Source;
+    await loadNotes(true);
+    judgeKey("approve", ENTRY, r);
+    await settle();
+    expect([posted, askingVerdict.value]).toEqual([[], undefined]);
+    expect(said().at(-1)).toBe(
+      "Approved here, but 1 must-fix is still open in another session: nothing sent to GitHub"
+    );
+  });
+
+  test("a verdict waits for your notes: given once they're read, one press however many while it waits, held by what's among them; not read, it says so, and the next press asks again", async () => {
+    let read: (ok: boolean) => void = () => {};
+    const must = { id: "n1", session: "s1", entry: ENTRY, kind: "must-fix" };
+    src.value = {
+      ...src.value,
+      sessions: () =>
+        new Promise((ok, no) => {
+          read = (well) =>
+            well
+              ? ok({ active: "s1", sessions: [], asked: [] })
+              : no(new Error("the store is locked"));
+        }),
+      notes: async () => [{ ...must, at: {}, created: "", text: "Test it" }],
+    } as unknown as Source;
+    notesFrom.value = undefined;
+    judgeKey("approve", ENTRY, r);
+    judgeKey("approve", ENTRY, r);
+    read(false);
+    await settle();
+    expect(verdicts.value[ENTRY]).toBeUndefined();
+    expect(said()).toEqual([
+      "Your notes couldn't be read: no verdict till they are. [[approve]] tries again",
+    ]);
+    expect(notesWhy.value).toBe("the store is locked");
+    judgeKey("approve", ENTRY, r);
+    read(true);
+    await settle();
+    expect(verdicts.value[ENTRY]?.kind).toBe("approved");
+    expect(posted).toEqual([]);
+    expect(said().at(-1)).toBe(
+      "Approved here, but 1 must-fix is still open: nothing sent to GitHub"
+    );
+  });
+
+  test("a second press approves unread files only in the project the first was in, and no file unread since", async () => {
+    const all = [...u.files.values()];
+    const but = (...left: (readonly string[])[]) => ({
+      [ENTRY]: {
+        ...READ[ENTRY]!,
+        marks: u.all.filter((k) => !left.some((x) => x.includes(k))),
+      },
+    });
+    const nap = () => new Promise((ok) => setTimeout(ok, 300));
+    reviewed.value = but(all[0]!);
+    judgeKey("approve", ENTRY, r);
+    await nap();
+    // A clone of the same repo, at the same commit
+    name.value = "teapot";
+    notesFrom.value = "teapot";
+    reviewed.value = but(all[0]!);
+    judgeKey("approve", ENTRY, r);
+    expect(verdicts.value[ENTRY]).toBeUndefined();
+    await nap();
+    reviewed.value = but(all[1]!);
+    judgeKey("approve", ENTRY, r);
+    expect(verdicts.value[ENTRY]).toBeUndefined();
+    await nap();
+    judgeKey("approve", ENTRY, r);
+    expect(verdicts.value[ENTRY]?.kind).toBe("approved");
+  });
+
+  test("changes asked for in several repos: each PR gets the notes of its own repo and those of none, and one with none isn't sent", async () => {
+    src.value = {
+      ...src.value,
+      act: async (...all: unknown[]) => posted.push(all),
+    } as unknown as Source;
+    const pr = { ...G.prs[0]!, title: "In web", sha: "beef", tip: "beef" };
+    inside.value = {
+      at: "tea-timer",
+      graphs: [within({ ...pr, repo: "web", number: 3 })],
+    };
+    const several = {
+      ...r,
+      repos: [...r.repos, { path: "web", base: "b", head: "beef" }],
+    };
+    const note = (file: string | undefined, text: string) =>
+      ({
+        id: text,
+        session: "s1",
+        created: "",
+        entry: ENTRY,
+        at: file ? { file, lines: [4, 4] } : {},
+        text,
+      }) as Note;
+    const ask = async (...list: Note[]) => {
+      posted = [];
+      notes.value = list;
+      reviewed.value = READ;
+      judgeKey("changes", ENTRY, several);
+      noting.value = undefined;
+      await settle();
+      return posted.map((p) => [p[3], (p[2] as { body: string }).body]);
+    };
+    expect(
+      await ask(
+        note("src/brew.ts", "One."),
+        note("web/a.ts", "Two."),
+        note(undefined, "Both.")
+      )
+    ).toEqual([
+      ["", "- `src/brew.ts:4`: One.\n- Both."],
+      ["web", "- `a.ts:4`: Two.\n- Both."],
+    ]);
+    expect(await ask(note("web/a.ts", "Two."))).toEqual([
+      ["web", "- `a.ts:4`: Two."],
+    ]);
+    expect(said().at(-1)).toBe(
+      "Sent to GitHub as your review: web #3 changes requested; not tea-timer #7, as no note is on it"
+    );
+  });
+
   test("changes asked for, their box gone because another project opened: nothing is asked for that one", async () => {
     settings.value = { ...settings.value, ghVerdict: "ask" };
     judgeKey("changes", ENTRY, r);
@@ -372,7 +510,11 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     judgeKey("approve", ENTRY, r);
     await settle();
     expect(posted).toEqual([
-      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
+      [
+        "tea-timer",
+        "review",
+        { number: 7, verdict: "approve", sha: HEAD, base: BASE },
+      ],
     ]);
     answer = () =>
       Promise.reject(
@@ -443,12 +585,16 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     const a = askingVerdict.value!;
     expect(a).toMatchObject({
       at: "tea-timer",
-      prs: [{ repo: "", number: 7, sha: HEAD }],
+      prs: [{ repo: "", number: 7, sha: HEAD, base: BASE }],
     });
     name.value = "other";
     await sendVerdict(a);
     expect(posted).toEqual([
-      ["tea-timer", "review", { number: 7, verdict: "approve", sha: HEAD }],
+      [
+        "tea-timer",
+        "review",
+        { number: 7, verdict: "approve", sha: HEAD, base: BASE },
+      ],
     ]);
   });
 
@@ -477,8 +623,8 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     judgeKey("approve", ENTRY, several);
     await settle();
     expect(posted.map((p) => p.slice(2))).toEqual([
-      [{ number: 7, verdict: "approve", sha: HEAD }, ""],
-      [{ number: 3, verdict: "approve", sha: "beef" }, "parts/web"],
+      [{ number: 7, verdict: "approve", sha: HEAD, base: BASE }, ""],
+      [{ number: 3, verdict: "approve", sha: "beef", base: "b" }, "parts/web"],
     ]);
     expect(said()).toContain(
       "Sent to GitHub as your review: tea-timer #7, web #3 approved"
@@ -521,6 +667,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
         {
           number: 7,
           sha: HEAD,
+          base: BASE,
           paths: ["src/brew.ts", "src/log.ts"],
           viewed: true,
         },
@@ -545,6 +692,32 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     tellViewed(ENTRY, []);
     await settle();
     expect(said().at(-1)).toBe("Not marked Viewed on GitHub: gh: offline");
+  });
+
+  test("Viewed: a failure keeps what it held, and what was checked while it waited, for the next check", async () => {
+    let fail = () => {};
+    tellViewed(ENTRY, []);
+    tellViewed(ENTRY, ["z.ts"]);
+    await settle();
+    posted = [];
+    answer = () =>
+      new Promise((_, no) => (fail = () => no(new Error("gh: offline"))));
+    tellViewed(ENTRY, ["z.ts", "a.ts"]);
+    await settle();
+    tellViewed(ENTRY, ["z.ts", "a.ts", "b.ts"]);
+    fail();
+    await settle();
+    fail();
+    await settle();
+    answer = async () => ({});
+    tellViewed(ENTRY, ["z.ts", "a.ts", "b.ts", "c.ts"]);
+    await settle();
+    expect(asks()).toEqual([
+      [true, "a.ts"],
+      [true, "a.ts", "b.ts"],
+      [true, "a.ts", "b.ts", "c.ts"],
+    ]);
+    expect(said()).toEqual(["Not marked Viewed on GitHub: gh: offline"]);
   });
 
   test("Viewed: checks made while one is on its way go as they stand once it's there, one taken back meanwhile not at all", async () => {
@@ -615,10 +788,25 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     await settle();
     expect(posted.map((p) => p.slice(2))).toEqual([
       [
-        { number: 7, sha: HEAD, paths: ["src/brew.ts"], viewed: true },
+        {
+          number: 7,
+          sha: HEAD,
+          base: BASE,
+          paths: ["src/brew.ts"],
+          viewed: true,
+        },
         undefined,
       ],
-      [{ number: 3, sha: "beef", paths: ["src/brew.ts"], viewed: true }, "web"],
+      [
+        {
+          number: 3,
+          sha: "beef",
+          base: "b",
+          paths: ["src/brew.ts"],
+          viewed: true,
+        },
+        "web",
+      ],
     ]);
   });
 
@@ -641,7 +829,13 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
       [
         "tea-timer",
         "viewed",
-        { number: 7, sha: HEAD, paths: ["src/brew.ts"], viewed: false },
+        {
+          number: 7,
+          sha: HEAD,
+          base: BASE,
+          paths: ["src/brew.ts"],
+          viewed: false,
+        },
       ],
     ]);
     // Another project, then this one again: its marks read anew, so nothing is told until they change from there

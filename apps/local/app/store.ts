@@ -14,9 +14,10 @@ import {
   sizeOf,
   store as kept,
 } from "./shared/util";
-import { applied } from "./types";
+import { applied, askedIn } from "./types";
 import type {
   Anchor,
+  Asked,
   Doubt,
   Marked,
   Note,
@@ -630,29 +631,22 @@ export function changed(p: string) {
   pass();
 }
 
-/** Where the next note of each project not open points, what it asks and the sent note it replaces: there again as it opens again. */
-const unsent = new Map<
-  string,
-  { refs: Anchor[]; kind?: NoteKind; edits?: Note }
->();
 /**
  * Opens a project: forgets the last one's reviews, tours, notes and steps (an undo writes to the project open), reads the new one, and
  * keeps its name for the next load.
  */
 export async function open(projectName: string) {
   batch(() => {
-    unsent.set(name.value, {
-      refs: noteRefs.value,
-      kind: nextKind.value,
-      edits: editing.value,
-    });
-    const next = unsent.get(projectName);
-    noteRefs.value = next?.refs ?? [];
-    nextKind.value = next?.kind;
-    editing.value = next?.edits;
+    // What's written there and unsent is there again as it opens (modules/session/draft.ts)
+    noteRefs.value = [];
+    nextKind.value = undefined;
+    editing.value = undefined;
     noting.value = undefined;
     notesOf = "";
     notes.value = [];
+    askedOf.value = [];
+    notesIn.value = undefined;
+    notesFrom.value = undefined;
     sessionId.value = undefined;
     sessionList.value = [];
     name.value = projectName;
@@ -916,6 +910,10 @@ export function loadMarks() {
       }
       held = all;
       if (made !== before) {
+        // The first read of a project, overtaken as you look at its change: asked for again behind that change, or none would come
+        if (marksFrom.value !== at) {
+          loadMarks();
+        }
         return;
       }
       // An entry read the same as shown stays as it was, so nothing redraws for it
@@ -1049,7 +1047,30 @@ export const newSessionId = () => `s${Date.now().toString(36)}`;
 /** The folder the project's notes keep their images in: a copied note names each one's path. */
 export const imageFolder = signal("");
 
+/** What every session's notes ask of each change, as last read: a must-fix holds its change whichever session it's in. */
+const askedOf = signal<readonly Asked[]>([]);
+/** The session whose notes are the ones here; none while they're read. */
+export const notesIn = signal<string | undefined>(undefined);
+/** What the notes ask, in every session: the one here as it is here, the others as last read. */
+const askedNow = () => [
+  ...askedIn(notes.value),
+  ...askedOf.value.filter((n) => n.session !== notesIn.value),
+];
+export const askedOn = (entry: string): readonly Asked[] =>
+  askedNow().filter((n) => n.entry === entry);
+
+/** The project whose notes were read: till they are, no must-fix here doesn't mean there is none. And why they can't be, when they can't. */
+export const notesFrom = signal<string | undefined>("");
+export const notesWhy = signal<string | undefined>(undefined);
 let notesOf = "";
+// Reads of the notes asked for, and the newest one heard, or what was changed here since: what one before it gives is older
+let sought = 0;
+let heard = 0;
+/** Shows the notes as changed here, over any read asked for before that. */
+export function setNotes(list: Note[]) {
+  heard = ++sought;
+  notes.value = list;
+}
 /** Reads the sessions, and the active one's notes: once a project, and again when forced, as an agent answers. */
 export async function loadNotes(force = false) {
   const at = name.value;
@@ -1057,21 +1078,41 @@ export async function loadNotes(force = false) {
     return;
   }
   notesOf = at;
+  const n = ++sought;
   try {
     const s = await src.value.sessions(at);
     // Before the first note there is no session: one starts with it
     const id = s.active ?? sessionId.value ?? newSessionId();
     const list = s.active ? await src.value.notes(at, id) : [];
-    if (notesOf !== at) {
+    if (name.value !== at || n < heard) {
       return;
     }
+    heard = n;
     batch(() => {
       sessionId.value = id;
       imageFolder.value = s.images ?? "";
       sessionList.value = s.sessions;
+      askedOf.value = s.asked;
+      notesIn.value = id;
       notes.value = list;
+      notesFrom.value = at;
+      notesWhy.value = undefined;
     });
-  } catch {}
+  } catch (e) {
+    if (name.value === at && n >= heard) {
+      notesWhy.value = e instanceof Error ? e.message : String(e);
+    }
+  }
+}
+/** Waits till the project's notes are read, asking for them again; whether they are, as it's still the one open. */
+export async function notesKnown() {
+  const at = name.value;
+  const here = () => name.value === at;
+  notesWhy.value = undefined;
+  while (here() && notesFrom.value !== at && !notesWhy.value) {
+    await loadNotes(true);
+  }
+  return here() && notesFrom.value === at;
 }
 effect(() => void (name.value, loadNotes()));
 
@@ -1152,6 +1193,7 @@ export function askAgent(
     at,
     ...(kind && { kind }),
     text,
+    ask: true,
     ...(from && { from }),
   });
 }
@@ -1179,8 +1221,10 @@ export async function putNote(note: Note) {
   }
   const saved = await src.value.saveNote(at, note);
   if (name.value === at) {
-    notes.value = [...notes.value.filter((n) => n.id !== saved.id), saved].sort(
-      (a, b) => a.created.localeCompare(b.created)
+    setNotes(
+      [...notes.value.filter((n) => n.id !== saved.id), saved].sort((a, b) =>
+        a.created.localeCompare(b.created)
+      )
     );
     void loadNotes(true);
   }
@@ -1198,7 +1242,7 @@ export async function dropNote(id: string) {
     : undefined;
   await src.value.deleteNote(at, id);
   if (name.value === at) {
-    notes.value = notes.value.filter((n) => n.id !== id);
+    setNotes(notes.value.filter((n) => n.id !== id));
     void loadNotes(true);
   }
   return was;
@@ -1214,8 +1258,13 @@ export async function openSession(id = newSessionId()) {
   const at = name.value;
   await src.value.activate(at, id);
   if (name.value === at) {
-    sessionId.value = id;
-    notes.value = [];
+    batch(() => {
+      sessionId.value = id;
+      // What the one left asks still holds its changes, a note just written in it too
+      askedOf.value = askedNow();
+      notesIn.value = undefined;
+      setNotes([]);
+    });
     await loadNotes(true);
   }
 }

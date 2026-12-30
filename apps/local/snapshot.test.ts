@@ -284,7 +284,11 @@ describe("snapshot", () => {
       text: id,
       created,
     });
-    expect(await src.sessions(name)).toEqual({ active: null, sessions: [] });
+    expect(await src.sessions(name)).toEqual({
+      active: null,
+      sessions: [],
+      asked: [],
+    });
     expect(await src.notes(name, "s1")).toEqual([]);
     await src.saveNote(name, note("late", "2026-11-25T11:00:00.000Z"));
     await src.saveNote(name, note("early", "2026-11-25T09:00:00.000Z"));
@@ -333,6 +337,7 @@ describe("snapshot", () => {
           open: 1,
         },
       ],
+      asked: [],
     });
   });
 

@@ -114,6 +114,8 @@ export interface ReviewNote {
   suggest?: { from: string; to: string };
   /** Where in the app it was written. */
   from?: NoteFrom;
+  /** The app wrote its words, at a press that asks the agent for something: no one's review of the change, so it's sent to no PR. */
+  ask?: true;
   /** ISO 8601: when it was saved again after your agent read its session, so `treefy notes` says it changed since. */
   edited?: string;
 }

@@ -433,13 +433,15 @@ export interface PrCount {
   closed: number;
 }
 
-/** What one repo of a workspace has of what Overview counts, by its path from the workspace's top; its PRs only when gh can read them. */
+/** What one repo of a workspace has of what Overview counts, by its path from the workspace's top; its PRs only when gh could read them. */
 export interface RepoCount {
   repo: string;
   commits: number;
   branches: number;
   worktrees: number;
   prs?: PrCount;
+  /** Its PRs are a repo's before it, the same one on GitHub, and counted there. */
+  elsewhere?: true;
   /** Its base's commits on each of the days of the workspace's wave. */
   days: number[];
 }
@@ -558,6 +560,18 @@ export function resolvedAs(note: Note, on: boolean, reply?: string): Note {
     ...(kept !== undefined && { reply: kept }),
   };
 }
+
+/** A note that says whose turn its change is, its words left out: a must-fix still open, or an answer. */
+export type Asked = Pick<Note, "session" | "kind" | "resolved"> & {
+  entry: string;
+};
+/** Those of a list of notes. */
+export const askedIn = (list: readonly Note[]): Asked[] =>
+  list.flatMap(({ session, entry, kind, resolved }) =>
+    entry && (resolved || kind === "must-fix")
+      ? [{ session, entry, kind, resolved }]
+      : []
+  );
 
 /** Where the UI reads its data: the local server, or a snapshot embedded in the page. */
 /**
@@ -697,12 +711,13 @@ export interface Source {
   >;
   /**
    * Every review session, and the active one: what the app shows and `treefy notes` reads; and, from the server, the folder notes'
-   * images are in, for a copied note to name their paths. A snapshot keeps them in this browser.
+   * images are in, for a copied note to name their paths; and what each session asks of each change (`asked`). A snapshot keeps them in this browser.
    */
   sessions(name: string): Promise<{
     active: string | null;
     sessions: Session[];
     images?: string;
+    asked: Asked[];
   }>;
   /** Makes a session the active one, a new one before its first note too. */
   activate(name: string, id: string): Promise<void>;

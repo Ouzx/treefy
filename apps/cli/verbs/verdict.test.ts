@@ -118,17 +118,19 @@ describe("what the reviewer said of a change", () => {
     );
   });
 
-  test("a must-fix open is the agent's move", async () => {
+  test("a must-fix open is the agent's move, in a session no longer shown too", async () => {
     const { ws, wt, store } = workspace();
     const rev = revOf((await data(ws, ["review", "wt/send"])) as Review);
     changeReviewed(store, "", { entry: ENTRY, seen: { rev, at: AT } });
     saveNote(store, note("n1", "s1", 1, { kind: "must-fix" }));
-    activate(store, "s1");
-    expect(await data(wt, ["verdict"])).toMatchObject({
-      state: "changes",
-      turn: "agent",
-      why: "1 must-fix open",
-    });
+    for (const shown of ["s1", "s2"]) {
+      activate(store, shown);
+      expect(await data(wt, ["verdict"])).toMatchObject({
+        state: "changes",
+        turn: "agent",
+        why: "1 must-fix open",
+      });
+    }
   });
 
   test("no command sets it: checks, a verdict and what they have seen are the reviewer's signature", () => {

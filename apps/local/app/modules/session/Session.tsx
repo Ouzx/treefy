@@ -1,4 +1,4 @@
-import { batch, effect, signal, untracked } from "@preact/signals";
+import { batch, signal } from "@preact/signals";
 import { firstLine, idWords, placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
@@ -18,7 +18,7 @@ import { noRepeats, which } from "../../shared/keys";
 import { render as md } from "../../shared/md";
 import { covered, useLayer } from "../../shared/Modal";
 import { PrMark } from "../../shared/PrMark";
-import { allPrs } from "../../shared/prs";
+import { allPrs, entryIn } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { TOURS } from "../../shared/tour";
 import { used } from "../../shared/used";
@@ -36,6 +36,8 @@ import {
   noteId,
   noteRefs,
   notes,
+  notesIn,
+  notesWhy,
   noting,
   openSession,
   project,
@@ -48,6 +50,7 @@ import {
   sessionId,
   sessionList,
   sessionOpen,
+  setNotes,
   settings,
   src,
   step,
@@ -61,6 +64,14 @@ import { showPlace } from "../find/FindBar";
 import { stay } from "../find/stay";
 import { startTour, touring } from "../help/Tour";
 import { notedOn } from "../record/names";
+import {
+  clear,
+  compose,
+  composer,
+  editNote,
+  keepImages,
+  placesOf,
+} from "./draft";
 import { Images, keepImage, Large, pasted } from "./Images";
 import { dropped, NoteBox, takeDraft } from "./NoteBox";
 import { dragSide, held, useClear } from "./side";
@@ -68,72 +79,6 @@ import { fitSize } from "./size";
 
 /** Open as the page loaded, as it was left: its field waits for a press, so the page's keys work at once. */
 let restored = sessionOpen.peek();
-
-/** What's being written, kept over a fold and a reload till it's sent, apart for each project: its words and its images. */
-interface Unsent {
-  text: string;
-  images: string[];
-  /** A fix suggested for the lines the first place names: which, how they read, and as edited here. */
-  fix?: { for: string; from: string; to: string };
-}
-const unsentKey = (at = name.value) => `treefy:unsent:${at}`;
-const unsent = (at = name.value) =>
-  keep.get<Unsent>(unsentKey(at), { text: "", images: [] as string[] });
-/** The sent note edited in a project, as written so far, till it's sent or let go: apart from what's unsent, and kept as that is. */
-const editKey = (at: string) => `treefy:edit:${at}`;
-const editOf = (at: string) =>
-  keep.get<(Unsent & { id: string }) | null>(editKey(at), null);
-/** What the composer holds: here, not in it, so folded it loses nothing, and a note saved meanwhile is out of it as it opens again. */
-const composer = signal<Unsent>(unsent());
-effect(() => {
-  const at = name.value;
-  composer.value = (editing.peek() && editOf(at)) || unsent(at);
-});
-/** Changes it, kept at once, so a reload right after a key loses nothing. */
-const compose = (x: Partial<Unsent>) => {
-  composer.value = { ...composer.value, ...x };
-  if (editing.value) {
-    keep.set(editKey(name.value), { ...composer.value, id: editing.value.id });
-  } else {
-    keep.set(unsentKey(), composer.value);
-  }
-};
-/** A sent note back in the composer as a draft: its words, places, kind and fix as they were. */
-const editNote = (n: Note) => {
-  if (editing.value?.id === n.id) {
-    return;
-  }
-  const { file, lines } = n.at;
-  batch(() => {
-    editing.value = n;
-    noteRefs.value = placesOf(n);
-    nextKind.value = n.kind;
-    compose({
-      text: n.text,
-      images: n.images ?? [],
-      fix:
-        n.suggest && file && lines
-          ? { for: `${file}:${lines.join("-")}`, ...n.suggest }
-          : undefined,
-    });
-  });
-};
-
-/** The projects whose edit, left by a reload or a window closed, was looked for: once each, as its notes are read. */
-const looked = new Set<string>();
-effect(() => {
-  const at = name.value;
-  const list = notes.value;
-  if (!list.length || looked.has(at)) {
-    return;
-  }
-  looked.add(at);
-  const { id, ...was } = editOf(at) ?? {};
-  const n = list.find((x) => x.id === id && !x.resolved);
-  if (n && !editing.peek()) {
-    untracked(() => (editNote(n), compose(was)));
-  }
-});
 
 /** Files dragged over the window. */
 const over = signal(false);
@@ -261,10 +206,6 @@ export function nextNote() {
     `Note ${k + 1} of ${open.length}${n.kind ? `, a ${said(n.kind)}` : ""}: ${firstLine(n).slice(0, 80) || anchorWords(n.at)}`
   );
 }
-
-/** Where a note points: its place, then the others, those with somewhere to go. */
-const placesOf = (n: Note) =>
-  [n.at, ...(n.refs ?? [])].filter((a) => placeText(a) || a.quote);
 
 /** The open notes as one prompt an agent acts on: the session, each note in order with its id, change, places, the words picked there and its images' paths. */
 function asPrompt(id: string, open: Note[]) {
@@ -421,6 +362,11 @@ function SessionTab() {
   );
 }
 
+/** A change by its name, for where a note goes; one gone from here, by its id's. */
+const labelOf = (id: string) =>
+  (project.value && entryIn(project.value, id)?.label) ??
+  id.slice(id.indexOf(":") + 1);
+
 function Dock() {
   const list = notes.value;
   const id = sessionId.value;
@@ -428,6 +374,8 @@ function Dock() {
   const s = sessionList.value.find((x) => x.id === id);
   const open = list.filter((n) => !n.resolved);
   const { text, images, fix } = composer.value;
+  // Where it goes: with nothing of it written yet, to the change on screen
+  const to = composer.value.entry ?? route.value.entry;
   // Its images: each kept by the server as it comes, the note holding their names; how many are on their way, and whether the note
   // was sent before they came
   const [coming, setComing] = useState(0);
@@ -442,8 +390,7 @@ function Dock() {
           compose({ images: [...composer.value.images, x] });
         } else {
           // Another project opened meanwhile: it waits with what's unsent there
-          const was = unsent(at);
-          keep.set(unsentKey(at), { ...was, images: [...was.images, x] });
+          keepImages(at, [x]);
         }
       } catch (e) {
         // A note sent before its images were here waits, now that one won't be
@@ -481,10 +428,9 @@ function Dock() {
     if (!lines) {
       return;
     }
-    const entry = route.value.entry;
     const text = await readFile(
       lines.file!,
-      entry ? { entry, side: "head" } : undefined
+      to ? { entry: to, side: "head" } : undefined
     );
     if (text === undefined) {
       return toast(`${lines.file} can't be read here`);
@@ -523,16 +469,6 @@ function Dock() {
       box.current?.focus();
     }
   }, [draft?.id]);
-  const clear = () =>
-    batch(() => {
-      // A sent note's draft put away: what was being written before it is back
-      const was = editing.value ? unsent() : { text: "", images: [] };
-      editing.value = undefined;
-      keep.set(editKey(name.value), null);
-      noteRefs.value = [];
-      nextKind.value = undefined;
-      compose({ text: was.text, images: was.images, fix: undefined });
-    });
   // Its size, dragged from its inner or bottom edge or the corner they share, kept in this browser, within the window; held by its
   // middle, it grows up as much as down, its foot staying under the pointer
   const [size, setSize] = useState<{ w: number; h: number } | undefined>(() =>
@@ -603,14 +539,15 @@ function Dock() {
     const at = name.value;
     const sending = composer.value;
     try {
-      const entry = route.value.entry;
+      const entry = to;
       // Written before the sessions were read: the note starts one
       const session = id ?? (sessionId.value = newSessionId());
       const kind = nextKind.value;
       const suggest =
         fix && fix.to !== fix.from ? { from: fix.from, to: fix.to } : undefined;
-      // Where it's written, as each of its places keeps where it was added
-      const from = fromHere();
+      // Where it's written, as each of its places keeps where it was added; one sent from another change, where it began
+      const from =
+        entry === route.value.entry ? fromHere() : composer.value.from;
       // A sent note edited back: its id, session, change and time kept, the rest as written now; the store marks it edited when your
       // agent read the session since (shared/notes.ts#saveNote)
       const was = editing.value;
@@ -627,6 +564,7 @@ function Dock() {
         ...(suggest && { suggest }),
         ...((was ? was.from : from) && { from: was ? was.from : from }),
         ...(was?.edited && { edited: was.edited }),
+        ...(was?.ask && { ask: was.ask }),
       });
       if (!was) {
         used({
@@ -655,6 +593,7 @@ function Dock() {
               : now.text,
             images: now.images.filter((x) => !images.includes(x)),
             fix: now.fix === fix ? undefined : now.fix,
+            entry: undefined,
           });
         }
       }
@@ -841,7 +780,23 @@ function Dock() {
         {list.length ? (
           list.map((n) => <Item key={n.id} n={n} />)
         ) : (
-          <p class="dockempty">No notes yet</p>
+          <p class="dockempty">
+            {notesWhy.value && !notesIn.value ? (
+              <>
+                Your notes couldn’t be read ·{" "}
+                <button
+                  type="button"
+                  class="linkish"
+                  title={notesWhy.value}
+                  onClick={() => void loadNotes(true)}
+                >
+                  Try again
+                </button>
+              </>
+            ) : (
+              "No notes yet"
+            )}
+          </p>
         )}
         <div ref={end} />
       </div>
@@ -862,6 +817,9 @@ function Dock() {
               Cancel
             </button>
           </div>
+        )}
+        {!draft && to !== route.value.entry && (
+          <p class="faint dockto">For {labelOf(to!)}, where you began it</p>
         )}
         {refs.length > 0 && (
           <div class="dockat">
@@ -990,7 +948,7 @@ function Dock() {
  */
 async function resolve(id: string, on: boolean, reply?: string) {
   const done = await src.value.resolve(name.value, id, on, reply);
-  notes.value = notes.value.map((n) => (n.id === id ? done : n));
+  setNotes(notes.value.map((n) => (n.id === id ? done : n)));
   void loadNotes(true);
 }
 

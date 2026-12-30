@@ -899,7 +899,7 @@ describe("an action gh never answered", () => {
     prGraph(io, dir, gh([pr(7, "wt/send", "main", { headRefOid: sha })]));
   const ASKS = [
     ["merge", { number: 7, method: "squash", sha }],
-    ["review", { number: 7, verdict: "approve", sha }],
+    ["review", { number: 7, verdict: "approve", sha, base: sha }],
     ["viewed", { number: 7, path: "src/a.ts", viewed: true, sha }],
   ] as const;
 
@@ -912,8 +912,12 @@ describe("an action gh never answered", () => {
           return JSON.stringify({
             id: "PR_7",
             headRefOid: sha,
+            baseRefName: "main",
             url: "https://github.com/o/shop/pull/7",
           });
+        }
+        if (args.includes("--jq")) {
+          return sha;
         }
         throw new NoAnswer("gh didn't answer in 120 s");
       };

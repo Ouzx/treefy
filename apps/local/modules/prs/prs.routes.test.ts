@@ -22,6 +22,7 @@ import type { Gh } from "./prs";
 /** What gh says of PR 7 as an action on it is sent, but for its head. */
 const HEAD = {
   id: "PR_kwDOnode7",
+  baseRefName: "main",
   url: "https://github.example/o/shop/pull/7",
 };
 
@@ -497,6 +498,8 @@ describe("syncing a workspace: each repo inside it with its own remote (ADR-142)
 
 describe("acting on PRs", () => {
   const SHA = "a".repeat(40);
+  /** The commit SHA was compared with as it was reviewed. */
+  const BASE = "b".repeat(40);
   /** A stand-in gh: it lists the PRs given and the repo's merge method, and answers anything else with `act`, keeping what it was asked. */
   const stand = (
     prs: object[],
@@ -639,15 +642,18 @@ describe("acting on PRs", () => {
     const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
       args[1] === "view"
         ? JSON.stringify({ ...HEAD, headRefOid: SHA })
-        : fails
-          ? new Error("GraphQL: Can not approve your own pull request")
-          : ""
+        : args.includes("--jq")
+          ? `${BASE}\n`
+          : fails
+            ? new Error("GraphQL: Can not approve your own pull request")
+            : ""
     );
     const { send } = await start(dir, { gh });
     const ok = await action(send, "/api/prs/review", {
       number: 7,
       verdict: "approve",
       sha: SHA,
+      base: BASE,
     });
     expect(ok.status).toBe(200);
     const changes = await action(send, "/api/prs/review", {
@@ -655,10 +661,19 @@ describe("acting on PRs", () => {
       verdict: "changes",
       body: "Retry three times, not twice.",
       sha: SHA,
+      base: BASE,
     });
     expect(changes.status).toBe(200);
     // GitHub's head read fresh before each, then the review
-    const view = ["pr", "view", "7", "--json", "id,headRefOid,url"];
+    const view = ["pr", "view", "7", "--json", "id,headRefOid,baseRefName,url"];
+    const compared = [
+      "api",
+      "--hostname",
+      "github.example",
+      `repos/o/shop/compare/main...${SHA}?per_page=1`,
+      "--jq",
+      ".merge_base_commit.sha",
+    ];
     const said = (...fields: string[]) => [
       "api",
       "graphql",
@@ -675,21 +690,24 @@ describe("acting on PRs", () => {
     ];
     expect(asked.map((a) => [a.args, a.cwd])).toEqual([
       [view, dir],
+      [compared, dir],
       [said("event=APPROVE"), dir],
       [view, dir],
+      [compared, dir],
       [
         said("event=REQUEST_CHANGES", "body=Retry three times, not twice."),
         dir,
       ],
     ]);
     for (const [bad, status] of [
-      [{ number: 7, verdict: "changes", sha: SHA }, 400],
-      [{ number: 7, verdict: "changes", body: " ", sha: SHA }, 400],
-      [{ number: 7, verdict: "comment", sha: SHA }, 400],
-      [{ number: 7, verdict: "approve", sha: SHA, more: 1 }, 400],
+      [{ number: 7, verdict: "changes", sha: SHA, base: BASE }, 400],
+      [{ number: 7, verdict: "approve", sha: SHA }, 400],
+      [{ number: 7, verdict: "changes", body: " ", sha: SHA, base: BASE }, 400],
+      [{ number: 7, verdict: "comment", sha: SHA, base: BASE }, 400],
+      [{ number: 7, verdict: "approve", sha: SHA, base: BASE, more: 1 }, 400],
       [{ number: 7, verdict: "approve" }, 400],
-      [{ number: 7, verdict: "approve", sha: "abc" }, 400],
-      [{ number: 8, verdict: "approve", sha: SHA }, 404],
+      [{ number: 7, verdict: "approve", sha: "abc", base: BASE }, 400],
+      [{ number: 8, verdict: "approve", sha: SHA, base: BASE }, 404],
     ] as const) {
       expect([
         bad,
@@ -701,6 +719,7 @@ describe("acting on PRs", () => {
       number: 7,
       verdict: "approve",
       sha: SHA,
+      base: BASE,
     });
     expect([refused.status, (await refused.json()).error]).toEqual([
       502,
@@ -717,10 +736,13 @@ describe("acting on PRs", () => {
     );
     const { send } = await start(dir, { gh });
     for (const [path, body] of [
-      ["/api/prs/review", { number: 7, verdict: "approve", sha: SHA }],
       [
         "/api/prs/review",
-        { number: 7, verdict: "changes", body: "Retry.", sha: SHA },
+        { number: 7, verdict: "approve", sha: SHA, base: BASE },
+      ],
+      [
+        "/api/prs/review",
+        { number: 7, verdict: "changes", body: "Retry.", sha: SHA, base: BASE },
       ],
       [
         "/api/prs/viewed",
@@ -739,6 +761,48 @@ describe("acting on PRs", () => {
       ["pr", "view"],
       ["pr", "view"],
     ]);
+  });
+
+  test("POST /api/prs/review and /viewed refuse a PR that shows more on GitHub than was reviewed, with the same head: moved to another base; one reviewed against an older commit goes", async () => {
+    const dir = fixture();
+    const [older = "", mid = ""] = [1, 2].map((n) =>
+      commit(dir, { "src/base.ts": `${n}\n` }, `base ${n}`)
+    );
+    let from = older;
+    const { gh, asked } = stand([{ ...PR, headRefOid: SHA }], (args) =>
+      args[1] === "view"
+        ? JSON.stringify({ ...HEAD, baseRefName: "wt/a#1", headRefOid: SHA })
+        : args.includes("--jq")
+          ? from
+          : ""
+    );
+    const { send } = await start(dir, { gh });
+    const asks = [
+      ["/api/prs/review", { number: 7, verdict: "approve", sha: SHA }],
+      [
+        "/api/prs/viewed",
+        { number: 7, paths: ["src/job.ts"], viewed: true, sha: SHA },
+      ],
+    ] as const;
+    for (const [path, body] of asks) {
+      const r = await action(send, path, { ...body, base: mid });
+      expect([path, r.status, (await r.json()).error]).toEqual([
+        path,
+        409,
+        "#7 on GitHub isn't the change you reviewed: it merges into wt/a#1 there and shows more than was here. Refresh, and review that first",
+      ]);
+    }
+    expect(asked.some((a) => a.args.includes("graphql"))).toBe(false);
+    expect(asked[1]!.args[3]).toBe(
+      `repos/o/shop/compare/wt/a%231...${SHA}?per_page=1`
+    );
+    from = mid;
+    for (const [path, body] of asks) {
+      for (const base of [mid, older]) {
+        const r = await action(send, path, { ...body, base });
+        expect([path, r.status]).toEqual([path, 200]);
+      }
+    }
   });
 
   test("POST /api/prs/viewed marks a file Viewed on GitHub, or not, as your own: gh api graphql's markFileAsViewed and unmarkFileAsViewed", async () => {
@@ -770,7 +834,7 @@ describe("acting on PRs", () => {
       "view",
       "7",
       "--json",
-      "id,headRefOid,url",
+      "id,headRefOid,baseRefName,url",
     ]);
     const mutations = asked.filter((a) => a.args[1] === "graphql");
     expect(mutations[0]!.args).toEqual([
@@ -1157,14 +1221,16 @@ describe("where work stands", () => {
             cwd === `${ws}/web` ? [{ ...PR, headRefOid: tip }] : []
           );
         }
-        return JSON.stringify({ ...HEAD, headRefOid: tip });
+        return args.includes("--jq")
+          ? tip
+          : JSON.stringify({ ...HEAD, headRefOid: tip });
       },
     });
     const approve = (at: string) =>
       send(
         "POST",
         `/api/prs/review?repo=${encodeURIComponent(at)}`,
-        JSON.stringify({ number: 7, verdict: "approve", sha: tip }),
+        JSON.stringify({ number: 7, verdict: "approve", sha: tip, base: tip }),
         { "content-type": "application/json" }
       );
     expect((await approve("web")).status).toBe(200);

@@ -180,6 +180,19 @@ describe("sortOf: the inbox section a change sits in, why in a few words, and wh
       why: "approved, checks passing",
       next: "merge",
     });
+    // Its review couldn't be read again: what was said here is of what it was, GitHub's word stands
+    for (const [mine, how] of [
+      [{ verdict: approved }, "approved"],
+      [{ marked: true }, "every change reviewed"],
+    ] as const) {
+      expect(
+        sort(branch({ seen, ...mine, prs: [open], heads, old: true }))
+      ).toEqual({
+        section: "yours",
+        why: `${how}, but it couldn't be read again since`,
+        next: "review",
+      });
+    }
     // Marks and an approval here are for the head this review read: GitHub's other head, pushed from elsewhere or not read again, isn't merged on them
     for (const other of [undefined, "b".repeat(40)]) {
       expect(

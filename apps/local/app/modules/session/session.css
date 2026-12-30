@@ -151,6 +151,10 @@
   flex: 1;
   min-width: 0;
 }
+.dockto {
+  margin: 0;
+  font-size: var(--text-sm);
+}
 .dnote.editing {
   opacity: 0.55;
 }

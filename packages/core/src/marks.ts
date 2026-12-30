@@ -451,7 +451,7 @@ export const heldAt = (was: string, now: string) => {
 export type Turn = "yours" | "agent" | "done";
 
 /**
- * A change's state and whose turn it is, from its revision, the notes on it in the session shown, when you last looked and what you
+ * A change's state and whose turn it is, from its revision, the notes on it in every session, when you last looked and what you
  * said of it. Changes requested while a must-fix is open or you asked for them, approved at the revision you approved. Your turn when
  * it changed or the agent answered since you looked, or nothing waits on the agent; the agent's while a must-fix is open.
  */
@@ -462,7 +462,7 @@ export function turnOf({
   verdict,
 }: {
   rev: string;
-  notes: readonly ReviewNote[];
+  notes: readonly Pick<ReviewNote, "kind" | "resolved">[];
   seen?: Seen;
   verdict?: Verdict;
 }): { state?: "approved" | "changes"; turn: Turn; why: string } {

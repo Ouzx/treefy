@@ -6,13 +6,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { docView } from "../../shared/derive";
 import { Check, External, Message } from "../../shared/icons";
-import { filesDone, units } from "../../shared/marks";
+import { units } from "../../shared/marks";
 import { Modal } from "../../shared/Modal";
-import { graph, headsOf, inside, prsHere, repoName } from "../../shared/prs";
+import { graph, graphs, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { used } from "../../shared/used";
 import { clock, plural, store as kept } from "../../shared/util";
 import {
+  askedOn,
   changeReview,
   marks,
   marksFrom,
@@ -20,7 +21,10 @@ import {
   name,
   nextKind,
   notes,
+  notesFrom,
+  notesKnown,
   noting,
+  project,
   reviewed,
   reviews,
   settings,
@@ -41,21 +45,22 @@ const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const undone = (done: string, e: unknown) =>
   said(e).includes(MAYBE) ? `Perhaps ${done}` : `Not ${done}`;
 
-/** A PR a verdict goes to: its repo by its path in the workspace, "" its own, with its folder's name when the change is in several; and the head you reviewed. */
+/** A PR a verdict goes to: its repo by its path in the workspace, "" its own, with its folder's name when the change is in several; the head you reviewed, and the commit it was compared with; and what Request changes says there. */
 interface GhPr {
   repo: string;
   name?: string;
   number: number;
   title: string;
   sha: string;
+  base: string;
+  words: string;
 }
-/** A verdict for GitHub: the project it was given in, its change and PRs, and what will be posted. */
+/** A verdict for GitHub: the project it was given in, its change and PRs, and which it is. */
 interface GhVerdict {
   at: string;
   entry: string;
   prs: GhPr[];
   kind: Verdict["kind"];
-  words: string;
 }
 /** Whether a PR takes a verdict: one still open, a draft too. */
 const takes = (state?: Pr["state"]) => state === "open" || state === "draft";
@@ -73,23 +78,24 @@ const going = new Map<string, Promise<unknown>>();
 
 /**
  * Sends a verdict to GitHub as your review, in the project it was given in, on the commit you reviewed: Approve, or Request changes
- * with its words (ADR-113). A PR whose head on GitHub moved is refused, and why is said, as gh's refusal is; the verdict stays here
- * either way. One taken back while it was on its way is there all the same, and is said so.
+ * with each PR's own words, and none to a PR with no words, as GitHub needs them (ADR-113). A PR whose head on GitHub moved, or that
+ * shows more there than you reviewed, is refused, and why is said, as gh's refusal is; the verdict stays here either way. One taken back while it was on its way is there all the same, and is said so.
  */
-export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
+export async function sendVerdict({ at, entry, prs, kind }: GhVerdict) {
   const sent: string[] = [];
-  for (const p of prs) {
-    const { number, sha, repo } = p;
+  const goes = (p: GhPr) => kind === "approved" || !!p.words.trim();
+  for (const p of prs.filter(goes)) {
+    const { number, sha, base, repo, words } = p;
     try {
-      const what = JSON.stringify([at, repo, number, sha, kind, words]);
+      const what = JSON.stringify([at, repo, number, sha, base, kind, words]);
       const post =
         going.get(what) ??
         src.value!.act!(
           at,
           "review",
           kind === "approved"
-            ? { number, verdict: "approve", sha }
-            : { number, verdict: "changes", body: words, sha },
+            ? { number, verdict: "approve", sha, base }
+            : { number, verdict: "changes", body: words, sha, base },
           repo
         ).finally(() => going.delete(what));
       going.set(what, post);
@@ -105,9 +111,10 @@ export async function sendVerdict({ at, entry, prs, kind, words }: GhVerdict) {
     kept.set(SENT, [
       ...new Set([...kept.get<string[]>(SENT, []), sentAs(at, entry)]),
     ]);
+    const not = prs.filter((p) => !goes(p)).map(prWord);
     const back = name.value === at && verdicts.value[entry]?.kind !== kind;
     toast(
-      `Sent to GitHub as your review: ${sent.join(", ")} ${kind === "approved" ? "approved" : "changes requested"}${back ? "; taken back here since: dismiss it there" : ""}`
+      `Sent to GitHub as your review: ${sent.join(", ")} ${kind === "approved" ? "approved" : "changes requested"}${not.length ? `; not ${not.join(", ")}, as no note is on it` : ""}${back ? "; taken back here since: dismiss it there" : ""}`
     );
   }
 }
@@ -134,9 +141,17 @@ async function onPr(
   }
   // Each repo's still open, at the head this review read there
   const all = prsHere().get(entry) ?? [];
+  const repos = [
+    ...new Set([
+      "",
+      ...r.repos.map((x) => x.path),
+      ...graphs.value.map((g) => g.repo ?? ""),
+      ...Object.keys(project.value?.inner ?? {}),
+    ]),
+  ];
   const prs = all.flatMap(({ repo = "", number, title, state }): GhPr[] => {
-    const sha = r.repos.find((x) => x.path === repo)?.head;
-    return number && sha && takes(state)
+    const { head: sha, base } = r.repos.find((x) => x.path === repo) ?? {};
+    return number && sha && base && takes(state)
       ? [
           {
             repo,
@@ -144,6 +159,11 @@ async function onPr(
             number,
             title,
             sha,
+            base,
+            words:
+              kind === "changes"
+                ? wordsOf(notes.value, entry, repo, repos)
+                : "",
           },
         ]
       : [];
@@ -164,9 +184,9 @@ async function onPr(
     }
     return;
   }
-  const words = wordsOf(notes.value, entry);
+  const words = prs.map((p) => p.words).join("");
   const what = onGitHub(settings.value.ghVerdict, kind, words);
-  const v = { at, entry, prs, kind, words };
+  const v = { at, entry, prs, kind };
   if (what === "send") {
     void sendVerdict(v);
   } else if (what === "ask") {
@@ -174,10 +194,10 @@ async function onPr(
   }
 }
 
-/** Asks before a verdict goes to GitHub: what will be posted, as you; Request changes' words to write or edit. Esc posts nothing. */
+/** Asks before a verdict goes to GitHub: what will be posted, as you; Request changes' words to write or edit, each PR's its own. Esc posts nothing. */
 export function GitHubVerdict() {
   const a = askingVerdict.value!;
-  const [words, setWords] = useState(a.words);
+  const [words, setWords] = useState(() => a.prs.map((p) => p.words));
   const close = () => (askingVerdict.value = undefined);
   const changes = a.kind === "changes";
   const field = useRef<HTMLTextAreaElement>(null);
@@ -201,17 +221,25 @@ export function GitHubVerdict() {
           ))}
           , posted as your review under your own name on GitHub.
         </p>
-        {changes && (
-          <textarea
-            ref={field}
-            class="input"
-            rows={6}
-            value={words}
-            placeholder="What to change: GitHub needs words for Request changes"
-            aria-label="What to change"
-            onInput={(e) => setWords(e.currentTarget.value)}
-          />
-        )}
+        {changes &&
+          a.prs.map((p, i) => (
+            <label key={i}>
+              {a.prs.length > 1 && <b>{prWord(p)}</b>}
+              <textarea
+                ref={i ? undefined : field}
+                class="input"
+                rows={6}
+                value={words[i]}
+                placeholder={
+                  a.prs.length > 1
+                    ? "What to change: with no words, this one gets no review"
+                    : "What to change: GitHub needs words for Request changes"
+                }
+                aria-label={`What to change${a.prs.length > 1 ? ` in ${prWord(p)}` : ""}`}
+                onInput={(e) => setWords(words.with(i, e.currentTarget.value))}
+              />
+            </label>
+          ))}
         <p class="faint">
           Esc posts nothing. Your verdict stays here either way; a review posted
           can't be taken back on GitHub, only dismissed there.
@@ -224,10 +252,13 @@ export function GitHubVerdict() {
         <button
           type="button"
           class="btn small primary"
-          disabled={changes && !words.trim()}
+          disabled={changes && !words.some((w) => w.trim())}
           onClick={() => {
             close();
-            void sendVerdict({ ...a, words });
+            void sendVerdict({
+              ...a,
+              prs: a.prs.map((p, i) => ({ ...p, words: words[i]! })),
+            });
           }}
         >
           Post to GitHub
@@ -241,7 +272,7 @@ export function GitHubVerdict() {
 interface Told {
   sent: Set<string>;
   now: ReadonlySet<string>;
-  heads: Readonly<Record<string, string>>;
+  repos: Review["repos"];
 }
 /**
  * Where each change's files stand, by entry, for the project open: a view opened on the change goes on from there, so an undo taken in
@@ -256,7 +287,8 @@ let failing = false;
 /**
  * Tells GitHub the files of a change's PRs, each in its own repo, checked whole (`done`) since it was last told, as Viewed, and those unchecked since as
  * not, at the head reviewed, as the setting says; the PRs read first when nothing read them yet. Only how each stands as its turn
- * comes is sent, so one checked and unchecked meanwhile sends nothing. A failure is said once, and the rest isn't sent; none is told
+ * comes is sent, so one checked and unchecked meanwhile sends nothing. A failure is said once, and what it held and the rest wait for
+ * the next check, which tells them with its own: a file marked twice is marked once, so one gh never answered may go again. None is told
  * for no change, a worktree's or a commit's, nor before your marks are read, or all of them would look checked just now.
  */
 export function tellViewed(entry: string | undefined, done: readonly string[]) {
@@ -269,9 +301,9 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
     return;
   }
   const now = new Set(done);
-  const heads = headsOf(reviews.value.get(entry));
-  const t = told.get(entry) ?? { heads, now, sent: new Set(now) };
-  told.set(entry, Object.assign(t, { heads, now }));
+  const repos = reviews.value.get(entry)?.repos ?? [];
+  const t = told.get(entry) ?? { now, repos, sent: new Set(now) };
+  told.set(entry, Object.assign(t, { now, repos }));
   const act = src.value?.act;
   if (!settings.value.ghViewed || !act) {
     t.sent = new Set(now);
@@ -284,8 +316,11 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
       await readPrs().catch(() => {});
     }
     const prs = name.value === at ? (prsHere().get(entry) ?? []) : [];
-    /** The repo a file is in, the innermost whose folder holds it. */
-    const repoOf = (path: string) => repoIn(Object.keys(t.heads), path);
+    const repoOf = (path: string) =>
+      repoIn(
+        t.repos.map((x) => x.path),
+        path
+      );
     for (;;) {
       const turns = viewedTurns(t.sent, t.now);
       const [first] = turns;
@@ -303,7 +338,8 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
         t.sent[viewed ? "add" : "delete"](path);
       }
       const pr = prs.find((p) => (p.repo ?? "") === repo);
-      if (!pr?.number) {
+      const read = t.repos.find((x) => x.path === repo);
+      if (!pr?.number || !read) {
         continue;
       }
       try {
@@ -312,7 +348,8 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
           "viewed",
           {
             number: pr.number,
-            sha: t.heads[repo!],
+            sha: read.head,
+            base: read.base,
             paths: repo ? paths.map((x) => x.slice(repo.length + 1)) : paths,
             viewed,
           },
@@ -324,7 +361,9 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
           toast(`${undone("marked Viewed on GitHub", e)}: ${said(e)}`);
         }
         failing = true;
-        t.sent = new Set(t.now);
+        for (const path of paths) {
+          t.sent[viewed ? "delete" : "add"](path);
+        }
         return;
       }
     }
@@ -389,11 +428,13 @@ export function judge(
     nextKind.value = noting.value ? nextKind.value : "must-fix";
   }
   const box = kind === "changes" ? noting.value : undefined;
-  const must = notes.value.filter(
-    (n) => n.entry === entry && n.kind === "must-fix" && !n.resolved
-  ).length;
+  // In whichever session it's written, as a new one leaves it open
+  const held = (n: { entry?: string; kind?: string; resolved?: string }) =>
+    n.entry === entry && n.kind === "must-fix" && !n.resolved;
+  const must = askedOn(entry).filter(held).length;
+  const away = !notes.value.some(held);
   // Approved over what you said must change first: kept here, never told to its PR as if nothing were open
-  const held = kind === "approved" && must > 0;
+  const waiting = kind === "approved" && must > 0;
   if (box) {
     noting.value = { ...box, must: true };
     const at = name.value;
@@ -406,7 +447,7 @@ export function judge(
         }
       }
     });
-  } else if (!held) {
+  } else if (!waiting) {
     void onPr(entry, kind, r);
   }
   const told =
@@ -416,8 +457,8 @@ export function judge(
       ?.some((p) => p.number && takes(p.state));
   toast(
     kind === "approved"
-      ? held
-        ? `Approved here, but ${plural(must, "must-fix is", "must-fixes are")} still open${told ? ": nothing sent to GitHub" : ""}`
+      ? waiting
+        ? `Approved here, but ${plural(must, "must-fix is", "must-fixes are")} still open${away ? " in another session" : ""}${told ? ": nothing sent to GitHub" : ""}`
         : "Approved: nothing waits on the agent; [[approve]] takes it back"
       : kind === "changes"
         ? "Changes requested: write each must-fix where it is"
@@ -426,7 +467,7 @@ export function judge(
 }
 
 const counted = new WeakMap<Review, ReadonlyMap<string, readonly string[]>>();
-/** How many of a change's files aren't read, of all of them: the whole change's, whatever commits of it are on the page. */
+/** The files of a change that aren't read, and how many it has: the whole change's, whatever commits of it are on the page. */
 function unread(r: Review) {
   let files = counted.get(r);
   if (!files) {
@@ -436,15 +477,26 @@ function unread(r: Review) {
     ));
     counted.set(r, files);
   }
+  const m = marks.value;
   return {
-    left: files.size - filesDone(files, marks.value),
+    left: [...files]
+      .filter(([, ks]) => !ks.every((k) => m.has(k)))
+      .map(([f]) => f),
     total: files.size,
   };
 }
 
-/** An approval asked for with files not read, which waits for its second press: its change, at its revision, and when. */
+/** An approval asked for with files not read, which waits for its second press: its project and change, at its revision, the files it's of, and when. */
 const sure = signal<
-  { entry: string; rev: string; at: number; says: string } | undefined
+  | {
+      of: string;
+      entry: string;
+      rev: string;
+      left: readonly string[];
+      at: number;
+      says: string;
+    }
+  | undefined
 >(undefined);
 /** How long it waits, and how soon a press is the first one's slip, in milliseconds. */
 const WAITS = 6000;
@@ -454,12 +506,17 @@ const SLIP = 250;
 function isSure(entry: string, r: Review) {
   const { left, total } = unread(r);
   const gone = goneFrom(entry, r);
-  if (!left && !gone.length) {
+  if (!left.length && !gone.length) {
     return true;
   }
   const rev = revOf(r);
   const was = sure.value;
-  if (was?.entry === entry && was.rev === rev) {
+  if (
+    was?.entry === entry &&
+    was.of === name.value &&
+    was.rev === rev &&
+    left.every((f) => was.left.includes(f))
+  ) {
     if (performance.now() - was.at < SLIP) {
       return false;
     }
@@ -468,16 +525,42 @@ function isSure(entry: string, r: Review) {
     return true;
   }
   const says = [
-    left && `${left} of ${total} files not read`,
+    left.length && `${left.length} of ${total} files not read`,
     gone.length && goneSaid(gone.length),
   ]
     .filter(Boolean)
     .join(", ");
-  const now = { entry, rev, at: performance.now(), says };
+  const now = {
+    of: name.value,
+    entry,
+    rev,
+    left,
+    at: performance.now(),
+    says,
+  };
   sure.value = now;
   setTimeout(() => sure.value === now && (sure.value = undefined), WAITS);
   toast(`${says}: [[approve]] again approves it all the same`, "sure");
   return false;
+}
+
+/** A verdict that waits for your notes: given once they're read, else said why not, the next press asking for them again. */
+let waits = false;
+async function afterNotes(k: "approve" | "changes", entry: string, r: Review) {
+  if (waits) {
+    return;
+  }
+  waits = true;
+  const at = name.value;
+  const known = await notesKnown();
+  waits = false;
+  if (known) {
+    judgeKey(k, entry, r);
+  } else if (name.value === at) {
+    toast(
+      `Your notes couldn't be read: no verdict till they are. [[${k}]] tries again`
+    );
+  }
 }
 
 /**
@@ -496,6 +579,11 @@ export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
     toast(
       `It couldn't be read again, and may have changed since ${clock(old.since)}: no verdict till it is`
     );
+    return;
+  }
+  // Nor before your notes are read: a must-fix among them holds it. Read as the project opens, so it hardly ever waits
+  if (!back && notesFrom.value !== name.value) {
+    void afterNotes(k, entry, r);
     return;
   }
   // Never an approval of what came as it was pressed, nor of what you didn't read, but by a second press
@@ -546,7 +634,10 @@ export function VerdictBar({
 }) {
   const v = verdicts.value[entry];
   const approved = v?.kind === "approved" && heldAt(v.rev, revOf(r));
-  const asks = sure.value?.entry === entry ? sure.value.says : undefined;
+  const asks =
+    sure.value?.entry === entry && sure.value.of === name.value
+      ? sure.value.says
+      : undefined;
   return (
     // A key held down on either is one press, as R's is: the ask it opened, sent, gives the keys back to it
     <span class="verdict" onKeyDown={(e) => e.repeat && e.preventDefault()}>

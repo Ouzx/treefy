@@ -7,14 +7,18 @@ import type { Row, Sorted } from "../../shared/inbox";
 import { units } from "../../shared/marks";
 import { allPrs, graphOf, headsOf, prsHere, remotes } from "../../shared/prs";
 import {
+  askedOn,
   go,
   loadReview,
   marksIn,
   name,
-  notes,
+  notesFrom,
+  notesKnown,
   project,
+  reread,
+  reviews,
   route,
-  src,
+  stale,
   toast,
 } from "../../store";
 import type { Pr } from "../../types";
@@ -49,7 +53,8 @@ export function sorting(
 ): Sorting | undefined {
   const { entry, prs } = row;
   const id = entry?.id;
-  const r = id ? read.get(id) : undefined;
+  // Till your notes are read, a must-fix among them may hold it: it's said of none, as of one not read itself
+  const r = id && notesFrom.value === name.value ? read.get(id) : undefined;
   const sorted = sortOf(
     {
       kind: entry ? (entry.target.kind as "branch" | "worktree") : "pr",
@@ -60,7 +65,8 @@ export function sorting(
       ...(id && {
         rev: r && revOf(r),
         heads: headsOf(r),
-        notes: notes.value.filter((n) => n.entry === id),
+        notes: askedOn(id),
+        old: !!stale.value.get(id)?.said,
         seen: seen.value[id],
         verdict: verdicts.value[id],
         marked: !!r && markedAll(id, r),
@@ -94,6 +100,9 @@ export function sorting(
  * is. By the same sorting, so it never opens one Overview says waits on your agent.
  */
 export async function nextYours() {
+  if (notesFrom.value !== name.value) {
+    await notesKnown();
+  }
   const entries = project.value?.entries ?? [];
   // Those origin alone has a PR for too, as the inbox lists them
   const by = prsHere();
@@ -108,11 +117,10 @@ export async function nextYours() {
       (
         await Promise.all(
           rows.map(async ({ id }) => {
-            const r = await (
-              again
-                ? src.value.review(name.value, id, undefined, true)
-                : loadReview(id)
-            ).catch(() => undefined);
+            // Read anew into the store, so what opens is the change it was found by
+            const r = again
+              ? await reread(id).then(() => reviews.value.get(id))
+              : await loadReview(id).catch(() => undefined);
             return r ? [[id, r] as const] : [];
           })
         )

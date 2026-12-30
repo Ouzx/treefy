@@ -697,7 +697,7 @@ test("a note deleted is given back as the store held it, so its undo brings back
   store.src.value = was;
 });
 
-test("the session's notes and what's unsent are each project's own: none of them in another opened, and there again as the first opens again", async () => {
+test("the session's notes are each project's own, and what's being written is let go of: none of them in another opened; one whose notes can't be read says so", async () => {
   const was = store.src.value;
   const mine = { id: "n1", session: "s1", at: {}, text: "Why?" } as Note;
   store.src.value = {
@@ -712,8 +712,8 @@ test("the session's notes and what's unsent are each project's own: none of them
     },
     notes: async () => [mine],
   } as unknown as Source;
-  const { editing, nextKind, noteRefs, notes, open, sessionId, sessionList } =
-    store;
+  const { nextKind, noteRefs, notes, open, sessionId, sessionList } = store;
+  const { editing, notesFrom, notesWhy } = store;
   await open("first");
   await sleep(0);
   expect(notes.value).toEqual([mine]);
@@ -730,16 +730,63 @@ test("the session's notes and what's unsent are each project's own: none of them
     sessionId.value,
     sessionList.value,
   ]).toEqual([[], [], undefined, undefined, undefined, []]);
+  expect([notesFrom.value, notesWhy.value]).toEqual([undefined, "no sessions"]);
   await open("first");
   await sleep(0);
-  expect([notes.value, noteRefs.value, nextKind.value, editing.value]).toEqual([
-    [mine],
-    [{ file: "src/a.ts", lines: [3, 3] }],
-    "question",
-    mine,
-  ]);
-  Object.assign(editing, { value: undefined });
+  expect([notes.value, notesFrom.value]).toEqual([[mine], "first"]);
   store.src.value = was;
+});
+
+test("a read of the notes asked for before you turned to another session changes nothing as it comes in late, and what the one left asks still holds its change", async () => {
+  const was = store.src.value;
+  let active = "a";
+  let gate = Promise.resolve();
+  const note = (id: string, session: string) =>
+    ({ id, session, at: {}, created: id, text: id }) as Note;
+  const must = { ...note("n1", "a"), entry: "branch:open", kind: "must-fix" };
+  const all = [must as Note, note("n2", "b")];
+  store.src.value = {
+    ...was,
+    project: async () => ({ entries: [] }) as unknown as Project,
+    sessions: async () => {
+      const said = { active, sessions: [{ id: "a" }, { id: "b" }], asked: [] };
+      await gate;
+      return said;
+    },
+    notes: async (_: string, id: string) => all.filter((n) => n.session === id),
+    activate: async (_: string, id: string) => void (active = id),
+  } as unknown as Source;
+  await store.open("first");
+  await sleep(0);
+  let go = () => {};
+  gate = new Promise((done) => (go = done));
+  const late = store.loadNotes(true);
+  let read = () => {};
+  gate = new Promise((done) => (read = done));
+  const turned = store.openSession("b");
+  await sleep(0);
+  // The one left holds its change all along
+  expect(store.askedOn("branch:open")).toMatchObject([{ session: "a" }]);
+  read();
+  await turned;
+  go();
+  await late;
+  expect([store.sessionId.value, store.notes.value.map((n) => n.id)]).toEqual([
+    "b",
+    ["n2"],
+  ]);
+  store.src.value = was;
+});
+
+test("the first read of your review, overtaken by a change made meanwhile, is asked for again, so it's known what you checked", async () => {
+  file = { "branch:other": { marks: ["o"], marked: {}, answers: {} } };
+  store.name.value = "slow";
+  store.changeReview({ seen: { rev: "r1", at: "" } }, "branch:open");
+  await sleep(10);
+  expect([store.marksFrom.value, [...store.marksIn("branch:other")]]).toEqual([
+    "slow",
+    ["o"],
+  ]);
 });
 
 test("a note still being saved, or a session still being opened, as you open another project stays in its own", async () => {
