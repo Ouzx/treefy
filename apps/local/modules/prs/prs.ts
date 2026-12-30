@@ -219,6 +219,28 @@ export const refOf = (branch: string, heads: readonly string[]) =>
     ? `refs/heads/${branch}`
     : `refs/remotes/origin/${branch}`;
 
+/** The base's ref, as `refOf` gives it, but origin's where the branch here has nothing that one lacks: a main nobody pulled would count its commits as each branch's own. */
+export async function baseRef(
+  io: Io,
+  root: string,
+  base: string,
+  heads: readonly string[]
+) {
+  const [here, there] = [refOf(base, heads), refOf(base, [])];
+  const [a, b] = await Promise.all(
+    [here, there].map((ref) =>
+      io.git(["-C", root, "rev-parse", "-q", "--verify", ref]).catch(() => "")
+    )
+  );
+  if (here === there || !b || a === b) {
+    return here;
+  }
+  const own = await io
+    .git(["-C", root, "rev-list", "--count", here, `^${there}`])
+    .catch(() => "");
+  return own.trim() === "0" ? there : here;
+}
+
 /**
  * The PRs and the branches with none, as the PR atlas draws them: GitHub's PRs through `gh`, each one's state, what its title or
  * body names (#n), and the one it's stacked on, whose head is its base; then each branch here no PR comes from, on the branch it was
@@ -250,7 +272,7 @@ export async function prGraph(
     ])
   );
   const base = await baseOf(io, root, heads);
-  const ref = refOf(base, heads);
+  const ref = await baseRef(io, root, base, heads);
   // Every open PR, and the newest hundred of any state, each once: an open one older than the hundred stays listed
   const outs = await Promise.all(
     [
@@ -295,6 +317,15 @@ export async function prGraph(
       ])
     ).split("\n")
   );
+  /** The branch here a PR comes from. A fork's is none by its name alone, but one checked out at its head, as gh pr checkout leaves it: by its name, or its owner's before it where that's taken. */
+  const branchOf = (p: GhPr) =>
+    p.isCrossRepository
+      ? heads.find(
+          (h) =>
+            (h === p.headRefName || h.endsWith(`/${p.headRefName}`)) &&
+            tips.get(h)!.tip === p.headRefOid
+        )
+      : heads.find((h) => h === p.headRefName);
   const prs: Pr[] = list
     .sort((a, b) => a.number - b.number)
     .map((p) => {
@@ -307,6 +338,7 @@ export async function prGraph(
       const auto = METHODS.find(
         (m) => m === p.autoMergeRequest?.mergeMethod?.toLowerCase()
       );
+      const own = branchOf(p);
       const said = p.state === "OPEN" ? answerLines(p.body ?? "") : "";
       return {
         id: `pr:${p.number}`,
@@ -343,13 +375,7 @@ export async function prGraph(
           .map((n) => `pr:${n}`),
         ...(said && { said }),
         ...(p.isCrossRepository && { fork: true as const }),
-        // A fork's PR comes from no branch here, whatever its name, but one checked out here at its head, as gh pr checkout leaves it
-        ...(here.has(p.headRefName) &&
-          (!p.isCrossRepository ||
-            tips.get(p.headRefName)!.tip === p.headRefOid) && {
-            entry: `branch:${p.headRefName}`,
-            tip: tips.get(p.headRefName)!.tip,
-          }),
+        ...(own && { entry: `branch:${own}`, tip: tips.get(own)!.tip }),
         ...(p.state === "OPEN" &&
           !p.isCrossRepository &&
           !here.has(p.headRefName) &&
@@ -366,6 +392,8 @@ export async function prGraph(
       };
     });
 
+  /** The branch here an entry is of. */
+  const named = (p: Pr) => p.entry?.slice("branch:".length) ?? p.head;
   // A branch here that no PR comes from: on the branch whose tip, now or before it moved on, is the nearest commit under its own,
   // else on the base; one cut from another as its bottom is on none from where it was cut down
   const was = new Map<string, string[]>();
@@ -382,9 +410,7 @@ export async function prGraph(
     }
   }
   // A branch that moved past its merged or closed PR has new work of its own: it shows as a branch with no PR yet too
-  const fromPr = new Set(
-    prs.filter((p) => p.entry && holds(p)).map((p) => p.head)
-  );
+  const fromPr = new Set(prs.filter((p) => p.entry && holds(p)).map(named));
   const alone = own.filter((h) => !fromPr.has(h)).sort();
   const locals = await each(alone, 6, async (b): Promise<Pr[]> => {
     // A branch git can't read is left out, not the atlas
@@ -480,7 +506,7 @@ export async function prGraph(
   // How many commits an open one brings, counted here by GitHub's own rule, its head's that its base lacks: asked of GitHub, each PR's
   // would come whole. None where its head or its base isn't here
   await each(
-    prs.filter((p) => p.number && (p.state === "open" || p.state === "draft")),
+    prs.filter((p) => p.number && isOpen(p)),
     8,
     async (p) => {
       const into = away.has(p.base)
@@ -506,9 +532,9 @@ export async function prGraph(
   // Where each branch here is checked out, but for the repo's own folder; and one stacked on a branch here that moved on since
   const out = await worktrees(io, root);
   for (const p of prs) {
-    const at = p.tip ? out.get(p.head) : undefined;
-    if (at && at !== root) {
-      p.worktree = shown(root, at);
+    const tree = p.tip ? out.get(named(p)) : undefined;
+    if (tree && tree !== root) {
+      p.worktree = shown(root, tree);
     }
     const q = p.parent ? byId.get(p.parent) : undefined;
     if (
@@ -538,8 +564,8 @@ export async function prGraph(
     [...mine]
       .sort(
         (a, b) =>
-          Date.parse(tips.get(b.head)!.date) -
-          Date.parse(tips.get(a.head)!.date)
+          Date.parse(tips.get(named(b))!.date) -
+          Date.parse(tips.get(named(a))!.date)
       )
       .slice(0, PAIRED)
   );
@@ -558,8 +584,8 @@ export async function prGraph(
   }
   for (const [a, b] of pairs) {
     const files = await clash(io, root, a.tip!, b.tip!);
-    meet(a, b.head, files);
-    meet(b, a.head, files);
+    meet(a, named(b), files);
+    meet(b, named(a), files);
   }
   const method =
     missing === outs.length ? undefined : await methodOf(run, root);
@@ -621,7 +647,7 @@ export async function held(io: Io, root: string, branch: string) {
 }
 
 /**
- * Each repo's open PRs not from a fork, read by gh once a minute: the branch each merges into, by its head; the newest when two are.
+ * Each repo's open PRs, read by gh once a minute: the branch each merges into, by its head; the newest when two are.
  * A gh slower than `wait` (a stalled network) holds no review: the ones read before then, and its answer, once it comes, for the
  * next ask; one that fails leaves the ones read before too, none when there were none, so a moment without GitHub never has a
  * stacked branch's review take in its parent's changes.
@@ -630,18 +656,23 @@ const opened = new Map<
   string,
   { at: number; bases: Promise<Map<string, string>> }
 >();
-/** The branch each of these open PRs, the newest first as gh lists them, merges into, by its head: the newest of two from one, and none from a fork. */
+/** The branch each of these open PRs, the newest first as gh lists them, merges into, by its head: the newest of two from one; a fork's by its head's commit, as its name is none of this repo's. */
 const intoOf = (open: readonly GhPr[]) =>
   new Map(
     open
-      .filter((p) => !p.isCrossRepository)
-      .reverse()
-      .map((p) => [p.headRefName, p.baseRefName])
+      .toReversed()
+      .flatMap((p): [string, string][] =>
+        p.isCrossRepository
+          ? p.headRefOid
+            ? [[p.headRefOid, p.baseRefName]]
+            : []
+          : [[p.headRefName, p.baseRefName]]
+      )
   );
 function openIn(dir: string, run: Gh, wait: number) {
   let o = opened.get(dir);
   if (!o || Date.now() - o.at > 60_000) {
-    const fields = "headRefName,baseRefName,isCrossRepository";
+    const fields = "headRefName,headRefOid,baseRefName,isCrossRepository";
     const list = ["pr", "list", "--state", "open", "--limit", "1000"];
     const before = o?.bases ?? Promise.resolve(new Map<string, string>());
     const read = run([...list, "--json", fields], dir)
@@ -669,6 +700,28 @@ function openIn(dir: string, run: Gh, wait: number) {
 
 /** The same as last read in a repo, asking no one; none before the first. */
 export const basesRead = (dir: string) => opened.get(dir)?.bases;
+/**
+ * Takes the PRs a server before this one read in a repo for the ones read before, where none are yet: GitHub is asked all the same, and
+ * while it doesn't answer a stacked branch is reviewed from the branch it was on, not from main with its parent's changes.
+ */
+export async function basesKept(
+  dir: string,
+  kept: () => Promise<PrGraph | undefined>
+) {
+  if (opened.has(dir)) {
+    return;
+  }
+  const prs = (await kept().catch(() => undefined))?.prs ?? [];
+  if (!opened.has(dir)) {
+    const bases = new Map(
+      prs
+        .filter((p) => p.number && isOpen(p))
+        .map((p) => [p.fork ? (p.sha ?? "") : p.head, p.base])
+    );
+    opened.set(dir, { at: 0, bases: Promise.resolve(bases) });
+  }
+}
+const isOpen = (p: Pr) => p.state === "open" || p.state === "draft";
 
 /** The repos of the workspace at `top` that have a branch, here or as origin's copy, which it's reviewed as (ADR-121), by their paths. */
 async function having(io: Io, top: string, name: string) {
@@ -707,10 +760,30 @@ export async function basesOf(
   repos?: readonly string[]
 ) {
   const found = await Promise.all(
-    (repos ?? (await having(io, top, name))).map(
-      async (path) =>
-        [path, (await openIn(join(top, path), run, wait)).get(name)] as const
-    )
+    (repos ?? (await having(io, top, name))).map(async (path) => {
+      const dir = join(top, path);
+      const bases = await openIn(dir, run, wait);
+      const into =
+        bases.get(name) ??
+        // A fork's, checked out here at its head
+        (bases.size
+          ? bases.get(
+              (
+                await io
+                  .git([
+                    "-C",
+                    dir,
+                    "rev-parse",
+                    "-q",
+                    "--verify",
+                    `refs/heads/${name}`,
+                  ])
+                  .catch(() => "")
+              ).trim()
+            )
+          : undefined);
+      return [path, into] as const;
+    })
   );
   return Object.fromEntries(
     found.filter((f): f is readonly [string, string] => !!f[1])

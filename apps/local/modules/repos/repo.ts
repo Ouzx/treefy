@@ -12,7 +12,14 @@ import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
 import { lanesHere } from "../prs/lanes";
-import { basesOf, basesRead, graphIn, prGraph } from "../prs/prs";
+import {
+  baseOf,
+  basesKept,
+  basesOf,
+  basesRead,
+  graphIn,
+  prGraph,
+} from "../prs/prs";
 import type { Gh } from "../prs/prs";
 import { keep } from "./keep";
 import type { Kept } from "./keep";
@@ -230,10 +237,11 @@ export const repoAt = (
     await prsIn(at)
       .again()
       .catch(() => {});
-    // A PR moved to another base is another change to review, though no branch moved
+    // A PR moved to another base is another change to review, though no branch moved; so is one first read now, on another than main
     const now = await basesRead(there);
-    const rebased = [...(into ?? [])].some(
-      ([head, base]) => now?.has(head) && now.get(head) !== base
+    const main = await baseOf(io, there, []);
+    const rebased = [...(now ?? [])].some(
+      ([head, base]) => (into?.get(head) ?? main) !== base
     );
     if (unread.has(there)) {
       error ??= "GitHub didn't answer for its PRs: the ones read before stay";
@@ -287,6 +295,8 @@ export const repoAt = (
   // Each entry's review, a commit's too, as each reads the tree docs around it as their working trees hold them; files read the
   // one kept. Each reads the links into the repos linked to the project there (links.ts), and its copy on disk is kept by them
   // too. The newest 100 asked for are held, the one asked for longest ago dropped first: asked again, it starts from its copy on disk
+  // First what a server before this one read of the PRs, once
+  let prsKept: Promise<unknown> | undefined;
   const reviews = new Map<string, ReturnType<typeof keep<Review>>>();
   const reviewOf = (id: string) => {
     let r = reviews.get(id);
@@ -298,6 +308,15 @@ export const repoAt = (
           return {};
         }
         const [branch, s] = [id.slice("branch:".length), await now()];
+        await (prsKept ??= submodules(io, top)
+          .catch(() => [])
+          .then((inner) =>
+            Promise.all(
+              ["", ...inner.map(([, prefix]) => prefix.slice(0, -1))].map(
+                (at) => basesKept(join(top, at), prsIn(at).known)
+              )
+            )
+          ));
         return basesOf(io, top, branch, gh, undefined, s && holding(s, branch));
       };
       reviews.set(

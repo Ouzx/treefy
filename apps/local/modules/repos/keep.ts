@@ -139,6 +139,8 @@ export function keep<T>(
     },
     /** The copy kept, else the one being built, else a new one. */
     value: async () => (await load(), last ?? (await run())).value,
+    /** The copy kept, here or on disk, however old: none is built for it. */
+    known: async () => (await load(), last?.value),
     /** What the builds running now come to, else the copy kept, else a new one. */
     settled: async () =>
       queued || running

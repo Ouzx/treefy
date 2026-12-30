@@ -16,7 +16,7 @@ import { io } from "../../shared/io";
 import { deleteLink, links, saveLink } from "../../shared/notes";
 import { gh, pr } from "./fixture";
 import { lanes } from "./lanes";
-import { basesOf, gh as ghCli, NoAnswer, prGraph } from "./prs";
+import { basesKept, basesOf, gh as ghCli, NoAnswer, prGraph } from "./prs";
 import type { Gh } from "./prs";
 
 describe("gh: the GitHub CLI, run in a repo's folder", () => {
@@ -581,6 +581,8 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
     const dir = repo({ "src/job.ts": "job\n" });
     branch(dir, "patch-1", { "src/job.ts": "mine\n" });
     branch(dir, "fix", { "src/job.ts": "fix\n" });
+    // As gh pr checkout names a fork's main
+    branch(dir, "alice/main", { "src/job.ts": "alice\n" });
     const tip = (b: string) => git(dir, "rev-parse", b).trim();
     const fork = { isCrossRepository: true };
     const g = await prGraph(
@@ -593,6 +595,7 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
         // A fork's dev, beside this repo's dev, which a PR here merges into
         pr(4, "dev", "main", fork),
         pr(5, "feature", "dev"),
+        pr(6, "main", "main", { ...fork, headRefOid: tip("alice/main") }),
       ])
     );
     expect(g.prs.map((p) => [p.id, p.entry, p.tip, p.parent])).toEqual([
@@ -601,8 +604,36 @@ describe("prGraph: the PRs and the branches with none, as the PR atlas draws the
       ["pr:3", "branch:fix", tip("fix"), undefined],
       ["pr:4", undefined, undefined, undefined],
       ["pr:5", undefined, undefined, undefined],
+      ["pr:6", "branch:alice/main", tip("alice/main"), undefined],
       ["branch:patch-1", "branch:patch-1", tip("patch-1"), undefined],
     ]);
+  });
+
+  test("with main here behind origin's, a branch is held against origin's: its own files and commits, and its conflicts there", async () => {
+    const dir = repo({ "src/job.ts": "job\n", "src/mail.ts": "mail\n" });
+    const behind = git(dir, "rev-parse", "HEAD").trim();
+    commit(dir, { "src/job.ts": "job, theirs\n" }, "main goes on");
+    commit(dir, { "src/two.ts": "two\n" }, "and on");
+    git(dir, "update-ref", "refs/remotes/origin/main", "HEAD");
+    branch(dir, "wt/new", { "src/new.ts": "new\n" });
+    git(dir, "checkout", "-qb", "wt/old", behind);
+    commit(dir, { "src/job.ts": "job, mine\n" }, "old");
+    git(dir, "checkout", "-q", "main");
+    git(dir, "reset", "-q", "--hard", behind);
+    const g = await prGraph(io, dir, gh([]));
+    const by = Object.fromEntries(g.prs.map((p) => [p.head, p]));
+    expect(by["wt/new"]!.files).toEqual(["src/new.ts"]);
+    expect(by["wt/old"]!.conflicts).toContainEqual({
+      with: "main",
+      files: ["src/job.ts"],
+    });
+    const all = (await lanes(io, dir)).lanes;
+    expect(
+      Object.fromEntries(all.map((l) => [l.name, [l.ahead, l.behind]]))
+    ).toEqual({ "wt/new": [1, 0], "wt/old": [1, 2] });
+    // One with a commit of its own is the base as it is
+    commit(dir, { "src/own.ts": "own\n" }, "own");
+    expect((await lanes(io, dir)).commits[0]!.subject).toBe("own");
   });
 
   test("every open PR, however many newer ones closed since: the open ones listed apart from the hundred newest, each PR once", async () => {
@@ -675,6 +706,40 @@ describe("basesOf: the branch each repo's open PR from a branch merges into", ()
       lib: "release",
     });
     expect(asked).toHaveLength(2);
+  });
+
+  test("a fork's PR checked out here at its head merges into its own base; the same name at another commit is none of it", async () => {
+    const dir = repo({ "README.md": "fork\n" });
+    git(dir, "branch", "alice/main");
+    const run = (headRefOid: string): Gh => {
+      const theirs = { headRefOid, isCrossRepository: true };
+      return async () => JSON.stringify([pr(4, "main", "release", theirs)]);
+    };
+    const at = git(dir, "rev-parse", "HEAD").trim();
+    expect(await basesOf(io, dir, "alice/main", run(at))).toEqual({
+      "": "release",
+    });
+    const other = repo({ "README.md": "another\n" });
+    git(other, "branch", "alice/main");
+    expect(await basesOf(io, other, "alice/main", run(at))).toEqual({});
+  });
+
+  test("what a server before this one read holds while GitHub doesn't answer, and gives way once it does", async () => {
+    const dir = repo({ "README.md": "kept\n" });
+    git(dir, "branch", "wt/top");
+    const was = await prGraph(io, dir, gh([pr(2, "wt/top", "wt/base")]));
+    const next = repo({ "README.md": "kept\n" });
+    git(next, "branch", "wt/top");
+    await basesKept(next, async () => was);
+    const never: Gh = () => new Promise(() => {});
+    expect(await basesOf(io, next, "wt/top", never, 20)).toEqual({
+      "": "wt/base",
+    });
+    // One read since is never replaced by it
+    await basesKept(next, async () => ({ ...was, prs: [] }));
+    expect(await basesOf(io, next, "wt/top", never, 20)).toEqual({
+      "": "wt/base",
+    });
   });
 
   test("the PRs just read say it, with no ask of its own: one moved to another base since is told at once", async () => {

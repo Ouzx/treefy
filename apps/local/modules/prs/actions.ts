@@ -384,7 +384,11 @@ export async function restackPlan(
   branch: string
 ): Promise<RestackPlan> {
   const here = (p?: Pr) =>
-    !!p?.tip && p.state !== "merged" && p.state !== "closed";
+    !!p?.tip &&
+    // One from a fork may be under another name here
+    p.entry === `branch:${p.head}` &&
+    p.state !== "merged" &&
+    p.state !== "closed";
   const me = g.prs.find((p) => p.head === branch && here(p));
   const under = g.prs.find((p) => p.id === me?.parent);
   if (!me || !under || !here(under)) {

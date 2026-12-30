@@ -8,7 +8,7 @@ import { commits, FORMAT, isoDate, worktrees } from "../../shared/data";
 import { emojify } from "../../shared/emoji";
 import { cutOf } from "../../shared/io";
 import { known } from "../../shared/known";
-import { baseOf, refOf } from "./prs";
+import { baseOf, baseRef } from "./prs";
 
 /**
  * Where a branch left the base, how far each is ahead since, and its newest commits past it: by the two tips, and where a shallow clone
@@ -44,7 +44,9 @@ export async function lanes(io: Io, root: string, most = 30): Promise<Lanes> {
     root,
     refs.map(([h]) => h!)
   );
-  const ref = refOf(
+  const ref = await baseRef(
+    io,
+    root,
     base,
     refs.map(([h]) => h!)
   );

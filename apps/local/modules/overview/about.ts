@@ -3,7 +3,7 @@ import type { Io } from "@treefy/core";
 
 import type { About, PrCount, RepoCount } from "../../app/types";
 import { superOf } from "../../shared/data";
-import { baseOf, refOf } from "../prs/prs";
+import { baseOf, baseRef } from "../prs/prs";
 import type { Gh } from "../prs/prs";
 
 const DAY = 86_400;
@@ -117,7 +117,7 @@ async function countsOf(io: Io, dir: string) {
     .split("\n")
     .filter(Boolean);
   const base = await baseOf(io, dir, heads);
-  const ref = refOf(base, heads);
+  const ref = await baseRef(io, dir, base, heads);
   const [tip = "", when = ""] = (
     await line(run("log", "-1", "--format=%H %ct", ref))
   ).split(" ");

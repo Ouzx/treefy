@@ -133,7 +133,7 @@ describe("live", () => {
     const gh: Gh = async (args) =>
       JSON.stringify(
         args.includes("open") &&
-          args.includes("headRefName,baseRefName,isCrossRepository")
+          args.includes("headRefName,headRefOid,baseRefName,isCrossRepository")
           ? [{ headRefName: "wt/send", baseRefName: into }]
           : []
       );
