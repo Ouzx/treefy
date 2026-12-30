@@ -82,6 +82,7 @@ import {
 import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
+import { byTab } from "../shell/pages";
 import { firstEntry } from "../shell/Shell";
 import { FilesPane } from "./FilesPane";
 import { diffItems, keysOf } from "./items";
@@ -200,13 +201,13 @@ function Cards({
   const space = useRef<{ what: string; at: number }>(undefined);
   const lone = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pick = (it: Item) => patch({ file: it.f.path, hunk: it.i });
-  // The switch turned, the card read stays where it was, or gives way to the next that's new; one asked for by a note's place or the
+  // The switch turned, or the page come back to, the card read stays where it was, or gives way to the next that's new; one asked for by a note's place or the
   // find has all of the change back
   const { turned, inSight } = useStill(news, pane);
   const near = selItem ? [selItem.f.path] : inSight;
   const gone = news && all.find((x) => x.key === sel && old(x));
   useLayoutEffect(() => {
-    if (gone && turned) {
+    if (gone && (turned || byTab(route.value))) {
       const i = all.indexOf(gone);
       const to =
         all.slice(i).find((x) => !old(x)) ??

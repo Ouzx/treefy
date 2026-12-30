@@ -85,16 +85,30 @@ export function placeIn(r: Route, review: Review | undefined): Place {
   });
 }
 
+/** Each node of a doc by its own name under those of the nodes over it, as names come again in a tree ("a failure" of each way to pay). */
+const pathsIn = (review: Review, path?: string) => {
+  const doc = review.docs.find((d) => d.path === path);
+  if (!doc) {
+    return new Map<string, string>();
+  }
+  const { names } = docView(review, doc).m;
+  return new Map(
+    [...names.keys()].map((id) => [
+      id,
+      id
+        .split(".")
+        .map((_, i, parts) => names.get(parts.slice(0, i + 1).join(".")))
+        .join("\n"),
+    ])
+  );
+};
 /** A place with what finds it again in the change once that is another. */
 export function keptAt(p: Place, review: Review | undefined): Kept {
   if (!review) {
     return p;
   }
-  const doc = review.docs.find((d) => d.path === p.doc);
   const name =
-    doc && p.node !== undefined
-      ? docView(review, doc).m.names.get(p.node)
-      : undefined;
+    p.node === undefined ? undefined : pathsIn(review, p.doc).get(p.node);
   const h = review.files.find((f) => f.path === p.file)?.hunks[p.hunk ?? 0];
   return {
     ...p,
@@ -110,12 +124,11 @@ export function nowAt(k: Kept, review: Review | undefined): Place {
     return p;
   }
   const f = review.files.find((x) => x.path === p.file);
-  const doc = review.docs.find((d) => d.path === p.doc);
   const id =
-    doc && name !== undefined
-      ? // Of a removed line and the one in its place, the one that's there now
-        [...docView(review, doc).m.names].findLast(([, n]) => n === name)?.[0]
-      : p.node;
+    name === undefined
+      ? p.node
+      : // Of a removed line and the one in its place, the one that's there now
+        [...pathsIn(review, p.doc)].findLast(([, n]) => n === name)?.[0];
   return said({
     doc: p.doc,
     node: id,
@@ -286,6 +299,14 @@ function put(key: string, c: Pages) {
   }
 }
 
+/** Keeps a change's pages for the next time the app opens, each other change's as another window left them. */
+function store(key: string) {
+  const all = new Map(kept.get<[string, Pages][]>(KEY, []));
+  all.delete(key);
+  all.set(key, pagesOf().get(key)!);
+  kept.set(KEY, [...all].slice(-MANY));
+}
+
 /** The page on screen, kept as it is now. */
 function leave(r: Route, at: string) {
   const key = keyOf(at, r.entry);
@@ -303,14 +324,18 @@ function leave(r: Route, at: string) {
       keptAt(said(here.place?.() ?? placeIn(r, review)), review)
     )
   );
-  kept.set(KEY, [...pagesOf()]);
+  store(key);
 }
 
 /** The scroll each route a tab made is to be put back at, for its step (main.tsx). */
 const scrolls = new WeakMap<Route, Spots>();
 export const scrollFor = (r: Route) => scrolls.get(r);
-/** The routes a tab made: arriving by one picks nothing. */
-const tabbed = new WeakSet<Route>();
+/** The routes no hand picked: a tab's, the right-click menu's, and a step of history's or a reload's. */
+const made = new WeakMap<Route, "tab" | "menu" | "step">();
+/** A page come back to by its tab: its place is where it was, not one asked for, so it brings back nothing "since your last check" hides. */
+export const byTab = (r: Route) => made.get(r) === "tab";
+/** A route a step back or forward, or a reload, goes to: it picks nothing. */
+export const came = (r: Route) => void made.set(r, "step");
 
 /**
  * Where a tab, its key, the box or the change switcher goes for a view: the page on screen, or another change's, as it was left, or at
@@ -330,7 +355,7 @@ export function viewTo(view: View, entry = route.value.entry): Route {
   );
   // Its own object, as the scroll goes by it
   const mine = { ...to };
-  tabbed.add(mine);
+  made.set(mine, "tab");
   if (spots) {
     scrolls.set(mine, spots);
   }
@@ -354,7 +379,7 @@ export function openOn(view: Read, place: Place, line?: number, gone = false) {
     was: { ...c.was, [r.view]: { ...c.was[r.view]!, n } },
   });
   const to: Route = { view, entry: r.entry, ...place };
-  tabbed.add(to);
+  made.set(to, "menu");
   go(to);
   if (line !== undefined && place.file !== undefined) {
     void lineOf(place, line, gone);
@@ -398,14 +423,22 @@ export function watchPages() {
       const moved =
         was.view !== r.view || was.entry !== r.entry || from !== now;
       // A tab, and the menu, kept the page they left already
-      if (moved && !filling && was.entry && from && !tabbed.has(r)) {
+      const how = made.get(r);
+      if (
+        moved &&
+        !filling &&
+        was.entry &&
+        from &&
+        how !== "tab" &&
+        how !== "menu"
+      ) {
         leave(was, from);
       }
       if (filling || !r.entry || !now) {
         return;
       }
       const hand = moved
-        ? !tabbed.has(r) && PICKS.some((k) => r[k] !== undefined)
+        ? how === undefined && PICKS.some((k) => r[k] !== undefined)
         : picked(was, r);
       if (hand) {
         const key = keyOf(now, r.entry);

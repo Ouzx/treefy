@@ -1,3 +1,4 @@
+import { namesOf } from "@treefy/core";
 import type { Link, Review } from "@treefy/core";
 
 import { docView } from "../../shared/derive";
@@ -38,7 +39,7 @@ export function whyOf(
   const { m } = docView(review, doc);
   return {
     doc: doc.path,
-    node: m.names.get(link.node),
+    node: namesOf(m.tree).get(link.node),
     at: { entry, side: m.byId.get(link.node)?.diff === "-" ? "base" : "head" },
   };
 }

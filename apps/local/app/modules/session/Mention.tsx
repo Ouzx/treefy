@@ -1,7 +1,7 @@
 import { placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { appWindow } from "../../shared/appwin";
 import {
@@ -186,6 +186,15 @@ export function Mention() {
     /** In Diff: the node that explains the line, or null for none. */
     why?: ReturnType<typeof explained>;
   }>();
+  // Up as far as it takes to be whole in the window, once it's drawn: a grey entry says why, on lines of its own
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && menu) {
+      const most = innerHeight / zoomOf() - 8 - el.offsetHeight;
+      el.style.top = `${Math.max(8, Math.min(menu.y, most))}px`;
+    }
+  }, [menu]);
   // Each is a layer while it shows: Esc closes it when it's on top
   useLayer(!!pop || !!menu, () => (setPop(undefined), setMenu(undefined)));
   wordsPicked = pop?.at;
@@ -293,14 +302,9 @@ export function Mention() {
       const gone = !!el.closest(".cl.del");
       const line =
         row && Number(row.dataset.line ?? row.dataset.pos ?? Number.NaN);
-      const high =
-        170 +
-        (word ? 40 : 0) +
-        (review ? 80 : 0) +
-        (r2.view === "diff" ? 40 : 0);
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
-        y: Math.min(e.clientY, innerHeight - high * z) / z,
+        y: e.clientY / z,
         at,
         on: el,
         ...(quote && { quote }),
@@ -380,6 +384,7 @@ export function Mention() {
       )}
       {menu && (
         <div
+          ref={box}
           class="mmenu"
           style={{ left: `${menu.x}px`, top: `${menu.y}px` }}
           onMouseDown={(e) => e.preventDefault()}
