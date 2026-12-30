@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { open, overflow } from "./open";
+import { drawn, open, overflow, rests } from "./open";
 import { test } from "./test";
 
 const card = (page: Page) => page.locator(".pk");
@@ -183,7 +183,11 @@ test("a name in code: its definition by Ctrl and a click, its uses, W and S down
 });
 
 for (const [where, hash] of [
-  ["Review", "#review?entry=branch%3Awt%2Fsteep-alarm"],
+  // At its first node, as it would say in the address by itself, later on a busy machine
+  [
+    "Review",
+    "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0",
+  ],
   ["the Wizard", "#wizard?entry=branch%3Awt%2Fsteep-alarm&step=0"],
   ["Diff", "#diff?entry=branch%3Awt%2Fsteep-alarm"],
 ] as const) {
@@ -191,11 +195,15 @@ for (const [where, hash] of [
     page,
   }) => {
     await open(page, hash);
+    // A use, which opens on the definition: the first of the names was one or the other by which line had its colors first
     const name = page
-      .locator(".chg .cl .src span", { hasText: /^(steep|SOON)$/ })
+      .locator(".chg .cl", { hasText: "seconds > SOON" })
+      .locator(".src span", { hasText: /^SOON$/ })
       .first();
+    await name.waitFor();
+    await rests(page);
     await name.scrollIntoViewIfNeeded();
-    await page.waitForTimeout(300);
+    await rests(page);
     const { at, scrolls } = await page$(page);
     await name.click({ modifiers: ["Control"] });
     await expect(page.locator(".pk-l.hit").first()).toBeVisible();
@@ -208,6 +216,65 @@ for (const [where, hash] of [
     expect([now.at, now.scrolls]).toEqual([at, scrolls]);
   });
 }
+
+test("Review: a name pressed as you scroll keeps its peek as the page then says in the address what you read there; a move of yours closes it", async ({
+  page,
+}) => {
+  await open(
+    page,
+    "#review?entry=branch%3Awt%2Fsteep-alarm&doc=docs%2Fbrew.md&node=0",
+    "dark",
+    undefined,
+    undefined,
+    false
+  );
+  const at = () => page.evaluate(() => location.hash);
+  await drawn(page, "main");
+  await rests(page);
+  const was = await at();
+  // Read under another node than the page opens at
+  const name = page
+    .locator(".chgpane .chg", { hasText: "timer.ts" })
+    .locator(".cl .src span", { hasText: /^(steep|SOON)$/ })
+    .first();
+  const down = (await name.boundingBox())!.y - 300;
+  expect(down).toBeGreaterThan(100);
+  // Pressed as soon as the wheel has it in sight, before the address has the node there
+  await name.evaluate((el) => {
+    const press = () => {
+      const r = el.getBoundingClientRect();
+      if (r.bottom > innerHeight - 100) {
+        return;
+      }
+      document.removeEventListener("scroll", press, true);
+      el.dispatchEvent(
+        new MouseEvent("click", {
+          bubbles: true,
+          cancelable: true,
+          clientX: r.left + r.width / 2,
+          clientY: r.top + r.height / 2,
+          ctrlKey: true,
+        })
+      );
+      Object.assign(window, { pressedAt: location.hash });
+    };
+    document.addEventListener("scroll", press, true);
+  });
+  await page.mouse.move(900, 500);
+  await page.mouse.wheel(0, down);
+  await expect.poll(at).not.toBe(was);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { pressedAt?: string }).pressedAt
+    )
+  ).toBe(was);
+  await page.waitForTimeout(400);
+  await expect(page.locator(".pk-l.hit").first()).toBeVisible();
+  await page.evaluate(() => {
+    location.hash = "#overview";
+  });
+  await expect(card(page)).toHaveCount(0);
+});
 
 for (const [where, hash, row] of [
   ["Files", "#files?file=src%2Ftimer.ts", ".vbody .fl"],

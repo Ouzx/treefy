@@ -63,6 +63,32 @@ export const still = (page: Page) =>
       )
   );
 
+/**
+ * Waits till the page rests: its address and the scroll of all its panes the same for 20 frames. Not by the clock, as a busy machine may
+ * draw no frame for as long as any wait, and a glide looked at twice then seems over.
+ */
+export const rests = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        let [was, held] = ["", 0];
+        const frame = () => {
+          const now = [
+            location.hash,
+            ...[...document.querySelectorAll("*")].map((x) => x.scrollTop),
+          ].join(" ");
+          held = now === was ? held + 1 : 0;
+          was = now;
+          if (held < 20) {
+            requestAnimationFrame(frame);
+          } else {
+            done();
+          }
+        };
+        frame();
+      })
+  );
+
 /** What sticks out of the window, past what clips it: none on a page laid out right. */
 export const overflow = (page: Page) =>
   page.evaluate(() => {
