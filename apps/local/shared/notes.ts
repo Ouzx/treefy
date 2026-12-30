@@ -36,6 +36,7 @@ import type {
 
 import { APPLIED, resolvedAs } from "../app/types";
 import type { PrLink, ReviewChange, Reviewed } from "../app/types";
+import { isIn } from "./io";
 import { changedAt, reviewAt } from "./joined";
 
 // Node and the core only: the CLI loads this with none of the UI's packages installed
@@ -64,12 +65,12 @@ const versionOf = (store: string) => stamp(join(store, "version"));
 /** Refuses a write in a store a newer treefy wrote, saying to update treefy; a store whose version file changed is opened again. */
 export function writable(path: string) {
   for (const [store, was] of seen) {
-    if (`${path}/`.startsWith(`${store}/`) && versionOf(store) !== was) {
+    if (isIn(store, path) && versionOf(store) !== was) {
       opened(store);
     }
   }
   for (const [store, version] of newer) {
-    if (`${path}/`.startsWith(`${store}/`)) {
+    if (isIn(store, path)) {
       throw new Error(
         `${store} is store version ${version}, and this treefy writes version ${STORE}: update treefy`
       );

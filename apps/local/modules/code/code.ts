@@ -4,6 +4,7 @@ import {
   escapeRegExp,
   LIVE,
   patch,
+  repoIn,
   submodules,
   symbolLines,
   unquote,
@@ -232,9 +233,11 @@ async function repoOf(
 ): Promise<{ dir: string; prefix: string; rev?: string }> {
   if (at) {
     const { review, side } = at;
-    const r = [...review.repos]
-      .sort((a, b) => b.path.length - a.path.length)
-      .find((x) => x.path === "" || path.startsWith(`${x.path}/`));
+    const its = repoIn(
+      review.repos.map((x) => x.path),
+      path
+    );
+    const r = review.repos.find((x) => x.path === its);
     if (!r) {
       throw new Error(`no repo of this review holds ${path}`);
     }

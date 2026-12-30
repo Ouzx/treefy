@@ -81,6 +81,60 @@ describe("treefy ready reads the change's place in the merge order (ADR-139)", (
       "- It waits for work that waits for it: one of them merges first: treefy task set --after <branch>, or --after none\n  - wt/other"
     );
   });
+
+  test("three that wait for each other in a ring are each told, one waiting for none of them isn't", () => {
+    const { ws } = workspace();
+    for (const b of ["wt/a", "wt/b", "wt/c", "wt/d"]) {
+      fx.branch(ws, b, { [`${b.slice(3)}.md`]: "x\n" });
+    }
+    for (const [b, after] of [
+      ["wt/a", "wt/b"],
+      ["wt/b", "wt/c"],
+      ["wt/c", "wt/a"],
+      ["wt/d", "wt/a"],
+    ] as const) {
+      run(["task", b, "--says", "A thing.", "--after", after], ws);
+    }
+    const told = (b: string) =>
+      run(["ready", b], ws)[1].match(
+        /It waits for work that waits for it.*\n {2}- (.*)/
+      )?.[1];
+    expect(["wt/a", "wt/b", "wt/c", "wt/d"].map(told)).toEqual([
+      "wt/b",
+      "wt/c",
+      "wt/a",
+      undefined,
+    ]);
+  });
+});
+
+test("a repo inside a repo inside is its own: its code isn't explained by its parent's flow, nor walked by its parent's step", () => {
+  const ui = fx.repo({ "a.ts": "a\n" });
+  const libs = fx.repo({ "b.ts": "b\n" });
+  fx.git(libs, "submodule", "add", "-q", ui, "ui");
+  fx.commit(libs, {}, "add ui");
+  const ws = fx.repo({ "c.md": "c\n" });
+  fx.git(ws, "submodule", "add", "-q", libs, "libs");
+  fx.git(ws, "submodule", "update", "-q", "--init", "--recursive");
+  fx.commit(ws, {}, "add libs");
+  const code = Array.from({ length: 30 }, (_, i) => `let a${i};\n`).join("");
+  fx.branch(`${ws}/libs/ui`, "wt/deep", { "ui.ts": code });
+  fx.branch(`${ws}/libs`, "wt/deep", {
+    "docs/index.md":
+      "# Libs\n\n```tree\nlibs\n└── send it → src/send.ts\n```\n",
+    "src/send.ts": code,
+  });
+  expect(run(["ready", "wt/deep"], ws)[1]).toContain(
+    "- No flow explains any of its code in libs/ui, so its trees are empty"
+  );
+  run(
+    ["tour", "wt/deep", "--write", "-"],
+    ws,
+    "# Deep\n\nTwo repos.\n\n## Below\ncode: libs/ui/ui.ts:1\n\nHere.\n"
+  );
+  expect(run(["ready", "wt/deep"], ws)[1]).toContain(
+    "The tour has no step in libs:"
+  );
 });
 
 test("a change no flow explains wants its flow, whatever its flags are answered with; a few lines, or one node on any of it, don't", () => {

@@ -1,9 +1,28 @@
+import { posix, win32 } from "node:path";
+
 import { review } from "@treefy/core";
 import type { Io } from "@treefy/core";
 import { branch, git, repo, t } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { io } from "./io";
+import { fromRoot, io, isIn } from "./io";
+
+test("a path is in a folder by either system's paths, and is said with git's slashes", () => {
+  for (const [on, root, inner, away] of [
+    [posix, "/r/shop", "/r/shop/apps/pay", "/r/shop-2/a"],
+    [win32, String.raw`C:\r\shop`, String.raw`C:\r\shop\apps\pay`, "D:/a"],
+    // As git says one on Windows
+    [win32, "C:/r/shop", String.raw`C:\r\shop\apps\pay`, "C:/r/shop-2/a"],
+  ] as const) {
+    expect(fromRoot(root, inner, on)).toBe("apps/pay");
+    expect([root, inner, away].map((p) => isIn(root, p, on))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  }
+  expect(isIn("/r/shop", "/r/shop/..a/b", posix)).toBe(true);
+});
 
 describe("texts: files as commits hold them, read by one git", () => {
   test("each as git show gives it, in the names' order; none for one that isn't there, nor for a folder", async () => {

@@ -13,6 +13,12 @@ export const normal = (path: string) =>
     )
     .join("/");
 
+/** The repo a file is in, of a workspace's by their paths from its top, "" the top's own: the innermost whose folder holds it. */
+export const repoIn = (repos: readonly string[], path: string) =>
+  repos
+    .filter((r) => !r || path.startsWith(`${r}/`))
+    .sort((a, b) => b.length - a.length)[0];
+
 /** A path's last part: a file's name. */
 export const nameOf = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /** Each version's files by their name, made once a short reference asks, so each is checked against the files of its name alone. */

@@ -1,6 +1,6 @@
 import { execFile, execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import {
   CONTINUED,
@@ -13,7 +13,7 @@ import {
   uncommitted,
 } from "@treefy/core";
 import type { Bodies, Review, Target } from "@treefy/core";
-import { CONFIG, io } from "@treefy/local/shared/io";
+import { CONFIG, io, isIn } from "@treefy/local/shared/io";
 import { linkedRepos } from "@treefy/local/shared/links";
 import { home, named } from "@treefy/local/shared/notes";
 
@@ -74,8 +74,7 @@ export function there(path: string) {
  */
 export function inRepo(root: string, path: string) {
   try {
-    const [top, real] = [realpathSync(root), realpathSync(there(path))];
-    return real === top || real.startsWith(top + sep);
+    return isIn(realpathSync(root), realpathSync(there(path)));
   } catch {
     return false;
   }

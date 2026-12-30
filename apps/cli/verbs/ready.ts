@@ -18,13 +18,15 @@ import {
   placeText,
   plural,
   quiet,
+  repoIn,
   review,
   taskOf,
   unanswered,
   unplaced,
+  waitsFor,
   waitsOf,
-  worktrees,
   workOf,
+  worktrees,
 } from "@treefy/core";
 import type {
   Bodies,
@@ -46,7 +48,7 @@ import {
   sessions,
   tour,
 } from "@treefy/local/shared/notes";
-import { branchesOf, tasksSaid } from "@treefy/local/shared/tasks";
+import { tasksSaid } from "@treefy/local/shared/tasks";
 
 import { read, show } from "../shared/command";
 import type { Command } from "../shared/command";
@@ -135,8 +137,7 @@ const FEW = 20;
  */
 function bareLeft(whole: Review, root: string): Left[] {
   const inner = whole.repos.flatMap((x) => (x.path ? [x.path] : []));
-  const repoOf = (file: string) =>
-    inner.find((p) => file.startsWith(`${p}/`)) ?? "";
+  const repoOf = (file: string) => repoIn(inner, file) ?? "";
   const lit = new Set(whole.links.map((l) => repoOf(l.file)));
   const loose = new Map<string, number>();
   for (const f of whole.flags) {
@@ -175,8 +176,14 @@ function placeLeft(store: string, whole: Review, open: boolean): Left[] {
     x.path ? [basename(x.path)] : []
   );
   const apart = inner.length > 1 && !inner.some((r) => line?.repos.includes(r));
+  const id = (b: string) => taskOf(said.links, b);
+  // Through what others wait for too: three in a ring are each other's as two are
+  const works = said.lines.map((l) => {
+    const b = l.entry.slice("branch:".length);
+    return { id: id(b), after: waitsOf(said, b).map(id) };
+  });
   const both = waitsOf(said, name).filter((b) =>
-    waitsOf(said, b).some((x) => branchesOf(store, name).includes(x))
+    waitsFor(works, id(b), id(name))
   );
   return [
     ...one(
@@ -391,9 +398,10 @@ export async function readyOf(dir: string, word?: string) {
   // One tour and one pre-review cover the whole change: each of its repos needs a step there, as another repo's agent may write over
   // its part. A place is in a submodule by its path; in the home's own repo, outside them all
   const inRepo = (p: string, path: string) =>
-    path
-      ? p.startsWith(`${path}/`)
-      : !whole.repos.some((o) => o.path && p.startsWith(`${o.path}/`));
+    (repoIn(
+      whole.repos.map((o) => o.path),
+      p
+    ) ?? "") === path;
   const missed = (x?: Tour) =>
     x && !old(x) && whole.repos.some((o) => o.path)
       ? changedRepos(whole)

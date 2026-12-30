@@ -172,14 +172,8 @@ const inWords = (t: Awaited<ReturnType<typeof taskHere>>) =>
     ...(t.repos.length ? [`Its PRs in: ${t.repos.join(", ")}`] : []),
   ].join("\n")}\n`;
 
-const OPTIONS = [
-  "--title",
-  "--says",
-  "--after",
-  "--repos",
-  "--with",
-  "--alone",
-];
+const WORDS = ["--title", "--says", "--after", "--repos"];
+const OPTIONS = [...WORDS, "--with", "--alone"];
 export const task: Command = {
   name: "task",
   does: "a branch's line in the merge order: what it does, what merges before it, its other branches",
@@ -212,6 +206,8 @@ A task is one branch name in every repo: --with makes this branch part of that o
     if (
       rest.length > 1 ||
       (v.with && v.alone) ||
+      // A link and the words are two calls, as the help has them: one refused would leave the other done
+      ((v.with || v.alone) && has(after, ...WORDS)) ||
       (verb === "set" ? !given : verb && given)
     ) {
       return misused();

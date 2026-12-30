@@ -36,6 +36,16 @@ describe("treefy task: the branches that are one task (ADR-133)", () => {
     expect(joined(store)).toEqual({});
   });
 
+  test("a link and the words are two calls: both in one are refused with nothing changed", () => {
+    const { ws, store } = workspace();
+    fx.branch(ws, "wt/a", { "a.md": "a\n" });
+    fx.branch(ws, "wt/b", { "b.md": "b\n" });
+    expect(
+      run(["task", "set", "wt/a", "--with", "wt/b", "--after", "wt/b"], ws)[0]
+    ).toBe(2);
+    expect(joined(store)).toEqual({});
+  });
+
   test("a name no repo here has is refused, and nothing is saved; so are both options at once", () => {
     const { wt, store } = workspace();
     for (const [args, code] of [

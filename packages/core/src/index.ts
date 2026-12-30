@@ -67,7 +67,7 @@ export {
   wikilinks,
   type Wikilink,
 } from "./links";
-export { normal, resolve } from "./review/paths";
+export { normal, repoIn, resolve } from "./review/paths";
 export {
   changeMark,
   type Check,

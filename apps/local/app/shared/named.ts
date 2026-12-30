@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { normal, resolve, resolveLink } from "@treefy/core";
+import { normal, repoIn, resolve, resolveLink } from "@treefy/core";
 import type { Catalog, Node, Review } from "@treefy/core";
 import { useEffect } from "preact/hooks";
 
@@ -47,9 +47,7 @@ export function useRepoFiles() {
 
 /** The repo inside the workspace that holds a path, by its folder from the top, the deepest; "" for the workspace's own. */
 const repoOf = (path: string) =>
-  Object.keys(project.value?.inner ?? {})
-    .filter((x) => path.startsWith(`${x}/`))
-    .sort((a, b) => b.length - a.length)[0] ?? "";
+  repoIn(Object.keys(project.value?.inner ?? {}), path) ?? "";
 
 /** A list's files by the repo each is in, each by its path there: made once a list, and again as the project says which repos it holds. */
 const byRepo = new WeakMap<

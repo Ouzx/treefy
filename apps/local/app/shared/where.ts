@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals";
-import { symbolLines } from "@treefy/core";
+import { repoIn, symbolLines } from "@treefy/core";
 
 import { project, readFile, reviews, route, src, toast } from "../store";
 import type { Side } from "../types";
@@ -123,9 +123,7 @@ export async function openOnGitHub() {
   const has = review?.repos.map((x) => x.path) ??
     p?.catalog.variants.find((v) => v.id === entry)?.repos ?? [""];
   const repo = at
-    ? (Object.keys(p?.inner ?? {})
-        .filter((x) => at.path.startsWith(`${x}/`))
-        .sort((a, b) => b.length - a.length)[0] ?? "")
+    ? (repoIn(Object.keys(p?.inner ?? {}), at.path) ?? "")
     : (has[0] ?? "");
   const page = repo ? p?.inner?.[repo] : p?.github;
   if (!p || !page) {

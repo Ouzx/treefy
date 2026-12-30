@@ -1,3 +1,4 @@
+import { repoIn } from "@treefy/core";
 import type { Catalog, Facts } from "@treefy/core";
 
 import type { Entry, RepoCount } from "../../types";
@@ -7,12 +8,6 @@ export interface Share {
   repo: string;
   n: number;
 }
-
-/** The repo a file is in, by its path from the top: the innermost whose folder holds it. */
-const repoOf = (path: string, repos: readonly string[]) =>
-  repos
-    .filter((r) => !r || path.startsWith(`${r}/`))
-    .reduce((a, b) => (b.length > a.length ? b : a), "");
 
 /**
  * Each repo's share of the numbers the page counts itself, as the band shows them: the tree docs, their nodes and the code places they
@@ -29,7 +24,7 @@ export function sharesHere(
   const add = (to: Map<string, number>, repo: string, n = 1) =>
     to.set(repo, (to.get(repo) ?? 0) + n);
   for (const { path } of cat.flows) {
-    const repo = repoOf(path, repos);
+    const repo = repoIn(repos, path) ?? "";
     add(docs, repo);
     add(nodes, repo, byDoc?.get(path)?.nodes ?? 0);
     add(refs, repo, byDoc?.get(path)?.refs ?? 0);

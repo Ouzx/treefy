@@ -418,7 +418,7 @@ export async function notesRoutes(
       const t = (pre ? prereview : tour)(await store(), q("entry"));
       // Its places from this repo's top: the CLI writes them from the home's, a submodule's under its path
       return t
-        ? Response.json(tourIn(t, (await repo.path()).replaceAll("\\", "/")))
+        ? Response.json(tourIn(t, await repo.path()))
         : new Response(null, { status: 204 });
     }
     // Every doubt the home holds: each from its own repo's top, which a review's path is or ends with (packages/core/src/notes.ts#doubtsIn)

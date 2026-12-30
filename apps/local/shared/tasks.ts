@@ -44,37 +44,34 @@ export const dropTitles = (store: string, gone: ReadonlySet<string>) =>
 
 /** Makes a branch part of another's task, the ones that had joined it with it. */
 export function joinTask(store: string, branch: string, other: string) {
-  const [was, is] = [branch, other].map((b) => taskOf(joined(store), b));
   edit<Record<string, string>>(fileOf(store), (all = {}) => {
     const [from, to] = [taskOf(all, branch), taskOf(all, other)];
     if (from === to) {
       throw new Error(`${branch} and ${other} are one task already`);
     }
+    // In the links' lock, so two agents at once never pass a title by the names from before
+    passTitle(store, from, to);
     return Object.fromEntries([
       ...Object.entries(all).map(([b, id]) => [b, id === from ? to : id]),
       [from, to],
     ]);
   });
-  passTitle(store, was!, is!);
 }
 
 /** Makes a branch a task of its own again; when others had joined it, they stay together, under the first of them. */
 export function aloneTask(store: string, branch: string) {
-  const heirOf = (all: Record<string, string>) =>
-    Object.keys(all).find((b) => all[b] === branch);
-  const next = heirOf(joined(store));
   edit<Record<string, string>>(fileOf(store), (all = {}) => {
     const rest = Object.entries(all).filter(([b]) => b !== branch);
-    const heir = heirOf(all);
+    const heir = Object.keys(all).find((b) => all[b] === branch);
+    if (heir !== undefined) {
+      passTitle(store, branch, heir);
+    }
     return Object.fromEntries(
       rest
         .filter(([b]) => b !== heir)
         .map(([b, id]) => [b, id === branch ? heir! : id])
     );
   });
-  if (next !== undefined) {
-    passTitle(store, branch, next);
-  }
 }
 
 const orderFile = (store: string) => join(store, "order.json");

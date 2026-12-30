@@ -1,6 +1,6 @@
 import { execFile, spawn } from "node:child_process";
 import { lstat, readFile, readlink, realpath, stat } from "node:fs/promises";
-import { join, resolve, sep } from "node:path";
+import path, { join, resolve } from "node:path";
 
 import type { Io } from "@treefy/core";
 
@@ -177,12 +177,21 @@ export async function gitFolder(dir: string) {
 export const cutOf = async (dir: string) =>
   markOf(join(await gitFolder(dir), "shallow"));
 
+/** A path from a folder's top, with git's slashes on every system. `on` is the system's own paths, a test's another's. */
+export const fromRoot = (root: string, at: string, on = path) =>
+  on.relative(root, at).replaceAll(on.sep, "/");
+/** Whether a path is a folder or in it, both real or both as written. */
+export const isIn = (root: string, at: string, on = path) => {
+  const from = fromRoot(root, at, on);
+  return !(from === ".." || from.startsWith("../") || on.isAbsolute(from));
+};
+
 /** A regular file's real path when it is inside `root`, both with their links resolved; else undefined (io's read). */
 export async function inside(root: string, path: string) {
   const [top, real] = await Promise.all(
     [root, join(root, path)].map((p) => realpath(p).catch(() => undefined))
   );
-  if (!top || !real?.startsWith(top + sep)) {
+  if (!top || !real || !isIn(top, real)) {
     return undefined;
   }
   return (await stat(real).catch(() => undefined))?.isFile() ? real : undefined;

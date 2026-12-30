@@ -1,5 +1,6 @@
 import type { Hunk } from "./git";
 import type { Doubted } from "./notes";
+import { repoIn } from "./review/paths";
 import type { DocChange, Flag, Review } from "./review/types";
 import { escapeRegExp } from "./view";
 
@@ -247,10 +248,10 @@ export const own = (words: string, repo: string) =>
 /** The answer a flag of a whole change has: in its own repo's PR body, as that repo's review words it, or in the change's own. */
 function saidOf(r: Pick<Review, "repos">, f: Flag, bodies: Bodies) {
   const path = f.kind === "unexplained" ? f.file : f.doc;
-  const repo = r.repos
-    .map((x) => x.path)
-    .filter((x) => x && path.startsWith(`${x}/`))
-    .sort((a, b) => b.length - a.length)[0];
+  const repo = repoIn(
+    r.repos.map((x) => x.path),
+    path
+  );
   const inBody = (body: string | undefined, text: string) =>
     body ? answerOf(body.split("\n"), f, text) : undefined;
   return (

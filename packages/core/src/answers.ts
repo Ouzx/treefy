@@ -1,6 +1,7 @@
 import { answered, own, quiet } from "./body";
 import type { Io } from "./git";
 import { hash } from "./marks";
+import { repoIn } from "./review/paths";
 import { headBranch, integration } from "./review/repo";
 import { idOf } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
@@ -23,10 +24,10 @@ export interface Answer {
 const repoOf = (r: Pick<Review, "repos">, f: Flag) => {
   const path = f.kind === "unexplained" ? f.file : f.doc;
   return (
-    r.repos
-      .map((x) => x.path)
-      .filter((x) => x && path.startsWith(`${x}/`))
-      .sort((a, b) => b.length - a.length)[0] ?? ""
+    repoIn(
+      r.repos.map((x) => x.path),
+      path
+    ) ?? ""
   );
 };
 /** What a flag is about, without what may change while it stays: how many hunks, or why a reference names nothing. */

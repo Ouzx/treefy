@@ -8,6 +8,7 @@ import {
   idOf,
   integration,
   lookingIn,
+  repoIn,
   submodules,
   worktrees as listed,
 } from "@treefy/core";
@@ -633,9 +634,11 @@ function placeOf(
     return { dir: root, inner: path };
   }
   // The repo the path is in: the longest folder that holds it, the top repo ('') last
-  const repo = [...at.review.repos]
-    .sort((a, b) => b.path.length - a.path.length)
-    .find((r) => r.path === "" || path.startsWith(`${r.path}/`));
+  const its = repoIn(
+    at.review.repos.map((r) => r.path),
+    path
+  );
+  const repo = at.review.repos.find((r) => r.path === its);
   if (!repo) {
     return undefined;
   }

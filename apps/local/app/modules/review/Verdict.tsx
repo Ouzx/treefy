@@ -1,5 +1,5 @@
 import { computed, signal } from "@preact/signals";
-import { heldAt, revOf } from "@treefy/core";
+import { heldAt, repoIn, revOf } from "@treefy/core";
 import type { Review, Seen, Verdict } from "@treefy/core";
 import { Fragment } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
@@ -285,10 +285,7 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
     }
     const prs = name.value === at ? (prsHere().get(entry) ?? []) : [];
     /** The repo a file is in, the innermost whose folder holds it. */
-    const repoOf = (path: string) =>
-      Object.keys(t.heads)
-        .filter((r) => !r || path.startsWith(`${r}/`))
-        .sort((a, b) => b.length - a.length)[0];
+    const repoOf = (path: string) => repoIn(Object.keys(t.heads), path);
     for (;;) {
       const turns = viewedTurns(t.sent, t.now);
       const [first] = turns;

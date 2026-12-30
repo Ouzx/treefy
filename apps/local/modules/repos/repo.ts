@@ -1,4 +1,4 @@
-import { basename, join, relative } from "node:path";
+import { basename, join } from "node:path";
 
 import { each, review, submodules, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
@@ -7,7 +7,7 @@ import { SYNC_EVERY } from "../../app/types";
 import type { PrGraph, Synced } from "../../app/types";
 import { project as projectOf } from "../../shared/data";
 import { hashOf, message } from "../../shared/http";
-import { io } from "../../shared/io";
+import { fromRoot, io } from "../../shared/io";
 import { linkedRepos } from "../../shared/links";
 import { home } from "../../shared/notes";
 import { watchRepo, watchReview, watchStore } from "../live/watch";
@@ -81,7 +81,7 @@ export const repoAt = (
     }));
   const store = () => homeOf().then((h) => h.store);
   // Its path from that repo's root, "" for its own: what the review file names it by, for every app
-  const path = () => homeOf().then((h) => relative(h.root, top));
+  const path = () => homeOf().then((h) => fromRoot(h.root, top));
   // The copies kept on disk: in the store, under this version of the code and this repo; other versions' go
   const disk = (key: string) => async () =>
     join(await cacheOf(await store()), hashOf(top), `${key}.json`);

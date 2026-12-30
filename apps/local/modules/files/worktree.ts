@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { targetOf } from "@treefy/core";
+import { repoIn, targetOf } from "@treefy/core";
 
 import { worktrees } from "../../shared/data";
 import { io } from "../../shared/io";
@@ -29,9 +29,7 @@ export async function worktreeFile(
   if (target.kind === "commit") {
     throw new Error("a commit's suggestion is the agent's to apply");
   }
-  const repo = repos
-    .filter((p) => !p || file.startsWith(`${p}/`))
-    .sort((a, b) => b.length - a.length)[0];
+  const repo = repoIn(repos, file);
   if (repo === undefined) {
     throw new Error(`${file} is in no repo of ${entry}`);
   }

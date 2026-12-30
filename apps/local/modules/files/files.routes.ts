@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, relative } from "node:path";
+import { join } from "node:path";
 
 import { branchOf, linkedDir, targetOf } from "@treefy/core";
 import type { Review } from "@treefy/core";
@@ -10,7 +10,7 @@ import type { Side } from "../../app/types";
 import { file, image, log, safe } from "../../shared/data";
 import { fail, imageSent, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
-import { io } from "../../shared/io";
+import { fromRoot, io, isIn } from "../../shared/io";
 import { autoLink, linkedRepos, nameFlaw } from "../../shared/links";
 import { noteById, putText } from "../../shared/notes";
 import type { Repo, Served } from "../repos/repo";
@@ -130,13 +130,7 @@ export async function filesRoutes(
       } catch {
         return fail(404, `no file ${b.path}`);
       }
-      const rel = relative(top, real);
-      if (
-        !rel ||
-        rel.startsWith("..") ||
-        isAbsolute(rel) ||
-        !statSync(real).isFile()
-      ) {
+      if (!isIn(top, real) || !statSync(real).isFile()) {
         return fail(404, `no file ${b.path} in the repo`);
       }
       if (!opens(real)) {
@@ -184,16 +178,17 @@ export async function filesRoutes(
       // included, named straight or through a link: written whole where the link leads, so its mode, and a link to it, stay
       const named = join(place.dir, place.path);
       const file = existsSync(named) ? realpathSync(named) : named;
-      const tree = `${realpathSync(place.dir)}/`;
-      if (file !== named && !file.startsWith(tree)) {
+      const tree = realpathSync(place.dir);
+      const held = isIn(tree, file);
+      if (file !== named && !held) {
         return fail(
           400,
           `${n.at.file} links out of its worktree: apply it there by hand`
         );
       }
       if (
-        [place.path, file.startsWith(tree) ? file.slice(tree.length) : ""].some(
-          (p) => p.split("/").includes(".git")
+        [place.path, held ? fromRoot(tree, file) : ""].some((p) =>
+          p.split("/").includes(".git")
         )
       ) {
         return fail(
