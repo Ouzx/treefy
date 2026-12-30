@@ -1,7 +1,7 @@
 import { CHIPS } from "@treefy/core";
 import type { Reviewed, ReviewFile } from "@treefy/core";
 
-import { applied, newer, tidy } from "../app/types";
+import { applied, newerMark, tidy } from "../app/types";
 import type { ReviewChange } from "../app/types";
 
 // A workspace's review of a branch holds its inner repos', and an inner repo's is a part of the workspace's: the same entry, the same
@@ -93,13 +93,13 @@ function joined(repo: string, all: [at: string, r: Reviewed][]): Reviewed {
     for (const [k, m] of Object.entries(under(r.marked, mark))) {
       const file = m.file && renamed(m.file, at, repo);
       const from = m.from && renamed(m.from, at, repo);
-      marked[k] = newer(marked[k], {
+      marked[k] = newerMark(marked[k], {
         ...m,
         // A head of a repo inside is no commit of this one, which couldn't diff from it
         ...(at !== repo && within(at, repo) && { rev: "" }),
         ...(file && { file }),
         ...(from && { from }),
-      })!;
+      });
     }
     Object.assign(
       answers,

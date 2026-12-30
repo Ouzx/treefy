@@ -528,11 +528,15 @@ export function applied(r: Reviewed | undefined, c: ReviewChange): Reviewed {
 export const newer = <T extends { at: string }>(x?: T, y?: T) =>
   !x || (y && Date.parse(y.at) > Date.parse(x.at)) ? y : x;
 
+/** The newer of what a mark remembers in two copies; of the same check, the one you know is gone. */
+export const newerMark = (x: Marked | undefined, y: Marked) =>
+  x?.at === y.at && y.gone ? y : newer(x, y)!;
+
 /** Two copies of an entry's review as one: every mark of either; what a mark remembers, the verdict and when you looked, the newer; each answer the first's, else the second's. */
 export function merged(a: Reviewed | undefined, b: Reviewed): Reviewed {
   const marked = { ...a?.marked };
   for (const [k, m] of Object.entries(b.marked)) {
-    marked[k] = newer(marked[k], m)!;
+    marked[k] = newerMark(marked[k], m);
   }
   return tidy({
     marks: [...(a?.marks ?? []), ...b.marks],

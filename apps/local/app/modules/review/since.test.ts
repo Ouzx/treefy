@@ -16,7 +16,8 @@ import type { Marked } from "../../types";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const { fileSince, movedIn, movedOn, remember } = await import("./since");
-const { goneIn, holds } = await import("./gone");
+const { goneIn, holds, known, takenOut } = await import("./gone");
+const { reviewed, src } = await import("../../store");
 
 /** A file of forty lines and what a change makes of it: `[line, the lines there now]`, each a hunk with two lines around it. */
 const LINES = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
@@ -456,5 +457,104 @@ describe("goneIn: what you checked that the change no longer holds", () => {
     expect(holds(was.text.join("\n"), g!)).toBe(true);
     expect(holds(left.text.join("\n"), g!)).toBe(false);
     expect(holds(undefined, g!)).toBe(false);
+  });
+
+  const mark = (lines?: string[]): Marked => ({
+    rev: "r1@b1",
+    at: "2026-12-01T10:00:00Z",
+    ...(lines && { lines }),
+  });
+  const hunk = (...lines: string[]) => ({
+    key: "c:src/a.ts:1",
+    path: "src/a.ts",
+    m: mark(lines),
+  });
+
+  test("a hunk is there by the lines it added, though one around it was edited too; one that only took lines out, till they're back", () => {
+    const added = hunk(" before", "+guard()", "+", " after", "+log()");
+    expect(holds("before, edited\nguard()\n\nafter\nlog()\n", added)).toBe(
+      true
+    );
+    expect(holds("before\nafter\nlog()\n", added)).toBe(false);
+    const out = hunk(" before", "-old()", " after");
+    expect(holds("before\nafter, edited\n", out)).toBe(true);
+    expect(holds(undefined, out)).toBe(true);
+    expect(holds("before\nold()\nafter\n", out)).toBe(false);
+  });
+
+  test("a node's words are there however Markdown writes them", () => {
+    const words = (...lines: string[]) => ({
+      ...hunk(...lines),
+      node: "Pay",
+    });
+    const doc =
+      "├── Pay → calls `pay()` once, **never** twice\n\n## Pay\n\n**Charge** it\n";
+    expect(holds(doc, words("calls pay() once, \\*\\*never\\*\\* twice"))).toBe(
+      true
+    );
+    expect(holds(doc, words("**Charge** it"))).toBe(true);
+    expect(holds(doc, words("calls refund() once"))).toBe(false);
+    expect(holds(undefined, words("**Charge** it"))).toBe(false);
+  });
+
+  test("where the base may have it, nothing is said of a mark with no lines, nor while its file can't be read; then it's asked for again", async () => {
+    let text: string | undefined | Error = new Error("no answer");
+    let asked = 0;
+    src.value = {
+      file: async () => {
+        asked++;
+        if (text instanceof Error) {
+          throw text;
+        }
+        return text;
+      },
+    } as unknown as typeof src.value;
+    const said = async (all = [hunk("+guard()")], rev = "r2@b2") => {
+      takenOut("branch:x", rev, all);
+      await new Promise((ok) => setTimeout(ok, 0));
+      return takenOut("branch:x", rev, all).length;
+    };
+    const image = { ...hunk(), m: mark() };
+    expect(await said([image])).toBe(0);
+    expect(asked).toBe(0);
+    // With the same base, nothing else took it in
+    expect(await said([image], "r2@b1")).toBe(1);
+    expect(await said()).toBe(0);
+    // The last look above asked again, and that failed too
+    await new Promise((ok) => setTimeout(ok, 0));
+    text = "route()\n";
+    expect(await said()).toBe(1);
+  });
+
+  test("known to you, it turns no switch: the mark is as old as it was", () => {
+    // Both checked at r1; the guard went, and what's new at 20 was checked at r2, all but what came at 33
+    const next = changed([
+      [5, ["route()"]],
+      [20, ["twenty"]],
+      [33, ["new"]],
+    ]);
+    const u = of([next.f]);
+    const at20 = u.all[1]!;
+    const what = remember(u, new Set());
+    const marks = new Set([...had, at20]);
+    const its = {
+      ...checked([was.f]).marked,
+      [at20]: { rev: "r2", at: "2026-12-02T10:00:00Z", ...what(at20) },
+    };
+    const turned = (m: Record<string, Marked>) =>
+      movedOn(u, marks, m, new Map(), "r2");
+    expect(turned(its)).toBe(false);
+    reviewed.value = {
+      "branch:x": { marks: [...marks], marked: its, answers: {} },
+    };
+    src.value = {
+      saveReview: () => new Promise(() => {}),
+    } as unknown as typeof src.value;
+    const all = goneIn(reviewOf([next.f]), u, marks, its);
+    expect(all.map((g) => g.key)).toEqual([key]);
+    known("branch:x", all);
+    const after = reviewed.value["branch:x"]!.marked;
+    expect(after[key!]).toEqual({ ...its[key!], gone: true });
+    expect(turned(after)).toBe(false);
   });
 });

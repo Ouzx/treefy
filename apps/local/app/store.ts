@@ -814,7 +814,13 @@ export const askAt = (at?: ReadAt) =>
  */
 const texts = new Map<
   string,
-  { at: number; text: Promise<string | undefined>; done: boolean; got?: string }
+  {
+    at: number;
+    text: Promise<string | undefined>;
+    done: boolean;
+    got?: string;
+    failed?: true;
+  }
 >();
 const textKey = (path: string, at?: ReadAt) =>
   `${askAt(at)[0]}\u0000${at?.entry ?? ""}\u0000${at?.side ?? ""}\u0000${path}`;
@@ -838,11 +844,12 @@ export function readFile(
     text: Promise<string | undefined>;
     done: boolean;
     got?: string;
+    failed?: true;
   } = { at: Date.now(), text: Promise.resolve(undefined), done: false };
   const [of, side] = askAt(at);
   read.text = src.value.file(of, path, side).then(
     (t) => ((read.done = true), (read.got = t), t),
-    () => ((read.done = true), undefined)
+    () => ((read.done = true), (read.failed = true), undefined)
   );
   if (texts.size >= 400) {
     texts.delete(texts.keys().next().value!);
@@ -855,6 +862,10 @@ export function fileNow(path: string, at?: ReadAt): string | undefined | null {
   const hit = texts.get(textKey(path, at));
   return hit?.done ? hit.got : null;
 }
+
+/** Whether a file's last read failed: it may be there all the same. */
+export const failed = (path: string, at?: ReadAt) =>
+  !!texts.get(textKey(path, at))?.failed;
 
 /** The change a review shows: the entry's, or the commits of it picked (a commit, or a range of them), whose files the review reads. */
 export const shown = computed(() =>

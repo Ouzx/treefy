@@ -12,6 +12,7 @@ import { plural } from "../../shared/util";
 import {
   active,
   changeReview,
+  failed,
   marked,
   marks,
   name,
@@ -37,6 +38,9 @@ function placeIn(key: string) {
     : (/^(.*?):[^:]+(?::\d+)*(?::[+-]x)?$/s.exec(rest) ?? []);
   return { path, ...(node && { node }) };
 }
+
+/** A mark that remembers the lines it was of. */
+type Lined = Marked & { lines: string[] };
 
 const isChange = (l: string) =>
   (l[0] === "+" || l[0] === "-") && l.slice(1).trim() !== "";
@@ -72,11 +76,10 @@ export function goneIn(
     all,
     (g) => names.get(g.path) ?? g.path
   )) {
-    const pool = new Set(
-      its.flatMap((g) =>
-        g.node === undefined && g.m.lines
-          ? [{ g, lines: g.m.lines, at: g.m.at }]
-          : []
+    // By what each mark remembers, itself: lastReviewed compares two once, however many checks ask again
+    const pool = new Map(
+      its.flatMap(({ node, m }, i) =>
+        node === undefined && m.lines ? [[m as Lined, its[i]!] as const] : []
       )
     );
     /** Lets go of the versions some lines had before `at`, one from the other. */
@@ -84,7 +87,7 @@ export function goneIn(
       const before = pool.size
         ? lastReviewed(
             lines,
-            [...pool].filter((x) => x.at < at)
+            [...pool.keys()].filter((x) => x.at < at)
           )
         : undefined;
       if (before) {
@@ -97,11 +100,13 @@ export function goneIn(
       follow(lines, (had.has(k) && of[k]?.at) || "~");
     }
     const held = new Set(hunks.flatMap(([, { lines }]) => lines));
-    for (const x of [...pool].toSorted((a, b) => b.at.localeCompare(a.at))) {
+    for (const [x, g] of [...pool].toSorted(([a], [b]) =>
+      b.at.localeCompare(a.at)
+    )) {
       if (pool.has(x)) {
         follow(x.lines, x.at);
         if (!x.lines.filter(isChange).every((l) => held.has(l))) {
-          out.push(x.g);
+          out.push(g);
         }
       }
     }
@@ -134,24 +139,75 @@ const mayStay = (rev: string, now: string) => {
   const had = new Set(basesIn(rev));
   return basesIn(now).some((b) => !b || !had.has(b));
 };
-/** Whether a file's text holds what a check was of: a hunk's lines after the change, in a row; each of a node's. */
+/** Words with Markdown's own signs left out, as a check remembers them drawn or escaped, and the file has them as written. */
+const plain = (text: string) => text.replaceAll(/[`*\\]/g, "");
+/** The runs of lines a hunk adds, or takes out. */
+function runs(lines: readonly string[], sign: "+" | "-") {
+  const out: string[][] = [];
+  lines.forEach((l, i) => {
+    if (l[0] === sign) {
+      if (lines[i - 1]?.[0] !== sign) {
+        out.push([]);
+      }
+      out.at(-1)!.push(l.slice(1));
+    }
+  });
+  return out;
+}
+/**
+ * Whether a file, by its text, is still as what you checked left it: each of a node's lines there; a hunk's added ones, each run of
+ * them in a row, whatever became of the lines around; for one that only took lines out, those not there again.
+ */
 export function holds(text: string | undefined, { m, node }: Gone) {
   const lines = m.lines ?? [];
   if (node !== undefined) {
-    return lines.every((l) => text?.includes(l.trim()));
+    const said = text === undefined ? undefined : plain(text);
+    return lines.every((l) => said?.includes(plain(l).trim()));
   }
-  const after = lines.flatMap((l) =>
-    l[0] === "-" || l[0] === "\\" ? [] : [l.slice(1)]
-  );
-  return text === undefined
-    ? !after.length
-    : `\n${text}\n`.includes(`\n${after.join("\n")}\n`);
+  const has = (run: string[]) =>
+    text !== undefined && `\n${text}\n`.includes(`\n${run.join("\n")}\n`);
+  const added = runs(lines, "+");
+  return added.length ? added.every(has) : !runs(lines, "-").some(has);
 }
 
 /** What of it was looked for in its file, by its mark at a revision, and whether it's there. */
 const looked = signal<ReadonlyMap<string, boolean>>(new Map());
-const lookedAt = (rev: string, g: Gone) =>
+const lookedAt = (rev: string, g: Pick<Gone, "key">) =>
   `${name.value} ${active.value} ${rev} ${g.key}`;
+
+const reading = new Map<string, Promise<string | undefined>>();
+
+/**
+ * Of what the change at `rev` holds no more, what was taken out: where its base may have taken it in, its file is read to tell, and
+ * nothing is said till that's known.
+ */
+export const takenOut = (entry: string, rev: string, all: readonly Gone[]) =>
+  all.filter((g) => {
+    if (!mayStay(g.m.rev, rev)) {
+      return true;
+    }
+    // With no lines to look for, as a rename's or an image's, nothing tells that it was taken out
+    if (!g.m.lines) {
+      return false;
+    }
+    const key = lookedAt(rev, g);
+    const there = looked.value.get(key);
+    if (there === undefined) {
+      const at = { entry, side: "head" } as const;
+      const file = lookedAt(rev, { key: g.path });
+      // As it is at this revision, never as read a moment before it; many marks of one file ask once
+      const read = reading.get(file) ?? readFile(g.path, at, true);
+      reading.set(file, read);
+      void read.then((text) => {
+        reading.delete(file);
+        // One that couldn't be read says nothing, and is asked for again
+        if (text !== undefined || !failed(g.path, at)) {
+          looked.value = new Map(looked.peek()).set(key, holds(text, g));
+        }
+      });
+    }
+    return there === false;
+  });
 
 /** What you checked in the change on screen that's gone from it, and you haven't been shown. */
 const gone = signal<{ entry: string; rev: string; all: readonly Gone[] }>({
@@ -164,14 +220,13 @@ export const goneFrom = (entry: string, r: Review) =>
   gone.value.entry === entry && gone.value.rev === revOf(r)
     ? gone.value.all
     : [];
-/** You know of these: said no more, and each is as checked as it was, should the change hold it again. */
+/** You know of these: said no more, and each is as checked as it was, at the time it was, should the change hold it again. */
 export function known(entry: string, all: readonly Gone[]) {
   if (all.length) {
-    const at = new Date().toISOString();
     changeReview(
       {
         mark: Object.fromEntries(
-          all.map(({ key, m }) => [key, { ...m, at, gone: true as const }])
+          all.map(({ key, m }) => [key, { ...m, gone: true as const }])
         ),
       },
       entry
@@ -206,19 +261,7 @@ export function useGone(
     const rev = revOf(whole);
     return effect(() => {
       const [had, of] = [marks.value, marked.value];
-      const found = goneIn(whole, all.value, had, of).filter((g) => {
-        if (!g.m.lines || !mayStay(g.m.rev, rev)) {
-          return true;
-        }
-        const key = lookedAt(rev, g);
-        const there = looked.value.get(key);
-        if (there === undefined) {
-          void readFile(g.path, { entry, side: "head" }).then((text) => {
-            looked.value = new Map(looked.peek()).set(key, holds(text, g));
-          });
-        }
-        return there === false;
-      });
+      const found = takenOut(entry, rev, goneIn(whole, all.value, had, of));
       const was = gone.peek();
       if (
         was.entry !== entry ||

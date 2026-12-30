@@ -375,10 +375,13 @@ export function api(key?: string): Source {
         on
       ),
     async file(name, path, at) {
-      const r = await fetch(
-        `/api/file?${of(name)}&maybe=1&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ""}`
+      // 204 where there's no such file; any other no is one that couldn't be read
+      const r = await ok(
+        await fetch(
+          `/api/file?${of(name)}&maybe=1&path=${enc(path)}${at ? `&entry=${enc(at.entry)}&side=${at.side}` : ""}`
+        )
       );
-      return r.ok && r.status !== 204 ? r.text() : undefined;
+      return r.status === 204 ? undefined : r.text();
     },
     image: (name, path, at) =>
       `/api/image?${of(name)}&path=${enc(path)}${side(at)}${key ? `&key=${enc(key)}` : ""}`,

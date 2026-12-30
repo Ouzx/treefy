@@ -149,6 +149,19 @@ describe("reviewAt: a workspace and its inner repos read one review", () => {
     expect(at(f, "shop").marked["c:a.ts:1"]).toEqual(own);
   });
 
+  test("one you know is gone stays known, whichever repo of the two says it of the same check", () => {
+    const m = { rev: "s1", at: T(8), file: "a.ts", lines: ["+a"] };
+    const f = file({
+      "": {
+        marks: ["c:shop/a.ts:1"],
+        marked: { "c:shop/a.ts:1": { ...m, file: "shop/a.ts", gone: true } },
+      },
+      shop: { marks: ["c:a.ts:1"], marked: { "c:a.ts:1": m } },
+    });
+    expect(at(f, "").marked["c:shop/a.ts:1"]!.gone).toBe(true);
+    expect(at(f, "shop").marked["c:a.ts:1"]!.gone).toBe(true);
+  });
+
   test("the newest 400 a review remembers, as the page keeps them, its own marks last", () => {
     const many = (repo: string, from: number) =>
       Object.fromEntries(
