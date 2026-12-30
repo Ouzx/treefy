@@ -99,7 +99,28 @@ test("Diff comes back at its card and its scroll", async ({ page }) => {
 /** What a check left the other way, in the corner. */
 const leftover = (page: Page) => page.locator(".leftover");
 
-test("Diff: a press checks and the page stays; by a key it goes on down, and at the lowest it stays and says what's left above", async ({
+test("Diff: a press beside a check checks its card where it is, another picked till then, and says what's left above", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  const cards = page.locator(".chgpane .chg[data-hunk]");
+  const many = await cards.count();
+  await cards.first().locator(".ch").first().click();
+  const last = cards.last();
+  await last.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  const y = await top(page, ".diffpanes > .chgpane");
+  const zone = (await last.locator(".chz").boundingBox())!;
+  await page.mouse.click(zone.x + zone.width - 4, zone.y + zone.height / 2);
+  await expect(last).toHaveClass(/done/);
+  await expect(leftover(page)).toHaveText(`${many - 1} left above`);
+  await page.waitForTimeout(400);
+  expect(Math.abs((await top(page, ".diffpanes > .chgpane")) - y)).toBeLessThan(
+    3
+  );
+});
+
+test("Diff: a key checks and the page stays at the lowest, and says what's left above; from there it goes on down", async ({
   page,
 }) => {
   await start(page, `#diff?${STEEP}`);

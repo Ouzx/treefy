@@ -34,11 +34,18 @@ export function useLeft<P, T>(
   find: (at: P) => Around<T>,
   go: (to: T) => void
 ) {
-  const [stuck, stick] = useState<{ pick: unknown; at: P; down: boolean }>();
+  const [stuck, stick] = useState<{ at: P; down: boolean }>();
+  // The pick it stands by is the one drawn with it: a press beside a card's check picks the card and checks it at once
+  const by = useRef<{ stuck: typeof stuck; pick: unknown } | undefined>(
+    undefined
+  );
+  if (by.current?.stuck !== stuck) {
+    by.current = { stuck, pick };
+  }
   const go1 = useRef(go);
   go1.current = go;
   useLayoutEffect(() => {
-    const at = stuck && stuck.pick === pick ? stuck : undefined;
+    const at = by.current?.pick === pick ? stuck : undefined;
     const { above, below } = at ? find(at.at) : { above: [], below: [] };
     // What's left on the way you read is where the next check goes
     const list =
@@ -58,5 +65,5 @@ export function useLeft<P, T>(
     }
   });
   useLayoutEffect(() => () => void (leftOver.value = undefined), []);
-  return (at: P, down = true) => stick({ pick, at, down });
+  return (at: P, down = true) => stick({ at, down });
 }
