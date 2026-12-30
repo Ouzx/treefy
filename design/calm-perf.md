@@ -10,7 +10,8 @@ The overhaul reviewed, and made faster: the branch wt/calm over v0.44.1, on 2026
 ├── 6. Tried and dropped
 ├── 7. Not checked
 ├── 8. Yours to decide → each with what I'd do
-└── 9. What the third round costs → measured on 2026-12-27, once a rename was one node (ADR-169) and the pictures could move (ADR-170) → packages/core/src/same.ts#onlyChips, apps/local/app/modules/review/prose.ts#nameOf
+├── 9. What the third round costs → measured on 2026-12-27, once a rename was one node (ADR-169) and the pictures could move (ADR-170) → packages/core/src/same.ts#onlyChips, apps/local/app/modules/review/prose.ts#nameOf
+└── 10. What the fourth round costs → against v0.45.0, on 2026-12-30: a rule that slowed Review's scroll, and why a small change opens later than in v0.44.1 → apps/local/app/modules/review/Page.tsx#Page, apps/local/app/styles.test.ts
 ```
 
 Review was rebuilt around one tree, and the app cut to what a reviewer needs (ADR-153 to ADR-157). This is what two reviews of that found, and what each part costs before and after the speed-up that followed. The speed-up on v0.40.0 before it is in [[design/review-perf]].
@@ -207,7 +208,7 @@ For whoever changes Review or Diff next; each of these is one line to undo witho
 - **Cards aren't hidden from layout** as the rows are: it was tried, and a long step opened six times slower.
 - **Review's page draws a block as it comes near** (apps/local/app/modules/review/Page.tsx#Page), and what it asks where it is is what's in view, a dozen by halves (`apps/local/app/modules/review/eye.ts#lastAt`). What a block shows goes into its signature there, as a row's does.
 - **A card on a page of hundreds is drawn again for its own marks alone** (apps/local/app/modules/review/ChangeCard.tsx): read all the marks in it, and each check draws them all.
-- **No rule of the stylesheet goes by the block before** in a list that's drawn as you scroll, neither any sibling after any (`* + *`) nor one with an attribute (`.blk[data-on] + .blk`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame, and Review's page the same. Say it on the block itself.
+- **No rule of the stylesheet goes by the block before** in a list that's drawn as you scroll, neither any sibling after any (`* + *`) nor one with an attribute (`.blk[data-on] + .blk`): `.chglist > * + *` had every card styled again at each one drawn, 28 ms a frame, and Review's page the same. Say it on the block itself. Nor from an element to any after it (`~ *`), wherever that element is: a test refuses one.
 - **A long list comes from what's in view outward** (apps/local/app/shared/grow.tsx#Grow): Review's tree as it opens, and Diff's cards and a Wizard's long step as Since your last check turns, a few a frame, each by itself, so what's around isn't drawn again with them.
 - **A card of Diff goes by what it's drawn from** (apps/local/app/shared/grow.tsx#useKept): what a card shows goes into that list, and what a press in it does is asked of the page as it is then.
 - **An algorithm is one block of the page**, so it's capped at 60 cases (apps/local/app/modules/review/algorithms.ts#algosOf): past that each is a node by itself, drawn as it comes near.
@@ -304,3 +305,29 @@ The rows of the first section that aren't here are within 5 %, or a frame of 17 
 | The same at 2560 px, frames over 20 ms | 0.1 % | 1.0 % | not measured |
 
 So it's 2 to 4 % of a core with a card, and up to a fifth of one with none. Behind another window it stands still. A picture is drawn once, 38 to 48 ms at the blur of 12 on a 1440 px screen, 44 to 78 at 2560, whichever it is. Settings opens in 28 to 38 ms, again in 12 to 18, its six small pictures there in a quarter of a second the first time.
+
+## What the fourth round costs
+
+Round four (ADR-171) against v0.45.0, in the cloud session's container: four cores, no graphics card, about half as fast as the laptop above, so no number here is to be read beside those. The median of five runs of the page, of three of the rest, one version after another. "Before" is round four as it was first pushed.
+
+| The page | v0.44.1 | v0.45.0 | before | now |
+| --- | ---: | ---: | ---: | ---: |
+| 150 files' cards scrolled in Review, a slow frame (95th percentile) | 17 ms | 33 ms | 67 ms | 33 ms |
+| The same, the styling of a second and a half of it | – | – | 534 ms | 187 ms |
+| Review opened | 103 ms | 143 ms | 146 ms | 121 ms |
+| Review opened again | 77 ms | 100 ms | 121 ms | 100 ms |
+| Review of 150 files opened | 153 ms | 192 ms | 183 ms | 179 ms |
+| Diff of 150 files opened | – | 676 ms | – | 658 ms |
+| Wizard opened | – | 105 ms | – | 95 ms |
+| Overview's rows, from the address | 464 ms | 404 ms | 386 ms | 422 ms |
+| Nodes after twelve rounds of the views | 4,065 | 5,409 | 6,528 | 6,461 |
+
+Two runs of one build are up to 15 % apart here, some rows of a few frames more, so only the first four rows say anything.
+
+**A rule that slowed the scroll:** `.mo-title ~ *`, for the merge order's titles, had every card that a scroll brings into Review style the page again, though no title was on it. It colored nothing either: what comes after a title is its pen, which has its own color. It's gone, and a test refuses another (apps/local/app/styles.test.ts).
+
+**Why a small change opens later than in v0.44.1:** what's past the view was to be drawn a frame after the page shows, and was drawn in that same frame, before it: the effect that asks for the next frame runs before the first one is painted. It waits for one more now. Review's opening on a small change alone, fourteen times a run, to its first paint: 56 ms on v0.44.1, 82 before, 67 to 71 now; on 150 files 97, 122 and 106. What's left is the page itself: six cards where there were two, and the tree beside them.
+
+**The rest:** the processes of each answer, the server's start, its memory and its answers are as they were. A file saved with Overview open started 209 processes, from 118, as the project is at times read a second time, on both. The page's own files are 841 KB of JS at the start, from 812 (286 gzipped, from 275), and 223 KB of CSS, from 212. The commands took 5 to 25 % longer in one run of three, with the same processes; whether that is the machine wasn't looked into.
+
+**Tried and dropped:** every list of rows measured in one go once all of them are drawn, not each by itself: Review opened with 11 layouts for 15, and 1 to 5 ms sooner, no more than two runs differ.

@@ -70,7 +70,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.mo-title ~ *,
 .mo-named:has(> .mo-title) + .mo-main {
   color: var(--fg-2);
 }

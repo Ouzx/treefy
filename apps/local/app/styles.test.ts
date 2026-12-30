@@ -142,3 +142,8 @@ test("the top bar is as wide as the window, so Overview's scrollbar moves nothin
   expect(rule(".topbar")).toContain("width: calc(100 * var(--vw));");
   expect(rule(".shell")).toContain("overflow: clip;");
 });
+
+test("no rule goes from an element to any after it (~ *): each card a scroll brings would have the page styled again", () => {
+  const plain = css.replaceAll(/\/\*[\s\S]*?\*\//g, "");
+  expect(plain.match(/^.*~ \*.*$/gm)).toBeNull();
+});

@@ -496,9 +496,12 @@ export function Page({
     }
   });
   useEffect(() => {
-    const first = requestAnimationFrame(() => {
-      opened.current = true;
-      latest.current();
+    // Two frames on: the first asked for here is the one that shows the page, and what's past the view would hold it up
+    let wait = requestAnimationFrame(() => {
+      wait = requestAnimationFrame(() => {
+        opened.current = true;
+        latest.current();
+      });
     });
     const pane = box.current!;
     const on = () => latest.current();
@@ -508,7 +511,7 @@ export function Page({
     sized.observe(pane);
     sized.observe(root.current!);
     return () => {
-      cancelAnimationFrame(first);
+      cancelAnimationFrame(wait);
       pane.removeEventListener("scroll", on);
       sized.disconnect();
     };
