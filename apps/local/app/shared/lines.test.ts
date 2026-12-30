@@ -8,6 +8,7 @@ import {
   askFor,
   baseOf,
   columns,
+  endsSaid,
   gapsOf,
   startAsk,
   indentOf,
@@ -171,6 +172,13 @@ describe("pin: the places the next note points at, after lines of a file are pic
   });
 
   test("the same lines picked twice are one place", () => {
+    // Lines taken out are what they say, as the number is the next line's; never stretched from lines that are there
+    const gone = { file: "src/a.ts", lines: [4, 4], gone: true, quote: "x()" };
+    const on = { file: "src/a.ts", lines: [4, 4] as [number, number] };
+    const none = () => undefined;
+    const both = pin([on], "src/a.ts", 4, 4, true, none, "x()");
+    expect(both).toEqual([on, gone]);
+    expect(pin(both, "src/a.ts", 4, 4, false, none, "x()")).toEqual(both);
     expect(
       pin([{ file: "src/a.ts", lines: [4, 9] }], "src/a.ts", 9, 4, false)
     ).toEqual([{ file: "src/a.ts", lines: [4, 9] }]);
@@ -376,4 +384,17 @@ describe("askFor: a function read whole, opened as far as each gap holds it", ()
   test("a far stretch no change is in folds but at its ends", () => {
     expect(askFor(gap(101, 400), [1, 900], 900)).toEqual([20, 20]);
   });
+});
+
+test("endsSaid: what a change did to its lines' ends, where two lines drawn alike differ by that alone", () => {
+  const said = (...lines: string[]) => endsSaid([{ lines }]);
+  const no = "\\ No newline at end of file";
+  expect(said("-a", "-b", "+a\r", "+b\r")).toBe("CRLF line ends now");
+  expect(said(" x", "-a\r", "+a")).toBe("LF line ends now");
+  expect(said("-a", no, "+a")).toBe("a newline at its end now");
+  expect(said("-a", "+a", no)).toBe("no newline at its end now");
+  // Lines that differ say so themselves, and one that keeps its end is as it was
+  expect(said("-a", "+b", no)).toBe("");
+  expect(said("-a", no, "+a", "+b", no)).toBe("");
+  expect(said("-a", "+a ")).toBe("");
 });

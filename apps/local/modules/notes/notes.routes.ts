@@ -136,6 +136,7 @@ function flaw(x: unknown): string | undefined {
           "node",
           "file",
           "lines",
+          "gone",
           "symbol",
           "pr",
           "text",
@@ -171,6 +172,9 @@ function flaw(x: unknown): string | undefined {
       at.text !== "message"
     ) {
       return `${name}.text is description or message`;
+    }
+    if (at.gone !== undefined && !(at.gone === true && at.quote && at.file)) {
+      return `${name}.gone is true, for lines taken out, with their quote`;
     }
     if (at.quote !== undefined && !string(at.quote, 20_000)) {
       return `${name}.quote is at most 20000 characters`;

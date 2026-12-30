@@ -898,3 +898,31 @@ test.describe("on a phone, by touch", () => {
     expect(n!.at.quote).toContain("export");
   });
 });
+
+test("a note on lines the change took out has them, and says they are none of the file's now; no fix is suggested for them", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, DIFF);
+  const row = page.locator(".chgpane .cl.del").first();
+  const words = (await row.locator(".src").textContent())!;
+  const at = (await row.locator(".ln").first().boundingBox())!;
+  const sent = page.waitForRequest(
+    (r) =>
+      r.method() !== "GET" && new URL(r.url()).pathname.startsWith("/api/notes")
+  );
+  await page.mouse.move(at.x + 4, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.up();
+  await field(page).fill("Why did this go?");
+  await page.keyboard.press("Enter");
+  const note = (await sent).postDataJSON() as {
+    at: { gone?: true; quote?: string };
+  };
+  expect(note.at).toMatchObject({ gone: true, quote: words });
+  // One on a line that's there names it alone
+  const there = page.locator(".chgpane .cl.add").first();
+  await there.locator(".ln").last().click();
+  await expect(box(page)).toBeVisible();
+  await expect(box(page)).not.toContainText("taken out");
+});

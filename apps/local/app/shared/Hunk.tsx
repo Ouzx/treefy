@@ -422,6 +422,19 @@ export function dragLines(e: PointerEvent, file: string) {
   e.preventDefault();
   const a = lineOf(first);
   let b = a;
+  let to = first;
+  /** What the rows from the first to the last say, where the change took them all out; none for any other. */
+  const gone = () => {
+    // Old beside new, the other side's rows lie between them
+    const rows = [...box.querySelectorAll<HTMLElement>(".cl")].filter(
+      (r) => !(r.matches(".half") && r.dataset.line)
+    );
+    const [i, j] = [rows.indexOf(first), rows.indexOf(to)];
+    const its = rows.slice(Math.min(i, j), Math.max(i, j) + 1);
+    return i >= 0 && j >= 0 && its.every((r) => r.matches(".del"))
+      ? its.map((r) => r.querySelector(".src")?.textContent ?? "").join("\n")
+      : undefined;
+  };
   const lit = new Set<HTMLElement>();
   const light = (lo: number, hi: number, cls = "lpick") => {
     for (const r of lit) {
@@ -441,8 +454,11 @@ export function dragLines(e: PointerEvent, file: string) {
   };
   const move = (m: PointerEvent) => {
     const r = rowAt(document.elementFromPoint(m.clientX, m.clientY));
-    if (r && box.contains(r) && lineOf(r) !== b) {
-      ((b = lineOf(r)), light(Math.min(a, b), Math.max(a, b)));
+    if (r && box.contains(r)) {
+      to = r;
+      if (lineOf(r) !== b) {
+        ((b = lineOf(r)), light(Math.min(a, b), Math.max(a, b)));
+      }
     }
   };
   const up = () => {
@@ -454,7 +470,7 @@ export function dragLines(e: PointerEvent, file: string) {
     lit.clear();
     if (!sessionOpen.value) {
       const was = e.shiftKey ? last[0] : undefined;
-      last = pin(last, file, a, b, e.shiftKey, fromHere).slice(-1);
+      last = pin(last, file, a, b, e.shiftKey, fromHere, gone()).slice(-1);
       const [lo, hi] = last[0]!.lines!;
       light(lo, hi);
       const end = [...lit].find((r) => lineOf(r) === hi);
@@ -470,7 +486,15 @@ export function dragLines(e: PointerEvent, file: string) {
       });
       return;
     }
-    noteRefs.value = pin(noteRefs.value, file, a, b, e.shiftKey, fromHere);
+    noteRefs.value = pin(
+      noteRefs.value,
+      file,
+      a,
+      b,
+      e.shiftKey,
+      fromHere,
+      gone()
+    );
     // What went in glows a moment, the lines a shift stretched to included
     const [lo, hi] = noteRefs.value.at(-1)?.lines ?? [a, b];
     light(lo, hi, "lpinned");

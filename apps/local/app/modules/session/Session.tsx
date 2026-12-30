@@ -120,7 +120,7 @@ export function anchorWords(a?: Anchor) {
   }
   if (a.file) {
     parts.push(
-      `${a.file}${a.lines ? (a.lines[0] === a.lines[1] ? `:${a.lines[0]}` : `:${a.lines[0]}–${a.lines[1]}`) : a.symbol ? `#${a.symbol}` : ""}`
+      `${a.file}${a.lines ? (a.lines[0] === a.lines[1] ? `:${a.lines[0]}` : `:${a.lines[0]}–${a.lines[1]}`) : a.symbol ? `#${a.symbol}` : ""}${a.gone ? ", taken out" : ""}`
     );
   }
   return parts.join(" · ");
@@ -415,9 +415,11 @@ function Dock() {
   const menuBox = useRef<HTMLDivElement>(null);
   const menuBtn = useRef<HTMLButtonElement>(null);
   useLayer(menu, () => setMenu(false), [menuBox, menuBtn]);
-  // The lines the first chip names, which a fix can be suggested for; another there, and the one suggested goes
+  // The lines the first chip names, which a fix can be suggested for, but ones the change took out, as they're in no file now; another there, and the one suggested goes
   const lines =
-    refs[0]?.file && refs[0].lines && !refs[0].doc ? refs[0] : undefined;
+    refs[0]?.file && refs[0].lines && !refs[0].doc && !refs[0].gone
+      ? refs[0]
+      : undefined;
   const forKey = lines ? `${lines.file}:${lines.lines!.join("-")}` : "";
   useEffect(() => {
     if (fix && fix.for !== forKey) {

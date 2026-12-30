@@ -24,6 +24,8 @@ export interface Anchor {
   file?: string;
   /** First and last line, on the side after the change. */
   lines?: [number, number];
+  /** Lines the change took out: `quote` has them, and they stood right before `lines`. */
+  gone?: true;
   /** A symbol in `file`, as code references name one. */
   symbol?: string;
   /** A PR, pr:<number>, or a branch with none, branch:<name>; in a repo inside a workspace, with that repo's path (pr-id.ts). */
@@ -379,7 +381,7 @@ export const kindWord = (k: NoteKind) =>
   k === "fyi" ? "FYI" : k === "btw" ? "BTW" : k;
 
 const codeAt = (at: Anchor) =>
-  `${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
+  `${at.gone ? "lines taken out before " : ""}${at.file}${at.lines ? `:${at.lines[0]}${at.lines[1] > at.lines[0] ? `-${at.lines[1]}` : ""}` : at.symbol ? `#${at.symbol}` : ""}`;
 
 /** A change's text as a reader names it: `the description of PR app #7`, a node of a tree in it after it. */
 const textAt = (a: Anchor) => {

@@ -326,7 +326,12 @@ test("a sign that turns the order of code, or draws nothing, is said by its numb
   ).toBe(
     '<span style="color:red">if (admin<span class="unseen" data-is="U+202E">\u202E</span>) <span class="unseen" data-is="U+2066">\u2066</span>{</span>a<span class="unseen" data-is="U+200B">\u200B</span>b'
   );
-  // An emoji's own joiner stays its own
+  const unseen = (x: string) => paint([{ text: x }]).match(/data-is="[^"]+/g);
+  expect(unseen("a\u3164b\u200Dc\u00ADd\uFEFFe\u{E0041}f")).toEqual(
+    ["3164", "200D", "00AD", "FEFF", "E0041"].map((x) => `data-is="U+${x}`)
+  );
+  // Persian's own joiner stays its own, and an emoji's
+  expect(unseen("می\u200Cخواهم")).toBeNull();
   expect(paint([{ text: "👩\u200D🔧" }])).toBe("👩\u200D🔧");
 });
 

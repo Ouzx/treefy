@@ -189,6 +189,44 @@ export interface Row {
   after?: number;
 }
 
+/**
+ * What a change did to its lines' ends, in words, where two lines it drew alike differ by that alone: the CR that Windows ends one with,
+ * or the last line's own end; none for any other.
+ */
+export function endsSaid(hunks: readonly Pick<Hunk, "lines">[]) {
+  const out = new Set<string>();
+  for (const { lines } of hunks) {
+    const of = (sign: string) =>
+      new Set(lines.flatMap((l) => (l[0] === sign ? [l.slice(1)] : [])));
+    const [gone, come] = [of("-"), of("+")];
+    const cr = (from: ReadonlySet<string>, to: ReadonlySet<string>) =>
+      [...from].some((l) => to.has(`${l}\r`));
+    if (cr(gone, come)) {
+      out.add("CRLF line ends now");
+    }
+    if (cr(come, gone)) {
+      out.add("LF line ends now");
+    }
+    // git's note stands under the line that has no end
+    const bare = lines.flatMap((l, i) =>
+      l[0] === "\\" ? [lines[i - 1]?.[0]] : []
+    );
+    const last = (sign: string) =>
+      lines.findLast((l) => l[0] === sign)?.slice(1);
+    if (bare.length === 1 && last("-") === last("+")) {
+      out.add(
+        bare[0] === "-"
+          ? "a newline at its end now"
+          : bare[0] === "+"
+            ? "no newline at its end now"
+            : ""
+      );
+    }
+  }
+  out.delete("");
+  return [...out].join(", ");
+}
+
 /** Each line of a hunk's body numbered: a removed line only before the change, an added one only after it, the rest on both sides. */
 export function numbered(
   lines: readonly string[],
@@ -297,13 +335,23 @@ export function pin(
   a: number,
   b: number,
   more: boolean,
-  from: (at: Anchor) => Anchor["from"] = () => undefined
+  from: (at: Anchor) => Anchor["from"] = () => undefined,
+  /** The lines themselves, where the change took them out: no number after it is theirs. */
+  gone?: string
 ): Anchor[] {
   const picked = (at: Anchor): Anchor => {
     const its = from(at);
     return its ? { ...at, from: its } : at;
   };
   const last = refs.at(-1);
+  if (gone !== undefined) {
+    const lines: [number, number] = [Math.min(a, b), Math.max(a, b)];
+    return refs.some(
+      (r) => r.file === file && r.quote === gone && r.lines?.[0] === lines[0]
+    )
+      ? [...refs]
+      : [...refs, picked({ file, lines, gone: true, quote: gone })];
+  }
   if (more && last?.file === file && last.lines && !last.doc && !last.quote) {
     const start = last.lines[0];
     return [

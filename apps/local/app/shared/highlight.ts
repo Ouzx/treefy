@@ -40,18 +40,20 @@ export const escape = (s: string) =>
       ]!
   );
 
-/** Signs that turn the order of the words around them, or draw nothing at all: with them, code reads as other than it runs. */
-const UNSEEN =
-  "\\u061C\\u200B\\u200E\\u200F\\u202A-\\u202E\\u2060\\u2066-\\u2069";
-const HOLDS = new RegExp(`[${UNSEEN}]`);
-const EACH = new RegExp(`<[^>]*>|[${UNSEEN}]`, "g");
+/**
+ * Signs that turn the order of the words around them, or draw nothing at all: with them, code reads as other than it runs. A joiner
+ * after a letter of another script, or in an emoji, is a part of how that is written; after code's own, it hides. A BOM before one of prose's own marks is its (shared/chips.ts#INS_).
+ */
+const UNSEEN = String.raw`[\u00AD\u034F\u061C\u115F\u1160\u17B4\u17B5\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFFA0\u{E0000}-\u{E01EF}]|\uFEFF(?![\uE001\uE003])|(?<![^\x00-\x7F])[\u200C\u200D]`;
+const HOLDS = new RegExp(UNSEEN, "u");
+const EACH = new RegExp(`<[^>]*>|${UNSEEN}`, "gu");
 /** HTML with each such sign of its text said by its number, what it turns kept inside (shared/code.css); copied, the text is as it was. */
 export const seen = (html: string) =>
   HOLDS.test(html)
     ? html.replaceAll(EACH, (x) =>
-        x.length > 1
+        x[0] === "<"
           ? x
-          : `<span class="unseen" data-is="U+${x.charCodeAt(0).toString(16).toUpperCase().padStart(4, "0")}">${x}</span>`
+          : `<span class="unseen" data-is="U+${x.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}">${x}</span>`
       )
     : html;
 

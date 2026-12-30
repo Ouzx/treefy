@@ -13,7 +13,7 @@ import { Guard } from "../../shared/Guard";
 import { sideOf, sides, Split, twoSided } from "../../shared/Hunk";
 import type { Focus } from "../../shared/Hunk";
 import { Alert, Columns, PathIcon } from "../../shared/icons";
-import { between, columns, indentOf } from "../../shared/lines";
+import { between, columns, endsSaid, indentOf } from "../../shared/lines";
 import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
@@ -239,6 +239,7 @@ function Card({
   const status = [
     then ? `since your check, ${ago(then.at)}` : kind,
     its[0]!.i <= 0 && modeSaid(f),
+    !then && endsSaid(hs),
   ]
     .filter(Boolean)
     .join(", ");
