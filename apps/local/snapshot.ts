@@ -3,7 +3,7 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
-import { doubtsIn, nodes, parse, review } from "@treefy/core";
+import { doubtsIn, nodes, parse, review, submodules } from "@treefy/core";
 import type { Io, Review, Span } from "@treefy/core";
 
 import cli from "../cli/package.json";
@@ -11,7 +11,7 @@ import { fileKey } from "./app/types";
 import type { Commit, Snapshot, Tour } from "./app/types";
 import { basesOf, gh, prGraph } from "./modules/prs/prs";
 import { file, log, project } from "./shared/data";
-import { io } from "./shared/io";
+import { inside, io } from "./shared/io";
 import { doubts, home, prereview, tour, tourIn } from "./shared/notes";
 
 /** The paths the code references in spans name. */
@@ -31,12 +31,69 @@ const lines = (tree: string) =>
     ...n.notes.map((x) => x.spans),
   ]);
 
+/**
+ * An `Io` for which only what git tracks is there, and `holds`, whether it tracks a file: a page is made to be published, so a file git
+ * ignores, one not added yet, or what a tracked link leads to that is either, is no part of it, whoever asks. What a repo inside holds
+ * goes by that repo's own index, one that is no submodule's by none; a file you told git not to look at (skip-worktree,
+ * assume-unchanged) may say what no diff shows, so it isn't there either.
+ */
+function trackedOnly(given: Io) {
+  const lists = new Map<string, Promise<Set<string>>>();
+  const list = async (root: string) => {
+    const dirs = [root, ...(await submodules(given, root)).map(([d]) => d)];
+    const found = await Promise.all(
+      dirs.map(async (dir) => {
+        const top = realpathSync(dir);
+        const out = await given.git(["-C", dir, "ls-files", "-v", "-z"]);
+        // Each led by git's letter for it: H as the index has it, M in conflict
+        return out
+          .split("\0")
+          .filter((l) => /^[HM] /.test(l))
+          .map((l) => join(top, l.slice(2)));
+      })
+    );
+    return new Set(found.flat());
+  };
+  const holds = async (root: string, path: string) => {
+    const real = await inside(root, path);
+    if (!real) {
+      return false;
+    }
+    if (!lists.has(root)) {
+      lists.set(root, list(root));
+    }
+    return (await lists.get(root)!).has(real);
+  };
+  const only: Io = {
+    ...given,
+    git: async (args) =>
+      // What git would name of the files it doesn't track: a listing of them alone is empty
+      args.includes("--others")
+        ? ""
+        : given.git(
+            args.flatMap((a) =>
+              a === "--untracked"
+                ? []
+                : a.startsWith("--untracked-files=")
+                  ? ["--untracked-files=no"]
+                  : a === "-co"
+                    ? ["-c"]
+                    : [a]
+            )
+          ),
+    read: async (root, path) =>
+      (await holds(root, path)) ? given.read(root, path) : undefined,
+  };
+  return { only, holds };
+}
+
 /** One repo, as a page holds it: the project, a review of each entry with its tour, pre-review and doubts, the files those read, the flows and the files they name, the flows' logs, and its PRs. */
 async function gather(
-  io: Io,
+  given: Io,
   root: string,
   commits: number
 ): Promise<Snapshot["projects"][string]> {
+  const { only: io, holds } = trackedOnly(given);
   // The branches only origin has left out: a page holds no review of them, so it names none (ADR-121)
   const p = { ...(await project(io, root, commits)), remote: undefined };
   const { root: top, store } = await home(io, root);
@@ -81,11 +138,13 @@ async function gather(
       );
     }
   }
-  // The flows as the working tree holds them, and the files their code references name, where it has them
+  // The flows as the working tree holds them, and the files their code references name, those git tracks
   for (const path of new Set(
     p.catalog.flows.flatMap((f) => [f.path, ...lines(f.tree).flatMap(named)])
   )) {
-    keep(fileKey(path), await file(io, root, path));
+    if (await holds(root, path)) {
+      keep(fileKey(path), await file(io, root, path));
+    }
   }
   for (const f of p.catalog.flows) {
     logs[f.path] = await log(io, root, f.path);

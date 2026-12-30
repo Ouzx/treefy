@@ -366,6 +366,63 @@ describe("snapshot", () => {
     ).toBe(UTIL);
   });
 
+  test("holds only what git tracks: none it ignores or hasn't added, by a tree, a link, a worktree or a repo inside", async () => {
+    const lib = repo({ ".gitignore": ".env\n", "src/send.ts": "sent\n" });
+    const dir = repo({
+      ".gitignore": ".dev.vars\nkeys/\nsecret.png\n",
+      "src/util.ts": UTIL,
+      "src/set.ts": "tracked\n",
+      "docs/job.md": t(
+        "# Uploads",
+        "",
+        "```text",
+        "Upload job",
+        "├── its settings → `api/.dev.vars`, `src/link.ts`, `keys/a.ts`, `secret.png`",
+        "├── what is new → `src/loose.ts`, `src/set.ts`",
+        "├── a repo in it → `inner/src/in.ts`",
+        "└── send it → src/util.ts, `lib/src/send.ts`, `lib/.env`",
+        "```",
+        ""
+      ),
+    });
+    git(dir, "submodule", "add", "-q", lib, "lib");
+    symlinkSync("../api/.dev.vars", `${dir}/src/link.ts`);
+    git(dir, "add", ".");
+    git(dir, "commit", "-qm", "a link and a submodule");
+    git(dir, "update-index", "--skip-worktree", "src/set.ts");
+    const inner = { "src/in.ts": "HIDDEN in a repo inside\n" };
+    repo(inner, write(`${dir}/inner`, inner));
+    write(dir, {
+      "api/.dev.vars": "KEY=HIDDEN\n",
+      "keys/a.ts": "HIDDEN\n",
+      "secret.png": "HIDDEN",
+      "src/loose.ts": "HIDDEN\n",
+      "src/set.ts": "HIDDEN\n",
+      "docs/loose.md": DOC.replace("Upload job", "HIDDEN job"),
+      "lib/.env": "HIDDEN\n",
+      "lib/src/loose.ts": "HIDDEN\n",
+      "src/util.ts": `${UTIL}// edited\n`,
+    });
+    const html = await snapshot(io, [dir], { commits: 2, dist: build() });
+    expect(html).not.toContain("HIDDEN");
+    const p = data(html).projects[basename(dir)]!;
+    expect(Object.keys(p.files).filter((k) => !k.includes("commit:"))).toEqual([
+      fileKey("src/util.ts", {
+        entry: `worktree:~/${basename(dir)}`,
+        side: "head",
+      }),
+      fileKey("src/util.ts", {
+        entry: `worktree:~/${basename(dir)}`,
+        side: "base",
+      }),
+      fileKey("docs/job.md"),
+      fileKey("src/util.ts"),
+      fileKey("lib/src/send.ts"),
+    ]);
+    expect(html).not.toContain('loose.ts","status');
+    expect(p.project.catalog.flows.map((f) => f.path)).toEqual(["docs/job.md"]);
+  });
+
   test("holds no home or temp folder of this machine's, as each OS names them: $HOME and $TMPDIR, macOS's /Users/<name> and /var/folders", async () => {
     const dir = repo({
       "notes.md": t(
