@@ -45,6 +45,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │   │     its answer names the submodules checked out inside it and not served yet, by .gitmodules, to connect as repos of their own
 │   │   │     /api/pick opens the OS's own folder dialog and gives the folder picked, null when closed, 501 with none
 │   │   │     /api/open shows the app in its window at a project it serves and a route, else 404 or 400; JSON only (apps/local/modules/app/app.routes.ts#appRoutes)
+│   │   │     /api/visit opens a web page in the system's default browser, for a link the app window would keep in its own profile; http and https alone (ADR-171, apps/local/modules/app/open.ts#openPage)
 │   │   │     DELETE disconnects one, never the one it started with, and stops watching it
 │   │   │     the list kept for you outside any repo, written whole: repos.json in $XDG_CONFIG_HOME/treefy, else ~/.config/treefy
 │   │   │     /api/projects/order: GET them in your order, each with the served repo it's a submodule of; PUT {"names"} keeps an order (apps/local/modules/repos/order.ts#orderOf)
@@ -314,6 +315,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     every open PR has its change there, one idle or past the newest listed too (ADR-142) (apps/local/app/shared/prs.ts#remotesOf)
 │   │     the project switcher as wide as its longest name, up to 480 px, a longer one cut short and whole in its tooltip (apps/local/app/modules/shell/switcher.css)
 │   │     the change's name and its branches have all the room the bar leaves, the project's and the search beside it keeping theirs; the branches give way first, then the name, whole in its tooltip; where the app's size leaves the bar no more room than a narrow window's, the search is its sign alone too (ADR-170, apps/local/app/modules/shell/EntryMenu.tsx#EntryMenu, apps/local/app/modules/shell/topbar.css)
+│   │     GitHub's mark after the change's name opens its PR in your browser, as Shift and G does on every page that has the name; PRs in several repos, a menu of them in the order they merge; no PR, no mark, and none on a phone's bar (ADR-171, apps/local/app/modules/shell/EntryMenu.tsx#OnGitHub, apps/local/app/shared/where.ts#openPr)
 │   │     zen, a switch: Alt and Z or the box's Zen fold the top bar and the tabs away, the page's work area taking their height but for 14 px, and bring them back; no scroll, no pointer and no other page turns it (ADR-120, ADR-159) (apps/local/app/modules/shell/zen.ts#zen)
 │   │     in those 14 px, over nothing of the page, a tab as the session's: the page's name, and under the pointer or the keys Leave zen, which a press of it does (ADR-170, apps/local/app/modules/shell/ZenTab.tsx#ZenTab, apps/local/app/shared/edgetab.css)
 │   │     the setting Start in zen has the app open in it, but on a phone, which has no key to leave it by; away, the bars take no focus (apps/local/app/modules/shell/zen.ts, apps/local/app/modules/settings/Settings.tsx)
@@ -843,7 +845,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a card is drawn again for what it shows alone, not as another is picked or the list grows (apps/local/app/shared/grow.tsx#useKept)
 │   │     nothing past the window's edge on a phone, a long title, a commit's whole SHA, cut short (apps/local/app/modules/prs/prs.css)
 │   │     its PR's message in the corner Review has, over the end of the cards, shut till asked for: its title is in the header already (ADR-166, apps/local/app/modules/review/PrText.tsx#Message)
-│   │     Shift and P, or the box, opens and shuts it, and Shift and G its PR on GitHub; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
+│   │     Shift and P, or the box, opens and shuts it; a change with none says so (apps/local/app/modules/diff/Diff.tsx)
 │   │     opened with no card picked, the first card's first change in view once its file is read, not its file's first line; your own scroll, a key or a pick first wins (apps/local/app/shared/scroll.ts#landFirst)
 │   │     the verdict's buttons in its bar, always there, R and Shift and R too: kept by the change's entry, so a verdict given in either tab is the other's (apps/local/app/modules/review/Verdict.tsx#VerdictBar, apps/local/app/modules/review/Verdict.tsx#judgeKey)
 │   │     the keys as Review's changes side takes them: W and S a card at a time, Alt and the wheel or W and S a change at a time, Space, Enter twice the whole list, V, Shift and Q, F; its legend Review's (apps/local/app/shared/keys.ts#HELP, apps/local/app/modules/help/places.ts#placeOf)

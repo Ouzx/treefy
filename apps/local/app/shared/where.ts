@@ -3,6 +3,7 @@ import { repoIn, symbolLines } from "@treefy/core";
 
 import { project, readFile, reviews, route, src, toast } from "../store";
 import type { Side } from "../types";
+import { appWindow } from "./appwin";
 import { body } from "./derive";
 import { githubUrl, vscodeUrl } from "./editor";
 import { codeOf } from "./named";
@@ -71,11 +72,25 @@ export async function placeHere(): Promise<
   return undefined;
 }
 
-/** Goes to a link outside the app: an editor's in place, a web page in a new tab. */
-const visit = (url: string) =>
-  url.startsWith("vscode:")
-    ? Object.assign(document.createElement("a"), { href: url }).click()
-    : void open(url, "_blank", "noopener");
+/**
+ * Goes to a link outside the app: an editor's in place, a web page in a new tab of your browser. The app window's own new tab is in
+ * treefy's browser profile, where you're signed in nowhere (ADR-076), so there the server has the system open it.
+ */
+function visit(url: string) {
+  if (url.startsWith("vscode:")) {
+    return Object.assign(document.createElement("a"), { href: url }).click();
+  }
+  const tab = () => void open(url, "_blank", "noopener");
+  const { visit: outside } = src.value;
+  if (outside && appWindow(location.search, false)) {
+    return void outside(url).catch(tab);
+  }
+  tab();
+}
+
+/** Opens a change's PR on GitHub, as its button in the top bar, Shift and G and the box do; a change with none says so. */
+export const openPr = (url: string | undefined) =>
+  url ? visit(url) : toast("This change has no PR on GitHub");
 
 /**
  * `.`: VS Code at the line you're on, in the working tree it's in: a worktree's, or the one its branch is checked out in. A

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import type { Entry, Project } from "../types";
 import { githubUrl, vscodeUrl } from "./editor";
@@ -21,7 +21,7 @@ const visited: string[] = [];
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 (globalThis as { open?: unknown }).open = (url: string) => visited.push(url);
-const { here, openInEditor, openOnGitHub } = await import("./where");
+const { here, openInEditor, openOnGitHub, openPr } = await import("./where");
 const { project, route, src, toasts } = await import("../store");
 
 const GITHUB = "https://github.com/someone/ws";
@@ -124,4 +124,36 @@ test("Open on GitHub in a submodule: its own page, the file at its path in it, o
   // A repo inside that one, its origin elsewhere, has no page to go to
   expect(await from("", "lib/deep/a.ts", openOnGitHub)).toBeUndefined();
   expect(toasts.value.at(-1)?.text).toBe("This repo's origin isn't on GitHub");
+});
+
+test("a PR opens in your browser: from the app window by the system, a new tab where that fails or in a tab; none is said", async () => {
+  const pr = "https://git.tea.example/shop/tea-timer/pull/12";
+  const had = src.value;
+  const outside: string[] = [];
+  let down = false;
+  const at = (search: string) =>
+    vi.stubGlobal("location", { ...globalThis.location, search });
+  src.value = {
+    visit: async (url: string) => {
+      if (down) {
+        throw new Error("no answer");
+      }
+      outside.push(url);
+    },
+  } as never;
+  visited.length = 0;
+  at("?app=1");
+  openPr(pr);
+  expect([outside, visited]).toEqual([[pr], []]);
+  down = true;
+  openPr(pr);
+  await vi.waitFor(() => expect(visited).toEqual([pr]));
+  at("");
+  down = false;
+  openPr(pr);
+  expect([outside, visited]).toEqual([[pr], [pr, pr]]);
+  openPr(undefined);
+  expect(toasts.value.at(-1)?.text).toBe("This change has no PR on GitHub");
+  vi.unstubAllGlobals();
+  src.value = had;
 });

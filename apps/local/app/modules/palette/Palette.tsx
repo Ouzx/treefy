@@ -75,7 +75,7 @@ import { Keys } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { useSearched } from "../../shared/used";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
-import { openInEditor, openOnGitHub } from "../../shared/where";
+import { openInEditor, openOnGitHub, openPr } from "../../shared/where";
 import {
   boxQuery,
   COLORS,
@@ -106,7 +106,6 @@ import { stay } from "../find/stay";
 import { openLegend } from "../help/Legend";
 import { canTour, openTours, startTour } from "../help/Tour";
 import { readPrs, sync } from "../prs/Prs";
-import { openPr } from "../review/Review";
 import { goView, prsRead } from "../shell/Shell";
 import { zen } from "../shell/zen";
 

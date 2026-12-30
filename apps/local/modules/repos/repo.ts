@@ -441,6 +441,7 @@ export interface Served {
   gh: Gh;
   pick: () => Promise<string | undefined>;
   launch: (path: string) => void;
+  visit: (url: string) => void;
   version: string;
   open: (project?: string, route?: string) => void;
   /** A page says whether it is the window in front. */

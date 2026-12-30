@@ -98,11 +98,11 @@
   }
 }
 /* In a full bar the names give way, never a button */
-.bar > .iconbtn {
+.bar > :is(.iconbtn, :has(> span > .onhub)) {
   flex: none;
 }
 /* Where the app's size leaves the bar no more room than a narrow window's, which no media query sees, the search is its sign alone too */
-@container bar (max-width: 840px) {
+@container bar (max-width: 880px) {
   .seek {
     width: calc(36px + 8px + var(--timer));
   }
@@ -110,10 +110,13 @@
     display: none;
   }
 }
-/* A phone's bar has no timer, and the search is its sign alone */
+/* A phone's bar has no timer, and the search is its sign alone; nor GitHub's mark, whose menu its key still opens, with no room for it */
 @media (max-width: 560px) {
   .seek {
     width: auto;
+  }
+  .bar > :has(> span > .onhub) {
+    margin-left: -8px;
   }
 }
 .switch:hover {

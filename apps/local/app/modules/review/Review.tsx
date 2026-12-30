@@ -418,8 +418,7 @@ function Workspace({
     );
     return u.all.filter((k) => !away.has(k));
   };
-  // R approves, Shift and R asks for changes, each pressed again taking it back; Shift and G opens its PR on GitHub, Shift and P the
-  // PR's message, C the commits
+  // R approves, Shift and R asks for changes, each pressed again taking it back; Shift and P opens the PR's message, C the commits
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       // Nothing open over the page, but C closing the commits picker it opened
@@ -429,20 +428,12 @@ function Workspace({
       ) {
         return;
       }
-      const k = which(e, [
-        "commits",
-        "approve",
-        "changes",
-        "github",
-        "description",
-      ]);
+      const k = which(e, ["commits", "approve", "changes", "description"]);
       if (!k) {
         return;
       }
       e.preventDefault();
-      if (k === "github") {
-        openPr(prs[0]?.url);
-      } else if (k === "description") {
+      if (k === "description") {
         message.flip();
       } else if (k === "commits") {
         if (entry?.target.kind === "branch") {
@@ -528,9 +519,3 @@ function Workspace({
     </div>
   );
 }
-
-/** Opens a change's PR on GitHub, as Shift and G and the box do in Review; a change with none says so. */
-export const openPr = (url: string | undefined) =>
-  url
-    ? void open(url, "_blank", "noopener")
-    : toast("This change has no PR on GitHub");

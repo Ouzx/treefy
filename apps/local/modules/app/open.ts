@@ -157,6 +157,16 @@ export function showApp(
   return start("xdg-open", [snapBrowser() ? bare : page]);
 }
 
+/** Opens a web page in the OS's default browser; on Windows as showApp does there, never by a shell, which reads an address's & and %. */
+export const openPage = (
+  url: string,
+  start: (cmd: string, args: string[]) => unknown = run,
+  platform: string = process.platform
+) =>
+  platform === "win32"
+    ? start("rundll32", ["url.dll,FileProtocolHandler", url])
+    : start(platform === "darwin" ? "open" : "xdg-open", [url]);
+
 /**
  * Opens a file in the OS's default app for its type: xdg-open on Linux, open on a Mac, Explorer on Windows, which opens it as a
  * double-click does with no shell to read its name, as `start` would. The path is an absolute one the server checked.

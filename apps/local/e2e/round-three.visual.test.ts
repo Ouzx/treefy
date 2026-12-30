@@ -165,7 +165,7 @@ test("the bar's change switcher: its title and branch whole while there's room, 
     "title",
     /^#12 feat\(accounts\).* tea shop\n.*wt\/steep-alarm → main$/
   );
-  await page.setViewportSize({ width: 1240, height: 900 });
+  await page.setViewportSize({ width: 1300, height: 900 });
   expect([await cut(page, title), await cut(page, sub)]).toEqual([false, true]);
   const search = (await page.locator(".topbar .search").boundingBox())!.width;
   await page.setViewportSize({ width: 960, height: 900 });

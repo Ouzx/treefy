@@ -2,10 +2,10 @@ import { fail } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import type { Served } from "../repos/repo";
 
-/** The app's run: its version, its end, and its window shown at a project and a route. */
+/** The app's run: its version, its end, its window shown at a project and a route, and a web page shown in your browser. */
 export async function appRoutes(
   { req, url }: Ask,
-  { version, started, end, repos, open, front }: Served
+  { version, started, end, repos, open, visit, front }: Served
 ): Promise<Response | undefined> {
   switch (`${req.method} ${url.pathname}`) {
     case "GET /api/version": {
@@ -49,6 +49,17 @@ export async function appRoutes(
         return fail(400, "a route is a view and its query, as review?entry=…");
       }
       open(wanted as string | undefined, route as string | undefined);
+      return new Response(null, { status: 204 });
+    }
+    case "POST /api/visit": {
+      // A web page alone, by its whole address: the system would open a file or start a program by another
+      const { url: to } = ((await req.json().catch(() => undefined)) ??
+        {}) as Record<string, unknown>;
+      const page = typeof to === "string" ? URL.parse(to) : null;
+      if (!page || !/^https?:$/.test(page.protocol)) {
+        return fail(400, 'a web page is {"url": "https://…"}');
+      }
+      visit(page.href);
       return new Response(null, { status: 204 });
     }
   }

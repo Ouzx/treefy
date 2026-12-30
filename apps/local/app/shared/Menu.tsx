@@ -21,7 +21,14 @@ export function Menu({
   align?: "left" | "right";
   label: string;
   /** What it is, in the recorder's words: its label may name a file. */
-  name: "change" | "project" | "noise" | "beside" | "symbols" | "repo";
+  name:
+    | "change"
+    | "project"
+    | "noise"
+    | "beside"
+    | "symbols"
+    | "repo"
+    | "github";
 }) {
   const [open, setOpen] = useState(false);
   // Told as it closes: whether anything in it was picked

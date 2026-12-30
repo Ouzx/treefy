@@ -20,7 +20,7 @@ import cli from "../cli/package.json";
 import { build, fresh, sources } from "./build";
 import { appRoutes } from "./modules/app/app.routes";
 import { asset, built, embedded } from "./modules/app/assets";
-import { openFile, showApp } from "./modules/app/open";
+import { openFile, openPage, showApp } from "./modules/app/open";
 import { backgroundRoutes } from "./modules/background/background.routes";
 import { codeRoutes } from "./modules/code/code.routes";
 import { drawRoutes } from "./modules/draw/draw.routes";
@@ -183,6 +183,7 @@ export async function serve({
   show,
   front,
   launch = openFile,
+  visit = openPage,
   warm = true,
   version = cli.version,
   quit = () => process.exit(0),
@@ -200,6 +201,8 @@ export async function serve({
   front?: (on: boolean) => void;
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
   launch?: (path: string) => void;
+  /** Opens a web page in the OS's default browser (open.ts#openPage); a test gives its own here too. */
+  visit?: (url: string) => void;
   warm?: boolean;
   /** The version of treefy it is, @treefy/cli's: a second treefy app of another one asks it to step aside. */
   version?: string;
@@ -317,6 +320,7 @@ export async function serve({
     gh,
     pick,
     launch,
+    visit,
     version,
     open,
     front: (page, on) => {
