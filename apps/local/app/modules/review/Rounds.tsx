@@ -7,6 +7,7 @@ import { hit, inField } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { plural } from "../../shared/util";
 import { marked, name, revNow, route, src } from "../../store";
+import { PlainLines } from "./gone";
 
 /** The commit a revision of one repo is at, whatever it's compared with (core's marks.ts#revOf). */
 const headOf = (rev = "") => rev.split("@")[0]!;
@@ -134,23 +135,10 @@ function Interdiff({
                 <div class="ch">
                   <span class="fp">{f.path}</span>
                 </div>
-                <div class="lines">
-                  {f.hunks.flatMap((h, i) =>
-                    body(h.lines).map((l, k) => (
-                      <div
-                        key={`${i}:${k}`}
-                        class={`cl ${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""} ${l[0] !== " " && base.has(l.slice(1)) ? "sbase" : ""}`}
-                      >
-                        <span class="ln" />
-                        <span class="ln" />
-                        <span class="mk">
-                          {l[0] === "-" ? "−" : l[0] === "+" ? "+" : ""}
-                        </span>
-                        <span class="src">{l.slice(1)}</span>
-                      </div>
-                    ))
-                  )}
-                </div>
+                <PlainLines
+                  lines={f.hunks.flatMap((h) => body(h.lines))}
+                  quiet={(l) => l[0] !== " " && base.has(l.slice(1))}
+                />
               </div>
             ))}
           </>

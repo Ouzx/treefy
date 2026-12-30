@@ -165,11 +165,11 @@ describe("sceneOf: what a workspace's reviews stand on, and the stamps of it", (
         )
       ).changed
     ).toContain(`commit:${inside}`);
-    // How the checkout has git read files, uncommitted: a branch's own diff too
+    // How the checkout has git read files, uncommitted, hides no line of a branch's
     expect(
       (await after(() => write(w.top, { ".gitattributes": "*.ts -diff\n" })))
         .changed
-    ).toContain("branch:wt/a");
+    ).not.toContain("branch:wt/a");
     await after(() => rmSync(join(w.top, ".gitattributes")));
     // Main moves on, here, and as a fetch brings it; origin says which branch is its default
     await after(() =>

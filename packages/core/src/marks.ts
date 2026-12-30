@@ -80,24 +80,26 @@ export function mustReads(r: Review): Set<string> {
 /** A doc's sections by the node each is of. */
 const sectionsOf = (doc: DocChange) =>
   grouped(doc.sections, (s) => s.node ?? "");
-/** The mark of a node's words: the doc, its name, and what its line, notes and section, one of `sections`, say. */
+/** The mark of a node's words: the doc, its name, and what its line, notes and section, one of `sections`, say; `also` tells it from another that says the same. */
 const nodeMark = (
   doc: DocChange,
   id: string,
   n: Node,
-  sections: ReturnType<typeof sectionsOf>
+  sections: ReturnType<typeof sectionsOf>,
+  also = ""
 ) => {
   const text = [
     `${n.diff ?? " "}${textOf(n.spans)}`,
     ...n.notes.map((x) => `${x.diff ?? " "}${textOf(x.spans)}`),
     ...(sections.get(id) ?? []).flatMap((s) => s.lines),
   ].join("\n");
-  return `n:${doc.path}#${name(n)}:${hash(text)}`;
+  return `n:${doc.path}#${name(n)}:${hash(`${text}${also}`)}`;
 };
 
 /**
  * Each change of words in a doc, by its mark and the node it's read with: a node whose line, notes or section changed, whatever code its
  * hunks are checked as, but one whose chips alone did (`chipsIn`); and the sections no node holds, once some of them changed, with the first node. A blank line is nothing to read.
+ * Of nodes of one name that say the same, each is its own to check: the first has the mark it would have alone, the next ones another.
  */
 export function wordMarks(
   doc: DocChange,
@@ -106,6 +108,13 @@ export function wordMarks(
   const sections = sectionsOf(doc);
   const loose = sections.get("") ?? [];
   const chips = onlyChips(doc, tree);
+  const times = new Map<string, number>();
+  const markOf = (id: string, n: Node) => {
+    const mark = nodeMark(doc, id, n, sections);
+    const before = times.get(mark) ?? 0;
+    times.set(mark, before + 1);
+    return before ? nodeMark(doc, id, n, sections, `\0${before + 1}`) : mark;
+  };
   return nodes(tree).flatMap(([id, n], i) => {
     const changed =
       !chips.has(id) &&
@@ -113,7 +122,7 @@ export function wordMarks(
         n.notes.some((x) => x.diff) ||
         !!sections.get(id)?.some((s) => s.change));
     return [
-      ...(changed ? [{ node: id, mark: nodeMark(doc, id, n, sections) }] : []),
+      ...(changed ? [{ node: id, mark: markOf(id, n) }] : []),
       ...(i === 0 && loose.some((s) => s.change)
         ? [
             {
@@ -204,27 +213,25 @@ export function checksOf(
       };
     })
   );
-  // Two nodes of one name that say the same have one mark, as one check
-  const words = new Map<string, Check>();
+  const words: Check[] = [];
   for (const { doc, tree, now } of trees.values()) {
     const read = mustRead(tree, doc.pairs);
     const byId = new Map(nodes(tree));
     for (const { node, mark } of wordMarks(doc, tree)) {
-      const was = words.get(mark);
-      words.set(mark, {
+      words.push({
         mark,
         done: marks.has(mark),
-        ...((read.has(node) || was?.must) && { must: true as const }),
+        ...(read.has(node) && { must: true as const }),
         ...(byId.get(node)!.diff === "-" &&
           !now.has(node) && { gone: true as const }),
-        nodes: [...(was?.nodes ?? []), at(doc.path, node)],
+        nodes: [at(doc.path, node)],
       });
     }
   }
   const chips = chipsIn(r);
   return [
     ...code,
-    ...words.values(),
+    ...words,
     ...(chips
       ? [
           {
@@ -292,15 +299,18 @@ export interface Seen {
 }
 
 /**
- * When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file and the lines it marked. One
- * made with the last thing left to check in its file, `whole`: how many things the file held then.
+ * When a mark was made (ISO 8601), at what revision of its change (`revOf`), and for a code change its file, the path that had before a
+ * rename (`from`), and the lines it marked. One made with the last thing left to check in its file, `whole`: how many things the file
+ * held then. `gone`: you know that the change holds it no more.
  */
 export interface Marked {
   rev: string;
   at: string;
   file?: string;
+  from?: string;
   lines?: string[];
   whole?: number;
+  gone?: true;
 }
 
 /**
@@ -313,6 +323,41 @@ export interface Reviewed {
   answers: Record<string, string>;
   verdict?: Verdict;
   seen?: Seen;
+}
+
+export const sameLines = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((l, i) => l === b[i]);
+
+/**
+ * Your marks as they hold in a review: all but one that a change has now which isn't the one you checked. A mark's hash is short, so
+ * other lines can be written to have it, and it says nothing of a renamed file's old path: what the mark remembers tells. One that
+ * remembers neither holds as it is. Only the files marked are looked at, and only those that moved hashed.
+ */
+export function marksFor(
+  r: Pick<Review, "files"> | undefined,
+  mine: Pick<Reviewed, "marks" | "marked"> | undefined
+): Set<string> {
+  const out = new Set(mine?.marks);
+  const files = new Map(r?.files.map((f) => [f.path, f]));
+  for (const [mark, m] of Object.entries(mine?.marked ?? {})) {
+    const f = files.get(m.file ?? "");
+    if (!f || !(m.lines || m.from)) {
+      continue;
+    }
+    const { lines } = m;
+    const same = (h?: Hunk) => !lines || (!!h && sameLines(lines, h.lines));
+    const moved = !!m.from && m.from !== f.from;
+    if (!moved && f.hunks.some(same)) {
+      continue;
+    }
+    const i = (f.hunks.length ? [...f.hunks.keys()] : [-1]).find(
+      (at) => changeMark(f, at) === mark
+    );
+    if (i !== undefined && (moved || !same(f.hunks[i]))) {
+      out.delete(mark);
+    }
+  }
+  return out;
 }
 
 /**
@@ -461,27 +506,62 @@ export function turnOf({
  * A hunk as a diff from what it was when you checked it: from its lines then and now, the lines of the file that came since (`+`), those
  * gone since (`-`) and those as you left them. Both are diffs from the change's base, so a line is in the file at either time unless its
  * hunk takes it away; one only the hunk's lines around it have, or no longer have, is the file's own at both.
+ * What moved past either end of the hunk now, as a line it took away and that's back, is shown in its place, with the file's lines between:
+ * `room` lines at most, up to the hunks before and after it. `above`: how many of the file's lines now come before the hunk's first.
  */
 export function movedSince(
   then: readonly string[],
-  now: readonly string[]
-): string[] {
-  const lines = (list: readonly string[]) => list.filter((l) => l[0] !== "\\");
-  return merge(
-    lines(then),
-    lines(now),
-    (a, b) => a.slice(1) === b.slice(1)
-  ).flatMap(({ a, b }) => {
-    // Past what the hunk holds now, only a line of its own that's gone says something
-    if (b === undefined) {
-      return a[0] === "+" ? [`-${a.slice(1)}`] : [];
+  now: readonly string[],
+  room: { above: number; below: number } = { above: Infinity, below: Infinity }
+): { lines: string[]; above: number } {
+  const own = (list: readonly string[]) => list.filter((l) => l[0] !== "\\");
+  const steps = merge(own(then), own(now), (a, b) => a.slice(1) === b.slice(1));
+  const first = steps.findIndex((s) => s.b !== undefined);
+  const last = steps.findLastIndex((s) => s.b !== undefined);
+  /** What was past an end of the hunk now, from it outwards: up to the last of its lines that says something. */
+  const past = (list: readonly (string | undefined)[], most: number) => {
+    const out: string[] = [];
+    let [held, end] = [0, 0];
+    for (const l of list) {
+      if (held >= most) {
+        break;
+      }
+      out.push(
+        `${l![0] === "+" ? "-" : l![0] === "-" ? "+" : " "}${l!.slice(1)}`
+      );
+      held += Number(l![0] !== "+");
+      end = l![0] === " " ? end : out.length;
     }
-    const [was, is] = [
-      a === undefined ? b[0] !== "+" : a[0] !== "-",
-      b[0] !== "-",
-    ];
-    return was || is ? [`${was ? (is ? " " : "-") : "+"}${b.slice(1)}`] : [];
-  });
+    return out.slice(0, end);
+  };
+  const above = past(
+    steps
+      .slice(0, Math.max(first, 0))
+      .map((s) => s.a)
+      .toReversed(),
+    room.above
+  ).toReversed();
+  const below = past(
+    steps.slice(last + 1).map((s) => s.a),
+    room.below
+  );
+  const lines = steps
+    .slice(Math.max(first, 0), last + 1)
+    .flatMap(({ a, b }) => {
+      // One the hunk no longer holds, with lines of it on both sides, is out of the file
+      if (b === undefined) {
+        return a[0] === "+" ? [`-${a.slice(1)}`] : [];
+      }
+      const [was, is] = [
+        a === undefined ? b[0] !== "+" : a[0] !== "-",
+        b[0] !== "-",
+      ];
+      return was || is ? [`${was ? (is ? " " : "-") : "+"}${b.slice(1)}`] : [];
+    });
+  return {
+    lines: [...above, ...lines, ...below],
+    above: above.filter((l) => l[0] !== "-").length,
+  };
 }
 
 /**

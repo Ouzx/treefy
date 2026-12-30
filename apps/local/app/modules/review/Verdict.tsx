@@ -33,6 +33,7 @@ import { MAYBE, VIEWED_AT_ONCE } from "../../types";
 import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
+import { goneFrom, goneSaid, known } from "./gone";
 import { tooNew } from "./news";
 
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -452,10 +453,11 @@ const sure = signal<
 const WAITS = 6000;
 const SLIP = 250;
 
-/** Whether an approval may go: with files not read, it says how many and takes a second press. */
+/** Whether an approval may go: with files not read, or something you checked gone unseen, it says how many and takes a second press. */
 function isSure(entry: string, r: Review) {
   const { left, total } = unread(r);
-  if (!left) {
+  const gone = goneFrom(entry, r);
+  if (!left && !gone.length) {
     return true;
   }
   const rev = revOf(r);
@@ -465,9 +467,15 @@ function isSure(entry: string, r: Review) {
       return false;
     }
     sure.value = undefined;
+    known(entry, gone);
     return true;
   }
-  const says = `${left} of ${total} files not read`;
+  const says = [
+    left && `${left} of ${total} files not read`,
+    gone.length && goneSaid(gone.length),
+  ]
+    .filter(Boolean)
+    .join(", ");
   const now = { entry, rev, at: performance.now(), says };
   sure.value = now;
   setTimeout(() => sure.value === now && (sure.value = undefined), WAITS);

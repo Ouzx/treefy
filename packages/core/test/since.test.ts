@@ -19,36 +19,56 @@ describe("movedSince: a hunk as a diff from what it was when you checked it", ()
       movedSince(
         [" a", "-old", "+one", "+two", " z"],
         [" a", "-old", "+one", "+2", "+three", " z"]
-      )
+      ).lines
     ).toEqual([" a", " one", "-two", "+2", "+three", " z"]);
   });
 
   test("a line the change takes away only now is removed, one it no longer takes away is back", () => {
     expect(
-      movedSince([" a", " b", "-c", " d"], [" a", "-b", " c", " d"])
+      movedSince([" a", " b", "-c", " d"], [" a", "-b", " c", " d"]).lines
     ).toEqual([" a", "-b", "+c", " d"]);
   });
 
   test("a hunk grown past what you read: the lines around it now are the file's, what it changes there is new", () => {
     expect(
-      movedSince([" a", "+b", " c"], [" a", "+b", " c", "-d", "+e", " f"])
+      movedSince([" a", "+b", " c"], [" a", "+b", " c", "-d", "+e", " f"]).lines
     ).toEqual([" a", " b", " c", "-d", "+e", " f"]);
     // And one that shrank says nothing of the lines it no longer holds
     expect(
-      movedSince([" a", "+b", " c", " d"], [" a", "+b", "+x", " c"])
+      movedSince([" a", "+b", " c", " d"], [" a", "+b", "+x", " c"]).lines
     ).toEqual([" a", " b", "+x", " c"]);
   });
 
   test("only lines around it moved, as a rebase brings them: nothing of its own did", () => {
     expect(
-      movedSince([" a", "-b", "+c", " d"], [" other", "-b", "+c", " d"])
+      movedSince([" a", "-b", "+c", " d"], [" other", "-b", "+c", " d"]).lines
     ).toEqual([" other", " c", " d"]);
   });
 
   test("a file's last line without its newline is no line", () => {
     expect(
-      movedSince(["+a", "\\ No newline at end of file"], ["+a", "+b"])
+      movedSince(["+a", "\\ No newline at end of file"], ["+a", "+b"]).lines
     ).toEqual([" a", "+b"]);
+  });
+
+  test("a line you saw taken away that's back since, past the hunk's end as it is now, is said in its place; so is one before it", () => {
+    const then = [" 9", "+x = 1", " 10", " 11", " 12", " 13", "-throw", " 15"];
+    expect(movedSince(then, [" 9", "+x = 2", " 10", " 11", " 12"])).toEqual({
+      lines: [" 9", "-x = 1", "+x = 2", " 10", " 11", " 12", " 13", "+throw"],
+      above: 0,
+    });
+    const back = [" 1", "-throw", " 3", " 4", " 5", " 6", "+x = 1", " 7"];
+    expect(movedSince(back, [" 4", " 5", " 6", "+x = 2", " 7"])).toEqual({
+      lines: ["+throw", " 3", " 4", " 5", " 6", "-x = 1", "+x = 2", " 7"],
+      above: 2,
+    });
+  });
+
+  test("never past the hunks beside it: one hunk that is two now says nothing of the other's lines", () => {
+    const then = [" a", "+b", " c", " d", " e", "-f", "+g", " h"];
+    expect(
+      movedSince(then, [" a", "+b", "+B", " c"], { above: 0, below: 2 }).lines
+    ).toEqual([" a", " b", "+B", " c"]);
   });
 });
 

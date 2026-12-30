@@ -1,5 +1,11 @@
 import { computed, signal } from "@preact/signals";
-import { heldAt, lastReviewed, movedSince, revOf } from "@treefy/core";
+import {
+  heldAt,
+  lastReviewed,
+  movedSince,
+  revOf,
+  sameLines,
+} from "@treefy/core";
 import type { FileChange, Hunk, Review } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
@@ -18,6 +24,7 @@ import {
   toast,
 } from "../../store";
 import type { Marked, Verdict } from "../../types";
+import { useGone } from "./gone";
 import { pairAt } from "./one";
 import { wordsNow } from "./prose";
 
@@ -43,11 +50,13 @@ export function remember(u: Units, now: ReadonlySet<string>) {
   );
   return (k: string) => {
     const at = u.lines.get(k);
+    const from = u.from.get(k);
     const node = at ? undefined : u.words.get(k);
     const pair = node && pairAt(node.v, node.id);
     const held = whole.get(k);
     return {
       ...(at ?? (pair && { lines: wordsNow(pair) })),
+      ...from,
       ...(held !== undefined && { whole: held }),
     };
   };
@@ -71,7 +80,10 @@ export function movedIn(
   const files = new Map<string, Set<Marked & { lines: string[] }>>();
   const words = new Map<string, Marked>();
   for (const [k, m] of Object.entries(of)) {
-    if (live.has(k) || !m.lines) {
+    // Another hunk of the same hash as one you checked is one that moved (packages/core/src/marks.ts#marksFor)
+    const now = u.lines.get(k);
+    const forged = m.lines && now && !sameLines(m.lines, now.lines);
+    if ((live.has(k) && !forged) || !m.lines) {
       continue;
     }
     if (m.file === undefined) {
@@ -217,14 +229,27 @@ export function fileSince(
   const at = new Map<number, number[]>();
   let same = true;
   let more = 0;
+  // The file's last line shown of the hunks before
+  let above = 0;
   f.hunks.forEach((h, i) => {
+    const first = h.newLines ? h.new : h.new + 1;
+    const room = {
+      above: first - 1 - above,
+      below: (f.hunks[i + 1]?.new ?? Infinity) - first - h.newLines,
+    };
+    above = first + h.newLines - 1;
     const mark = markOf(i) ?? "";
     if (news.old.has(mark) && !keep.includes(i)) {
       same = false;
       return;
     }
     const then = news.was.get(mark)?.lines;
-    const moved = then ? cut(movedSince(then, h.lines), h.new) : [];
+    const since = then && movedSince(then, h.lines, room);
+    const moved = since ? cut(since.lines, first - since.above) : [];
+    if (since) {
+      const all = since.lines.filter((l) => l[0] !== "-").length;
+      above = Math.max(above, first - since.above + all - 1);
+    }
     same &&= !moved.length;
     at.set(i, []);
     for (const x of moved.length ? moved : [h]) {
@@ -307,6 +332,7 @@ export function useSince(
   const of = `${name.value} ${id} ${route.value.commits ?? ""}`;
   const ready = marksFrom.value === name.value && active.value === id;
   void turns.value;
+  useGone(id, u, whole, ready);
   const kept = came;
   const at = useMemo<Came | undefined>(
     () =>

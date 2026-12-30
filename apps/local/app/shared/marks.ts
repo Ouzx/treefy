@@ -19,6 +19,8 @@ export interface Units {
   all: string[];
   /** Each code change's file and lines, by its mark: what a mark remembers of what it marked. */
   lines: Map<string, { file: string; lines: string[] }>;
+  /** The path a renamed file had, by the mark of each of its changes, with its own: a check of it is of that rename. */
+  from: Map<string, { file: string; from: string }>;
   /** Where each node's changed words are, by their mark. */
   words: Map<string, { v: DocView; id: string }>;
   /** Each changed file's marks, by its path: a code file's changes, a tree doc's changed nodes; by none, `chips`. Review's progress counts these. */
@@ -32,6 +34,7 @@ export interface Units {
 export function units(r: Review, views: DocView[]): Units {
   const change = new Map<string, string>();
   const lines = new Map<string, { file: string; lines: string[] }>();
+  const from = new Map<string, { file: string; from: string }>();
   const files = new Map<string, string[]>();
   const put = (path: string, key: string) => {
     const keys = files.get(path);
@@ -46,6 +49,9 @@ export function units(r: Review, views: DocView[]): Units {
       const mark = changeMark(f, i);
       change.set(hk(f.path, i), mark);
       put(f.path, mark);
+      if (f.from) {
+        from.set(mark, { file: f.path, from: f.from });
+      }
       if (i >= 0) {
         lines.set(mark, { file: f.path, lines: f.hunks[i]!.lines });
       }
@@ -113,6 +119,7 @@ export function units(r: Review, views: DocView[]): Units {
       ]),
     ],
     lines,
+    from,
     words: said,
     files,
     ...(chips && { chips }),

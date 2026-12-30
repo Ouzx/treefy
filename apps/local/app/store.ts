@@ -1,6 +1,6 @@
 import { batch, computed, effect, signal } from "@preact/signals";
 import type { Signal } from "@preact/signals";
-import { placeText } from "@treefy/core";
+import { marksFor, placeText } from "@treefy/core";
 import type { Review } from "@treefy/core";
 
 import { fromRoute } from "./shared/from";
@@ -884,8 +884,9 @@ export const active = computed(() => {
 export const reviewed = signal<Readonly<Record<string, Reviewed>>>({});
 const mine = computed(() => reviewed.value[active.value ?? ""]);
 /** The entry on screen's marks, and what each remembers: when, at what revision of its change (`revNow`), and a code change's lines. */
-export const marks = computed<ReadonlySet<string>>(
-  () => new Set(mine.value?.marks)
+const itsReview = computed(() => reviews.value.get(active.value ?? ""));
+export const marks = computed<ReadonlySet<string>>(() =>
+  marksFor(itsReview.value, mine.value)
 );
 export const marked = computed<Readonly<Record<string, Marked>>>(
   () => mine.value?.marked ?? {}
@@ -1008,9 +1009,11 @@ export function mark(
       : { unmark: [...keys] }
   );
 }
-/** What is marked reviewed in any entry, the one shown or not. */
-export const marksIn = (entry: string): ReadonlySet<string> =>
-  new Set(reviewed.value[entry]?.marks);
+/** What is marked reviewed in any entry, the one shown or not, as it holds in its review `r`. */
+export const marksIn = (
+  entry: string,
+  r = reviews.value.get(entry)
+): ReadonlySet<string> => marksFor(r, reviewed.value[entry]);
 
 /**
  * The review session the app shows: its notes in the order written, open and resolved; every session; whether its window is open,

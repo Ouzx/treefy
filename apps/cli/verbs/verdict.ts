@@ -3,6 +3,7 @@ import {
   filesChecked,
   heldAt,
   idOf,
+  marksFor,
   plural,
   review,
   revOf,
@@ -57,7 +58,7 @@ export async function verdictOf(dir: string, word?: string) {
   const held = (x?: { rev: string; at: string }) =>
     x && { at: x.at, holds: heldAt(x.rev, rev) };
   const verdict = mine?.verdict;
-  const checks = checksOf(r, new Set(mine?.marks));
+  const checks = checksOf(r, marksFor(r, mine));
   return {
     entry,
     ...(verdict && { verdict: { kind: verdict.kind, ...held(verdict)! } }),

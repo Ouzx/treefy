@@ -92,11 +92,13 @@ function joined(repo: string, all: [at: string, r: Reviewed][]): Reviewed {
     marks.push(...r.marks.flatMap((k) => mark(k) ?? []));
     for (const [k, m] of Object.entries(under(r.marked, mark))) {
       const file = m.file && renamed(m.file, at, repo);
+      const from = m.from && renamed(m.from, at, repo);
       marked[k] = newer(marked[k], {
         ...m,
         // A head of a repo inside is no commit of this one, which couldn't diff from it
         ...(at !== repo && within(at, repo) && { rev: "" }),
         ...(file && { file }),
+        ...(from && { from }),
       })!;
     }
     Object.assign(

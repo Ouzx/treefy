@@ -34,10 +34,13 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
     Object.values(v).every(
       (m) =>
         object(m) &&
-        only(m, ["rev", "at", "file", "lines", "whole"]) &&
+        only(m, ["rev", "at", "file", "from", "lines", "whole", "gone"]) &&
         string(m.rev) &&
         date(m.at) &&
-        (m.file === undefined || (string(m.file) && safe(m.file))) &&
+        [m.file, m.from].every(
+          (p) => p === undefined || (string(p) && safe(p))
+        ) &&
+        (m.gone === undefined || m.gone === true) &&
         (m.lines === undefined ||
           (Array.isArray(m.lines) &&
             m.lines.every((l) => typeof l === "string"))) &&
@@ -60,7 +63,7 @@ function reviewFlaw(x: unknown, merge: boolean): string | undefined {
     checks.find(([ok]) => !ok())?.[1];
   const MARKS = "marks are at most 20000, each 1 to 5000 characters";
   const MARKED =
-    "what a mark remembers is {rev, at, file?, lines?, whole?}: its revision, an ISO 8601 date and time, a path in the repo, its lines, how many things its file held once read whole";
+    "what a mark remembers is {rev, at, file?, from?, lines?, whole?, gone?}: its revision, an ISO 8601 date and time, a path in the repo, the one it had before a rename, its lines, how many things its file held once read whole, true once you know the change holds it no more";
   const ANSWERS =
     "answers are {<flag>: <answer>}, at most 20000, each at most 20000 characters";
   const VERDICT =

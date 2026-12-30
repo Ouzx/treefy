@@ -10,6 +10,7 @@ import { clock } from "../../shared/util";
 import { active, marks, reread, stale, toast } from "../../store";
 import type { Entry } from "../../types";
 import { Chain } from "../prs/Chain";
+import { GoneLine } from "./gone";
 import { checkAll } from "./Review";
 import type { SinceSwitch } from "./since";
 
@@ -64,6 +65,7 @@ export function Head({
       {says}
       <span class="spacer" />
       <StaleLine />
+      <GoneLine />
       {count}
       {children}
     </header>

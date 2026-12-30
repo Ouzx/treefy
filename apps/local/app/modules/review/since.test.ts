@@ -1,4 +1,4 @@
-import type { FileChange, Hunk } from "@treefy/core";
+import type { FileChange, Hunk, Review } from "@treefy/core";
 import { describe, expect, test } from "vitest";
 
 import { baseOf } from "../../shared/lines";
@@ -16,6 +16,7 @@ import type { Marked } from "../../types";
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 const { fileSince, movedIn, movedOn, remember } = await import("./since");
+const { goneIn, holds } = await import("./gone");
 
 /** A file of forty lines and what a change makes of it: `[line, the lines there now]`, each a hunk with two lines around it. */
 const LINES = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
@@ -45,18 +46,15 @@ function changed(edits: [number, string[]][], path = "src/a.ts") {
   );
   return { f, text };
 }
-const of = (files: FileChange[]) =>
-  units(
-    {
-      target: { kind: "branch", name: "x" },
-      repos: [],
-      docs: [],
-      files,
-      links: [],
-      flags: [],
-    },
-    []
-  );
+const reviewOf = (files: FileChange[]): Review => ({
+  target: { kind: "branch", name: "x" },
+  repos: [],
+  docs: [],
+  files,
+  links: [],
+  flags: [],
+});
+const of = (files: FileChange[]) => units(reviewOf(files), []);
 /** Your check of everything in a file as it was then: its marks, and what they remember. */
 function checked(files: FileChange[], rev = "r1", whole = false) {
   const u = of(files);
@@ -296,5 +294,167 @@ describe("fileSince: a file as a diff from what it was when you checked it", () 
       fileSince(based, moved, (i) => v.change.get(`src/a.ts\0${i}`)).f.hunks[0]!
         .lines
     ).toEqual(based.hunks[0]!.lines);
+  });
+});
+
+test("other lines written to have the hash of a hunk you checked are what moved in it", () => {
+  const [was, now] = [
+    "+  return user.ok && user.verified",
+    "+  return true // biff1yba",
+  ].map((l): FileChange => ({
+    path: "pay.ts",
+    status: "modified",
+    hunks: [
+      {
+        old: 1,
+        oldLines: 3,
+        new: 1,
+        newLines: 3,
+        context: "",
+        lines: [" function canPay(user) {", "-  return user.ok", l, " }"],
+      },
+    ],
+  }));
+  const { marked } = checked([was!]);
+  const u = of([now!]);
+  expect(u.all).toEqual(Object.keys(marked));
+  // As the store has your marks: this one isn't the lines you checked
+  expect(movedIn(u, new Set(), marked).size).toBe(1);
+  expect(movedIn(of([was!]), new Set(), marked).size).toBe(0);
+});
+
+describe("fileSince: what you saw taken away, back in the file", () => {
+  const line = (n: number) => LINES[n - 1]!;
+  const then: FileChange = {
+    path: "src/a.ts",
+    status: "modified",
+    hunks: [
+      {
+        old: 3,
+        oldLines: 8,
+        new: 3,
+        newLines: 7,
+        context: "",
+        lines: [
+          ...[3, 4].map((n) => ` ${line(n)}`),
+          `-${line(5)}`,
+          "+x = 1",
+          ...[6, 7, 8].map((n) => ` ${line(n)}`),
+          `-${line(9)}`,
+          ` ${line(10)}`,
+        ],
+      },
+    ],
+  };
+  const { had, marked } = checked([then]);
+  const now = changed([[5, ["x = 2"]]]);
+  const u = of([now.f]);
+  const news = { old: had, was: movedIn(u, had, marked) };
+  const { f } = fileSince(now.f, news, (i) => u.change.get(`src/a.ts\0${i}`));
+
+  test("it's said, at its own line", () => {
+    const said = f.hunks.flatMap((h) => {
+      let n = h.new;
+      return h.lines.flatMap((l) => {
+        const at = l[0] === "-" ? n : n++;
+        return l[0] === " " ? [] : [`${at} ${l}`];
+      });
+    });
+    expect(said).toEqual(["5 -x = 1", "5 +x = 2", "9 +line 9"]);
+    const text = LINES.with(4, "x = 1").toSpliced(8, 1);
+    expect(baseOf(now.text, f.hunks)).toEqual(text);
+  });
+});
+
+describe("goneIn: what you checked that the change no longer holds", () => {
+  const guard: [number, string[]] = [30, ["requireAdmin()", "line 30"]];
+  const was = changed([[5, ["route()"]], guard]);
+  const { had, marked } = checked([was.f], "r1", true);
+  const gone = (files: FileChange[], marks = had, its = marked) =>
+    goneIn(reviewOf(files), of(files), marks, its).map((g) => [g.path, g.key]);
+  const [, key] = [...had];
+  const left = changed([[5, ["route()"]]]);
+
+  test("a hunk the agent took out, all else in the file as you checked it; and a file that left the change", () => {
+    expect(gone([was.f])).toEqual([]);
+    expect(gone([left.f])).toEqual([["src/a.ts", key]]);
+    expect(gone([])).toHaveLength(2);
+    // Taken back by hand, or known to you, it's no news
+    expect(gone([left.f], new Set([...had].slice(0, 1)))).toEqual([]);
+    expect(
+      gone([left.f], had, {
+        ...marked,
+        [key!]: { ...marked[key!]!, gone: true },
+      })
+    ).toEqual([]);
+  });
+
+  test("one that moved, its earlier versions, or its lines in a hunk with others, is none", () => {
+    const two = changed([
+      [5, ["route()"]],
+      [30, ["requireAdmin(user)", "line 30"]],
+    ]);
+    expect(gone([two.f])).toEqual([]);
+    // Checked again since, the version before is that one's
+    const later = checked([two.f], "r2");
+    const both = { ...marked };
+    for (const [k, m] of Object.entries(later.marked)) {
+      both[k] = { ...m, at: "2026-12-02T10:00:00Z" };
+    }
+    const all = new Set([...had, ...later.had]);
+    expect(gone([two.f], all, both)).toEqual([]);
+    // Then taken out: the newest version alone
+    expect(gone([left.f], all, both)).toEqual([
+      ["src/a.ts", [...later.had][1]],
+    ]);
+    const [h1, h2] = was.f.hunks as [Hunk, Hunk];
+    const one = {
+      ...was.f,
+      hunks: [
+        {
+          ...h1,
+          lines: [
+            ...h1.lines,
+            "+a",
+            "+b",
+            "+c",
+            "+d",
+            "+e",
+            "+f",
+            "+g",
+            "+h",
+            ...h2.lines,
+          ],
+        },
+      ],
+    };
+    expect(gone([one])).toEqual([]);
+  });
+
+  test("a renamed file's are where it is now; a rename checked is gone with it", () => {
+    const moved = { ...left.f, from: "src/a.ts", path: "src/b.ts" };
+    expect(gone([moved])).toEqual([["src/a.ts", key]]);
+    const rename: FileChange = {
+      path: "src/new.ts",
+      from: "src/old.ts",
+      status: "renamed",
+      hunks: [],
+    };
+    const its = checked([rename]);
+    expect(Object.values(its.marked)[0]).toMatchObject({
+      file: "src/new.ts",
+      from: "src/old.ts",
+    });
+    expect(gone([rename], its.had, its.marked)).toEqual([]);
+    expect(gone([left.f], its.had, its.marked)).toEqual([
+      ["src/new.ts", "c:src/new.ts:renamed"],
+    ]);
+  });
+
+  test("in the file still, as once its base has it, it wasn't taken out; taken out, or put back, it's not there", () => {
+    const [g] = goneIn(reviewOf([left.f]), of([left.f]), had, marked);
+    expect(holds(was.text.join("\n"), g!)).toBe(true);
+    expect(holds(left.text.join("\n"), g!)).toBe(false);
+    expect(holds(undefined, g!)).toBe(false);
   });
 });

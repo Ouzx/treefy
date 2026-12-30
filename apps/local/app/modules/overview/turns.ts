@@ -37,7 +37,7 @@ export function markedAll(entry: string, r: Review) {
       ).all)
     );
   }
-  const mine = marksIn(entry);
+  const mine = marksIn(entry, r);
   return keys.length > 0 && keys.every((k) => mine.has(k));
 }
 

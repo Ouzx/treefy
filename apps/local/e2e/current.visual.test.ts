@@ -325,3 +325,41 @@ test("a selection lights its other places on the minimaps, none of them set up a
     await page.evaluate(() => (window as unknown as { made: number }).made)
   ).toBe(0);
 });
+
+test("what you checked and your agent then took out is said on each page till you've seen it, and holds an approval once", async ({
+  page,
+}) => {
+  commit("src/guard.ts");
+  await start(page, `#diff?${STEEP}`);
+  await card(page, "src/guard.ts").locator(".ch .ck").click();
+  await page.waitForTimeout(400);
+  await expect(stale(page)).toHaveCount(0);
+  git(["update-ref", REF, was]);
+  await expect(stale(page)).toHaveText("1 change you checked is gone · Show");
+  await expect(card(page, "src/guard.ts")).toHaveCount(0);
+  await tab(page, "Review");
+  await expect(stale(page)).toBeVisible();
+  await tab(page, "Wizard");
+  await expect(stale(page)).toBeVisible();
+  await page.reload();
+  await expect(stale(page)).toBeVisible();
+  await tab(page, "Diff");
+  await approve(page).click();
+  await expect(page.locator(".toast").last()).toContainText(
+    "1 change you checked is gone"
+  );
+  await expect(approve(page)).toHaveAttribute("aria-pressed", "false");
+  await stale(page).getByRole("button").click();
+  const sheet = page.getByRole("dialog", { name: "Gone since you checked it" });
+  await expect(sheet.locator(".fp")).toHaveText("src/guard.ts");
+  await expect(sheet.locator(".cl.add .src")).toHaveText(
+    'export const at = "src/guard.ts";'
+  );
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(stale(page)).toHaveCount(0);
+  await page.reload();
+  await page.locator(".chgpane .chg").first().waitFor();
+  await page.waitForTimeout(800);
+  await expect(stale(page)).toHaveCount(0);
+});

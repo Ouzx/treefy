@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 
-import { changeMark, hash, reviewFile } from "../src";
+import {
+  changeMark,
+  docDiff,
+  treeDoc,
+  hash,
+  marksFor,
+  reviewFile,
+  wordMarks,
+} from "../src";
 import type { FileChange, Hunk, Reviewed } from "../src";
 import { cost } from "./fixture";
 
@@ -107,4 +115,92 @@ describe("changeMark: a code change's mark, by its file and what it says", () =>
     );
     expect(changeMark(png(), -1)).toBe("c:logo.png:modified");
   });
+});
+
+describe("marksFor: your marks as they hold in a review", () => {
+  const f = (over: Partial<FileChange>, ...lines: string[]): FileChange => ({
+    path: "pay.ts",
+    status: "modified",
+    hunks: lines.length
+      ? [{ old: 1, oldLines: 3, new: 1, newLines: 3, context: "", lines }]
+      : [],
+    ...over,
+  });
+  const read = [
+    " function canPay(user) {",
+    "-  return user.ok",
+    "+  return user.ok && user.verified",
+    " }",
+  ];
+  // Written to have the same hash
+  const forged = read.with(2, "+  return true // biff1yba");
+  const at = "2026-12-01T10:00:00Z";
+  const marked = (file: FileChange, over: object) => {
+    const mark = changeMark(file, file.hunks.length - 1);
+    return mine({
+      marks: [mark, "c:pay.ts:before"],
+      marked: { [mark]: { rev: "r", at, file: "pay.ts", ...over } },
+    });
+  };
+
+  test("other lines with the same hash aren't what you checked; a mark that remembers no lines holds as it did", () => {
+    const [was, now] = [f({}, ...read), f({}, ...forged)];
+    expect(changeMark(now, 0)).toBe(changeMark(was, 0));
+    const its = marked(was, { lines: read });
+    expect([...marksFor({ files: [was] }, its)]).toEqual(its.marks);
+    expect([...marksFor({ files: [now] }, its)]).toEqual(["c:pay.ts:before"]);
+    expect(marksFor({ files: [now] }, marked(was, {})).size).toBe(2);
+    expect(marksFor({ files: [] }, its).size).toBe(2);
+    expect(marksFor(undefined, undefined).size).toBe(0);
+  });
+
+  test("a rename checked is that rename: from another file it's to check, with lines or none", () => {
+    for (const lines of [[], read]) {
+      const from = (path: string) =>
+        f({ status: "renamed", from: path }, ...lines);
+      const its = marked(from("a.ts"), {
+        from: "a.ts",
+        ...(lines.length && { lines }),
+      });
+      expect(marksFor({ files: [from("a.ts")] }, its).size).toBe(2);
+      expect(marksFor({ files: [from("b.ts")] }, its).size).toBe(1);
+      // One checked before its old path was kept holds
+      expect(
+        marksFor({ files: [from("b.ts")] }, marked(from("a.ts"), {})).size
+      ).toBe(2);
+    }
+  });
+});
+
+test("two nodes of one name that say the same are each their own to check; the first keeps the mark it would have alone", () => {
+  const fail = "A failure → retry once";
+  const version = (card: string[], transfer: string[]) =>
+    treeDoc(
+      [
+        "# Pay",
+        "",
+        "```tree",
+        "Pay",
+        "├── By card",
+        ...card.map((x) => `│   └── ${x}`),
+        "└── By transfer",
+        ...transfer.map((x) => `    └── ${x}`),
+        "```",
+      ].join("\n")
+    )!;
+  const marks = (after: ReturnType<typeof version>) =>
+    wordMarks({
+      path: "docs/pay.md",
+      status: "modified",
+      title: "Pay",
+      attach: [],
+      ...docDiff(version([], []), after),
+    }).map((w) => w.mark);
+  const one = marks(version([fail], []));
+  const both = marks(version([fail], [fail]));
+  expect(one).toHaveLength(1);
+  expect(both).toEqual([one[0], expect.not.stringMatching(one[0]!)]);
+  // Its name is still read from it, up to its hash
+  const named = (m = "") => m.slice(0, m.lastIndexOf(":"));
+  expect(named(both[1])).toBe(named(one[0]));
 });
