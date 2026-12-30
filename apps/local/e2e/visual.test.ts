@@ -1352,14 +1352,24 @@ test.describe("Diff with a PR: its message in the corner Review has (ADR-166)", 
     const card = page.locator(".chg.sel");
     const change = card.locator(".hpart");
     const top = async () => Math.round((await change.boundingBox())!.y);
-    // Once the page has glided to it, later on a busy machine
-    await expect
-      .poll(async () => {
-        const y = await top();
-        await page.waitForTimeout(300);
-        return (await top()) - y;
-      })
-      .toBe(0);
+    // Once the page has glided to it: still for 20 frames, as a busy machine may draw none for as long as any wait
+    await change.evaluate(
+      (el) =>
+        new Promise<void>((done) => {
+          let [y, held] = [Number.NaN, 0];
+          const frame = () => {
+            const now = el.getBoundingClientRect().y;
+            held = now === y ? held + 1 : 0;
+            y = now;
+            if (held < 20) {
+              requestAnimationFrame(frame);
+            } else {
+              done();
+            }
+          };
+          frame();
+        })
+    );
     const was = await top();
     for (const [key, row] of [
       ["Alt+Shift+KeyS", ".cmore.down"],
