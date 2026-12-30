@@ -3,16 +3,25 @@ import { homedir, tmpdir } from "node:os";
 import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
-import { doubtsIn, nodes, parse, review, submodules } from "@treefy/core";
+import { doubtsIn, each, nodes, parse, review, submodules } from "@treefy/core";
 import type { Io, Review, Span } from "@treefy/core";
 
 import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
-import type { Commit, Snapshot, Tour } from "./app/types";
-import { basesOf, gh, prGraph } from "./modules/prs/prs";
+import type { Commit, Note, Snapshot, Tour } from "./app/types";
+import { basesOf, gh, graphIn, prGraph } from "./modules/prs/prs";
 import { file, log, project } from "./shared/data";
 import { inside, io } from "./shared/io";
-import { doubts, home, prereview, tour, tourIn } from "./shared/notes";
+import {
+  doubts,
+  home,
+  notes,
+  prereview,
+  sessions,
+  tour,
+  tourIn,
+} from "./shared/notes";
+import { tasksSaid } from "./shared/tasks";
 
 /** The paths the code references in spans name. */
 const named = (list: Span[]): string[] =>
@@ -91,7 +100,7 @@ function trackedOnly(given: Io) {
 async function gather(
   given: Io,
   root: string,
-  commits: number
+  { commits = 12, withNotes = false }: Held
 ): Promise<Snapshot["projects"][string]> {
   const { only: io, holds } = trackedOnly(given);
   // The branches only origin has left out: a page holds no review of them, so it names none (ADR-121)
@@ -156,7 +165,26 @@ async function gather(
       doubtsIn(r.files, all).map((x) => x.doubt.id)
     )
   );
-  // The PRs where they can be read; a page holds none rather than failing for them
+  // The PRs where they can be read, those of each repo inside too; a page holds none rather than failing for them
+  const inner = await submodules(io, root);
+  const [prs, inside] = await Promise.all([
+    prGraph(io, root).catch(() => undefined),
+    each(inner, 6, async ([dir, prefix]) => {
+      const g = await prGraph(io, dir).catch(() => undefined);
+      return g?.prs.length ? [graphIn(prefix.slice(0, -1), g)] : [];
+    }).then((all) => all.flat()),
+  ]);
+  const branches = new Set([
+    ...p.entries.flatMap((e) =>
+      e.target.kind === "branch" ? [e.target.name] : []
+    ),
+    ...[prs, ...inside].flatMap(
+      (g) => g?.prs.flatMap((x) => (x.number ? [x.head] : [])) ?? []
+    ),
+  ]);
+  const said = withNotes
+    ? sessions(store).flatMap((s) => notes(store, s.id))
+    : [];
   return {
     project: p,
     reviews,
@@ -165,8 +193,64 @@ async function gather(
     tours,
     prereviews,
     doubts: all.filter((d) => held.has(d.id)),
-    prs: await prGraph(io, root).catch(() => undefined),
+    prs,
+    ...(inside.length && { inside }),
+    ...tasksOf(store, branches),
+    ...(withNotes && {
+      notes: said.flatMap((n) =>
+        n.entry && n.entry in reviews ? [shownNote(n, path)] : []
+      ),
+    }),
   };
+}
+
+/** What the agents say of the branches a page holds, and no other's; nor which session of whose said it. */
+function tasksOf(store: string, held: ReadonlySet<string>) {
+  const { lines, links, order, titles } = tasksSaid(store);
+  const some = <T>(all: Readonly<Record<string, T>> = {}) =>
+    Object.fromEntries(Object.entries(all).filter(([b]) => held.has(b)));
+  const its = lines.flatMap(({ session: _, ...l }) =>
+    held.has(l.entry.slice("branch:".length))
+      ? [{ ...l, after: l.after.filter((b) => held.has(b)) }]
+      : []
+  );
+  return its.length
+    ? {
+        tasks: {
+          lines: its,
+          links: some(links),
+          ...(order && { order: order.filter((b) => held.has(b)) }),
+          ...(titles && { titles: some(titles) }),
+        },
+      }
+    : {};
+}
+
+/** A note as a page shows it: its places from the repo's own top, no image, as those are files of this machine's, nor where in the app it was written. */
+function shownNote(
+  { images: _, from: __, edited: ___, ...n }: Note,
+  path: string
+): Note {
+  const [at, ...refs] = tourIn(
+    {
+      entry: "",
+      title: "",
+      steps: [n.at, ...(n.refs ?? [])].map(({ from: _, ...a }) => ({
+        title: "",
+        text: "",
+        at: a,
+      })),
+      written: "",
+    },
+    path
+  ).steps.map((s) => s.at);
+  return { ...n, at: at ?? {}, ...(refs.length && { refs }) };
+}
+
+/** What a page holds beside a repo's changes: how many of its newest commits, and its review sessions' notes, which are left out unless asked for. */
+interface Held {
+  commits?: number;
+  withNotes?: boolean;
 }
 
 /**
@@ -235,11 +319,11 @@ function page(dist: string, data: string) {
   );
 }
 
-/** A snapshot of each repo, with its newest `commits` commits, as JSON a script can hold: what a page holds, and the app's tour sample. */
+/** A snapshot of each repo, with what `held` says beside its changes, as JSON a script can hold: what a page holds, and the app's tour sample. */
 export async function snapshotData(
   io: Io,
   roots: string[],
-  commits = 12,
+  held: Held = {},
   version?: string
 ) {
   const data: Snapshot = { ...(version && { version }), projects: {} };
@@ -248,35 +332,42 @@ export async function snapshotData(
     if (data.projects[name]) {
       throw new Error(`two repos are named ${name}`);
     }
-    data.projects[name] = await gather(io, root, commits);
+    data.projects[name] = await gather(io, root, held);
   }
   return json(data, roots);
 }
 
-/** One page that holds the built app, its page that keeps all in one script, and a snapshot of each repo, with its newest `commits` commits: it opens with no server. */
+/** One page that holds the built app, its page that keeps all in one script, and a snapshot of each repo, with what's asked for beside its changes: it opens with no server. */
 export async function snapshot(
   io: Io,
   roots: string[],
-  { commits = 12, dist = join(import.meta.dirname, "dist", "page") } = {}
+  {
+    dist = join(import.meta.dirname, "dist", "page"),
+    ...held
+  }: Held & { dist?: string } = {}
 ) {
   if (!existsSync(join(dist, "index.html"))) {
     throw new Error(`no build in ${dist}: run \`pnpm build\` in apps/local/`);
   }
   // The version of treefy that made it, which the page's Settings show
-  return page(dist, await snapshotData(io, roots, commits, cli.version));
+  return page(dist, await snapshotData(io, roots, held, cli.version));
 }
 
-// bun apps/local/snapshot.ts --out <file.html> [--commits N] <repo>...
+// bun apps/local/snapshot.ts --out <file.html> [--commits N] [--notes] <repo>...
 if (import.meta.main) {
   try {
     const { values, positionals } = parseArgs({
       args: process.argv.slice(2),
       allowPositionals: true,
-      options: { out: { type: "string" }, commits: { type: "string" } },
+      options: {
+        out: { type: "string" },
+        commits: { type: "string" },
+        notes: { type: "boolean" },
+      },
     });
     if (!values.out || !positionals.length) {
       throw new Error(
-        "usage: bun apps/local/snapshot.ts --out <file.html> [--commits N] <repo>..."
+        "usage: bun apps/local/snapshot.ts --out <file.html> [--commits N] [--notes] <repo>..."
       );
     }
     const roots = await Promise.all(
@@ -289,6 +380,7 @@ if (import.meta.main) {
       await snapshot(io, roots, {
         commits:
           values.commits === undefined ? undefined : Number(values.commits),
+        withNotes: values.notes,
       })
     );
     console.log(values.out);

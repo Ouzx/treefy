@@ -265,7 +265,7 @@ export async function sample(keep?: string) {
       ],
       written: "2026-11-22T11:05:00.000Z",
     });
-    return await snapshotData(io, [top], 4);
+    return await snapshotData(io, [top], { commits: 4 });
   } finally {
     if (!keep) {
       rmSync(dirname(top), { recursive: true, force: true });

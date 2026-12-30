@@ -799,8 +799,10 @@ export interface Source {
   lanes?(name: string, fresh?: (l: Lanes) => void): Promise<Lanes>;
   /** The server only: what Overview tells of a repo beyond its tree docs; kept, as a project is. */
   about?(name: string, fresh?: (a: About) => void): Promise<About>;
-  /** The server only: what the agents say of their work, and the branches that are one task. */
+  /** What the agents say of their work, and the branches that are one task. */
   tasks?(name: string): Promise<TasksSaid>;
+  /** A snapshot only: whether a note came with the page, to read and never to change. */
+  given?(name: string, id: string): boolean;
   /** The server only: names a branch's task as you do, over its agent's title, or with no words leaves it to that again. */
   nameTask?(name: string, branch: string, title: string): Promise<TasksSaid>;
   /** The server only: whether it records how you use treefy, and where. */
@@ -865,6 +867,12 @@ export interface Snapshot {
       prereviews?: Record<string, Tour>;
       doubts?: Doubt[];
       prs?: PrGraph;
+      /** The PRs of each repo inside it that has some, as its workspace names them. */
+      inside?: PrGraph[];
+      /** What its agents say of the branches it holds, and the order they arranged. */
+      tasks?: TasksSaid;
+      /** Its review sessions' notes on the changes it holds, only where the page was made with them: read there, never changed. */
+      notes?: Note[];
     }
   >;
 }

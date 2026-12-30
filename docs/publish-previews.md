@@ -6,8 +6,9 @@ Publishing the previews: at each release the sample repos are snapshotted, check
 ├── 1. The command → one script from the repo's root, naming each sample repo's clone, its snapshot kept beside it, never in git → scripts/preview/publish.sh
 │     a clone whose folder isn't a sample's name, as /try/<name> takes it (a-z, 0-9 and -, a letter or digit first), refused before anything is built
 │   ├── `--try <repo>` → the repos named go together in one page, `try`, which `/try` serves
-│   └── `--no-upload` → builds and checks only
-├── 2. Built → the local app first, then each repo snapshotted into one HTML page that holds the app and the repo's data, PRs read through `gh` ← see [[docs/web]]
+│   ├── `--no-upload` → builds and checks only
+│   └── `--notes` → each page holds its review sessions' notes too, which are left out unless told, as they are published with it
+├── 2. Built → the local app first, then each repo snapshotted into one HTML page that holds the app and the repo's data, PRs read through `gh`, a workspace's repos' too ← see [[docs/web]]
 ├── 3. ① Checked → a page that holds a path of the machine, or a token (GitHub's, the mail provider's) or a secret's value, is refused and never uploaded; the one value let through is the made-up secret in treefy's own CI workflow → scripts/preview/publish.sh
 ├── 4. ① Uploaded → an object named for the repo's folder, under the `previews` prefix of the media bucket, remote through cf (signed in with `cf auth login`), with its content type; the `try` page is the one named `try` → scripts/preview/publish.sh
 ├── 5. Purged → the upload alone clears the cached pages, within seconds ← see [[docs/flows/jobs]]

@@ -18,7 +18,14 @@ import { fileKey } from "./app/types";
 import type { Note, Snapshot, Tour } from "./app/types";
 import { pr } from "./modules/prs/fixture";
 import { io } from "./shared/io";
-import { saveDoubt, savePrereview, saveTour } from "./shared/notes";
+import {
+  saveDoubt,
+  saveNote,
+  savePrereview,
+  saveTaskLine,
+  saveTour,
+} from "./shared/notes";
+import { arrange } from "./shared/tasks";
 import { snapshot } from "./snapshot";
 
 const JOB = t(
@@ -246,6 +253,87 @@ describe("snapshot", () => {
     expect(await src.prereview(name, "branch:wt/send")).toEqual(pre);
     expect(await src.prereview(name, "branch:gone")).toBeUndefined();
     expect(await src.doubts(name)).toEqual([held]);
+  });
+
+  test("a workspace's holds the PRs of the repos in it, what its agents say of its branches, and its sessions' notes only when told, to read", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    git(top, "submodule", "add", "-q", repo({ "src/job.ts": JOB }), "lib");
+    git(top, "commit", "-qm", "add lib");
+    branch(`${top}/lib`, "wt/send", { "src/job.ts": SEND });
+    const store = `${top}/.git/treefy`;
+    const line = { says: "Sends.", after: ["wt/gone"], repos: ["lib"] };
+    const written = "2026-11-25T10:00:00.000Z";
+    for (const b of ["wt/send", "wt/gone"]) {
+      saveTaskLine(store, {
+        ...line,
+        entry: `branch:${b}`,
+        session: "a-claude-session",
+        written,
+      });
+    }
+    arrange(store, ["wt/gone", "wt/send"], "a-claude-session");
+    const said = (id: string, more: Partial<Note>): Note => ({
+      id,
+      session: "s1",
+      entry: "branch:wt/send",
+      at: {
+        file: "lib/src/job.ts",
+        lines: [2, 2],
+        from: { view: "diff", label: "Diff" },
+      },
+      text: `Words of ${id}`,
+      created: written,
+      ...more,
+    });
+    saveNote(store, said("n1", { kind: "must-fix" }));
+    saveNote(store, said("n2", { entry: "branch:wt/gone" }));
+    const list = JSON.stringify([pr(3, "wt/send", "main")]);
+    const bin = write(scratch(), {
+      gh: `#!/bin/sh\ncase "$(pwd)" in */lib) echo '${list}' ;; *) exit 1 ;; esac\n`,
+    });
+    chmodSync(`${bin}/gh`, 0o755);
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path}`;
+    try {
+      const name = basename(top);
+      const html = await snapshot(io, [top], { commits: 1, dist: build() });
+      expect(html).not.toContain("a-claude-session");
+      expect(html).not.toContain("Words of");
+      expect(html).not.toContain("wt/gone");
+      const src = source(data(html));
+      expect((await src.prsInside!(name)).map((g) => [g.repo, g.prs])).toEqual([
+        ["lib", [expect.objectContaining({ id: "pr:lib:3", repo: "lib" })]],
+      ]);
+      expect(await src.tasks!(name)).toEqual({
+        lines: [{ ...line, after: [], entry: "branch:wt/send", written }],
+        links: {},
+        order: ["wt/send"],
+      });
+      expect((await src.sessions(name)).sessions).toEqual([]);
+
+      const told = await snapshot(io, [top], {
+        dist: build(),
+        withNotes: true,
+      });
+      expect(told).not.toContain("Words of n2");
+      const its = source(data(told));
+      expect(await its.notes(name, "s1")).toEqual([
+        said("n1", {
+          kind: "must-fix",
+          at: { file: "lib/src/job.ts", lines: [2, 2] },
+        }),
+      ]);
+      expect((await its.sessions(name)).active).toBe("s1");
+      expect(its.given!(name, "n1")).toBe(true);
+      await expect(its.deleteNote(name, "n1")).rejects.toThrow("here to read");
+      await expect(its.resolve(name, "n1", true)).rejects.toThrow("to read");
+      // Yours beside it, as ever
+      await its.saveNote(name, said("mine", {}));
+      await its.deleteNote(name, "mine");
+      expect(await its.notes(name, "s1")).toHaveLength(1);
+    } finally {
+      process.env.PATH = path;
+    }
   });
 
   test("a submodule's snapshot holds its tours' places from its own top, as the CLI wrote them from the workspace's", async () => {

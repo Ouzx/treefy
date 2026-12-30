@@ -251,6 +251,8 @@ The app: review a change by its flows, from the local server in a window of its 
 │     a committed link out of the repo, as to a key or to a folder (link -> ..), read as no file, so it never reaches the page (apps/local/shared/io.ts#io)
 │     the build's page that holds all in one script, its code colored on the page's own thread: no server to load a worker or a grammar from
 │     only files git tracks, in the repo or a submodule of it: one it ignores or that isn't added yet isn't there, though a tree names it or a link leads to it, nor one git is told not to look at; a worktree's changes are those of tracked files (apps/local/snapshot.ts#trackedOnly)
+│     a workspace's holds the PRs of each repo in it too, and what the agents say of the branches it holds, their titles, sentences and order, never who said it (apps/local/snapshot.ts#gather, apps/local/snapshot.ts#tasksOf)
+│     its review sessions' notes only when made with --notes, those on a change it holds: read there beside your own, never changed, with no image and not where in the app each was written (apps/local/snapshot.ts#shownNote, apps/local/app/source.ts#snapshot)
 ├── 3. The app reads through one Source → the server's API, or the snapshot the page holds → apps/local/app/source.ts, apps/local/app/types.ts
 │     a copy the server kept shows at once, and the one built behind it replaces it when it differs; one the page holds isn't sent again, and nothing is drawn for it (apps/local/app/source.ts#api)
 │     a change the server tells has the project, the review on screen and the notes asked for again (apps/local/app/store.ts#listen), once for all it was told while the page was hidden, as it shows again

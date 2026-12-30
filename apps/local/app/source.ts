@@ -662,6 +662,15 @@ export function snapshot(s: Snapshot): Source {
     ).entries;
   const kept = (name: string): Note[] =>
     JSON.parse(read(`treefy:notes:${name}`) ?? "[]") as Note[];
+  // The notes the page came with, and yours, which this browser keeps
+  const both = (name: string) => [...(p(name).notes ?? []), ...kept(name)];
+  const given = (name: string, id: string) =>
+    !!p(name).notes?.some((n) => n.id === id);
+  const mine = (name: string, id: string) => {
+    if (given(name, id)) {
+      throw new Error("This note came with the page: it's here to read");
+    }
+  };
   const keep = (name: string, list: Note[]) =>
     write(`treefy:notes:${name}`, JSON.stringify(list));
   // Each session's name, kept as its notes are
@@ -671,7 +680,7 @@ export function snapshot(s: Snapshot): Source {
       string
     >;
   const all = (name: string) =>
-    [...Map.groupBy(kept(name).sort(oldestFirst), (n) => n.session)]
+    [...Map.groupBy(both(name).sort(oldestFirst), (n) => n.session)]
       .map(([id, list]) => summary(id, list, names(name)[id]))
       .sort(newestFirst);
   return {
@@ -698,7 +707,7 @@ export function snapshot(s: Snapshot): Source {
           active && !list.some((x) => x.id === active)
             ? [{ id: active, title: "", notes: 0, open: 0 }, ...list]
             : list,
-        asked: askedIn(kept(name)),
+        asked: askedIn(both(name)),
       };
     },
     activate: async (name, id) => write(`treefy:session:${name}`, id),
@@ -710,15 +719,18 @@ export function snapshot(s: Snapshot): Source {
         JSON.stringify(n ? { ...rest, [id]: n } : rest)
       );
     },
+    given,
     notes: async (name, session) =>
-      kept(name)
+      both(name)
         .filter((n) => n.session === session)
         .sort(oldestFirst),
     async saveNote(name, note) {
+      mine(name, note.id);
       keep(name, [...kept(name).filter((n) => n.id !== note.id), note]);
       return note;
     },
     async resolve(name, id, on, reply) {
+      mine(name, id);
       const n = kept(name).find((x) => x.id === id);
       if (!n) {
         throw new Error(`no note ${id}`);
@@ -727,11 +739,13 @@ export function snapshot(s: Snapshot): Source {
       keep(name, [...kept(name).filter((x) => x.id !== id), done]);
       return done;
     },
-    deleteNote: async (name, id) =>
+    async deleteNote(name, id) {
+      mine(name, id);
       keep(
         name,
         kept(name).filter((n) => n.id !== id)
-      ),
+      );
+    },
     tour: async (name, entry) => p(name).tours?.[entry],
     prereview: async (name, entry) => p(name).prereviews?.[entry],
     doubts: async (name) => p(name).doubts ?? [],
@@ -770,5 +784,7 @@ export function snapshot(s: Snapshot): Source {
         source: "local",
         prs: [],
       },
+    prsInside: async (name) => p(name).inside ?? [],
+    tasks: async (name) => p(name).tasks ?? { lines: [], links: {} },
   };
 }

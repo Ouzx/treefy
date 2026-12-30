@@ -5,16 +5,20 @@
 # /try itself serves: the hero's Try, its repos switched inside the app. The upload purges the cached preview pages by itself
 # (the bucket's event notification for `previews/`, see docs/operations.md); a new repo is a new sample, with no code.
 #
-#   scripts/preview/publish.sh [--no-upload] [--try <repo>]... <out-dir> <repo>...
+# --notes has each page hold its review sessions' notes too, which it leaves out unless told: they are published with it.
+#
+#   scripts/preview/publish.sh [--no-upload] [--notes] [--try <repo>]... <out-dir> <repo>...
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-usage="usage: scripts/preview/publish.sh [--no-upload] [--try <repo>]... <out-dir> <repo>..."
+usage="usage: scripts/preview/publish.sh [--no-upload] [--notes] [--try <repo>]... <out-dir> <repo>..."
 upload=1
 together=()
+held=()
 while [[ ${1:-} == --* ]]; do
   case $1 in
     --no-upload) upload=0; shift ;;
+    --notes) held+=(--notes); shift ;;
     --try) together+=("${2:?$usage}"); shift 2 ;;
     *) echo "$usage" >&2; exit 2 ;;
   esac
@@ -29,7 +33,7 @@ out=$(realpath "$out")
 publish() {
   local name=$1 file="$out/$1.html"
   shift
-  bun apps/local/snapshot.ts --out "$file" "$@"
+  bun apps/local/snapshot.ts --out "$file" "${held[@]}" "$@"
   # Nothing of this machine: no home or temp folder, no token (GitHub, Resend), no secret's value.
   # (treefy's own CI workflow holds a made-up BETTER_AUTH_SECRET, the one value let through)
   leak=$(grep -oE "$HOME|/tmp/|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|re_[A-Za-z0-9]{24,}|BETTER_AUTH_SECRET=[A-Za-z0-9_+/=-]{8,}" "$file" || true)

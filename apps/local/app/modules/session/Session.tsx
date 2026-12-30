@@ -958,6 +958,8 @@ function Item({ n }: { n: Note }) {
   const fail = (e: unknown) =>
     toast(e instanceof Error ? e.message : String(e));
   const places = placesOf(n);
+  // One a snapshot came with is there to read
+  const given = src.value.given?.(name.value, n.id);
   return (
     <div
       class={`dnote ${n.resolved ? "resolved" : ""} ${editing.value?.id === n.id ? "editing" : ""}`}
@@ -974,7 +976,7 @@ function Item({ n }: { n: Note }) {
         </span>
         <span class="spacer" />
         {/* Back to the composer as a draft; one your agent resolved stays as it is, a new note going instead */}
-        {!n.resolved && (
+        {!n.resolved && !given && (
           <button
             type="button"
             class="iconbtn sm"
@@ -985,7 +987,7 @@ function Item({ n }: { n: Note }) {
             <Pencil size={14} />
           </button>
         )}
-        {!n.resolved && (
+        {!n.resolved && !given && (
           <button
             type="button"
             class="iconbtn sm"
@@ -1006,25 +1008,27 @@ function Item({ n }: { n: Note }) {
             <Check size={14} />
           </button>
         )}
-        <button
-          type="button"
-          class="iconbtn sm"
-          {...tip("Delete; undo brings it back")}
-          aria-label="Delete the note"
-          onClick={() =>
-            void dropNote(n.id).then(
-              (was) =>
-                step(
-                  "Note deleted",
-                  () => putNote(was ?? n),
-                  () => dropNote(n.id)
-                ),
-              fail
-            )
-          }
-        >
-          <Trash size={14} />
-        </button>
+        {!given && (
+          <button
+            type="button"
+            class="iconbtn sm"
+            {...tip("Delete; undo brings it back")}
+            aria-label="Delete the note"
+            onClick={() =>
+              void dropNote(n.id).then(
+                (was) =>
+                  step(
+                    "Note deleted",
+                    () => putNote(was ?? n),
+                    () => dropNote(n.id)
+                  ),
+                fail
+              )
+            }
+          >
+            <Trash size={14} />
+          </button>
+        )}
       </div>
       {/* Each place by where it was added, which a press goes back to; a note on none, by where it was written */}
       {(places.length > 0 || n.from) && (
