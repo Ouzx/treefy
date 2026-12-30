@@ -34,12 +34,12 @@
   ],
   "workspaces": {
     // The mod: Claude Code loads it from hooks/hooks.json, its tests through claude plugin test (pnpm test:mod). The preview's
-    // tea-timer clone is made by hand with bun (docs/operations.md).
+    // samples are made by hand with bun (docs/operations.md, docs/pictures.md).
     ".": {
       "entry": [
         "mod/register.tsx",
         "mod/*.test.{ts,tsx}",
-        "scripts/preview/tea-timer.ts",
+        "scripts/preview/*.ts",
       ],
     },
     // cf reads `cloudflare.config.ts` by convention and the Worker's entry from it; Knip has no
