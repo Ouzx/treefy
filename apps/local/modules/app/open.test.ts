@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { openFile, showApp, windowArgs } from "./open";
@@ -28,6 +30,53 @@ describe.runIf(process.platform === "linux")(
     });
   }
 );
+
+describe("showApp on the systems this one isn't", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const opens = (platform: string, there: string[] = [], page = PAGE) => {
+    const ran: [string, string[]][] = [];
+    showApp(page, BARE, (cmd, args) => ran.push([cmd, args]), {
+      platform,
+      has: (p) => there.includes(p),
+    });
+    return ran[0]!;
+  };
+
+  test("Windows starts the browser itself, so a branch's name with % signs around stays as it is; Edge, else Chrome or Brave, one of your own too", () => {
+    vi.stubEnv("TREEFY_BROWSER", undefined);
+    vi.stubEnv("ProgramFiles", String.raw`C:\Program Files`);
+    vi.stubEnv("LOCALAPPDATA", String.raw`C:\Users\u\AppData\Local`);
+    const page = "file:///C:/k.html#review?entry=branch%3Awt%2Ffix";
+    const chrome = String.raw`C:\Users\u\AppData\Local\Google\Chrome\Application\chrome.exe`;
+    const edge = String.raw`C:\Program Files\Microsoft\Edge\Application\msedge.exe`;
+    expect(opens("win32", [chrome], page)).toEqual([chrome, windowArgs(page)]);
+    expect(windowArgs(page).at(-1)).toMatch(/branch%3Awt%2Ffix$/);
+    expect(opens("win32", [chrome, edge])[0]).toBe(edge);
+    expect(opens("win32")).toEqual([
+      "rundll32",
+      ["url.dll,FileProtocolHandler", PAGE],
+    ]);
+    vi.stubEnv("TREEFY_BROWSER", String.raw`D:\vivaldi.exe`);
+    expect(opens("win32", [edge])[0]).toBe(String.raw`D:\vivaldi.exe`);
+  });
+
+  test("a Mac opens the app you name, or the first it has, your own Applications folder too; none, the default browser", () => {
+    vi.stubEnv("TREEFY_BROWSER", undefined);
+    const brave = `${homedir()}/Applications/Brave Browser.app`;
+    expect(opens("darwin", [brave])[1].slice(0, 3)).toEqual([
+      "-na",
+      "Brave Browser",
+      "--args",
+    ]);
+    expect(opens("darwin")).toEqual(["open", [PAGE]]);
+    vi.stubEnv("TREEFY_BROWSER", "Arc");
+    expect(opens("darwin", [brave])[1][1]).toBe("Arc");
+    vi.stubEnv("TREEFY_BROWSER", "/opt/chromium/chrome");
+    expect(opens("darwin")[0]).toBe("/opt/chromium/chrome");
+    vi.stubEnv("TREEFY_BROWSER", "");
+    expect(opens("darwin", [brave])).toEqual(["open", [PAGE]]);
+  });
+});
 
 describe.runIf(process.platform === "linux")(
   "openFile: a file in the OS's default app",

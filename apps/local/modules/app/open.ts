@@ -25,6 +25,13 @@ const MAC_CHROMIUMS = [
   "Vivaldi",
 ];
 
+/** Where Windows keeps them, under a folder of programs, one for all users or one's own. */
+const WINDOWS_CHROMIUMS = [
+  String.raw`Microsoft\Edge\Application\msedge.exe`,
+  String.raw`Google\Chrome\Application\chrome.exe`,
+  String.raw`BraveSoftware\Brave-Browser\Application\brave.exe`,
+];
+
 /**
  * The Chromium-family browser that opens the app in a window of its own: $TREEFY_BROWSER when it is set ("" for none, the default
  * browser then), else the first of CHROMIUMS on the PATH; a snap's is left out, as it can't read the opener page in a hidden folder.
@@ -74,12 +81,8 @@ function snapBrowser() {
 }
 
 /** Starts a program in the background, its output dropped; one that can't start is let be, as the address printed is enough. */
-const run = (cmd: string, args: string[], verbatim = false) =>
-  spawn(...apart(cmd, args), {
-    detached: true,
-    stdio: "ignore",
-    windowsVerbatimArguments: verbatim,
-  })
+const run = (cmd: string, args: string[]) =>
+  spawn(...apart(cmd, args), { detached: true, stdio: "ignore" })
     .on("error", () => {})
     .unref();
 
@@ -106,31 +109,46 @@ export const windowArgs = (page: string) => [
 /**
  * Shows the app: the opener page (a file URL, which sends the browser on with the key) in a Chromium-family browser's app window,
  * told so by ?app, else in the default browser's tab; a snap browser gets `bare`, the address without the key, whose page says to
- * open the link printed. Windows always has Edge; a Mac uses the first Chromium-family app it has.
+ * open the link printed. $TREEFY_BROWSER names it on every system, on a Mac an app by its name too; else Windows takes Edge, Chrome or
+ * Brave, and a Mac the first Chromium-family app it has. Never through cmd, which reads a %name% in a route as a variable of its own.
+ * The last argument is the system, a test's another.
  */
 export function showApp(
   page: string,
   bare: string,
-  start: (cmd: string, args: string[], verbatim?: boolean) => unknown = run
-) {
-  if (process.platform === "win32") {
-    // cmd ends a command at an & a route holds, and a folder may hold a space: each flag goes in quotes, passed as written
-    return start(
-      "cmd",
-      [
-        "/c",
-        `start "" msedge ${windowArgs(page)
-          .map((a) => `"${a}"`)
-          .join(" ")}`,
-      ],
-      true
-    );
+  start: (cmd: string, args: string[]) => unknown = run,
+  { platform, has }: { platform: string; has: (path: string) => boolean } = {
+    platform: process.platform,
+    has: existsSync,
   }
-  if (process.platform === "darwin") {
-    const app = MAC_CHROMIUMS.find((a) => existsSync(`/Applications/${a}.app`));
-    return app
-      ? start("open", ["-na", app, "--args", ...windowArgs(page)])
-      : start("open", [page]);
+) {
+  const own = process.env.TREEFY_BROWSER;
+  if (platform === "win32") {
+    const { env } = process;
+    const browser =
+      own ??
+      WINDOWS_CHROMIUMS.flatMap((exe) =>
+        [env["ProgramFiles(x86)"], env.ProgramFiles, env.LOCALAPPDATA].flatMap(
+          (dir) => (dir ? [`${dir}\\${exe}`] : [])
+        )
+      ).find(has);
+    return browser
+      ? start(browser, windowArgs(page))
+      : start("rundll32", ["url.dll,FileProtocolHandler", page]);
+  }
+  if (platform === "darwin") {
+    const app =
+      own ??
+      MAC_CHROMIUMS.find((a) =>
+        ["", homedir()].some((dir) => has(`${dir}/Applications/${a}.app`))
+      );
+    if (!app) {
+      return start("open", [page]);
+    }
+    // A program by its path is run as it is; an app, by its name or its folder, is opened
+    return app.includes("/") && !/\.app\/?$/.test(app)
+      ? start(app, windowArgs(page))
+      : start("open", ["-na", app, "--args", ...windowArgs(page)]);
   }
   const browser = chromium();
   if (browser) {

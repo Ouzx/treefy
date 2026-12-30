@@ -16,7 +16,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 
 import { scratch } from "@treefy/core/test/fixture";
-import { afterEach, expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 
 const script = `${import.meta.dirname}/../../scripts/install.sh`;
 const sum = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -167,6 +167,20 @@ test.each([
   expect(run.asked).toBe("");
 });
 
+test("on Windows the new treefy is whole beside the old before the old moves, and the old comes back when it can't take its place", () => {
+  // No PowerShell here to run it: its steps, in their order
+  const ps = readFileSync(script.replace(/sh$/, "ps1"), "utf-8");
+  const steps = [
+    "Copy-Item (Join-Path $tmp $name) $new",
+    "Move-Item $exe $old",
+    "try { Move-Item $new $exe }",
+    "Move-Item $old $exe",
+    "-Filter 'treefy.exe.*.old' | Remove-Item",
+  ].map((s) => ps.indexOf(s));
+  expect(steps).not.toContain(-1);
+  expect(steps).toEqual(steps.toSorted((a, b) => a - b));
+});
+
 test("with no override it downloads from the latest release; TREEFY_VERSION pins one", async () => {
   const asked = async (version?: string) =>
     (
@@ -293,6 +307,18 @@ test("on a Mac it installs treefy.app in ~/Applications, which starts treefy app
     `"${run.dir}/bin/treefy" app`
   );
   expect(statSync(`${app}/MacOS/treefy`).mode & 0o111).not.toBe(0);
+  // Opened from the Dock, its PATH is the system's folders alone: Homebrew's, where gh is, are on the one treefy gets
+  writeFileSync(
+    `${run.dir}/bin/treefy`,
+    `#!/bin/sh\necho "$1 $PATH" > "${run.dir}/ran"\n`,
+    { mode: 0o755 }
+  );
+  spawnSync(`${app}/MacOS/treefy`, { env: { PATH: "/usr/bin:/bin" } });
+  await vi.waitFor(() =>
+    expect(readFileSync(`${run.dir}/ran`, "utf-8")).toBe(
+      `app /opt/homebrew/bin:/usr/local/bin:${run.dir}/bin:/usr/bin:/bin\n`
+    )
+  );
   expect(lstatSync(`${run.dir}/Desktop/treefy`).isSymbolicLink()).toBe(true);
   expect(readlinkSync(`${run.dir}/Desktop/treefy`)).toBe(
     `${run.dir}/Applications/treefy.app`

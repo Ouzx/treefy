@@ -136,8 +136,12 @@ else
 <key>LSUIElement</key><true/>
 </dict></plist>
 EOF
-  # It starts the app and steps aside: the app runs on as the command's server, and opens its own window
-  printf '#!/bin/sh\n"%s/treefy" app >/dev/null 2>&1 &\n' "$dir" >"$app/Contents/MacOS/treefy"
+  # It starts the app and steps aside: the app runs on as the command's server, and opens its own window. An app opened from the
+  # Dock or the Finder has the system's folders alone on its PATH, so Homebrew's are added, where gh and a newer git are
+  cat >"$app/Contents/MacOS/treefy" <<EOF
+#!/bin/sh
+PATH="/opt/homebrew/bin:/usr/local/bin:$dir:\$PATH" "$dir/treefy" app >/dev/null 2>&1 &
+EOF
   chmod +x "$app/Contents/MacOS/treefy"
   # macOS draws a .icns: made from the release's icon with the Mac's own sips and iconutil
   if [ -n "$icon" ] && command -v sips >/dev/null 2>&1 && command -v iconutil >/dev/null 2>&1; then

@@ -26,6 +26,7 @@ Agents' tools: all there is to do with a change or a tree but read and judge it,
 │   └── A command that fails → its error is the answer, for the model to read #`(e: unknown) => ({`
 └── 5. Claude's apps → the plugin: the skill, each tree in a reply drawn as a view on the desktop and the phone, and the guard → mod/register.tsx#register ← see [[docs/reply]]
     └── ① The guard, on every surface: the installed treefy asked for a file's flow and a stop's flags, nothing said without it → mod/guard.ts#TREEFY
+          on Windows by itself, as there may be no sh: its installer's treefy.exe, else the PATH's (mod/guard.ts#windowsTreefy)
         ├── An edit of a tree doc or the store → refused before it runs, naming the command that writes it
         ├── An edit's file → the nodes that name it, once a file; must-read ones ask for doubts; none → a nudge to name it, or in a repo reviewed with treefy whose branch has no tree doc, to draw the flow → mod/guard.ts#handOver, mod/guard.ts#reviewed
         │     a repo treefy isn't used in asked once, and again after ten minutes, a Markdown file edited there or a command of git's or treefy's (mod/guard.ts#forget)

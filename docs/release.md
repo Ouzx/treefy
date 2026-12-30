@@ -27,9 +27,10 @@ Releasing: a tag becomes a GitHub Release holding the CLI as one binary for each
 │   │   │     its StartupWMClass the window's Wayland app id, as Chromium names an --app window from its page and profile, so Plasma shows its icon
 │   │   └── The app on macOS → treefy.app in ~/Applications that starts `treefy app` and steps aside, its .icns made by sips and iconutil; a link on the desktop
 │   │         tested against a local server of made-up files, a uname that lies, and a curl that only says what it was asked: no test reaches GitHub (apps/cli/install.test.ts)
+│   │         started from the Dock it has the system's PATH alone, so Homebrew's folders are put before it, where gh is
 │   └── Windows → irm https://treefy.ouzx.me/install.ps1 | iex, the site sending it to the latest release's → scripts/install.ps1
 │         treefy.exe in %LOCALAPPDATA%\Programs\treefy, checked as install.sh checks, put on the user's PATH; a Start menu and a desktop shortcut that run `treefy app`, minimized
-│         a treefy.exe that runs renamed aside to update it; the PATH written in the registry as it is, so its %VAR% entries keep expanding
+│         the new one copied whole beside the old, which is renamed aside, as it may run, and comes back when the new one can't take its place; the PATH written in the registry as it is, so its %VAR% entries keep expanding
 │         not run on a real Windows yet: no test runs PowerShell
 └── 6. The binary serving the app → treefy app in a binary builds nothing and installs nothing; the files it carries are the build → apps/local/modules/app/assets.ts#asset
     ├── A binary → the file by its path in the build, read from inside it; a path the build has no file for → none, and the server answers index.html

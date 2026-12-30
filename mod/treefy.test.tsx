@@ -1155,6 +1155,49 @@ test("Open in treefy, on the desktop, sits in the header and hands the tree, its
   await ui.unmount();
 });
 
+test("Open in treefy on Windows needs no sh: the treefy its installer put there draws the tree from a file, started apart by PowerShell; its words name that installer", async ($, on) => {
+  const own = "C:\\Users\\me\\AppData\\Local\\Programs\\treefy\\treefy.exe";
+  const ran: { argv: readonly string[]; stdin?: string }[] = [];
+  const toasts: string[] = [];
+  let usage = "treefy draw  a tree";
+  on("env.get", (_, e) => ({
+    value:
+      e.name === "LOCALAPPDATA" ? "C:\\Users\\me\\AppData\\Local" : undefined,
+  }));
+  // Its path as this system reads it, from the folder here
+  on("fs.exists", (_, e) => ({ value: e.path.endsWith(own) }));
+  on("process.run", (_, e) => {
+    ran.push({ argv: e.argv, stdin: e.init?.stdin });
+    return {
+      value: {
+        exitCode: 0,
+        stdout: usage,
+        stderr: "",
+        isStdoutTruncated: false,
+        isStderrTruncated: false,
+      },
+    };
+  });
+  on("ui.toast", (_, e) => (toasts.push(e.text), { value: undefined }));
+  const tree = t("```tree", SMALL, "```");
+  const ui = await $.ui.mount({
+    ...reply(tree),
+    surface: "desktop",
+  });
+  await ui.press({ key: "t0/open" });
+  expect(toasts).toEqual(["Opening the tree in treefy…"]);
+  expect(ran.map((r) => [r.argv[0], r.stdin])).toEqual([
+    [own, undefined],
+    ["powershell", tree],
+  ]);
+  usage = "an older one";
+  await ui.press({ key: "t0/open" });
+  expect(toasts.at(-1)).toBe(
+    "This treefy can't draw a tree yet: update it with irm https://treefy.ouzx.me/install.ps1 | iex"
+  );
+  await ui.unmount();
+});
+
 test("a tree too long for one drawing draws as many rows as Claude's apps take, and the rest is a press away as text", async ($) => {
   const long = t(
     "Root",

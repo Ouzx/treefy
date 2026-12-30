@@ -12,11 +12,36 @@ export const TREEFY = `for t in treefy "$HOME/.local/bin/treefy"; do
 done
 exit 127`;
 
+/**
+ * On Windows, whose Claude may have no sh, treefy by itself: where its installer puts it, else the one on the PATH. Undefined on
+ * Linux and macOS, which have no such variable.
+ */
+export async function windowsTreefy($: EngineInterface) {
+  const data = await Promise.resolve()
+    .then(() => $.env.get("LOCALAPPDATA"))
+    .catch(() => undefined);
+  if (!data) {
+    return undefined;
+  }
+  const own = `${data}\\Programs\\treefy\\treefy.exe`;
+  return (await $.fs.exists(own).catch(() => false)) ? own : "treefy";
+}
+
+/** Runs the installed treefy with the words, on any system; undefined when it can't start. */
+async function runTreefy(
+  $: EngineInterface,
+  words: readonly string[],
+  init: { cwd: string; timeoutMs?: number; stdin?: string }
+) {
+  const own = await windowsTreefy($);
+  return $.process
+    .run([...(own ? [own] : ["sh", "-c", TREEFY, "treefy"]), ...words], init)
+    .catch(() => undefined);
+}
+
 /** What treefy prints in a folder, or nothing when it isn't there or fails. */
 async function treefy($: EngineInterface, cwd: string, ...words: string[]) {
-  const ran = await $.process
-    .run(["sh", "-c", TREEFY, "treefy", ...words], { cwd })
-    .catch(() => undefined);
+  const ran = await runTreefy($, words, { cwd });
   return ran?.exitCode === 0 ? ran.stdout : undefined;
 }
 
@@ -167,7 +192,17 @@ const HOLDS =
  */
 async function reviewed($: EngineInterface, dir: string) {
   const { store } = await home({ git: gitOf($) }, dir);
-  return (await $.process.run(["sh", "-c", HOLDS, "sh", store])).exitCode === 0;
+  if (!(await windowsTreefy($))) {
+    return (
+      (await $.process.run(["sh", "-c", HOLDS, "sh", store])).exitCode === 0
+    );
+  }
+  const held = await Promise.all(
+    ["tours", "prereviews", "lines"].map((d) =>
+      $.fs.list(`${store}/${d}`).catch(() => [])
+    )
+  );
+  return held.flat().some((f) => f.name.endsWith(".json"));
 }
 
 /**
@@ -264,7 +299,9 @@ async function foldersOf($: EngineInterface, command: string, cwd: string) {
   }));
   const HOME = /^(?:~|\$HOME|\$\{HOME\})(?=\/|$)/;
   const own = named.some((x) => HOME.test(x.to))
-    ? (await $.process.run(["sh", "-c", 'printf %s "$HOME"'])).stdout
+    ? (await windowsTreefy($))
+      ? ((await $.env.get("USERPROFILE")) ?? "").replaceAll("\\", "/")
+      : (await $.process.run(["sh", "-c", 'printf %s "$HOME"'])).stdout
     : "";
   const all = new Set([cwd]);
   let last = cwd;
@@ -383,12 +420,10 @@ export async function leftAsks(
   const all = await Promise.all(
     [...by].map(async ([of, its]): Promise<Asked[]> => {
       const root = its[0]!;
-      const ran = await $.process
-        .run(["sh", "-c", TREEFY, "treefy", "ready"], {
-          cwd: root,
-          timeoutMs: 60_000,
-        })
-        .catch(() => undefined);
+      const ran = await runTreefy($, ["ready"], {
+        cwd: root,
+        timeoutMs: 60_000,
+      });
       const [head = "", ...lines] = (ran?.stdout ?? "").trimEnd().split("\n");
       const entry = /^(?:Left|Nothing left) in branch:(.+?):/.exec(head)?.[1];
       if (entry === undefined) {
@@ -426,9 +461,10 @@ export async function leftAsks(
  * changes): `treefy check` on an empty body lists each one unanswered, a line each, whatever the size of the change's diff.
  */
 async function flagsOf($: EngineInterface, root: string) {
-  const ran = await $.process
-    .run(["sh", "-c", TREEFY, "treefy", "check", "/dev/null"], { cwd: root })
-    .catch(() => undefined);
+  // Windows has no /dev/null: the empty body on stdin there
+  const ran = (await windowsTreefy($))
+    ? await runTreefy($, ["check", "-"], { cwd: root, stdin: "" })
+    : await runTreefy($, ["check", "/dev/null"], { cwd: root });
   if (
     ran?.exitCode !== 1 ||
     !ran.stderr.includes(" leaves these flags unanswered")

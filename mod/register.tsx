@@ -9,6 +9,7 @@ import {
   leftAsks,
   notesAtStart,
   refusal,
+  windowsTreefy,
 } from "./guard";
 import { ROOM, START, view } from "./view";
 
@@ -31,18 +32,52 @@ done
 exit 127`;
 
 const INSTALL = "curl -fsSL https://treefy.ouzx.me/install.sh | sh";
+const INSTALL_WINDOWS = "irm https://treefy.ouzx.me/install.ps1 | iex";
+
+/**
+ * The same on Windows, by the PowerShell every one has. A program it starts apart from the session takes no input of it, so the tree
+ * goes in a file, which is always drawn: a name that says a change opens none there.
+ */
+const DRAW_WINDOWS = [
+  "$file = [IO.Path]::GetTempFileName()",
+  "$to = [IO.File]::Create($file)",
+  "[Console]::OpenStandardInput().CopyTo($to)",
+  "$to.Close()",
+  `Start-Process -WindowStyle Hidden -FilePath $env:TREEFY_EXE -ArgumentList 'draw', ('"' + $file + '"')`,
+].join("; ");
+
+async function drawOnWindows($: EngineInterface, exe: string, src: string) {
+  const usage = await $.process.run([exe]).catch(() => undefined);
+  if (!usage) {
+    return 127;
+  }
+  if (!`${usage.stdout}${usage.stderr}`.includes("treefy draw")) {
+    return 126;
+  }
+  const ran = await $.process.run(
+    ["powershell", "-NoProfile", "-Command", DRAW_WINDOWS],
+    { env: { TREEFY_EXE: exe }, stdin: src }
+  );
+  return ran.exitCode;
+}
 
 /** Open in treefy: the tree on a page of its own in the app, or how to install or update treefy. */
 async function openIn($: EngineInterface, src: string) {
-  const done = await $.process
-    .run(["sh", "-c", DRAW], { stdin: src })
-    .catch(() => undefined);
+  const exe = await windowsTreefy($);
+  const code = await (
+    exe
+      ? drawOnWindows($, exe, src)
+      : $.process
+          .run(["sh", "-c", DRAW], { stdin: src })
+          .then((ran) => ran.exitCode)
+  ).catch(() => undefined);
+  const install = exe ? INSTALL_WINDOWS : INSTALL;
   $.ui.toast(
-    done?.exitCode === 0
+    code === 0
       ? "Opening the tree in treefy…"
-      : done?.exitCode === 126
-        ? `This treefy can't draw a tree yet: update it with ${INSTALL}`
-        : `treefy isn't installed: install it with ${INSTALL}`
+      : code === 126
+        ? `This treefy can't draw a tree yet: update it with ${install}`
+        : `treefy isn't installed: install it with ${install}`
   );
 }
 

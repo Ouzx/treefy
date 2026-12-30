@@ -35,6 +35,8 @@ type Shop = {
   gone?: string[];
   /** What `treefy notes` prints of the open notes the person left in the app; none open when unset. */
   notes?: string;
+  /** On Windows: no sh, its installer's treefy.exe, and the store's folders listed. */
+  windows?: true;
   /** More files to read, by their path. */
   files?: Record<string, string>;
 };
@@ -118,6 +120,26 @@ const DOCS: Record<string, string> = {
 
 /** Hooks beneath the mod that stand for the engine: git and treefy in the shop, its folders, the tools, a stop and a session's end. */
 function shop(on: On, s: Shop = {}) {
+  on("env.get", (_, e) => ({
+    value:
+      s.windows && e.name === "LOCALAPPDATA"
+        ? String.raw`C:\Users\me\AppData\Local`
+        : undefined,
+  }));
+  on("fs.list", (_, e) => ({
+    value:
+      s.toured && e.path.endsWith("/tours")
+        ? [
+            {
+              name: "a.json",
+              kind: "file" as const,
+              size: 1,
+              mtimeMs: 0,
+              isLink: false,
+            },
+          ]
+        : [],
+  }));
   on("process.run", (_, e) => {
     const done = (exitCode: number, stdout = "") => ({
       value: {
@@ -166,10 +188,10 @@ function shop(on: On, s: Shop = {}) {
         rest.includes("--show-prefix") ? `${top}\n${prefix}\n` : `${top}\n`
       );
     }
-    if (cmd !== "sh" || rest[1] !== TREEFY) {
+    if (s.windows ? cmd !== "treefy" : cmd !== "sh" || rest[1] !== TREEFY) {
       return done(1);
     }
-    const words = rest.slice(3);
+    const words = s.windows ? rest : rest.slice(3);
     (s.ran ??= []).push(`${words.join(" ")} in ${e.init?.cwd}`);
     if (s.none) {
       return done(127);
@@ -524,6 +546,23 @@ test("a branch with no tree doc in a repo reviewed with treefy: told to draw the
   ]);
   expect((await edit($, "/shop/src/log.test.ts")).context).toBeUndefined();
   expect((await stop($)).block).toBe(LEFT("- No flow explains its code"));
+});
+
+test("on Windows, which may have no sh, treefy is run by itself: the flow handed over, the store looked in, the stop held", async ($, on) => {
+  const s: Shop = {
+    flags: ["src/log.ts: 1 hunk no node explains"],
+    windows: true,
+  };
+  shop(on, s);
+  expect((await edit($, "/shop/src/upload.ts")).context?.[0]).toContain(
+    "- send it (src/upload.ts#send)"
+  );
+  expect((await stop($)).block).toBe(FLAGS);
+  expect(s.ran?.at(-1)).toBe("check - in /shop");
+  Object.assign(s, { plain: true, toured: true });
+  expect((await edit($, "/plain/src/log.ts")).context?.[0]).toContain(
+    "/plain has no tree doc on this branch"
+  );
 });
 
 test("a repo whose folder is gone by the stop, a worktree removed once merged, leaves the others checked; alone, it holds nothing", async ($, on) => {

@@ -49,11 +49,23 @@
     }
 
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    # A treefy.exe that runs (treefy app) can't be written over, but it can be renamed: it moves aside, and goes at the next install
-    # once nothing runs it
+    # The new one is copied whole beside the old first, so a copy that fails, as on a full disk, leaves the old where it is. A
+    # treefy.exe that runs (treefy app) can't be written over, but it can be renamed: it moves aside, comes back when the new one
+    # can't take its place, and goes at the next install once nothing runs it
+    $new = "$exe.new"
+    $old = "$exe.$([guid]::NewGuid().ToString('N')).old"
+    try {
+      Copy-Item (Join-Path $tmp $name) $new -Force
+      if (Test-Path $exe) { Move-Item $exe $old }
+      try { Move-Item $new $exe }
+      catch {
+        if (Test-Path $old) { Move-Item $old $exe }
+        throw
+      }
+    } finally {
+      Remove-Item $new -Force -ErrorAction SilentlyContinue
+    }
     Get-ChildItem $dir -Filter 'treefy.exe.*.old' | Remove-Item -Force -ErrorAction SilentlyContinue
-    if (Test-Path $exe) { Move-Item $exe "$exe.$([guid]::NewGuid().ToString('N')).old" }
-    Copy-Item (Join-Path $tmp $name) $exe -Force
     if ($icon) { Copy-Item (Join-Path $tmp 'treefy.ico') $icon -Force }
   } finally {
     Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue

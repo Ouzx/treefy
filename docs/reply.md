@@ -13,6 +13,7 @@ A tree in a reply: each tree block Claude writes draws as a view to read and fol
 │   │     the installed treefy, on the PATH or where its installer puts it; too old to draw → how to update it; none → how to install it (mod/register.tsx#DRAW)
 │   │     a tree its fence names by a file's path (```tree docs/upload.md```) → that file in the app instead: a tree doc in Docs, any other in Files
 │   │     one named review, or review and a branch, worktree or commit → that change's review in the app
+│   │     on Windows with no sh: started apart by PowerShell with the tree in a file, always drawn (mod/register.tsx#drawOnWindows)
 │   └── The terminal and the editors → the reply as Claude draws it, its trees plain text
 ├── 3. The view → mod/view.tsx
 │   ├── Header ........... the tree's name, the words after tree on its fence line (a diff tree's after diff), as its title, underlined (packages/core/src/parse.ts#titleOf, mod/view.tsx#header); Open in treefy beside it
