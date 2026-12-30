@@ -14,8 +14,10 @@ describe("your review, kept for every app", () => {
     rev: "h1",
     at: AT,
     file: "src/job.ts",
+    from: "src/old.ts",
     lines: ["-a", "+b"],
     whole: 1,
+    gone: true as const,
   };
   /** Posts a change to a review, or with `merge` entries to merge in, as the app does: JSON, unless headers say otherwise. */
   const poster =
@@ -158,6 +160,8 @@ describe("your review, kept for every app", () => {
       { ...ok, mark: { [CODE]: { ...DONE, file: "../x.ts" } } },
       { ...ok, mark: { [CODE]: { ...DONE, lines: [1] } } },
       { ...ok, mark: { [CODE]: { ...DONE, whole: 0 } } },
+      { ...ok, mark: { [CODE]: { ...DONE, from: "../x.ts" } } },
+      { ...ok, mark: { [CODE]: { ...DONE, gone: false } } },
       { ...ok, mark: { [CODE]: { ...DONE, color: "red" } } },
       { ...ok, mark: { "": DONE } },
       { entry: "branch:wt/send", unmark: CODE },
