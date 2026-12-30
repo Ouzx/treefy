@@ -18,6 +18,7 @@ import { SideLine } from "../../shared/SideLine";
 import { still } from "../../shared/still";
 import { tip as keyTip, pressKey } from "../../shared/Tip";
 import { fuzzy, store as kept, zoomOf } from "../../shared/util";
+import { visit } from "../../shared/where";
 import {
   fill,
   go,
@@ -188,7 +189,7 @@ export function Atlas({ kind: which }: { kind: "docs" | "prs" }) {
     if (at) {
       go({ view: "review", entry: at });
     } else if (x?.url) {
-      window.open(x.url, "_blank", "noopener");
+      visit(x.url);
     }
   };
 

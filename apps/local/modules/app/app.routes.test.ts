@@ -53,8 +53,9 @@ describe("projects", () => {
 
 test("POST /api/visit opens a web page in the system's browser, by its whole address; nothing else, as the system would run it; JSON only", async () => {
   const shown: string[] = [];
+  let opens = true;
   const { send } = await start(fixture(), {
-    visit: (url) => void shown.push(url),
+    visit: async (url) => opens && shown.push(url) > 0,
   });
   const visit = async (url: unknown, type = "application/json") =>
     (
@@ -79,6 +80,9 @@ test("POST /api/visit opens a web page in the system's browser, by its whole add
     expect(await visit(no), String(no)).toBe(400);
   }
   expect(await visit(pr, "text/plain")).toBe(415);
+  // The system had no way to, or its browser failed
+  opens = false;
+  expect(await visit(pr)).toBe(502);
   expect(shown).toEqual([pr, "http://git.tea.example/a%20b?c=%27d%27%22"]);
 });
 

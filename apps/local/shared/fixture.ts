@@ -120,7 +120,7 @@ export const start = async (
     show?: (url: string) => void;
     front?: (on: boolean) => void;
     launch?: (path: string) => void;
-    visit?: (url: string) => void;
+    visit?: (url: string) => Promise<boolean>;
     warm?: boolean;
     quit?: () => void;
   } = {}
@@ -144,7 +144,7 @@ export const start = async (
     front,
     // Never the OS's opener for real in a test: one that opens nothing, unless a test gives its own
     launch: launch ?? (() => {}),
-    visit: visit ?? (() => {}),
+    visit: visit ?? (async () => true),
     warm,
     // Never this process's own end in a test
     quit: quit ?? (() => {}),

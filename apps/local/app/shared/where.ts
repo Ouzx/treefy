@@ -9,6 +9,7 @@ import { githubUrl, vscodeUrl } from "./editor";
 import { codeOf } from "./named";
 import { allPrs } from "./prs";
 import { model } from "./tree";
+import { copy } from "./util";
 
 /** The line the pointer is on in Files' viewer, else the line it shows first: where `.` opens the editor. */
 export const here = signal<
@@ -74,18 +75,40 @@ export async function placeHere(): Promise<
 
 /**
  * Goes to a link outside the app: an editor's in place, a web page in a new tab of your browser. The app window's own new tab is in
- * treefy's browser profile, where you're signed in nowhere (ADR-076), so there the server has the system open it.
+ * treefy's browser profile, which has none of your sign-ins (ADR-076), so there the server has the system open it; where that can't, it
+ * says so, the address copied.
  */
-function visit(url: string) {
+export function visit(url: string) {
   if (url.startsWith("vscode:")) {
     return Object.assign(document.createElement("a"), { href: url }).click();
   }
-  const tab = () => void open(url, "_blank", "noopener");
   const { visit: outside } = src.value;
-  if (outside && appWindow(location.search, false)) {
-    return void outside(url).catch(tab);
+  if (!(outside && appWindow(location.search, false))) {
+    return void open(url, "_blank", "noopener");
   }
-  tab();
+  outside(url).catch(async () =>
+    toast(
+      (await copy(url))
+        ? `Your browser didn't open. The address is copied: ${url}`
+        : `Your browser didn't open: ${url}`
+    )
+  );
+}
+
+/** A link's press in the app window, whichever button: a web page in a new tab goes by `visit`; any other link is the browser's. */
+export function leave(e: MouseEvent) {
+  const a = (e.target as Element).closest?.<HTMLAnchorElement>(
+    'a[target="_blank"]'
+  );
+  if (
+    a &&
+    !e.defaultPrevented &&
+    e.button < 2 &&
+    /^https?:$/.test(a.protocol)
+  ) {
+    e.preventDefault();
+    visit(a.href);
+  }
 }
 
 /** Opens a change's PR on GitHub, as its button in the top bar, Shift and G and the box do; a change with none says so. */

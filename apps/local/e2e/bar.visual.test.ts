@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
@@ -8,31 +11,31 @@ import { test } from "./test";
 const STEEP = "entry=branch%3Awt%2Fsteep-alarm";
 const HUB = ".onhub";
 
+const PR_IN = (repo: string, number: number) => ({
+  ...(repo && { repo }),
+  id: repo ? `pr:${repo}:${number}` : `pr:${number}`,
+  number,
+  title: "A reminder a minute before the cup",
+  state: "open",
+  base: "main",
+  head: "wt/steep-alarm",
+  entry: "branch:wt/steep-alarm",
+  author: "sam",
+  created: "2026-11-28T10:00:00Z",
+  files: [],
+  refs: [],
+  additions: 1,
+  deletions: 0,
+  url: `https://git.tea.example/shop/${repo || "tea-timer"}/pull/${number}`,
+});
 /** The sample's branch with a PR in the repo, on a GitHub of a company's own, and with `web` one in a repo inside too. */
 async function prs(page: Page, web = false) {
-  const pr = (repo: string, number: number) => ({
-    ...(repo && { repo }),
-    id: repo ? `pr:${repo}:${number}` : `pr:${number}`,
-    number,
-    title: "A reminder a minute before the cup",
-    state: "open",
-    base: "main",
-    head: "wt/steep-alarm",
-    entry: "branch:wt/steep-alarm",
-    author: "sam",
-    created: "2026-11-28T10:00:00Z",
-    files: [],
-    refs: [],
-    additions: 1,
-    deletions: 0,
-    url: `https://git.tea.example/shop/${repo || "tea-timer"}/pull/${number}`,
-  });
   await page.route(/\/api\/prs\?/, async (route) => {
     const g = (repo: string, n: number) => ({
       ...(repo && { repo }),
       base: "main",
       source: "github",
-      prs: [pr(repo, n)],
+      prs: [PR_IN(repo, n)],
     });
     const inside = route.request().url().includes("inside=1");
     await route.fulfill({
@@ -94,7 +97,103 @@ test("GitHub's mark opens the change's PR in your browser, by a press or Shift a
   );
 });
 
-test("in a tab of your browser, or with no way to it, the PR opens in a new tab", async ({
+test("in the app window every link out goes to your browser: the PRs page's button and its key, a PR's words, by the middle button too; no tab opens, and one that didn't open is said", async ({
+  page,
+}) => {
+  await prs(page);
+  await page.route(/\/api\/pr\?/, (r) =>
+    r.fulfill({
+      json: {
+        body: "## Why\n\nSee [the kettle](https://tea.example/kettle) or [write](mailto:sam@tea.example), <a href='file:///etc/passwd'>this</a>",
+      },
+    })
+  );
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  const asked = await outside(page);
+  await open(page, `#prs?pr=${encodeURIComponent("pr:12")}`);
+  await inWindow(page);
+  const PR = "https://git.tea.example/shop/tea-timer/pull/12";
+  await page.locator(`a[href="${PR}"]`).first().click();
+  await expect.poll(() => asked).toEqual([PR]);
+  await page.keyboard.press("Shift+KeyG");
+  await expect.poll(() => asked).toEqual([PR, PR]);
+  await page.keyboard.press("2");
+  await expect(page.locator(".blk").first()).toBeVisible();
+  await page.getByRole("button", { name: "Read the message" }).click();
+  const kettle = page.getByRole("link", { name: "the kettle" });
+  await kettle.click();
+  await kettle.click({ button: "middle" });
+  await kettle.click({ modifiers: ["Control"] });
+  await expect
+    .poll(() => asked.slice(2))
+    .toEqual(Array.from({ length: 3 }, () => "https://tea.example/kettle"));
+  // Words a PR's author wrote make a link to a web page or mail, never to a file
+  await expect(page.locator('a[href^="file:"]')).toHaveCount(0);
+  expect(page.context().pages()).toHaveLength(1);
+  await page.unroute("**/api/visit");
+  await page.route("**/api/visit", (r) => r.fulfill({ status: 502 }));
+  await kettle.click();
+  await expect(page.locator(".toast")).toHaveText(
+    "Your browser didn't open. The address is copied: https://tea.example/kettle"
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "https://tea.example/kettle"
+  );
+  expect(page.context().pages()).toHaveLength(1);
+});
+
+test("a snapshot page, which has no server, opens its links in a new tab, whatever its address says", async ({
+  page,
+}) => {
+  const out = join(process.env.TREEFY_E2E_TEAPOT!, "../links.html");
+  execFileSync("bun", [
+    join(import.meta.dirname, "../snapshot.ts"),
+    "--out",
+    out,
+    join(out, "../tea-timer"),
+  ]);
+  // As one of a repo on GitHub, where the sample is on none
+  await page.addInitScript(
+    (pr) => {
+      let held: { projects: Record<string, { prs?: unknown }> };
+      Object.defineProperty(window, "TREEFY_SNAPSHOT", {
+        get: () => held,
+        set: (v: typeof held) => {
+          for (const p of Object.values(v.projects)) {
+            p.prs = { base: "main", source: "github", prs: [pr] };
+          }
+          held = v;
+        },
+      });
+    },
+    PR_IN("", 12)
+  );
+  await page
+    .context()
+    .route("https://git.tea.example/**", (r) => r.fulfill({ body: "a PR" }));
+  for (const search of ["", "?app=1"]) {
+    await page.goto(`file://${out}${search}`);
+    await page.locator(".bar").waitFor();
+    await page.evaluate(() =>
+      localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }))
+    );
+    await page.reload();
+    await page.locator(".bar").waitFor();
+    const opened = async (link: string) => {
+      const tab = page.context().waitForEvent("page");
+      await page.locator(link).first().click();
+      expect((await tab).url(), search).toMatch(/\/pull\/12$/);
+      await (await tab).close();
+    };
+    await page.keyboard.press("5");
+    await page.locator(".plist").getByText("#12").first().click();
+    await opened('.prside a[href$="/pull/12"]');
+    await page.locator('.prside [data-keys="open"]').click();
+    await opened(HUB);
+  }
+});
+
+test("in a tab of your browser the PR and every link open in a new tab, as ever", async ({
   page,
 }) => {
   await prs(page);
@@ -110,11 +209,12 @@ test("in a tab of your browser, or with no way to it, the PR opens in a new tab"
     await (await tab).close();
   };
   await pressed();
+  await page.goto(page.url().replace(/#.*/, "#prs?pr=pr%3A12"));
+  const link = page.locator('.prside a[href$="/pull/12"]').first();
+  const tab = page.context().waitForEvent("page");
+  await link.click();
+  expect((await tab).url()).toMatch(/\/pull\/12$/);
   expect(asked).toEqual([]);
-  await page.unroute("**/api/visit");
-  await page.route("**/api/visit", (r) => r.fulfill({ status: 500 }));
-  await inWindow(page);
-  await pressed();
 });
 
 test("PRs in several repos: a menu of them by repo and number, in the order they merge, by the key and the keys too", async ({
@@ -136,7 +236,11 @@ test("PRs in several repos: a menu of them by repo and number, in the order they
     .toEqual(["https://git.tea.example/shop/web/pull/3"]);
   await page.keyboard.press("Shift+KeyG");
   await expect(rows).toHaveCount(2);
-  await page.keyboard.press("s");
+  // The menu takes the keys a moment after it shows
+  await expect(async () => {
+    await page.keyboard.press("s");
+    await expect(rows.first()).toBeFocused({ timeout: 100 });
+  }).toPass();
   await page.keyboard.press("s");
   await expect(rows.nth(1)).toBeFocused();
   await page.keyboard.press("Enter");

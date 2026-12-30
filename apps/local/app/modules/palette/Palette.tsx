@@ -75,7 +75,7 @@ import { Keys } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { useSearched } from "../../shared/used";
 import { ago, fuzzy, store as kept, plural } from "../../shared/util";
-import { openInEditor, openOnGitHub, openPr } from "../../shared/where";
+import { openInEditor, openOnGitHub, openPr, visit } from "../../shared/where";
 import {
   boxQuery,
   COLORS,
@@ -914,7 +914,7 @@ export function Palette() {
     picked(n);
     if (i.href) {
       close();
-      return void window.open(i.href, "_blank", "noopener");
+      return visit(i.href);
     }
     // A project is no place in this one, nor a command: the box lists them all, and switching to one moves none of its recents out
     if (i.kind !== "project") {

@@ -59,8 +59,9 @@ export async function appRoutes(
       if (!page || !/^https?:$/.test(page.protocol)) {
         return fail(400, 'a web page is {"url": "https://…"}');
       }
-      visit(page.href);
-      return new Response(null, { status: 204 });
+      return (await visit(page.href))
+        ? new Response(null, { status: 204 })
+        : fail(502, "the system opened no browser");
     }
   }
   return undefined;

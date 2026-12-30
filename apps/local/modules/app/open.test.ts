@@ -1,5 +1,8 @@
+import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
+import { join } from "node:path";
 
+import { scratch } from "@treefy/core/test/fixture";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 import { openFile, openPage, showApp, windowArgs } from "./open";
@@ -119,7 +122,7 @@ test("a web page opens in the system's default browser, whichever the app's wind
   const url = "https://git.tea.example/a/pull/1?x=1&y=%20z";
   const ran = ["linux", "darwin", "win32"].map((platform) => {
     const at: [string, string[]][] = [];
-    openPage(url, (cmd, args) => at.push([cmd, args]), platform);
+    void openPage(url, async (cmd, args) => at.push([cmd, args]) > 0, platform);
     return at[0];
   });
   expect(ran).toEqual([
@@ -128,3 +131,23 @@ test("a web page opens in the system's default browser, whichever the app's wind
     ["rundll32", ["url.dll,FileProtocolHandler", url]],
   ]);
 });
+
+test.skipIf(process.platform !== "linux")(
+  "a page that didn't open is told: no xdg-open, or one that failed; one that stays with its browser did",
+  async () => {
+    const dir = scratch();
+    vi.stubEnv("PATH", dir);
+    const page = () => openPage("https://git.tea.example/a");
+    expect(await page()).toBe(false);
+    const does = (sh: string) =>
+      writeFileSync(join(dir, "xdg-open"), `#!/bin/sh\n${sh}\n`, {
+        mode: 0o755,
+      });
+    does("exit 3");
+    expect(await page()).toBe(false);
+    does("exit 0");
+    expect(await page()).toBe(true);
+    does("exec /bin/sleep 4");
+    expect(await page()).toBe(true);
+  }
+);

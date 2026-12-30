@@ -201,8 +201,8 @@ export async function serve({
   front?: (on: boolean) => void;
   /** Opens a file in the OS's default app (open.ts#openFile); a test gives its own, so none opens for real. */
   launch?: (path: string) => void;
-  /** Opens a web page in the OS's default browser (open.ts#openPage); a test gives its own here too. */
-  visit?: (url: string) => void;
+  /** Opens a web page in the OS's default browser, and says whether it did (open.ts#openPage); a test gives its own here too. */
+  visit?: (url: string) => Promise<boolean>;
   warm?: boolean;
   /** The version of treefy it is, @treefy/cli's: a second treefy app of another one asks it to step aside. */
   version?: string;
