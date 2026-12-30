@@ -508,24 +508,24 @@ export async function restackPlan(
 
 /**
  * Your hooks for a git that treefy runs in another worktree, when core.hooksPath names their folder from the checkout's own top, as
- * `.githooks` or husky's `.husky/_`: your main checkout's, as git would run the ones the branch there holds, which its author wrote.
- * None to say where the path is whole, or git's own hooks folder, which every worktree shares.
+ * `.githooks` or husky's `.husky/_`: that `path`, and `mine`, your main checkout's, as git would run the ones the branch there holds,
+ * which its author wrote. None to say where the path is whole, or git's own hooks folder, which every worktree shares.
  */
-async function yourHooks(io: Io, root: string): Promise<[string, string][]> {
+async function yourHooks(io: Io, root: string) {
   const path = (
     await io
       .git(["-C", root, "config", "--type=path", "--get", "core.hooksPath"])
       .catch(() => "")
   ).trim();
   if (!path || isAbsolute(path)) {
-    return [];
+    return undefined;
   }
   // A bare repo has no checkout of its own: the one you opened
   const bare = /^worktree .+\nbare$/m.test(
     await io.git(["-C", root, "worktree", "list", "--porcelain"])
   );
   const main = bare ? root : ((await listed(io, root))[0]?.path ?? root);
-  return [["core.hooksPath", resolve(main, path)]];
+  return { path, mine: resolve(main, path) };
 }
 
 /**
@@ -545,10 +545,11 @@ export async function restack(
   }
   // A worktree whose folder is gone still holds its branch, till git forgets it
   await gitDo(["-C", root, "worktree", "prune"]);
-  const hooks = (await yourHooks(io, root)).flatMap(([k, v]) => [
-    "-c",
-    `${k}=${v}`,
-  ]);
+  const yours = await yourHooks(io, root);
+  // Where a worktree doesn't hold that folder, as husky's before an install, git runs none and yours would fail: none then, and none
+  // the rebase itself brings in
+  const hooks = (there = true) =>
+    yours ? ["-c", `core.hooksPath=${there ? yours.mine : "/dev/null"}`] : [];
   const done: string[] = [];
   for (const s of plan.steps) {
     const box = s.worktree
@@ -559,10 +560,11 @@ export async function restack(
       done,
       stopped: { branch: s.branch, on: s.on, files, ...(error && { error }) },
     });
+    const here = () => hooks(!yours || existsSync(join(at, yours.path)));
     try {
       if (box) {
         await gitDo([
-          ...hooks,
+          ...hooks(),
           "-C",
           root,
           "worktree",
@@ -573,7 +575,7 @@ export async function restack(
         ]);
       }
       const failed = await gitDo([
-        ...hooks,
+        ...here(),
         "-C",
         at,
         "rebase",
@@ -599,7 +601,7 @@ export async function restack(
         )
           .split("\n")
           .filter(Boolean);
-        await gitDo([...hooks, "-C", at, "rebase", "--abort"]);
+        await gitDo([...here(), "-C", at, "rebase", "--abort"]);
         // Stopped with nothing in conflict, as by a commit git couldn't sign: git's words say why
         return stop(files, files.length ? undefined : failed);
       }
@@ -894,11 +896,13 @@ export async function checkout(
       `${text && !text.endsWith("\n") ? "\n" : ""}/worktrees/\n`
     );
   }
+  // git worktree add, which gh runs, takes yours in any case; a merge gh runs in the worktree after it wouldn't
+  const yours = await yourHooks(io, root);
   await run(
     ["pr", "checkout", String(plan.number), "--worktree", at],
     root,
     undefined,
-    await yourHooks(io, root)
+    yours && [["core.hooksPath", yours.mine]]
   ).catch((e: unknown) => {
     throw new Refusal(502, said(e));
   });

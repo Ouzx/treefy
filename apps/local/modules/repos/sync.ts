@@ -22,17 +22,17 @@ export function fetchRemote(
 const WORD = String.raw`(?:(?:~|\$HOME)?[\w@%+=:,./-]+|"(?:\$HOME)?[\w@%+=:,./ -]+"|'[\w@%+=:,./ ~-]+')`;
 /** ssh itself, with options that name a key, a user, a port or a config of your own in ~/.ssh: none that runs a program. */
 const SSH = new RegExp(
-  String.raw`^(?:(?:/usr/bin/|C:/Windows/System32/OpenSSH/)?ssh(?:\.exe)?)(?: +(?:-i *${WORD}|-[lp] *[\w.-]+|-[46aqTvx]+|-F *(?:/dev/null|(?:~|\$HOME)/\.ssh/[\w.-]+)|-o *["']?(?:IdentitiesOnly|IdentityFile|IdentityAgent|User|Port|HostName|HostKeyAlias|AddKeysToAgent|StrictHostKeyChecking|UserKnownHostsFile|ConnectTimeout|ServerAliveInterval)[= ][\w@%+:,./~-]+["']?))*$`,
+  String.raw`^(?:(?:/usr/bin/|C:/Windows/System32/OpenSSH/)?ssh(?:\.exe)?)(?: +(?:-i *${WORD}|-[lp] *[\w.-]+|-[46aqTvx]+|-F *(?:/dev/null|(?:~|\$HOME)/\.ssh/[\w.-]+)|-o *["']?(?:IdentitiesOnly|IdentityFile|IdentityAgent|User|Port|HostName|HostKeyAlias|AddKeysToAgent|StrictHostKeyChecking|UserKnownHostsFile|ConnectTimeout|ServerAliveInterval|ServerAliveCountMax|LogLevel|BatchMode|PreferredAuthentications)[= ][\w@%+:,./~-]+["']?))*$`,
   "i"
 );
 /** Every setting by which a fetch runs a program, and the values a repo's own config may give it; the others are refused. */
 const RUNS: [key: RegExp, fine?: RegExp][] = [
   [/^core\.sshcommand$/, SSH],
-  // git's own helpers by name, and gh
+  // git's own helpers by name or where git is installed, and gh
   [
     /^credential\.(.*\.)?helper$/,
     new RegExp(
-      `^(?:[\\w-]+(?: +${WORD})*|!(?:/usr/bin/|/usr/local/bin/|/opt/homebrew/bin/)?gh auth git-credential)?$`
+      `^(?:(?:/(?:usr|usr/local|opt/homebrew|opt/homebrew/opt/git|Library/Developer/CommandLineTools/usr)/lib(?:exec)?/git-core/git-credential-)?[\\w-]+(?: +${WORD})*|!(?:/usr/bin/|/usr/local/bin/|/opt/homebrew/bin/)?gh auth git-credential)?$`
     ),
   ],
   [/^protocol\.(ext\.)?allow$/, /^never$/],

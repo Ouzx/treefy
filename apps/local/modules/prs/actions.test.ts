@@ -543,6 +543,24 @@ describe("hooks: yours run where treefy starts git in another worktree, never th
     expect(ran()).not.toContain("theirs");
   });
 
+  test("none that the branch under it brings in as it's rebased", async () => {
+    const { ran, all, arm } = hooked(".githooks");
+    const dir = stack();
+    const a = join(scratch(), "a");
+    git(dir, "worktree", "add", "-q", a, "a");
+    write(a, all("theirs"));
+    arm(a);
+    git(a, "add", "-A");
+    git(a, "commit", "-qm", "hooks");
+    const g = await prGraph(io, dir, gh([]));
+    await using(".githooks", async () =>
+      expect(
+        await restack(io, dir, await restackPlan(io, dir, g, "b"))
+      ).toEqual({ done: ["c", "b"] })
+    );
+    expect(ran()).toBe("");
+  });
+
   test("gh told the same for the git it runs, after what the environment says", async () => {
     const dir = repo({ "src/a.ts": "a\n" });
     const told: unknown[] = [];
@@ -564,6 +582,28 @@ describe("hooks: yours run where treefy starts git in another worktree, never th
       act(io, run, dir, g, "checkout", { number: 5, tag })
     );
     expect(told).toEqual([[["core.hooksPath", join(dir, ".husky/_")]]]);
+  });
+
+  test("husky's folder, which git ignores and an install makes: yours isn't run where the branch's worktree hasn't got it", async () => {
+    const { ran, all, arm } = hooked(".husky/_");
+    const dir = stack();
+    write(dir, all("mine"));
+    // As one that needs what an install makes there
+    write(dir, {
+      ".husky/_/pre-rebase": "#!/bin/sh\ntest -d node_modules\n",
+      ".husky/_/.gitignore": "*\n",
+    });
+    arm(dir);
+    const at = join(scratch(), "b");
+    git(dir, "worktree", "add", "-q", at, "b");
+    const g = await prGraph(io, dir, gh([]));
+    const plan = await restackPlan(io, dir, g, "b");
+    expect(plan.steps.map((s) => !!s.worktree)).toEqual([true, false]);
+    await using(".husky/_", async () =>
+      expect(await restack(io, dir, plan)).toEqual({ done: ["b", "c"] })
+    );
+    // git worktree add runs yours in any case; the rebase after it, none
+    expect(ran()).toBe("mine post-checkout\n");
   });
 
   test("a folder named whole, or git's own, is left as it is", async () => {
