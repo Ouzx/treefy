@@ -323,6 +323,15 @@ export function api(key?: string): Source {
         body: JSON.stringify({ path, ...(entry && { entry }) }),
       });
     },
+    async visit(url) {
+      await ok(
+        await fetch("/api/visit", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ url }),
+        })
+      );
+    },
     async disconnect(name) {
       await ok(
         await fetch(`/api/projects?name=${enc(name)}`, { method: "DELETE" })

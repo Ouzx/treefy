@@ -27,6 +27,7 @@ import { watchIcons } from "./shared/play";
 import { wake } from "./shared/sound";
 import { used } from "./shared/used";
 import { store as kept } from "./shared/util";
+import { leave } from "./shared/where";
 import { api, runKey, snapshot } from "./source";
 import {
   active,
@@ -78,6 +79,9 @@ src.value = data ? snapshot(data) : api(key);
 // In the app window treefy app opened: no browser menu outside a field, our own menus kept, and none of the browser's shortcuts
 // that break the app's feel; the dev server keeps the developer tools and the menu (shared/appwin.ts)
 if (appWindow(location.search, !!data)) {
+  // And every link out of the app goes to your own browser, not a tab in treefy's
+  addEventListener("click", leave);
+  addEventListener("auxclick", leave);
   const devtools = import.meta.env.DEV;
   addEventListener(
     "keydown",

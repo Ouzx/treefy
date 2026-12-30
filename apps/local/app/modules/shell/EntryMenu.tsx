@@ -1,21 +1,25 @@
-import { useEffect, useLayoutEffect, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { EntryIcon } from "../../shared/bits";
-import { ChevronRight, UpDown } from "../../shared/icons";
+import { ChevronRight, GitHub, UpDown } from "../../shared/icons";
 import { hit, inField } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
+import { works } from "../../shared/merge";
+import { covered } from "../../shared/Modal";
 import { PrMark } from "../../shared/PrMark";
 import {
   pickerGroups,
   placeMark,
   prsHere,
+  refOf,
   reposOf,
   titleOf,
   withWorktrees,
 } from "../../shared/prs";
 import { namedAs } from "../../shared/tasks";
 import { tip } from "../../shared/Tip";
-import type { Entry } from "../../types";
+import { openPr } from "../../shared/where";
+import type { Entry, Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { prsRead } from "./Shell";
 
@@ -85,6 +89,73 @@ export function EntryMenu({
         />
       )}
     </Menu>
+  );
+}
+
+/**
+ * The change's PR on GitHub, in your browser, by GitHub's mark beside its name or Shift and G, on every page that has the name; of PRs
+ * in several repos, a menu of them in the order they merge. No PR, no button, and the key says so.
+ */
+export function OnGitHub({ entry }: { entry?: string }) {
+  const its = (entry && prsHere().get(entry)) || [];
+  const order = works.value.flatMap((w) => w.prs);
+  // One merged or closed is in no order: after the others
+  const at = (p: Pr) => (order.includes(p) ? order.indexOf(p) : order.length);
+  const prs = its.filter((p) => p.url).sort((a, b) => at(a) - at(b));
+  const [pr] = prs;
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      if (inField(e) || covered() || !hit(e, "github")) {
+        return;
+      }
+      e.preventDefault();
+      if (button.current) {
+        button.current.click();
+      } else {
+        openPr(undefined);
+      }
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, []);
+  if (!pr) {
+    return null;
+  }
+  const says =
+    prs.length > 1
+      ? "Open one of its PRs on GitHub"
+      : `Open ${refOf(pr)} on GitHub`;
+  const mark = (
+    <button
+      ref={button}
+      type="button"
+      class="iconbtn roomy onhub"
+      aria-label={says}
+      onClick={() => openPr(pr.url)}
+      {...tip(says, "github")}
+    >
+      <GitHub />
+    </button>
+  );
+  return prs.length > 1 ? (
+    <Menu name="github" label="Its PRs on GitHub" trigger={() => mark}>
+      {(close) =>
+        prs.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            class="mi"
+            onClick={() => (close(), openPr(p.url))}
+          >
+            <PrMark prs={[p]} />
+            {refOf(p, true)}
+          </button>
+        ))
+      }
+    </Menu>
+  ) : (
+    mark
   );
 }
 

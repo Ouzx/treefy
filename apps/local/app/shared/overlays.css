@@ -325,6 +325,11 @@
     opacity var(--duration-fast) var(--ease-smooth-out),
     transform var(--duration-fast) var(--ease-smooth-out);
 }
+/* An address in it, on as many lines as it takes */
+.toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .toast::before {
   content: "";
   flex: none;

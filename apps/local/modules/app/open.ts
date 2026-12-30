@@ -158,6 +158,32 @@ export function showApp(
 }
 
 /**
+ * Starts a program as `run` does, and says whether it did its work: not one that can't start, nor one that ends with an error. One
+ * still at it after two seconds did, as xdg-open may stay as long as the browser it started.
+ */
+const ran = (cmd: string, args: string[]) =>
+  new Promise<boolean>((done) => {
+    spawn(...apart(cmd, args), { detached: true, stdio: "ignore" })
+      .on("error", () => done(false))
+      .on("exit", (code) => done(code === 0))
+      .unref();
+    setTimeout(done, 2000, true).unref();
+  });
+
+/**
+ * Opens a web page in the OS's default browser, and says whether it did; on Windows as showApp does there, never by a shell, which
+ * reads an address's & and %.
+ */
+export const openPage = (
+  url: string,
+  start: (cmd: string, args: string[]) => Promise<boolean> = ran,
+  platform: string = process.platform
+) =>
+  platform === "win32"
+    ? start("rundll32", ["url.dll,FileProtocolHandler", url])
+    : start(platform === "darwin" ? "open" : "xdg-open", [url]);
+
+/**
  * Opens a file in the OS's default app for its type: xdg-open on Linux, open on a Mac, Explorer on Windows, which opens it as a
  * double-click does with no shell to read its name, as `start` would. The path is an absolute one the server checked.
  */

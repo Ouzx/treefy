@@ -84,7 +84,7 @@ import { SettingsButton, SettingsDialog } from "../settings/Settings";
 import { Sheet } from "../time/Sheet";
 import { Timer } from "../time/Timer";
 import { Wizard } from "../wizard/Wizard";
-import { EntryMenu } from "./EntryMenu";
+import { EntryMenu, OnGitHub } from "./EntryMenu";
 import { viewTo } from "./pages";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, zen } from "./zen";
@@ -496,20 +496,23 @@ export function Shell() {
                   // Another change: this page of it as it was left, nothing picked in the old one carried over
                   onPick={(e) => go(viewTo(r.view, e.id))}
                 />
+                <OnGitHub entry={entry?.id} />
               </>
             )}
           <span class="spacer" />
-          <button
-            type="button"
-            class="search"
-            onClick={() => (paletteOpen.value = true)}
-            aria-label="Search and run commands"
-          >
-            <Search size={14} />
-            <span class="lbl">Search flows, nodes, files…</span>
-            <Keys chord="Mod+K" />
-          </button>
-          <Timer />
+          <div class="seek">
+            <button
+              type="button"
+              class="search"
+              onClick={() => (paletteOpen.value = true)}
+              aria-label="Search and run commands"
+            >
+              <Search size={14} />
+              <span class="lbl">Search flows, nodes, files…</span>
+              <Keys chord="Mod+K" />
+            </button>
+            <Timer />
+          </div>
           {src.value.sync && <SyncButton />}
           <SettingsButton />
           <button

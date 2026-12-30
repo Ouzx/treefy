@@ -51,6 +51,41 @@ describe("projects", () => {
   });
 });
 
+test("POST /api/visit opens a web page in the system's browser, by its whole address; nothing else, as the system would run it; JSON only", async () => {
+  const shown: string[] = [];
+  let opens = true;
+  const { send } = await start(fixture(), {
+    visit: async (url) => opens && shown.push(url) > 0,
+  });
+  const visit = async (url: unknown, type = "application/json") =>
+    (
+      await send("POST", "/api/visit", JSON.stringify({ url }), {
+        "content-type": type,
+      })
+    ).status;
+  const pr = "https://git.tea.example/shop/tea-timer/pull/12";
+  expect(await visit(pr)).toBe(204);
+  // What a shell or a desktop could read as more than an address goes in it written out
+  expect(await visit("http://git.tea.example/a b?c='d'\"")).toBe(204);
+  for (const no of [
+    "file:///etc/passwd",
+    "vscode://file/x",
+    "javascript:alert(1)",
+    "--help",
+    "/pull/12",
+    "",
+    7,
+    undefined,
+  ]) {
+    expect(await visit(no), String(no)).toBe(400);
+  }
+  expect(await visit(pr, "text/plain")).toBe(415);
+  // The system had no way to, or its browser failed
+  opens = false;
+  expect(await visit(pr)).toBe(502);
+  expect(shown).toEqual([pr, "http://git.tea.example/a%20b?c=%27d%27%22"]);
+});
+
 describe("its version, and stepping aside", () => {
   const cli = JSON.parse(
     readFileSync(`${import.meta.dirname}/../../../cli/package.json`, "utf-8")

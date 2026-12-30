@@ -565,6 +565,28 @@ export const External = icon(
   // The arrow leaves the box
   [{ frames: go(6, -6), ms: 520, on: 0 }]
 );
+export const GitHub = icon(
+  "github",
+  () => (
+    <>
+      <path d="M16 22.4v-3.7a4.4 4.4 0 0 0-1-3.3c3-.35 6-1.9 6-6.7a5.2 5.2 0 0 0-1.35-3.6 4.8 4.8 0 0 0-.1-3.6s-1.15-.35-3.8 1.4a13 13 0 0 0-6.7 0C6.4 1.15 5.25 1.5 5.25 1.5a4.8 4.8 0 0 0-.1 3.6A5.2 5.2 0 0 0 3.8 8.7c0 4.8 3 6.35 6 6.7a4.4 4.4 0 0 0-1 3.3v3.7" />
+      <path d="M9 19.3c-4.1 1.8-4.6-1.8-6.4-1.8" />
+    </>
+  ),
+  // The cat's tail wags
+  [
+    {
+      frames: pose(
+        [9, 19.3],
+        "rotate(16deg)",
+        "rotate(-12deg)",
+        "rotate(8deg)"
+      ),
+      ms: 760,
+      on: 1,
+    },
+  ]
+);
 export const Columns = icon(
   "columns",
   () => (

@@ -628,6 +628,8 @@ export interface Source {
    * can't show.
    */
   launch?(name: string, path: string, entry?: string): Promise<void>;
+  /** The server only: opens a web page in the system's default browser, which the app window's own tabs aren't in; refused where it didn't. */
+  visit?(url: string): Promise<void>;
   /** The server only: disconnects a repo, never the one it started with. */
   disconnect?(name: string): Promise<void>;
   /** The server only: the repos it serves in your order, each with the served repo it's a submodule of. */

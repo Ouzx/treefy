@@ -74,17 +74,49 @@
   .switch {
     max-width: none;
   }
-  .bar > :is(.search, :has(> [aria-label="Switch project"])) {
+  .bar > :has(> [aria-label="Switch project"]) {
     flex: none;
   }
 }
-/* Where the app's size leaves the bar no more room than a narrow window's, which no media query sees, the search is its sign alone too */
-@container bar (max-width: 840px) {
-  .bar > .search {
-    min-width: 0;
+/* The search and the timer, as wide together whatever the time says: the field has the room a longer one doesn't take, so there's no gap
+   between them, and as the time grows only the field's right end gives way (ADR-171). As wide as the field's words and 99h 59m need */
+.seek {
+  --timer: calc(4.2em + 38px);
+  flex: none;
+  display: flex;
+  gap: 8px;
+  width: calc(270px + 8px + var(--timer));
+  font-size: var(--text-md);
+}
+.seek > .search {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .seek {
+    width: calc(36px + 8px + var(--timer));
   }
-  .bar > .search :is(.lbl, .kbds) {
+}
+/* In a full bar the names give way, never a button */
+.bar > :is(.iconbtn, :has(> span > .onhub)) {
+  flex: none;
+}
+/* Where the app's size leaves the bar no more room than a narrow window's, which no media query sees, the search is its sign alone too */
+@container bar (max-width: 880px) {
+  .seek {
+    width: calc(36px + 8px + var(--timer));
+  }
+  .seek > .search :is(.lbl, .kbds) {
     display: none;
+  }
+}
+/* A phone's bar has no timer, and the search is its sign alone; nor GitHub's mark, whose menu its key still opens, with no room for it */
+@media (max-width: 560px) {
+  .seek {
+    width: auto;
+  }
+  .bar > :has(> span > .onhub) {
+    margin-left: -8px;
   }
 }
 .switch:hover {

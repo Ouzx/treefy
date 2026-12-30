@@ -98,6 +98,64 @@ test("it always stands in the bar, and nothing beside it moves for what it says:
   await expect(page).toHaveURL(/#time/);
 });
 
+for (const [width, theme] of [
+  [600, "dark"],
+  [768, "light"],
+  [901, "dark"],
+  [1024, "light"],
+  [1440, "dark"],
+  [1440, "light"],
+  [2560, "dark"],
+] as const) {
+  test(`${width}px ${theme}: the timer is as near to the search as the buttons to each other, whatever it says, and only the field's right end gives way (ADR-171)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, REVIEW, theme);
+    const at = () =>
+      page.locator(".bar").evaluate((bar) => {
+        const all = [
+          ...bar.querySelectorAll(".switch, .search, .timer, .iconbtn"),
+        ].map((x) => x.getBoundingClientRect());
+        const k = bar.querySelectorAll(".switch").length;
+        return {
+          // All but the field's right end and the timer's left
+          stand: all.flatMap((r, i) =>
+            i === k ? [r.left] : i === k + 1 ? [r.right] : [r.left, r.right]
+          ),
+          gaps: all.slice(k + 1).map((r, i) => r.left - all[k + i]!.right),
+          field: all[k]!.width,
+        };
+      });
+    const first = await at();
+    const fields: number[] = [];
+    for (const said of ["--m", "7m", "45m", "1h 05m", "12h 40m", "99h 59m"]) {
+      await page.locator(".timer .num").evaluate((el, said) => {
+        el.textContent = said;
+      }, said);
+      const now = await at();
+      for (const gap of now.gaps) {
+        expect(gap, said).toBeCloseTo(now.gaps.at(-1)!, 1);
+      }
+      now.stand.forEach((x, i) =>
+        expect(x, `${said}, ${i}`).toBeCloseTo(first.stand[i]!, 1)
+      );
+      // Its words whole, whatever the time takes of it
+      expect(
+        await page
+          .locator(".search .lbl")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+        said
+      ).toBe(0);
+      fields.push(now.field);
+    }
+    // From 7m on, a longer time takes of the field
+    expect(fields.slice(1)).toEqual(fields.slice(1).toSorted((a, b) => b - a));
+    expect(fields[1]).toBeGreaterThan(fields[3]!);
+    expect(await overflow(page)).toEqual([]);
+  });
+}
+
 test("a clock set back loses at most what it hadn't told yet, and all read after it counts", async ({
   page,
 }) => {

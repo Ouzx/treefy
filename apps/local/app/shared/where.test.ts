@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 
 import type { Entry, Project } from "../types";
 import { githubUrl, vscodeUrl } from "./editor";
@@ -21,7 +21,7 @@ const visited: string[] = [];
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
 (globalThis as { open?: unknown }).open = (url: string) => visited.push(url);
-const { here, openInEditor, openOnGitHub } = await import("./where");
+const { here, openInEditor, openOnGitHub, openPr } = await import("./where");
 const { project, route, src, toasts } = await import("../store");
 
 const GITHUB = "https://github.com/someone/ws";
@@ -124,4 +124,54 @@ test("Open on GitHub in a submodule: its own page, the file at its path in it, o
   // A repo inside that one, its origin elsewhere, has no page to go to
   expect(await from("", "lib/deep/a.ts", openOnGitHub)).toBeUndefined();
   expect(toasts.value.at(-1)?.text).toBe("This repo's origin isn't on GitHub");
+});
+
+test("a page opens in your browser: from the app window by the system, in a tab of yours in a new one; where the system can't, it's said, the address copied", async () => {
+  const pr = "https://git.tea.example/shop/tea-timer/pull/12";
+  const had = src.value;
+  const outside: string[] = [];
+  let down = false;
+  const at = (search: string) =>
+    vi.stubGlobal("location", { ...globalThis.location, search });
+  const visit = async (url: string) => {
+    if (down) {
+      throw new Error("the system opened no browser");
+    }
+    outside.push(url);
+  };
+  src.value = { visit } as never;
+  visited.length = 0;
+  at("?app=1");
+  openPr(pr);
+  expect([outside, visited]).toEqual([[pr], []]);
+  down = true;
+  const said = () => toasts.value.at(-1)?.text;
+  const copied: string[] = [];
+  vi.stubGlobal("navigator", {
+    clipboard: { writeText: async (x: string) => void copied.push(x) },
+  });
+  openPr(pr);
+  await vi.waitFor(() =>
+    expect(said()).toBe(
+      `Your browser didn't open. The address is copied: ${pr}`
+    )
+  );
+  expect(copied).toEqual([pr]);
+  vi.stubGlobal("navigator", {});
+  openPr(pr);
+  await vi.waitFor(() =>
+    expect(said()).toBe(`Your browser didn't open: ${pr}`)
+  );
+  expect(visited).toEqual([]);
+  at("");
+  openPr(pr);
+  // A snapshot page has no server, whatever its address says
+  at("?app=1");
+  src.value = { snapshot: true } as never;
+  openPr(pr);
+  expect([outside, visited]).toEqual([[pr], [pr, pr]]);
+  openPr(undefined);
+  expect(said()).toBe("This change has no PR on GitHub");
+  vi.unstubAllGlobals();
+  src.value = had;
 });

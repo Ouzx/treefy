@@ -71,14 +71,7 @@ import { ChangeCard, pressed } from "../review/ChangeCard";
 import { FileCount, Head } from "../review/Head";
 import { useUnits } from "../review/news";
 import { Message, textInView, textRead, useMessage } from "../review/PrText";
-import {
-  check,
-  hunkIn,
-  openMore,
-  openPr,
-  said,
-  titlesOf,
-} from "../review/Review";
+import { check, hunkIn, openMore, said, titlesOf } from "../review/Review";
 import { flipSince, startAt, TURN, useSince, useStill } from "../review/since";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
@@ -368,7 +361,6 @@ function Cards({
         "rightPanel",
         "approve",
         "changes",
-        "github",
         "description",
         ...(control ? [] : (["act"] as const)),
         // Never while a field is open beside it: the review session's, the find's
@@ -481,8 +473,6 @@ function Cards({
         );
       } else if (k === "filter") {
         pressKey(k, document);
-      } else if (k === "github") {
-        openPr(prs[0]?.url);
       } else if (k === "description") {
         message.flip();
       } else if (k === "rightPanel") {

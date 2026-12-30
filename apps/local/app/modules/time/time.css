@@ -1,5 +1,6 @@
 /* The time spent on the change open, in the top bar: words and a clock, no frame, till the pointer is on it (ADR-162) */
 .timer {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -15,14 +16,6 @@
 .timer:hover {
   background: var(--hover);
   color: var(--fg);
-}
-/* The room of 99h 59m before it, so no minute more moves what's beside it, and it stands as near to the buttons as they do to each other */
-.timeroom {
-  flex: none;
-  display: flex;
-  justify-content: flex-end;
-  min-width: calc(4.2em + 38px);
-  font-size: var(--text-md);
 }
 .timer > .num {
   animation: minute-in var(--duration-medium) var(--ease-smooth-out);
