@@ -2,7 +2,7 @@ import type { Catalog } from "@treefy/core";
 import { expect, test } from "vitest";
 
 import type { Entry, RepoCount } from "../../types";
-import { parted, sharesHere, sharesOf } from "./split";
+import { parted, prShares, sharesHere, sharesOf } from "./split";
 
 const flow = (path: string) => ({
   path,
@@ -75,6 +75,12 @@ test("the repos with something first, by how much; the ones with nothing, and on
       { repo: "pot", n: 9 },
       { repo: "tea", n: 2 },
     ],
-    none: ["", "cups"],
+    none: [""],
+    unread: ["cups"],
   });
+  // One counted in another's is said neither read nor not
+  const twice = { ...repo("mug"), elsewhere: true as const };
+  expect(prShares([repo("tea", 2), twice], "open")).toEqual([
+    { repo: "tea", n: 2 },
+  ]);
 });

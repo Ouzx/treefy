@@ -49,6 +49,16 @@ describe("when the app syncs a repo with its remote (ADR-117)", () => {
     expect(syncDue("asked", now - 1000, now)).toBe(true);
   });
 
+  test("the PRs not read again are said so, never up to date by the ones shown before", () => {
+    const s = { at: "", remote: true, moved: false };
+    expect(foundBy(s, [], [], false)).toBe(
+      "Nothing new in git, but the PRs couldn't be read again"
+    );
+    expect(foundBy({ ...s, commits: 2 }, [], [], false)).toBe(
+      "2 new commits, but the PRs couldn't be read again"
+    );
+  });
+
   test("the project read again after a sync unless it says it moved none of the remote's branches here: no remote, nothing brought, or the last sync answered again", () => {
     const at = "2026-12-15T12:00:00.000Z";
     expect(rereads({ at, remote: true, moved: true })).toBe(true);
@@ -72,7 +82,7 @@ test("synced, the app knows what the PR in each repo of a change answers, whatev
     },
     screen: { width: 1440 },
   });
-  const { name, src } = await import("../../store");
+  const { name, src, toasts } = await import("../../store");
   const { excusedIn, openIn } = await import("../../shared/prs");
   const { sync } = await import("./Prs");
   const flag = {
@@ -113,4 +123,12 @@ test("synced, the app knows what the PR in each repo of a change answers, whatev
   const why = excusedIn(entry, r);
   expect([...why]).toEqual([["app/a.ts", "a call only"]]);
   expect(excusedIn(entry, r)).toBe(why);
+  // Refresh by hand, a repo's PRs or its own not read again
+  for (const of of ["prs", "prsInside"] as const) {
+    const was = src.value;
+    src.value = { ...was, [of]: () => Promise.reject(new Error("no")) };
+    await sync("ws", "asked");
+    expect(toasts.value.at(-1)!.text).toMatch(/PRs couldn't be read again$/);
+    src.value = was;
+  }
 });

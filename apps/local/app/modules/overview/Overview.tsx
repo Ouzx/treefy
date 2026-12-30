@@ -51,7 +51,7 @@ import { pageOf, Pager } from "./pager";
 import { SECTION } from "./sections";
 import { Shares, sharing, toldOf } from "./Shares";
 import type { Told } from "./Shares";
-import { sharesHere, sharesOf } from "./split";
+import { prShares, sharesHere, sharesOf } from "./split";
 import type { Share } from "./split";
 import { sorting } from "./turns";
 
@@ -498,11 +498,7 @@ function Band({
                       title={`${prs[s].toLocaleString()} ${s}`}
                       told={
                         repos &&
-                        toldOf(
-                          `Pull requests ${s}`,
-                          prs[s],
-                          sharesOf(repos, (r) => r.prs?.[s])
-                        )
+                        toldOf(`Pull requests ${s}`, prs[s], prShares(repos, s))
                       }
                     >
                       <Count of={s} n={prs[s]} />

@@ -22,7 +22,9 @@ export const rereads = (s: Synced) => s.moved !== false;
 export function foundBy(
   s: Synced,
   before: readonly Pr[],
-  after: readonly Pr[]
+  after: readonly Pr[],
+  /** Whether the page read the PRs again: else `after` is what it had. */
+  read = true
 ) {
   if (s.error) {
     const [why] = s.error.split("\n");
@@ -36,6 +38,9 @@ export function foundBy(
     // Read for the first time, they're not news
     ...(before.length && prs ? [`${plural(prs, "PR")} new or changed`] : []),
   ];
+  if (!read) {
+    return `${news.join(", ") || "Nothing new in git"}, but the PRs couldn't be read again`;
+  }
   if (news.length) {
     return news.join(", ");
   }

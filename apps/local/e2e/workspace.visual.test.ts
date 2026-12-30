@@ -16,6 +16,7 @@ const REPOS = [
     commits: 40,
     branches: 1,
     worktrees: 0,
+    prs: { open: 0, merged: 0, closed: 0 },
     days: days(0, 0, 0, 1, 0, 0, 0),
   },
   {

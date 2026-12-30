@@ -27,7 +27,7 @@ export async function overviewRoutes(
   if (!about) {
     let counted: {
       at: number;
-      prs: Map<string, Promise<Counted | undefined>>;
+      prs: Map<string, Promise<Counted | null | undefined>>;
     } = { at: 0, prs: new Map() };
     const build = async () => {
       if (Date.now() - counted.at > COUNTED) {

@@ -653,7 +653,8 @@ export function PrSide({
 
 /**
  * Reads the PRs of the project's repos, its own and those inside it, and what their agents say of them, which the merge order goes by:
- * the copies the server kept, at once, then the ones built behind them when they differ.
+ * the copies the server kept, at once, then the ones built behind them when they differ. Whether those of the repos inside were read
+ * too; its own not read, it rejects.
  */
 export async function readPrs(again = false) {
   const at = name.value;
@@ -671,12 +672,13 @@ export async function readPrs(again = false) {
       (inside.value = { at, graphs: gs })
     );
   const own = src.value.prs(at, again, put);
+  let all = true;
   // Set together, so no list is worked out from half of them; what couldn't be read stays as it was, and with none here before,
   // there are none to wait for
   const [g, gs] = await Promise.all([
     own.catch(() => undefined),
     (src.value.prsInside?.(at, again, putInside) ?? Promise.resolve([])).catch(
-      () => (inside.value?.at === at ? undefined : [])
+      () => ((all = false), inside.value?.at === at ? undefined : [])
     ),
     readTasks(),
   ]);
@@ -689,6 +691,7 @@ export async function readPrs(again = false) {
     }
   });
   await own;
+  return all;
 }
 
 /** Each project's last sync as the server said it, and the ones syncing now: the PRs tab says when, quietly. */
@@ -732,9 +735,10 @@ export async function sync(at: string, why: Why) {
   still.delete(at);
   synced.value = { ...synced.value, [at]: done };
   syncing.value = still;
+  let read = true;
   if (name.value === at) {
-    await Promise.all([
-      readPrs().catch(() => {}),
+    [read] = await Promise.all([
+      readPrs().catch(() => false),
       rereads(done) &&
         s
           .project(at, (p) => name.value === at && (project.value = p), true)
@@ -747,7 +751,8 @@ export async function sync(at: string, why: Why) {
       foundBy(
         done,
         before,
-        graphs.peek().flatMap((g) => g.prs)
+        graphs.peek().flatMap((g) => g.prs),
+        read
       ),
       "refresh"
     );

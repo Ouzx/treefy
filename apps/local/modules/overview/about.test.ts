@@ -161,6 +161,17 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     });
     // One that gh can't read says nothing of its PRs, not none
     expect(about.repos![0]).not.toHaveProperty("prs");
+    // One with no remote on GitHub has none, and adds nothing
+    const alone = await aboutOf(workspace("", 0), ROOT, {
+      prs: async (dir) =>
+        dir === ROOT ? null : { open: 1, merged: 7, closed: 0 },
+      linked: {},
+      served: () => undefined,
+    });
+    expect([alone.prs, alone.repos![0]!.prs]).toEqual([
+      { open: 1, merged: 7, closed: 0 },
+      { open: 0, merged: 0, closed: 0 },
+    ]);
     // Over the same 90 days, to the workspace's newest commit: one from before them is in no day
     const days = about.repos!.map((r) =>
       r.days.flatMap((n, i) => (n ? [[89 - i, n]] : []))
@@ -189,7 +200,10 @@ describe("aboutOf: what Overview tells of a repo beyond its tree docs", () => {
     });
     const prs = { open: 2, merged: 5, closed: 1 };
     expect(about.prs).toEqual(prs);
-    expect(about.repos!.map((r) => r.prs)).toEqual([prs, undefined]);
+    expect(about.repos!.map((r) => [r.prs, r.elsewhere])).toEqual([
+      [prs, undefined],
+      [undefined, true],
+    ]);
   });
 
   test("the base as git has it: origin's when there is no branch of its name here, as a fresh clone has", async () => {
@@ -378,11 +392,19 @@ describe("prCounts: a repo's PRs by state, as GitHub counts them", () => {
     expect(args.join(" ")).toMatch(/pullRequests\(states: OPEN\)/);
   });
 
-  test("none when gh can't: not installed, signed out, no GitHub remote, or an answer that isn't GitHub's", async () => {
+  test("none when gh can't: not installed, signed out, or an answer that isn't GitHub's", async () => {
     expect(await prCounts(none, ROOT)).toBeUndefined();
     expect(
       await prCounts(async () => '{"data":{"repository":null}}', ROOT)
     ).toBeUndefined();
     expect(await prCounts(async () => "not json", ROOT)).toBeUndefined();
+    // No remote on GitHub is no failure: it has none
+    for (const why of [
+      "unable to expand placeholder in path: no git remotes found",
+      "none of the git remotes configured for this repository point to a known GitHub host.",
+    ]) {
+      const run = () => Promise.reject(new Error(why));
+      expect(await prCounts(run, ROOT)).toBeNull();
+    }
   });
 });

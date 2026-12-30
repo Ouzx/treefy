@@ -14,6 +14,8 @@ export interface Told {
   shares: readonly Share[];
   /** The repos with nothing, in one quiet line; left out where which they are changes from day to day. */
   none?: readonly string[];
+  /** The repos it couldn't be read of, so it's of the others alone. */
+  unread?: readonly string[];
   note?: string;
 }
 
@@ -87,9 +89,14 @@ export function toldOf(
   shares: readonly Share[],
   note?: string
 ): Told {
-  const { some, none } = parted(shares);
-  return { name, all: n.toLocaleString(), shares: some, none, note };
+  const { some, none, unread } = parted(shares);
+  const all = `${unread.length ? "at least " : ""}${n.toLocaleString()}`;
+  return { name, all, shares: some, none, unread, note };
 }
+
+/** Repos named in a line: up to three. */
+const named = (repos: readonly string[]) =>
+  repos.length > 3 ? `${repos.length} others` : repos.map(repoName).join(", ");
 
 /**
  * The one popover of Overview's numbers and its wave, in a workspace: what each repo has of the number, or of the day, under the pointer,
@@ -130,7 +137,7 @@ export function Shares() {
     return null;
   }
   const most = Math.max(...at.shares.map((s) => s.n));
-  const none = at.none ?? [];
+  const { none = [], unread = [] } = at;
   return (
     <div ref={ref} class="shares" aria-hidden="true">
       <div class="keytip sh-box">
@@ -146,12 +153,10 @@ export function Shares() {
           </div>
         ))}
         {none.length > 0 && (
-          <div class="sh-quiet">
-            Nothing from{" "}
-            {none.length > 3
-              ? `${none.length} others`
-              : none.map(repoName).join(", ")}
-          </div>
+          <div class="sh-quiet">Nothing from {named(none)}</div>
+        )}
+        {unread.length > 0 && (
+          <div class="sh-quiet">Couldn’t read {named(unread)}</div>
         )}
         {at.note && <div class="sh-quiet">{at.note}</div>}
       </div>

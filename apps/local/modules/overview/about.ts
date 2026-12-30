@@ -1,7 +1,7 @@
 import { atMost, headBranch, submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
-import type { About, PrCount } from "../../app/types";
+import type { About, PrCount, RepoCount } from "../../app/types";
 import { superOf } from "../../shared/data";
 import { baseOf, refOf } from "../prs/prs";
 import type { Gh } from "../prs/prs";
@@ -24,11 +24,14 @@ const QUERY =
 /** A repo's PRs by state and its name on GitHub. */
 export type Counted = PrCount & { of?: string };
 
-/** A repo's PRs by state, as GitHub counts them: one GraphQL ask through gh, its owner and name gh's own for the folder; none when gh can't. */
+/**
+ * A repo's PRs by state, as GitHub counts them: one GraphQL ask through gh, its owner and name gh's own for the folder; null for a repo
+ * with no remote there, which has none, and undefined when gh can't.
+ */
 export async function prCounts(
   run: Gh,
   root: string
-): Promise<Counted | undefined> {
+): Promise<Counted | null | undefined> {
   try {
     const r = JSON.parse(
       await run(
@@ -51,8 +54,10 @@ export async function prCounts(
       merged: Number(r.merged.totalCount),
       closed: Number(r.closed.totalCount),
     };
-  } catch {
-    return undefined;
+  } catch (e) {
+    return /no git remotes found|none of the git remotes/.test(String(e))
+      ? null
+      : undefined;
   }
 }
 
@@ -66,17 +71,20 @@ const sumPrs = (counts: (PrCount | undefined)[]) => {
 };
 
 /** Each GitHub repo's count once, the first folder's: two may lead to one, as the clones of one repo do, or a fork, whose PRs gh reads from its upstream. */
-function once(counts: (Counted | undefined)[]) {
+function once(counts: (Counted | null | undefined)[]) {
   const seen = new Set<string>();
-  return counts.map((c): PrCount | undefined => {
-    if (!c || (c.of && seen.has(c.of))) {
-      return undefined;
+  return counts.map((c): Pick<RepoCount, "prs" | "elsewhere"> => {
+    if (!c) {
+      return c === null ? { prs: { open: 0, merged: 0, closed: 0 } } : {};
     }
     const { of, ...prs } = c;
+    if (of && seen.has(of)) {
+      return { elsewhere: true };
+    }
     if (of) {
       seen.add(of);
     }
-    return prs;
+    return { prs };
   });
 }
 
@@ -170,7 +178,7 @@ export async function aboutOf(
     linked,
     served,
   }: {
-    prs: (dir: string) => Promise<Counted | undefined>;
+    prs: (dir: string) => Promise<Counted | null | undefined>;
     linked: Record<string, string>;
     served: (top: string) => string | undefined;
   }
@@ -213,7 +221,9 @@ export async function aboutOf(
   const log = logs.flat();
   const all = (what: "commits" | "branches" | "worktrees") =>
     repos.reduce((n, r) => n + r[what], 0);
-  const sum = sumPrs(counted);
+  const sum = sumPrs(
+    counted.map((c, i) => (repos[i]!.count ? c.prs : undefined))
+  );
   const project = sup && served(sup);
   // A password or token an https URL carries stays out; an ssh URL's user is no secret
   const url = upstream.replace(/^(https?:\/\/)[^@/]+@/i, "$1");
@@ -233,7 +243,7 @@ export async function aboutOf(
         commits,
         branches,
         worktrees,
-        ...(counted[i] && { prs: counted[i] }),
+        ...counted[i],
         days: daysOf(logs[i]!, newest),
       })),
     }),

@@ -1,12 +1,14 @@
 import { repoIn } from "@treefy/core";
 import type { Catalog, Facts } from "@treefy/core";
 
-import type { Entry, RepoCount } from "../../types";
+import type { Entry, PrCount, RepoCount } from "../../types";
 
 /** What a repo of the workspace has of a number, the repo by its path from the top. */
 export interface Share {
   repo: string;
   n: number;
+  /** It couldn't be read: not known to be none. */
+  unread?: true;
 }
 
 /**
@@ -44,14 +46,29 @@ export function sharesHere(
   };
 }
 
-/** Each repo's share of a number the server counts; one whose PRs GitHub didn't tell has none. */
+/** Each repo's share of a number the server counts; one whose PRs GitHub didn't tell is said unread. */
 export const sharesOf = (
   repos: readonly RepoCount[],
   n: (r: RepoCount) => number | undefined
-): Share[] => repos.map((r) => ({ repo: r.repo, n: n(r) ?? 0 }));
+): Share[] =>
+  repos.map((r) => {
+    const its = n(r);
+    return {
+      repo: r.repo,
+      n: its ?? 0,
+      ...(its === undefined && { unread: true as const }),
+    };
+  });
+/** Each repo's share of its PRs in a state; none for one whose PRs are counted in another's. */
+export const prShares = (repos: readonly RepoCount[], s: keyof PrCount) =>
+  sharesOf(
+    repos.filter((r) => !r.elsewhere),
+    (r) => r.prs?.[s]
+  );
 
-/** The repos with something, the most first, and the ones with nothing. */
+/** The repos with something, the most first, the ones with nothing, and the ones that couldn't be read. */
 export const parted = (shares: readonly Share[]) => ({
   some: shares.filter((s) => s.n > 0).sort((a, b) => b.n - a.n),
-  none: shares.filter((s) => !s.n).map((s) => s.repo),
+  none: shares.filter((s) => !s.n && !s.unread).map((s) => s.repo),
+  unread: shares.filter((s) => s.unread).map((s) => s.repo),
 });
