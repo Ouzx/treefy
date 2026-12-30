@@ -672,9 +672,10 @@ export function snapshot(s: Snapshot): Source {
   const kept = (name: string): Note[] =>
     JSON.parse(read(`treefy:notes:${name}`) ?? "[]") as Note[];
   // The notes the page came with, and yours, which this browser keeps
-  const both = (name: string) => [...(p(name).notes ?? []), ...kept(name)];
+  const came = (name: string) => s.projects[name]?.notes ?? [];
+  const both = (name: string) => [...came(name), ...kept(name)];
   const given = (name: string, id: string) =>
-    !!p(name).notes?.some((n) => n.id === id);
+    came(name).some((n) => n.id === id);
   const mine = (name: string, id: string) => {
     if (given(name, id)) {
       throw new Error("This note came with the page: it's here to read");
