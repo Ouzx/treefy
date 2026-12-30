@@ -63,6 +63,14 @@ export function ago(iso?: string) {
   });
 }
 
+/** A time today, as 14:05. */
+export const clock = (at: number) =>
+  new Date(at).toLocaleTimeString("en", {
+    hour: "2-digit",
+    hourCycle: "h23",
+    minute: "2-digit",
+  });
+
 /** A list in runs: the items in a row that `same` joins, each run in order. */
 export const runs = <T>(xs: readonly T[], same: (a: T, b: T) => boolean) =>
   xs.reduce<T[][]>((out, x) => {

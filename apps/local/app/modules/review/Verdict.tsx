@@ -11,7 +11,7 @@ import { Modal } from "../../shared/Modal";
 import { graph, headsOf, inside, prsHere, repoName } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { used } from "../../shared/used";
-import { plural, store as kept } from "../../shared/util";
+import { clock, plural, store as kept } from "../../shared/util";
 import {
   changeReview,
   marks,
@@ -24,6 +24,7 @@ import {
   reviews,
   settings,
   src,
+  stale,
   toast,
   writeNote,
 } from "../../store";
@@ -456,6 +457,14 @@ export function judgeKey(k: "approve" | "changes", entry: string, r: Review) {
     k === "approve"
       ? v?.kind === "approved" && heldAt(v.rev, revOf(r))
       : v?.kind === "changes";
+  // Nor any verdict on a change that may be another by now
+  const old = back ? undefined : stale.value.get(entry);
+  if (old) {
+    toast(
+      `It couldn't be read again, and may have changed since ${clock(old.since)}: no verdict till it is`
+    );
+    return;
+  }
   // Never an approval of what came as it was pressed, nor of what you didn't read, but by a second press
   if (k === "approve" && !back && (tooNew() || !isSure(entry, r))) {
     return;

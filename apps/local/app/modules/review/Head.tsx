@@ -3,14 +3,42 @@ import type { ComponentChildren } from "preact";
 
 import { Ring } from "../../shared/bits";
 import { checkedAll } from "../../shared/first";
-import { CheckAll, History } from "../../shared/icons";
+import { Alert, CheckAll, History } from "../../shared/icons";
 import type { Units } from "../../shared/marks";
 import { tip } from "../../shared/Tip";
-import { marks } from "../../store";
+import { clock } from "../../shared/util";
+import { active, marks, reread, stale, toast } from "../../store";
 import type { Entry } from "../../types";
 import { Chain } from "../prs/Chain";
 import { checkAll } from "./Review";
 import type { SinceSwitch } from "./since";
+
+/** A change on screen that couldn't be read again: since when, quietly, with a way to try again; nothing while it's as it should be. */
+export function StaleLine() {
+  const id = active.value ?? "";
+  const s = stale.value.get(id);
+  if (!s?.said) {
+    return null;
+  }
+  const retry = async () => {
+    await reread(id);
+    const still = stale.value.get(id);
+    if (still) {
+      toast(`Still can't be read: ${still.why}`);
+    }
+  };
+  return (
+    <span class="cstale faint">
+      <Alert size={14} />
+      <span class="word" {...tip(s.why)}>
+        Not read again since {clock(s.since)} ·{" "}
+      </span>
+      <button type="button" class="linkish" onClick={() => void retry()}>
+        Try again
+      </button>
+    </span>
+  );
+}
 
 /**
  * A change's header, the same in Review and in Diff (ADR-159): one low row, never two. What the change is, in the chain of its branches;
@@ -35,6 +63,7 @@ export function Head({
       <Chain entry={entry} review={review} />
       {says}
       <span class="spacer" />
+      <StaleLine />
       {count}
       {children}
     </header>

@@ -38,6 +38,7 @@ const {
   route,
   settings,
   src,
+  stale,
   toasts,
 } = await import("../../store");
 const { units } = await import("../../shared/marks");
@@ -72,6 +73,22 @@ const READ = { [ENTRY]: { marks: u.all, marked: {}, answers: {} } };
 beforeEach(() => {
   route.value = { view: "review", entry: ENTRY };
   reviewed.value = READ;
+});
+
+test("a change that couldn't be read again takes no verdict, but one given may be taken back", () => {
+  judgeKey("approve", ENTRY, r);
+  const old = { said: false, since: Date.now(), why: "git" };
+  stale.value = new Map([[ENTRY, old]]);
+  judgeKey("changes", ENTRY, r);
+  expect(verdicts.value[ENTRY]?.kind).toBe("approved");
+  expect(toasts.value.at(-1)!.text).toMatch(
+    /^It couldn't be read again, and may have changed since \d\d:\d\d/
+  );
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]).toBeUndefined();
+  judgeKey("approve", ENTRY, r);
+  expect(verdicts.value[ENTRY]).toBeUndefined();
+  stale.value = new Map();
 });
 
 test("with files not read, R says how many and waits for a second press; a slip of the first is none", async () => {

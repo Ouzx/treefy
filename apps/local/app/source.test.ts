@@ -220,6 +220,24 @@ test("a copy this page holds isn't sent again: the same object read again, and a
   expect(got.map((x) => x.status)).toEqual([200, 200]);
 });
 
+test("a review given from the server's copy, whose newer one can't be read, says so", async () => {
+  const real = globalThis.fetch;
+  onTestFinished(() => void (globalThis.fetch = real));
+  globalThis.fetch = async (url: string | URL | Request) =>
+    String(url).includes("&after=")
+      ? Response.json({ error: "git: index.lock is held" }, { status: 500 })
+      : Response.json({ files: [] }, { headers: { "x-treefy-kept": "t1" } });
+  const fresh = vi.fn<(r: unknown) => void>();
+  const failed = vi.fn<(why: unknown) => void>();
+  expect(await api().review("repo", "branch:a", fresh, false, failed)).toEqual({
+    files: [],
+  });
+  await vi.waitFor(() =>
+    expect(failed).toHaveBeenCalledWith(new Error("git: index.lock is held"))
+  );
+  expect(fresh).not.toHaveBeenCalled();
+});
+
 test("a search asked again drops the one before: its signal aborts the request, and so the server's git", async () => {
   const dir = repo({ "a.ts": "x\n" });
   process.env.XDG_CONFIG_HOME = scratch();

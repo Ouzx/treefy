@@ -1,0 +1,165 @@
+import { execFileSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
+
+import { open } from "./open";
+import { test } from "./test";
+
+// What's on screen is the change as it is, or says it isn't; and nothing moves you from the place you're at
+
+const STEEP = "entry=branch%3Awt%2Fsteep-alarm";
+/** Opened on the browser's own clock, as what comes in takes its time. */
+const start = (page: Page, hash: string) =>
+  open(page, hash, "dark", undefined, undefined, false);
+const tab = (page: Page, name: string) =>
+  page.locator(".tabs").getByRole("button", { name, exact: true }).click();
+
+const REF = "refs/heads/wt/steep-alarm";
+const repo = () => join(process.env.TREEFY_E2E_TEAPOT!, "../tea-timer");
+const git = (args: string[], env = {}) =>
+  String(
+    execFileSync("git", ["-C", repo(), ...args], {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_EMAIL: "sample@example.com",
+        GIT_AUTHOR_NAME: "Sample",
+        GIT_COMMITTER_EMAIL: "sample@example.com",
+        GIT_COMMITTER_NAME: "Sample",
+        ...env,
+      },
+    })
+  ).trim();
+/** Its agent commits a new file on the branch, which no folder has checked out. */
+function commit(path: string) {
+  const index = { GIT_INDEX_FILE: join(repo(), ".git/e2e-index") };
+  const text = join(repo(), ".git/e2e-text");
+  writeFileSync(text, `export const at = "${path}";\n`);
+  const blob = git(["hash-object", "-w", text]);
+  git(["read-tree", REF], index);
+  git(
+    ["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`],
+    index
+  );
+  const tree = git(["write-tree"], index);
+  git([
+    "update-ref",
+    REF,
+    git(["commit-tree", tree, "-p", REF, "-m", `feat: ${path}`]),
+  ]);
+}
+let was = "";
+
+test.beforeEach(() => {
+  was = git(["rev-parse", REF]);
+});
+
+// The next check on this server has the branch as it was
+test.afterEach(() => {
+  git(["update-ref", REF, was]);
+  for (const x of ["index", "text"]) {
+    rmSync(join(repo(), `.git/e2e-${x}`), { force: true });
+  }
+});
+
+/** Answers each read of the branch's review after a change as `by` says. */
+const reread = (page: Page, by: (r: Route, n: number) => unknown) => {
+  let n = 0;
+  return page.route(
+    (u) =>
+      u.pathname === "/api/review" &&
+      u.searchParams.get("again") === "1" &&
+      u.searchParams.get("entry") === "branch:wt/steep-alarm",
+    (r) => by(r, ++n) as Promise<void>
+  );
+};
+const fails = (r: Route) =>
+  r.fulfill({ json: { error: "git: index.lock is held" }, status: 500 });
+const card = (page: Page, path: string) =>
+  page.locator(`.chgpane .chg[data-hunk^="${path}"]`);
+const approve = (page: Page) =>
+  page.locator(".chead").getByRole("button", { name: "Approve" });
+const stale = (page: Page) => page.locator(".cstale");
+
+test("a change that can't be read again stays, says since when, takes no verdict, and is read again on a press", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  await expect(stale(page)).toHaveCount(0);
+  let sick = true;
+  await reread(page, (r) => (sick ? fails(r) : r.continue()));
+  commit("src/late.ts");
+  await expect(stale(page)).toHaveText(
+    /^Not read again since \d\d:\d\d · Try again$/
+  );
+  await expect(page.locator(".chgpane .chg").first()).toBeVisible();
+  await expect(card(page, "src/late.ts")).toHaveCount(0);
+  // Twice, as files not read ask for a second press
+  await approve(page).click();
+  await page.waitForTimeout(400);
+  await approve(page).click();
+  await expect(page.locator(".toast").last()).toContainText(
+    "may have changed since"
+  );
+  await expect(approve(page)).toHaveAttribute("aria-pressed", "false");
+  // The Wizard and Review say it too
+  await tab(page, "Review");
+  await expect(stale(page)).toBeVisible();
+  await tab(page, "Wizard");
+  await expect(stale(page)).toBeVisible();
+  await tab(page, "Diff");
+  sick = false;
+  await stale(page).getByRole("button", { name: "Try again" }).click();
+  await expect(stale(page)).toHaveCount(0);
+  await expect(card(page, "src/late.ts")).toHaveCount(1);
+});
+
+test("a read that fails once and then works says nothing", async ({ page }) => {
+  await start(page, `#diff?${STEEP}`);
+  await page.evaluate(() => {
+    const seen = window as unknown as { said: number };
+    seen.said = 0;
+    new MutationObserver(() => {
+      seen.said += document.querySelectorAll(".cstale").length;
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await reread(page, (r, n) => (n === 1 ? fails(r) : r.continue()));
+  commit("src/late.ts");
+  await expect(card(page, "src/late.ts")).toHaveCount(1);
+  await page.waitForTimeout(2500);
+  expect(
+    await page.evaluate(() => (window as unknown as { said: number }).said)
+  ).toBe(0);
+});
+
+test("an older read of a change that comes in last doesn't take the newer one's place", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  let late = () => {};
+  const held = new Promise<void>((done) => {
+    late = done;
+  });
+  let first = () => {};
+  const read = new Promise<void>((done) => {
+    first = done;
+  });
+  await reread(page, async (r, n) => {
+    if (n > 1) {
+      return r.continue();
+    }
+    const response = await r.fetch();
+    first();
+    await held;
+    return r.fulfill({ response });
+  });
+  commit("src/one.ts");
+  await read;
+  commit("src/two.ts");
+  await expect(card(page, "src/two.ts")).toHaveCount(1);
+  late();
+  await page.waitForTimeout(700);
+  await expect(card(page, "src/two.ts")).toHaveCount(1);
+});

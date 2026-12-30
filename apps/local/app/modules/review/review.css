@@ -109,15 +109,22 @@
     display: none;
   }
 }
+/* A change that couldn't be read again, said beside its count */
+.cstale {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 /* Its sign alone where the header has no room for words */
-.csince > svg {
+.csince > svg,
+.cstale > svg {
   display: none;
 }
 @media (max-width: 560px) {
-  .chead .csince > svg {
+  .chead :is(.csince, .cstale) > svg {
     display: block;
   }
-  .chead .csince > .word,
+  .chead :is(.csince, .cstale) > .word,
   .csaid,
   .chead .ring {
     display: none;

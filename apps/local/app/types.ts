@@ -347,7 +347,7 @@ export const SYNC_EVERY = 5 * 60_000;
 
 /**
  * A repo synced with its remote (ADR-117), and each repo inside it with its own (ADR-142): when, whether any has a remote to fetch,
- * whether it moved any of the remotes' branches here (never when answered again), and why a fetch failed, when one did; `failed`, the
+ * whether it moved any of the remotes' branches here, or an open PR has another base (never when answered again), and why a fetch failed, when one did; `failed`, the
  * repos whose fetch did while others' didn't.
  */
 export interface Synced {
@@ -613,7 +613,9 @@ export interface Source {
     name: string,
     entry: string,
     fresh?: (r: Review) => void,
-    again?: boolean
+    again?: boolean,
+    /** Told why the newer one, behind a copy given at once, couldn't be read. */
+    failed?: (why: unknown) => void
   ): Promise<Review>;
   /** The server only: calls `on` with a repo's name each time git or a tracked file changes in it, with `marks` when its review file did; with none when any may have, unheard. */
   listen?(on: (project?: string, marks?: boolean) => void): void;

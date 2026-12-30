@@ -223,12 +223,13 @@ export function api(key?: string): Source {
   /**
    * What the server keeps: its copy at once; when it was a kept one, the one built behind it goes to `fresh`, unless it's the same.
    * With `again`, as after a change: the one built after this ask alone, given and to `fresh`. What the page holds already is the same
-   * object again, and to `fresh` nothing.
+   * object again, and to `fresh` nothing. The one behind a kept copy that can't be had is told to `failed`.
    */
   const kept = async <T extends object>(
     url: string,
     fresh?: (v: T) => void,
-    again = false
+    again = false,
+    failed?: (why: unknown) => void
   ): Promise<T> => {
     const had = held.get(url);
     const mine = had?.value.deref() as T | undefined;
@@ -258,14 +259,15 @@ export function api(key?: string): Source {
     } else if (fresh) {
       const tag = r.headers.get("x-treefy-kept");
       const behind = async () => {
-        const n = await fetch(`${url}&after=${enc(tag!)}`);
-        const next = n.ok ? await given(n) : undefined;
+        const next = await given(
+          await ok(await fetch(`${url}&after=${enc(tag!)}`))
+        );
         if (next) {
           fresh(next);
         }
       };
       if (tag) {
-        void behind().catch(() => {});
+        void behind().catch((e: unknown) => failed?.(e));
       }
     }
     return value ?? mine!;
@@ -356,8 +358,13 @@ export function api(key?: string): Source {
       ),
     project: (name, fresh, again) =>
       kept<Project>(`/api/project?${of(name)}`, fresh, again),
-    review: (name, entry, fresh, again) =>
-      kept<Review>(`/api/review?${of(name)}&entry=${enc(entry)}`, fresh, again),
+    review: (name, entry, fresh, again, failed) =>
+      kept<Review>(
+        `/api/review?${of(name)}&entry=${enc(entry)}`,
+        fresh,
+        again,
+        failed
+      ),
     // A run's own: a window left open from before the app started again has a key this run refuses, and hears nothing
     listen: (on) =>
       hear(

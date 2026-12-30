@@ -195,6 +195,52 @@ test("a review still being read as a change is told is asked for again, as it ma
   expect(asked).toEqual(["branch:open", "branch:open"]);
 });
 
+test("a review that can't be read again stays, as one that may be old: quiet for a moment, and read again after it; an older read that comes in last changes nothing", async () => {
+  await store.loadReview("branch:open");
+  broken.add("branch:open");
+  head = "h8";
+  const was = store.reviews.value.get("branch:open");
+  await store.reread("branch:open");
+  expect(store.reviews.value.get("branch:open")).toBe(was);
+  expect(store.stale.value.get("branch:open")).toMatchObject({
+    said: false,
+    why: "branch:open can't be read",
+  });
+  // Read again by itself, and failed again: no moment's failure
+  const { since } = store.stale.value.get("branch:open")!;
+  await sleep(2100);
+  expect(store.stale.value.get("branch:open")).toMatchObject({
+    said: true,
+    since,
+  });
+  broken.clear();
+  await store.reread("branch:open");
+  expect(store.stale.value.size).toBe(0);
+  expect(store.reviews.value.get("branch:open")?.repos[0]?.head).toBe("h8");
+  // The first of two reads answered last, with what was there before; then one that fails last
+  const { review } = store.src.value;
+  for (const end of ["old", "failed"]) {
+    let free = () => {};
+    store.src.value.review = async (...args) => {
+      const r = await review(...args);
+      await new Promise<void>((done) => (free = done));
+      if (end === "failed") {
+        throw new Error("late");
+      }
+      return r;
+    };
+    const first = store.reread("branch:open");
+    await sleep(0);
+    store.src.value.review = review;
+    head = `${end}+1`;
+    await store.reread("branch:open");
+    free();
+    await first;
+    expect(store.reviews.value.get("branch:open")?.repos[0]?.head).toBe(head);
+    expect(store.stale.value.size).toBe(0);
+  }
+});
+
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
   await store.loadTour("branch:open");
   expect(store.tours.value.get("branch:open")).toBeNull();

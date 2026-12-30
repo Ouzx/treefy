@@ -552,7 +552,7 @@ const pass = paced(() => {
       e.id !== active.value &&
       (reviews.value.has(e.id) || errors.value.has(e.id))
     ) {
-      reread(e.id);
+      void reread(e.id);
     }
   }
 }, PASS);
@@ -599,6 +599,7 @@ export function changed(p: string) {
     const keep = (id: string) => onScreen(id) || id.startsWith("commit:");
     shed(reviews, keep);
     shed(errors, keep);
+    shed(stale, keep);
     shed(tours);
     shed(prereviews);
   });
@@ -612,7 +613,7 @@ export function changed(p: string) {
     e &&
     [reviews.value, errors.value, loading.value].some((of) => of.has(e))
   ) {
-    reread(e);
+    void reread(e);
   }
   void loadNotes(true);
   // And each tour and pre-review read here, and the doubts: one the agent wrote since, as asked, shows
@@ -657,6 +658,7 @@ export async function open(projectName: string) {
     project.value = undefined;
     reviews.value = new Map();
     errors.value = new Map();
+    stale.value = new Map();
     tours.value = new Map();
     prereviews.value = new Map();
     doubts.value = [];
@@ -698,6 +700,60 @@ export const openNone = () =>
     failure.value = undefined;
   });
 
+/** A review on screen that couldn't be read again: since when, why, and whether to say so, as a moment's failure isn't. */
+export interface Stale {
+  since: number;
+  why: string;
+  said: boolean;
+}
+export const stale = signal<ReadonlyMap<string, Stale>>(new Map());
+/** How long a failure is a moment's, read again quietly after it, in milliseconds. */
+const MOMENT = 2000;
+let asks = 0;
+/** The newest ask answered, by project and entry: what one before it gives, late, is older than what's shown. */
+const answered = new Map<string, number>();
+/** Asks for a review: `put` shows what it gives, `failed` keeps the one on screen, as one that may be old by now. */
+function asking(entry: string) {
+  const at = name.value;
+  const key = `${at}\u0000${entry}`;
+  const n = ++asks;
+  const late = () => name.value !== at || n < (answered.get(key) ?? 0);
+  return {
+    put(r: Review) {
+      if (late()) {
+        return;
+      }
+      answered.set(key, n);
+      batch(() => {
+        // The one shown again, as nothing in it changed: nothing drawn for it
+        if (reviews.value.get(entry) !== r) {
+          reviews.value = new Map(reviews.value).set(entry, r);
+        }
+        shed(stale, (id) => id !== entry);
+      });
+    },
+    failed(e: unknown) {
+      if (late() || !reviews.value.has(entry)) {
+        return;
+      }
+      const was = stale.value.get(entry);
+      const since = was?.since ?? Date.now();
+      stale.value = new Map(stale.value).set(entry, {
+        since,
+        why: e instanceof Error ? e.message : String(e),
+        said: Date.now() - since >= MOMENT,
+      });
+      if (!was) {
+        setTimeout(() => {
+          if (name.value === at && stale.value.has(entry)) {
+            void reread(entry);
+          }
+        }, MOMENT);
+      }
+    },
+  };
+}
+
 const pending = new Map<string, Promise<Review>>();
 /** A review, read once per project and entry; concurrent asks share one read. */
 export function loadReview(entry: string): Promise<Review> {
@@ -710,21 +766,10 @@ export function loadReview(entry: string): Promise<Review> {
   if (!p) {
     const at = name.value;
     loading.value = new Set(loading.value).add(entry);
+    const { put, failed } = asking(entry);
     p = src.value
-      .review(
-        at,
-        entry,
-        (r) =>
-          name.value === at &&
-          (reviews.value = new Map(reviews.value).set(entry, r))
-      )
-      .then((r) => {
-        // Read for a project since closed: not this one's
-        if (name.value === at) {
-          reviews.value = new Map(reviews.value).set(entry, r);
-        }
-        return r;
-      })
+      .review(at, entry, put, false, failed)
+      .then((r) => (put(r), r))
       .catch((e: unknown) => {
         if (name.value === at) {
           errors.value = new Map(errors.value).set(
@@ -747,13 +792,8 @@ export function loadReview(entry: string): Promise<Review> {
 
 /** Reads a review again after its files changed: the one built from now on. */
 export function reread(entry: string) {
-  const at = name.value;
-  const put = (r: Review) =>
-    name.value === at &&
-    // The one shown again, as nothing in it changed: nothing drawn for it
-    reviews.value.get(entry) !== r &&
-    (reviews.value = new Map(reviews.value).set(entry, r));
-  void src.value.review(at, entry, put, true).then(put, () => {});
+  const { put, failed } = asking(entry);
+  return src.value.review(name.value, entry, undefined, true).then(put, failed);
 }
 
 /** Where a file is read: on a side of a change, or, with no `entry`, in the working tree; in the project open, or a linked repo's. */
