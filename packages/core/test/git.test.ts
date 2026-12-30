@@ -192,6 +192,27 @@ describe("patch reads git diff output, file by file", () => {
   });
 });
 
+test("definesAt: a comparison at the start of a wrapped condition's line defines nothing", () => {
+  const text = [
+    "if (",
+    '  name === "tea" ||',
+    "  count < 3 ||",
+    "  count <= 3",
+    ") {",
+    "}",
+    "class Pot {",
+    "  fill<T>(cup: T) {",
+    "  }",
+    "  name = 1;",
+    "}",
+  ].join("\n");
+  expect(definesAt(text, "name", 2)).toBe(false);
+  expect(definesAt(text, "count", 3)).toBe(false);
+  expect(definesAt(text, "count", 4)).toBe(false);
+  expect(definesAt(text, "fill", 8)).toBe(true);
+  expect(definesAt(text, "name", 10)).toBe(true);
+});
+
 test("definesAt: the very line that defines a name, under its doc comment and inside a class too; never one that calls it", () => {
   const text = [
     "/**",

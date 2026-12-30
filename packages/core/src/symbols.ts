@@ -20,8 +20,9 @@ const defines = (n: string) => ({
   typed: new RegExp(
     String.raw`^\s*(?!void\s+[\w$]+\s*\((?!\s*[\w$.<>[\]]+\s+[\w$]+)(?!.*\{\s*$))${MOD}(?!(?:return|new|else|throw|await|yield|case|delete|typeof|if|elif|while|for|switch|catch|not|assert|raise|del|print|echo|go|defer)\b)(?:[\w$<](?:[\w$<>[\],.?*&]|::)*\s+)+[*&]*\s*${n}\s*\(`
   ),
+  // A line of a condition starts with a name too, compared: `==`, `<=` or `<` with a space after it, which no type's has
   member: new RegExp(
-    String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*([(<=:])`
+    String.raw`^\s*${MOD}(?:get\s+|set\s+|\*\s*)?${n}\??\s*(?!==|<[=\s])([(<=:])`
   ),
 });
 /** A line that only calls something, as a statement or an item of a list. */

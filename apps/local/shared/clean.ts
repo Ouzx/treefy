@@ -18,18 +18,19 @@ import {
   sessionFile,
   writable,
 } from "./notes";
-import { aloneTask, joined } from "./tasks";
+import { aloneTask, branchesOf, dropTitles, joined, titled } from "./tasks";
 
 // Keeping the store: what no change here uses any more, which treefy clean lists and deletes, and the app prunes once it's old.
 // Never marks, notes, the active session, linked repos, PR links or a file it doesn't know (design/v3-managed.md)
 
-/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id, a link by its branch, an answer to a flag by the flag's id and its piece of work. */
+/** Something stale in the store: its path from the store's folder, why, and when it was last written (ms); a doubt by its id, a link or the title you gave a task by its branch, an answer to a flag by the flag's id and its piece of work. */
 export interface Stale {
   path: string;
   why: string;
   at: number;
   doubt?: string;
   link?: string;
+  title?: string;
   answer?: Pick<Answer, "id" | "of">;
 }
 
@@ -59,7 +60,7 @@ const maybe = <T>(read: () => T) => {
 /**
  * What's stale in a store, whose home's root is `root`, last written before `before` (ms; any time by default): a tour, a
  * pre-review, a message or a line of the merge order whose entry is gone; a doubt no change holds; an answer to a flag of work that's gone; a session with no note that isn't
- * the active one; an image no note holds, a day after it was pasted; a temp file its writer left, a day after; a review's copy whose entry is gone. A link of a branch that's gone, however new, so a branch of that name starts its
+ * the active one; an image no note holds, a day after it was pasted; a temp file its writer left, a day after; a review's copy whose entry is gone. A title you gave a task none of whose branches is there. A link of a branch that's gone, however new, so a branch of that name starts its
  * own task. What's gone is the core's (`gone`, `unheld`).
  */
 export async function stale(
@@ -114,6 +115,7 @@ export async function stale(
     ...Object.entries(links)
       .flat()
       .map((b) => `branch:${b}`),
+    ...Object.keys(titled(store)).map((b) => `branch:${b}`),
   ]);
   const of = (list: typeof files) =>
     list.flatMap((f) =>
@@ -170,6 +172,20 @@ export async function stale(
           ]
         : []
     ),
+    // Kept as long as a tour is once its branches are gone: the timesheet names what you read by it
+    ...Object.entries(titled(store)).flatMap(([title, words]) =>
+      at("titles.json") < before &&
+      branchesOf(store, title).every((b) => lost.has(`branch:${b}`))
+        ? [
+            {
+              path: "titles.json",
+              title,
+              why: `the title "${words}" of ${title}'s task, a branch that's gone`,
+              at: at("titles.json"),
+            },
+          ]
+        : []
+    ),
     ...names(join(store, "sessions")).flatMap((name) => {
       const path = `sessions/${name}`;
       return name.endsWith(".json") &&
@@ -213,7 +229,7 @@ const empty = (path: string) =>
 
 /**
  * Deletes what `stale` listed, and gives what it deleted: an image only while no note holds it still; a session only while it's still
- * empty and not the active one, read again under its lock; doubts dropped from doubts.json, answers from answers.json and links from tasks.json under theirs, the others kept. A store a newer treefy
+ * empty and not the active one, read again under its lock; doubts dropped from doubts.json, answers from answers.json, titles from titles.json and links from tasks.json under theirs, the others kept. A store a newer treefy
  * wrote is never touched.
  */
 export function prune(store: string, list: Stale[]): Stale[] {
@@ -228,9 +244,13 @@ export function prune(store: string, list: Stale[]): Stale[] {
       all.filter((a) => !loose.some((x) => x.id === a.id && x.of === a.of))
     );
   }
+  const untitled = new Set(list.flatMap((s) => s.title ?? []));
+  if (untitled.size) {
+    dropTitles(store, untitled);
+  }
   const held = maybe(() => imagesHeld(store));
   return list.filter((s) => {
-    if (s.doubt || s.answer) {
+    if (s.doubt || s.answer || s.title) {
       return true;
     }
     if (s.link) {

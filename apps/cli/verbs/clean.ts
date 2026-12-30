@@ -88,7 +88,7 @@ export const clean: Command = {
   name: "clean",
   does: "what's stale in the store, of changes that are gone, and why; --yes deletes it",
   use: ["clean [--yes] [--json]"],
-  more: "Tours, pre-reviews, review messages, lines of the merge order, answers to flags, task links and copies of changes that are gone, doubts, emptied sessions and images no note holds. Never marks or notes.\n--json, of each: path (from the store), why, at (when it was last written, in ms), and what it is of a file that stays: doubt, link or answer.",
+  more: "Tours, pre-reviews, review messages, lines of the merge order, answers to flags, task links, task titles and copies of changes that are gone, doubts, emptied sessions and images no note holds. Never marks or notes.\n--json, of each: path (from the store), why, at (when it was last written, in ms), and what it is of a file that stays: doubt, link, title or answer.",
   writes: (words) => has(words, "--yes"),
   async run(words, ctx) {
     const { values } = read(words, { yes: { type: "boolean" } }, 0);

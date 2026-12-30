@@ -26,8 +26,25 @@ export function branchesOf(store: string, branch: string) {
   ];
 }
 
+const titleFile = (store: string) => join(store, "titles.json");
+/** The titles the person gave tasks in the app, by a branch of each. */
+export const titled = (store: string): Record<string, string> =>
+  got(titleFile(store)) ?? {};
+/** Gives a task's title to the name it goes by now, one that has its own keeping that. */
+const passTitle = (store: string, from: string, to: string) =>
+  edit<Record<string, string>>(titleFile(store), (all) => {
+    const { [from]: its, ...rest } = all ?? {};
+    return its ? { [to]: its, ...rest } : undefined;
+  });
+/** Drops the titles given on these branches. */
+export const dropTitles = (store: string, gone: ReadonlySet<string>) =>
+  edit<Record<string, string>>(titleFile(store), (all = {}) =>
+    Object.fromEntries(Object.entries(all).filter(([b]) => !gone.has(b)))
+  );
+
 /** Makes a branch part of another's task, the ones that had joined it with it. */
 export function joinTask(store: string, branch: string, other: string) {
+  const [was, is] = [branch, other].map((b) => taskOf(joined(store), b));
   edit<Record<string, string>>(fileOf(store), (all = {}) => {
     const [from, to] = [taskOf(all, branch), taskOf(all, other)];
     if (from === to) {
@@ -38,19 +55,26 @@ export function joinTask(store: string, branch: string, other: string) {
       [from, to],
     ]);
   });
+  passTitle(store, was!, is!);
 }
 
 /** Makes a branch a task of its own again; when others had joined it, they stay together, under the first of them. */
 export function aloneTask(store: string, branch: string) {
+  const heirOf = (all: Record<string, string>) =>
+    Object.keys(all).find((b) => all[b] === branch);
+  const next = heirOf(joined(store));
   edit<Record<string, string>>(fileOf(store), (all = {}) => {
     const rest = Object.entries(all).filter(([b]) => b !== branch);
-    const heir = rest.find(([, id]) => id === branch)?.[0];
+    const heir = heirOf(all);
     return Object.fromEntries(
       rest
         .filter(([b]) => b !== heir)
         .map(([b, id]) => [b, id === branch ? heir! : id])
     );
   });
+  if (next !== undefined) {
+    passTitle(store, branch, next);
+  }
 }
 
 const orderFile = (store: string) => join(store, "order.json");
@@ -69,10 +93,6 @@ export const arrange = (
     written: new Date().toISOString(),
   });
 
-const titleFile = (store: string) => join(store, "titles.json");
-/** The titles the person gave tasks in the app, by a branch of each. */
-export const titled = (store: string): Record<string, string> =>
-  got(titleFile(store)) ?? {};
 /** Names a branch's task as the person does, or with no words leaves that to its agent again. */
 export function nameTask(store: string, branch: string, title: string) {
   const all = branchesOf(store, branch);

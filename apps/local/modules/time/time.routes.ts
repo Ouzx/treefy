@@ -46,7 +46,15 @@ async function withTitles(
   const said = new Map(
     await Promise.all(
       [...repos.values()].map(
-        async (r) => [r.top, tasksSaid(await r.store())] as const
+        // A project that can't be read, its folder gone or a file of its store cut off, has none, and the others' time is there
+        async (r) =>
+          [
+            r.top,
+            await r
+              .store()
+              .then(tasksSaid)
+              .catch(() => undefined),
+          ] as const
       )
     )
   );

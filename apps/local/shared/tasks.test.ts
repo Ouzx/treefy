@@ -1,8 +1,15 @@
-import { taskOf } from "@treefy/core";
+import { taskOf, titleOfTask } from "@treefy/core";
 import { scratch } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
-import { aloneTask, branchesOf, joined, joinTask } from "./tasks";
+import {
+  aloneTask,
+  branchesOf,
+  joined,
+  joinTask,
+  nameTask,
+  tasksSaid,
+} from "./tasks";
 
 describe("tasks.json: the branches linked by hand into one task (ADR-133)", () => {
   test("a branch is a task of its own until it joins another's; the ones that had joined it go with it", () => {
@@ -19,6 +26,26 @@ describe("tasks.json: the branches linked by hand into one task (ADR-133)", () =
     expect(() => joinTask(store, "a", "d")).toThrow(
       "a and d are one task already"
     );
+  });
+
+  test("the person's title goes with the task: to the one it joins, whose own wins, and to those left together as its first branch leaves", () => {
+    const store = scratch();
+    const title = (b: string) => titleOfTask(tasksSaid(store), b);
+    nameTask(store, "b", "Upload");
+    joinTask(store, "b", "a");
+    expect([title("a"), title("b")]).toEqual(["Upload", "Upload"]);
+    aloneTask(store, "b");
+    expect([title("a"), title("b")]).toEqual(["Upload", undefined]);
+    nameTask(store, "b", "Retries");
+    joinTask(store, "b", "a");
+    expect([title("a"), title("b")]).toEqual(["Upload", "Upload"]);
+    joinTask(store, "c", "a");
+    aloneTask(store, "a");
+    expect([title("a"), title("b"), title("c")]).toEqual([
+      undefined,
+      "Upload",
+      "Upload",
+    ]);
   });
 
   test("alone again: only that branch leaves; when it's the one the others joined, they stay together", () => {

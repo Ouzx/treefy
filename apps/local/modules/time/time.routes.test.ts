@@ -1,7 +1,12 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { repo, scratch } from "@treefy/core/test/fixture";
 import { beforeEach, describe, expect, test } from "vitest";
 
 import { DOC, JOB, start } from "../../shared/fixture";
+import { io } from "../../shared/io";
+import { home } from "../../shared/notes";
 import { dayOf } from "../../shared/time";
 
 const MIN = 60_000;
@@ -100,4 +105,31 @@ describe("/api/time: how long you read a change", () => {
     );
     expect((await send("GET", "/api/timesheet?from=x&to=y")).status).toBe(400);
   });
+});
+
+test("a project whose store can't be read has no titles in the timesheet, and the others' time is there", async () => {
+  const dir = repo({ "a.txt": "a\n" });
+  const pot = repo({ "a.txt": "a\n" });
+  const { send, get, connect, json } = await start(dir);
+  await connect({ path: pot });
+  const [own] = (await json("/api/projects")) as string[];
+  const now = Date.now();
+  await send(
+    "POST",
+    `/api/time?project=${own}`,
+    JSON.stringify({
+      entry: "branch:wt/lid",
+      name: "wt/lid",
+      prs: [],
+      spans: [[now - 60_000, now]],
+    }),
+    { "content-type": "application/json" }
+  );
+  const { store } = await home(io, pot);
+  mkdirSync(join(store, "lines"), { recursive: true });
+  writeFileSync(join(store, "lines", "x.json"), '{"entry');
+  const from = dayOf(now - 86_400_000);
+  expect(
+    (await get(`/api/timesheet?from=${from}&to=${dayOf(now)}`)).status
+  ).toBe(200);
 });

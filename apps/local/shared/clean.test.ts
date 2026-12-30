@@ -1,11 +1,21 @@
 import { readdirSync, readFileSync, rmSync, utimesSync } from "node:fs";
 
+import { titleOfTask } from "@treefy/core";
 import { branch, git, repo, scratch, write } from "@treefy/core/test/fixture";
 import { describe, expect, test } from "vitest";
 
 import { prune, pruneOld, stale } from "./clean";
-import { answers, doubts, opened, saveImage, saveNote, STORE } from "./notes";
-import { joined, joinTask } from "./tasks";
+import { io } from "./io";
+import {
+  answers,
+  doubts,
+  home,
+  opened,
+  saveImage,
+  saveNote,
+  STORE,
+} from "./notes";
+import { joined, joinTask, nameTask, tasksSaid } from "./tasks";
 
 const JOB =
   "export function send(batch: string[]) {\n  return batch.length\n}\n";
@@ -194,6 +204,28 @@ describe("stale: what no change here uses any more, and what's never touched", (
 });
 
 describe("prune: deletes what stale listed, never marks or notes", () => {
+  test("a title the person gave outlives the branch it was given on while its task does, and a new branch of a gone one's name has none", async () => {
+    const dir = repo({ "a.txt": "a\n" });
+    branch(dir, "wt/send", { "b.txt": "b\n" });
+    branch(dir, "wt/docs", { "c.txt": "c\n" });
+    const { store } = await home(io, dir);
+    const title = (b: string) => titleOfTask(tasksSaid(store), b);
+    nameTask(store, "wt/docs", "Upload");
+    joinTask(store, "wt/docs", "wt/send");
+    expect(title("wt/send")).toBe("Upload");
+    git(dir, "branch", "-qD", "wt/docs");
+    // The app's own prune, at each start: links go however new
+    await pruneOld(store, dir);
+    expect(title("wt/send")).toBe("Upload");
+    // Gone, its title stays a while: the timesheet still names what you read
+    git(dir, "branch", "-qD", "wt/send");
+    await pruneOld(store, dir);
+    expect(title("wt/send")).toBe("Upload");
+    prune(store, await stale(store, dir));
+    branch(dir, "wt/send", { "d.txt": "d\n" });
+    expect(title("wt/send")).toBeUndefined();
+  });
+
   test("the files deleted, the doubts dropped from doubts.json; marks, notes, the active session, links and the rest kept", async () => {
     const { dir, store, deleted } = fixture();
     const before = files(store);
