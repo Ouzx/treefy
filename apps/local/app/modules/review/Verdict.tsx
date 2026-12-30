@@ -15,6 +15,7 @@ import { clock, plural, store as kept } from "../../shared/util";
 import {
   changeReview,
   marks,
+  marksFrom,
   here,
   name,
   nextKind,
@@ -28,7 +29,7 @@ import {
   toast,
   writeNote,
 } from "../../store";
-import { MAYBE } from "../../types";
+import { MAYBE, VIEWED_AT_ONCE } from "../../types";
 import type { Pr } from "../../types";
 import { readPrs } from "../prs/Prs";
 import { onGitHub, viewedTurns, wordsOf } from "./github";
@@ -235,11 +236,17 @@ export function GitHubVerdict() {
   );
 }
 
+/** A change's files checked whole, as GitHub was told them last and as they are now, and the heads they were checked at. */
+interface Told {
+  sent: Set<string>;
+  now: ReadonlySet<string>;
+  heads: Readonly<Record<string, string>>;
+}
 /**
- * Where each change's files stood when Viewed was last told, by entry, for the project open: a view opened on the change goes on
- * from there, so an undo taken in another view unmarks too. Another project drops it, as its marks are read anew.
+ * Where each change's files stand, by entry, for the project open: a view opened on the change goes on from there, so an undo taken in
+ * another view unmarks too. Another project drops it, as its marks are read anew.
  */
-const told = new Map<string, ReadonlySet<string>>();
+const told = new Map<string, Told>();
 let toldIn = "";
 /** Viewed's posts, one at a time, so a verdict sent meanwhile waits behind one, not all; and whether the last one failed. */
 let viewing = Promise.resolve();
@@ -247,8 +254,9 @@ let failing = false;
 
 /**
  * Tells GitHub the files of a change's PRs, each in its own repo, checked whole (`done`) since it was last told, as Viewed, and those unchecked since as
- * not, at the head reviewed, as the setting says; the PRs read first when nothing read them yet. A failure is said once, and the
- * rest of that turn isn't sent; none is told for no change, a worktree's or a commit's.
+ * not, at the head reviewed, as the setting says; the PRs read first when nothing read them yet. Only how each stands as its turn
+ * comes is sent, so one checked and unchecked meanwhile sends nothing. A failure is said once, and the rest isn't sent; none is told
+ * for no change, a worktree's or a commit's, nor before your marks are read, or all of them would look checked just now.
  */
 export function tellViewed(entry: string | undefined, done: readonly string[]) {
   const at = name.value;
@@ -256,16 +264,18 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
     told.clear();
     toldIn = at;
   }
-  if (!entry) {
+  if (!entry || marksFrom.value !== at) {
     return;
   }
-  const before = told.get(entry);
   const now = new Set(done);
-  told.set(entry, now);
-  const turns = before ? viewedTurns(before, now) : [];
   const heads = headsOf(reviews.value.get(entry));
+  const t = told.get(entry) ?? { heads, now, sent: new Set(now) };
+  told.set(entry, Object.assign(t, { heads, now }));
   const act = src.value?.act;
-  if (!turns.length || !settings.value.ghViewed || !act) {
+  if (!settings.value.ghViewed || !act) {
+    t.sent = new Set(now);
+  }
+  if (!viewedTurns(t.sent, now).length || !act) {
     return;
   }
   viewing = viewing.then(async () => {
@@ -273,11 +283,27 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
       await readPrs().catch(() => {});
     }
     const prs = name.value === at ? (prsHere().get(entry) ?? []) : [];
-    for (const { path, viewed } of turns) {
-      // The repo the file is in, the innermost whose folder holds it, and its PR there
-      const repo = Object.keys(heads)
+    /** The repo a file is in, the innermost whose folder holds it. */
+    const repoOf = (path: string) =>
+      Object.keys(t.heads)
         .filter((r) => !r || path.startsWith(`${r}/`))
         .sort((a, b) => b.length - a.length)[0];
+    for (;;) {
+      const turns = viewedTurns(t.sent, t.now);
+      const [first] = turns;
+      if (!first) {
+        return;
+      }
+      // Those of one repo and one way in one ask, as a step checked whole is dozens
+      const { viewed } = first;
+      const repo = repoOf(first.path);
+      const paths = turns
+        .filter((x) => x.viewed === viewed && repoOf(x.path) === repo)
+        .slice(0, VIEWED_AT_ONCE)
+        .map((x) => x.path);
+      for (const path of paths) {
+        t.sent[viewed ? "add" : "delete"](path);
+      }
       const pr = prs.find((p) => (p.repo ?? "") === repo);
       if (!pr?.number) {
         continue;
@@ -288,8 +314,8 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
           "viewed",
           {
             number: pr.number,
-            sha: heads[repo!],
-            path: repo ? path.slice(repo.length + 1) : path,
+            sha: t.heads[repo!],
+            paths: repo ? paths.map((x) => x.slice(repo.length + 1)) : paths,
             viewed,
           },
           pr.repo
@@ -300,6 +326,7 @@ export function tellViewed(entry: string | undefined, done: readonly string[]) {
           toast(`${undone("marked Viewed on GitHub", e)}: ${said(e)}`);
         }
         failing = true;
+        t.sent = new Set(t.now);
         return;
       }
     }
@@ -315,11 +342,12 @@ export function useViewed(
   files: ReadonlyMap<string, readonly string[]>
 ) {
   const m = marks.value;
+  const from = marksFrom.value;
   const done = [...files]
     .filter(([p, ks]) => p && ks.length > 0 && ks.every((k) => m.has(k)))
     .map(([p]) => p)
     .sort();
-  useEffect(() => tellViewed(entry, done), [entry, done.join("\n")]);
+  useEffect(() => tellViewed(entry, done), [entry, from, done.join("\n")]);
 }
 
 /** What you said of each change, and when you last looked at it, by entry: a part of your review of each (`reviewed`). */

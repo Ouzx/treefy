@@ -933,6 +933,7 @@ effect(() => {
   }
   marksOf = name.value;
   reviewed.value = {};
+  marksFrom.value = undefined;
   held = {};
   loadMarks();
 });

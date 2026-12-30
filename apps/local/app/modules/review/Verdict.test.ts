@@ -29,6 +29,7 @@ const {
 } = await import("./Verdict");
 const { nextYours } = await import("../overview/turns");
 const {
+  marksFrom,
   name,
   notes,
   noting,
@@ -292,6 +293,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     name.value = "before";
     tellViewed(undefined, []);
     name.value = "tea-timer";
+    marksFrom.value = "tea-timer";
     graph.value = { at: "tea-timer", g: G };
     reviews.value = new Map([[ENTRY, r]]);
     settings.value = { ...settings.value, ghVerdict: "always", ghViewed: true };
@@ -501,9 +503,14 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     ]);
   });
 
-  test("Viewed: told with the head reviewed, one post at a time; a failure said once, the rest of that turn not sent", async () => {
-    const open: (() => void)[] = [];
-    answer = () => new Promise((ok) => open.push(() => ok({})));
+  /** The files told, a list for each ask, with whether as Viewed. */
+  const asks = () =>
+    posted.map((p) => {
+      const { paths, viewed } = p[2] as { paths: string[]; viewed: boolean };
+      return [viewed, ...paths];
+    });
+
+  test("Viewed: told with the head reviewed, all that's checked at once in one ask; a failure said once, and the rest not sent", async () => {
     tellViewed(ENTRY, []);
     tellViewed(ENTRY, ["src/brew.ts", "src/log.ts"]);
     await settle();
@@ -511,28 +518,20 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
       [
         "tea-timer",
         "viewed",
-        { number: 7, sha: HEAD, path: "src/brew.ts", viewed: true },
+        {
+          number: 7,
+          sha: HEAD,
+          paths: ["src/brew.ts", "src/log.ts"],
+          viewed: true,
+        },
       ],
     ]);
-    open.shift()!();
-    await settle();
-    expect(posted.map((p) => (p[2] as { path: string }).path)).toEqual([
-      "src/brew.ts",
-      "src/log.ts",
-    ]);
-    open.shift()!();
-    await settle();
-    // gh refuses: said once, the turn's other file not sent, and not said again till one goes through
+    // gh refuses: said once, and what else changed in that turn not sent
     posted = [];
     answer = () => Promise.reject(new Error("gh: not logged in"));
-    tellViewed(ENTRY, [
-      "src/brew.ts",
-      "src/log.ts",
-      "src/notify.ts",
-      "src/timer.ts",
-    ]);
+    tellViewed(ENTRY, ["src/brew.ts", "src/notify.ts"]);
     await settle();
-    expect(posted).toHaveLength(1);
+    expect(asks()).toEqual([[true, "src/notify.ts"]]);
     tellViewed(ENTRY, []);
     await settle();
     expect([posted.length, said()]).toEqual([
@@ -546,6 +545,48 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     tellViewed(ENTRY, []);
     await settle();
     expect(said().at(-1)).toBe("Not marked Viewed on GitHub: gh: offline");
+  });
+
+  test("Viewed: checks made while one is on its way go as they stand once it's there, one taken back meanwhile not at all", async () => {
+    const open: (() => void)[] = [];
+    answer = () => new Promise((ok) => open.push(() => ok({})));
+    tellViewed(ENTRY, []);
+    tellViewed(ENTRY, ["a.ts"]);
+    await settle();
+    tellViewed(ENTRY, ["a.ts", "b.ts"]);
+    tellViewed(ENTRY, ["a.ts"]);
+    tellViewed(ENTRY, ["a.ts", "c.ts"]);
+    tellViewed(ENTRY, ["a.ts", "c.ts", "d.ts"]);
+    open.shift()!();
+    await settle();
+    expect(asks()).toEqual([
+      [true, "a.ts"],
+      [true, "c.ts", "d.ts"],
+    ]);
+    open.shift()!();
+    await settle();
+    expect(posted).toHaveLength(2);
+    // More than one ask takes: fifty, and the rest
+    const many = Array.from({ length: 60 }, (_, i) => `m${i}.ts`);
+    tellViewed(ENTRY, ["a.ts", "c.ts", "d.ts", ...many]);
+    await settle();
+    open.shift()!();
+    await settle();
+    expect(asks().map((x) => x.length - 1)).toEqual([1, 2, 50, 10]);
+    open.shift()!();
+    await settle();
+  });
+
+  test("Viewed: what you checked before the page opened isn't told again as your marks come in late", async () => {
+    marksFrom.value = undefined;
+    tellViewed(ENTRY, []);
+    marksFrom.value = "tea-timer";
+    tellViewed(ENTRY, ["src/brew.ts", "src/log.ts"]);
+    await settle();
+    expect(posted).toEqual([]);
+    tellViewed(ENTRY, ["src/brew.ts"]);
+    await settle();
+    expect(asks()).toEqual([[false, "src/log.ts"]]);
   });
 
   test("Viewed: in a workspace, each file goes to the PR of the repo it's in, by its path there and at the head reviewed there", async () => {
@@ -573,8 +614,11 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     tellViewed(ENTRY, ["lib/a.ts", "src/brew.ts", "web/src/brew.ts"]);
     await settle();
     expect(posted.map((p) => p.slice(2))).toEqual([
-      [{ number: 7, sha: HEAD, path: "src/brew.ts", viewed: true }, undefined],
-      [{ number: 3, sha: "beef", path: "src/brew.ts", viewed: true }, "web"],
+      [
+        { number: 7, sha: HEAD, paths: ["src/brew.ts"], viewed: true },
+        undefined,
+      ],
+      [{ number: 3, sha: "beef", paths: ["src/brew.ts"], viewed: true }, "web"],
     ]);
   });
 
@@ -597,7 +641,7 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
       [
         "tea-timer",
         "viewed",
-        { number: 7, sha: HEAD, path: "src/brew.ts", viewed: false },
+        { number: 7, sha: HEAD, paths: ["src/brew.ts"], viewed: false },
       ],
     ]);
     // Another project, then this one again: its marks read anew, so nothing is told until they change from there
@@ -607,6 +651,8 @@ describe("a PR's verdict and Viewed on GitHub go by the head reviewed here, to t
     name.value = "other";
     tellViewed(ENTRY, []);
     name.value = "tea-timer";
+    await settle();
+    marksFrom.value = "tea-timer";
     tellViewed(ENTRY, []);
     await settle();
     expect(posted).toEqual([]);
