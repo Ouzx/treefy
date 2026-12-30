@@ -1,5 +1,5 @@
 import type { FileChange, Review } from "@treefy/core";
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 
 import { body } from "../../shared/derive";
 import { X } from "../../shared/icons";
@@ -75,7 +75,7 @@ function Interdiff({
   onClose: () => void;
 }) {
   const [got, setGot] = useState<
-    { files: FileChange[]; base: string[] } | string | undefined
+    { files: FileChange[]; base: Record<string, number[]> } | string | undefined
   >();
   useEffect(() => {
     let live = true;
@@ -89,10 +89,7 @@ function Interdiff({
     };
   }, [from, to]);
   useLayer(true, onClose);
-  const base = useMemo(
-    () => new Set(typeof got === "object" ? got.base : []),
-    [got]
-  );
+  const base = typeof got === "object" ? got.base : {};
   return (
     <div
       class="sheet interdiff"
@@ -125,7 +122,7 @@ function Interdiff({
           <>
             <div class="faint">
               {plural(got.files.length, "file")} changed between the rounds
-              {base.size
+              {Object.keys(base).length > 0
                 ? "; gray lines came with the base, as a rebase brings them"
                 : ""}
               .
@@ -137,7 +134,7 @@ function Interdiff({
                 </div>
                 <PlainLines
                   lines={f.hunks.flatMap((h) => body(h.lines))}
-                  quiet={(l) => l[0] !== " " && base.has(l.slice(1))}
+                  quiet={base[f.path]}
                 />
               </div>
             ))}

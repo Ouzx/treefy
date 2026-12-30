@@ -360,19 +360,19 @@ function GoneSheet({
   );
 }
 
-/** Lines of a diff with no numbers and no colors of their language, as in a sheet: those `quiet` tells are gray. */
+/** Lines of a diff with no numbers and no colors of their language, as in a sheet: those at the places `quiet` names are gray. */
 export const PlainLines = ({
   lines,
   quiet,
 }: {
   lines: readonly string[];
-  quiet?: (l: string) => boolean;
+  quiet?: readonly number[];
 }) => (
   <div class="lines">
     {lines.map((l, i) => (
       <div
         key={i}
-        class={`cl ${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""} ${quiet?.(l) ? "sbase" : ""}`}
+        class={`cl ${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""} ${quiet?.includes(i) ? "sbase" : ""}`}
       >
         <span class="ln" />
         <span class="ln" />

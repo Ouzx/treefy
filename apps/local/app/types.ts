@@ -835,13 +835,13 @@ export interface Source {
     name: string,
     entry: string
   ): Promise<{ base: string; commits: Commit[] }>;
-  /** The server only: what changed in a branch's files between two of its heads, and the lines that came only with its base. */
+  /** The server only: what changed in a branch's files between two of its heads, and by file the lines that came with its base, by their place among its lines. */
   interdiff?(
     name: string,
     entry: string,
     from: string,
     to: string
-  ): Promise<{ files: FileChange[]; base: string[] }>;
+  ): Promise<{ files: FileChange[]; base: Record<string, number[]> }>;
   /** The server only: applies a note's suggestion to its worktree's file, or undoes it, while those lines read as it expects. */
   suggestion?(name: string, id: string, undo?: boolean): Promise<void>;
 }

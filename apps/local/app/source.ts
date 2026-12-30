@@ -613,7 +613,7 @@ export function api(key?: string): Source {
         `/api/picks?${of(name)}&entry=${enc(entry)}`
       ),
     interdiff: (name, entry, from, to) =>
-      json<{ files: FileChange[]; base: string[] }>(
+      json<{ files: FileChange[]; base: Record<string, number[]> }>(
         `/api/interdiff?${of(name)}&entry=${enc(entry)}&from=${enc(from)}&to=${enc(to)}`
       ),
     async suggestion(name, id, undo) {

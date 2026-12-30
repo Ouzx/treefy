@@ -234,7 +234,11 @@ describe("revisions of a branch", () => {
       h.lines.filter((l: string) => /^[-+]/.test(l))
     );
     expect(changed).toEqual(["-line 5", "+line five", "-line 9", "+line nine"]);
-    expect(d.base).toEqual(["line 9", "line nine"]);
+    const drawn = d.files[0].hunks.flatMap((h: { lines: string[] }) => h.lines);
+    expect(d.base["src/a.ts"].map((i: number) => drawn[i])).toEqual([
+      "-line 9",
+      "+line nine",
+    ]);
     // Only commits, only a branch's, and only a branch in the repo's top
     expect(
       (await get(`/api/interdiff?entry=branch:wt%2Fx&from=nope&to=${now}`))

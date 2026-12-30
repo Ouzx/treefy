@@ -439,6 +439,8 @@ export async function commitsWith(
       "-C",
       root,
       "log",
+      // The words as the files have them, whatever program a git config has convert them for a diff
+      "--no-textconv",
       ...by,
       FORMAT,
       `-n${cap + 1}`,

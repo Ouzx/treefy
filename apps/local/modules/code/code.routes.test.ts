@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { symlinkSync } from "node:fs";
+import { existsSync, symlinkSync } from "node:fs";
 
 import {
   branch,
@@ -816,6 +816,12 @@ describe("getting around the code", () => {
       commits: [{ subject: "drop the Retry" }, { subject: "doc it" }],
       cut: true,
     });
+    // By the words a file has, no program of the repo's git config run on them
+    git(dir, "config", "diff.loud.textconv", "touch ran; tr a-z A-Z <");
+    write(dir, { ".gitattributes": "* diff=loud\n" });
+    const found = await commitsWith(dir, { contents: "retryOnce" });
+    expect(found.commits.length).toBeGreaterThan(0);
+    expect(existsSync(`${dir}/ran`)).toBe(false);
   });
 
   test("/api/commits refuses a bad request: 400 for nothing to look for, too long a word, or an unsafe path", async () => {

@@ -6,6 +6,7 @@ import { fail, message } from "../../shared/http";
 import type { Ask } from "../../shared/http";
 import { io } from "../../shared/io";
 import type { Repo } from "../repos/repo";
+import { brought } from "./brought";
 
 /** A repo's project and an entry's review, each as kept; a branch's own commits to pick, and what changed between two of its heads. */
 export async function reviewRoutes(
@@ -96,7 +97,7 @@ export async function reviewRoutes(
         ]),
       ];
       if (!paths.length) {
-        return Response.json({ files: [], base: [] });
+        return Response.json({ files: [], base: {} });
       }
       const diff = async (a: string, b: string) =>
         patch(
@@ -118,18 +119,9 @@ export async function reviewRoutes(
             ...paths
           )
         );
-      const moved =
-        ba && bb && ba !== bb
-          ? (await diff(ba, bb)).flatMap((f) =>
-              f.hunks.flatMap((h) =>
-                h.lines.filter((l) => /^[-+]/.test(l)).map((l) => l.slice(1))
-              )
-            )
-          : [];
-      return Response.json({
-        files: await diff(from, to),
-        base: [...new Set(moved)],
-      });
+      const files = await diff(from, to);
+      const moved = ba && bb && ba !== bb ? await diff(ba, bb) : [];
+      return Response.json({ files, base: brought(files, moved) });
     }
   }
   return undefined;
