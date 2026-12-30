@@ -144,6 +144,7 @@ export function useClear(
       return;
     }
     const sizes = new ResizeObserver(() => soon());
+    const watched = new Set<Element>();
     let timer = 0;
     const put = () => {
       const it = el.current;
@@ -174,7 +175,11 @@ export function useClear(
       );
       it.style.setProperty("--clear", `${by / z}px`);
       for (const x of [...scrollers].flatMap((x) => [x, ...x.children])) {
-        sizes.observe(x);
+        // Once each: one watched again tells at once, and would have this measured for ever
+        if (!watched.has(x)) {
+          watched.add(x);
+          sizes.observe(x);
+        }
       }
     };
     const soon = () => {

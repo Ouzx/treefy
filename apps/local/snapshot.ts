@@ -218,7 +218,9 @@ function tasksOf(store: string, held: ReadonlySet<string>) {
     ? {
         tasks: {
           lines: its,
-          links: some(links),
+          links: Object.fromEntries(
+            Object.entries(some(links)).filter(([, task]) => held.has(task))
+          ),
           ...(order && { order: order.filter((b) => held.has(b)) }),
           ...(titles && { titles: some(titles) }),
         },
