@@ -336,7 +336,7 @@ function SessionTab() {
     t && TOURS.find((x) => x.name === t.name)?.steps[t.step]?.target;
   const tab = useRef<HTMLButtonElement>(null);
   const { side, y } = held.value;
-  useClear(tab, 16, 14);
+  useClear(tab, 0, 14);
   return (
     <button
       ref={tab}
@@ -477,7 +477,7 @@ function Dock() {
   useEffect(() => keep.set("treefy:session-size", size), [size]);
   const dock = useRef<HTMLElement>(null);
   const at = held.value;
-  useClear(dock, 24);
+  useClear(dock, 16);
   const drag = (e: PointerEvent, x: boolean, y: boolean) => {
     const el = dock.current;
     if (!el || e.button !== 0) {

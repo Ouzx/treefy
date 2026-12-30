@@ -69,7 +69,7 @@
 .dock.right {
   left: auto;
   right: min(
-    var(--clear, 24px),
+    var(--clear, 16px),
     max(16px, calc(100 * var(--vw) - var(--dw) - 16px))
   );
   transform-origin: right center;

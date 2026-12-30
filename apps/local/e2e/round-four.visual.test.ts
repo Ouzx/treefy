@@ -567,19 +567,19 @@ test("the session's tab and its window are dragged to a side and a height, and s
   await expect(tab).toHaveClass(/right/);
   const t = await clear(".edgetab");
   expect(Math.round(t.at.y + t.at.height / 2)).toBeCloseTo(250, -1);
-  // Its shown end: 14 px, 16 from the edge
+  // Its shown end: 14 px, against the edge
   expect(t.maps.length).toBeGreaterThan(0);
   for (const [, right] of t.maps) {
-    expect(right).toBeLessThanOrEqual(1440 - 16 - 14);
+    expect(right).toBeLessThanOrEqual(1440 - 14);
   }
   // There again after a reload, and a press that slips a little opens it
   await page.reload();
   await expect(tab).toHaveClass(/right/);
   await page.waitForTimeout(1200);
-  await page.mouse.move(1417, 250);
+  await page.mouse.move(1433, 250);
   await page.waitForTimeout(400);
   await page.mouse.down();
-  await page.mouse.move(1414, 252);
+  await page.mouse.move(1430, 252);
   await page.mouse.up();
   await expect(dock).toBeVisible();
   await page.waitForTimeout(1200);

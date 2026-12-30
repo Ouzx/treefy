@@ -30,25 +30,35 @@
   background: linear-gradient(90deg, var(--rs-b), var(--rs-a) 60%);
   transform: translate(calc(14px - var(--out)), -50%);
 }
-/* At the right side it stands off the edge, clear of a scrollbar and the minimaps: what's not out is cut, not under them */
+/* At the right side it stands against what's there, the page's edge, a scrollbar or a minimap (modules/session/side.ts#useClear): what's
+   past that is cut, not under it, by as much as it's moved, so its cut end stays there as it slides */
 .edgetab.right {
-  --hid: calc(var(--out) - 14px);
+  --slid: calc(var(--out) - 14px);
   left: auto;
-  right: var(--clear, 16px);
-  width: var(--out);
+  right: calc(var(--clear, 0px) - 12px);
   grid-template-columns: 14px 1fr;
   padding: 0 12px 0 0;
   border-radius: 10px 0 0 10px;
   background: linear-gradient(270deg, var(--rs-b), var(--rs-a) 60%);
-  transform: translate(var(--hid), -50%);
-  clip-path: inset(0 var(--hid) 0 0 round 10px 0 0 10px);
-  transition-property: transform, opacity, clip-path;
+  transform: translate(var(--slid), -50%);
+  clip-path: inset(-12px calc(12px + var(--slid)) -12px -12px);
+  transition:
+    transform var(--duration-medium) var(--ease-spring),
+    clip-path var(--duration-medium) var(--ease-spring),
+    opacity var(--duration-fast) var(--ease-smooth-out);
 }
 .edgetab.right > .et {
   order: -1;
 }
-.edgetab.right:is(:hover, :focus-visible, .out, .dragged) {
-  clip-path: inset(-12px round 10px);
+.edgetab.right:is(:hover, :focus-visible, .out) {
+  --slid: 0px;
+}
+.edgetab.right:active {
+  --slid: 3px;
+}
+.edgetab.right.dragged {
+  --slid: 0px;
+  clip-path: inset(0 12px 0 0 round 10px);
 }
 /* Under a drag it's all out, and lit */
 .edgetab.dragged {
@@ -97,7 +107,7 @@
 .zentab:is(:hover, :focus-visible) {
   box-shadow: var(--shadow-2);
 }
-.edgetab:is(:hover, :focus-visible, .out) {
+.edgetab:not(.right):is(:hover, :focus-visible, .out) {
   transform: translate(0, -50%);
 }
 .zentab:is(:hover, :focus-visible) {
@@ -110,7 +120,7 @@
 :is(.edgetab, .zentab):active {
   transition-delay: 0s;
 }
-.edgetab:active {
+.edgetab:not(.right):active {
   transform: translate(-3px, -50%);
 }
 .zentab:active {

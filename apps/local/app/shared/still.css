@@ -41,8 +41,11 @@
 .still .nkind::before {
   transform: none !important;
 }
-.still .edgetab:active {
+.still .edgetab:not(.right):active {
   transform: translate(0, -50%);
+}
+.still .edgetab.right:active {
+  --slid: 0px;
 }
 .still .zentab:active {
   transform: translate(-50%, 26px);

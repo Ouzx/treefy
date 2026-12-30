@@ -24,11 +24,11 @@ export const sticksTo = (
 });
 
 /**
- * How far from the window's right edge it stands at that side, in the window's pixels: `least`, past a scrollbar; further where a card's
- * minimap would be under what of it reaches `wide` in from there.
+ * How far from the page's right edge it stands at that side, in the window's pixels: `least`, a scrollbar's width where one is there;
+ * further, right against it, where a card's minimap would be under what of it reaches `wide` in from there.
  */
 export const clearOf = (
-  win: number,
+  edge: number,
   maps: readonly { left: number; right: number }[],
   least: number,
   wide: number
@@ -36,9 +36,31 @@ export const clearOf = (
   Math.max(
     least,
     ...maps
-      .filter((m) => m.left > win / 2 && m.right > win - least - wide)
-      .map((m) => win - m.left + 6)
+      .filter((m) => m.left > edge / 2 && m.right > edge - least - wide)
+      .map((m) => edge - m.left)
   );
+
+/** What scrolls down at the page's right edge there. */
+const scrollersAt = (edge: number, y: number) =>
+  document
+    .elementsFromPoint(edge - 2, y)
+    .filter(
+      (el): el is HTMLElement =>
+        el instanceof HTMLElement &&
+        el !== document.documentElement &&
+        /auto|scroll/.test(getComputedStyle(el).overflowY)
+    );
+/** How far in from the page's right edge its scrollbar begins, in the window's pixels: 0 with nothing to scroll, or a bar drawn over the page. */
+function barOf(el: HTMLElement, edge: number, z: number) {
+  const s = getComputedStyle(el);
+  const [left, right] = [s.borderLeftWidth, s.borderRightWidth].map((x) =>
+    Number(x.replace("px", ""))
+  ) as [number, number];
+  const bar = el.offsetWidth - el.clientWidth - left - right;
+  return bar > 0 && el.scrollHeight > el.clientHeight
+    ? edge - el.getBoundingClientRect().right + (right + bar) * z
+    : 0;
+}
 
 /** A move under this many pixels is a press. */
 const SLIP = 6;
@@ -104,41 +126,73 @@ export function dragSide(e: PointerEvent, el: HTMLElement | null) {
   addEventListener("pointercancel", up, on);
 }
 
-/** Holds an element clear of the scrollbar and the minimaps at the right side, as the page and the window's size change (`--clear`). */
+/**
+ * Holds an element at the right side against what's there at its height (`--clear`): the page's edge, else the scrollbar, else the
+ * minimap it would lie on. Measured again once a scroll rests, and as the page, its cards or the window's size change.
+ */
 export function useClear(
   el: RefObject<HTMLElement | null>,
+  /** How far from the edge it stands at least, on the page's own scale. */
   least: number,
   /** What of it is over the page; the whole of it by default. */
   wide?: number
 ) {
-  const { side } = held.value;
+  const { side, y } = held.value;
   const { view, entry } = route.value;
   useLayoutEffect(() => {
     if (side === "left") {
       return;
     }
+    const sizes = new ResizeObserver(() => soon());
+    let timer = 0;
     const put = () => {
+      const it = el.current;
+      if (!it) {
+        return;
+      }
       const z = zoomOf();
-      const maps = [
-        ...document.querySelectorAll("main .minimap.on canvas"),
-      ].map((x) => x.getBoundingClientRect());
-      const by = clearOf(
-        innerWidth,
-        maps,
-        least * z,
-        wide === undefined ? (el.current?.offsetWidth ?? 0) * z : wide * z
+      // Where a scrollbar of the window's own begins: what's fixed at the right is left of it already
+      const edge = document.documentElement.getBoundingClientRect().right;
+      // At its own height, as it's let go of too, still where the drag left it
+      const { translate } = it.style;
+      it.style.translate = "";
+      const { top, height } = it.getBoundingClientRect();
+      it.style.translate = translate;
+      const scrollers = new Set(
+        [top + 1, top + height / 2, top + height - 1].flatMap((at) =>
+          scrollersAt(edge, at)
+        )
       );
-      el.current?.style.setProperty("--clear", `${Math.round(by / z)}px`);
+      const maps = [...document.querySelectorAll("main .minimap.on canvas")]
+        .map((x) => x.getBoundingClientRect())
+        .filter((m) => m.bottom > top && m.top < top + height);
+      const by = clearOf(
+        edge,
+        maps,
+        Math.max(least * z, ...[...scrollers].map((x) => barOf(x, edge, z))),
+        (wide ?? it.offsetWidth) * z
+      );
+      it.style.setProperty("--clear", `${by / z}px`);
+      for (const x of [...scrollers].flatMap((x) => [x, ...x.children])) {
+        sizes.observe(x);
+      }
+    };
+    const soon = () => {
+      clearTimeout(timer);
+      timer = window.setTimeout(put, 120);
     };
     put();
     // The page's cards, and their minimaps, are drawn a little after it
     const later = [250, 900, 2500].map((ms) => setTimeout(put, ms));
     addEventListener("resize", put);
+    addEventListener("scroll", soon, { capture: true, passive: true });
     return () => {
-      for (const t of later) {
+      for (const t of [timer, ...later]) {
         clearTimeout(t);
       }
+      sizes.disconnect();
       removeEventListener("resize", put);
+      removeEventListener("scroll", soon, { capture: true });
     };
-  }, [side, view, entry]);
+  }, [side, y, view, entry]);
 }

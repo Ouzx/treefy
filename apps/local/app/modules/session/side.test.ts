@@ -20,14 +20,15 @@ test("let go, it sticks to the side its middle is nearest to, at that height, ne
   expect(sticksTo({ x: 0, y: 900 }, win).y).toBe(0.94);
 });
 
-test("at the right it's past the scrollbar, and left of a minimap it would lie over", () => {
+test("at the right it's against the edge or the scrollbar, and against a minimap it would lie over", () => {
   const map = { left: 946, right: 960 };
   // A tab 14 px wide fits beside the card's edge
-  expect(clearOf(1000, [map], 16, 14)).toBe(16);
+  expect(clearOf(1000, [map], 0, 14)).toBe(0);
+  expect(clearOf(1000, [map], 15, 14)).toBe(15);
   // A window wouldn't
-  expect(clearOf(1000, [map], 24, 424)).toBe(60);
+  expect(clearOf(1000, [map], 16, 424)).toBe(54);
   // On a narrow page the card reaches under the tab too
-  expect(clearOf(1000, [{ left: 978, right: 992 }], 16, 14)).toBe(28);
+  expect(clearOf(1000, [{ left: 978, right: 992 }], 0, 14)).toBe(22);
   // One in the other half, as old code beside new, is none of its
-  expect(clearOf(1000, [{ left: 400, right: 414 }], 24, 700)).toBe(24);
+  expect(clearOf(1000, [{ left: 400, right: 414 }], 16, 700)).toBe(16);
 });

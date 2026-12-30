@@ -32,6 +32,10 @@
 .filespane .xtree {
   --ind: min(16px * var(--indent, 1), 48px / max(1, var(--deep)));
 }
+/* At the window's edge, its checks clear of the session's tab there */
+.filespane .xr {
+  padding-right: 16px;
+}
 .filespane .xs {
   flex: 1 0 58px;
   flex-flow: row-reverse wrap;
