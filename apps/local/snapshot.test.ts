@@ -358,6 +358,131 @@ describe("snapshot", () => {
     });
   });
 
+  test("a repo's inside a workspace holds nothing said of the workspace's others: no task, and of a tour, a pre-review and the notes what is on its own files", async () => {
+    const top = repo({ "README.md": "workspace\n" });
+    for (const name of ["pub", "client"]) {
+      git(top, "submodule", "add", "-q", repo({ "src/b.ts": "b\n" }), name);
+      branch(`${top}/${name}`, "wt/send", { "src/b.ts": "b\nadded\n" });
+    }
+    git(top, "commit", "-qm", "add both");
+    const store = `${top}/.git/treefy`;
+    const entry = "branch:wt/send";
+    const written = "2026-11-25T10:00:00.000Z";
+    const step = (title: string, file?: string, more = {}) => ({
+      title,
+      at: file ? { file } : {},
+      text: title,
+      ...more,
+    });
+    const steps = [
+      step("ours", "pub/src/b.ts"),
+      step("SECRET", "client/src/b.ts"),
+      step("SECRET of all"),
+    ];
+    saveTour(store, {
+      entry,
+      title: "SECRET",
+      intro: "SECRET",
+      steps,
+      written,
+    });
+    savePrereview(store, {
+      entry,
+      title: "SECRET",
+      steps: steps.map((x) => ({ ...x, call: "?" as const })),
+      written,
+    });
+    saveTaskLine(store, {
+      entry,
+      title: "SECRET",
+      says: "SECRET",
+      after: [],
+      repos: ["client"],
+      written,
+    });
+    // Its file is named from its own repo's top, which another's may be too
+    saveDoubt(store, {
+      id: "d1",
+      file: "src/b.ts",
+      line: 2,
+      lines: ["added"],
+      why: "SECRET",
+      created: written,
+    });
+    const say = (id: string, at: Note["at"], refs?: Note["at"][]) =>
+      saveNote(store, {
+        id,
+        session: "s1",
+        entry,
+        at,
+        ...(refs && { refs }),
+        text: id,
+        created: written,
+      });
+    const ours = { file: "pub/src/b.ts", lines: [2, 2] as [number, number] };
+    say("ours-note", ours);
+    say("SECRET-1", { file: "client/src/b.ts" });
+    say("SECRET-2", ours, [{ file: "client/src/b.ts" }]);
+    say("SECRET-3", {});
+    say("SECRET-4", { pr: "pr:client:3" });
+    const html = await snapshot(io, [`${top}/pub`], {
+      dist: build(),
+      withNotes: true,
+    });
+    expect(html).not.toContain("SECRET");
+    expect(html).not.toContain("client");
+    const p = data(html).projects.pub!;
+    for (const t of [p.tours![entry]!, p.prereviews![entry]!]) {
+      expect(t.steps.map((x) => [x.title, x.at.file])).toEqual([
+        ["ours", "src/b.ts"],
+      ]);
+      expect([t.title, t.intro]).toEqual(["", undefined]);
+    }
+    expect(p.notes!.map((n) => [n.id, n.at.file])).toEqual([
+      ["ours-note", "src/b.ts"],
+    ]);
+  });
+
+  test("what is said of a file the page doesn't hold isn't there either, its name, its lines and the words on it", async () => {
+    const { dir } = fixture();
+    write(dir, { "src/loose.ts": "HIDDEN\n", "docs/loose.md": DOC });
+    const store = `${dir}/.git/treefy`;
+    const entry = `worktree:${dir}`;
+    const written = "2026-11-25T10:00:00.000Z";
+    const on = (file: string) => ({ title: file, at: { file }, text: file });
+    saveTour(store, {
+      entry,
+      title: "Of loose.ts",
+      steps: [on("src/job.ts"), on("src/loose.ts")],
+      written,
+    });
+    const note = (id: string, at: Note["at"]) => ({
+      id,
+      session: "s1",
+      entry,
+      at,
+      text: id,
+      created: written,
+    });
+    saveNote(store, note("kept", { file: "src/job.ts", quote: "on disk" }));
+    saveNote(store, note("general", {}));
+    saveNote(store, {
+      ...note("loose-1", { file: "src/loose.ts", quote: "HIDDEN" }),
+      suggest: { from: "HIDDEN", to: "x" },
+    });
+    saveNote(store, note("loose-2", { doc: "docs/loose.md", node: "x" }));
+    const html = await snapshot(io, [dir], { dist: build(), withNotes: true });
+    expect(html).not.toContain("HIDDEN");
+    expect(html).not.toContain("loose");
+    const p = data(html).projects[basename(dir)]!;
+    expect(p.notes!.map((n) => n.id).sort()).toEqual(["general", "kept"]);
+    const [t] = Object.values(p.tours!);
+    expect([t!.title, t!.steps.map((x) => x.title)]).toEqual([
+      "",
+      ["src/job.ts"],
+    ]);
+  });
+
   test("the app's Source keeps a snapshot's review sessions in this browser, in memory where there is no storage", async () => {
     const { dir } = fixture();
     const name = basename(dir);

@@ -4,7 +4,7 @@ import { basename, join, relative } from "node:path";
 import { parseArgs } from "node:util";
 
 import { doubtsIn, each, nodes, parse, review, submodules } from "@treefy/core";
-import type { Io, Review, Span } from "@treefy/core";
+import type { Anchor, Io, Review, Span } from "@treefy/core";
 
 import cli from "../cli/package.json";
 import { fileKey } from "./app/types";
@@ -118,6 +118,47 @@ async function gather(
       files[key] = text;
     }
   };
+  /**
+   * Whether every place is of this repo and on what the page holds of a change, `r`: the store is the outermost repo's around it, whose
+   * other repos' branches may have the same names. Of a repo inside another, one with no place may be about any of them.
+   */
+  const holdsAll = async (places: readonly Anchor[], r: Review) => {
+    const of = new Set([
+      ...r.files.flatMap((f) => [f.path, f.from]),
+      ...r.docs.flatMap((d) => [d.path, d.from]),
+    ]);
+    const on = await Promise.all(
+      places
+        .flatMap((a) =>
+          a.file || a.doc
+            ? [a.file, a.doc].flatMap((x) => (x ? [x] : []))
+            : path
+              ? [undefined]
+              : []
+        )
+        .map(async (x) => {
+          if (x === undefined || (path && !x.startsWith(`${path}/`))) {
+            return false;
+          }
+          const own = path ? x.slice(path.length + 1) : x;
+          return of.has(own) || (await holds(root, own));
+        })
+    );
+    return on.every(Boolean);
+  };
+  /** A tour as a page holds it: the steps it can show; once one is left out, no words on the whole of it, and with none, no tour. */
+  const ofPage = async (t: Tour, r: Review): Promise<Tour | undefined> => {
+    const on = await Promise.all(t.steps.map((s) => holdsAll([s.at], r)));
+    const steps = t.steps.filter((_, i) => on[i]);
+    if (!steps.length) {
+      return undefined;
+    }
+    const { intro: _, ...rest } = t;
+    return tourIn(
+      steps.length === t.steps.length ? t : { ...rest, title: "", steps },
+      path
+    );
+  };
   for (const { id, target } of p.entries) {
     // From where its open PR in each repo merges into, as the app reviews it; nothing waits on screen, so gh gets a minute
     const bases =
@@ -128,13 +169,14 @@ async function gather(
       ...target,
       ...(Object.keys(bases).length && { bases }),
     }));
-    const t = tour(store, id);
-    if (t) {
-      tours[id] = tourIn(t, path);
-    }
-    const pre = prereview(store, id);
-    if (pre) {
-      prereviews[id] = tourIn(pre, path);
+    for (const [put, t] of [
+      [tours, tour(store, id)],
+      [prereviews, prereview(store, id)],
+    ] as const) {
+      const its = t && (await ofPage(t, r));
+      if (its) {
+        put[id] = its;
+      }
     }
     for (const f of r.files.filter((f) => !f.binary)) {
       keep(
@@ -158,8 +200,9 @@ async function gather(
   for (const f of p.catalog.flows) {
     logs[f.path] = await log(io, root, f.path);
   }
-  // The doubts its reviews hold, and none other: a page carries no words of a change it doesn't hold
-  const all = doubts(store);
+  // The doubts its reviews hold, and none other: a page carries no words of a change it doesn't hold. None of a repo inside another: a
+  // doubt names its file from its own repo's top, and doesn't say which
+  const all = path ? [] : doubts(store);
   const held = new Set(
     Object.values(reviews).flatMap((r) =>
       doubtsIn(r.files, all).map((x) => x.doubt.id)
@@ -182,9 +225,15 @@ async function gather(
       (g) => g?.prs.flatMap((x) => (x.number ? [x.head] : [])) ?? []
     ),
   ]);
-  const said = withNotes
-    ? sessions(store).flatMap((s) => notes(store, s.id))
-    : [];
+  const said: Note[] = [];
+  for (const n of withNotes
+    ? sessions(store).flatMap((x) => notes(store, x.id))
+    : []) {
+    const r = n.entry && reviews[n.entry];
+    if (r && (await holdsAll([n.at, ...(n.refs ?? [])], r))) {
+      said.push(shownNote(n, path));
+    }
+  }
   return {
     project: p,
     reviews,
@@ -195,12 +244,9 @@ async function gather(
     doubts: all.filter((d) => held.has(d.id)),
     prs,
     ...(inside.length && { inside }),
-    ...tasksOf(store, branches),
-    ...(withNotes && {
-      notes: said.flatMap((n) =>
-        n.entry && n.entry in reviews ? [shownNote(n, path)] : []
-      ),
-    }),
+    // Work is named by its branch alone, which another repo around this one may have too
+    ...(!path && tasksOf(store, branches)),
+    ...(withNotes && { notes: said }),
   };
 }
 

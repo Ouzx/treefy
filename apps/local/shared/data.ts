@@ -214,7 +214,7 @@ async function whereOf(
   };
 }
 
-/** How many commits origin's branch of a name has that the one here lacks, in one repo (`Entry.missing`); nothing is asked where they agree. */
+/** How many commits origin's branch of a name has that the one here lacks and never had, in one repo (`Entry.missing`): one pushed, then amended or squashed here, is here in other words. Nothing is asked where they agree. */
 async function missingIn(
   io: Io,
   dir: string,
@@ -225,19 +225,40 @@ async function missingIn(
   if (!here || !there || here === there) {
     return 0;
   }
-  const n = await io
-    .git([
-      "-C",
-      dir,
+  const list = (...args: string[]) =>
+    io
+      .git(["-C", dir, ...args])
+      .then((out) => out.split("\n").filter(Boolean))
+      .catch(() => [] as string[]);
+  const not = refs.map((r) => `^${r}`);
+  const had = await list(
+    "reflog",
+    "show",
+    "--format=%H",
+    "-n",
+    "200",
+    `refs/heads/${name}`
+  );
+  // By patch, against what is here now; and by commit, against all it ever was: asked apart, as leaving out what it had leaves git
+  // nothing here to hold a patch against
+  const [others, never] = await Promise.all([
+    list(
       "rev-list",
-      "--count",
       "--cherry-pick",
       "--right-only",
       `${here}...${there}`,
-      ...refs.map((r) => `^${r}`),
-    ])
-    .catch(() => "");
-  return Number(n) || 0;
+      ...not
+    ),
+    list(
+      "rev-list",
+      "--ignore-missing",
+      there,
+      ...not,
+      ...[...new Set(had)].map((c) => `^${c}`)
+    ),
+  ]);
+  const theirs = new Set(never);
+  return others.filter((c) => theirs.has(c)).length;
 }
 
 /** How many of the branches only origin has the change switcher lists of each repo, the newest first (ADR-121). */

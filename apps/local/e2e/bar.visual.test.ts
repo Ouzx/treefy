@@ -142,6 +142,38 @@ test("in the app window every link out goes to your browser: the PRs page's butt
   expect(page.context().pages()).toHaveLength(1);
 });
 
+test("a link in your agent's words on a line goes to your browser too, and leaves the card as it is", async ({
+  page,
+}) => {
+  const asked = await outside(page);
+  await page.route(/\/api\/prereview\?/, (r) =>
+    r.fulfill({
+      json: {
+        entry: "branch:wt/steep-alarm",
+        title: "",
+        steps: [
+          {
+            title: "Too soon",
+            call: "?",
+            at: { file: "src/timer.ts", lines: [1, 2] },
+            text: "As [the kettle](https://tea.example/kettle) has it",
+          },
+        ],
+        written: "2026-11-28T10:00:00Z",
+      },
+    })
+  );
+  await open(page, `#diff?${STEEP}`);
+  await inWindow(page);
+  const card = page.locator('.chg[data-hunk^="src/timer.ts"]').first();
+  await card.locator("button.call").first().click();
+  const link = page.locator(".cpop a", { hasText: "the kettle" }).first();
+  await link.click();
+  await expect.poll(() => asked).toEqual(["https://tea.example/kettle"]);
+  expect(page.context().pages()).toHaveLength(1);
+  await expect(card).toHaveClass(/open/);
+});
+
 test("a snapshot page, which has no server, opens its links in a new tab, whatever its address says", async ({
   page,
 }) => {

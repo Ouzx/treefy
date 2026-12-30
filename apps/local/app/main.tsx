@@ -80,8 +80,9 @@ src.value = data ? snapshot(data) : api(key);
 // that break the app's feel; the dev server keeps the developer tools and the menu (shared/appwin.ts)
 if (appWindow(location.search, !!data)) {
   // And every link out of the app goes to your own browser, not a tab in treefy's
-  addEventListener("click", leave);
-  addEventListener("auxclick", leave);
+  // Before what it's in hears of it, as an agent's words keep their presses from the card around them
+  addEventListener("click", leave, true);
+  addEventListener("auxclick", leave, true);
   const devtools = import.meta.env.DEV;
   addEventListener(
     "keydown",

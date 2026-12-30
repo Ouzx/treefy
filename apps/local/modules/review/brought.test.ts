@@ -24,4 +24,10 @@ test("what came with the base is a run of lines its change of that file has, nev
     brought([file("a.ts", " k", "+  stop();", "+}", " y", "-old")], base)
   ).toEqual({ "a.ts": [1, 2, 4] });
   expect(brought(now, [])).toEqual({});
+  // One line of the base's, taken out in two places: which is the base's can't be told, so neither is
+  const gone = [file("a.ts", " a", "-check(user);", " b")];
+  const two = file("a.ts", " a", "-check(user);", " b", "-check(user);");
+  expect(brought([two], gone)).toEqual({});
+  expect(brought(gone, gone)).toEqual({ "a.ts": [1] });
+  expect(brought([two], [two])).toEqual({ "a.ts": [1, 3] });
 });

@@ -73,7 +73,7 @@ export interface Entry {
   behind?: number;
   /**
    * How many commits origin's branch of this name has that its review lacks, in the repos it's read in, as the one here is what's
-   * reviewed (ADR-121): neither what the base has, nor one that is here again under another id, as after a rebase.
+   * reviewed (ADR-121): neither what the base has, nor one this branch had itself, as before an amend, nor one here again under another id, as after a rebase.
    */
   missing?: number;
   /** On origin alone, in a workspace: the repos whose origin has it, by their paths from its top, "" its own. */

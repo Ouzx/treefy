@@ -502,6 +502,34 @@ describe("project", () => {
     expect(await missing()).toBe(2);
   });
 
+  test("a commit this branch had itself isn't missing: pushed, then amended or squashed here; one someone pushed on top of it is (ADR-171)", async () => {
+    const from = repo({ "a.ts": "a\n" });
+    const origin = `${scratch()}/origin.git`;
+    git(from, "clone", "-q", "--bare", from, origin);
+    const dir = `${scratch()}/here`;
+    git(from, "clone", "-q", origin, dir);
+    git(dir, "checkout", "-qb", "wt/x");
+    for (const x of ["one", "two", "three"]) {
+      commit(dir, { [`${x}.ts`]: `${x}\n` }, x);
+    }
+    git(dir, "push", "-q", "-u", "origin", "wt/x");
+    const missing = async () =>
+      (await project(io, dir)).entries.find((x) => x.id === "branch:wt/x")
+        ?.missing;
+    write(dir, { "three.ts": "three, better\n" });
+    git(dir, "commit", "-qa", "--amend", "-m", "three");
+    expect(await missing()).toBeUndefined();
+    git(dir, "reset", "-q", "--soft", "main");
+    git(dir, "commit", "-qm", "all three");
+    expect(await missing()).toBeUndefined();
+    const other = `${scratch()}/other`;
+    git(from, "clone", "-q", "-b", "wt/x", origin, other);
+    commit(other, { "theirs.ts": "theirs\n" }, "theirs");
+    git(other, "push", "-q", "origin", "wt/x");
+    git(dir, "fetch", "-q", "origin");
+    expect(await missing()).toBe(1);
+  });
+
   test("the 30 branches only origin has are the newest still to merge, merged ones dropped first; each checked again only when origin moves it (ADR-121)", async () => {
     const from = repo({ "src/job.ts": JOB });
     const origin = `${scratch()}/origin.git`;

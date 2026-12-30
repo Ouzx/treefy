@@ -24,7 +24,7 @@ function runsOf(f: FileChange | undefined) {
 /**
  * Of what changed in a branch's files between two of its heads, the lines that came with its base (`base`, what changed there), by
  * file, each by its place among the file's lines: a run of changed lines whole, as the base's change of that file has it. One line of
- * your agent's that only reads like one of the base's elsewhere, as a lone `}`, is its own.
+ * your agent's that only reads like one of the base's elsewhere, as a lone `}`, is its own; and where more read like one of the base's than the base has, which are its can't be told, and none is.
  */
 export function brought(
   files: readonly FileChange[],
@@ -36,13 +36,25 @@ export function brought(
       const theirs = runsOf(base.find((x) => x.path === f.path)).map((r) =>
         text(r.lines)
       );
-      const its = runsOf(f).filter(
-        ({ lines }) =>
-          theirs.includes(text(lines)) ||
-          (lines.length > 1 && theirs.some((t) => t.includes(text(lines))))
-      );
+      const runs = Map.groupBy(runsOf(f), (r) => text(r.lines));
+      const its = [...runs].flatMap(([run, all]) => {
+        const has = theirs.reduce(
+          (n, t) =>
+            n +
+            (all[0]!.lines.length > 1 ? t.split(run).length - 1 : +(t === run)),
+          0
+        );
+        return all.length <= has ? all : [];
+      });
       return its.length
-        ? [[f.path, its.flatMap((r) => r.lines.map((_, i) => r.at + i))]]
+        ? [
+            [
+              f.path,
+              its
+                .flatMap((r) => r.lines.map((_, i) => r.at + i))
+                .sort((a, b) => a - b),
+            ],
+          ]
         : [];
     })
   );
