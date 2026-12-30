@@ -27,26 +27,6 @@ export const hash = (s: string) => {
   return (h >>> 0).toString(36);
 };
 
-/**
- * Which time its file holds each hunk, line for line, 0 at its first: counted once a file, as each hunk held against all before it is
- * millions of looks in a file of thousands.
- */
-const times = new WeakMap<Hunk[], number[]>();
-const timeOf = (hunks: Hunk[], i: number) => {
-  let list = times.get(hunks);
-  if (list?.length !== hunks.length) {
-    const seen = new Map<string, number>();
-    list = hunks.map((h) => {
-      const key = h.lines.join("\n");
-      const n = seen.get(key) ?? 0;
-      seen.set(key, n + 1);
-      return n;
-    });
-    times.set(hunks, list);
-  }
-  return list[i]!;
-};
-
 /** What a code change is told by: its lines, and its file's blob where they aren't UTF-8, which only that tells apart; with no lines, the blob or the status. */
 const toldBy = (f: FileChange, i: number) =>
   i < 0
@@ -54,8 +34,29 @@ const toldBy = (f: FileChange, i: number) =>
     : `${f.hunks[i]!.lines.join("\n")}${f.blob ?? ""}`;
 
 /**
+ * What tells each hunk of a file from the others, in its mark: its hash, and from its second time there `:2` and on. Counted by the
+ * hash and not the lines, as others can be written to have it too, and each has to be its own to check. Worked out once a file, as each
+ * hunk held against all before it is millions of looks in a file of thousands.
+ */
+const told = new WeakMap<Hunk[], string[]>();
+const toldIn = (f: FileChange) => {
+  let list = told.get(f.hunks);
+  if (list?.length !== f.hunks.length) {
+    const seen = new Map<string, number>();
+    list = f.hunks.map((_, i) => {
+      const key = hash(toldBy(f, i));
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      return n > 1 ? `${key}:${n}` : key;
+    });
+    told.set(f.hunks, list);
+  }
+  return list;
+};
+
+/**
  * A code change's mark: its file and what its lines say, so a new commit that leaves it alone keeps it reviewed, and one that changes
- * it doesn't. A hunk its file holds again, line for line, is numbered from its second time (`:2`), so each is its own. A file with no
+ * it doesn't. A hunk its file holds again is numbered from its second time (`:2`), so each is its own (`toldIn`). A file with no
  * hunks is marked by its new blob id when it has one (a binary), else by its status, and its size when it has one. What was done to the
  * file's mode is checked with its first change, so one made executable after you checked it is to check again.
  */
@@ -65,8 +66,7 @@ export function changeMark(f: FileChange, i: number) {
   if (i < 0) {
     return `c:${f.path}:${f.blob ? hash(f.blob) : f.status}${f.size === undefined ? "" : `:${f.size}`}${mode}`;
   }
-  const before = timeOf(f.hunks, i);
-  return `c:${f.path}:${hash(toldBy(f, i))}${before ? `:${before + 1}` : ""}${mode}`;
+  return `c:${f.path}:${toldIn(f)[i]!}${mode}`;
 }
 
 /** A review's must-read code changes, as their marks: each hunk a link ties to a must-read node of its doc (`mustRead`). */
@@ -324,7 +324,7 @@ export interface Reviewed {
   marks: string[];
   marked: Record<string, Marked>;
   answers: Record<string, string>;
-  /** What each mark was of, whole, as its SHA-256 (`sumsIn`): kept for every mark; one made before v0.46.2 has none. */
+  /** What each mark was of, whole, as its SHA-256 (`sumsIn`): kept for every mark; one made before v0.47.0 has none. */
   sums?: Record<string, string>;
   verdict?: Verdict;
   seen?: Seen;
@@ -332,6 +332,23 @@ export interface Reviewed {
 
 /** The sums of a review's marks asked for before, by mark. */
 const summed = new WeakMap<object, Map<string, string>>();
+/**
+ * What each mark's sum was last worked out from, in any review: one read again, as after each edit of an agent, is all new objects with
+ * most of its lines as they were, which are compared in a hundredth of the time they take to sum.
+ */
+const summedLast = new Map<string, { of: readonly string[]; sum: string }>();
+const sumOf = (mark: string, of: readonly string[]) => {
+  const last = summedLast.get(mark);
+  if (last && sameLines(last.of, of)) {
+    return last.sum;
+  }
+  if (summedLast.size >= 20_000) {
+    summedLast.clear();
+  }
+  const sum = sha256(of.join("\n"));
+  summedLast.set(mark, { of, sum });
+  return sum;
+};
 /**
  * What these marks are of in a review, whole, as SHA-256: a mark's own hash is short, so other lines can be written to have it, and
  * none can for this one. Each is worked out once a review, as it's asked for; one the review doesn't have has none.
@@ -343,21 +360,23 @@ export function sumsIn(
   const known = summed.get(r) ?? new Map<string, string>();
   summed.set(r, known);
   const want = new Set([...asked].filter((m) => !known.has(m)));
-  const put = (mark: string, text: () => string) => {
+  const put = (mark: string, of: () => readonly string[]) => {
     if (want.delete(mark)) {
-      known.set(mark, sha256(text()));
+      known.set(mark, sumOf(mark, of()));
     }
   };
   if ([...want].some((m) => m.startsWith("c:"))) {
     for (const f of r.files) {
       for (const i of f.hunks.length ? f.hunks.keys() : [-1]) {
-        put(changeMark(f, i), () => toldBy(f, i));
+        put(changeMark(f, i), () =>
+          i < 0 || f.blob ? [toldBy(f, i)] : f.hunks[i]!.lines
+        );
       }
     }
   }
   if ([...want].some((m) => m.startsWith("n:"))) {
     for (const { mark, text } of (r.docs ?? []).flatMap((d) => wordsOf(d))) {
-      put(mark, () => text);
+      put(mark, () => [text]);
     }
   }
   // One it doesn't have isn't looked for again
@@ -370,10 +389,23 @@ export function sumsIn(
 export const sameLines = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((l, i) => l === b[i]);
 
+/** Each file's changes by their marks, worked out once. */
+const placed = new WeakMap<FileChange, Map<string, number>>();
+/** Which change of a file has a mark, -1 for the whole of one with no lines; none when no change does. */
+const placeOf = (f: FileChange, mark: string) => {
+  let by = placed.get(f);
+  if (!by) {
+    const all = f.hunks.length ? [...f.hunks.keys()] : [-1];
+    by = new Map(all.map((i) => [changeMark(f, i), i]));
+    placed.set(f, by);
+  }
+  return by.get(mark);
+};
+
 /**
  * Your marks as they hold in a review: all but one that a change has now which isn't the one you checked. A mark's hash is short, so
  * other lines can be written to have it, and it says nothing of a renamed file's old path: what the mark remembers tells, or its sum.
- * One that has neither holds as it is. Only the files marked are looked at, and only those that moved hashed.
+ * One that has neither holds as it is. Only the files marked are looked at.
  */
 export function marksFor(
   r: (Pick<Review, "files"> & Partial<Pick<Review, "docs">>) | undefined,
@@ -402,15 +434,14 @@ export function marksFor(
       continue;
     }
     const { lines } = m;
-    const same = (h?: Hunk) => !lines || (!!h && sameLines(lines, h.lines));
     const moved = !!m.from && m.from !== f.from;
-    if (!moved && f.hunks.some(same)) {
-      continue;
-    }
-    const i = (f.hunks.length ? [...f.hunks.keys()] : [-1]).find(
-      (at) => changeMark(f, at) === mark
-    );
-    if (i !== undefined && (moved || !same(f.hunks[i]))) {
+    // The one that has the mark now, whatever others of the file read as what you checked
+    const i = placeOf(f, mark);
+    const h = i === undefined ? undefined : f.hunks[i];
+    if (
+      i !== undefined &&
+      (moved || (lines && !(h && sameLines(lines, h.lines))))
+    ) {
       out.delete(mark);
     }
   }

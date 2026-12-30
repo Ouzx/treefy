@@ -155,6 +155,47 @@ describe("marksFor: your marks as they hold in a review", () => {
     expect(marksFor(undefined, undefined).size).toBe(0);
   });
 
+  test("other lines with the same hash beside the ones you checked are to check, before them or after; a file's repeats keep their marks", () => {
+    const both = (...all: string[][]): FileChange => ({
+      ...f({}),
+      hunks: all.map((lines) => f({}, ...lines).hunks[0]!),
+    });
+    const was = f({}, ...read);
+    const mark = changeMark(was, 0);
+    const sums = Object.fromEntries(sumsIn({ files: [was] }, [mark]));
+    const kept = {
+      remembered: marked(was, { lines: read }),
+      summed: mine({ marks: [mark], sums }),
+    };
+    for (const [how, its] of Object.entries(kept)) {
+      for (const all of [
+        [read, forged],
+        [forged, read],
+        [forged, read, forged],
+      ]) {
+        const now = both(...all);
+        const marks = all.map((_, i) => changeMark(now, i));
+        expect(new Set(marks).size, how).toBe(all.length);
+        const held = marksFor({ files: [now] }, its);
+        // The forged one never counts as checked
+        const passed = all.filter(
+          (l, i) => l === forged && held.has(marks[i]!)
+        );
+        expect(passed, `${how} ${all.indexOf(read)}`).toEqual([]);
+      }
+      expect(marksFor({ files: [both(read, forged)] }, its).has(mark)).toBe(
+        true
+      );
+    }
+    // Lines that are the same twice are numbered as they were
+    const twice = both(read, [" x"], read);
+    expect([0, 1, 2].map((i) => changeMark(twice, i))).toEqual([
+      mark,
+      changeMark(f({}, " x"), 0),
+      `${mark}:2`,
+    ]);
+  });
+
   test("a mark's sum tells them apart once its lines are no longer remembered, a node's words too; one with no sum holds as it did", () => {
     const [was, now] = [f({}, ...read), f({}, ...forged)];
     const mark = changeMark(was, 0);
