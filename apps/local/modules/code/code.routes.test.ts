@@ -160,6 +160,21 @@ describe("getting around the code", () => {
     expect([many.defs.length, many.cut]).toEqual([10, true]);
   });
 
+  test("/api/defs: a name defined under its many uses in a file is found; with more lines than are read, none found says it may be one missed", async () => {
+    const calling = (n: number) => t(...Array(n).fill("  push(1);"), "");
+    const dir = repo({
+      "src/queue.ts": `${calling(60)}export function push(n: number) {}\n`,
+    });
+    const { json } = await start(dir);
+    const found = await json("/api/defs?name=push");
+    expect(found.defs.map((d: { lines: number[] }) => d.lines)).toEqual([
+      [61, 61],
+    ]);
+    expect(found.cut).toBe(false);
+    write(dir, { "src/queue.ts": calling(1200) });
+    expect(await json("/api/defs?name=push")).toEqual({ defs: [], cut: true });
+  });
+
   test("/api/grep: the lines that hold a pattern, as words, in any case unless asked, or as a regular expression; in the paths asked", async () => {
     const dir = calls();
     const { json } = await start(dir);
@@ -326,6 +341,21 @@ describe("getting around the code", () => {
       return seen.length < 3;
     });
     expect(seen).toEqual(["a.ts:1:x", "a.ts:2:x", "a.ts:3:x"]);
+    // One line of a few hundred chunks is whole, with the ones around it, and the last with no break after it
+    const long = "ab,".repeat(500_000);
+    write(big, { "min.js": `x\n${long}\ny\n\nz` });
+    const all: string[] = [];
+    await gitLines(
+      ["-C", big, "diff", "--no-index", "/dev/null", "min.js"],
+      (l) => Boolean(all.push(l))
+    );
+    expect(all.filter((l) => /^\+(?!\+)/.test(l))).toEqual([
+      "+x",
+      `+${long}`,
+      "+y",
+      "+",
+      "+z",
+    ]);
     expect(
       await grep(big, { pattern: "x" }, undefined, {
         hits: 2,

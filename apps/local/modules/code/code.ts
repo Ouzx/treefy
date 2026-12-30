@@ -168,7 +168,7 @@ const shared = (a: string, b: string) => {
  * Where a name is defined, the cheap way: the files `git grep -w` turns up whose line defines it as the core's finder reads a
  * line alone, the file asked from first, then by how many folders they share with it; each read whole for its definition, by
  * `symbolLines`, as `[first, last]` and its first `lines` lines. At most `defs` definitions from `reads` files; `cut` when more
- * files held one.
+ * files held one, or more lines hold the name than were read, as none found may then be one missed.
  */
 export async function definitions(
   io: Io,
@@ -178,11 +178,12 @@ export async function definitions(
   at?: At,
   cap = { defs: 10, reads: 20, lines: 120 }
 ): Promise<{ defs: Def[]; cut: boolean }> {
-  const { hits } = await grep(
+  // Far past what a peek lists: one defined under a file's fiftieth use of it would read as from a package
+  const { hits, cut } = await grep(
     root,
     { pattern: name, word: true, case: true },
     at,
-    { hits: 5000, perFile: 50, text: 2000 }
+    { hits: 20_000, perFile: 1000, text: 2000 }
   );
   const found = [
     ...new Set(
@@ -216,7 +217,7 @@ export async function definitions(
       cut: lines.length > cap.lines,
     });
   }
-  return { defs, cut: read < near.length };
+  return { defs, cut: cut || read < near.length };
 }
 
 /**

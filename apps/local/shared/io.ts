@@ -35,10 +35,17 @@ export const gitLines = (
       signal,
       stdio: ["ignore", "pipe", "pipe"],
     });
-    let [rest, said, enough] = ["", "", false];
+    let [said, enough] = ["", false];
+    // A line as it came so far, joined once it ends: a file of one line of megabytes comes in hundreds of chunks
+    let rest: string[] = [];
     git.stdout.setEncoding("utf-8").on("data", (chunk: string) => {
-      const parts = (rest + chunk).split("\n");
-      rest = parts.pop() ?? "";
+      const parts = chunk.split("\n");
+      rest.push(parts[0]!);
+      if (parts.length === 1) {
+        return;
+      }
+      parts[0] = rest.join("");
+      rest = [parts.pop()!];
       for (const p of parts) {
         if (!enough && !line(p)) {
           enough = true;
@@ -52,8 +59,9 @@ export const gitLines = (
       if (enough) {
         return done();
       }
-      if (rest) {
-        line(rest);
+      const last = rest.join("");
+      if (last) {
+        line(last);
       }
       return code === 0 || code === 1
         ? done()

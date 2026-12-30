@@ -17,7 +17,7 @@ async function symbolOf(dir: string, name: string, from?: string, of?: string) {
           side: "head" as const,
         };
   const near = from && fromTop(top, await pathAt(dir, from));
-  const [{ defs }, { hits, cut }] = await Promise.all([
+  const [{ defs, cut: missed }, { hits, cut }] = await Promise.all([
     definitions(io, top, name, near, at),
     // Words that hold the name are no use of it
     grep(top, { pattern: name, word: true, case: true, paths: [":!*.md"] }, at),
@@ -32,7 +32,7 @@ async function symbolOf(dir: string, name: string, from?: string, of?: string) {
         )
     ),
     // More lines hold it than are listed
-    ...(cut && { cut }),
+    ...((cut || missed) && { cut: true }),
   };
 }
 

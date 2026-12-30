@@ -208,6 +208,12 @@ const asFound = (d: {
   text: d.text.split("\n")[0]!,
 });
 
+/** What a list says that isn't all there is: more lines hold the name than a search reads, so none found is no proof. */
+const CUT = {
+  defs: "More lines hold this name than were read, and none of those read defines it.",
+  uses: "More lines hold this name than were read, and none of those read uses it.",
+};
+
 /** Whether a name was asked for on the line that defines it, in the file's text as it's shown. */
 const onDefinition = (s: Word, text: string | null | undefined) =>
   !!text && s.line !== undefined && definesAt(text, s.word, s.line);
@@ -239,7 +245,7 @@ export function Named({
     }
   }, []);
   const [found, setFound] = useState<
-    Partial<Record<Word["mode"], Found[] | string>>
+    Partial<Record<Word["mode"], { all: Found[]; cut?: boolean } | string>>
   >({});
   useEffect(() => {
     if (own === undefined || found[mode] !== undefined) {
@@ -247,18 +253,19 @@ export function Named({
     }
     const { definitions, grep } = src.value;
     const [of, side] = askAt(s.at);
-    const put = (x: Found[] | string) => setFound((f) => ({ ...f, [mode]: x }));
+    const put = (x: (typeof found)[typeof mode]) =>
+      setFound((f) => ({ ...f, [mode]: x }));
     const ask = async () => {
       if (!definitions || !grep) {
         return "Finding a name needs treefy app: this page is a snapshot.";
       }
       if (mode === "uses") {
-        const [{ hits }, { defs }, text] = await Promise.all([
+        const [{ hits, cut }, { defs }, text] = await Promise.all([
           grep(of, { pattern: s.word, word: true, case: true }, side),
           definitions(of, s.word, s.path, side),
           readFile(s.path, s.at),
         ]);
-        return usesOf(
+        const all = usesOf(
           hits.map((h) => ({
             path: h.path,
             lines: [h.line, h.line],
@@ -268,9 +275,10 @@ export function Named({
           s.word,
           onDefinition(s, text) ? s : undefined
         );
+        return { all, cut };
       }
-      const { defs } = await definitions(of, s.word, s.path, side);
-      return defs.map(asFound);
+      const { defs, cut } = await definitions(of, s.word, s.path, side);
+      return { all: defs.map(asFound), cut };
     };
     ask().then(put, (e) => put(e instanceof Error ? e.message : String(e)));
   }, [mode, own]);
@@ -296,10 +304,11 @@ export function Named({
         <div class="pk-wait" />
       ) : typeof got === "string" ? (
         <p class="pk-none">{got}</p>
-      ) : got.length ? (
+      ) : got.all.length ? (
         <Places
           key={mode}
-          all={got}
+          all={got.all}
+          cut={got.cut}
           s={s}
           find={mode === "uses" ? asWord(s.word) : undefined}
           onOpen={onOpen}
@@ -309,9 +318,11 @@ export function Named({
         />
       ) : (
         <p class="pk-none">
-          {mode === "defs"
-            ? "Nothing here defines it by this name: it may come from a package."
-            : "Nothing uses it by this name."}
+          {got.cut
+            ? CUT[mode]
+            : mode === "defs"
+              ? "Nothing here defines it by this name: it may come from a package."
+              : "Nothing uses it by this name."}
         </p>
       )}
     </Step>
@@ -324,12 +335,15 @@ export function Named({
  */
 function Places({
   all,
+  cut,
   s,
   find,
   onPlace,
   onOpen,
 }: {
   all: Found[];
+  /** More hold the name than are listed. */
+  cut?: boolean;
   s: Word;
   find?: RegExp;
   onPlace: (p: File) => void;
@@ -397,6 +411,13 @@ function Places({
               ))}
             </div>
           ))}
+          {cut && (
+            <p class="pk-none faint">
+              {find
+                ? "More lines hold this name than are listed."
+                : "More may define it than are listed."}
+            </p>
+          )}
         </div>
       )}
     </div>
