@@ -531,6 +531,15 @@ test("the picture's blur is 12 by default; kept under its old name, one you pick
   expect(store.blurOf({ blur: 20, pictureBlur: 8 })).toBe(8);
 });
 
+test("a picture kept that treefy no longer draws is the default; one it draws, yours and none stay (ADR-171)", () => {
+  for (const gone of ["paper", "orbits", "silk", undefined]) {
+    expect(store.pictureOf(gone)).toBe("ours");
+  }
+  for (const there of ["blobs", "lake", "yours", "none"]) {
+    expect(store.pictureOf(there)).toBe(there);
+  }
+});
+
 test("a setting never changed isn't kept, so it follows its default as that changes", () => {
   const was = keptSettings;
   keptSettings = "{}";

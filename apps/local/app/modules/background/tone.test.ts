@@ -101,27 +101,6 @@ describe("words over a picture, whatever the picture, in every palette", () => {
     }
   }
 });
-/** An SVG's colors are held one by one, then lie on one another, part seen through (sheets.ts): what's between two is held too. */
-describe("words over one color of a picture laid on another, in every palette", () => {
-  for (const [name, modes] of PALETTES) {
-    for (const [mode, t] of Object.entries(modes)) {
-      test(`${name}, ${mode}: 4.5:1`, () => {
-        const all = shown([...PICTURES.loud!, [0, 0, 0], [255, 255, 255]], t);
-        const mixed = all.flatMap((a) =>
-          all.flatMap((b) =>
-            [0.25, 0.5, 0.75].map((part) => veiled(a, b, part))
-          )
-        );
-        for (const c of TEXT) {
-          expect(
-            Math.min(...mixed.map((p) => ratio(t[c]!, p))),
-            c
-          ).toBeGreaterThanOrEqual(4.45);
-        }
-      });
-    }
-  }
-});
 const veiled = (veil: Rgba, picture: Rgba, part: number) =>
   over([veil[0], veil[1], veil[2], part], picture);
 

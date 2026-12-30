@@ -19,26 +19,14 @@ const OURS = [
   ["Dots", "dots"],
   ["Grid", "grid"],
   ["Blobs", "blobs"],
-  ["Paper", "paper"],
-  ["Orbits", "orbits"],
-  ["Silk", "silk"],
 ] as const;
 
 /** The least and the most light of the picture as it stands, as WCAG counts it, and of the ground it's held to. */
 const lights = (page: Page) =>
-  page.evaluate(async () => {
-    // What moves over it laid on it as the page does, each layer whole; an SVG's sheets as an image has them
-    const [base, ...over] = await Promise.all(
-      [...document.querySelector(".backdrop")!.children].map(async (x) => {
-        if (x instanceof HTMLCanvasElement) {
-          return x;
-        }
-        const image = new Image(1600, 900);
-        image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(x))}`;
-        await image.decode();
-        return image;
-      })
-    );
+  page.evaluate(() => {
+    // What moves over it laid on it as the page does, each layer whole
+    const [base, ...over] =
+      document.querySelectorAll<HTMLCanvasElement>(".backdrop > canvas");
     const el = document.createElement("canvas");
     [el.width, el.height] = [base!.width, base!.height];
     const c = el.getContext("2d")!;
@@ -378,83 +366,6 @@ for (const theme of ["dark", "light"] as const) {
   });
 }
 
-test("paper, rings and silk are SVGs: sharp as the screen, still with Moving off, each sheet moved whole with it; silk alone has no blur (ADR-171)", async ({
-  page,
-}) => {
-  const sheets = page.locator(".backdrop > svg");
-  const rows = page.locator(".srow .sl");
-  await open(page, "#overview", "dark", undefined, undefined, false, {
-    ...ON,
-    picture: "paper",
-  });
-  await expect(sheets).toHaveCount(7);
-  await expect(page.locator(".backdrop > .moves")).toHaveCount(0);
-  // The deepest sheet that goes has most of the blur, the nearest none
-  const soft = () =>
-    sheets.evaluateAll((all) =>
-      all.map((x) =>
-        Number(
-          x.querySelector("g[filter]")?.getAttribute("filter")?.slice(5, -3) ??
-            0
-        )
-      )
-    );
-  const blurs = await soft();
-  expect(blurs[1]).toBeGreaterThan(blurs[5]!);
-  expect(blurs[6]).toBe(0);
-  await settings(page);
-  await page.getByRole("switch", { name: "Moving" }).click();
-  for (const [what, moved, blur] of [
-    ["Paper", 6, 1],
-    ["Orbits", 5, 1],
-    ["Silk", 2, 0],
-  ] as const) {
-    await pick(page, what);
-    await expect(page.locator(".backdrop")).toHaveCount(1);
-    await expect(page.locator(".backdrop > svg.moves")).toHaveCount(moved);
-    await expect(rows.filter({ hasText: /^Moving/ })).toHaveCount(1);
-    await expect(rows.filter({ hasText: /^Blur/ })).toHaveCount(blur);
-    const how = await page.locator(".backdrop > .moves").evaluateAll((all) =>
-      all.flatMap((x) =>
-        x.getAnimations().map((a) => ({
-          by: (a.effect as KeyframeEffect)
-            .getKeyframes()
-            .every((k) => "transform" in k && !("opacity" in k)),
-          from: a.startTime,
-          steps: (a.effect as KeyframeEffect)
-            .getKeyframes()[0]!
-            .easing.startsWith("steps("),
-        }))
-      )
-    );
-    expect(how).toHaveLength(moved);
-    expect(how.every((x) => x.by && x.steps)).toBe(true);
-    expect(new Set(how.map((x) => x.from)).size).toBe(1);
-  }
-});
-
-for (const colors of ["kiln", "tarn", "sage", "ink"]) {
-  test(`${colors}: an SVG's colors are held to the light the words need, by day and by night`, async ({
-    page,
-  }) => {
-    for (const theme of ["dark", "light"] as const) {
-      for (const picture of ["paper", "orbits", "silk"]) {
-        await open(page, "#overview", theme, undefined, colors, false, {
-          moving: true,
-          picture,
-        });
-        await expect(page.locator(".backdrop > .moves").first()).toBeAttached();
-        const { low, high, ground } = await lights(page);
-        if (theme === "dark") {
-          expect(high, picture).toBeLessThan(ground * 1.06);
-        } else {
-          expect(low, picture).toBeGreaterThan(ground * 0.985);
-        }
-      }
-    }
-  });
-}
-
 test("moving, off at first: layers that are ready go by a transform and their opacity alone, together, and rest with the window behind, with Reduce motion, and for yours or none", async ({
   page,
 }) => {
@@ -522,6 +433,26 @@ test("moving, off at first: layers that are ready go by a transform and their op
   await expect(moving).toHaveCount(0);
 });
 
+test("a picture kept that treefy no longer draws is the wood, picked in Settings too, with no error", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  for (const gone of ["paper", "orbits", "silk"]) {
+    await open(page, "#overview", "dark", undefined, undefined, false, {
+      ...ON,
+      moving: true,
+      picture: gone,
+    });
+    await expect(page.locator(".backdrop > canvas").first()).toBeAttached();
+    await settings(page);
+    await expect(page.locator('.thpick [aria-pressed="true"]')).toHaveText(
+      "The wood"
+    );
+  }
+  expect(errors).toEqual([]);
+});
+
 test("the settings' search finds it by its blur", async ({ page }) => {
   await open(page, "#overview", "dark", undefined, undefined, false, ON);
   await settings(page);
@@ -551,32 +482,6 @@ for (const [view, hash] of [
       expect(await overflow(page)).toEqual([]);
       await expect(page).toHaveScreenshot(
         `backdrop-${view}-${width}-${theme}.png`
-      );
-    });
-  }
-}
-
-for (const picture of ["paper", "orbits", "silk"]) {
-  for (const [width, height, theme] of [
-    [1440, 900, "dark"],
-    [1440, 900, "light"],
-    [390, 844, "dark"],
-  ] as const) {
-    test(`${picture} at ${width}px, ${theme}, as it stands`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height });
-      await open(page, "#overview", theme, undefined, undefined, true, {
-        ...ON,
-        picture,
-      });
-      await expect(backdrop(page)).toHaveCount(1);
-      await page.waitForTimeout(900);
-      expect(await overflow(page)).toEqual([]);
-      // By itself: what the page shows over it has its own checks
-      await page.addStyleTag({ content: "#app { visibility: hidden }" });
-      await expect(page).toHaveScreenshot(
-        `backdrop-${picture}-${width}-${theme}.png`
       );
     });
   }
