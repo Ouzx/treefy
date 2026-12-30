@@ -336,10 +336,6 @@
 }
 .ix-to {
   flex: none;
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.ix-row:hover .ix-to {
-  transform: translateX(2px);
 }
 .ix-nums,
 .ix-next {

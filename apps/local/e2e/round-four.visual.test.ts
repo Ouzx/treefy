@@ -268,6 +268,21 @@ test("in Files, a file the change leaves alone has no way to its pages", async (
     .locator('.xtree [data-path="src/timer.ts"]')
     .click({ button: "right" });
   await expect(menu).toContainText("Open in Diff");
+  // Asked for while the change is still being read, they come with it
+  let go = () => {};
+  const read = new Promise<void>((done) => (go = done));
+  await page.route(/\/api\/review\?/, async (route) => {
+    await read;
+    await route.continue();
+  });
+  await page.reload();
+  await page
+    .locator('.xtree [data-path="src/timer.ts"]')
+    .click({ button: "right" });
+  await expect(menu).toContainText("Open the file");
+  await expect(menu).not.toContainText("Open in ");
+  go();
+  await expect(menu).toContainText("Open in Diff");
 });
 
 test("Explain here: the node's words in a card beside the line, with Diff as it was under it", async ({

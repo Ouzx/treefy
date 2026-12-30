@@ -154,11 +154,6 @@ test("a row opens its change by its repo's folder, one let go since connected ag
   await page.locator(".ts-open").click();
   await expect(page).toHaveURL(/#review\?entry=branch%3Awt%2Flocal-only/);
   await expect(page.locator(".switch").first()).toHaveText(/ferry$/);
-  // Off the worker's server again: the tests after this one count its projects
-  const link = new URL(process.env.TREEFY_E2E_URL!);
-  await page.request.delete(`${link.origin}/api/projects?name=ferry`, {
-    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
-  });
 });
 
 /** Made-up weeks: five changes in four repos, one of them in two PRs, the same on each run; `here`, the folder of the repo open. */

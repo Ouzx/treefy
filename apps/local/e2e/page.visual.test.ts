@@ -25,12 +25,6 @@ function served() {
   };
 }
 
-// Never listed in another check's switcher
-test.afterEach(async ({ page }) => {
-  const { projects, headers } = served();
-  await page.request.delete(`${projects}?name=bakehouse`, { headers });
-});
-
 /** Opens the change, its marks and what was read of it before forgotten, on the browser's own clock. */
 async function read(
   page: Page,

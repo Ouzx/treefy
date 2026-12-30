@@ -306,11 +306,12 @@ test("Overview's figures: each beside its icon, the PRs' three as the others, no
     await open(page, "#overview");
     await expect(page.locator(".band .fig")).toHaveCount(10);
     // Its icons pop in, a moment larger than they are
-    await page
-      .locator(".band")
-      .evaluate((el) =>
-        Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished))
-      );
+    await page.locator(".band").evaluate((el) =>
+      // One whose cell is drawn again meanwhile is over too
+      Promise.allSettled(
+        el.getAnimations({ subtree: true }).map((a) => a.finished)
+      ).then(() => {})
+    );
     expect(
       await page.locator(".stat").evaluateAll((cells) =>
         cells.flatMap((cell) => {

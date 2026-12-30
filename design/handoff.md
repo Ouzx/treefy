@@ -31,9 +31,9 @@ Nov 30, 2026
 
 | | What it brought |
 | --- | --- |
-| Stay in place | Each page of a change is as you left it, and a pick opens on the others. A check never takes you up: "3 left above" says what's behind. The right-click opens a line on the other two pages. A node pressed in the Wizard's tree opens in Review. A must-read step always shows code. A name at its own definition opens on its uses, and a use opens in Files with a way back |
-| Look | Code among added or removed words has their color. Nothing in the bar moves between pages. Icons that play once. Dots, a grid and blobs behind the app. The session dragged to a side |
-| New | A Lab in Settings with twelve settings back. A title for each piece of work, `treefy task set --title`. One commit graph for a workspace. PRs, branches, repos and commits named in words are chips with a card |
+| Stay in place | Each page of a change is as you left it, and a pick opens on the others. A check never takes you up: "3 left above" says what's behind. The right-click opens a line on the change's other pages, Files among them, on the line's own side, and in Files a file the change has opens on those. A node pressed in the Wizard's tree opens in Review. A must-read step always shows code. A name at its own definition opens on its uses, and a use opens in Files with a way back |
+| Look | Code among added or removed words has their color. Nothing in the bar moves between pages. Every icon you can press plays once, by what it does. Dots, a grid and blobs behind the app, and three abstract pictures that may move: Paper, Orbits, Silk. A workspace's repos in colors clearly apart, one a repo everywhere. The session dragged to a side, and folded by the message at its head |
+| New | A Lab in Settings with twelve settings back. A title for each piece of work, `treefy task set --title`. One commit graph for a workspace, one wave of commits parted by repo, and each number of Overview with every repo's share in a popover. PRs, branches, repos and commits named in words are chips with a card |
 
 Decided for the owner, his to change:
 
@@ -50,6 +50,8 @@ Then, on Dec 30, over the fifteen:
 - **Speed.** One rule of the round's stylesheet had halved Review's scroll over 150 files; it's as in v0.45.0 again. What's past the view no longer holds up the page's first frame. The numbers are in [[design/calm-perf]].
 - **What was left of v0.45.0:** a section that only moved in its doc is no change, a star of its own in prose is marked, the plugin draws `commit#1a2b3c4`.
 - **Explain here**, in Diff's right-click menu, in a commit of its own, `50c8bcc6`: the owner hasn't said yes to it. Taken out by reverting that commit and the lines of `why.ts` in the last review's.
+
+And from his second look, the same day: the wave, the numbers and the graph are the workspace's and not its home repo's, Files is in "Open in …", all icons play, the three pictures, the colors. "Peek at the file, line 12" is what "Open the file at line 12" was. The page tests each start from the worker's server as it came, so a file of them runs after any other (apps/local/e2e/test.ts).
 
 Decided there: come back to a page by its tab and an old place gives way to what's new; "Open in …", a note and the find still bring all of the change back. A title of yours goes along as its task's branches join and leave, and is cleaned 30 days after they're gone. Two windows on one same change still share its places, the last one left winning.
 

@@ -544,9 +544,6 @@ test("a note that waits for its picture as another project opens never goes to t
     timeout: 4000,
   });
   expect(sent).toEqual([]);
-  await page.request.delete(`${link.origin}/api/projects?name=teapot`, {
-    headers,
-  });
 });
 
 test("a note's box has the keys till it's gone: pressed at its edge too; the key that opened it, held, writes nothing in it", async ({

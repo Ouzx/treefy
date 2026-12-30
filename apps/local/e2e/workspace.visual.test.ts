@@ -5,7 +5,6 @@ import { open, overflow } from "./open";
 import { test } from "./test";
 
 // Overview of a workspace (ADR-171): its wave and its numbers are every repo's, and a popover says what each has of them
-// Last by its name, as it serves one repo more: a worker takes the files in this order, and the switcher's checks see the sample's alone
 
 /** 90 days up to Nov 30, each `every` a repo's commits that day of its own week. */
 const days = (...every: number[]) =>

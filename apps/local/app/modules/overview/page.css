@@ -587,10 +587,6 @@ button.ov-row:active {
 }
 .ov-chev {
   color: var(--fg-3);
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-button.ov-row:hover .ov-chev {
-  transform: translateX(2px);
 }
 /* How much of it each wrote, a hairline under the row that draws out as it comes */
 .ov-share {

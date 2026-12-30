@@ -2521,7 +2521,6 @@ async function serveHarbor(page: Page) {
   });
 }
 
-// Last, as they serve more repos than the sample: a worker runs the tests in this order, so each before them sees the sample alone
 for (const width of [390, 1440]) {
   test.describe(`Overview of a repo with a history, ${width}px`, () => {
     // Tall enough to hold the whole page, its right column's cards too
@@ -2649,7 +2648,6 @@ test.describe("the project switcher", () => {
     expect(await order()).toEqual(start);
   });
 
-  // Its order kept by the server: the last test of the file, as it changes the order the ones after would see
   test("Alt and ↓ and a drag reorder it, a root with its submodules and a submodule among its siblings; a reload keeps the order", async ({
     page,
   }) => {
@@ -2700,7 +2698,7 @@ test.describe("the project switcher", () => {
   });
 });
 
-/** Serves ferry, a clone of a bare origin, and its submodule with a long name (e2e/setup.ts); after the switcher's order test, which sees no more than harbor's. */
+/** Serves ferry, a clone of a bare origin, and its submodule with a long name (e2e/setup.ts). */
 async function serveFerry(page: Page) {
   const { origin, headers } = server();
   for (const at of ["FERRY", "SCHED"]) {
@@ -5156,12 +5154,14 @@ test.describe("the keys stay where they were", () => {
     await expect(link).toBeFocused();
     const cancel = page.getByRole("button", { name: "Cancel" });
     const connect = page.getByRole("button", { name: "Connect", exact: true });
-    for (const next of [cancel, connect, link]) {
+    // Its Esc, in the head, is a button too
+    const close = page.getByRole("button", { exact: true, name: "Close" });
+    for (const next of [cancel, connect, close, link]) {
       await page.keyboard.press("Tab");
       await expect(next).toBeFocused();
     }
     await page.keyboard.press("Shift+Tab");
-    await expect(connect).toBeFocused();
+    await expect(close).toBeFocused();
   });
 
   test("the box says to a screen reader which row is picked; a menu's button says what it opens, and whether it's open", async ({

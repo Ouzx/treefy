@@ -1,7 +1,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
+  existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -19,6 +22,33 @@ const local = join(import.meta.dirname, "..");
 export default function build() {
   if (!fresh()) {
     execFileSync("node", ["build.ts"], { cwd: local, stdio: "inherit" });
+  }
+}
+
+/** The made repos' stores, and where a copy of each is kept as it came. */
+const stores = () => {
+  const { env } = process;
+  return [
+    join(env.TREEFY_E2E_HOME!, "tea-timer"),
+    ...["API", "BAKEHOUSE", "FERRY", "QUAY", "ROOT", "TEAPOT", "WEB"].map(
+      (x) => env[`TREEFY_E2E_${x}`]!
+    ),
+  ].map((repo, i) => ({
+    came: join(env.TREEFY_E2E_HOME!, "came", String(i)),
+    store: join(repo, ".git/treefy"),
+  }));
+};
+/** Puts back what the stores held at first, notes, marks, lines and titles; what's only a copy of git's stays. */
+export function restore() {
+  for (const { came, store } of stores()) {
+    for (const kept of existsSync(store) ? readdirSync(store) : []) {
+      if (kept !== "cache") {
+        rmSync(join(store, kept), { force: true, recursive: true });
+      }
+    }
+    if (existsSync(came)) {
+      cpSync(came, store, { recursive: true });
+    }
   }
 }
 
@@ -513,6 +543,7 @@ export async function serve() {
       written,
     });
   }
+  process.env.TREEFY_E2E_HOME = dir;
   process.env.TREEFY_E2E_QUAY = quay;
   Object.assign(process.env, {
     TREEFY_E2E_ROOT: root,
@@ -521,6 +552,11 @@ export async function serve() {
     TREEFY_E2E_TEAPOT: teapot,
     TREEFY_E2E_BAKEHOUSE: bakehouse(dir),
   });
+  for (const { came, store } of stores()) {
+    if (existsSync(store)) {
+      cpSync(store, came, { recursive: true });
+    }
+  }
   const server = spawn(
     "bun",
     // A free port: other workers' servers, and another worktree's, run at once

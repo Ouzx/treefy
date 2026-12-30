@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { open, overflow } from "./open";
+import { drawn, open, overflow } from "./open";
 import { test } from "./test";
 
 /** Chips (ADR-165), on a function a state goes through, a case a node. */
@@ -85,14 +85,6 @@ async function serveDepot(page: Page) {
   });
 }
 
-// Off the worker's server again: the tests after these count its projects
-test.afterEach(async ({ page }) => {
-  const link = new URL(process.env.TREEFY_E2E_URL!);
-  await page.request.delete(`${link.origin}/api/projects?name=depot`, {
-    headers: { authorization: `Bearer ${link.searchParams.get("key")}` },
-  });
-});
-
 const REVIEW = "#review?entry=branch%3Awt%2Freturns";
 /** The words lit now by the chip under the pointer, in order. */
 const lit = (page: Page) =>
@@ -110,6 +102,8 @@ test("the chip under the pointer lights its like in the tree, the words and the 
   await open(page, REVIEW, "dark", "depot", undefined, false, {
     lines: "around",
   });
+  await page.locator(".chgpane .chg .cl").first().waitFor();
+  await drawn(page, ".chgpane");
   expect(await lit(page)).toEqual([]);
   const state = page.locator('.chgpane .s-chip[data-v="ON_DELIVERY"]');
   await state.first().hover();
@@ -170,6 +164,9 @@ test("a reference to code is a chip by its symbol's name, its path in its toolti
   await open(page, REVIEW, "dark", "depot", undefined, false, {
     lines: "around",
   });
+  // Colored to its end first: a press on what still moves has Playwright scroll the pane, which picks another node
+  await page.locator(".chgpane .chg .cl").first().waitFor();
+  await drawn(page, ".chgpane");
   const chip = page.locator('.chgpane .s-chip[data-is="code"]').first();
   await expect(chip).toHaveAttribute("title", "src/orders.ts#advance");
   await expect(chip).toHaveText("src/orders.ts#advance");

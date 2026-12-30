@@ -143,6 +143,38 @@ function explained(review: Review, at: Anchor, el: Element, line?: number) {
   );
 }
 
+/**
+ * On a page a change is read on: the place on each of its pages, or why it has none, of what was right-clicked, `line` as its page
+ * numbers it; that line as the change has it, and whether it took it away; and in Diff the node that explains it, null for none.
+ */
+function waysOn(at: Anchor, el: Element, line?: number) {
+  const { view, entry, commits } = route.value;
+  // The other pages have the whole change, whatever commits of it are picked here: a change has another number in it
+  const review =
+    isRead(view) &&
+    (reviews.value.get(entry ?? "") ?? reviews.value.get(`commit:${commits}`));
+  // Files has the whole repo: what the change leaves alone is on none of the others
+  if (!review || (view === "files" && !(at.file && holds(review, at.file)))) {
+    return undefined;
+  }
+  // Files' lines before the change are found on the other pages by where the change has them
+  const f =
+    el.closest('[data-side="base"]') &&
+    (review.files.find((x) => x.path === at.file) ??
+      review.files.find((x) => x.from === at.file));
+  const its =
+    f && line
+      ? afterOf(f.hunks, line)
+      : { line, gone: !!el.closest(".cl.del") };
+  return {
+    ...its,
+    to: Object.fromEntries(
+      READ.map((x) => [x, reads(x, at, review, its.line)])
+    ) as Record<Read, Place | string>,
+    ...(view === "diff" && { why: explained(review, at, el, its.line) }),
+  };
+}
+
 /** The file a place names, at its line: right there over a change you read, else in Files. */
 function openFile({ at, on, was }: { at: Anchor; on: Element; was?: number }) {
   const { entry, side = "head" } = route.value;
@@ -186,13 +218,9 @@ export function Mention() {
     on: Element;
     quote?: string;
     word?: ReturnType<typeof peekableAt>;
-    /** On a page a change is read on: the place on each of them, or why it has none; and whether the line is one it took away, and its number before. */
-    to?: Record<Read, Place | string>;
+    /** The line it's on, as its page numbers it, and, one the change took away, its number before. */
     line?: number;
-    gone?: boolean;
     was?: number;
-    /** In Diff: the node that explains the line, or null for none. */
-    why?: ReturnType<typeof explained>;
   }>();
   // Up as far as it takes to be whole in the window, once it's drawn: a grey entry says why, on lines of its own
   const box = useRef<HTMLDivElement>(null);
@@ -299,26 +327,9 @@ export function Mention() {
       // On a name in code: what Ctrl+click on it opens
       const word = peekableAt(e.clientX, e.clientY);
       const z = zoomOf();
-      const r2 = route.value;
-      // The other pages have the whole change, whatever commits of it are picked here: a change has another number in it
-      const review =
-        isRead(r2.view) &&
-        (reviews.value.get(r2.entry ?? "") ??
-          reviews.value.get(`commit:${r2.commits}`));
       // A line the change took away has no number after it: it goes by where it stood
       const row = el.closest<HTMLElement>("[data-line], [data-pos]");
-      const its =
-        row && Number(row.dataset.line ?? row.dataset.pos ?? Number.NaN);
-      // Files' lines before the change are found on the other pages by where the change has them
-      const f =
-        review &&
-        el.closest('[data-side="base"]') &&
-        (review.files.find((x) => x.path === at.file) ??
-          review.files.find((x) => x.from === at.file));
-      const { line, gone } =
-        f && its
-          ? afterOf(f.hunks, its)
-          : { line: its, gone: !!el.closest(".cl.del") };
+      const line = Number(row?.dataset.line ?? row?.dataset.pos) || undefined;
       const was = wasAt(el);
       setMenu({
         x: Math.min(e.clientX, innerWidth - 300 * z) / z,
@@ -328,18 +339,7 @@ export function Mention() {
         ...(quote && { quote }),
         ...(word && { word }),
         ...(line && { line }),
-        gone,
         ...(was && { was }),
-        ...(review &&
-          // Files has the whole repo: what the change leaves alone is on none of the others
-          (r2.view !== "files" || (at.file && holds(review, at.file))) && {
-            to: Object.fromEntries(
-              READ.map((x) => [x, reads(x, at, review, line ?? undefined)])
-            ) as Record<Read, Place | string>,
-            ...(r2.view === "diff" && {
-              why: explained(review, at, el, line ?? undefined),
-            }),
-          }),
       });
     };
     document.addEventListener("pointerup", up);
@@ -376,6 +376,8 @@ export function Mention() {
     writeNote(at, on);
   };
   const { view } = route.value;
+  // As the page draws, not as it was pressed: a change still on its way then brings them once it's in
+  const ways = menu && waysOn(menu.at, menu.on, menu.line);
   // Where it is, and the words a place quotes of itself, as a pre-review's call does
   const place = menu && anchorWords(menu.at);
   const said =
@@ -439,21 +441,21 @@ export function Mention() {
               <Message size={14} /> Add the selected words
             </button>
           )}
-          {menu.why !== undefined && (
+          {ways?.why !== undefined && (
             // Its words beside the line, with Diff as it is under them
             <button
               type="button"
-              disabled={!menu.why}
-              onClick={done(() => menu.why && peek(menu.why, menu.on))}
+              disabled={!ways.why}
+              onClick={done(() => ways.why && peek(ways.why, menu.on))}
             >
               <Book size={14} /> Explain here
-              {!menu.why && <span class="why">No node explains it</span>}
+              {!ways.why && <span class="why">No node explains it</span>}
             </button>
           )}
-          {menu.to &&
+          {ways &&
             READ.filter((x) => x !== view).map((x) => {
               const its = VIEWS[x];
-              const to = menu.to?.[x];
+              const to = ways.to[x];
               return (
                 <button
                   key={x}
@@ -462,7 +464,7 @@ export function Mention() {
                   onClick={done(
                     () =>
                       typeof to === "object" &&
-                      openOn(x, to, menu.line, menu.gone, menu.was)
+                      openOn(x, to, ways.line, ways.gone, menu.was)
                   )}
                 >
                   {its.icon} Open in {its.name}

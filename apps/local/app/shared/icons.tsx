@@ -327,12 +327,6 @@ export const Folder = icon(
   // It opens toward you, held at its foot
   [{ frames: pose([12, 20], "scaleY(0.8) skewX(-12deg)"), ms: 520, on: 0 }]
 );
-export const Flag = icon("flag", () => (
-  <>
-    <path d="M5 21V4" />
-    <path d="M5 4.5c4-2.5 7 2.5 11 0 1-.6 2-.8 3-.5v9.5c-1-.3-2-.1-3 .5-4 2.5-7-2.5-11 0" />
-  </>
-));
 export const Tree = icon(
   "tree",
   () => (
@@ -486,15 +480,6 @@ export const Monitor = icon(
   // Its screen comes on, a line first
   [{ frames: enter("scale(0.7, 0.04)", [12, 10]), ms: 480, on: 0 }]
 );
-/** The color themes: three swatches, overlapping. */
-/** A picture in its frame: hills, and the sun over them. */
-export const Picture = icon("picture", () => (
-  <>
-    <rect x="3" y="4.5" width="18" height="15" rx="2.5" />
-    <circle cx="15.5" cy="9.5" r="1.8" />
-    <path d="m3.5 17 5-5.5 4 4 2.5-2.2 5.5 4.7" />
-  </>
-));
 /** The Lab: a flask, its drops shaken. */
 export const Flask = icon(
   "flask",
@@ -538,9 +523,6 @@ export const Swatches = icon(
     { at: 120, ease: "spring", frames: enter("translate(0, -4.3px)"), on: 2 },
   ]
 );
-export const Command = icon("command", () => (
-  <path d="M9 6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3z" />
-));
 export const X = icon(
   "x",
   () => <path d="M6 6l12 12M18 6 6 18" />,

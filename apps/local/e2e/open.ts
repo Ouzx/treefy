@@ -85,6 +85,8 @@ export const overflow = (page: Page) =>
  * time, and nothing put in or taken out for half a second.
  */
 export async function drawn(page: Page, el: string) {
+  // A busy machine has it later than the page: till then there's nothing to be uncolored
+  await page.locator(el).first().waitFor();
   await page.waitForFunction(
     (el) =>
       [
