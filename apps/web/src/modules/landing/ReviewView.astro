@@ -16,8 +16,7 @@ import type { Change, Sample, Why } from "./samples.ts";
  * A change reviewed node by node, as the app's Review shows it: the bar with whose turn it is and how far it is reviewed, the flow
  * as a diff tree, and each code change under the nodes that explain it (review.ts plays the checks); under the tree, as in the app,
  * the code no node explains, with a check of its own, so checking every node leaves nothing unreviewed. Pick a node and its changes
- * light; pick a change and its nodes do. Pressed by the visitor, it has the app's Picked and All over its changes: Picked, the
- * default, lists only what the node picked explains, All every change. Laid out by its own width, so it fits a section and the
+ * light; pick a change and its nodes do. Laid out by its own width, so it fits a section and the
  * hero's window alike. `still` draws it for looking at: its controls are spans, with no focus, and the hero's script presses them.
  * `sample` is the made-up change it reviews (samples.ts#reviews): the hero's shoebox, the review's orders-api, the three ways'
  * meter-ingest; `bar` the bar above, with Approve. `calls` puts your agent's pre-review beside your checks, its mark on the nodes
@@ -259,42 +258,11 @@ const press = (label: string) =>
       )}
     </div>
     <div class="rv-code" data-changes>
-      {!still && (
-        <div
-          class="rv-scope"
-          data-scope
-          data-flow={TEXT.doc({}, options)}
-          data-loose={m.review_loose({}, options)}
-          data-all={m.review_all_title({}, options)}
-        >
-          <b class="rs-title" data-scope-title>
-            {TEXT.doc({}, options)}
-          </b>
-          <div
-            class="seg"
-            role="group"
-            aria-label={m.review_scope_label({}, options)}
-          >
-            <button type="button" aria-pressed="true" data-wide="false">
-              {m.review_picked({}, options)}
-            </button>
-            <button type="button" aria-pressed="false" data-wide="true">
-              {m.review_all({}, options)}
-            </button>
-          </div>
-        </div>
-      )}
-      {!still && (
-        <p class="rv-none" data-none hidden>
-          {m.review_scope_none({}, options)}
-        </p>
-      )}
       {changes.map((change) => (
         <article
           class={`chg open ${change.nodes.length || change.tests ? "todo" : "flagged"}`}
           data-change={change.id}
           data-nodes={change.nodes.join(" ")}
-          hidden={!still && change.nodes.length === 0}
         >
           <div class="ch">
             <Press
@@ -524,40 +492,6 @@ const press = (label: string) =>
     gap: 0.75rem;
     min-width: 0;
     padding: 0.75rem;
-  }
-  /* Picked or All, as the app's changes pane has them: whose changes these are, and the switch; a card listed again fades up */
-  .rv-scope {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 0.75rem;
-    min-height: 2.25rem;
-  }
-  .rs-title {
-    min-width: 0;
-    overflow: hidden;
-    font-size: var(--text-md);
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex: 1 1 10rem;
-  }
-  .rv-scope .seg[hidden],
-  .rv-none[hidden],
-  .rv-code .chg[hidden] {
-    display: none;
-  }
-  .rv-none {
-    padding: 0.75rem;
-    border: 1px dashed var(--border-2);
-    border-radius: var(--radius);
-    color: var(--fg-3);
-    font-size: var(--text-md);
-  }
-  .rv-scope ~ .chg,
-  .rv-none {
-    animation: view-in var(--duration-fast) var(--ease-smooth-out);
   }
   .chg {
     min-width: 0;
@@ -839,6 +773,20 @@ const press = (label: string) =>
     .rv-flow {
       border-bottom: 0;
       border-right: 1px solid var(--border);
+    }
+    /* The tree stays beside the changes as they scroll by, as the app's does; its side goes on under it */
+    .review-demo:not([data-still]) .rv-body {
+      background: linear-gradient(
+        to right,
+        var(--surface) 45%,
+        var(--bg-2) 45%
+      );
+    }
+    .review-demo:not([data-still]) .rv-flow {
+      position: sticky;
+      top: 3.5rem;
+      align-self: start;
+      border-right: 0;
     }
   }
 </style>

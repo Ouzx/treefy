@@ -1,0 +1,159 @@
+---
+import { m } from "@orkide/i18n/messages";
+
+import Icon from "@/shared/components/Icon.astro";
+import Tree from "@/shared/tree/Tree.astro";
+
+/*
+ * Several PRs in several repos as one change, drawn still: the app's merge order (apps/local/app/modules/overview/MergeOrder.tsx), a
+ * row a piece of work with its PRs in the order they merge, and beside it the first one as Review reads it, the flows of both repos
+ * as one diff tree. The repos and PRs are shoebox's, made up as the rest of it.
+ */
+const { locale } = Astro.locals;
+const options = { locale };
+const works = [
+  {
+    prs: [
+      { number: 18, repo: "backup" },
+      { number: 41, repo: "phone" },
+    ],
+    says: m.together_w1_says({}, options),
+    title: m.together_w1({}, options),
+  },
+  {
+    prs: [{ number: 42, repo: "phone" }],
+    says: m.together_w2_says({}, options),
+    title: m.together_w2({}, options),
+  },
+  {
+    prs: [{ number: 17, repo: "backup" }],
+    says: m.together_w3_says({}, options),
+    title: m.together_w3({}, options),
+  },
+];
+const [first] = works;
+---
+
+<div class="tg">
+  <div class="pane tg-order">
+    <div class="pane-h">
+      <div class="title">
+        <b>{m.together_order({}, options)}</b>
+      </div>
+    </div>
+    <ol class="tg-list" aria-label={m.together_order_label({}, options)}>
+      {works.map((work, i) => (
+        <li class={i === 0 ? "tg-w at" : "tg-w"}>
+          <span class="tg-n" aria-hidden="true">
+            {i + 1}
+          </span>
+          <b>{work.title}</b>
+          <span class="tg-says">{work.says}</span>
+          <span class="tg-prs">
+            {work.prs.map((pr, k) => (
+              <>
+                {k > 0 && <Icon name="arrow" size={12} />}
+                <span class={`tg-pr ${pr.repo}`}>
+                  {pr.repo} <b>#{pr.number}</b>
+                </span>
+              </>
+            ))}
+          </span>
+        </li>
+      ))}
+    </ol>
+  </div>
+  <div class="pane tg-change">
+    <div class="pane-h">
+      <div class="title">
+        <b>{first?.title}</b>
+        <span>{m.together_open({}, options)}</span>
+      </div>
+      <span class="badge blue">
+        {m.together_count({ prs: "2", repos: "2" }, options)}
+      </span>
+    </div>
+    <Tree
+      src={m.together_tree({}, options)}
+      label={m.together_tree_label({}, options)}
+      wrap
+    />
+  </div>
+</div>
+
+<style is:global>
+  .tg {
+    display: grid;
+    align-items: start;
+    gap: 1rem;
+  }
+  .tg > .pane {
+    min-width: 0;
+  }
+  @media (min-width: 60rem) {
+    .tg {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+  }
+  .tg-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* A row's place, large behind its left edge, as the app's */
+  .tg-w {
+    position: relative;
+    display: grid;
+    gap: 0.25rem;
+    padding: 0.875rem 1rem 0.875rem 3.75rem;
+    overflow: hidden;
+  }
+  .tg-w + .tg-w {
+    border-top: 1px solid var(--border);
+  }
+  .tg-w.at {
+    background: var(--accent-soft);
+  }
+  .tg-n {
+    position: absolute;
+    bottom: -0.75rem;
+    left: 0.25rem;
+    color: color-mix(in srgb, var(--fg) 14%, transparent);
+    font: 700 3.75rem / 1 var(--font-sans);
+    letter-spacing: -0.04em;
+  }
+  .tg-w > b {
+    font-weight: 600;
+  }
+  .tg-says {
+    color: var(--fg-2);
+    font-size: var(--text-md);
+  }
+  .tg-prs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    margin-top: 0.25rem;
+    color: var(--fg-3);
+  }
+  .tg-pr {
+    padding: 0 0.5rem;
+    border: 1px solid color-mix(in srgb, var(--of) 45%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--of) 12%, transparent);
+    color: var(--fg);
+    font-size: var(--text-sm);
+    line-height: 1.375rem;
+  }
+  .tg-pr.phone {
+    --of: oklch(53% 0.14 358);
+  }
+  .tg-pr.backup {
+    --of: oklch(53% 0.14 90);
+  }
+  .tg-change .ftree {
+    padding: 0.5rem 0 0.75rem;
+  }
+</style>

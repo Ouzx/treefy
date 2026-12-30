@@ -30,7 +30,7 @@
   <img alt="A walk through the app on shoebox, a made-up photo backup of two repos: what's next and the order to merge it, a feature's two PRs read as one change by its flows, a node checked off, its agent's tour, then file by file with a note left on a line" src="apps/web/public/media/readme/tour-light.webp">
 </picture>
 
-treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Its Diff tab reviews any PR better than GitHub's, with tree docs or without them: file by file, with your checks, your agent's calls, notes to it, the keys and the verdict. Free under the MIT license, and it runs on your machine.
+treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Its Diff tab reviews any PR, with tree docs or without them: file by file, with your checks, your agent's calls, notes to it, the keys and the verdict. Free under the MIT license, and it runs on your machine.
 
 ## The idea
 

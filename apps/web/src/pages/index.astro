@@ -13,6 +13,7 @@ import ReviewView from "@/modules/landing/ReviewView.astro";
 import Section from "@/modules/landing/Section.astro";
 import SessionDemo from "@/modules/landing/SessionDemo.astro";
 import Shorter from "@/modules/landing/Shorter.astro";
+import Together from "@/modules/landing/Together.astro";
 import Wizard from "@/modules/landing/Wizard.astro";
 import Icon from "@/shared/components/Icon.astro";
 import Said from "@/shared/components/Said.astro";
@@ -46,16 +47,6 @@ const samples = [
   <Hero />
 
   <div class="wrap rail">
-    <Section id="grouped" title={m.grouped_title({}, options)}>
-      <p slot="text">{m.grouped_text({}, options)}</p>
-      <Grouped />
-    </Section>
-
-    <Section id="shorter" title={m.short_title({}, options)}>
-      <p slot="text">{m.short_text({}, options)}</p>
-      <Shorter />
-    </Section>
-
     <Section id="who" title={m.who_title({}, options)}>
       <p slot="text">{m.who_text({}, options)}</p>
       <div class="pane audience">
@@ -67,14 +58,14 @@ const samples = [
       </div>
     </Section>
 
-    <Section id="flows" title={m.flows_title({}, options)}>
-      <p slot="text">{m.flows_text({}, options)}</p>
-      <FlowDemo />
+    <Section id="together" title={m.together_title({}, options)}>
+      <p slot="text">{m.together_text({}, options)}</p>
+      <Together />
     </Section>
 
-    <Section id="review" title={m.review_title({}, options)}>
-      <p slot="text">{m.review_text({}, options)}</p>
-      <ReviewView sample="hook" calls keys />
+    <Section id="grouped" title={m.grouped_title({}, options)}>
+      <p slot="text">{m.grouped_text({}, options)}</p>
+      <Grouped />
     </Section>
 
     <Section id="wizard" title={m.wizard_title({}, options)}>
@@ -85,6 +76,21 @@ const samples = [
     <Section id="diff" title={m.diff_title({}, options)}>
       <p slot="text">{m.diff_text({}, options)}</p>
       <Diff />
+    </Section>
+
+    <Section id="review" title={m.review_title({}, options)}>
+      <p slot="text">{m.review_text({}, options)}</p>
+      <ReviewView sample="hook" calls keys />
+    </Section>
+
+    <Section id="flows" title={m.flows_title({}, options)}>
+      <p slot="text">{m.flows_text({}, options)}</p>
+      <FlowDemo />
+    </Section>
+
+    <Section id="shorter" title={m.short_title({}, options)}>
+      <p slot="text">{m.short_text({}, options)}</p>
+      <Shorter />
     </Section>
 
     <Section id="atlas" title={m.atlas_heading({}, options)}>

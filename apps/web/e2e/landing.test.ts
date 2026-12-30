@@ -197,8 +197,7 @@ test("a change pressed in the review lights the nodes that explain it", async ({
   await expect(review.locator('[data-change="events"]')).toHaveClass(
     /\bsel\b/u
   );
-  // Code no node explains lights its own row, listed with All
-  await review.getByRole("button", { exact: true, name: "All" }).click();
+  // Code no node explains lights its own row
   await review.locator('[data-change="debug"] .cl').first().click();
   await expect(review.locator(".grp.linked")).toHaveAttribute(
     "data-node",
@@ -214,8 +213,7 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   // Never page-wide: before the demo has focus, S picks nothing in it
   await page.keyboard.press("s");
   await expect(review.locator(".grp.sel")).toHaveCount(0);
-  // Your agent's marks, all three calls, beside your round checks, every change listed
-  await review.getByRole("button", { exact: true, name: "All" }).click();
+  // Your agent's marks, all three calls, beside your round checks
   await expect(
     review.getByRole("img", { name: /Your agent's call: wrong/u })
   ).toHaveCount(3);
@@ -250,54 +248,50 @@ test("the review marks your agent's calls beside your checks, and takes the tree
   await expect(review.locator("[data-done]")).toHaveText("0");
 });
 
-test("picking a node lists only its changes, as the app's Picked does, and All lists them all", async ({
+test("the review lists every change, as the app's page does, and a node picked lights its own", async ({
   page,
 }) => {
   await page.goto("/#review");
   const review = page.locator("#review [data-review]");
-  const listed = () =>
+  const cards = (which: string) =>
     review
-      .locator("[data-change]:visible")
-      .evaluateAll((cards) => cards.map((card) => card.dataset.change));
-  const title = review.locator("[data-scope-title]");
-  const node = (id: string) => review.locator(`.grp[data-node="${id}"] .nm`);
-  // None picked: every change the flow explains, as with its root
-  expect(await listed()).toEqual(["apply", "events"]);
-  await expect(title).toHaveText("Payment webhooks");
-  await node("4").click();
-  expect(await listed()).toEqual(["events"]);
-  await expect(title).toHaveText("its id seen before");
-  // A node whose code didn't change lists nothing, and says so
-  await node("1").click();
-  expect(await listed()).toEqual([]);
-  await expect(
-    review.getByText("Nothing this node explains changed.")
-  ).toBeVisible();
-  // The code no node explains, its own; Picked and All don't apply to it, as in the app
+      .locator(`[data-change]${which}:visible`)
+      .evaluateAll((all) =>
+        all.map((card) => (card as HTMLElement).dataset.change)
+      );
+  const every = ["apply", "events", "test", "debug"];
+  expect(await cards("")).toEqual(every);
+  expect(await cards(".sel")).toEqual([]);
+  await review.locator('.grp[data-node="4"] .nm').click();
+  expect(await cards("")).toEqual(every);
+  expect(await cards(".sel")).toEqual(["events"]);
+  // A node whose code didn't change lights nothing; the code no node explains, its own
+  await review.locator('.grp[data-node="1"] .nm').click();
+  expect(await cards(".sel")).toEqual([]);
   await review.locator('.grp[data-node="loose"]').click();
-  expect(await listed()).toEqual(["test", "debug"]);
-  await expect(
-    review.getByRole("button", { exact: true, name: "All" })
-  ).toBeHidden();
-  await node("0").click();
-  expect(await listed()).toEqual(["apply", "events"]);
-  // All: every change whatever is picked, the node's own lit; Picked again, its own alone
-  await review.getByRole("button", { exact: true, name: "All" }).click();
-  await node("4").click();
-  expect(await listed()).toEqual(["apply", "events", "test", "debug"]);
-  await expect(title).toHaveText("All changes");
-  await expect(review.locator('[data-change="events"]')).toHaveClass(
-    /\bsel\b/u
+  expect(await cards(".sel")).toEqual(["test", "debug"]);
+});
+
+test("the page leads with who it's for, then two repos' PRs as one change, the three pages after it", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const parts = await page
+    .locator("main section[id]")
+    .evaluateAll((all) => all.map((part) => part.id));
+  expect(parts.slice(0, 6)).toEqual([
+    "who",
+    "together",
+    "grouped",
+    "wizard",
+    "diff",
+    "review",
+  ]);
+  const together = page.locator("#together");
+  await expect(together.locator(".tg-w").first()).toContainText(
+    /Patient uploads.*backup #18.*phone #41/su
   );
-  await review.getByRole("button", { exact: true, name: "Picked" }).click();
-  expect(await listed()).toEqual(["events"]);
-  // The keys move the pick, and the list with it
-  await review.locator('[data-change="events"] .cx').click();
-  await page.keyboard.press("s");
-  await expect(review.locator(".grp.sel")).toHaveAttribute("data-node", "5");
-  expect(await listed()).toEqual(["events"]);
-  await page.keyboard.press("s");
-  expect(await listed()).toEqual([]);
+  await expect(together.getByRole("tree")).toContainText("ask how much");
 });
 
 test("a long line of code wraps inside its card, hanging under its own indent, with no sideways scroll", async ({
@@ -501,7 +495,7 @@ test("Diff lays the change out file by file with no tree docs: your checks, your
   ).toHaveCount(2);
   await expect(diff.locator(".call.q")).toHaveCount(1);
   await expect(diff.locator(".call.ok")).toHaveCount(1);
-  await expect(diff.getByText("changed since your review")).toBeVisible();
+  await expect(diff.getByText("changed since you last looked")).toBeVisible();
   await expect(diff.getByText("Request changes")).toBeVisible();
   await expect(diff.getByText("2/4 files reviewed")).toBeVisible();
   // The files' list beside the cards where there's room for both, as in the app
