@@ -324,9 +324,6 @@
   cursor: pointer;
   transition: color var(--duration-fast) var(--ease-smooth-out);
 }
-.leftover > svg {
-  transition: translate var(--duration-fast) var(--ease-smooth-out);
-}
 .leftover > .up {
   rotate: -90deg;
 }
@@ -335,12 +332,6 @@
 }
 .leftover:hover {
   color: var(--fg);
-}
-.leftover:hover > .up {
-  translate: 0 -2px;
-}
-.leftover:hover > .down {
-  translate: 0 2px;
 }
 .toast:not(.leftover):nth-last-child(n + 4) {
   display: none;

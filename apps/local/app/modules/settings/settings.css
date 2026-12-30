@@ -49,9 +49,7 @@
 .snav-i > svg {
   flex: none;
   color: var(--fg-3);
-  transition:
-    color var(--duration-quick) var(--ease-smooth-out),
-    transform var(--duration-medium) var(--ease-spring);
+  transition: color var(--duration-quick) var(--ease-smooth-out);
 }
 .snav-i > .lk-badge {
   margin-left: auto;
@@ -59,9 +57,6 @@
 .snav-i:hover {
   background: color-mix(in srgb, var(--hover) 60%, transparent);
   color: var(--fg);
-}
-.snav-i:hover > svg {
-  transform: var(--pose, none);
 }
 .snav-i[aria-selected="true"] {
   background: none;

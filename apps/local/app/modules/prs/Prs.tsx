@@ -9,6 +9,7 @@ import {
   Code,
   External,
   MergeIcon,
+  Restack,
   Search,
   X,
 } from "../../shared/icons";
@@ -52,7 +53,6 @@ import {
   askMerge,
   askRestack,
   leftOver,
-  Restack,
   WAY,
 } from "./actions";
 import { foundBy, rereads, syncDue } from "./sync";

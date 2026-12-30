@@ -2,6 +2,7 @@ import { signal } from "@preact/signals";
 import { placeText } from "@treefy/core";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
+import { Plane } from "../../shared/icons";
 import { noRepeats } from "../../shared/keys";
 import { useLayer } from "../../shared/Modal";
 import { scrollerOf } from "../../shared/scroll";
@@ -19,7 +20,7 @@ import {
 import type { Noting } from "../../store";
 import type { Anchor } from "../../types";
 import { notedOn } from "../record/names";
-import { Plane, SendButton } from "./Ask";
+import { SendButton } from "./Ask";
 import type { Sends } from "./Ask";
 import { Images, keepImage, pasted } from "./Images";
 import { placeOf } from "./Mention";

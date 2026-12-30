@@ -4,7 +4,7 @@ import type { FileChange, Review } from "@treefy/core";
 import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { readFile, shown } from "../store";
-import { Check } from "./icons";
+import { Check, Funnel } from "./icons";
 import { Menu } from "./Menu";
 import { NOISE, noiseOf } from "./noise";
 import type { Noise } from "./noise";
@@ -55,22 +55,6 @@ export const flip = (k: Noise) =>
   (hidden.value = hidden.value.includes(k)
     ? hidden.value.filter((x) => x !== k)
     : [...hidden.value, k]);
-
-const Funnel = () => (
-  <svg
-    width="14"
-    height="14"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M4 5h16l-6.2 7.4V19l-3.6-1.8v-4.8z" />
-  </svg>
-);
 
 /** The filter a panel's header shows: what it hides, how many of each its list holds, and how many it hides now. */
 export function NoiseMenu({

@@ -143,12 +143,6 @@
   background: var(--accent-soft-2);
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
 }
-.lk-ov > svg:last-child {
-  transition: transform var(--duration-fast) var(--ease-spring);
-}
-.lk-ov:hover > svg:last-child {
-  transform: translateX(2px);
-}
 /* A step or a file named in a repo not linked: why it can't open, and the press that links it, on the line after it */
 .lk-ask {
   display: flex;

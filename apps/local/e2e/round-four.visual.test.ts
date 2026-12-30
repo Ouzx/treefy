@@ -532,32 +532,100 @@ test("the session's tab and its window are dragged to a side and a height, and s
   await expect(dock).toHaveCount(0);
 });
 
-test("a tab's icon plays once as the pointer comes onto it, each its own way, and never with Reduce motion", async ({
+/** How many parts of an element's icons are moving. */
+const playing = (page: Page, css: string) =>
+  page
+    .locator(css)
+    .first()
+    .evaluate(
+      (el) =>
+        [...el.querySelectorAll("svg[data-i]")]
+          .flatMap((x) => x.getAnimations({ subtree: true }))
+          .filter(
+            (a) => a.playState !== "finished" && !(a instanceof CSSTransition)
+          ).length
+    );
+
+test("an icon plays once as the pointer comes onto its control, to its end though it leaves; so by Tab, in a tab, a button, a menu and the settings", async ({
   page,
 }) => {
-  await start(page, "#overview");
-  const icon = (name: string) =>
-    page
-      .locator(".tabs")
-      .getByRole("button", { name, exact: true })
-      .locator(".nav-i");
-  for (const name of ["Overview", "Review", "Wizard", "Diff", "PRs", "Files"]) {
-    await page
-      .locator(".tabs")
-      .getByRole("button", { name, exact: true })
-      .hover();
-    await expect(icon(name)).toHaveClass(/play/);
+  await start(page, `#diff?${STEEP}`);
+  const once = async (css: string) => {
+    await page.locator(css).first().hover();
+    expect(await playing(page, css), css).toBeGreaterThan(0);
     // Still under the pointer, it's over
-    await expect(icon(name)).not.toHaveClass(/play/);
+    await expect.poll(() => playing(page, css)).toBe(0);
     await page.waitForTimeout(150);
-    await expect(icon(name)).not.toHaveClass(/play/);
+    expect(await playing(page, css), css).toBe(0);
+  };
+  for (const name of ["Overview", "Review", "Wizard", "Diff", "PRs", "Files"]) {
+    await once(`.tabs [aria-label="${name}"]`);
   }
+  await once('[aria-label="Settings"]');
+  await once(".search");
+  // Left at once, it goes on to its end
+  const help = '.topbar [aria-label="Help"]';
+  await page.locator(help).hover();
+  await page.mouse.move(700, 600);
+  expect(await playing(page, help)).toBeGreaterThan(0);
+  await expect.poll(() => playing(page, help)).toBe(0);
+  await page.locator('[aria-label="Settings"]').focus();
+  await page.keyboard.press("Tab");
+  expect(await playing(page, help)).toBeGreaterThan(0);
+  await page
+    .locator(".chgpane .cl.add[data-line]")
+    .first()
+    .click({ button: "right" });
+  await once(".mmenu button:has-text('Copy where it is')");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("p");
+  await once(".snav-i:nth-of-type(2)");
+});
+
+test("no icon moves at rest, nor with Reduce motion, nor one that only tells; and one turning while it works goes on with that", async ({
+  page,
+}) => {
+  await start(page, `#diff?${STEEP}`);
+  await page.mouse.move(700, 880);
+  const all = () =>
+    page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter((a) =>
+            (a.effect as KeyframeEffect | null)?.target?.closest("svg[data-i]")
+          ).length
+    );
+  await expect.poll(all).toBe(0);
+  // The check of a row that's picked says so, and stands
+  await page.keyboard.press("Shift+KeyF");
+  const row = ".menu .nrow.on";
+  await page.locator(".menu .nrow").first().click();
+  await page.mouse.move(700, 880);
+  // It's drawn as it's picked, and that's over first
+  await page.waitForTimeout(600);
+  await page.locator(row).first().hover();
+  expect(await playing(page, row)).toBe(0);
+  await page.keyboard.press("Escape");
+  await page.locator(".syncb").evaluate((el) => {
+    el.classList.add("busy");
+  });
+  await page.locator(".syncb").hover();
+  expect(await playing(page, ".syncb")).toBe(1);
+  const stands = async () => {
+    for (const name of ["Docs", "Settings"]) {
+      await page.getByRole("button", { name, exact: true }).hover();
+      expect(await all()).toBe(0);
+    }
+  };
+  // By the app's own setting, then the system's
   await open(page, "#overview", "dark", undefined, undefined, false, {
     still: true,
   });
-  await page.getByRole("button", { name: "Docs", exact: true }).hover();
-  await page.waitForTimeout(100);
-  await expect(icon("Docs")).not.toHaveClass(/play/);
+  await stands();
+  await start(page, "#overview");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await stands();
 });
 
 test("a PR, a branch or a commit named in an agent's words opens a small card in place; only a way in the card leaves the page", async ({

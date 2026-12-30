@@ -158,17 +158,7 @@ select {
   ):not([disabled]):active {
   filter: brightness(0.86);
 }
-/* An icon answers the pointer on its control, each in its own way, as Refresh turns: the pose it's drawn with (shared/icons.tsx), sprung
-   to and back on the compositor. Only a control's own icon does, one at a time: never a list's rows */
-:where(.iconbtn, .btn, .tab, .switch, .search, .brand, .linkish) > svg {
-  transition: transform var(--duration-medium) var(--ease-spring);
-}
-:where(.iconbtn, .btn, .tab, .switch, .search, .brand, .linkish):not(
-    [disabled]
-  ):hover
-  > svg {
-  transform: var(--pose, none);
-}
+/* What an icon does as the pointer comes onto its control is with its drawing (shared/icons.tsx, shared/play.ts), no rule of a sheet's */
 :where(.btn, .tab, .switch, .search, .brand):not([disabled]):active > svg {
   scale: 0.86;
 }

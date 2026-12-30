@@ -13,9 +13,6 @@
 .still {
   --press: 1;
 }
-.still svg {
-  --pose: none !important;
-}
 .still
   :is(
     .iconbtn > svg,
@@ -34,10 +31,8 @@
     .ck,
     .call,
     .cswatch,
-    .edgetab svg,
     .ix-ico,
     .ix-to,
-    .lk-ov > svg:last-child,
     .mo-n,
     .nck,
     .ov-chev,
@@ -47,10 +42,6 @@
   ),
 .still .nkind::before {
   transform: none !important;
-}
-.still .leftover:hover > .up,
-.still .leftover:hover > .down {
-  translate: none;
 }
 .still .edgetab:active {
   transform: translate(0, -50%);

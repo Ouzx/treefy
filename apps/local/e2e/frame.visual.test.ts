@@ -501,7 +501,7 @@ test("what a reference opened stays by it as the page scrolls and the bars fold 
   expect(Math.abs((await apart()) - was)).toBeLessThanOrEqual(1);
 });
 
-test.describe("glass on what's stuck, an icon that answers the pointer", () => {
+test.describe("glass on what's stuck", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
   test("a card's bar blurs what goes by under it only while it's stuck; solid where the system asks for less transparency", async ({
@@ -527,38 +527,6 @@ test.describe("glass on what's stuck, an icon that answers the pointer", () => {
     await expect
       .poll(async () => (await glass()).join(" "))
       .toMatch(/^none rgb\(/);
-  });
-
-  test("the icon under the pointer takes its pose and goes back; none with less motion, and none in a list's rows", async ({
-    page,
-  }) => {
-    await go(page, `#diff?entry=${steep}`);
-    const gear = page.locator('.topbar [aria-label="Settings"]');
-    const pose = () =>
-      gear.locator("svg").evaluate((el) => getComputedStyle(el).transform);
-    expect(await pose()).toBe("none");
-    await gear.hover();
-    // 60 degrees round
-    await expect.poll(pose).toMatch(/^matrix\(0\.5, 0\.866/);
-    await page.mouse.move(700, 500);
-    await expect.poll(pose).toMatch(/none|matrix\(1, 0, 0, 1, 0, 0\)/);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await gear.hover();
-    await page.waitForTimeout(100);
-    expect(await pose()).toBe("none");
-    // A list's rows stay still
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await page.keyboard.press("Digit6");
-    const row = page.locator(".xtree .xr").last();
-    await row.hover();
-    await page.waitForTimeout(400);
-    expect(
-      await row
-        .locator("svg")
-        .evaluateAll((els) =>
-          els.map((el) => getComputedStyle(el).transform).join("")
-        )
-    ).toMatch(/^(none)+$/);
   });
 });
 

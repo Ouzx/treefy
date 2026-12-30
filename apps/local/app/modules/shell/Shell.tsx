@@ -6,13 +6,20 @@ import { Guard } from "../../shared/Guard";
 import {
   Alert,
   Arrow,
+  Branch,
   Check,
+  Code,
+  Columns,
+  Diff,
   Folder,
   Logo,
+  Orbit,
+  Pulse,
   Question,
   Refresh,
   Search,
   UpDown,
+  Wand,
 } from "../../shared/icons";
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
@@ -78,7 +85,6 @@ import { Sheet } from "../time/Sheet";
 import { Timer } from "../time/Timer";
 import { Wizard } from "../wizard/Wizard";
 import { EntryMenu } from "./EntryMenu";
-import { NavIcon, playIcon } from "./navIcons";
 import { viewTo } from "./pages";
 import { asking, GitHubLink, Projects, Submodules } from "./Projects";
 import { slide, zen } from "./zen";
@@ -91,41 +97,49 @@ import { ZenTab } from "./ZenTab";
 const TABS: {
   view: Tab;
   label: string;
+  Icon: typeof Pulse;
   says: string;
 }[] = [
   {
     view: "overview",
     label: "Overview",
+    Icon: Pulse,
     says: "Whose move each change waits on",
   },
   {
     view: "review",
     label: "Review",
+    Icon: Columns,
     says: "The change by its flows",
   },
   {
     view: "wizard",
     label: "Wizard",
+    Icon: Wand,
     says: "The change a step at a time",
   },
   {
     view: "diff",
     label: "Diff",
+    Icon: Diff,
     says: "The change file by file",
   },
   {
     view: "prs",
     label: "PRs",
+    Icon: Branch,
     says: "Every PR and branch on one map",
   },
   {
     view: "files",
     label: "Files",
+    Icon: Code,
     says: "Every file, and the nodes that name it",
   },
   {
     view: "docs",
     label: "Docs",
+    Icon: Orbit,
     says: "Every tree doc on one map",
   },
 ];
@@ -518,10 +532,9 @@ export function Shell() {
                 aria-label={t.label}
                 aria-current={r.view === t.view ? "page" : undefined}
                 onClick={() => goView(t.view)}
-                onPointerEnter={(e) => playIcon(e.currentTarget)}
                 {...tip(t.says, t.view)}
               >
-                <NavIcon of={t.view} />
+                <t.Icon size={15} />
                 <span class="tlbl">{t.label}</span>
               </button>
             </Fragment>

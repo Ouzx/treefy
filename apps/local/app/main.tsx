@@ -23,6 +23,7 @@ import {
   yourMove,
 } from "./shared/nav";
 import type { Spots } from "./shared/nav";
+import { watchIcons } from "./shared/play";
 import { wake } from "./shared/sound";
 import { used } from "./shared/used";
 import { store as kept } from "./shared/util";
@@ -282,6 +283,7 @@ void (async () => {
     return;
   }
   watchRing(document);
+  watchIcons(document);
   // A selection in code lights its other places on screen
   lightSelections();
   lightChips();

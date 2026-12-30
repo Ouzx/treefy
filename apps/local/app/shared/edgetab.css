@@ -116,12 +116,6 @@
 .zentab:active {
   transform: translate(-50%, 23px);
 }
-.edgetab svg {
-  transition: transform var(--duration-medium) var(--ease-spring);
-}
-.edgetab:hover svg {
-  transform: rotate(-6deg) scale(1.08);
-}
 :root:active :is(.edgetab, .zentab):not(:active) {
   pointer-events: none;
 }

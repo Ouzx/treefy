@@ -1,7 +1,7 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
-import { Check, Message, X } from "../../shared/icons";
+import { Check, Message, Plane, X } from "../../shared/icons";
 import { still } from "../../shared/still";
 import { tip } from "../../shared/Tip";
 import { askAgent, notes, route, toast } from "../../store";
@@ -17,22 +17,6 @@ const SAYS: Partial<Record<Sends, string>> = {
   again: "Already asked",
   failed: "Not saved, try again",
 };
-
-export const Plane = ({ size = 15 }: { size?: number }) => (
-  <svg
-    width={size}
-    height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d="M20.5 3.5 3.5 10.2l6.8 3.5 3.5 6.8zM20.5 3.5 10.3 13.7" />
-  </svg>
-);
 
 /**
  * What a button that sends shows, in place, as a shop's Place order does: a paper plane crosses it, taking its words along and leaving
