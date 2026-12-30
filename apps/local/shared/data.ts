@@ -3,6 +3,7 @@ import { basename, join } from "node:path";
 
 import {
   catalog,
+  each,
   headBranch,
   idOf,
   integration,
@@ -462,7 +463,14 @@ export async function project(
       })
     );
   }
-  for (const v of cat.variants) {
+  // Where each branch is, eight at a time: one that tracks nothing is counted against origin's of its name
+  const places = await each(cat.variants, 8, async (v) => {
+    const where = join(root, v.repos[0] ?? "");
+    return v.target.kind === "branch"
+      ? whereOf(io, where, v.target.name, await pulse(where))
+      : {};
+  });
+  for (const [i, v] of cat.variants.entries()) {
     // A branch's tip, read in the first repo that has it: a workspace's task branch may live only in its submodules
     const where = join(root, v.repos[0] ?? "");
     const tip =
@@ -485,8 +493,7 @@ export async function project(
       ...(worktree && { worktree }),
       ...(on && { branch: on }),
       ...(stale.get(v.id) && { stale: stale.get(v.id) }),
-      ...(v.target.kind === "branch" &&
-        (await whereOf(io, where, v.target.name, await pulse(where)))),
+      ...places[i],
     });
   }
   const remote = await remoteOf(

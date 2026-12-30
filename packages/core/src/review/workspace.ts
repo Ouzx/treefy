@@ -12,7 +12,7 @@ import {
 import { parse } from "../parse";
 import type { Diff, Node } from "../parse";
 import { nodes } from "../view";
-import { branchOf, docPaths, linkedDir, submodules } from "./repo";
+import { branchOf, docPaths, each, linkedDir, SIDE, submodules } from "./repo";
 import type { Part } from "./target";
 import type { Attach, Target } from "./types";
 
@@ -90,16 +90,14 @@ export const version = (all: [string, Node][], skip: Diff): [string, Node][] =>
 
 /** The tree docs these repos' working trees hold: each one's repo folder, its path with a slash, the doc's path in the repo, and the doc. */
 export async function working(io: Io, repos: [string, string][]) {
-  const out: { dir: string; prefix: string; path: string; doc: TreeDoc }[] = [];
-  for (const [dir, prefix] of repos) {
-    for (const path of await docPaths(io, dir, "")) {
+  const found = await each(repos, SIDE, async ([dir, prefix]) => {
+    const docs = await each(await docPaths(io, dir, ""), 8, async (path) => {
       const doc = treeDoc((await io.read(dir, path)) ?? "");
-      if (doc) {
-        out.push({ dir, prefix, path, doc });
-      }
-    }
-  }
-  return out;
+      return doc ? [{ dir, prefix, path, doc }] : [];
+    });
+    return docs.flat();
+  });
+  return found.flat();
 }
 
 /** The tree docs of the repos a review leaves out, as their working trees hold them, so links across repos resolve; each with its doc. */

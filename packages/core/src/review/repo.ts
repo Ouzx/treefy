@@ -31,6 +31,34 @@ export function once(io: Io): Io {
   };
 }
 
+/** How many repos, or worktrees, are read side by side. */
+export const SIDE = 4;
+/** An `Io` that runs at most eight gits at once, the next ones in their turn: what reads repos side by side, and each one's branches, would start as many as they multiply to, more than a laptop has cores. */
+export function atMost(io: Io, most = 8): Io {
+  const waiting: (() => void)[] = [];
+  let on = 0;
+  return {
+    ...io,
+    git: async (args) => {
+      if (on < most) {
+        on++;
+      } else {
+        await new Promise<void>((go) => waiting.push(go));
+      }
+      try {
+        return await io.git(args);
+      } finally {
+        // Its place goes to the one waiting longest
+        const next = waiting.shift();
+        if (next) {
+          next();
+        } else {
+          on--;
+        }
+      }
+    },
+  };
+}
 /** Runs `fn` on each item, at most `n` at once, the results in the items' order. */
 export async function each<T, R>(
   items: T[],

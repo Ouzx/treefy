@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, statSync, watch } from "node:fs";
 import type { FSWatcher } from "node:fs";
 import { basename, dirname, join, sep } from "node:path";
 
-import { submodules, worktrees } from "@treefy/core";
+import { each, SIDE, submodules, worktrees } from "@treefy/core";
 import type { Io } from "@treefy/core";
 
 // In the git folder: what changes as git reads, as objects pile up, as a fetch writes what it brought (FETCH_HEAD, each time, if
@@ -67,25 +67,26 @@ export function watchRepo(
       // that keeps it in its checkout does
       const trees = new Set([top, ...subs]);
       const gits = [git];
-      for (const r of [top, ...subs]) {
-        for (const w of await worktrees(io, r).catch(() => (missed(), []))) {
-          if (existsSync(w.path)) {
-            trees.add(w.path);
-          }
+      const listed = await each([top, ...subs], SIDE, (r) =>
+        worktrees(io, r).catch(() => (missed(), []))
+      );
+      for (const w of listed.flat()) {
+        if (existsSync(w.path)) {
+          trees.add(w.path);
         }
       }
-      for (const s of subs) {
-        const g = (
-          await io
-            .git([
-              "-C",
-              s,
-              "rev-parse",
-              "--path-format=absolute",
-              "--git-common-dir",
-            ])
-            .catch(missed)
-        ).trim();
+      const kept = await each(subs, SIDE, (s) =>
+        io
+          .git([
+            "-C",
+            s,
+            "rev-parse",
+            "--path-format=absolute",
+            "--git-common-dir",
+          ])
+          .catch(missed)
+      );
+      for (const g of kept.map((x) => x.trim())) {
         if (g && !`${g}/`.startsWith(`${git}/`)) {
           gits.push(g);
         }
@@ -95,12 +96,15 @@ export function watchRepo(
         string,
         (file: string) => boolean | "store" | "index" | [string, string]
       >();
-      for (const t of trees) {
+      const held = await each([...trees], SIDE, async (t) => {
         const ls = (...args: string[]) =>
           io
             .git(["-C", t, "ls-files", "-z", ...args, "--exclude-standard"])
             .catch(missed);
-        for (const f of (await ls("-co")).split("\0")) {
+        return [t, await ls("-co"), await ls("-o", "--directory")] as const;
+      });
+      for (const [t, files, fresh] of held) {
+        for (const f of files.split("\0")) {
           // Its folder and those above it, where a new folder shows up
           for (let d = f && dirname(f); d && !want.has(join(t, d));) {
             want.set(join(t, d), inTree(t, d));
@@ -108,7 +112,7 @@ export function watchRepo(
           }
         }
         // A new folder with no file yet, where one may come much later
-        for (const d of (await ls("-o", "--directory")).split("\0")) {
+        for (const d of fresh.split("\0")) {
           if (d.endsWith("/") && !want.has(join(t, d.slice(0, -1)))) {
             want.set(join(t, d.slice(0, -1)), inTree(t, d.slice(0, -1)));
           }

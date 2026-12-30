@@ -167,6 +167,7 @@ export {
   docPaths,
   headBranch,
   each,
+  SIDE,
   integration,
   linkedDir,
   lookingIn,

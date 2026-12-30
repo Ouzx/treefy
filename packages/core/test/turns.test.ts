@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { Review, ReviewNote as Note } from "../src";
 import { heldAt, review, revOf, turnOf } from "../src";
-import { branch, commit, git, io, repo, write } from "./fixture";
+import { branch, commit, cost, git, io, repo, write } from "./fixture";
 import { base, doc, NODES, SEND } from "./review-helpers";
 
 const note = (id: string, more: Partial<Note> = {}): Note => ({
@@ -101,6 +101,19 @@ describe("revOf: the revision a change is at", () => {
     expect(whole!.files.some((f) => f.from === "lib/src/job.ts")).toBe(true);
     expect(whole!.docs.some((d) => d.status !== "unchanged")).toBe(true);
     expect(revOf(whole!)).toBe(revOf(own!));
+  });
+
+  test("a worktree's review read once more for another revision is another review: one is worked out once and stays", async () => {
+    const dir = base();
+    write(dir, { "src/job.ts": SEND });
+    const read = () => review(io, dir, { kind: "worktree", path: dir });
+    const [was, again] = [await read(), await read()];
+    expect(
+      await cost(() => Array.from({ length: 1000 }, () => revOf(was)))
+    ).toBeLessThan(5);
+    expect(revOf(again)).toBe(revOf(was));
+    write(dir, { "src/job.ts": `${SEND}// more\n` });
+    expect(revOf(await read())).not.toBe(revOf(was));
   });
 
   test("a worktree's tree doc rewritten is a new revision, so an approval of its first words doesn't hold; one it left alone is none", async () => {

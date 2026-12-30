@@ -15,6 +15,8 @@ import { resolve } from "./paths";
 import { name, up, walk } from "./refs";
 import type { Ref } from "./refs";
 import {
+  each,
+  SIDE,
   baseOf,
   integration,
   isEmpty,
@@ -443,12 +445,11 @@ export async function overlaps(
             .catch(() => "")
         ).trim()
       : "";
-  const flags: Flag[] = [];
   const refs = await integration(io, p.dir);
-  for (const w of await worktrees(io, p.dir)) {
+  const found = await each(await worktrees(io, p.dir), SIDE, async (w) => {
     const both = await shared(w.head);
     if (w.path === mine || (both && both === p.head)) {
-      continue;
+      return [];
     }
     // Under ours (our branch is stacked on theirs): their commits are ours, only what they haven't committed is theirs
     const theirs = await changesOf(
@@ -456,18 +457,17 @@ export async function overlaps(
       w,
       both && both === w.head ? undefined : refs
     );
-    for (const path of ours.filter((x) => theirs.has(x))) {
-      const text = `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ""}`;
-      flags.push({
+    return ours
+      .filter((x) => theirs.has(x))
+      .map((path): Flag => ({
         kind: "overlap",
         doc: out(path),
         worktree: w.path,
         ...(w.branch && { branch: w.branch }),
-        text,
-      });
-    }
-  }
-  return flags;
+        text: `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ""}`,
+      }));
+  });
+  return found.flat();
 }
 
 /** A doc its root can't reach after the change: one it touched, or one its root reached before; none without a root. */

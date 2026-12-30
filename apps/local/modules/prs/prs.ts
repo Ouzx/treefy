@@ -208,13 +208,13 @@ export async function prGraph(
   root: string,
   run: Gh = gh
 ): Promise<PrGraph> {
-  // Each branch here, with its tip and its newest commit's date
+  // Each branch here, with its tip and its newest commit's date, subject and author
   const refs = (
     await io.git([
       "-C",
       root,
       "for-each-ref",
-      "--format=%(refname:lstrip=2)%00%(objectname)%00%(committerdate:iso-strict)",
+      "--format=%(refname:lstrip=2)%00%(objectname)%00%(committerdate:iso-strict)%00%(subject)%00%(authorname)",
       "refs/heads",
     ])
   )
@@ -223,7 +223,10 @@ export async function prGraph(
     .map((l) => l.split("\0"));
   const heads = refs.map(([h]) => h!);
   const tips = new Map(
-    refs.map(([h, tip, date]) => [h!, { tip: tip!, date: isoDate(date!) }])
+    refs.map(([h, tip, date, subject = "", author = ""]) => [
+      h!,
+      { tip: tip!, date: isoDate(date!), subject, author },
+    ])
   );
   const base = await baseOf(io, root, heads);
   const ref = refOf(base, heads);
@@ -365,7 +368,7 @@ export async function prGraph(
   const locals = await each(alone, 6, async (b): Promise<Pr[]> => {
     // A branch git can't read is left out, not the atlas
     try {
-      const { tip } = tips.get(b)!;
+      const { tip, date, subject, author } = tips.get(b)!;
       const own = (
         await io.git([
           "-C",
@@ -390,18 +393,14 @@ export async function prGraph(
           was.get(at)!.find((h) => h !== b)!)
         : ref;
       const since = at ?? ref;
-      const [said, first] = await Promise.all([
-        io.git(["-C", root, "log", "-1", "--format=%s%x00%an", tip]),
-        io.git([
-          "-C",
-          root,
-          "log",
-          "--reverse",
-          "--format=%cI",
-          `${since}..${tip}`,
-        ]),
+      const first = await io.git([
+        "-C",
+        root,
+        "log",
+        "--reverse",
+        "--format=%cI",
+        `${since}..${tip}`,
       ]);
-      const [subject = "", author = ""] = said.trim().split("\0");
       // Each file's lines added and removed, and its path as it is, never quoted; a renamed one's old path before its new one
       const numbers = ["diff", "--numstat", "-z", `${since}...${tip}`];
       const stat = [
@@ -423,8 +422,8 @@ export async function prGraph(
           files: stat.map((s) => s.file!),
           mentions: [],
           entry: `branch:${b}`,
-          tip: tips.get(b)!.tip,
-          updated: tips.get(b)!.date,
+          tip,
+          updated: date,
         },
       ];
     } catch {

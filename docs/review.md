@@ -26,7 +26,7 @@ Legend: ① must read
 │     a file made executable, or no longer, or new as a program, is one of them, though no line says it, and a check of its own or with its first change; one git doesn't track yet by its own mode (packages/core/src/git.ts#patch, packages/core/src/review/target.ts#parts, packages/core/src/marks.ts#changeMark)
 │     lines that aren't UTF-8 read as signs that stand for any letter, so their file's blob tells one from another, uncommitted too (packages/core/src/git.ts#garbled, packages/core/src/git.ts#patch, packages/core/src/review/target.ts#blobOf, packages/core/src/marks.ts#changeMark)
 ├── 4. The tree docs → packages/core/src/review/load.ts#load
-│     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), and what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
+│     what it reads from commits asked for together, so one git reads it all (packages/core/src/review/repo.ts#texts, apps/local/shared/io.ts#io), what its parts ask git for alike asked once (packages/core/src/review/repo.ts#once), and its repos and their worktrees read side by side, never more than eight gits at once (packages/core/src/review/repo.ts#atMost); a branch's or worktree's changed docs in the list of changes too (packages/core/src/review/catalog.ts#titles)
 │   ├── Changed → both versions, their tree and section diffs → packages/core/src/doc.ts#docDiff
 │   │     a renamed doc is read at its new path alone, never again at its old one (packages/core/src/review/load.ts#load)
 │   │     a node renamed, reworded or moved is one, before and after, for all that reads the review ← see [[docs/tree#One node under another name]]
@@ -35,7 +35,7 @@ Legend: ① must read
 │   │     a branch main moved past reads them as main's tip holds them, as a merge would leave them (packages/core/src/review/target.ts#parts)
 │   │     or its PR's base's tip, when it has one
 │   └── The workspace before and after → each repo's root, what it reaches and what each node attaches → packages/core/src/review/workspace.ts#shelve
-│         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review/workspace.ts#around)
+│         the other repos' docs as their working trees hold them, so links across repos resolve (packages/core/src/review/workspace.ts#around, packages/core/src/review/workspace.ts#working)
 │         a link whose first folder is a name the repo goes by, its top folder's or its main worktree's, resolves in it, that folder dropped (packages/core/src/review/repo.ts#selfOf, packages/core/src/links.ts#resolveLink)
 ├── 5. Links: each hunk to the nodes that explain it → packages/core/src/review/links.ts#linksOf
 │     each reference found once, before the hunks, by the file it names: a file's hunks walk only the references that name it

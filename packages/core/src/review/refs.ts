@@ -97,13 +97,14 @@ export function walk(doc: DocChange, tree = parse(doc.tree)) {
         .filter((l) => l[0] !== skip)
         .map((l) => l.slice(1))
         .join("\n");
+    const now = refsOf(version("-"), ["+"]);
+    // The words of one the change left alone are read once, for both
+    const was = s.change
+      ? refsOf(version("+"), ["-"])
+      : now.map((r) => ({ ...r, sides: ["-"] satisfies Diff[] }));
     refs
       .get(s.node)!
-      .push(
-        ...[...refsOf(version("-"), ["+"]), ...refsOf(version("+"), ["-"])].map(
-          (r) => ({ ...r, section: true as const })
-        )
-      );
+      .push(...[...now, ...was].map((r) => ({ ...r, section: true as const })));
   }
   return { doc, tree, all, byId: new Map(all), refs };
 }

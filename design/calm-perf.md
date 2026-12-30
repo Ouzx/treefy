@@ -376,3 +376,29 @@ The page's part of those 25, on the same laptop, on the bench's made-up repo: 15
 
 - With the Lab's Split a file by its changes, each card puts the file before the change together again: 2 ms a card in a file of 20,000 lines.
 - The Wizard's search for what's left in a step goes over its cards for each of them: 0.1 ms at 150 cards, 0.5 at 500, 2.8 at 1,500.
+
+### A third model's review: the core, the commands and the server
+
+Another model read the code with those fixes in it and named 23 more. The same laptop, on two made-up workspaces of five repos with 30 branches each, by turns with the version before: an ordinary one, a worktree a repo, and a large one, four a repo, each with changes.
+
+| | ordinary, before | now | large, before | now |
+| --- | ---: | ---: | ---: | ---: |
+| The project read, as the app opens and after each save | 131 ms | 72 ms | 222 ms | 93 ms |
+| A branch in all five reviewed, a tree doc in it changed | 154 ms | 85 ms | 259 ms | 109 ms |
+| The same with no doc changed | 91 ms | 58 ms | 90 ms | 59 ms |
+| A worktree with 200 new files reviewed | 68 ms | 39 ms | 64 ms | 40 ms |
+| The folders found to watch | 60 ms | 25 ms | 103 ms | 38 ms |
+| The most gits a review runs at once | 18 | 8 | 17 | 8 |
+
+Held to four threads, two cores, the large one is as much better: the project 105 ms, from 299, that review 133, from 210. A commit of this repo is reviewed in 124 ms, from 173, as the words of a section left alone are read once and not as before and after. `treefy ready`, `flags` and `review --body` on six repos take 0.7 s, from 3.2, with a stand-in for GitHub that answers in half a second.
+
+**What made the difference:** repos and worktrees were read one after another, and are read four at a time, with one line for all their gits, eight at once (packages/core/src/review/repo.ts#atMost). It's the waiting that went: the processes are as many.
+
+**Looked at, and left:**
+
+- A path that is no worktree of the repo is asked its top folder before it's refused. Fifteen settings that name a program, and hooks, planted there ran nothing: `git rev-parse` runs none of them.
+- Paths with octal codes read as Latin-1: every diff treefy reads asks for them unquoted.
+- A definition's search takes 37 to 62 ms on 20,000 lines, 34 at most of it the server's own.
+- `treefy verdict` reads each tree doc three times: 50 ms on five releases as one change.
+- A new doc of 2,000 nodes asked what's behind each: 1.5 ms. The parts named in this repo's docs, found twice: 2.6 ms each time.
+- A review's copy of 6.5 MB written to disk: 1 ms. Which base its PR has, asked four times a build: no process while a page is open.

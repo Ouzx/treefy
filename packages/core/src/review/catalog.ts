@@ -8,11 +8,13 @@ import { mustRead, nodes } from "../view";
 import { nameOf, normal, resolve } from "./paths";
 import { name, namedIn, walk } from "./refs";
 import {
+  atMost,
   baseOf,
   each,
   filesAt,
   integration,
   selfOf,
+  SIDE,
   submodules,
   texts,
   uncommitted,
@@ -87,7 +89,8 @@ const read = new Map<string, Map<string, Changed>>();
 const said = new Map<string, { words: string; named: string[] }>();
 
 /** What there is to review here: each branch with changes since its base, across the repo and its submodules; each worktree with uncommitted changes; and every flow, with the variants that change it. */
-export async function catalog(io: Io, root: string): Promise<Catalog> {
+export async function catalog(given: Io, root: string): Promise<Catalog> {
+  const io = atMost(given);
   const repos: [string, string][] = [
     [root, ""],
     ...(await submodules(io, root)),
@@ -97,7 +100,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
     { repos: string[]; docs: Map<string, TreeDoc> }
   >();
   const dirty: (Variant & { titles: Map<string, TreeDoc> })[] = [];
-  for (const [dir, prefix] of repos) {
+  const asked = await each(repos, SIDE, async ([dir, prefix]) => {
     const run = (...args: string[]) => io.git(["-C", dir, ...args]);
     const all = (
       await run(
@@ -143,6 +146,34 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       return { name, ...of };
     });
     read.set(dir, now);
+    const uncommittedIn = await each(
+      await worktrees(io, dir),
+      SIDE,
+      async (w) => {
+        const paths = await uncommitted(io, w.path).catch(() => []);
+        if (!paths.length) {
+          return [];
+        }
+        const docs = await titles(io, w.path, "", "HEAD", paths);
+        const target: Target = { kind: "worktree", path: w.path };
+        const label = `${w.branch ?? w.path.slice(w.path.lastIndexOf("/") + 1)} · uncommitted`;
+        return [
+          {
+            id: idOf(target),
+            target,
+            label,
+            repos: [prefix.slice(0, -1)],
+            docs: [...docs.keys()].map((d) => `${prefix}${d}`),
+            titles: new Map(
+              [...docs].map(([d, doc]) => [`${prefix}${d}`, doc])
+            ),
+          },
+        ];
+      }
+    );
+    return { prefix, found, dirty: uncommittedIn.flat() };
+  });
+  for (const { prefix, found, dirty: its } of asked) {
     for (const { name, paths, docs } of found) {
       if (paths && !paths.length) {
         continue;
@@ -157,23 +188,7 @@ export async function catalog(io: Io, root: string): Promise<Catalog> {
       }
       named.set(name, entry);
     }
-    for (const w of await worktrees(io, dir)) {
-      const paths = await uncommitted(io, w.path).catch(() => []);
-      if (!paths.length) {
-        continue;
-      }
-      const docs = await titles(io, w.path, "", "HEAD", paths);
-      const target: Target = { kind: "worktree", path: w.path };
-      const label = `${w.branch ?? w.path.slice(w.path.lastIndexOf("/") + 1)} · uncommitted`;
-      dirty.push({
-        id: idOf(target),
-        target,
-        label,
-        repos: [prefix.slice(0, -1)],
-        docs: [...docs.keys()].map((d) => `${prefix}${d}`),
-        titles: new Map([...docs].map(([d, doc]) => [`${prefix}${d}`, doc])),
-      });
-    }
+    dirty.push(...its);
   }
   const variants: Variant[] = [...named]
     .sort(([a], [b]) => (a < b ? -1 : 1))

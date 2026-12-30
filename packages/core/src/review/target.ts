@@ -10,6 +10,7 @@ import {
   isEmpty,
   lookingIn,
   rootless,
+  SIDE,
   submodules,
   worktrees,
   z,
@@ -201,21 +202,21 @@ export async function parts(
         past.filter((_, i) => sizes[i] !== undefined)
       )
     );
-    for (const [i, path] of loose.entries()) {
-      const size = sizes[i - MANY];
-      const blob = blobs.get(path);
-      changes.push(
-        i < MANY
-          ? await untracked(io, dir, path)
-          : {
-              path,
-              status: "added",
-              ...(blob && { blob }),
-              ...(size !== undefined && { size }),
-              hunks: [],
-              unread: `past the first ${MANY} untracked files`,
-            }
-      );
+    changes.push(
+      ...(await each(loose.slice(0, MANY), 8, (path) =>
+        untracked(io, dir, path)
+      ))
+    );
+    for (const [i, path] of past.entries()) {
+      const [size, blob] = [sizes[i], blobs.get(path)];
+      changes.push({
+        path,
+        status: "added",
+        ...(blob && { blob }),
+        ...(size !== undefined && { size }),
+        hunks: [],
+        unread: `past the first ${MANY} untracked files`,
+      });
     }
     // The programs among them, as git will add them: where it is told that no file's mode counts, none
     const added = new Set(loose);
@@ -304,7 +305,6 @@ export async function parts(
       },
     ];
   }
-  const out: Part[] = [];
   const repos = [[root, ""], ...(await submodules(io, root))] as [
     string,
     string,
@@ -325,10 +325,10 @@ export async function parts(
     (head, i) =>
       head || (none || target.bases?.[repos[i]![1].slice(0, -1)] ? away[i] : "")
   );
-  for (const [i, [dir, prefix]] of repos.entries()) {
-    const head = heads[i];
+  const found = await each([...repos.entries()], SIDE, async ([i, repo]) => {
+    const [[dir, prefix], head] = [repo, heads[i]];
     if (!head) {
-      continue;
+      return [];
     }
     const want = target.bases?.[prefix.slice(0, -1)];
     const refs =
@@ -348,15 +348,10 @@ export async function parts(
       past.split("\n").map((l) => l.split(" ") as [string, string])
     );
     const tip = refs.flatMap((r) => tips.get(r) ?? [])[0];
-    out.push({
-      dir,
-      prefix,
-      base,
-      head,
-      ...(tip && { tip }),
-      changes: patch(await run(dir, ...DIFF, base, head)),
-    });
-  }
+    const changes = patch(await run(dir, ...DIFF, base, head));
+    return [{ dir, prefix, base, head, ...(tip && { tip }), changes }];
+  });
+  const out: Part[] = found.flat();
   if (!out.length) {
     throw new Error(`no branch ${target.name}`);
   }

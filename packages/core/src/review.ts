@@ -14,7 +14,7 @@ import { linksOf } from "./review/links";
 import { load } from "./review/load";
 import type { Loaded } from "./review/load";
 import { partsOf } from "./review/parts";
-import { once, selfOf, worktrees } from "./review/repo";
+import { atMost, each, once, selfOf, SIDE, worktrees } from "./review/repo";
 import { parts } from "./review/target";
 import type { Flag, Review, Target } from "./review/types";
 import { around, linkedDocs, shelve, version } from "./review/workspace";
@@ -87,7 +87,7 @@ export async function review(
   target: Target,
   linked: Readonly<Record<string, string>> = {}
 ): Promise<Review> {
-  const io = once(given);
+  const io = once(atMost(given));
   const list = await parts(io, root, target);
   const loaded = await Promise.all(list.map((p) => load(io, p)));
   const others = await around(io, root, list);
@@ -131,14 +131,16 @@ export async function review(
     links: [],
     flags: [],
   };
-  for (const c of loaded) {
-    const p = c.p;
+  const found = await each(loaded, SIDE, async (c) => {
+    const { p } = c;
     const own =
       target.kind === "branch"
         ? (await worktrees(io, p.dir)).find((w) => w.branch === target.name)
             ?.path
         : mine;
-    const r = await one(c, ws, own, far, changed);
+    return { p, r: await one(c, ws, own, far, changed) };
+  });
+  for (const { p, r } of found) {
     out.repos.push({
       path: p.prefix.slice(0, -1),
       base: p.base,

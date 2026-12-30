@@ -348,6 +348,17 @@ export function reviewFile(text: string | undefined, path: string): ReviewFile {
  * new as soon as it changes; its paths from its own repo's top, so a workspace and the repo in it read the same one.
  */
 export const revOf = (r: Review) => {
+  const known = revs.get(r);
+  if (known !== undefined) {
+    return known;
+  }
+  const rev = revIn(r);
+  revs.set(r, rev);
+  return rev;
+};
+/** Each review's revision, asked for at every draw: a worktree's takes all its lines, 13 ms for 6 MB. A review read stays as it is; one that changed is another. */
+const revs = new WeakMap<Review, string>();
+const revIn = (r: Review) => {
   if (r.target.kind !== "worktree") {
     return r.repos.map((x) => `${x.head}@${x.base.slice(0, 12)}`).join(",");
   }

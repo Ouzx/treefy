@@ -1185,7 +1185,7 @@ test("a short reference is found among the files of its name, so a big repo revi
   expect(took).toBeLessThan(500);
 });
 
-test("the catalog runs at most 8 git commands at once, across branches and submodules", async () => {
+test("the catalog and a review run at most 8 git commands at once, across branches and submodules", async () => {
   dir = base();
   for (let i = 0; i < 12; i++) {
     branch(dir, `wt/b${i}`, { "src/job.ts": SEND.replace("> 0", `> ${i}`) });
@@ -1211,6 +1211,16 @@ test("the catalog runs at most 8 git commands at once, across branches and submo
     },
   };
   expect((await catalog(counted, dir)).variants).toHaveLength(12);
+  expect(most).toBeLessThanOrEqual(8);
+  for (let i = 0; i < 10; i++) {
+    git(`${dir}/lib${i}`, "branch", "wt/b0");
+  }
+  most = 0;
+  const whole = await review(counted, dir, { kind: "branch", name: "wt/b0" });
+  expect(whole.repos.map((r) => r.path)).toEqual([
+    "",
+    ...Array.from({ length: 10 }, (_, i) => `lib${i}`),
+  ]);
   expect(most).toBeLessThanOrEqual(8);
 });
 
