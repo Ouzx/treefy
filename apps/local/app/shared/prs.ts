@@ -198,7 +198,11 @@ export function standingOf(p: Pr): Standing {
 }
 
 // A plain #543 is a PR for certain where there's one repo to have it, and it does: in a workspace each repo counts its own
-certain.is = (n) => !isWorkspace() && allPrs.value.some((p) => p.number === n);
+certain.is = (n) =>
+  // Before the PRs of the repos inside are read, the project itself says there are some
+  !isWorkspace() &&
+  !Object.keys(project.value?.inner ?? {}).length &&
+  allPrs.value.some((p) => p.number === n);
 
 /** The PR a tree's `pr#42@wt/upload` names, `pr#42`, or `#42`: the one of that number, on that branch; none where two repos have it. */
 export function prCalled(ref: string): Pr | undefined {

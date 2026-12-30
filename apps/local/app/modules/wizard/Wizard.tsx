@@ -323,6 +323,14 @@ function Walk({
           ),
     [at, steps]
   );
+  // Sent to what "since your last check" leaves out: all of the change is back, and the step with it
+  const away =
+    !sent && !!news && (at.doc !== undefined || at.file !== undefined);
+  useEffect(() => {
+    if (away) {
+      since?.flip();
+    }
+  }, [away]);
   const asked = sent?.step ?? at.step;
   const pick = sent ? sent.pick : at.pick;
   const read = useRef<{ asked?: number; steps: Step[]; step: Step }>(undefined);
@@ -337,7 +345,7 @@ function Walk({
   const me = step && turnOf(steps, i);
   useLayoutEffect(() => {
     read.current = step && { asked, steps, step };
-    if (at.doc !== undefined || at.file !== undefined) {
+    if (!away && (at.doc !== undefined || at.file !== undefined)) {
       if (sent?.fold !== undefined) {
         unfold(sent.fold, true);
       }

@@ -263,11 +263,11 @@ export function Mention() {
       const word = peekableAt(e.clientX, e.clientY);
       const z = zoomOf();
       const r2 = route.value;
+      // The other pages have the whole change, whatever commits of it are picked here: a change has another number in it
       const review =
         isRead(r2.view) &&
-        reviews.value.get(
-          r2.commits ? `commit:${r2.commits}` : (r2.entry ?? "")
-        );
+        (reviews.value.get(r2.entry ?? "") ??
+          reviews.value.get(`commit:${r2.commits}`));
       // A line the change took away has no number after it: it goes by where it stood
       const row = el.closest<HTMLElement>("[data-line], [data-pos]");
       const gone = !!el.closest(".cl.del");

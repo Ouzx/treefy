@@ -14,7 +14,8 @@ import type { Pages } from "./pages";
   },
 };
 (globalThis as { screen?: unknown }).screen = { width: 1440 };
-const { left, opens, picked, placeIn, reads } = await import("./pages");
+const { keptAt, left, nowAt, opens, picked, placeIn, reads } =
+  await import("./pages");
 
 const hunk = (at: number) => ({
   old: at,
@@ -114,19 +115,32 @@ describe("a change's pages keep their places", () => {
     expect(placeIn({ ...at, file: "src/cup.ts" }, change)).toEqual({});
   });
 
-  test("with commits of it picked, a change is its file's: its number is another in the whole", () => {
-    expect(
-      placeIn(
-        {
-          view: "review",
-          entry,
-          commits: "abc",
-          file: "src/kettle.ts",
-          hunk: 7,
-        },
-        change
-      )
-    ).toEqual({ file: "src/kettle.ts", hunk: 0 });
+  test("a place of the change as it was is found again by its line, whatever number its change has now; and so is a page's own", () => {
+    const then = { ...change, repos: [{ head: "aaa" }] } as unknown as Review;
+    const file = "src/kettle.ts";
+    // The agent put a change before the two
+    const [f, ...rest] = then.files;
+    const now = {
+      ...then,
+      repos: [{ head: "bbb" }],
+      files: [{ ...f!, hunks: [hunk(1), hunk(4), hunk(42)] }, ...rest],
+    } as unknown as Review;
+    const at = keptAt({ file, hunk: 1 }, then);
+    expect(at).toEqual({ file, hunk: 1, line: 40, rev: "aaa" });
+    expect(nowAt(at, then)).toEqual({ file, hunk: 1 });
+    expect(nowAt(at, now)).toEqual({ file, hunk: 2 });
+    // Its file gone from the change, there's nothing of it to go to
+    expect(nowAt(at, { ...now, files: [] })).toEqual({});
+    const c = left(
+      { n: 1, by: "review", was: {} },
+      { view: "wizard", entry, step: 4 },
+      scroll,
+      at
+    );
+    expect(opens(c, { view: "wizard", entry }, now)).toEqual({
+      route: { view: "wizard", entry, step: 4, file, hunk: 2 },
+    });
+    expect(opens(c, { view: "wizard", entry }, then).spots).toEqual(scroll);
   });
 
   test("a step, a node or a card is a pick; another side isn't", () => {

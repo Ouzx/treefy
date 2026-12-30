@@ -1210,6 +1210,37 @@ test("the Wizard: a change read under one node says it's must-read by another, w
   );
 });
 
+test("the Wizard's step is there again by its place, though its agent put a step before it while you were on another page (ADR-171)", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await go(page, `#wizard?entry=${big}`);
+  const card = page.locator(".wcard");
+  await page.locator(".wi").first().click();
+  await page.waitForTimeout(300);
+  const was = await card.getAttribute("data-at");
+  await page.keyboard.press("2");
+  await page.waitForTimeout(500);
+  await committed(
+    {
+      "docs/brew.md": (text) =>
+        text
+          .replace("```tree\n", "```tree\nLegend: ① must read\n")
+          .replace("└── 3. steep", "├── ① a warm pot first\n└── 3. steep"),
+    },
+    async () => {
+      await expect(
+        page.locator(".onerow", { hasText: "a warm pot first" })
+      ).toBeVisible({ timeout: 15_000 });
+      await page.keyboard.press("3");
+      await expect(card).toHaveAttribute("data-at", was!);
+      await expect(page.locator(".wi").first()).toContainText(
+        "a warm pot first"
+      );
+    }
+  );
+});
+
 test("the Wizard: a must-read step whose code another reads shows that code itself, checked here or there (ADR-171)", async ({
   page,
 }) => {

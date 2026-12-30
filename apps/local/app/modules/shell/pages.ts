@@ -1,4 +1,5 @@
 import { effect, untracked } from "@preact/signals";
+import { revOf } from "@treefy/core";
 import type { FileChange, Review } from "@treefy/core";
 
 import { docView, hk } from "../../shared/derive";
@@ -24,9 +25,16 @@ import { itemAt } from "../diff/items";
 /** A place in a change, as any of its pages says it: a node, a file, one of its changes. Each page finds its own way to one (ADR-171). */
 export type Place = Pick<Route, "doc" | "node" | "file" | "hunk">;
 
-/** Where a page was left: its route, its panes' scroll, and how many picks of the change it had seen. */
+/**
+ * A place as it's kept: of the change as it was then (`rev`), with the node's name and the line, as its agent's next commit gives nodes and
+ * changes other numbers.
+ */
+export type Kept = Place & { rev?: string; name?: string; line?: number };
+
+/** Where a page was left: its route, where that was in the change, its panes' scroll, and how many picks of the change it had seen. */
 interface Was {
   route: Route;
+  at?: Kept;
   spots: Spots;
   n: number;
 }
@@ -35,7 +43,7 @@ export interface Pages {
   /** Picks made by hand, counted: a page that has seen fewer opens at the last one's place. */
   n: number;
   by?: View;
-  place?: Place;
+  place?: Kept;
   was: Partial<Record<View, Was>>;
 }
 
@@ -68,22 +76,59 @@ export function placeIn(r: Route, review: Review | undefined): Place {
     }
     return { file: f.path, hunk: hunkAt(f, r.line, r.side === "base") };
   }
-  // Commits of it picked: a change's number is another in the whole of it
-  const hunk = r.commits
-    ? f && (f.hunks.length ? 0 : -1)
-    : r.file === undefined
-      ? undefined
-      : r.hunk;
   const { doc, node, file } = r;
-  return said({ doc, node, file: r.commits ? f?.path : file, hunk });
+  return said({
+    doc,
+    node,
+    file,
+    hunk: file === undefined ? undefined : r.hunk,
+  });
+}
+
+/** A place with what finds it again in the change once that is another. */
+export function keptAt(p: Place, review: Review | undefined): Kept {
+  if (!review) {
+    return p;
+  }
+  const doc = review.docs.find((d) => d.path === p.doc);
+  const name =
+    doc && p.node !== undefined
+      ? docView(review, doc).m.names.get(p.node)
+      : undefined;
+  const h = review.files.find((f) => f.path === p.file)?.hunks[p.hunk ?? 0];
+  return {
+    ...p,
+    rev: revOf(review),
+    ...(name !== undefined && { name }),
+    ...(h && { line: h.new }),
+  };
+}
+/** A place kept, in the change as it is now: the node by its name, the change by its line; what's no longer in it, left out. */
+export function nowAt(k: Kept, review: Review | undefined): Place {
+  const { rev, name, line, ...p } = k;
+  if (!review || rev === undefined || rev === revOf(review)) {
+    return p;
+  }
+  const f = review.files.find((x) => x.path === p.file);
+  const doc = review.docs.find((d) => d.path === p.doc);
+  const id =
+    doc && name !== undefined
+      ? // Of a removed line and the one in its place, the one that's there now
+        [...docView(review, doc).m.names].findLast(([, n]) => n === name)?.[0]
+      : p.node;
+  return said({
+    doc: p.doc,
+    node: id,
+    ...(f && { file: f.path, hunk: hunkAt(f, line) }),
+  });
 }
 
 /** A page left: kept as it is, and, where the last pick was made on it, the place that is now. */
-export function left(c: Pages, r: Route, spots: Spots, place: Place): Pages {
+export function left(c: Pages, r: Route, spots: Spots, place: Kept): Pages {
   return {
     ...c,
     ...(c.by === r.view && { place }),
-    was: { ...c.was, [r.view]: { route: r, spots, n: c.n } },
+    was: { ...c.was, [r.view]: { route: r, at: place, spots, n: c.n } },
   };
 }
 
@@ -98,7 +143,7 @@ export function opens(
 ): { route: Route; spots?: Spots } {
   const { view } = first;
   const was = c?.was[view];
-  const { place } = c ?? {};
+  const place = c?.place && nowAt(c.place, review);
   if (c && place && c.by !== view && c.n > (was?.n ?? 0)) {
     // Diff has the code alone: a node's is at its first change
     const it =
@@ -131,7 +176,29 @@ export function opens(
       };
     }
   }
-  return was ? { route: was.route, spots: was.spots } : { route: first };
+  if (!was) {
+    return { route: first };
+  }
+  // The change is another by now: at the same place of it, by its name or its line, and no scroll of what it was
+  const { rev } = was.at ?? {};
+  if (
+    review &&
+    rev !== undefined &&
+    rev !== revOf(review) &&
+    !was.route.commits
+  ) {
+    const at = nowAt(was.at!, review);
+    if (view === "wizard" || (view === "diff" && at.file !== undefined)) {
+      return {
+        route: { ...was.route, file: undefined, hunk: undefined, ...at },
+      };
+    }
+    if (view === "review") {
+      // It finds its own way by name (modules/review/Panes.tsx)
+      return { route: first };
+    }
+  }
+  return { route: was.route, spots: was.spots };
 }
 
 /** The pages a change is read on, each of which the others' menu goes to. */
@@ -223,14 +290,17 @@ function put(key: string, c: Pages) {
 function leave(r: Route, at: string) {
   const key = keyOf(at, r.entry);
   const c = pagesOf().get(key) ?? { n: 0, was: {} };
-  const place = placeIn(r, reviews.peek().get(r.entry ?? ""));
+  // Commits of it picked, those are what's on screen
+  const review = reviews
+    .peek()
+    .get(r.commits ? `commit:${r.commits}` : (r.entry ?? ""));
   put(
     key,
     left(
       c,
       r,
       spotsOf((s) => document.querySelector<HTMLElement>(s)),
-      said(here.place?.() ?? place)
+      keptAt(said(here.place?.() ?? placeIn(r, review)), review)
     )
   );
   kept.set(KEY, [...pagesOf()]);

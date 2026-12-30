@@ -78,10 +78,11 @@ const Ways = ({ to, url }: { to?: Route; url?: string }) =>
     </div>
   );
 
-const OfPr = ({ p }: { p: Pr }) => (
+const OfPr = ({ p, named }: { p: Pr; named?: boolean }) => (
   <>
     <h3>{p.title}</h3>
     <p>
+      {named && `${refOf(p, true)} · `}
       {standingOf(p).words} · <span class="mono">{p.head}</span> →{" "}
       <span class="mono">{p.base}</span>
     </p>
@@ -120,13 +121,25 @@ function OfCommit({ rev }: { rev: string }) {
 }
 
 function OfBranch({ name }: { name: string }) {
-  const prs = allPrs.value.filter((p) => p.number && p.head === name);
-  const [pr] = [...prs].sort(
-    (a, b) => Number(b.state === "open") - Number(a.state === "open")
-  );
+  const live = (p: Pr) => Number(p.state === "open" || p.state === "draft");
+  // A fork's branch is its own, whatever its name
+  const [pr, ...more] = allPrs.value
+    .filter((p) => p.number && p.head === name && !p.fork)
+    .sort((a, b) => live(b) - live(a));
+  // One branch name in several repos is one change: the others are said too
+  const others = more.filter((p) => p.repo !== pr!.repo);
   const entry = entryIn(project.value!, `branch:${name}`);
   if (pr) {
-    return <OfPr p={pr} />;
+    return (
+      <>
+        <OfPr p={pr} named={others.length > 0} />
+        {others.length > 0 && (
+          <p>
+            Also {others.map((p) => `${refOf(p, true)}, ${p.state}`).join("; ")}
+          </p>
+        )}
+      </>
+    );
   }
   return entry ? (
     <>
@@ -145,10 +158,20 @@ function OfBranch({ name }: { name: string }) {
 }
 
 function OfRepo({ name }: { name: string }) {
-  const own = name.slice(name.lastIndexOf("/") + 1);
-  const its = allPrs.value.filter((p) => repoName(p.repo) === own);
-  const open = its.filter((p) => p.state === "open" || p.state === "draft");
-  const here = own === project.value!.name || its.length > 0;
+  // By its page on GitHub, whoever's it is: a fork, or another's of that name, is another repo; with no page known, by its folder
+  const { github, inner = {} } = project.value!;
+  const at = Object.entries({ "": github, ...inner }).find(([path, page]) =>
+    page && name.includes("/")
+      ? page.toLowerCase().endsWith(`/${name.toLowerCase()}`)
+      : repoName(path) === name.slice(name.lastIndexOf("/") + 1)
+  )?.[0];
+  const here = at !== undefined;
+  const open = allPrs.value.filter(
+    (p) =>
+      here &&
+      (p.repo ?? "") === at &&
+      (p.state === "open" || p.state === "draft")
+  );
   return (
     <>
       <h3>{name}</h3>
