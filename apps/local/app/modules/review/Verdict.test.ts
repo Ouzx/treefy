@@ -77,7 +77,7 @@ beforeEach(() => {
 
 test("a change that couldn't be read again takes no verdict, but one given may be taken back", () => {
   judgeKey("approve", ENTRY, r);
-  const old = { said: false, since: Date.now(), why: "git" };
+  const old = { ask: 1, said: false, since: Date.now(), why: "git" };
   stale.value = new Map([[ENTRY, old]]);
   judgeKey("changes", ENTRY, r);
   expect(verdicts.value[ENTRY]?.kind).toBe("approved");

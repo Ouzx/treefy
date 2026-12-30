@@ -705,6 +705,8 @@ export interface Stale {
   since: number;
   why: string;
   said: boolean;
+  /** The newest ask that failed: only one after it says the change is as it's shown. */
+  ask: number;
 }
 export const stale = signal<ReadonlyMap<string, Stale>>(new Map());
 /** How long a failure is a moment's, read again quietly after it, in milliseconds. */
@@ -729,11 +731,12 @@ function asking(entry: string) {
         if (reviews.value.get(entry) !== r) {
           reviews.value = new Map(reviews.value).set(entry, r);
         }
-        shed(stale, (id) => id !== entry);
+        shed(stale, (id) => id !== entry || stale.value.get(id)!.ask > n);
       });
     },
     failed(e: unknown) {
-      if (late() || !reviews.value.has(entry)) {
+      // With none on screen, nor on its way, there's nothing to keep
+      if (late() || !(reviews.value.has(entry) || loading.value.has(entry))) {
         return;
       }
       const was = stale.value.get(entry);
@@ -742,6 +745,7 @@ function asking(entry: string) {
         since,
         why: e instanceof Error ? e.message : String(e),
         said: Date.now() - since >= MOMENT,
+        ask: Math.max(n, was?.ask ?? 0),
       });
       if (!was) {
         setTimeout(() => {

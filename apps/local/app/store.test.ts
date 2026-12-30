@@ -239,6 +239,24 @@ test("a review that can't be read again stays, as one that may be old: quiet for
     expect(store.reviews.value.get("branch:open")?.repos[0]?.head).toBe(head);
     expect(store.stale.value.size).toBe(0);
   }
+  // One asked for before the one that failed, read after it: from before the change, perhaps
+  let free = () => {};
+  store.src.value.review = async (...args) => {
+    const r = await review(...args);
+    await new Promise<void>((done) => (free = done));
+    return r;
+  };
+  const before = store.reread("branch:open");
+  await sleep(0);
+  store.src.value.review = review;
+  broken.add("branch:open");
+  await store.reread("branch:open");
+  free();
+  await before;
+  expect(store.stale.value.has("branch:open")).toBe(true);
+  broken.clear();
+  await store.reread("branch:open");
+  expect(store.stale.value.size).toBe(0);
 });
 
 test("a tour read here is read again as the server tells a change, so one the agent writes after you ask for it shows", async () => {
