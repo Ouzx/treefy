@@ -1508,7 +1508,7 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     );
     await note.nth(1).getByRole("button", { name: "Delete" }).click();
     await expect(note).toHaveCount(1);
-    await page.locator(".dockh > svg").click();
+    await page.locator(".dockh").click({ position: { x: 4, y: 24 } });
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await page.keyboard.press("Control+z");
     await expect(note.nth(1).locator(".nimg-open img")).toHaveJSProperty(

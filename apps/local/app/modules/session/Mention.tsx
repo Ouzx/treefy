@@ -144,9 +144,9 @@ function explained(review: Review, at: Anchor, el: Element, line?: number) {
 }
 
 /** The file a place names, at its line: right there over a change you read, else in Files. */
-function openFile({ at, on }: { at: Anchor; on: Element }) {
+function openFile({ at, on, was }: { at: Anchor; on: Element; was?: number }) {
   const { entry, side = "head" } = route.value;
-  const line = at.lines?.[0];
+  const line = was ?? at.lines?.[0];
   if (entry && findable()) {
     peek(
       {
@@ -478,7 +478,7 @@ export function Mention() {
                   ? "Go to"
                   : "Open the file"}
               {menu.at.lines
-                ? `${findable() ? "," : view === "files" ? "" : " at"} line ${menu.at.lines[0]}`
+                ? `${findable() ? "," : view === "files" ? "" : " at"} line ${menu.was ?? menu.at.lines[0]}`
                 : ""}
             </button>
           )}

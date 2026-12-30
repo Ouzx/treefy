@@ -224,7 +224,8 @@ test("Files is one of the menu's pages: from Diff at the line, on its side, and 
     const text = await row.locator(".src").textContent();
     await row.click({ button: "right" });
     // The one goes to the page, the other stays on this one, and each says so
-    await expect(item("Peek at the file, line")).toHaveCount(1);
+    const n = await row.locator(".ln:not(:empty)").first().textContent();
+    await expect(item(`Peek at the file, line ${n}`)).toHaveCount(1);
     await item("Open in Files").click();
     await expect(rows).toHaveCount(1);
     await expect(rows.locator(".src")).toHaveText(text!);
