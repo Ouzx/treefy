@@ -41,6 +41,10 @@ for (const how of ["the button", "its key"] as const) {
       })
     ).toBe(true);
     await (how === "the button" ? offer.click() : page.keyboard.press("KeyF"));
+    // The words picked are the agent's alone, none of the offer's
+    expect(await page.evaluate(() => String(getSelection()))).not.toContain(
+      "Add to session"
+    );
     const box = page.locator(".notebox");
     await expect(box).toBeVisible();
     await expect(words).toHaveCount(0);

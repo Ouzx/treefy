@@ -380,6 +380,7 @@
   display: contents;
 }
 .mpop {
+  user-select: none;
   position: fixed;
   z-index: 90;
   display: flex;

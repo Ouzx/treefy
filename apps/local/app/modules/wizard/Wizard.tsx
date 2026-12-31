@@ -88,6 +88,7 @@ import { useUnits } from "../review/news";
 import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
 import { casesOf, codeOf, oneTree, partsOf, placeOf } from "../review/one";
 import type { One, OneTree } from "../review/one";
+import { sought } from "../review/part";
 import type { FilePart } from "../review/part";
 import {
   Message as Letter,
@@ -927,6 +928,13 @@ function Walk({
   /** The step open's row in the side. */
   const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
   useLayoutEffect(() => follow(sideRow()), [i]);
+  // What the find had drawn whole is so till the step is left: it goes to a step first, then to its line
+  useLayoutEffect(
+    () => () => {
+      sought.value = undefined;
+    },
+    [i]
+  );
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   // Where a step is, as a chapter: its flow's title, or its file
@@ -983,8 +991,8 @@ function Walk({
       behind(stop.key);
     }
   };
-  /** The part of a file the step reads, by the setting: what its agent named, else the one place its node names there. */
-  const partOf = (path: string, node?: string): FilePart | undefined => {
+  /** The part of a file the step reads, by the setting: what its agent named there. */
+  const partOf = (path: string): FilePart | undefined => {
     const when = settings.value.stepPart;
     if (
       !step ||
@@ -994,24 +1002,9 @@ function Walk({
     ) {
       return undefined;
     }
+    // Never by its node: a node that names two functions of a new file is tied to it once, and what no step names would be in none
     const { file, lines, symbol } = step.at;
-    if (file === path && (lines || symbol)) {
-      return { lines, symbol };
-    }
-    const named = new Map(
-      (node === undefined ? [] : (step.v?.links.get(node) ?? [])).flatMap(
-        ({ file: its, lines: at, ref }): [string, FilePart][] =>
-          its === path && at?.side === "+"
-            ? [
-                [
-                  `${at.first}-${at.last}`,
-                  { lines: [at.first, at.last], name: ref.split("#")[1] },
-                ],
-              ]
-            : []
-      )
-    );
-    return named.size === 1 ? [...named.values()][0] : undefined;
+    return file === path && (lines || symbol) ? { lines, symbol } : undefined;
   };
   /** A file's changes as a card, `node` the one they're read under. */
   const cardOn = (
@@ -1026,7 +1019,7 @@ function Walk({
       news={news}
       sel={its.some((x) => x.key === pick)}
       lead={lead}
-      only={partOf(its[0]!.f.path, node)}
+      only={partOf(its[0]!.f.path)}
       // Another node's sign: this change is read here, not in its step, and no tree here shows it
       must={!(node !== undefined && step?.v?.must.has(node))}
       parts={

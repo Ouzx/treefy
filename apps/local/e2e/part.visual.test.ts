@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect } from "@playwright/test";
 import type { Page } from "@playwright/test";
 
-import { saveTour } from "../shared/notes";
+import { savePrereview, saveTour } from "../shared/notes";
 import { open, rests } from "./open";
 import { test } from "./test";
 
@@ -99,4 +99,65 @@ test("the find goes to a line a step leaves out", async ({ page }) => {
   await page.keyboard.type("jar250 =");
   await page.keyboard.press("Enter");
   await expect(page.locator('.wmain .cl[data-line="251"]')).toBeInViewport();
+});
+
+test("a find's whole card is the step's alone, and your agent's call is marked once, on its own lines, as the rest is opened", async ({
+  page,
+}) => {
+  savePrereview(
+    join(process.env.TREEFY_E2E_HOME!, "tea-timer", ".git/treefy"),
+    {
+      entry: entry(),
+      steps: [
+        {
+          at: { file: FILE, lines: [110, 112] },
+          call: "?",
+          text: "Look.",
+          title: "These three",
+        },
+      ],
+      title: "Pre-review",
+      written: "2026-12-01T10:00:00Z",
+    }
+  );
+  await start(page, 0);
+  const marked = () =>
+    page
+      .locator(".wmain .cl:has(> .lcall)")
+      .evaluateAll((all) => all.map((x) => (x as HTMLElement).dataset.line));
+  await expect.poll(marked).toEqual(["110"]);
+  await page.locator(".cpart.down").click();
+  await expect(page.locator(".cpart")).toHaveCount(1);
+  expect(await marked()).toEqual(["110"]);
+  await page.locator(".cpart.up").click();
+  await expect(page.locator(".cpart")).toHaveCount(0);
+  await expect(page.locator('.wmain .cl[data-line="110"]')).toBeInViewport();
+  expect(await marked()).toEqual(["110"]);
+  // The find in one step, then the next
+  await page.keyboard.press("Control+KeyF");
+  await page.keyboard.type("jar250 =");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.wmain .cl[data-line="251"]')).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await page.locator(".wlist .wi").nth(1).click();
+  await rests(page);
+  expect((await seen(page)).lines).toBe("201");
+});
+
+test("with no tour, nothing is left out", async ({ page }) => {
+  await open(
+    page,
+    `#wizard?entry=${encodeURIComponent(entry())}&step=0`,
+    "dark",
+    undefined,
+    undefined,
+    false,
+    {}
+  );
+  const steps = await page.locator(".wlist .wi").count();
+  for (let i = 0; i < Math.min(steps, 6); i++) {
+    await page.locator(".wlist .wi").nth(i).click();
+    await rests(page);
+    await expect(page.locator(".cpart")).toHaveCount(0);
+  }
 });

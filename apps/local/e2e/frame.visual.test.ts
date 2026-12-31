@@ -375,6 +375,7 @@ test.describe("the frame holds what a review needs, and no more", () => {
         "Center the content",
         "Leave out shared indentation",
         "Minimap size",
+        "Only a step's part, in the Wizard",
         "Show shortcuts",
       ],
       "Your data": ["Record how I use treefy", "Start over"],

@@ -115,6 +115,10 @@
   min-height: 0;
   overflow: clip;
 }
+.creading {
+  margin: 0;
+  padding: 12px;
+}
 /* A picture in a card: its stage as high before it's read as after, so nothing under it moves as it comes */
 .cbody .img-sides {
   box-sizing: border-box;

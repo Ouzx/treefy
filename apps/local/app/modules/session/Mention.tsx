@@ -222,8 +222,15 @@ export function Mention() {
   const offer = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (offer.current) {
-      (pop?.over ?? home.current!).append(offer.current);
+      // First in it: at its end, words picked down to the last would hold its own
+      (pop?.over ?? home.current!).prepend(offer.current);
     }
+    // Closed, its words are out of sight, and no longer offered
+    const shut = (e: Event) =>
+      (e as ToggleEvent).newState === "closed" && setPop(undefined);
+    const { over } = pop ?? {};
+    over?.addEventListener("toggle", shut);
+    return () => over?.removeEventListener("toggle", shut);
   }, [!pop, pop?.over]);
   const [menu, setMenu] = useState<{
     x: number;

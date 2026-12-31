@@ -8,8 +8,6 @@ import { positions } from "../../shared/lines";
 export interface FilePart {
   symbol?: string;
   lines?: readonly [first: number, last: number];
-  /** What the lines are called, where they have a name. */
-  name?: string;
 }
 /** The change the find goes to, by its key: its card draws all of it, as a line is looked for in that. */
 export const sought = signal<string | undefined>(undefined);

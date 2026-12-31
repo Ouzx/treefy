@@ -188,8 +188,11 @@ function Box({ n }: { n: Noting }) {
         : undefined;
     const quoted = n.at.quote ? words.current : undefined;
     // Your agent's words lie over all the page, and would over this: they step aside, and it opens at their mark
-    const over = document.querySelector<HTMLElement>(".cpop:popover-open");
-    over?.hidePopover();
+    const shown = document.querySelector<HTMLElement>(".cpop:popover-open");
+    const from = words.current?.startContainer;
+    // One open by a hover alone, while words are picked elsewhere, is no place of the note's
+    const over = !from || shown?.contains(from) ? shown : undefined;
+    shown?.hidePopover();
     // By its key on nothing with a place of its own, as code no node explains: at what the page reads, by its heading
     const on =
       n.on ??

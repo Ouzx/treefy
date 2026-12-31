@@ -57,21 +57,24 @@ function readOnce(f: FileChange): Read {
   }
   return kept;
 }
-/** A changed file's lines after its change where they're wanted: undefined till they're read, null where they can't be. */
+/**
+ * A changed file's lines after its change where they're wanted: undefined till they're first read, null where they can't be. Read again, as
+ * after any commit, the ones before stand till the new ones come, so what's read by them never goes and comes back.
+ */
 export function useText(f: FileChange, want: boolean) {
-  const [, come] = useState(0);
+  const [last, setLast] = useState<string[] | null>();
   const text = want ? lines.get(f)?.text : null;
   useEffect(() => {
     if (text !== undefined) {
       return;
     }
     let live = true;
-    void readOnce(f).read.then(() => live && come((n) => n + 1));
+    void readOnce(f).read.then((t) => live && setLast(t));
     return () => {
       live = false;
     };
   }, [f, text === undefined]);
-  return text;
+  return text === undefined ? last : text;
 }
 
 /** Whether a card has come within a screen of its pane's view, once and for good. */
@@ -182,7 +185,7 @@ export function useGaps(
     }
   }, [due]);
   const grow = (g: Gap, top: number, bottom: number) => {
-    const k = `${g.at}:${g.from}`;
+    const k = String(g.from);
     setAsks((a) => {
       const [t, b] = a[k] ?? first(g);
       return { ...a, [k]: [Math.min(ALL, t + top), Math.min(ALL, b + bottom)] };
@@ -196,7 +199,7 @@ export function useGaps(
     () =>
       opens
         ? gaps.map((g) => {
-            const [t, b] = asks[`${g.at}:${g.from}`] ?? first(g);
+            const [t, b] = asks[String(g.from)] ?? first(g);
             const o = opened(g, text ?? undefined, t, b);
             return [...o.head, ...o.tail].map((r) => r.text);
           })
@@ -213,6 +216,8 @@ export function useGaps(
     texts,
     /** The lines opened in each gap the card draws, in its order: what a long card's minimap reads its gaps' matches from. */
     runs: drawn ? runs : NONE,
+    /** The change each of them is before, by its place in the card. */
+    before: gaps.map((g) => g.at),
     /** Whether the whole file is still being read, its gaps drawn once it is. */
     reading: whole && could && text === undefined,
     /**
@@ -227,12 +232,12 @@ export function useGaps(
     ) => {
       const row = (g: Gap) => (
         <GapRows
-          key={`${g.at}:${g.from}`}
+          key={String(g.from)}
           path={f.path}
           g={g}
           file={text ?? undefined}
           sides={sides}
-          ask={asks[`${g.at}:${g.from}`] ?? first(g)}
+          ask={asks[String(g.from)] ?? first(g)}
           split={split}
           context={context}
           onGrow={(t, b) => grow(g, t, b)}

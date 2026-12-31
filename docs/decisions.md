@@ -1648,7 +1648,8 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 ## ADR-174 · A Wizard step draws the part of a file it names
 
 - **Context:** a new file is one change, so each step on it drew all of it. The owner, on a step whose agent named one function: "it shows me to entire file, i can not distinguish that block". One tour of his had twelve steps in one new file.
-- **Decision:** a step draws the function or the lines its agent named, else the one place its node names in that file, and a row over and under it opens the rest, a side at a time, what you read staying where it is. Where nothing changed there, or under eight lines would be left out, the change is drawn whole (apps/local/app/modules/review/part.ts#cutTo). Alt and V, the whole file, has it whole too.
+- **Decision:** a step draws the function or the lines its agent named, and a row over and under it opens the rest, a side at a time, what you read staying where it is. Where nothing changed there, or under eight lines would be left out, the change is drawn whole (apps/local/app/modules/review/part.ts#cutTo). Alt and V, the whole file, has it whole too.
 - **Decision, a setting in the Lab:** in every step, in the ones after the file's first, or off. He couldn't tell yet which is right, so he picked every step to begin with.
 - **The cost, known:** a check is still of the file's whole change, so in every step it can mark lines no step has shown. The rows say how many are left out, and the header which part it is. After the file's first step, the second choice, has all of it shown once before that.
+- **Left out, the place a step's node names:** a node is tied to a new file once, however many of its functions it names, so what a walk with no tour left out was in no step at all.
 - **Left out, a check of the part alone:** a mark is of a change as git has it, and every agent's command, GitHub's Viewed and what moved since your check read it so.

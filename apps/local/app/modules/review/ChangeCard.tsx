@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { MustMark, useFold } from "../../shared/bits";
+import { letGo, placed as put } from "../../shared/camera";
 import { body, hk } from "../../shared/derive";
 import { codeCalls, placeCalls } from "../../shared/first";
 import { CheckButton } from "../../shared/FlowTree";
@@ -17,9 +18,9 @@ import { between, columns, endsSaid, indentOf } from "../../shared/lines";
 import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
-import { folding, holdView, scrollerOf } from "../../shared/scroll";
+import { folding, scrollerOf } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { ago, plural, splitPath } from "../../shared/util";
+import { ago, plural, splitPath, zoomOf } from "../../shared/util";
 import { active, marks, prereviews, settings, shown, src } from "../../store";
 import { imageType } from "../../types";
 import { ImageSides } from "../files/BinaryFile";
@@ -173,8 +174,11 @@ function Card({
     [its]
   );
   const part = settings.value.lines === "whole" || looked ? undefined : only;
-  const fresh = f.status === "added" && every.length === 1;
-  const text = useText(f, !!part?.symbol && !fresh && every.length > 0);
+  const fresh = !since && f.status === "added" && every.length === 1;
+  const text = useText(
+    f,
+    !!part?.symbol && !part.lines && !fresh && every.length > 0
+  );
   const finding = text === undefined;
   const [openTo, setOpenTo] = useState<readonly [boolean, boolean]>(SHUT);
   const own = useMemo(
@@ -196,8 +200,12 @@ function Card({
   }, [every, own, part?.symbol, part?.lines?.join(","), openTo]);
   const parts = useMemo(
     () =>
-      cut?.kept.map(({ k, h, pieces }) => ({ ...every[k]!, h, pieces })) ??
-      every.map((p) => ({ ...p, pieces: [p.h] })),
+      cut?.kept.map(({ k, h, pieces }) => ({
+        ...every[k]!,
+        h,
+        pieces,
+        uncut: every[k]!.h,
+      })) ?? every.map((p) => ({ ...p, pieces: [p.h], uncut: p.h })),
     [every, cut]
   );
   const hs = useMemo(() => parts.map((p) => p.h), [parts]);
@@ -262,6 +270,27 @@ function Card({
       })),
     [parts, placed, doubted, cut]
   );
+  // Each piece's own: one on lines in two of them is marked on the first alone
+  const pieces = useMemo(
+    () =>
+      parts.map((p, k) => {
+        const firstOn = (lines?: readonly [number, number]) =>
+          Math.max(
+            0,
+            p.pieces.findIndex(
+              (h) =>
+                !!lines && lines[0] < h.new + h.newLines && lines[1] >= h.new
+            )
+          );
+        const { calls = [], doubts } = mapParts[k]!;
+        return p.pieces.map((h, n) => ({
+          calls: calls.filter((c) => firstOn(c.at.lines) === n),
+          doubts: doubts.filter((d) => firstOn(d.lines) === n),
+          h,
+        }));
+      }),
+    [parts, mapParts]
+  );
   const inner = useRef<HTMLDivElement>(null);
   // A picture is drawn as Files draws it; with no line of its own and no picture, the header says all there is
   const entry = shown.value;
@@ -319,7 +348,7 @@ function Card({
     !then && endsSaid(every.map((p) => p.h)),
     cut &&
       (cut.above || cut.below) &&
-      `only ${part?.symbol ?? part?.name ?? `lines ${part?.lines?.join("–")}`}`,
+      `only ${part?.lines ? `lines ${part.lines.join("–")}` : part?.symbol}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -328,9 +357,9 @@ function Card({
   // Old beside new for the whole card: any of its changes turned so, or rewritten in a wide pane
   const side = parts.some((p) =>
     // A function read whole is one column, unless turned by hand
-    fns?.length ? sides.value.get(p.it.key) : sideOf(p.it.key, p.h)
+    fns?.length ? sides.value.get(p.it.key) : sideOf(p.it.key, p.uncut)
   );
-  const sides2 = parts.some((p) => twoSided(p.h));
+  const sides2 = parts.some((p) => twoSided(p.uncut));
   const gaps = useGaps(read?.f ?? f, ix, useNear(card), f, fns);
   // A new file's lines take their colors from it whole, though a part of it is drawn
   const [lead0] = parts;
@@ -345,6 +374,30 @@ function Card({
         : gaps.sides,
     [cut, fresh, lead0, own, gaps.sides]
   );
+  // The gaps drawn: none where the part begins or ends inside a change
+  const runs = useMemo(
+    () =>
+      cut
+        ? gaps.runs.filter(
+            (_, n) =>
+              !(cut.through[0] && gaps.before[n] === 0) &&
+              !(cut.through[1] && gaps.before[n] === parts.length)
+          )
+        : gaps.runs,
+    [cut, gaps.runs, gaps.before.join(","), parts.length]
+  );
+  // What's opened over the part moves the page with it, before a line is drawn: later, the part may be too far off to be drawn at all
+  const partAt = useRef<{ part: Element; y: number } | null>(null);
+  useLayoutEffect(() => {
+    const at = partAt.current;
+    const pane = scrollerOf(card.current);
+    partAt.current = null;
+    if (at && pane) {
+      letGo(pane);
+      pane.scrollTop += (at.part.getBoundingClientRect().top - at.y) / zoomOf();
+      put(pane);
+    }
+  }, [openTo]);
   /** A row for what's left out over the part, or under it. */
   const rest = (up: boolean) => {
     const n = up ? cut?.above : cut?.below;
@@ -357,7 +410,11 @@ function Card({
           onClick={(e) => {
             e.stopPropagation();
             if (up) {
-              holdView(scrollerOf(card.current), e.currentTarget, true);
+              const part = card.current!.querySelector(".hpart > .vlist");
+              partAt.current = part && {
+                part,
+                y: part.getBoundingClientRect().top,
+              };
             }
             setOpenTo(([a, b]) => (up ? [true, b] : [a, true]));
           }}
@@ -492,6 +549,7 @@ function Card({
         {agent}
         {check === "right" && zone}
       </div>
+      {open && finding && <p class="onehint creading">Reading…</p>}
       {open && !finding && (
         <div class={`cbody ${big ? "big" : eased}`}>
           <div
@@ -511,14 +569,14 @@ function Card({
               <Minimap
                 of={inner}
                 parts={mapParts}
-                gaps={gaps.runs}
+                gaps={runs}
                 every={settings.value.minimap === "on"}
               />
             )}
             {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}
             <div class={`cscroll ${side ? "split" : ""}`}>
               {rest(true)}
-              {parts.map(({ it, at, h: x, pieces }, k) => {
+              {parts.map(({ it, at, h: x }, k) => {
                 // The lines the node it's read under names: lit, their numbers saying what it names
                 const link = under
                   ?.flatMap((p) => p.v.links.get(p.id) ?? [])
@@ -533,7 +591,6 @@ function Card({
                         title: `This node names these lines, by ${link.ref}`,
                       }
                     : undefined;
-                const own = mapParts[k]!.doubts;
                 return (
                   <Fragment key={at}>
                     {!(k === 0 && cut?.through[0]) &&
@@ -558,7 +615,7 @@ function Card({
                       )}
                     {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
                     <div data-hunk={it.key} class="hpart">
-                      {pieces.map((piece) => {
+                      {pieces[k]!.map(({ h: piece, calls, doubts }) => {
                         const Rows = side ? Split : Lines;
                         return (
                           <Rows
@@ -566,8 +623,8 @@ function Card({
                             path={f.path}
                             h={piece}
                             focus={focus}
-                            doubted={own}
-                            calls={placed.at[k]}
+                            doubted={doubts}
+                            calls={calls}
                             file={sidesOf}
                           />
                         );
