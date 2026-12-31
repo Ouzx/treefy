@@ -928,13 +928,10 @@ function Walk({
   /** The step open's row in the side. */
   const sideRow = () => document.querySelector<HTMLElement>(".wside .wi.on");
   useLayoutEffect(() => follow(sideRow()), [i]);
-  // What the find had drawn whole is so till the step is left: it goes to a step first, then to its line
-  useLayoutEffect(
-    () => () => {
-      sought.value = undefined;
-    },
-    [i]
-  );
+  // What the find had drawn whole, here or on another page, is so till a step is come to: it goes to a step first, then to its line
+  useLayoutEffect(() => {
+    sought.value = undefined;
+  }, [i]);
   // Marks made here remember this revision
   useEffect(() => void (revNow.value = revOf(review)), [review]);
   // Where a step is, as a chapter: its flow's title, or its file

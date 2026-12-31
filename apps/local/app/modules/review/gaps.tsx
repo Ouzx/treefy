@@ -62,19 +62,24 @@ function readOnce(f: FileChange): Read {
  * after any commit, the ones before stand till the new ones come, so what's read by them never goes and comes back.
  */
 export function useText(f: FileChange, want: boolean) {
-  const [last, setLast] = useState<string[] | null>();
+  const [, come] = useState(0);
+  // Whoever read it: another card's, as a step's come back to, is there already
+  const [last] = useState<{ text?: string[] | null }>(() => ({}));
   const text = want ? lines.get(f)?.text : null;
+  if (want && text !== undefined) {
+    last.text = text;
+  }
   useEffect(() => {
     if (text !== undefined) {
       return;
     }
     let live = true;
-    void readOnce(f).read.then((t) => live && setLast(t));
+    void readOnce(f).read.then(() => live && come((n) => n + 1));
     return () => {
       live = false;
     };
   }, [f, text === undefined]);
-  return text === undefined ? last : text;
+  return text === undefined ? last.text : text;
 }
 
 /** Whether a card has come within a screen of its pane's view, once and for good. */

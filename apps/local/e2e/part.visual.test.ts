@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect } from "@playwright/test";
@@ -161,3 +163,79 @@ test("with no tour, nothing is left out", async ({ page }) => {
     await expect(page.locator(".cpart")).toHaveCount(0);
   }
 });
+
+for (const how of ["first come to", "come back to"]) {
+  test(`your agent commits as you read a function in a step ${how}: what you read stays where it is`, async ({
+    page,
+  }) => {
+    const repo = join(process.env.TREEFY_E2E_HOME!, "tea-timer");
+    const git = (...args: string[]) =>
+      execFileSync("git", [
+        "-C",
+        repo,
+        "-c",
+        "user.name=Sample",
+        "-c",
+        "user.email=sample@example.com",
+        ...args,
+      ]);
+    const file = "src/brew.ts";
+    const long = (name: string) =>
+      `export function ${name}() {\n${Array.from({ length: 120 }, (_, i) => `  const ${name}${i} = ${i};`).join("\n")}\n}\n`;
+    const branch = `wt/part-${how.replaceAll(" ", "-")}`;
+    const at = String(git("rev-parse", "--abbrev-ref", "HEAD")).trim();
+    git("checkout", "-q", "-b", branch, "main");
+    try {
+      const was = readFileSync(join(repo, file), "utf-8");
+      writeFileSync(
+        join(repo, file),
+        `${was}\n${["one", "two", "three"].map(long).join("\n")}`
+      );
+      git("commit", "-qam", "feat: three long ones");
+      saveTour(join(repo, ".git/treefy"), {
+        entry: `branch:${branch}`,
+        intro: "Two of them.",
+        steps: ["one", "two"].map((symbol) => ({
+          at: { file, symbol },
+          text: "Read it.",
+          title: symbol,
+        })),
+        title: "Long ones",
+        written: "2026-12-01T10:00:00Z",
+      });
+      await open(
+        page,
+        `#wizard?entry=${encodeURIComponent(`branch:${branch}`)}&step=0`,
+        "dark",
+        undefined,
+        undefined,
+        false,
+        {}
+      );
+      if (how === "come back to") {
+        for (const i of [1, 0]) {
+          await page.locator(".wlist .wi").nth(i).click();
+          await rests(page);
+        }
+      }
+      const pane = page.locator(".wmain");
+      await expect(page.locator(".cpart")).not.toHaveCount(0);
+      await pane.evaluate((el) => el.scrollTo(0, 900));
+      await rests(page);
+      const top = () => pane.evaluate((el) => Math.round(el.scrollTop));
+      expect(await top()).toBe(900);
+      const read = page.waitForResponse(
+        (r) => r.url().includes("/api/review") && r.ok()
+      );
+      writeFileSync(join(repo, "another.txt"), "x\n");
+      git("add", "another.txt");
+      git("commit", "-qm", "chore: another file");
+      await read;
+      await page.waitForTimeout(1200);
+      expect(await top()).toBe(900);
+    } finally {
+      git("checkout", "-q", "-f", at);
+      git("branch", "-qD", branch);
+    }
+  });
+}
