@@ -61,6 +61,7 @@ export const check: Command = {
         )}`
       );
     }
-    return tooLong(wordsOf(body).words);
+    const its = wordsOf(body);
+    return its.sure ? tooLong(its.words) : "";
   },
 };

@@ -1,4 +1,12 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { mergeDocs } from "@treefy/core";
@@ -36,13 +44,21 @@ export async function mergeHere(dir: string, one?: string) {
     throw new Error(`${only} is in no conflict`);
   }
   const out: Met[] = [];
-  for (const [path, [, base = "", ours, theirs]] of stages) {
+  for (const [path, [, base, ours, theirs]] of stages) {
     const left = (why: string) => out.push({ both: [], path, why });
     if (ours === undefined || theirs === undefined) {
       left("one side deleted it");
       continue;
     }
+    if (base === undefined) {
+      left("both sides added it, so nothing says which of their words is new");
+      continue;
+    }
     const file = join(top, path);
+    if (!existsSync(file)) {
+      left("it isn't in the folder");
+      continue;
+    }
     // The turn that treefy's other verbs take to write docs here
     const free = hold(
       join(
@@ -51,9 +67,16 @@ export async function mergeHere(dir: string, one?: string) {
       )
     );
     try {
-      if (!/^<{7} /m.test(readFileSync(file, "utf-8"))) {
+      const text = readFileSync(file, "utf-8");
+      if (!/^<{7} /m.test(text)) {
         left(
           "it holds no conflict marker, so someone has settled it: git add it"
+        );
+        continue;
+      }
+      if (!asGitLeft(text, [base, ours, theirs])) {
+        left(
+          "someone has begun to settle it, and what they wrote would be lost"
         );
         continue;
       }
@@ -64,7 +87,7 @@ export async function mergeHere(dir: string, one?: string) {
         out.push({ both: m.both, path });
       } else {
         writeFileSync(file, m.text);
-        git("-C", top, "add", "--", path);
+        git("-C", top, "--literal-pathspecs", "add", "--", path);
         out.push({ both: [], path });
       }
     } finally {
@@ -72,6 +95,53 @@ export async function mergeHere(dir: string, one?: string) {
     }
   }
   return out;
+}
+
+/** A marker's line, with no name of its side after it: a merge, a rebase and the command below each call the sides otherwise. */
+const plainly = (text: string) =>
+  text.replaceAll(/^([<|=>])\1{6}(?: .*)?$/gm, (_, m: string) => m.repeat(7));
+
+/**
+ * Whether a file in conflict is byte for byte what git makes of its three sides, but for the sides' names, in one of the ways it writes a
+ * conflict: a word of someone's in it since, and it isn't.
+ */
+function asGitLeft(text: string, sides: readonly string[]) {
+  const folder = mkdtempSync(join(tmpdir(), "treefy-merge-"));
+  try {
+    const [base, ours, theirs] = sides.map((s, i) => {
+      const at = join(folder, String(i));
+      writeFileSync(at, s);
+      return at;
+    }) as [string, string, string];
+    const is = plainly(text);
+    return [
+      ["--diff-algorithm=histogram"],
+      ["--diff-algorithm=myers"],
+      // A git from before that option
+      [],
+    ].some((algorithm) =>
+      [[], ["--diff3"], ["--zdiff3"]].some((style) => {
+        // Its status is how many conflicts it left
+        const { stdout } = spawnSync(
+          "git",
+          [
+            "merge-file",
+            "-p",
+            "-q",
+            ...algorithm,
+            ...style,
+            ours,
+            base,
+            theirs,
+          ],
+          { encoding: "utf-8", maxBuffer: Infinity }
+        );
+        return plainly(stdout) === is;
+      })
+    );
+  } finally {
+    rmSync(folder, { force: true, recursive: true });
+  }
 }
 
 /** What came of them, a line each: what's left to settle first. */

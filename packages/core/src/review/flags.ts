@@ -458,7 +458,8 @@ export async function overlaps(
     Number(
       await ask(p.dir, "log", "-1", "--no-show-signature", "--format=%ct", rev)
     );
-  const now = ourHead ? await when(ourHead) : 0;
+  // A clock set wrong may date a commit ahead of now, and every other branch would read as left alone
+  const now = Math.min(ourHead ? await when(ourHead) : 0, Date.now() / 1000);
   const refs = await integration(io, p.dir);
   const found = await each(await worktrees(io, p.dir), SIDE, async (w) => {
     /** The newest commit both heads hold. */
@@ -479,7 +480,8 @@ export async function overlaps(
     if (!shared.length) {
       return [];
     }
-    if (w.head && now - (await when(w.head)) > LEFT) {
+    const last = w.head ? await when(w.head) : 0;
+    if (last && now - last > LEFT) {
       const open = await changesOf(io, w);
       if (!shared.some((x) => open.has(x))) {
         return [];

@@ -60,13 +60,22 @@ function sides<T>(
   keyOf: (x: T, side: number) => string,
   same: (x: T, y: T) => boolean,
   one: (base: T | undefined, ours: T, theirs: T) => T,
-  clash: (x: T) => void
+  clash: (x: T) => void,
+  /** Both put what all three have in an order of their own. */
+  turned: () => void
 ): T[] {
   const [b, o, t] = [base!, ours!, theirs!].map((x, side) =>
     byKey(x, (one) => keyOf(one, side))
   ) as [Map<string, T>, Map<string, T>, Map<string, T>];
   const common = (m: Map<string, T>) =>
     [...m.keys()].filter((k) => b.has(k) && o.has(k) && t.has(k)).join("\n");
+  if (
+    common(o) !== common(b) &&
+    common(t) !== common(b) &&
+    common(o) !== common(t)
+  ) {
+    turned();
+  }
   const [lead, other] =
     common(o) === common(b) && common(t) !== common(b) ? [t, o] : [o, t];
   /** Whether what one side no longer has is gone: it is, but where the other changed it. */
@@ -125,31 +134,156 @@ const sameNode = (x: Node, y: Node): boolean =>
   x.children.length === y.children.length &&
   x.children.every((c, i) => sameNode(c, y.children[i]!));
 
-/** Numbers steps in the order they stand, where two sides' own run into each other. */
-function renumber(list: Node[]) {
-  const at = list.flatMap((n) => {
-    const i = n.spans.findIndex((s) => s.kind === "step");
-    const m = i === -1 ? null : /^(\s*)(\d+)(\D*)$/.exec(textOf([n.spans[i]!]));
-    return m ? [{ i, m, n }] : [];
-  });
-  if (
-    at.every(({ m }, k) => k === 0 || Number(m[2]) > Number(at[k - 1]!.m[2]))
-  ) {
+/** A node's step, where it's a number: the words around it, and the number. */
+function stepOf(n: Node) {
+  const i = n.spans.findIndex((s) => s.kind === "step");
+  const m = i === -1 ? null : /^(\s*)(\d+)(\D*)$/.exec(textOf([n.spans[i]!]));
+  return m && { after: m[3]!, at: Number(m[2]), before: m[1]!, i };
+}
+const steps = (list: readonly Node[]) =>
+  list.flatMap((n) => stepOf(n)?.at ?? []);
+/** Whether steps count on by one. */
+const counted = (list: readonly number[]) =>
+  list.every((n, k) => k === 0 || n === list[k - 1]! + 1);
+
+/**
+ * A merged list's steps numbered as they should read: as the one side that added, took out or moved some has them; counted on from the first
+ * where both did and both count by one. None where that can't be told, as two sides that number in ways of their own.
+ */
+function numbered(
+  list: Node[],
+  [b, o, t]: readonly [readonly Node[], readonly Node[], readonly Node[]],
+  keyOf: (n: Node, side: number) => string
+): Node[] | undefined {
+  const all = steps(list);
+  if (!all.length) {
     return list;
   }
-  const from = Math.min(...at.map(({ m }) => Number(m[2])));
-  const to = new Map(
-    at.map(({ i, m, n }, k) => [
-      n,
-      {
-        ...n,
-        spans: parse(
-          `x\n└── ${m[1]}${from + k}${m[3]}${textOf(n.spans.slice(i + 1))}\n`
-        ).roots[0]!.children[0]!.spans,
-      },
-    ])
+  const keys = [b, o, t].map((x, side) =>
+    x.map((n) => keyOf(n, side)).join("\n")
   );
-  return list.map((n) => to.get(n) ?? n);
+  const [ours, theirs] = [keys[1] !== keys[0], keys[2] !== keys[0]];
+  const nums = [b, o, t].map((x) => steps(x)) as [number[], number[], number[]];
+  let want: readonly number[];
+  if (ours && theirs && keys[1] !== keys[2]) {
+    const from = pick(nums[0][0], nums[1][0], nums[2][0], (x, y) => x === y);
+    if (from === undefined || !counted(nums[1]) || !counted(nums[2])) {
+      return undefined;
+    }
+    want = all.map((_, k) => from + k);
+  } else {
+    const same = (x: readonly number[], y: readonly number[]) =>
+      x.join(",") === y.join(",");
+    const side =
+      ours && !theirs
+        ? nums[1]
+        : theirs && !ours
+          ? nums[2]
+          : pick(nums[0], nums[1], nums[2], same);
+    // One side's own, whole: else a step stands here that it doesn't have
+    if (!side || side.length !== all.length) {
+      return undefined;
+    }
+    want = side;
+  }
+  let k = 0;
+  return list.map((n) => {
+    const step = stepOf(n);
+    if (!step) {
+      return n;
+    }
+    const at = want[k]!;
+    k += 1;
+    return at === step.at
+      ? n
+      : {
+          ...n,
+          spans: parse(
+            `x\n└── ${step.before}${at}${step.after}${textOf(n.spans.slice(step.i + 1))}\n`
+          ).roots[0]!.children[0]!.spans,
+        };
+  });
+}
+
+/** Every name in a list and under it, by the names it had before (`Before`), each with those of the nodes it stands under. */
+function places(
+  list: readonly Node[],
+  was: Before | undefined,
+  under = "",
+  out = new Map<string, string[]>()
+) {
+  for (const n of list) {
+    const name = was?.nodes.get(n) ?? label(n);
+    out.set(name, [...(out.get(name) ?? []), under]);
+    places(n.children, was, name, out);
+  }
+  return out;
+}
+/** What of a list the other lacks, one for one. */
+function lacks(list: readonly string[] = [], other: readonly string[] = []) {
+  const left = [...other];
+  return list.filter((x) => {
+    const at = left.indexOf(x);
+    if (at !== -1) {
+      left.splice(at, 1);
+    }
+    return at === -1;
+  });
+}
+/** The nodes both sides took from one place, one to a place the other didn't: moved to two, or moved here and taken out there. */
+function moved(
+  [b, o, t]: readonly [Tree, Tree, Tree],
+  was: readonly (Before | undefined)[]
+) {
+  const [had, mine, others] = [b, o, t].map((x, side) =>
+    places(x.roots, was[side])
+  ) as [Map<string, string[]>, Map<string, string[]>, Map<string, string[]>];
+  return [...had].flatMap(([name, at]) => {
+    const [x, y] = [mine.get(name), others.get(name)];
+    const gone = lacks(at, y);
+    return lacks(at, x).some((p) => gone.includes(p)) &&
+      lacks(x, at).sort().join("\n") !== lacks(y, at).sort().join("\n")
+      ? [name]
+      : [];
+  });
+}
+
+/** How often a tree or a doc's sections say each name. */
+const counts = (names: Iterable<string>) => {
+  const out = new Map<string, number>();
+  for (const x of names) {
+    out.set(x, (out.get(x) ?? 0) + 1);
+  }
+  return out;
+};
+const labels = (list: readonly Node[]): string[] =>
+  list.flatMap((n) => [label(n), ...labels(n.children)]);
+/**
+ * The names a merge doesn't hold as often as it should, each side's own added to and taken from what was there: the last look, so a case
+ * no rule above knows is asked about and never lost without a word.
+ */
+function amiss(
+  base: readonly string[],
+  ours: readonly string[],
+  theirs: readonly string[],
+  made: readonly string[]
+) {
+  const [b, o, t, m] = [base, ours, theirs, made].map(counts) as [
+    Map<string, number>,
+    Map<string, number>,
+    Map<string, number>,
+    Map<string, number>,
+  ];
+  const names = new Set([...b.keys(), ...o.keys(), ...t.keys(), ...m.keys()]);
+  return [...names].filter((name) => {
+    const [was, x, y, is] = [b, o, t, m].map((c) => c.get(name) ?? 0) as [
+      number,
+      number,
+      number,
+      number,
+    ];
+    return is !== x + y - was && !(x === y && is === x);
+  });
 }
 
 function trees(
@@ -163,16 +297,25 @@ function trees(
     b: readonly Node[],
     o: readonly Node[],
     t: readonly Node[]
-  ): Node[] =>
-    renumber(
-      sides(
-        [b, o, t],
-        (n, side) => was[side]?.nodes.get(n) ?? label(n),
-        sameNode,
-        node,
-        (n) => clash(label(n))
-      )
+  ): Node[] => {
+    const keyOf = (n: Node, side: number) =>
+      was[side]?.nodes.get(n) ?? label(n);
+    const under = () =>
+      clash(`the order of ${o.map((n) => label(n)).join(", ")}`);
+    const list = sides(
+      [b, o, t],
+      keyOf,
+      sameNode,
+      node,
+      (n) => clash(label(n)),
+      under
     );
+    const steps = numbered(list, [b, o, t], keyOf);
+    if (!steps) {
+      clash(`the numbers of ${list.map((n) => label(n)).join(", ")}`);
+    }
+    return steps ?? list;
+  };
   const words = (n: Node | undefined) =>
     n ? textOf(n.spans.filter((x) => x.kind !== "step")) : undefined;
   const notes = (n: Node | undefined) =>
@@ -210,8 +353,12 @@ function trees(
       }
       return own ?? x;
     },
-    ([sign]) => clash(`the legend's ${sign}`)
+    ([sign]) => clash(`the legend's ${sign}`),
+    () => clash("the legend's order")
   );
+  for (const name of moved([base, ours, theirs], was)) {
+    clash(name);
+  }
   // A doc has one root as a rule, whatever it's called: its name changed is a change of it, not another tree
   const roots =
     base.roots.length === 1 &&
@@ -219,6 +366,10 @@ function trees(
     theirs.roots.length === 1
       ? [node(base.roots[0], ours.roots[0]!, theirs.roots[0]!)]
       : kids(base.roots, ours.roots, theirs.roots);
+  // Each side took out what the other left: a tree of its root alone, which is none
+  if (!roots.some((n) => n.children.length)) {
+    clash("all of the tree");
+  }
   return tidy({ legend: Object.fromEntries(legend), roots });
 }
 
@@ -258,6 +409,10 @@ export function mergeLines(base: string, ours: string, theirs: string) {
   if (own !== undefined) {
     return own;
   }
+  // Two that both wrote where nothing was: no line there tells how they go together
+  if (!base.trim()) {
+    return undefined;
+  }
   const was = base.split("\n");
   const [o, t] = [ours, theirs].map((x) => edits(was, x.split("\n"))) as [
     Edit[],
@@ -268,13 +423,23 @@ export function mergeLines(base: string, ours: string, theirs: string) {
     x.to === y.to &&
     x.lines.join("\n") === y.lines.join("\n");
   const rest = t.filter((y) => !o.some((x) => alike(x, y)));
-  // Two that only add, in one place, are both kept; any other two that meet change the same lines
+  const blank = (l: string) => !l.trim();
+  // One that adds a paragraph, with but blank lines between it and the other's: which of those lines is whose can't be told
+  const near = (x: Edit, y: Edit) =>
+    (x.from === x.to || y.from === y.to) &&
+    was
+      .slice(Math.min(x.to, y.to), Math.max(x.from, y.from))
+      .every((l) => blank(l)) &&
+    (Math.min(x.to, y.to) < Math.max(x.from, y.from) ||
+      [...x.lines, ...y.lines].some((l) => blank(l)));
+  // Two that only add lines, in one place, are both kept; any other two that meet change the same ones
   const meet = (x: Edit, y: Edit) =>
-    (x.from < x.to || y.from < y.to) &&
-    x.from <= y.to &&
-    y.from <= x.to &&
-    !(x.to === y.from && x.to > x.from && y.to > y.from) &&
-    !(y.to === x.from && x.to > x.from && y.to > y.from);
+    near(x, y) ||
+    ((x.from < x.to || y.from < y.to) &&
+      x.from <= y.to &&
+      y.from <= x.to &&
+      !(x.to === y.from && x.to > x.from && y.to > y.from) &&
+      !(y.to === x.from && x.to > x.from && y.to > y.from));
   if (o.some((x) => rest.some((y) => meet(x, y)))) {
     return undefined;
   }
@@ -316,6 +481,14 @@ export function mergeDocs(
   ours: string,
   theirs: string
 ): Merged | undefined {
+  try {
+    return made(base, ours, theirs);
+  } catch {
+    // A tree the core refuses to draw, as one of two sides' own shapes together: whose to settle is a person's, and no review fails of it
+    return { both: ["all of it"] };
+  }
+}
+function made(base: string, ours: string, theirs: string): Merged | undefined {
   const own = pick(base, ours, theirs, (x, y) => x === y);
   if (own !== undefined) {
     return { both: [], text: own };
@@ -349,8 +522,58 @@ export function mergeDocs(
         heading: had && had.heading === x.heading ? y.heading : x.heading,
       };
     },
-    (s) => clash(named(s))
+    (s) => clash(named(s)),
+    // The tree's order is theirs: Tidy has no say in it, but no word is lost
+    () => {}
   );
+  // One added for a node by the name it had before the other side gave it another
+  const now = (s: Section): Section => {
+    const to = [was[1], was[2]]
+      .flatMap((x) => [...(x?.names ?? [])])
+      .find(([, old]) => old === s.heading)?.[0];
+    return to !== undefined && !b.sections.some((x) => x.heading === s.heading)
+      ? { ...s, heading: to }
+      : s;
+  };
+  const kept = sections.map(now);
+  const heads = (list: readonly Section[]) => list.map((x) => x.heading);
+  if (new Set(heads(kept)).size < new Set(heads(sections)).size) {
+    clash("two sections of one name");
+  }
+  // A node one side gave a name that the other gave to a new one: two nodes of one name, or one where two were
+  for (const [mine, other, tree] of [
+    [was[1], was[2], tt],
+    [was[2], was[1], ot],
+  ] as const) {
+    const [had, there] = [labels(bt.roots), labels(tree.roots)];
+    for (const [now, old] of mine?.names ?? []) {
+      if (
+        there.includes(now) &&
+        !had.includes(now) &&
+        other?.names.get(now) !== old
+      ) {
+        clash(now);
+      }
+    }
+  }
+  if (!both.size) {
+    for (const name of [
+      ...amiss(
+        labels(bt.roots),
+        labels(ot.roots),
+        labels(tt.roots),
+        labels(parse(tree).roots)
+      ),
+      ...amiss(
+        heads(b.sections),
+        heads(o.sections),
+        heads(t.sections),
+        heads(sections)
+      ),
+    ]) {
+      clash(name || "the words under the tree");
+    }
+  }
   const [had, mine, others] = [b, o, t].map(numbers) as [
     Map<string, string>,
     Map<string, string>,
@@ -370,13 +593,17 @@ export function mergeDocs(
     d.tree.split("\n", 1)[0]!.trim()
   ) as [string, string, string];
   const fence = pick(first, mineIs, theirsIs, (x, y) => x === y) ?? mineIs;
-  const words = sections
+  const words = kept
     .toSorted((x, y) => Number(!!x.heading) - Number(!!y.heading))
     .map((s) =>
       (s.heading ? `## ${s.heading}\n\n${s.body}` : s.body).trimEnd()
     );
-  return {
-    both: [],
-    text: `${[newDoc(title!, tree).trimEnd().replace("```tree", fence), ...words].join("\n\n")}\n`,
-  };
+  // Its closing line is of the marks that open it
+  const drawn = newDoc(title!, tree)
+    .trimEnd()
+    .replace(
+      /^```tree\n([^]*)\n```$/m,
+      (_, lines: string) => `${fence}\n${lines}\n${/^[`~]*/.exec(fence)![0]}`
+    );
+  return { both: [], text: `${[drawn, ...words].join("\n\n")}\n` };
 }

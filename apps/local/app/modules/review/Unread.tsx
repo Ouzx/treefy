@@ -2,8 +2,9 @@ import { unsaid } from "@treefy/core";
 import type { Review } from "@treefy/core";
 import { useMemo, useState } from "preact/hooks";
 
-import { PathIcon, X } from "../../shared/icons";
+import { PathIcon, Sparkles, X } from "../../shared/icons";
 import { useLayer } from "../../shared/Modal";
+import { tip } from "../../shared/Tip";
 import { plural } from "../../shared/util";
 import { active, go, prereviews, route } from "../../store";
 
@@ -18,17 +19,19 @@ export function UnreadLine({ review }: { review: Review }) {
   const says = `${plural(left.length, "file")} not pre-reviewed`;
   return left.length ? (
     <>
-      <span class="cstale faint">
-        <span class="word">{says} · </span>
-        <button
-          type="button"
-          class="linkish"
-          aria-label={`Show the ${says}`}
-          onClick={() => setOpen(true)}
-        >
-          Show
-        </button>
-      </span>
+      <button
+        type="button"
+        class="btn small ghost cunread"
+        aria-label={`Show the ${says}`}
+        {...tip(
+          "The pre-review makes no call on these: press for which they are"
+        )}
+        onClick={() => setOpen(true)}
+      >
+        <Sparkles size={14} />
+        <span class="num">{left.length}</span>
+        <span class="word"> not pre-reviewed</span>
+      </button>
       {open && (
         <Files paths={left.map((f) => f.path)} onClose={() => setOpen(false)} />
       )}

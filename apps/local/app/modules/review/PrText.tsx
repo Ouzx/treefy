@@ -112,7 +112,8 @@ function Words({
   useLayoutEffect(() => {
     box.current!.scrollTop = 0;
   }, [pr.id]);
-  useEffect(() => {
+  // Before it's painted, so a key pressed as it opens is heard
+  useLayoutEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const k = which(e, ["prevTab", "nextTab"]);
       if (!k || prs.length < 2 || inField(e) || covered()) {

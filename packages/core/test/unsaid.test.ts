@@ -29,4 +29,19 @@ test("what a pre-review says nothing of: code no step names, by its file, its no
     left({ doc: "docs/index.md", node: "post it" }, { file: "src/lone.ts" })
   ).toEqual(["src/log.ts", "src/pack.ts"]);
   expect(left({ doc: "docs/index.md" }, { file: "lone.ts" })).toEqual([]);
+  // A file of the same name elsewhere is another
+  const two = {
+    docs: [],
+    links: [],
+    needless: [],
+    files: [{ path: "src/a.ts" }, { path: "app/src/a.ts" }].map((f) => ({
+      ...f,
+      hunks: [{}],
+    })),
+  } as unknown as Parameters<typeof unsaid>[0];
+  expect(
+    unsaid(two, {
+      steps: [{ at: { file: "src/a.ts" }, call: "✓", text: "", title: "" }],
+    }).map((f) => f.path)
+  ).toEqual(["app/src/a.ts"]);
 });

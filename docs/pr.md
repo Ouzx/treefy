@@ -16,6 +16,8 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/shared/repo.ts#folder, apps/cli/verbs/ready.ts#readyOf
 ├── 3. Open the PR, or write its text again → `treefy pr write`, in one go: the words, the flows, the flags, the files, and the comments the flows go on in (ADR-176) → apps/cli/verbs/pr.write.ts#writePr
 │     nothing sent while a flag is unanswered or origin lacks the branch as it is here; with no words given, the ones it has stay
+│     its part of the body stands between two marks unseen on GitHub, so words someone put in it are seen, and nothing is written over them unasked (packages/core/src/body.ts#marked, packages/core/src/body.ts#wordsOf)
+│     what closes the body → what stands under the last line of dashes in the words, none in code (apps/cli/verbs/pr.write.ts)
 │     before it, each commit: the commit-msg hook's treefy check --commit <message file>, the flags of what's staged, reviewed as the commit it makes, each fixed or answered → apps/cli/verbs/commit.ts#commitFlags
 │     answered under a "Flags answered:" paragraph, a line naming the flag's place before its ": " as a token, a file or a doc › node, a doc's node by its label's words before " · " too; git's comment lines and what follows its scissors line answer nothing (apps/cli/verbs/commit.ts#answers, apps/cli/verbs/commit.ts#answeredIn, apps/cli/verbs/commit.ts#placeOf)
 │     what's left unstaged doesn't count, and a doc the commit leaves alone does once the commit breaks its reference; a merge's commit goes through (apps/cli/verbs/commit.ts, apps/cli/treefy.ts)
@@ -30,6 +32,8 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
     ├── Nothing changed in it, or its submodules moved and nothing else → nothing to review: no tour, pre-review or place asked for, an open note still → exit 0 → apps/cli/verbs/ready.ts#nothingIn
     ├── No tour or pre-review, one older than what came after it, or one with no step in one of its repos → apps/cli/verbs/ready.ts#readyOf
     │     tests alone, comments alone and a merge git makes by itself leave both as they are; the ones the pre-review never read are named (ADR-175, packages/core/src/review/later.ts#laterIn)
+    │     comments alone is read off the whole file, in the languages where a line that reads as one is one: code that a block comment puts out of use, or back, is a change to read (packages/core/src/review/later.ts)
+    │     a test goes by its own name, as a folder called spec may hold what a program reads (packages/core/src/review/later.ts#TEST); a commit that only records what the repos inside took is read there
     │     no tour asked for under 150 changed lines with nothing must-read (apps/cli/verbs/ready.ts#small)
     ├── No line in the merge order, no repo said to merge first with a PR in several, or work it waits for that waits for it → apps/cli/verbs/ready.ts#placeLeft ← see [[docs/tasks]]
     ├── The places a current pre-review calls ✗

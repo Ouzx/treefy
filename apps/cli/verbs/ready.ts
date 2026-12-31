@@ -309,7 +309,12 @@ const small = (whole: Review) =>
     0
   ) < SMALL;
 
-const WHY = { comments: "comments", merge: "merges", tests: "tests" } as const;
+const WHY = {
+  comments: "comments",
+  merge: "merges",
+  repos: "the commits of repos inside it",
+  tests: "tests",
+} as const;
 /** The commits a pre-review still stands over, which it never read: said, as it may not be known. */
 const calmly = ({ calm, old }: { calm: Later[]; old: boolean }) =>
   calm.length && !old
@@ -449,7 +454,21 @@ export async function readyOf(dir: string, word?: string) {
       ? (
           await Promise.all(
             whole.repos.map((r) =>
-              laterIn(io, join(root, r.path), r, Date.parse(x.written))
+              laterIn(
+                io,
+                join(root, r.path),
+                r,
+                Date.parse(x.written),
+                Object.fromEntries(
+                  whole.repos.flatMap((q) =>
+                    q !== r &&
+                    q.head &&
+                    q.path.startsWith(r.path && `${r.path}/`)
+                      ? [[q.path.slice(r.path ? r.path.length + 1 : 0), q.head]]
+                      : []
+                  )
+                )
+              )
             )
           )
         ).flat()

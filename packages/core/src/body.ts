@@ -95,22 +95,74 @@ function flagsOf(r: Review, said: Readonly<Record<string, string>>) {
 }
 
 /** The headings treefy writes in a PR's body, each on a line of its own. */
-const OURS = /^## (?:Flow|Flags|Doubts|Changed files)[ \t]*$/m;
-/** An author's own words in a PR's body: what stands before treefy's first section, and what closes the body after its last. */
-export function wordsOf(body: string) {
-  const at = body.search(OURS);
-  if (at === -1) {
-    return { close: "", words: body.trim() };
+/** What stands around the part of a body that treefy writes, unseen on GitHub: the first holds the part's own mark (`markOf`). */
+const START = /^<!-- treefy ([\da-z]+) -->$/m;
+const END = "<!-- /treefy -->";
+/** A short mark of a text, its line ends aside, as GitHub's editor writes its own. */
+function markOf(text: string) {
+  let h = 5381;
+  for (const c of text.replaceAll("\r\n", "\n").trim()) {
+    h = (Math.imul(h, 33) + c.codePointAt(0)!) >>> 0;
   }
-  const last = body
-    .slice(at)
-    .split(/^## Changed files[ \t]*$/m)
-    .at(-1)!;
-  // The list under it is one block of HTML, and the rest is the author's
-  const rest = last.replace(/^\s*<(pre|details)>[^]*?\n<\/\1>[ \t]*$/m, "");
+  return h.toString(36);
+}
+/** The part of a body that treefy writes, between its marks. */
+export const marked = (part: string) =>
+  `<!-- treefy ${markOf(part)} -->\n\n${part.trim()}\n\n${END}`;
+/** How many characters the marks take, at most. */
+export const MARKS = 64;
+
+/** The body from its `## Flags` on, where its changed files are the list `treefy files` writes: one from before the marks. */
+const LIST =
+  /\n## Changed files[ \t]*\n\s*<(pre|details)>[^]*?\n<\/\1>[ \t]*(?=\n|$)/g;
+/** How the flows start as treefy writes them, folded or as before the folds: an author's own `## Flow` starts otherwise. */
+const FLOWS =
+  /\n## Flow[ \t]*\n\n(?:<details>\n<summary>\d+ flows?: |- \S.*: its flows are in its own PR, |_The flows of `|### \S.*: .+ \((?:added|modified|deleted|renamed)[^)\n]*\)(?=\n))/;
+/** A heading of a section that isn't treefy's, outside what a flow's diff holds. */
+const OTHERS = /^#{1,2} (?!(?:Flow|Flags|Doubts|Changed files)[ \t]*$)/m;
+
+/**
+ * An author's own words in a PR's body: what stands before treefy's part, and what closes the body after it. `sure` where that part is as
+ * treefy wrote it, or there is none: else someone has written in it, or it can't be told from the author's, and to write the body again would lose
+ * their words.
+ */
+export function wordsOf(text: string): {
+  words: string;
+  close: string;
+  sure: boolean;
+} {
+  const body = text.replaceAll("\r\n", "\n");
+  const start = START.exec(body);
+  if (start) {
+    const from = start.index + start[0].length;
+    const end = body.lastIndexOf(END);
+    const part = body.slice(from, end < from ? undefined : end);
+    return {
+      close: end < from ? "" : body.slice(end + END.length).trim(),
+      sure: end >= from && markOf(part) === start[1],
+      words: body.slice(0, start.index).trim(),
+    };
+  }
+  // One from before the marks: the flags are always there, and the changed files after them
+  const whole = `\n${body}`;
+  const list = [...whole.matchAll(LIST)].at(-1);
+  const flags = whole.lastIndexOf("\n## Flags\n", list?.index);
+  if (!list || flags === -1) {
+    return {
+      close: "",
+      sure: !/\n## (?:Flags|Changed files)[ \t]*\n/.test(`${whole}\n`),
+      words: body.trim(),
+    };
+  }
+  const flow = whole.search(FLOWS);
+  const at = flow !== -1 && flow < flags ? flow : flags;
+  const plain = whole
+    .slice(at, list.index)
+    .replaceAll(/^(`{3,}|~{3,})[^]*?^\1[ \t]*$/gm, "");
   return {
-    close: OURS.test(body) && last !== body.slice(at) ? rest.trim() : "",
-    words: body.slice(0, at).trim(),
+    close: whole.slice(list.index + list[0].length).trim(),
+    sure: !OTHERS.test(plain),
+    words: whole.slice(0, at).trim(),
   };
 }
 /** The most of an author's own words in a PR's body, in characters: past it, the reader looks for what to know first (ADR-176). */

@@ -88,6 +88,7 @@ describe("a note's place in the app, from the route it was written on", () => {
       view: "review",
       mode: "pr",
       entry: ENTRY,
+      pr: "pr:7",
     });
   });
 

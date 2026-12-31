@@ -138,6 +138,18 @@
     display: none;
   }
 }
+/* The files a pre-review says nothing of: its words where the change's name leaves them room, else its number; in a narrow window the
+   name comes first, and the Wizard's side has it */
+@media (max-width: 1100px) {
+  .chead .cunread {
+    display: none;
+  }
+}
+@media (max-width: 1500px) {
+  .chead .cunread .word {
+    display: none;
+  }
+}
 /* A change that couldn't be read again, said beside its count */
 .cstale {
   display: inline-flex;

@@ -9,6 +9,7 @@ import {
   parts,
   quiet,
   unanswered,
+  marked,
   wordsOf,
 } from "../src";
 import type { DocChange, Doubted, Review } from "../src";
@@ -194,20 +195,50 @@ describe("body: a PR body's parts", () => {
     );
     const files =
       "<details>\n<summary>+1 −0</summary>\n<pre>\na\n</pre>\n</details>";
+    const part = `${body}\n${files}`;
     expect(
-      wordsOf(`What it does.\n\nMore.\n\n${body}\n${files}\n\nBy me.\n`)
-    ).toEqual({
-      close: "By me.",
-      words: "What it does.\n\nMore.",
+      wordsOf(`What it does.\n\nMore.\n\n${marked(part)}\n\nBy me.\n`)
+    ).toEqual({ close: "By me.", sure: true, words: "What it does.\n\nMore." });
+    // GitHub's editor writes its own line ends; a word of someone's in treefy's part is said
+    const saved = `Why.\n\n${marked(part)}\n`.replaceAll("\n", "\r\n");
+    expect(wordsOf(saved).sure).toBe(true);
+    expect(
+      wordsOf(
+        saved.replace(
+          "## Flags",
+          "## For ops\r\n\r\nStop it first.\r\n\r\n## Flags"
+        )
+      )
+    ).toEqual({ close: "", sure: false, words: "Why." });
+    // Headings of the author's own, in the words treefy has for its
+    const own =
+      "What it does.\n\n## Flow\n\nIt starts at the kettle.\n\n## Flags\n\nTwo.\n\n## Changed files\n\nTwo of note.";
+    expect(wordsOf(`${own}\n\n${marked(part)}\n`)).toEqual({
+      close: "",
+      sure: true,
+      words: own,
     });
-    // As bodies were before the folds, and one treefy never wrote
+    expect(wordsOf(own)).toEqual({ close: "", sure: false, words: own });
+  });
+
+  test("a body from before the marks: its own words where treefy's sections stand alone, else unsure", () => {
+    const { body } = parts(changed);
+    const old = (more = "") =>
+      `Why.\n\n${body.replace("## Changed files", `${more}## Changed files`)}\n<pre>\na\n</pre>\n\nBy me.\n`;
+    expect(wordsOf(old())).toEqual({
+      close: "By me.",
+      sure: true,
+      words: "Why.",
+    });
+    expect(wordsOf(old("## For ops\n\nStop it first.\n\n")).sure).toBe(false);
     expect(
       wordsOf(
         "Why.\n\n## Flags\n\nNone.\n\n## Changed files\n\n<pre>\na\n</pre>\n\nBy me."
       )
-    ).toEqual({ close: "By me.", words: "Why." });
+    ).toEqual({ close: "By me.", sure: true, words: "Why." });
     expect(wordsOf("Just words.\n")).toEqual({
       close: "",
+      sure: true,
       words: "Just words.",
     });
   });

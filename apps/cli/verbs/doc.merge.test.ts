@@ -52,9 +52,38 @@ test("treefy doc merge settles the tree docs in conflict by their nodes and stag
   expect(readFileSync(join(dir, "docs/b.md"), "utf-8")).toContain("<<<<<<<");
 });
 
+test("a doc whose name reads as a pattern stages itself alone, and one both sides added is left, said so", () => {
+  const dir = fx.repo({
+    "docs/[ab].md": doc("└── send"),
+    "docs/a.md": doc("└── send"),
+  });
+  fx.branch(dir, "wt/theirs", {
+    "docs/[ab].md": doc("├── send", "└── retry"),
+    "docs/a.md": doc("└── send → twice"),
+    "docs/new.md": doc("└── one"),
+  });
+  fx.commit(dir, {
+    "docs/[ab].md": doc("├── send", "└── stop"),
+    "docs/a.md": doc("└── send → once"),
+    "docs/new.md": doc("└── two"),
+  });
+  spawnSync("git", ["-C", dir, "merge", "wt/theirs"], { env: process.env });
+  const [, out] = run(["doc", "merge"], dir);
+  expect(out).toContain("docs/[ab].md: merged and staged");
+  expect(out).toContain("docs/new.md: left as it is, both sides added it");
+  expect(open(dir)).toEqual(["docs/a.md", "docs/new.md"]);
+});
+
 test("a doc settled by hand is never written over, and one in no conflict is refused", () => {
   const dir = stopped();
   const mine = doc("├── send", "├── stop", "└── retry, by hand");
+  // Begun, with a marker still in it
+  const begun = `${readFileSync(join(dir, "docs/a.md"), "utf-8")}\nA word of mine.\n`;
+  writeFileSync(join(dir, "docs/a.md"), begun);
+  expect(run(["doc", "merge", "docs/a.md"], dir)[1]).toContain(
+    "someone has begun to settle it"
+  );
+  expect(readFileSync(join(dir, "docs/a.md"), "utf-8")).toBe(begun);
   writeFileSync(join(dir, "docs/a.md"), mine);
   expect(run(["doc", "merge", "docs/a.md"], dir)[1]).toContain(
     "someone has settled it"

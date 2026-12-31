@@ -16,7 +16,7 @@ The repo: Orkide's monorepo with treefy's history merged in, treefy's parts its 
 │   │     its verbs each a module beside its test, what two use in shared/, treefy.ts parsing and dispatching (ADR-105) (apps/cli/treefy.ts, apps/cli/shared/repo.ts)
 │   │     treefy diff <before> <after>: a diff block for each tree that changed, its trees each fenced block's, or the whole file's (apps/cli/verbs/diff.ts#compare, apps/cli/verbs/diff.ts#trees)
 │   │     treefy doc add, doc edit and section set: a tree doc written through treefy, its tree, title or a section's words, checked, then its flags (apps/cli/verbs/doc.ts#docOf, apps/cli/verbs/doc.ts#sectionOf) ← see [[docs/agents]]
-│   │     treefy doc merge: the tree docs a merge or a rebase left in conflict, merged by their nodes and staged; what both sides changed is left, named (ADR-179, apps/cli/verbs/doc.merge.ts#mergeHere)
+│   │     treefy doc merge: the tree docs a merge or a rebase left in conflict, merged by their nodes and staged; what both sides changed is left, named, and so is a doc that isn't as git left it, someone's work begun (ADR-179, apps/cli/verbs/doc.merge.ts#mergeHere, apps/cli/verbs/doc.merge.ts#asGitLeft)
 │   │     treefy init: a repo with no tree doc gets its root tree, a first flow and the store; whether the treefy plugin is on (apps/cli/verbs/init.ts#initOf) ← see [[docs/agents]]
 │   │     treefy clean and remove: the store kept, what's stale listed and deleted with --yes, the store removed once confirmed (apps/cli/verbs/clean.ts#cleanOf, apps/cli/verbs/clean.ts#removeOf) ← see [[docs/notes]]
 │   └── The app → treefy app: the server over git and gh, and the Preact app it serves ← see [[docs/web]]

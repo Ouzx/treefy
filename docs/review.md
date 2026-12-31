@@ -76,6 +76,7 @@ Legend: ① must read
 │   │     (each repo's root: packages/core/src/links.ts#rootDoc; the docs the review leaves out: packages/core/src/review/flags.ts#cutOff)
 │   └── Two worktrees changing one tree doc → packages/core/src/review/flags.ts#overlaps
 │         only a node or a section both change in two ways, each named; what the two make one of by themselves is nothing to say, nor a branch a week behind (ADR-175, packages/core/src/merged.ts#mergeDocs)
+│         what can't be told is asked, by name: an order of each side's own, a node moved to two places, steps each numbered their way, two new sections of one name (packages/core/src/merged.ts)
 │         a submodule whose git folder is absorbed read as its checkout, on every git (packages/core/src/review/repo.ts#worktrees)
 ├── 7. What there is to review here → packages/core/src/review/catalog.ts#catalog
 │   ├── Each branch with changes, across the repo and its submodules

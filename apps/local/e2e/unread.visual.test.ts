@@ -12,7 +12,7 @@ test("the files a pre-review says nothing of are a quiet line on Review, the Wiz
 }) => {
   const entry = `commit:${process.env.TREEFY_E2E_SHELVES}`;
   const at = `entry=${encodeURIComponent(entry)}`;
-  const line = page.locator(".cstale", { hasText: "not pre-reviewed" });
+  const line = page.locator(".cunread");
   await open(page, `#diff?${at}`);
   await expect(line).toHaveCount(0);
   savePrereview(
@@ -33,9 +33,9 @@ test("the files a pre-review says nothing of are a quiet line on Review, the Wiz
   );
   for (const view of ["review", "wizard", "diff"]) {
     await open(page, `#${view}?${at}`);
-    await expect(line).toContainText("1 file not pre-reviewed");
+    await expect(line).toHaveAccessibleName("Show the 1 file not pre-reviewed");
   }
-  await line.getByRole("button").click();
+  await line.click();
   await page.locator(".sheet .unread-f", { hasText: "src/shelves.ts" }).click();
   await expect(page.locator(".sheet")).toHaveCount(0);
   await expect(page).toHaveURL(/#diff\?.*file=src%2Fshelves\.ts/);

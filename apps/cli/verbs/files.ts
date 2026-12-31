@@ -113,17 +113,19 @@ export function files(base: string, url: string, room = Infinity, dir = ".") {
 const FOLD = 100;
 
 /**
- * Puts the tree under a PR body's `## Changed files` heading, so the lines that close the body stay last: the tree `treeIn` gives for the
+ * Puts the tree under a PR body's last `## Changed files` heading, as one before it is the author's own, so the lines that close the body stay last: the tree `treeIn` gives for the
  * characters GitHub's limit leaves it.
  */
 export function into(body: string, treeIn: (room: number) => string) {
   const text = readFileSync(body, "utf-8");
-  const out = text.replace(/^## Changed files$/m, (heading) => {
+  const at = [...text.matchAll(/^## Changed files$/gm)].at(-1)?.index ?? 0;
+  const tail = text.slice(at).replace(/^## Changed files$/m, (heading) => {
     const tree = treeIn(LIMIT - text.length - FOLD).trimEnd();
     // Its first line says how much it is: that line alone, till it's opened (ADR-176)
     const says = /^Changed files \.+ (.+)$/m.exec(tree)?.[1] ?? "";
     return `${heading}\n\n<details>\n<summary>${says}</summary>\n${tree}\n</details>`;
   });
+  const out = text.slice(0, at) + tail;
   if (out === text) {
     throw new Error(`${body} has no "## Changed files" heading`);
   }

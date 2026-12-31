@@ -37,13 +37,21 @@ export function unsaid(
         : []
     )
   );
-  const named = pre.steps.flatMap(({ at: { file } }) => file ?? []);
+  const paths = r.files.map((f) => f.path);
+  // By its whole path, else by the end of one, as a repo inside a workspace names its own
+  const named = new Set(
+    pre.steps.flatMap(({ at: { file } }) =>
+      file === undefined || paths.includes(file)
+        ? (file ?? [])
+        : paths.filter((p) => p.endsWith(`/${file}`))
+    )
+  );
   const free = new Map(r.needless?.map((n) => [n.file, n.hunks.length]));
   return r.files.filter(
     (f) =>
       !/\.md$/i.test(f.path) &&
       !said.has(f.path) &&
-      !named.some((x) => x === f.path || f.path.endsWith(`/${x}`)) &&
+      !named.has(f.path) &&
       (free.get(f.path) ?? 0) < Math.max(1, f.hunks.length)
   );
 }

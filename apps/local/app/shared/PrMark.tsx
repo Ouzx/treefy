@@ -82,6 +82,7 @@ export const NoPrYet = ({ entry, size }: { entry: string; size?: number }) => (
   <>
     {noPrYet(entry).map((p) => (
       <span class="prr noyet" key={p.id}>
+        {" "}
         <PrMark prs={[p]} size={size} />
         {repoName(p.repo)} · no PR yet
       </span>

@@ -132,7 +132,8 @@ export function Chain({
       >
         {pr ? (
           <span class="chn-id">
-            <PrRefs prs={prs} size={15} /> <NoPrYet entry={id!} size={15} />
+            <PrRefs prs={prs} size={15} />
+            <NoPrYet entry={id!} size={15} />
           </span>
         ) : (
           <EntryIcon entry={entry} size={15} />
