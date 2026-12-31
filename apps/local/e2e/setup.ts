@@ -11,12 +11,38 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
 
 import { fresh } from "../build";
 import { saveTaskLine, savePrereview, saveTour } from "../shared/notes";
 import { bakehouse } from "./bakehouse";
 
 const local = join(import.meta.dirname, "..");
+
+/** A picture that can be drawn: grey, `wide` by `high` px. */
+function png(wide: number, high: number) {
+  const part = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const [long, sum] = [Buffer.alloc(4), Buffer.alloc(4)];
+    long.writeUInt32BE(data.length);
+    sum.writeUInt32BE(crc32(body));
+    return Buffer.concat([long, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(wide);
+  head.writeUInt32BE(high, 4);
+  // 8 bits a pixel, grey; each row after a byte that says it's written plain
+  head[8] = 8;
+  const rows = Array.from({ length: high }, () =>
+    Buffer.concat([Buffer.alloc(1), Buffer.alloc(wide, 160)])
+  );
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    part("IHDR", head),
+    part("IDAT", deflateSync(Buffer.concat(rows))),
+    part("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 /** Before the checks: the app built when its build is old, once for every worker. */
 export default function build() {
@@ -263,6 +289,74 @@ export async function serve() {
   git("add", "-A");
   git("commit", "-qm", "chore: the old docs to the archive");
   process.env.TREEFY_E2E_MOVED = String(git("rev-parse", "HEAD")).trim();
+  // A big change whose first nodes name what has little or nothing to draw: docs moved as they are, pictures, an empty file, a script
+  // made executable, files of one line; then long ones, 220 files in all
+  const attic = (at: string) => join(repo, "attic", at);
+  const jars = Array.from({ length: 20 }, (_, d) =>
+    Array.from({ length: 10 }, (_, f) => `jars${d}/jar${f}.ts`)
+  );
+  const jar = (at: string, long: number, step = 1) =>
+    writeFileSync(
+      attic(at),
+      `${Array.from({ length: long }, (_, i) => `export const jar${i} = ${i * step};`).join("\n")}\n`
+    );
+  for (const [d] of jars.entries()) {
+    execFileSync("mkdir", ["-p", attic(`jars${d}`)]);
+  }
+  for (let i = 0; i < 6; i++) {
+    jar(`moved${i}.ts`, 30, i + 2);
+  }
+  writeFileSync(attic("run.sh"), "#!/bin/sh\necho steep\n");
+  git("add", "-A");
+  git("commit", "-qm", "feat: what goes to the attic");
+  execFileSync("mkdir", ["-p", attic("old")]);
+  for (let i = 0; i < 6; i++) {
+    git("mv", `attic/moved${i}.ts`, `attic/old/moved${i}.ts`);
+    writeFileSync(attic(`line${i}.ts`), `export const line${i} = ${i};\n`);
+  }
+  for (const [name, wide, high] of [
+    ["shelf", 640, 900],
+    ["cup", 24, 24],
+  ] as const) {
+    writeFileSync(attic(`${name}.png`), png(wide, high));
+  }
+  writeFileSync(attic("tea.bin"), Buffer.from([0, 1, 2, 0, 255]));
+  writeFileSync(attic("empty.txt"), "");
+  chmodSync(attic("run.sh"), 0o755);
+  for (const [d, files] of jars.entries()) {
+    for (const [f, at] of files.entries()) {
+      jar(at, f === 0 ? 260 : 6 + d);
+    }
+  }
+  const named = (name: string, files: string[]) =>
+    `├── ${name} → ${files.map((x) => `attic/${x}`).join(", ")}`;
+  const six = [0, 1, 2, 3, 4, 5];
+  writeFileSync(
+    join(repo, "docs/attic.md"),
+    `${[
+      "# The attic",
+      "",
+      "```tree",
+      "The attic: what is kept, and where",
+      named(
+        "Moved as they are",
+        six.map((i) => `old/moved${i}.ts`)
+      ),
+      named("Pictures of it", ["shelf.png", "cup.png", "tea.bin"]),
+      named("Nothing in it yet", ["empty.txt"]),
+      named("Its script", ["run.sh"]),
+      named(
+        "One line each",
+        six.map((i) => `line${i}.ts`)
+      ),
+      ...jars.map((files, d) => named(`Shelf ${d}`, files)),
+      "└── And that is all",
+      "```",
+    ].join("\n")}\n`
+  );
+  git("add", "-A");
+  git("commit", "-qm", "feat: the attic");
+  process.env.TREEFY_E2E_ATTIC = String(git("rev-parse", "HEAD")).trim();
   // A must-read node, its code changed: what the Wizard marks with its step, and a check of many leaves
   git("checkout", "-q", "--detach", "main");
   writeFileSync(

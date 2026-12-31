@@ -85,7 +85,7 @@ interface Block {
 
 function blocksOf(page: readonly Piece[], u: Units): Block[] {
   const done = (x: Item) => marks.value.has(u.change.get(x.key) ?? "");
-  const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? 0) + 1;
+  const lines = (x: Item) => (x.f.hunks[x.i]?.lines.length ?? -1) + 1;
   const words = (p: Piece, over?: Piece) => {
     const led = p.level === "node" && over?.level === "flow" && over.bare;
     const high = { flow: 124, node: 92, short: 60 }[p.level];

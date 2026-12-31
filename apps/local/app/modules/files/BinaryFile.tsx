@@ -96,29 +96,41 @@ export function ImageFile({
   status?: string;
   at?: { entry: string; side: Side };
 }) {
-  const sides = imageSides(at && status);
   return (
     <div class="imgfile">
-      <div class={`img-sides ${sides.length > 1 ? "two" : ""}`}>
-        {sides.map((side) => (
-          <ImageSide
-            key={side ?? "disk"}
-            path={side === "base" ? (from ?? path) : path}
-            at={at && side && { entry: at.entry, side }}
-            label={
-              side &&
-              (sides.length > 1
-                ? side === "base"
-                  ? "Before"
-                  : "After"
-                : side === "base"
-                  ? "Deleted"
-                  : "Added")
-            }
-          />
-        ))}
-      </div>
+      <ImageSides path={path} from={from} status={status} at={at} />
       <OpenFile path={path} at={at} />
+    </div>
+  );
+}
+
+/** An image's sides alone, as a change's card shows them too (modules/review/ChangeCard.tsx). */
+export function ImageSides({
+  path,
+  from,
+  status,
+  at,
+}: Parameters<typeof ImageFile>[0]) {
+  const sides = imageSides(at && status);
+  return (
+    <div class={`img-sides ${sides.length > 1 ? "two" : ""}`}>
+      {sides.map((side) => (
+        <ImageSide
+          key={side ?? "disk"}
+          path={side === "base" ? (from ?? path) : path}
+          at={at && side && { entry: at.entry, side }}
+          label={
+            side &&
+            (sides.length > 1
+              ? side === "base"
+                ? "Before"
+                : "After"
+              : side === "base"
+                ? "Deleted"
+                : "Added")
+          }
+        />
+      ))}
     </div>
   );
 }

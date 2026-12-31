@@ -20,7 +20,9 @@ import { Minimap } from "../../shared/Minimap";
 import { keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, splitPath } from "../../shared/util";
-import { active, marks, prereviews, settings } from "../../store";
+import { active, marks, prereviews, settings, shown, src } from "../../store";
+import { imageType } from "../../types";
+import { ImageSides } from "../files/BinaryFile";
 import type { Item } from "./cards";
 import { LeftOut, useGaps, useNear } from "./gaps";
 import { Lines } from "./Lines";
@@ -203,9 +205,14 @@ function Card({
     [parts, placed, doubted]
   );
   const inner = useRef<HTMLDivElement>(null);
+  // A picture is drawn as Files draws it; with no line of its own and no picture, the header says all there is
+  const entry = shown.value;
+  const picture = !!(f.binary && entry && imageType(f.path) && src.value.image);
+  const some = parts.length > 0 || picture;
   const { check, dedent, fold, tabWidth } = settings.value;
   const shut = done && !stays && fold;
-  const [open, setOpen] = useState(!shut);
+  const [unfolded, setOpen] = useState(!shut);
+  const open = unfolded && some;
   // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
   // and folds in a frame, and an ease over its whole height would only slide past them
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
@@ -320,7 +327,7 @@ function Card({
     >
       <div
         class="ch"
-        title={open ? "Fold it to this line" : "Unfold it"}
+        title={open ? "Fold it to this line" : some ? "Unfold it" : undefined}
         // Two zones: its check's, at the right end, or the left where the Lab has it, marks it; the rest folds it, as a reviewed one folded shut opens to be read again,
         // its mark kept. Its buttons keep their own press. Presses in a row pick no words, as a double or triple click would
         onMouseDown={(e) => e.detail > 1 && e.preventDefault()}
@@ -333,7 +340,7 @@ function Card({
           if (open) {
             keepBelow(card.current, big ? 0 : 350);
           }
-          setOpen(!open);
+          setOpen(!unfolded);
         }}
       >
         {check === "left" && zone}
@@ -383,7 +390,15 @@ function Card({
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
             style={cut ? { "--cut": String(cut) } : undefined}
           >
-            {settings.value.minimap !== "off" && (
+            {picture && (
+              <ImageSides
+                path={f.path}
+                from={f.from}
+                status={f.status}
+                at={{ entry, side: "head" }}
+              />
+            )}
+            {parts.length > 0 && settings.value.minimap !== "off" && (
               <Minimap
                 of={inner}
                 parts={mapParts}

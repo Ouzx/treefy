@@ -109,8 +109,23 @@
     opacity var(--duration-fast) var(--ease-smooth-out);
 }
 .cbody > div {
+  /* Its minimap's room and the margin that takes it back stay in it: past its end, the strip's own height would be the body's, which
+     the strip is as long as */
+  display: flow-root;
   min-height: 0;
   overflow: clip;
+}
+/* A picture in a card: its stage as high before it's read as after, so nothing under it moves as it comes */
+.cbody .img-sides {
+  box-sizing: border-box;
+  padding: 12px;
+}
+.cbody .img-stage {
+  box-sizing: border-box;
+  height: 320px;
+}
+.cbody .img-stage img {
+  max-height: 286px;
 }
 /* Its code scrolls sideways as one (ADR-123): every block in it, the lines around its changes and each change's, as wide as its
    widest line, so each row's color runs the whole way and the blocks move together, one scrollbar at its foot; up and down, the
