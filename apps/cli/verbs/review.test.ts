@@ -77,6 +77,9 @@ describe("treefy review", () => {
       t(
         "## Flow",
         "",
+        "<details>",
+        "<summary>1 flow: Uploads</summary>",
+        "",
         "### docs/job.md: Uploads (modified)",
         "",
         "```diff",
@@ -89,6 +92,8 @@ describe("treefy review", () => {
         "```diff",
         "+One upload.",
         "```",
+        "",
+        "</details>",
         "",
         "## Flags",
         "",
@@ -116,7 +121,7 @@ describe("treefy review", () => {
     });
     const body = treefy(["review", "--body", "wt/big"], dir);
     expect(body).toContain(
-      "## Flow\n\n_The flows of `docs/b.md` are in the comments below, each headed Flow, continued: a PR body holds at most 65,536 characters._\n\n### docs/a.md: A (added)"
+      "## Flow\n\n_The flows of `docs/b.md` are in the comments below, each headed Flow, continued: a PR body holds at most 65,536 characters._\n\n<details>\n<summary>1 flow: A</summary>\n\n### docs/a.md: A (added)"
     );
     expect(body).not.toContain("### docs/b.md");
     const out = fx.scratch();

@@ -1,9 +1,18 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { idOf, once, stepIn, stepText } from "@treefy/core";
-import type { Anchor, Tour, TourStep } from "@treefy/core";
+import {
+  idOf,
+  once,
+  plural,
+  review,
+  stepIn,
+  stepText,
+  unsaid,
+} from "@treefy/core";
+import type { Anchor, Target, Tour, TourStep } from "@treefy/core";
 import { io } from "@treefy/local/shared/io";
+import { linkedRepos } from "@treefy/local/shared/links";
 import {
   changeTour,
   dropFile,
@@ -61,11 +70,22 @@ export async function tourOf(
     return tourText((await savedAt(dir, word, pre)).saved);
   }
   const { root, store, target } = await changeAt(dir, word);
-  (pre ? savePrereview : saveTour)(
-    store,
-    await tourFor(io, root, target, md, pre)
-  );
-  return `Saved the ${WHAT[kindOf(pre)]} for ${idOf(target)}.`;
+  const made = await tourFor(io, root, target, md, pre);
+  (pre ? savePrereview : saveTour)(store, made);
+  return `Saved the ${WHAT[kindOf(pre)]} for ${idOf(target)}.${pre ? await unsaidOf(root, store, target, made) : ""}`;
+}
+
+/** What a pre-review says nothing of, told as it's saved, while the agent that wrote it can still read it (ADR-177). */
+async function unsaidOf(
+  root: string,
+  store: string,
+  target: Target,
+  made: Pick<Tour, "steps">
+) {
+  const left = unsaid(await review(io, root, target, linkedRepos(store)), made);
+  return left.length
+    ? `\nIt says nothing of ${plural(left.length, "changed file")}, and the person is told so: ${left.map((f) => f.path).join(", ")}. Read each, and add its call with treefy prereview add.`
+    : "";
 }
 
 /** The change a word names, and the places these name in it, each checked as a tour's are: `<doc>#<label>`, or a file with its lines or a symbol. */
@@ -273,6 +293,11 @@ async function walked(words: string[], ctx: Ctx, pre: boolean) {
     v.of,
     pre
   );
+  const beyond = pre
+    ? await savedAt(dir, v.of, pre).then(async ({ root, store, target }) =>
+        (await unsaidOf(root, store, target, next)).replace(/^\n(.+)$/, "$1\n")
+      )
+    : "";
   return show(
     v.json,
     next,
@@ -281,7 +306,7 @@ async function walked(words: string[], ctx: Ctx, pre: boolean) {
         .map((s, i) => `${i + 1}. ${s.title}`)
         .join(
           ", "
-        )}.\n${lost ? `Steps that name nothing now, to set right:\n${lost}\n` : ""}`
+        )}.\n${lost ? `Steps that name nothing now, to set right:\n${lost}\n` : ""}${beyond}`
   );
 }
 /** Whether what's given to set is a whole one: nothing or `-`, read from stdin, or its Markdown, which starts with its title. */
@@ -304,6 +329,6 @@ A step goes by its title, or its number from 1. get prints what set takes back.
 export const prereview = walk(
   true,
   "a fresh agent's ✓, ? or ✗ on each place of a change, whole or one step of it",
-  `Written by an agent that didn't make the change, as a tour whose every step is a call on its place: "## ✓ <title>" fine to skim, "## ? <title>" worth a look, "## ✗ <title>" wrong, with at: or code: under it and why. The "# <title>" judges the whole change in a line.
+  `Written by an agent that didn't make the change, as a tour whose every step is a call on its place: "## ✓ <title>" fine to skim, "## ? <title>" worth a look, "## ✗ <title>" wrong, with at: or code: under it and why. The "# <title>" judges the whole change in a line. Read the code before the flows, and say what no flow covers: a flow is its author's account, and misses what they missed. Saved, it names the changed files it says nothing of.
 A step goes by its title, its call left out, or its number from 1. treefy tour --help has the shape of a step.`
 );

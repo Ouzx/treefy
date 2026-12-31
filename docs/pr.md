@@ -8,12 +8,14 @@ A pull request's flow: every PR carries the flows it changes, their changes mark
 │   ├── No tree doc touched → no `## Flow`
 │   ├── Flows past half a body's room → the rest in comments headed Flow, continued, each within GitHub's limit, a doc never cut; `treefy review --comments <folder>` writes each → packages/core/src/body.ts#parts, apps/cli/verbs/review.ts#prPartsOf
 │   └── A workspace's own PR → each repo with a PR of its own for the branch linked, its flows left to that PR → apps/cli/shared/repo.ts#elsewhereOf
-├── 2. The body → what changed and why on top, an answer after each flag, the closing lines last
+├── 2. The body → its author's words on top, the generated parts folded under them, an answer after each flag, the closing lines last
+│   ├── The author's words → what it does, three places to look first at most, what was checked and what wasn't; past 1,500 characters, treefy check and treefy pr write say so (ADR-176, packages/core/src/body.ts#wordsOf, apps/cli/verbs/pr.write.ts#tooLong)
 │   ├── A flag left unanswered → no PR → packages/core/src/body.ts#unanswered
 │   │     treefy check lists forty at most, then how many more, as many files no node explains is often a folder .gitignore should leave out (apps/cli/verbs/check.ts#SHOWN)
 │   │     each answer read back by its flag (packages/core/src/body.ts#answered)
 │   └── A PR stacked on another → written and checked against its own base: treefy review --body and treefy check <body> commit:<base>..<head>, the changed files listed against that base → apps/cli/shared/repo.ts#folder, apps/cli/verbs/ready.ts#readyOf
-├── 3. Open the PR → `gh pr create`, then each flow comment with `gh pr comment`
+├── 3. Open the PR, or write its text again → `treefy pr write`, in one go: the words, the flows, the flags, the files, and the comments the flows go on in (ADR-176) → apps/cli/verbs/pr.write.ts#writePr
+│     nothing sent while a flag is unanswered or origin lacks the branch as it is here; with no words given, the ones it has stay
 │     before it, each commit: the commit-msg hook's treefy check --commit <message file>, the flags of what's staged, reviewed as the commit it makes, each fixed or answered → apps/cli/verbs/commit.ts#commitFlags
 │     answered under a "Flags answered:" paragraph, a line naming the flag's place before its ": " as a token, a file or a doc › node, a doc's node by its label's words before " · " too; git's comment lines and what follows its scissors line answer nothing (apps/cli/verbs/commit.ts#answers, apps/cli/verbs/commit.ts#answeredIn, apps/cli/verbs/commit.ts#placeOf)
 │     what's left unstaged doesn't count, and a doc the commit leaves alone does once the commit breaks its reference; a merge's commit goes through (apps/cli/verbs/commit.ts, apps/cli/treefy.ts)

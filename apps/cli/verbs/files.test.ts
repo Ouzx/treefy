@@ -76,10 +76,13 @@ test('given a PR body, treefy files writes the tree under its "## Changed files"
       "",
       "## Changed files",
       "",
+      "<details>",
+      "<summary>+1 −1</summary>",
       "<pre>",
       "Changed files ... +1 −1",
       `└── ${link}job.ts</a> ... +1 −1`,
       "</pre>",
+      "</details>",
       "",
       "Closes #12",
       ""
@@ -163,29 +166,36 @@ test("a PR body holds GitHub's 65,536 characters at most: the tree goes in with 
     expect(treefy(["files", "main", url, body], dir)).toBe("");
     return [
       readFileSync(body, "utf-8"),
-      text.replace(head, () => `${head}\n\n${tree}`),
+      text.replace(
+        head,
+        () =>
+          `${head}\n\n<details>\n<summary>+301 −1</summary>\n${tree}\n</details>`
+      ),
     ] as const;
   };
-  // Exactly at the limit, the tree and the blank line before it counted: every link, byte for byte
-  const [fits, whole] = into(65_536 - tree.length - 2);
+  // While it fits, the 100 characters its fold may take counted: every link, byte for byte
+  const [fits, whole] = into(65_536 - tree.length - 100);
   expect(fits).toBe(whole);
-  expect(fits).toHaveLength(65_536);
-  const [plain] = into(65_536 - tree.length - 1);
+  expect(fits.length).toBeLessThanOrEqual(65_536);
+  const [plain] = into(65_536 - tree.length - 99);
   expect(plain.length).toBeLessThan(65_536);
   expect(plain).not.toContain("<a href");
   expect(plain).toContain("\n│   ├── part-7.ts .... +1 −0\n");
-  expect(plain.endsWith("</pre>\n\nCloses #12\n")).toBe(true);
+  expect(plain.endsWith("</pre>\n</details>\n\nCloses #12\n")).toBe(true);
   const [folders] = into(65_000);
   expect(folders).toContain(
     t(
       head,
       "",
+      "<details>",
+      "<summary>+301 −1</summary>",
       "<pre>",
       "Changed files ... +301 −1",
       "├── src/a ............ 200 files, +200 −0",
       "├── src/b ............ 100 files, +100 −0",
       "└── the top folder ... 1 file, +1 −1",
       "</pre>",
+      "</details>",
       "",
       "Closes #12",
       ""

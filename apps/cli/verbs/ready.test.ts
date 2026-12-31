@@ -787,7 +787,7 @@ describe("treefy notes and treefy tour", () => {
     ).replace(/^(- notes\.txt: .*)$/m, "$1 → a note");
     expect(whole).toContain(`- app/${APP} → a call only\n`);
     expect(whole).toContain(
-      "## Flow\n\n- app: its flows are in its own PR, https://github.com/o/app/pull/2\n\n### lib/docs/job.md"
+      "## Flow\n\n- app: its flows are in its own PR, https://github.com/o/app/pull/2\n\n<details>\n<summary>1 flow: "
     );
     said(whole);
     // The workspace's pointer to a repo needs no node by rule, counted by kind; its note's flag, its agent's word

@@ -99,7 +99,7 @@ export const wordsOf = async (ctx: Ctx, given?: string) =>
 
 /** Whether a call's first word is one that changes a thing. */
 export const changes = (words: readonly string[]) =>
-  ["add", "set", "edit", "move", "delete"].includes(words[0] ?? "");
+  ["add", "set", "edit", "move", "delete", "write"].includes(words[0] ?? "");
 /** Whether a call has one of these options. */
 export const has = (words: readonly string[], ...options: string[]) =>
   words.some((w) => options.includes(w.split("=")[0]!));

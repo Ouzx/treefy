@@ -9,6 +9,7 @@ import {
   parts,
   quiet,
   unanswered,
+  wordsOf,
 } from "../src";
 import type { DocChange, Doubted, Review } from "../src";
 
@@ -136,6 +137,9 @@ describe("body: a PR body's parts", () => {
       body: [
         "## Flow",
         "",
+        "<details>",
+        "<summary>1 flow: Brewing @<!-- -->home</summary>",
+        "",
         "### docs/brew.md: Brewing @<!-- -->home (renamed from docs/tea.md)",
         "",
         "Brewing",
@@ -156,6 +160,8 @@ describe("body: a PR body's parts", () => {
         "+Why it brews",
         "```",
         "",
+        "</details>",
+        "",
         "## Flags",
         "",
         "- src/log.ts: 1 hunk no node explains",
@@ -174,6 +180,36 @@ describe("body: a PR body's parts", () => {
     expect(flows(changed, "##")[0]).toBe(
       "## docs/brew.md: Brewing @home (renamed from docs/tea.md)"
     );
+  });
+
+  test("an author's own words are told from what treefy writes, whatever closes the body after it (ADR-176)", () => {
+    const { body } = parts(
+      changed,
+      [],
+      {},
+      { [changed.flags[0]!.text]: "why" }
+    );
+    expect(body).toContain(
+      "- docs/brew.md › heat: @<!-- -->kettle backs no code\n\n<details>\n<summary>1 answered</summary>\n\n- src/log.ts: 1 hunk no node explains → why\n\n</details>\n"
+    );
+    const files =
+      "<details>\n<summary>+1 −0</summary>\n<pre>\na\n</pre>\n</details>";
+    expect(
+      wordsOf(`What it does.\n\nMore.\n\n${body}\n${files}\n\nBy me.\n`)
+    ).toEqual({
+      close: "By me.",
+      words: "What it does.\n\nMore.",
+    });
+    // As bodies were before the folds, and one treefy never wrote
+    expect(
+      wordsOf(
+        "Why.\n\n## Flags\n\nNone.\n\n## Changed files\n\n<pre>\na\n</pre>\n\nBy me."
+      )
+    ).toEqual({ close: "By me.", words: "Why." });
+    expect(wordsOf("Just words.\n")).toEqual({
+      close: "",
+      words: "Just words.",
+    });
   });
 
   test("no flow touched, no ## Flow; no flag, None.", () => {
@@ -244,7 +280,7 @@ describe("a PR's flows past GitHub's 65,536 characters (ADR-128)", () => {
       lib: "https://github.com/o/lib/pull/7",
     });
     expect(body).toContain(
-      "## Flow\n\n- lib: its flows are in its own PR, https://github.com/o/lib/pull/7\n\n### docs/index.md"
+      "## Flow\n\n- lib: its flows are in its own PR, https://github.com/o/lib/pull/7\n\n<details>\n<summary>1 flow: "
     );
     expect(body).not.toContain("lib/docs/job.md");
   });

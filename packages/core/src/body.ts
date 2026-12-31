@@ -25,6 +25,9 @@ export const WORD = { "+": "added", "-": "removed", "~": "changed" } as const;
 export const quiet = (text: string) =>
   text.replaceAll(/(`[^`]*`)|@/g, (_, code?: string) => code ?? "@<!-- -->");
 
+/** Words in HTML, as a folded part's line is. */
+const html = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+
 /** A tree doc as a review shows it, under a heading of `level`: its tree diff, then each section that changed. `q` writes the words outside code. */
 const flow = (d: DocChange, level: string, q = (x: string) => x) => [
   `${level} ${q(`${d.path}: ${d.title}`)} (${d.status}${d.from ? ` from ${q(d.from)}` : ""})`,
@@ -63,6 +66,56 @@ export const flagged = (
   "",
 ];
 
+/** Part of a body folded to a line on GitHub, what's in it still Markdown. */
+const folded = (says: string, lines: readonly string[]) => [
+  "<details>",
+  `<summary>${says}</summary>`,
+  "",
+  ...lines,
+  ...(lines.at(-1) === "" ? [] : [""]),
+  "</details>",
+  "",
+];
+/** A PR body's flags: the open ones to be seen, the answered ones folded (ADR-176). */
+function flagsOf(r: Review, said: Readonly<Record<string, string>>) {
+  const [open, done] = [false, true].map((x) =>
+    flagged(
+      { ...r, flags: r.flags.filter((f) => !!said[f.text] === x) },
+      quiet,
+      said
+    ).slice(2, -1)
+  ) as [string[], string[]];
+  const n = r.flags.filter((f) => said[f.text]).length;
+  return [
+    "## Flags",
+    "",
+    ...(open.length && (open[0] !== "None." || !n) ? [...open, ""] : []),
+    ...(n ? folded(`${n} answered`, done) : []),
+  ];
+}
+
+/** The headings treefy writes in a PR's body, each on a line of its own. */
+const OURS = /^## (?:Flow|Flags|Doubts|Changed files)[ \t]*$/m;
+/** An author's own words in a PR's body: what stands before treefy's first section, and what closes the body after its last. */
+export function wordsOf(body: string) {
+  const at = body.search(OURS);
+  if (at === -1) {
+    return { close: "", words: body.trim() };
+  }
+  const last = body
+    .slice(at)
+    .split(/^## Changed files[ \t]*$/m)
+    .at(-1)!;
+  // The list under it is one block of HTML, and the rest is the author's
+  const rest = last.replace(/^\s*<(pre|details)>[^]*?\n<\/\1>[ \t]*$/m, "");
+  return {
+    close: OURS.test(body) && last !== body.slice(at) ? rest.trim() : "",
+    words: body.slice(0, at).trim(),
+  };
+}
+/** The most of an author's own words in a PR's body, in characters: past it, the reader looks for what to know first (ADR-176). */
+export const WORDS = 1500;
+
 /** Where the agent was unsure, one a line: its place and why. */
 const doubted = (list: Doubted[]) =>
   list.length
@@ -100,12 +153,12 @@ export const parts = (
   const away = Object.entries(elsewhere);
   const docs = r.docs
     .filter((d) => !away.some(([path]) => d.path.startsWith(`${path}/`)))
-    .map((d) => ({ path: d.path, lines: flow(d, "###", quiet) }));
-  const rest = [
-    ...flagged(r, quiet, said),
-    ...doubted(doubts),
-    "## Changed files",
-  ];
+    .map((d) => ({
+      lines: flow(d, "###", quiet),
+      path: d.path,
+      title: quiet(html(d.title)),
+    }));
+  const rest = [...flagsOf(r, said), ...doubted(doubts), "## Changed files"];
   const size = (lines: string[]) => lines.join("\n").length;
   // The comments the docs past the body's first n continue in: as many as fit each, under its heading's room
   const comments = (n: number) =>
@@ -139,7 +192,15 @@ export const parts = (
                   "",
                 ]
               : []),
-            ...docs.slice(0, n).flatMap((d) => d.lines),
+            ...(n
+              ? folded(
+                  `${n} ${n === 1 ? "flow" : "flows"}: ${docs
+                    .slice(0, n)
+                    .map((d) => d.title)
+                    .join(", ")}`,
+                  docs.slice(0, n).flatMap((d) => d.lines)
+                )
+              : []),
           ]
         : []),
       ...rest,

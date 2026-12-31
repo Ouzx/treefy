@@ -13,6 +13,7 @@ import { Chain } from "../prs/Chain";
 import { GoneLine } from "./gone";
 import { checkAll } from "./Review";
 import type { SinceSwitch } from "./since";
+import { UnreadLine } from "./Unread";
 
 /** A change on screen that couldn't be read again: since when, quietly, with a way to try again; nothing while it's as it should be. */
 export function StaleLine() {
@@ -85,6 +86,7 @@ export function Head({
       <StaleLine />
       <MissingLine entry={entry} />
       <GoneLine />
+      <UnreadLine review={review} />
       {count}
       {children}
     </header>

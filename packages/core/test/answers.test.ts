@@ -125,7 +125,7 @@ describe("the answers an agent keeps", () => {
   test("come out in the PR body, each after its flag", () => {
     const { body } = parts(r, [], {}, { [log!.text]: "for @you" });
     expect(body).toContain(
-      "- lib/src/log.ts: 1 hunk no node explains → for @<!-- -->you\n- lib/docs/a.md"
+      "<summary>1 answered</summary>\n\n- lib/src/log.ts: 1 hunk no node explains → for @<!-- -->you\n"
     );
   });
 

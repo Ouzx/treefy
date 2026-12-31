@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-import { quiet, unanswered } from "@treefy/core";
+import { quiet, unanswered, wordsOf } from "@treefy/core";
 import type { Flag } from "@treefy/core";
 
 import { misused } from "../shared/command";
 import type { Command } from "../shared/command";
 import { commitFlags } from "./commit";
+import { tooLong } from "./pr.write";
 import { reviewHere } from "./review";
 
 /** The unanswered flags treefy check lists, at most: past that, it's mostly files no node explains in a folder git should ignore. */
@@ -20,16 +21,16 @@ const listed = (open: readonly Flag[], more = "") =>
     )}${open.length > SHOWN ? `\n- …and ${open.length - SHOWN} more${more}` : ""}`;
 
 /** The flags a PR's body leaves unanswered; of one still empty, the ones no answer is kept to, as treefy review --body would write it. */
-async function openIn(dir: string, body: string, word?: string) {
+export async function openIn(dir: string, body: string, word?: string) {
   const { r, kept } = await reviewHere(dir, word);
   return unanswered(r, body).filter((f) => body.trim() || !kept[f.text]);
 }
 
 export const check: Command = {
   name: "check",
-  does: "whether a PR's body, or a commit's message, answers every flag: silent when it does, else exit 1",
+  does: "whether a PR's body, or a commit's message, answers every flag; exit 1 when it doesn't",
   use: ["check (<body.md> | -) [<change>]", "check --commit <message file>"],
-  more: `Says nothing and exits 0 when it does; the flags left, and exit 1, when it doesn't. A body answers a flag on its line, "- <flag> → <answer>", as treefy review --body writes it. A stacked PR's is checked for commit:<its base>..<its head>.
+  more: `Exits 0 when it does, with nothing said but that words of yours are too many to read; the flags left, and exit 1, when it doesn't. A body answers a flag on its line, "- <flag> → <answer>", as treefy review --body writes it. A stacked PR's is checked for commit:<its base>..<its head>.
 --commit is the commit-msg hook's: the flags of what's staged, each fixed, or answered in the message under a line "Flags answered:", a line each naming its place (a file, or a doc › node), then ": " and why.`,
   async run(words, ctx) {
     const [file, word, extra] = words;
@@ -60,6 +61,6 @@ export const check: Command = {
         )}`
       );
     }
-    return "";
+    return tooLong(wordsOf(body).words);
   },
 };

@@ -12,6 +12,7 @@ import {
 import { changes, misused, read, show, verbIn } from "../shared/command";
 import type { Command } from "../shared/command";
 import { nameOf, prsHere } from "../shared/prs";
+import { wordsAt, writePr } from "./pr.write";
 
 /** A PR as an agent reads it: what GitHub and the repo say of it, by its name, and the links drawn from and to it. */
 type PrRead = Pr & {
@@ -130,22 +131,39 @@ export const prs: Command = {
 
 export const pr: Command = {
   name: "pr",
-  does: "one PR, or a branch with none: read it, link it to another or unlink it",
+  does: "one PR: read it, open it or write its text, link it to another",
   use: [
     "pr get <pr> [--json]",
     "pr set <pr> --link <pr> [--note <why>]",
     "pr set <pr> --unlink <pr>",
+    "pr write [--words <file | ->] [--title <title>] [--base <branch>] [--draft]",
   ],
-  more: "A PR goes by its number, 12, in a workspace with its repo's folder, app#12, or by its branch. A link is treefy's own, a word between agents on two PRs that belong together: neither the app nor GitHub shows it.",
+  more: "write opens the PR of the branch checked out here, or writes the open one's text again: your words, those it has with no --words, then its flows, flags, doubts and changed files. What stands under a last line --- in your words closes the body. Nothing is sent while a flag is unanswered or the branch isn't pushed.\nA PR goes by its number, 12, in a workspace with its repo's folder, app#12, or by its branch. A link is treefy's own, a word between agents on two PRs that belong together: neither the app nor GitHub shows it.",
   writes: changes,
   async run(words, ctx) {
-    const [verb, after] = verbIn(words, ["get", "set"]);
+    const [verb, after] = verbIn(words, ["get", "set", "write"]);
     const { values: v, rest } = read(after, {
+      base: { type: "string" },
+      draft: { type: "boolean" },
+      title: { type: "string" },
+      words: { type: "string" },
       link: { type: "string" },
       unlink: { type: "string" },
       note: { type: "string" },
     });
-    if (!verb || !rest[0]) {
+    if (verb === "write" && !rest.length) {
+      return writePr(
+        ctx.dir,
+        {
+          base: v.base,
+          draft: v.draft,
+          title: v.title,
+          words: await wordsAt(ctx.dir, v.words, ctx.stdin),
+        },
+        gh
+      );
+    }
+    if (!verb || verb === "write" || !rest[0]) {
       return misused();
     }
     const { root, store, all } = await readPrs(ctx.dir);

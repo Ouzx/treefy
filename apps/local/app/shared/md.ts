@@ -281,7 +281,7 @@ function ownWords(src: string) {
       }
       if (drop === "files" && t.type !== "space") {
         drop = false;
-        return !(t.type === "html" && /^<pre[\s>]/i.test(t.text));
+        return !(t.type === "html" && /^<(pre|details)[\s>]/i.test(t.text));
       }
       return !drop;
     })

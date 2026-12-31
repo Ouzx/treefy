@@ -227,7 +227,9 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-172 · The owner's address is one secret under a name of its own, `OWNER_EMAIL` → packages/auth/src/server.ts#auth, apps/api/src/modules/contact/contact.service.ts#notifyOwner
     ├── ADR-173 · Smooth at 240 Hz, and a picture opens over the page → apps/local/app/shared/scroll.ts#folding, apps/local/app/shared/Lightbox.tsx#Lightbox
     ├── ADR-174 · A Wizard step draws the part of a file it names → apps/local/app/modules/review/part.ts#cutTo, apps/local/app/modules/review/gaps.tsx#useText, apps/local/app/modules/find/FindBar.tsx, apps/local/app/modules/settings/Settings.tsx, apps/local/app/modules/wizard/Wizard.tsx
-    └── ADR-175 · Less to answer for what changes nothing → packages/core/src/merged.ts#mergeDocs, packages/core/src/review/flags.ts#overlaps, packages/core/src/review/later.ts#laterIn, apps/cli/verbs/ready.ts#readyOf, apps/cli/verbs/order.ts, apps/cli/verbs/flag.ts
+    ├── ADR-175 · Less to answer for what changes nothing → packages/core/src/merged.ts#mergeDocs, packages/core/src/review/flags.ts#overlaps, packages/core/src/review/later.ts#laterIn, apps/cli/verbs/ready.ts#readyOf, apps/cli/verbs/order.ts, apps/cli/verbs/flag.ts
+    ├── ADR-176 · A PR says in a few words what to know first, its text written in one go → packages/core/src/body.ts#wordsOf, packages/core/src/body.ts#parts, apps/cli/verbs/pr.write.ts#writePr, apps/cli/verbs/pr.ts, apps/cli/verbs/files.ts#into, apps/cli/verbs/check.ts, skills/treefy/pull-requests.md
+    └── ADR-177 · A clean pre-review says what it never read → packages/core/src/review/unsaid.ts#unsaid, apps/local/app/modules/review/Unread.tsx#UnreadLine, apps/cli/verbs/tour.ts, skills/treefy/pull-requests.md
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1663,3 +1665,16 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, old means something to read:** a tour or a pre-review is old once a later commit does more than change tests or comments, or merge what the change goes into as git does by itself (packages/core/src/review/later.ts#laterIn). `treefy ready` names the ones the pre-review never read, as a test made weaker is worth a look.
 - **Decision, a small change has no tour:** under 150 changed lines with nothing must-read. It keeps its pre-review, which is what finds bugs.
 - **Decision, a refusal says the way on:** an order refused for words an agent gave says how to take them back, and an id of another change's flag says to name that change.
+
+## ADR-176 · A PR says in a few words what to know first, its text written in one go
+
+- **Context:** a PR's text of the owner's was 57,000 characters, 42,000 of them generated, and his agent's own words under seven headings, a list of what changed on one day among them. "the pr messages can be much simpler". Writing it took five commands, by hand again after each answer kept.
+- **Decision, three parts:** what it does, where to look first, three places at most, and what was checked and what wasn't. The skill asks for those, and past 1,500 characters `treefy check` and `treefy pr write` say so, without refusing: a long one is worse, not wrong. What changed since you looked is the app's to show.
+- **Decision, the rest is folded:** the flows, the answered flags and the changed files are a line each on GitHub till they're opened; a flag no one answered stays in sight. A body from before reads as it did.
+- **Decision, `treefy pr write`:** it opens the PR or writes the open one's text again, the comments its flows go on in too, and keeps the words that are there. It sends nothing while a flag is unanswered, or while origin lacks the branch as it is here, as GitHub would then show another change than the text is of. Only comments of your own that treefy headed are written over or deleted.
+
+## ADR-177 · A clean pre-review says what it never read
+
+- **Context:** a branch whose pre-review had no ✗ sent a card's code to the browser; three other reviewers found it. The pre-review followed the flows its author wrote, and so missed what the author had.
+- **Decision, the code first:** the skill has the fresh agent read the code before the flows, and look for what no flow covers.
+- **Decision, what it leaves out is said:** the changed files no call is on, by name, by the node that explains them or by one over that, are named to the agent as it saves, and to the person in a quiet line of the header (packages/core/src/review/unsaid.ts#unsaid). Tests and what else needs no node are left out. It holds nothing back: an agent made to call each file would call them ✓.

@@ -9,6 +9,26 @@
 .sheet.interdiff .chg {
   box-shadow: none;
 }
+/* The files a pre-review says nothing of, a row each (Unread.tsx) */
+.unread-f {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  color: var(--fg);
+  font-size: var(--text-md);
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background-color var(--duration-quick) var(--ease-smooth-out);
+}
+.unread-f:hover {
+  background: var(--hover);
+}
 /* R2 Pick the commits: a switch beside the branch's name, its list a menu, the commits picked checked */
 .commits {
   position: relative;

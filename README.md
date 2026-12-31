@@ -314,6 +314,7 @@ treefy tour get "Ship it" | sed 's/five/ten/' | treefy tour set "Ship it"
 | `tour`, `prereview` | What your agent writes for you: the walk through the change, and a fresh agent's `✓`, `?` or `✗` on each place. Whole, or one step at a time, checked against the change |
 | `prs`, `pr` | The PRs of every repo here: state, checks, stack, conflicts, and the links drawn between them |
 | `task`, `order` | A branch's line in the merge order, and that order of every PR open |
+| `pr write` | Opens the branch's PR, or writes the open one's text again: your agent's words, its flows, flags and files |
 | `check <body.md>` | Fails when a PR's body leaves a flag unanswered; `--commit <message file>` is the commit-msg hook's |
 | `files <base> <url> [<body.md>]` | The changed files as a tree of links, written under the body's `## Changed files` |
 | `app [--review]` | The app, for the outermost repo around here; `--review` opens it at the change here |

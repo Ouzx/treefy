@@ -648,6 +648,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     a group's line folds it all along, its edges too, and its right end is its check; it never moves under a press (apps/local/app/modules/wizard/folds.css)
 │   │     the pre-review's ✗, then its ?, then doubts and must-read changes, then by weight, its ✓ last and not drawn (apps/local/app/shared/first.ts#byReading)
 │   │     an agent's tour keeps its order, the calls on its steps shown; with no tour or no pre-review, a quiet button each asks for one (apps/local/app/modules/wizard/steps.ts#firstOf)
+│   │     the changed files a pre-review says nothing of are a quiet line in the header, there and on Review and Diff, a press listing them (ADR-177, apps/local/app/modules/review/Unread.tsx#UnreadLine, packages/core/src/review/unsaid.ts#unsaid)
 │   │     a step with nothing to mark is done once read, remembered by its title and place, so another a fresh tour or pre-review puts there isn't read (apps/local/app/modules/wizard/steps.ts#stepId)
 │   │     an algorithm is one step, its cases in it (ADR-164, apps/local/app/modules/wizard/steps.ts#readWith)
 │   │     since your last check, the steps with something new to you alone, its count still of them all (apps/local/app/modules/wizard/steps.ts#stepsSince)

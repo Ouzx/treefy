@@ -118,6 +118,7 @@ import {
   useStill,
 } from "../review/since";
 import { ReadUnder } from "../review/Title";
+import { UnreadLine } from "../review/Unread";
 import { judgeKey, useLooked, useViewed, VerdictBar } from "../review/Verdict";
 import { useAltWheel, wheelStop } from "../review/wheel";
 import { AskButton } from "../session/Ask";
@@ -1128,6 +1129,7 @@ function Walk({
           <StaleLine />
           <MissingLine entry={entry} />
           <GoneLine />
+          <UnreadLine review={review} />
           {tour?.title && <h2>{tour.title}</h2>}
           {tour?.intro && (
             <div
