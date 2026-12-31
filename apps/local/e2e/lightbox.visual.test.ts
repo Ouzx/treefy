@@ -133,24 +133,21 @@ test("a picture zoomed goes back to where it came from; a field under it takes n
   }
   await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
-  // Its last frame, as it goes, lies on the one pressed
-  const off = await page.evaluate(async () => {
+  // At its end, wherever a busy machine's frames fall, it lies on the one pressed
+  const off = await page.evaluate(() => {
     const thumb = [
       ...document.querySelectorAll<HTMLElement>(".img-open img"),
     ].find((x) => (x as HTMLImageElement).alt === "attic/shelf.png, after")!;
-    let last = Number.NaN;
-    for (;;) {
-      await new Promise(requestAnimationFrame);
-      const pic = document.querySelector(".lpic img.on");
-      if (!pic) {
-        return last;
-      }
-      const [a, b] = [
-        pic.getBoundingClientRect(),
-        thumb.getBoundingClientRect(),
-      ];
-      last = Math.hypot(a.left - b.left, a.top - b.top);
+    const pic = document.querySelector(".lpic")!;
+    for (const a of pic.getAnimations()) {
+      a.pause();
+      a.currentTime = Number(a.effect!.getComputedTiming().endTime);
     }
+    const [a, b] = [pic.querySelector("img.on")!, thumb].map((x) =>
+      x.getBoundingClientRect()
+    );
+    return Math.hypot(a!.left - b!.left, a!.top - b!.top);
   });
-  expect(off).toBeLessThan(12);
+  expect(off).toBeLessThan(2);
+  await expect(box).toHaveCount(0);
 });
