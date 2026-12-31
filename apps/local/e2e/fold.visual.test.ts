@@ -70,3 +70,32 @@ for (const view of ["review", "diff"]) {
     expect(await bare(page)).toBeLessThan(80);
   });
 }
+
+test("a tall first card folded by its header, read to its end: the header stays in view, frame by frame", async ({
+  page,
+}) => {
+  await open(page, `#diff?${LONG()}`, "dark", undefined, undefined, false);
+  await rests(page);
+  const pane = page.locator(".chgpane");
+  const card = page.locator(".chgpane .chg").first();
+  // Its end mid-view, its header held at the pane's top
+  await pane.evaluate((box) => {
+    const c = box.querySelector(".chg")!.getBoundingClientRect();
+    const r = box.getBoundingClientRect();
+    box.scrollTop += c.bottom - r.top - r.height / 2;
+  });
+  await rests(page);
+  const least = card.evaluate(async (el) => {
+    const top = el.closest(".chgpane")!.getBoundingClientRect().top;
+    const head = el.querySelector<HTMLElement>(".ch")!;
+    head.click();
+    let out = Infinity;
+    const end = performance.now() + 700;
+    while (performance.now() < end) {
+      await new Promise(requestAnimationFrame);
+      out = Math.min(out, head.getBoundingClientRect().top - top);
+    }
+    return out;
+  });
+  expect(await least).toBeGreaterThan(-2);
+});

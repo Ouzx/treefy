@@ -126,7 +126,10 @@ export function folding(
       const by = next[0].getBoundingClientRect().top - next[1];
       box.scrollBy({ top: by / zoomOf(), behavior: "instant" });
       placed(box);
-      hold(box, next[0], 100);
+      // With the pane at its top before that, what's left glides, which a hold would scroll against
+      if (Math.abs(next[0].getBoundingClientRect().top - next[1]) < 1) {
+        hold(box, next[0], 100);
+      }
     }
     if (still()) {
       return;
