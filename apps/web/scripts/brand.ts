@@ -142,6 +142,13 @@ const banner = (c: Palette) => `<div class="grid"></div>
     <div style="position:relative">${tree(c)}</div>
   </div>`;
 
+/** What says the README's moving picture of the film is one to press: laid over its corner by scripts/media.ts, on no ground of its own. */
+const play = `<style>body{background:transparent!important}</style>
+  <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; gap:14px; border:1px solid rgba(255,255,255,.28); border-radius:999px; background:rgba(22,22,26,.86); color:#fff; font-size:24px; font-weight:600">
+    <svg width="22" height="24" viewBox="0 0 22 24" fill="#fff"><path d="M2 2.5v19L20 12z" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>
+    Watch the film
+  </div>`;
+
 const browser = await chromium.launch({ headless: true });
 const shoot = async (
   file: string,
@@ -156,7 +163,10 @@ const shoot = async (
   });
   await tab.setContent(html, { waitUntil: "networkidle" });
   await tab.evaluate(() => document.fonts.ready);
-  await tab.screenshot({ path: path.join(incoming, file) });
+  await tab.screenshot({
+    omitBackground: true,
+    path: path.join(incoming, file),
+  });
   await tab.close();
 };
 
@@ -201,6 +211,7 @@ await shoot(
   1200,
   300
 );
+await shoot("film-play.png", page(248, 60, play), 248, 60);
 for (const [name, c] of [
   ["light", light],
   ["dark", dark],
@@ -216,5 +227,5 @@ for (const [name, c] of [
 }
 await browser.close();
 process.stdout.write(
-  "brand: favicon, app icon, link preview, email header and README banners drawn\n"
+  "brand: favicon, app icon, link preview, email header, README banners and the film's play mark drawn\n"
 );

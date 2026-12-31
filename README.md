@@ -25,10 +25,10 @@
   <a href="docs/index.md">Docs</a>
 </p>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/tour-dark.webp">
-  <img alt="A walk through the app on hyper-sync, a sample repo: the inbox, a change read by its flows with a node's code beside it, the PR atlas, the atlas of tree docs, an agent's tour, and a note left in the review session" src="apps/web/public/media/readme/tour-light.webp">
-</picture>
+<p align="center">
+  <a href="https://cdn.jsdelivr.net/gh/Ouzx/treefy@main/apps/web/public/media/readme/film.mp4"><img alt="A few seconds of treefy's launch film, silent: a light runs down the tree of a change, step by step, to the one its agent calls wrong. Press it to watch the film" src="apps/web/public/media/readme/film.webp"></a><br>
+  <a href="https://cdn.jsdelivr.net/gh/Ouzx/treefy@main/apps/web/public/media/readme/film.mp4">▶ Watch the film</a>, 31 seconds, with sound
+</p>
 
 treefy is a review toolset for code your agents write: the `treefy` command and an app on your machine, installed together, and a Claude Code plugin. A repo keeps its flows as **tree docs**, Markdown files whose first block is a plain-text tree (`├──`, `└──`, `│`) whose nodes name the code behind each step. treefy reads every change by those flows, flags what doesn't match, and keeps what your agent tells you short enough to read. Its Diff tab reviews any PR better than GitHub's, with tree docs or without them: file by file, with your checks, your agent's calls, notes to it, the keys and the verdict. Free under the MIT license, and it runs on your machine.
 
@@ -132,13 +132,18 @@ Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real ap
 
 ## The app
 
-`treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo, the review session included. The pictures here are the app on [hyper-sync](https://treefy.ouzx.me/try/hyper-sync), a sample repo.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/tour-dark.webp">
+  <img alt="A walk through the app on treefy's samples: what's next and the merge order, a change of two PRs in two repos by its flows, its agent's tour down to a line marked wrong, a note left on it, then the same line in Review and in Diff" src="apps/web/public/media/readme/tour-light.webp">
+</picture>
+
+`treefy app` serves the outermost repo around where it starts (a submodule's or a worktree's workspace) and the repos you connected before, at `http://127.0.0.1:8733`. More join from the project switcher: **Browse…** picks a folder in your system's dialog, **GitHub link…** takes a link that `gh` clones once, and a repo with submodules checked out offers to connect them as repos of their own. The first time, it offers a short tour of itself on a made-up repo, the review session included. The pictures here are the app on [treefy-samples](https://github.com/Ouzx/treefy-samples), four small projects made to be reviewed.
 
 ### Overview: the project at a look
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/overview-dark.webp">
-  <img alt="The Overview of hyper-sync: the tree docs in numbers, an inbox of PRs by whose turn it is, each with its flows, lines and flags, and the repo's health" src="apps/web/public/media/readme/overview-light.webp">
+  <img alt="The Overview of the samples: their commits as one wave, a color a repo, the docs, PRs and branches in numbers, each change by whose turn it is, with its flows and lines, and the merge order beside them" src="apps/web/public/media/readme/overview-light.webp">
 </picture>
 
 Every branch, worktree and PR in one list, by whose move it waits on: yours, the agent's, ready to merge, in progress, merged lately. Each row says why it sits there, the flows it touches and what's next. Press it and you're reviewing. Around the list, where each branch stands against the base, the recent commits, the repo in numbers, how its tree docs stand and their map, and who has been at work.
@@ -151,7 +156,7 @@ Beside that list: one line for each piece of work, a branch name in every repo o
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/review-dark.webp">
-  <img alt="Reviewing a PR: the root tree on the left, the Settings flow as a diff tree with its added Toggle node picked, and the code that node explains on the right" src="apps/web/public/media/readme/review-light.webp">
+  <img alt="Reviewing a change of two PRs in two repos: the tree of both on the left, the node 5. Say what anyone may know picked and marked wrong by a fresh agent, and its words and its code on the right" src="apps/web/public/media/readme/review-light.webp">
 </picture>
 
 The whole repo's tree on the left, every doc in its place, what the change leaves alone folded away. Beside it, all the change says and does is one page, a node after another: its words, the changed ones marked, then the code behind them, in whatever file it sits. Pick a node and the page goes to it; scroll the page and the tree comes along. Check a node once you've read it; the count at the top is of files, as GitHub's is. What your agent calls wrong (`✗`), worth a look (`?`) or must-read is marked on its node, and the code no node explains comes last. Anything a node or your agent names, a file, a function, another doc, opens right there over the page, and closes to the same spot. The flags are your agent's to answer, through the command.
@@ -160,7 +165,7 @@ The whole repo's tree on the left, every doc in its place, what the change leave
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/wizard-dark.webp">
-  <img alt="The Wizard playing an agent's tour of a PR: its steps down the side, the step's words, its node in its flow and the code it changed" src="apps/web/public/media/readme/wizard-light.webp">
+  <img alt="The Wizard playing an agent's tour of a change: its steps down the side, some marked by a fresh agent, and one open, with its node in its flow, its words and the code it changed" src="apps/web/public/media/readme/wizard-light.webp">
 </picture>
 
 The tour your agent wrote with `treefy tour --write`, a step at a time: its words, the node in its flow, and the changes to check. With no tour, the Wizard walks every node with something to review: the pre-review's `✗` and `?` first, then doubts and must-read changes, then the core, its `✓` last. **Mark reviewed, next** marks all of a step.
@@ -169,16 +174,16 @@ The tour your agent wrote with `treefy tour --write`, a step at a time: its word
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/session-dark.webp">
-  <img alt="The review session floating over a review: a question the agent answered, a must-fix and an FYI, each on its place in the change" src="apps/web/public/media/readme/session-light.webp">
+  <img alt="The review session floating over a review: a question the agent answered, a must-fix under it, each with its place in the change, and the box for the next note" src="apps/web/public/media/readme/session-light.webp">
 </picture>
 
-treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question or an FYI on a node, a change, some lines, the words of a PR's description, or nothing at all, with an image pasted in where words won't do. Press `F` on what you picked, and a small box opens there; Enter sends it, and you read on. `T` opens the session with every note. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
+treefy runs no model of its own. The review session is how you talk to the agent you already use, from where you review: a must-fix, a question, an FYI or a BTW on a node, a change, some lines, the words of a PR's description, or nothing at all, with an image pasted in where words won't do. Press `F` on what you picked, and a small box opens there; Enter sends it, and you read on. `T` opens the session with every note. Your agent reads the session you have open with `treefy notes`, so you never pass it an id, and answers each note beside yours. A must-fix keeps the change from approval while it's open.
 
 ### PRs, Files, Docs and Diff
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/prs-dark.webp">
-  <img alt="The PR atlas: five PRs as colored lines off main, two of them stacked, each with its checks" src="apps/web/public/media/readme/prs-light.webp">
+  <img alt="The PR atlas on one repo: its PRs as colored lines off main, one stacked on another with a failing check, its details beside the map" src="apps/web/public/media/readme/prs-light.webp">
 </picture>
 
 | View | What it shows |
@@ -191,12 +196,12 @@ treefy runs no model of its own. The review session is how you talk to the agent
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/files-dark.webp">
-  <img alt="Files: src/daemon/ipc.rs as a PR leaves it, its lines under the nodes that name them, with the file's outline beside it" src="apps/web/public/media/readme/files-light.webp">
+  <img alt="Files: a picture as a PR leaves it, the stamp before and after, the files the PR changed dotted in the list" src="apps/web/public/media/readme/files-light.webp">
 </picture>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/diff-dark.webp">
-  <img alt="Diff: a change file by file, as GitHub lists it, the first file checked and folded, the next picked with its chips to the nodes that explain it, the verdict and the files reviewed above, the files' list beside them" src="apps/web/public/media/readme/diff-light.webp">
+  <img alt="Diff: a change file by file, what's new since your last check alone, old beside new, a line saying that a change you checked is gone, the files reviewed above, the files' list beside them" src="apps/web/public/media/readme/diff-light.webp">
 </picture>
 
 ### Keys
@@ -254,7 +259,7 @@ The root tree, `docs/index.md` (or `index.md`), reaches every other doc.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/web/public/media/readme/docs-dark.webp">
-  <img alt="The atlas of hyper-sync's tree docs: the root tree in the middle, the docs a PR changes ringed, the paths to them lit, and the one doc the root can't reach marked" src="apps/web/public/media/readme/docs-light.webp">
+  <img alt="The atlas of the samples' tree docs: the root tree in the middle, a branch for each repo, the docs a change touches ringed and the paths to them lit" src="apps/web/public/media/readme/docs-light.webp">
 </picture>
 
 `treefy review` links each hunk to the nodes whose code it changes, by symbol or by path, draws each flow the change touches as a diff tree:
@@ -306,7 +311,7 @@ treefy tour get "Ship it" | sed 's/five/ten/' | treefy tour set "Ship it"
 | `verdict` | What you said of the change: approved or not, what you checked, whose move it is. Read alone: no command sets it |
 | `time` | How long you read each change, day by day, every project's: the app's timesheet |
 | `notes`, `note` | Your review session's notes: your agent reads them, replies, and resolves each; or leaves one |
-| `tour`, `prereview`, `message` | What your agent writes for you: the walk through the change, a fresh agent's `✓`, `?` or `✗` on each place, and what to know first. Whole, or one step at a time, checked against the change |
+| `tour`, `prereview` | What your agent writes for you: the walk through the change, and a fresh agent's `✓`, `?` or `✗` on each place. Whole, or one step at a time, checked against the change |
 | `prs`, `pr` | The PRs of every repo here: state, checks, stack, conflicts, and the links drawn between them |
 | `task`, `order` | A branch's line in the merge order, and that order of every PR open |
 | `check <body.md>` | Fails when a PR's body leaves a flag unanswered; `--commit <message file>` is the commit-msg hook's |
@@ -354,7 +359,7 @@ The skill runs the `treefy` command you installed, and tells Claude how to insta
 | Is it an editor? | No. treefy reads and reviews; `.` opens VS Code at the line you're on, and the box opens it on GitHub |
 | Who keeps the tree docs up to date? | Your agent, as it writes the code: the skill has it read the tree docs a change touches first, update them in the same change through treefy's verbs, which check them, and run `treefy review` before committing |
 | Do I need Claude? | No. The app and the CLI work on any repo, whoever wrote the code; any agent can run the CLI or use `treefy mcp`. The plugin and its skill are Claude Code's |
-| Does it send my code anywhere? | No. The app and the CLI run on your machine and collect no data: no telemetry, no account. If you ask it to, in **Settings › Your own use**, the app writes how you use it, never a name, a path or a word, to a file on your computer, for you alone; off at first, and sent nowhere. They read your repos with git; PRs come through GitHub's own CLI, `gh`, signed in as you |
+| Does it send my code anywhere? | No. The app and the CLI run on your machine and collect no data: no telemetry, no account. If you ask it to, by **Record how I use treefy** in the settings, the app writes how you use it, never a name, a path or a word, to a file on your computer, for you alone; off at first, and sent nowhere. They read your repos with git; PRs come through GitHub's own CLI, `gh`, signed in as you |
 | Does it need GitHub? | Only for PRs: their checks, reviews and merging. Branches, worktrees and commits review with git alone |
 | Which languages? | Any. A node names a file, a line or a symbol, and treefy finds a symbol the way most languages define one: `function`, `def`, `fn`, `func`, `class`, `const` and their like |
 | Which systems? | macOS on Apple silicon and Intel, Linux on x64 and ARM64, Windows on x64 |
@@ -381,7 +386,7 @@ bun apps/cli/treefy.ts app
 
 The repository is an [Orkide](https://github.com/Ouzx/orkide) monorepo, Orkide its `upstream`: pnpm workspaces, turbo, Vitest and Ultracite. treefy's parts are `packages/core` (the core every part runs on, to the spec in FORMAT.md), `apps/cli`, `apps/local` (the app and its server) and the plugin at the root (`mod/`, `skills/`), beside the site's Workers, `apps/web` and `apps/api`. `pnpm test` runs every package's tests and `pnpm test:mod` the plugin's, through `claude plugin test`. Bun runs the CLI and the local server from a plain clone, with no packages installed; it isn't the test runner. From source, the first `treefy app` installs the UI's packages with pnpm where they're missing and builds it into `apps/local/dist` with Vite. A snapshot page holds the app and a repo's reviews in one HTML file, as the previews do: `cd apps/local && bun run build`, then `bun apps/local/snapshot.ts --out page.html <repo>`. How a release is made is in [docs/release.md](docs/release.md).
 
-The pictures in this README are the app on the public preview, captured headless with `pnpm --filter @orkide/web capture`, then encoded with `pnpm --filter @orkide/web media` ([docs/media-prompts.md](docs/media-prompts.md)).
+The pictures in this README are this checkout's app on [treefy-samples](https://github.com/Ouzx/treefy-samples), captured headless with `pnpm --filter @orkide/web capture`, then encoded with `pnpm --filter @orkide/web media` ([docs/media-prompts.md](docs/media-prompts.md)).
 
 ## Limits
 

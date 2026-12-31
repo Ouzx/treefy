@@ -1,125 +1,108 @@
 /**
- * Records the app's pictures from the public preview of a sample repo (https://treefy.ouzx.me/try/hyper-sync) into
- * `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through the app as the frames Chromium
- * paints, twice as dense (`app-tour-<theme>/`, 2560×1600 JPEGs and `frames.txt`, saying how long each shows), light and dark.
- * `pnpm --filter @orkide/web media` turns them into the README's pictures and its animated walk.
+ * Records the app's pictures into `design/incoming/`: each view as a still (`app-<view>-<theme>.png`, 2560×1600) and a walk through
+ * the app as the frames Chromium paints, twice as dense (`app-tour-<theme>/`, 2560×1600 JPEGs and `frames.txt`, saying how long each
+ * shows), light and dark. `pnpm --filter @orkide/web media` turns them into the README's pictures and its animated walk.
  *
- * The preview is the real app on a public sample's data. A made-up review session and a made-up agent tour are added in this
- * headless browser only, so the session and the Wizard have something to show; the page and its policy stay as served.
+ * It is this checkout's app, `treefy app`, on treefy's samples (github.com/Ouzx/treefy-samples): four small projects with their PRs,
+ * tours, notes and checks. Their own `./demo --make` lays out a copy in a temporary folder that is gone afterwards, with a stand-in for
+ * `gh`, so the pictures are the same each time but for their dates. They are cloned from GitHub, or read from the folder
+ * TREEFY_SAMPLES names.
  *
- * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; needs the network). `TREEFY_PREVIEW=<url>` records
- * another page of the app instead, such as a snapshot built locally with `scripts/preview/publish.sh --no-upload`.
+ * Run: `pnpm --filter @orkide/web capture` (Playwright's Chromium, headless; Bun runs the app, which it builds first when it's old).
  */
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { chromium } from "@playwright/test";
 import type { Browser, Locator, Page } from "@playwright/test";
 
 const incoming = path.resolve(import.meta.dirname, "../../../design/incoming");
-// TREEFY_PREVIEW points it at a local build of the snapshot, to record an app that is not live yet
-const preview =
-  process.env.TREEFY_PREVIEW ?? "https://treefy.ouzx.me/try/hyper-sync";
+const root = path.resolve(import.meta.dirname, "../../..");
 const size = { height: 800, width: 1280 };
 const themes = ["light", "dark"] as const;
+/** The views named on the command line, `tour` the walk; all of them with none. */
+const only =
+  process.argv.length > 2 ? new Set(process.argv.slice(2)) : undefined;
 
-/** The tour an agent could have written for the sample's ctl-toggle change, its anchors checked against that review. */
-const tour = {
-  entry: "branch:ctl-toggle",
-  intro:
-    "One request turns the lights off, or back on with the last effect. The daemon's side first, then the three clients that send it.",
-  steps: [
-    {
-      at: { doc: "docs/settings.md", node: "Toggle" },
-      text: "The daemon answers `Toggle`: off when anything runs, else the effect the status kept. Check that a Toggle before any effect starts screen sync.",
-      title: "The request",
-    },
-    {
-      at: { doc: "docs/daemon.md", node: "one effect at a time" },
-      text: "Each effect that isn't off is kept in the status as it starts. Check that off itself is never kept.",
-      title: "What it turns back on",
-    },
-    {
-      at: { file: "src/daemon/state.rs", lines: [130, 139] },
-      text: "The field the status keeps. No node explains this hunk yet; the flag is answered in the PR body.",
-      title: "The kept effect",
-    },
-    {
-      at: { doc: "docs/widget.md", node: "click" },
-      text: "A click sends Toggle now, instead of switching the mode itself.",
-      title: "The tray icon",
-    },
-    {
-      at: { doc: "docs/widget.md", node: "the switch" },
-      text: "Shown at once, then sent with `ctl toggle`: the daemon decides what comes back.",
-      title: "The widget's switch",
-    },
-  ],
-  title: "Toggle, from every client",
-  written: "2026-11-29T09:00:00Z",
+/** The change the pictures read: one over two repos, its checks green, with the letter's words given away in it. */
+const CHANGE = "entry=branch:wt/night-flights";
+
+const SAMPLES = "https://github.com/Ouzx/treefy-samples";
+const work = mkdtempSync(path.join(tmpdir(), "treefy-capture-"));
+process.once("exit", () => rmSync(work, { force: true, recursive: true }));
+/** Ends the run with a sentence, no stack: what's wrong and what to do. */
+const stop = (why: string): never => {
+  process.stderr.write(`capture: ${why}\n`);
+  process.exit(1);
 };
+/** The samples, with their history: the folder TREEFY_SAMPLES names, else a clone from GitHub for this run. */
+const samples = path.resolve(
+  process.env.TREEFY_SAMPLES ?? path.join(work, "samples")
+);
+if (!process.env.TREEFY_SAMPLES) {
+  try {
+    execFileSync("git", [
+      "clone",
+      "--quiet",
+      "--recurse-submodules",
+      SAMPLES,
+      samples,
+    ]);
+  } catch {
+    stop(
+      `the samples couldn't be cloned from ${SAMPLES}. Clone them yourself, with --recurse-submodules, and name the folder: TREEFY_SAMPLES=<folder>`
+    );
+  }
+}
+if (!existsSync(path.join(samples, "demo"))) {
+  stop(
+    `no treefy-samples in ${samples}: TREEFY_SAMPLES names a clone of ${SAMPLES}, made with --recurse-submodules`
+  );
+}
 
-/** A review session on that change: a question the agent answered, a must-fix and an FYI. */
-const minutesAgo = (n: number) =>
-  new Date(Date.now() - n * 60_000).toISOString();
-const notes = [
-  {
-    at: { doc: "docs/settings.md", node: "Toggle" },
-    created: minutesAgo(42),
-    entry: tour.entry,
-    id: "demo-question",
-    kind: "question",
-    reply: "Screen sync, as the node's note says. A test covers it now.",
-    resolved: minutesAgo(31),
-    session: "demo",
-    text: "What does Toggle turn on when nothing ran since the daemon started?",
-  },
-  {
-    at: { file: "src/daemon/state.rs", lines: [130, 139] },
-    created: minutesAgo(38),
-    entry: tour.entry,
-    id: "demo-must-fix",
-    kind: "must-fix",
-    session: "demo",
-    text: "No node explains the kept effect: name it under *one effect at a time*.",
-  },
-  {
-    at: { doc: "docs/widget.md", node: "the switch" },
-    created: minutesAgo(35),
-    entry: tour.entry,
-    id: "demo-fyi",
-    kind: "fyi",
-    session: "demo",
-    text: "The switch can flick back for a moment on a slow daemon. Fine for now.",
-  },
-];
-
-/** Runs in the page before its own scripts: the tour joins the snapshot's data as it's set, and the session is seeded. */
-const stage = (data: { notes: typeof notes; tour: typeof tour }) => {
-  let kept: { projects: Record<string, { tours: Record<string, unknown> }> };
-  Object.defineProperty(window, "TREEFY_SNAPSHOT", {
-    configurable: true,
-    get: () => kept,
-    set(value: typeof kept) {
-      const [project] = Object.values(value.projects);
-      if (project) {
-        project.tours[data.tour.entry] = data.tour;
-      }
-      kept = value;
+/** treefy app on a fresh copy of the samples, from this checkout: its link, and how to stop it. */
+const serve = async () => {
+  const dir = mkdtempSync(path.join(work, "copy-"));
+  const at = JSON.parse(
+    execFileSync(path.join(samples, "demo"), ["--make", dir], {
+      encoding: "utf-8",
+    })
+  ) as { config: string; data: string; gh: string; top: string };
+  const app = spawn(
+    "bun",
+    [path.join(root, "apps/cli/treefy.ts"), "app", "--no-open", "--port", "0"],
+    {
+      cwd: at.top,
+      // Nothing of this machine's: its own settings and store, and its own gh
+      env: {
+        ...process.env,
+        PATH: `${at.gh}:${process.env.PATH}`,
+        XDG_CONFIG_HOME: at.config,
+        XDG_DATA_HOME: at.data,
+      },
+      stdio: ["ignore", "pipe", "inherit"],
+    }
+  );
+  process.once("exit", () => app.kill());
+  // Its link is the first thing it says
+  const [said] = (await once(app.stdout, "data", {
+    signal: AbortSignal.timeout(60_000),
+  })) as [Buffer];
+  return {
+    link: String(said).trim(),
+    end: async () => {
+      app.kill();
+      await rm(dir, { force: true, recursive: true });
     },
-  });
-  // The project by the page's name: /try/hyper-sync live, hyper-sync.html as a local build serves it
-  const name = location.pathname
-    .split("/")
-    .pop()
-    ?.replace(/\.html$/u, "");
-  localStorage.setItem(`treefy:notes:${name}`, JSON.stringify(data.notes));
-  localStorage.setItem(`treefy:session:${name}`, "demo");
-  // The preview's banner closed, as a visitor closes it, so the pictures show the app alone (src/modules/preview/banner.ts)
-  sessionStorage.setItem("treefy-try", "closed");
-  // The app's own tour offered already: its offer would sit in the pictures, and a press outside it only closes it
+  };
+};
+/** Runs in the page before its own scripts: the app's tour offered already, and the review session folded until its picture. */
+const stage = () => {
   localStorage.setItem("treefy:settings", JSON.stringify({ toured: true }));
-  // Each picture starts with the review session folded: the one that shows it opens it
   localStorage.setItem("treefy:session-open", "false");
 };
 
@@ -174,17 +157,24 @@ const tab = (page: Page, name: string) =>
   page
     .getByRole("navigation", { name: "Views" })
     .getByRole("button", { name: new RegExp(`^${name}`, "u") });
-const exact = (page: Page, text: string) =>
-  page.getByText(text, { exact: true }).first();
 const pause = (page: Page, ms: number) => page.waitForTimeout(ms);
 
-/** The preview loaded, drawn and settled. */
-const load = async (page: Page) => {
-  await page.goto(preview, { timeout: 90_000, waitUntil: "load" });
+/** The app loaded, drawn and settled, on Overview. */
+const load = async (page: Page, link: string) => {
+  await page.goto(`${link}#overview`, { timeout: 90_000, waitUntil: "load" });
   await page
-    .getByRole("heading", { level: 1, name: "hyper-sync" })
+    .getByRole("heading", { level: 1, name: "treefy-samples" })
     .waitFor({ timeout: 30_000 });
-  await pause(page, 1200);
+  // Its PRs and the numbers beside them, read once the page is up
+  await page.getByText("Peak forecast").first().waitFor();
+  await pause(page, 2500);
+};
+/** Goes to a view as a link does. */
+const to = async (page: Page, hash: string) => {
+  await page.evaluate((next) => {
+    location.hash = next;
+  }, hash);
+  await pause(page, 1800);
 };
 
 /** Moves the pointer to an element in steps, as a hand would, wheeling its pane until it's in view, then presses it. */
@@ -218,130 +208,126 @@ const glide = async (page: Page, target: Locator) => {
   await page.mouse.up();
 };
 
-/** The flow a change touches, one of its nodes picked: its code beside it. */
-const pickNode = async (page: Page) => {
-  await tab(page, "Review").click();
-  await pause(page, 1200);
-  // The root tree's panel, folded at some widths: its flows come back beside the flow, when they aren't there already
-  if (!(await exact(page, "Settings").isVisible())) {
-    await page.getByRole("button", { name: "The root tree's panel" }).click();
-    await pause(page, 600);
-  }
-  await exact(page, "Settings").click();
-  await pause(page, 800);
-  await exact(page, "Toggle").click();
-  await pause(page, 1200);
-};
+const row = (page: Page, name: string) =>
+  page.locator(".onerow", { hasText: name }).first();
+const step = (page: Page, name: string) =>
+  page.locator(".wi", { hasText: name }).first();
 
-/** Each still: how to reach its view from the Overview. */
+const overview = (page: Page) => pause(page, 600);
+/** Each still but Overview's: how to reach its view from Overview. */
 const stills: Record<string, (page: Page) => Promise<void>> = {
   diff: async (page) => {
-    // The change file by file, its first card marked as Space marks it: folded shut, the next one picked
-    await tab(page, "Diff").click();
+    // A change read once that has changed since: what's new alone, old beside new
+    await to(page, "#diff?entry=branch:wt/polars");
     await pause(page, 1500);
-    await page.keyboard.press(" ");
-    await pause(page, 1200);
   },
   docs: async (page) => {
+    // With the change picked, so the docs it changes are lit
+    await to(page, `#review?${CHANGE}`);
     await tab(page, "Docs").click();
+    await page.mouse.move(size.width * 0.4, size.height - 20);
     await pause(page, 2500);
   },
   files: async (page) => {
-    // From the change's review, so Files reads its files as the change leaves them
-    await tab(page, "Review").click();
-    await pause(page, 1200);
-    await tab(page, "Files").click();
-    await page.getByPlaceholder("Filter").fill("ipc.rs");
-    await exact(page, "ipc.rs").click();
-    await pause(page, 1000);
-    // The request the change adds, in the middle, the pointer on it to show the nodes that hold it. Files draws only the lines near
-    // its view, so it's scrolled to until it's drawn
-    const line = exact(page, "IpcRequest::Toggle => {");
-    await page.mouse.move(size.width * 0.6, size.height * 0.5);
-    for (let turn = 0; turn < 40; turn += 1) {
-      // oxlint-disable-next-line no-await-in-loop -- a wheel turns one notch after another, the line looked for each time.
-      if (await line.count()) {
-        break;
-      }
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await page.mouse.wheel(0, 400);
-      // oxlint-disable-next-line no-await-in-loop -- as above.
-      await pause(page, 60);
-    }
-    await line.scrollIntoViewIfNeeded();
-    await pause(page, 600);
-    await line.hover();
-    await pause(page, 900);
-  },
-  overview: async (page) => {
-    await pause(page, 600);
+    // A picture a change draws anew, before and after
+    await to(
+      page,
+      "#files?entry=branch:wt/airmail&side=head&file=homing/public/stamp.svg"
+    );
+    await pause(page, 1500);
   },
   prs: async (page) => {
+    // homing's: a PR stacked on another, its check failing
     await tab(page, "PRs").click();
+    await page.getByText("#5 Show where it sleeps").first().click();
+    await pause(page, 1500);
+    await page.getByRole("button", { name: /fit/iu }).first().click();
+    await page.mouse.move(size.width * 0.4, size.height - 20);
+    await pause(page, 1500);
+  },
+  review: async (page) => {
+    await to(page, `#review?${CHANGE}`);
+    await row(page, "Say what anyone may know").click();
+    await page.mouse.move(size.width * 0.6, size.height - 4);
     await pause(page, 2500);
   },
-  review: pickNode,
   session: async (page) => {
-    await pickNode(page);
-    await page.getByRole("button", { name: /^Talk to your agent/u }).click();
-    await pause(page, 700);
-    await page.locator(".dock .dockl").evaluate((list) => list.scrollTo(0, 0));
-    await pause(page, 500);
+    await to(page, `#review?${CHANGE}`);
+    await row(page, "How long until we look again").click();
+    await page.keyboard.press("t");
+    await pause(page, 900);
+    // From its first notes: a question the agent answered, and a must-fix
+    await page
+      .getByText("The loft tells us when it wakes")
+      .last()
+      .scrollIntoViewIfNeeded();
+    await pause(page, 900);
   },
   wizard: async (page) => {
-    await tab(page, "Wizard").click();
-    await pause(page, 1800);
+    await to(page, `#wizard?${CHANGE}`);
+    await step(page, "What goes out to homing").click();
+    await page.mouse.move(size.width * 0.6, size.height * 0.6);
+    await pause(page, 600);
+    // Down to the line, its step's words still over it
+    await page.mouse.wheel(0, 190);
+    await page.mouse.move(size.width * 0.6, size.height - 4);
+    await pause(page, 2000);
   },
 };
 
-/** A walk through the app: the inbox, a change by its flows, the PR atlas, the docs' atlas, the agent's tour, the session. */
+/** A walk through the app: what's next, a change over two repos on its agent's tour, the line its checks missed, and a note on it. */
 const walk = async (page: Page) => {
   await page.mouse.move(size.width * 0.62, size.height * 0.4);
   await pause(page, 1500);
-  await glide(page, tab(page, "Review"));
-  await pause(page, 1200);
-  if (!(await exact(page, "Settings").isVisible())) {
-    await glide(
-      page,
-      page.getByRole("button", { name: "The root tree's panel" })
-    );
-    await pause(page, 700);
-  }
-  await glide(page, exact(page, "Settings"));
-  await pause(page, 800);
-  await glide(page, exact(page, "Toggle"));
-  await pause(page, 2300);
-  await glide(page, tab(page, "PRs"));
-  await pause(page, 2200);
-  await glide(page, tab(page, "Docs"));
-  await pause(page, 2000);
+  await glide(page, page.locator('[data-work="wt/night-flights"] .mo-main'));
+  await pause(page, 1600);
   await glide(page, tab(page, "Wizard"));
-  await pause(page, 1700);
-  await glide(
-    page,
-    page.getByRole("button", { name: /^Mark reviewed, next/u })
-  );
   await pause(page, 1500);
-  await glide(page, page.getByRole("button", { name: /^Talk to your agent/u }));
-  await pause(page, 700);
-  await page.keyboard.type("Add a test for Toggle before any effect ran.", {
-    delay: 26,
-  });
+  await glide(page, step(page, "What goes out to homing"));
+  await pause(page, 1600);
+  // Down to its code: the whole stored letter in the answer
+  const line = page.locator(".cl, tr", { hasText: "db.Letter" }).first();
+  await glide(page, line);
+  await pause(page, 1500);
+  await page.keyboard.press("f");
+  await pause(page, 600);
+  await page.keyboard.type(
+    "Its words go out before it lands. Only id and left.",
+    {
+      delay: 26,
+    }
+  );
+  await pause(page, 600);
   await page.keyboard.press("Enter");
-  await pause(page, 2000);
+  await pause(page, 1500);
+  await glide(page, tab(page, "Review"));
+  await pause(page, 1800);
+  await glide(page, tab(page, "Diff"));
+  await pause(page, 2200);
 };
 
-const shoot = async (browser: Browser, theme: (typeof themes)[number]) => {
+const shoot = async (
+  browser: Browser,
+  theme: (typeof themes)[number],
+  link: string
+) => {
   const context = await browser.newContext({
     colorScheme: theme,
     deviceScaleFactor: 2,
     viewport: size,
   });
-  await context.addInitScript(stage, { notes, tour });
+  await context.addInitScript(stage);
   const page = await context.newPage();
-  for (const [view, reach] of Object.entries(stills)) {
+  for (const [view, reach] of [
+    // Before the others: a change once opened is no longer new there
+    ["overview", overview] as const,
+    ...Object.entries(stills),
+  ]) {
+    if (only && !only.has(view)) {
+      continue;
+    }
     // oxlint-disable-next-line no-await-in-loop -- one view after another, each from a fresh load of the same page.
-    await load(page);
+    await load(page, link);
     // oxlint-disable-next-line no-await-in-loop -- as above.
     await reach(page);
     // oxlint-disable-next-line no-await-in-loop -- as above.
@@ -356,7 +342,11 @@ const shoot = async (browser: Browser, theme: (typeof themes)[number]) => {
  * The walk, as the frames Chromium paints it (its screencast), at twice the density: each frame as it was painted, and how long it
  * stayed, so the encoder places each at its time. A recorded video would be smaller, but its encoder smears text.
  */
-const record = async (browser: Browser, theme: (typeof themes)[number]) => {
+const record = async (
+  browser: Browser,
+  theme: (typeof themes)[number],
+  link: string
+) => {
   const dir = path.join(incoming, `app-tour-${theme}`);
   await rm(dir, { force: true, recursive: true });
   await mkdir(dir, { recursive: true });
@@ -365,10 +355,10 @@ const record = async (browser: Browser, theme: (typeof themes)[number]) => {
     deviceScaleFactor: 2,
     viewport: size,
   });
-  await context.addInitScript(stage, { notes, tour });
+  await context.addInitScript(stage);
   await context.addInitScript(pointer);
   const page = await context.newPage();
-  await load(page);
+  await load(page, link);
   const cdp = await context.newCDPSession(page);
   const frames: { file: string; at: number }[] = [];
   const saving: Promise<void>[] = [];
@@ -405,10 +395,15 @@ const record = async (browser: Browser, theme: (typeof themes)[number]) => {
 await mkdir(incoming, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 for (const theme of themes) {
-  // oxlint-disable-next-line no-await-in-loop -- one theme at a time keeps the machine and the preview unhurried.
-  await shoot(browser, theme);
-  // oxlint-disable-next-line no-await-in-loop -- as above.
-  await record(browser, theme);
+  // A sample of its own for each, so none shows what was marked for another
+  for (const each of [shoot, ...(!only || only.has("tour") ? [record] : [])]) {
+    // oxlint-disable-next-line no-await-in-loop -- one at a time keeps the machine unhurried, which the walk's frames show.
+    const { end, link } = await serve();
+    // oxlint-disable-next-line no-await-in-loop -- as above.
+    await each(browser, theme, link);
+    // oxlint-disable-next-line no-await-in-loop -- as above.
+    await end();
+  }
 }
 await browser.close();
 process.stdout.write(

@@ -6,7 +6,8 @@
  * - Icons → `public/` (favicon.svg/.ico, apple-touch-icon, PWA icons).
  * - The README's pictures → `public/media/readme/`: the banner and each view of the app as WebP, and the walk as an animated WebP
  *   (GitHub plays no video in a README), light and dark. GitHub shows them from the repository; the site serves them too. The
- *   landing page draws the app live instead (Stage.astro), so the walk is the README's alone.
+ *   landing page draws the app live instead (Stage.astro), so the walk is the README's alone. The launch film, `film.mp4`, and the
+ *   moving picture that leads to it, from eight silent seconds of it, `film-preview.mp4`; both were made outside this repository.
  *
  * The originals come from `pnpm --filter @orkide/web brand` (scripts/brand.ts) and `capture` (scripts/capture.ts).
  * Run: `pnpm --filter @orkide/web media` (needs ffmpeg). Re-running is idempotent.
@@ -158,7 +159,35 @@ const buildWalk = (theme: (typeof themes)[number]) =>
     path.join(readmeOut, `tour-${theme}.webp`)
   );
 
+/**
+ * The README's film: the film as it came, and the moving picture that leads to it, eight silent seconds of it as an animated WebP
+ * with the play mark (scripts/brand.ts) in its corner, since GitHub plays no video of the repository itself. One for both themes.
+ */
+const buildFilm = async () => {
+  await copyFile(source("film", "mp4"), path.join(readmeOut, "film.mp4"));
+  ffmpeg(
+    "-i",
+    source("film-preview", "mp4"),
+    "-i",
+    source("film-play"),
+    "-filter_complex",
+    "[0][1]overlay=W-w-36:H-h-36,fps=15,scale=1280:-1:flags=lanczos",
+    "-c:v",
+    "libwebp_anim",
+    "-lossless",
+    "0",
+    "-quality",
+    "82",
+    "-compression_level",
+    "6",
+    "-loop",
+    "0",
+    path.join(readmeOut, "film.webp")
+  );
+};
+
 await Promise.all([buildStable(), buildIcons(), buildReadme()]);
+await buildFilm();
 for (const theme of themes) {
   // ffmpeg already takes every core it's given: one walk at a time
   buildWalk(theme);
