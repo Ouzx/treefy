@@ -580,6 +580,7 @@ export function Shell() {
         )}
       </main>
       <FindBar />
+      <Lightbox />
       {paletteOpen.value && <Palette />}
       {helpOpen.value && <Help />}
       {settingsOpen.value && <SettingsDialog />}
@@ -593,7 +594,6 @@ export function Shell() {
       <Mention />
       <PeekKeys />
       <Confirm />
-      <Lightbox />
       <Tip />
       <div class="toasts" aria-live="polite">
         <LeftOver />

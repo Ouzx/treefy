@@ -1,3 +1,4 @@
+import { yourMove } from "./nav";
 import { still } from "./still";
 import { zoomOf } from "./util";
 
@@ -84,6 +85,8 @@ interface Move {
   /** Frames in a row it has been there, and when it first was. */
   calm: number;
   there?: number;
+  /** Whether you did something since it was last sent somewhere. */
+  yours: () => boolean;
   end: () => void;
 }
 const moves = new WeakMap<Element, Move>();
@@ -135,7 +138,8 @@ export function glide(box: Element, left: Left, cut = false) {
     was.cut = cut;
     was.calm = 0;
     was.there = undefined;
-    return start(box, was);
+    was.yours = yourMove();
+    return set(box, was);
   }
   const stop = new AbortController();
   const m: Move = {
@@ -147,6 +151,7 @@ export function glide(box: Element, left: Left, cut = false) {
     rest: Number.NaN,
     at: 0,
     calm: 0,
+    yours: yourMove(),
     end: () => {
       stop.abort();
       moves.delete(box);
@@ -157,8 +162,18 @@ export function glide(box: Element, left: Left, cut = false) {
   for (const t of YOURS) {
     box.addEventListener(t, m.end, { passive: true, signal: stop.signal });
   }
-  start(box, m);
+  set(box, m);
   requestAnimationFrame((now) => step(box, m, now));
+}
+/**
+ * Sets a move off: a cut at once; a glide once all this press changes is on the page, still before it's painted, as the card it checks
+ * folds after its page is drawn, and a camera sent by how tall that was goes a screen too far and comes back.
+ */
+function set(box: Element, m: Move) {
+  if (m.cut || still()) {
+    return start(box, m);
+  }
+  queueMicrotask(() => moves.get(box) === m && start(box, m));
 }
 
 /** What a pane can still scroll of what's left, down and across. */
@@ -208,9 +223,10 @@ function step(box: Element, m: Move, now: number) {
   }
   const { x, y } = within(box, to);
   // Moved since, and what it goes to moved with it: a scroll of another hand's. The browser holding what's in view as something over it is
-  // drawn moves the pane alone
+  // drawn moves the pane alone, and now and then as far as what it goes to moved: no hand's either while you did nothing
   const by = box.scrollTop - m.top;
   if (
+    m.yours() &&
     Math.abs(by) > 1 &&
     !cutShort(box, m.top) &&
     Math.abs(to.y - (m.rest - by)) < Math.abs(to.y - m.rest)

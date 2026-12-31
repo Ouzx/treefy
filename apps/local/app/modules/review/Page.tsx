@@ -12,6 +12,7 @@ import { Words } from "../../shared/bits";
 import { byHand, glide } from "../../shared/camera";
 import type { Units } from "../../shared/marks";
 import { hidden } from "../../shared/NoiseMenu";
+import { restTop } from "../../shared/scroll";
 import { plural, zoomOf } from "../../shared/util";
 import { marks, rowHeight } from "../../store";
 import { MISSING } from "../wizard/walk";
@@ -340,7 +341,7 @@ export function Page({
   const root = useRef<HTMLElement>(null);
   const els = useRef<HTMLElement[]>([]);
   // Everything below reads the page on screen; heights guessed are the page's own pixels, which its size zooms
-  const topOf = (el: Element) => el.getBoundingClientRect().top;
+  const topOf = restTop;
   const paneOf = () => {
     const el = box.current;
     const r = el?.getBoundingClientRect();

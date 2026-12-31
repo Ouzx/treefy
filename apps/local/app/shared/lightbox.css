@@ -3,6 +3,9 @@
   padding: 0;
   overscroll-behavior: contain;
 }
+.lscrim.leaving {
+  pointer-events: none;
+}
 .modal.lbox {
   position: relative;
   display: flex;
@@ -28,7 +31,7 @@
 .lstage {
   flex: 1;
   min-height: 0;
-  padding: 0 64px 72px;
+  padding-inline: 64px;
   overflow: clip;
   overflow-clip-margin: 100vmax;
   touch-action: none;
@@ -45,8 +48,10 @@
   transition: transform var(--duration-fast) var(--ease-smooth-out);
 }
 /* Before and after lie one on the other, each fit in the window by itself, never drawn larger than it is */
-.lpic > img {
+.lpic > * {
   grid-area: 1 / 1;
+}
+.lpic > img {
   max-width: 100%;
   max-height: 100%;
   min-height: 0;
@@ -87,13 +92,12 @@
   rotate: none;
 }
 .lsides {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
+  z-index: 1;
+  align-self: center;
   display: flex;
   align-items: center;
   gap: 8px;
-  translate: -50% 0;
+  padding-block: 16px 20px;
 }
 @media (max-width: 720px) {
   .lstage {

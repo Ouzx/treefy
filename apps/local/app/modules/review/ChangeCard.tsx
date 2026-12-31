@@ -2,13 +2,7 @@ import { computed } from "@preact/signals";
 import { modeSaid } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 import { Fragment } from "preact";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { MustMark, useFold } from "../../shared/bits";
@@ -23,7 +17,7 @@ import { between, columns, endsSaid, indentOf } from "../../shared/lines";
 import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
-import { glideUp, keepBelow } from "../../shared/scroll";
+import { folding } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, splitPath } from "../../shared/util";
 import { active, marks, prereviews, settings, shown, src } from "../../store";
@@ -217,33 +211,30 @@ function Card({
   const some = parts.length > 0 || picture;
   const { check, dedent, fold, tabWidth } = settings.value;
   const shut = done && !stays && fold;
-  const [unfolded, setOpen] = useState(!shut);
+  const [kept, setOpen] = useState(!shut);
+  const card = useRef<HTMLDivElement>(null);
+  // Folded, it's gone in one frame and what's under it glides up to it (ADR-172): its height eased had all under it laid out and
+  // painted again at each frame, right as you press on to the next. In the render that its check brings, before the page's camera sets off
+  const folds = useRef<() => void>(undefined);
+  const was = useRef(shut);
+  const turns = was.current !== shut;
+  if (turns) {
+    was.current = shut;
+    // oxlint-disable-next-line react/refs -- what's under it is measured as it stands before this render's fold, which an effect is too late for
+    folds.current = shut && kept && some ? folding(card) : undefined;
+    setOpen(!shut);
+  }
+  const unfolded = turns ? !shut : kept;
   const open = unfolded && some;
   // Opened again its body eases open; a long one at once: it draws only the lines in view, and an ease over its whole height would only
   // slide past them
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
   const eased = useFold(open);
-  const card = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (shut && open) {
-      goes();
-    }
-    setOpen(!shut);
-  }, [shut]);
-  // Folded, it's gone in one frame and what's under it glides up to it (ADR-172): its height eased had all under it laid out and
-  // painted again at each frame, right as you press on to the next
-  const tall = useRef<number>(undefined);
-  const goes = () => {
-    tall.current = keepBelow(card.current)
-      ? undefined
-      : card.current?.offsetHeight;
-  };
   useLayoutEffect(() => {
-    const el = card.current;
-    if (!open && el && tall.current !== undefined) {
-      glideUp(el, tall.current - el.offsetHeight);
+    if (!open) {
+      folds.current?.();
     }
-    tall.current = undefined;
+    folds.current = undefined;
   }, [open]);
   const [add, del] = useMemo(() => {
     const all = hs.flatMap((x) => body(x.lines));
@@ -359,7 +350,7 @@ function Card({
           }
           onPick?.();
           if (open) {
-            goes();
+            folds.current = folding(card);
           }
           setOpen(!unfolded);
         }}

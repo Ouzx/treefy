@@ -264,7 +264,7 @@ export function Modal({
  */
 export const covered = () =>
   !!document.querySelector(
-    ".scrim, :popover-open:not(.cpeek), .menu, .mmenu, .dockmenu, .sheet"
+    ".scrim:not(.leaving), :popover-open:not(.cpeek), .menu, .mmenu, .dockmenu, .sheet"
   );
 
 /** Whether an element is in the dialog on top, the last one opened. */

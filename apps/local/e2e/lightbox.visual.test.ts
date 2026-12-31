@@ -92,3 +92,65 @@ test("a picture zooms by a press, the wheel and the keys, and a drag moves it wi
   await page.keyboard.press("=");
   expect(await scale()).toBe(1.5);
 });
+
+test("a picture zoomed goes back to where it came from; a field under it takes nothing typed, and what opens over it has its keys", async ({
+  page,
+}) => {
+  await open(
+    page,
+    `#diff?${CHANGE}${process.env.TREEFY_E2E_ATTIC}`,
+    "dark",
+    undefined,
+    undefined,
+    false
+  );
+  const after = page.getByRole("button", {
+    name: "Look at attic/shelf.png, after, large",
+  });
+  await expect(async () => {
+    if (!(await after.count())) {
+      await page.locator(".chgpane").evaluate((x) => x.scrollBy(0, 1200));
+    }
+    await after.scrollIntoViewIfNeeded({ timeout: 500 });
+  }).toPass();
+  await rests(page);
+  await page.keyboard.press("KeyT");
+  const field = page.locator(".dock textarea").first();
+  await field.fill("hi");
+  await after.click();
+  const box = page.locator(".modal.lbox");
+  await expect(box).toBeVisible();
+  await page.keyboard.type("xyz");
+  await expect(field).toHaveValue("hi");
+  await page.keyboard.press("Control+KeyK");
+  await page.keyboard.type("dad = a");
+  await expect(page.locator(".palette input")).toHaveValue("dad = a");
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".palette")).toHaveCount(0);
+  await expect(box).toBeVisible();
+  for (let i = 0; i < 3; i++) {
+    await page.keyboard.press("=");
+  }
+  await page.waitForTimeout(300);
+  await page.keyboard.press("Escape");
+  // Its last frame, as it goes, lies on the one pressed
+  const off = await page.evaluate(async () => {
+    const thumb = [
+      ...document.querySelectorAll<HTMLElement>(".img-open img"),
+    ].find((x) => (x as HTMLImageElement).alt === "attic/shelf.png, after")!;
+    let last = Number.NaN;
+    for (;;) {
+      await new Promise(requestAnimationFrame);
+      const pic = document.querySelector(".lpic img.on");
+      if (!pic) {
+        return last;
+      }
+      const [a, b] = [
+        pic.getBoundingClientRect(),
+        thumb.getBoundingClientRect(),
+      ];
+      last = Math.hypot(a.left - b.left, a.top - b.top);
+    }
+  });
+  expect(off).toBeLessThan(12);
+});

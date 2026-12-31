@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals";
+import type { RefObject } from "preact";
 
 import { glide, gliding, letGo, placed, scrollerOf, YOURS } from "./camera";
 import { yourMove } from "./nav";
@@ -71,63 +72,81 @@ function hold(box: Element, el: Element, ms: number) {
   requestAnimationFrame(frame);
 }
 
-/**
- * Holds what's under a card in place on screen as the card folds, when the card's top is above the view: you read to its end and checked
- * it, and what comes after it stays before you instead of the fold pulling it up out of view. Whether it does.
- */
-export function keepBelow(el: HTMLElement | null) {
-  const box = scrollerOf(el);
-  // What's under it, though it's the last in its own part of the page
-  let last: Element | null | undefined = el;
-  while (last && last !== box && !last.nextElementSibling) {
-    last = last.parentElement;
+/** What a fold has gliding to its place. */
+const gliders = new Map<Element, Animation>();
+/** How far down from where it rests an element stands on screen, as it or what holds it glides there; what measures a page reads past it. */
+export const adrift = (el: Element | null | undefined) => {
+  for (let x = gliders.size ? el : undefined; x; x = x.parentElement) {
+    if (gliders.has(x)) {
+      return new DOMMatrix(getComputedStyle(x).transform).m42 * zoomOf();
+    }
   }
-  const next = last === box ? undefined : last?.nextElementSibling;
-  if (
-    el &&
-    next &&
-    box &&
-    el.getBoundingClientRect().top < box.getBoundingClientRect().top
-  ) {
-    hold(box, next, 100);
-    return true;
-  }
-  return false;
-}
+  return 0;
+};
+/** An element's top on screen, where it rests. */
+export const restTop = (el: Element) =>
+  el.getBoundingClientRect().top - adrift(el);
 
-/** What `glideUp` has on its way. */
-const gliders = new WeakMap<Element, Animation>();
 /**
- * What's under a card that just folded, `by` px higher now, glides there from where it was: by transforms, which the compositor moves
- * with nothing laid out or painted again. Only what comes in view; one still on its way goes on from where it is.
+ * Asked before a card folds, gives what to call once it has, before the paint. What's under the card glides from where it stood to where
+ * it is now, by transforms, which the compositor moves with nothing laid out or painted again; each as far as it moved, a screen at
+ * most. With the card's top above the view, what's under it stays where it is on screen instead: you read to its end and checked it, and
+ * what comes after stays before you.
  */
-export function glideUp(el: HTMLElement, by: number) {
+export function folding(
+  card: RefObject<HTMLElement | null>
+): (() => void) | undefined {
+  const el = card.current;
   const box = scrollerOf(el);
-  if (!box || by <= 0 || still()) {
-    return;
+  if (!el || !box) {
+    return undefined;
   }
-  const foot = box.getBoundingClientRect().bottom;
+  const view = box.getBoundingClientRect();
+  const was = el.getBoundingClientRect();
   const under: [Element, number][] = [];
   for (let at: Element | null = el; at && at !== box; at = at.parentElement) {
     for (let x = at.nextElementSibling; x; x = x.nextElementSibling) {
-      const from = gliders.has(x)
-        ? new DOMMatrix(getComputedStyle(x).transform).m42
-        : 0;
-      if (x.getBoundingClientRect().top - from * zoomOf() > foot) {
+      const { top } = x.getBoundingClientRect();
+      if (top - adrift(x) > view.bottom + was.height) {
         break;
       }
-      under.push([x, from]);
+      // What's held at the pane's edge moves with nothing under the card
+      if (getComputedStyle(x).position !== "sticky") {
+        under.push([x, top]);
+      }
     }
   }
-  for (const [x, from] of under) {
-    gliders.get(x)?.cancel();
-    const a = x.animate(
-      { transform: [`translateY(${from + by}px)`, "none"] },
-      { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
-    );
-    gliders.set(x, a);
-    a.onfinish = () => gliders.delete(x);
-  }
+  return () => {
+    for (const [x] of under) {
+      gliders.get(x)?.cancel();
+      gliders.delete(x);
+    }
+    const [next] = under;
+    if (next && was.top < view.top) {
+      const by = next[0].getBoundingClientRect().top - next[1];
+      box.scrollBy({ top: by / zoomOf(), behavior: "instant" });
+      placed(box);
+      hold(box, next[0], 100);
+    }
+    if (still()) {
+      return;
+    }
+    const most = box.clientHeight;
+    const moved = under.map(([x, from]) => {
+      const by = (from - x.getBoundingClientRect().top) / zoomOf();
+      return [x, Math.max(-most, Math.min(most, by))] as const;
+    });
+    for (const [x, by] of moved) {
+      if (Math.abs(by) >= 1) {
+        const a = x.animate(
+          { transform: [`translateY(${by}px)`, "none"] },
+          { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+        );
+        gliders.set(x, a);
+        a.onfinish = () => gliders.get(x) === a && gliders.delete(x);
+      }
+    }
+  };
 }
 
 /**
@@ -218,8 +237,10 @@ export function reveal(
         ? [{ s, r: c.getBoundingClientRect() }]
         : [];
     });
+    const r = el.getBoundingClientRect();
+    const off = adrift(el);
     return aim(
-      el.getBoundingClientRect(),
+      { bottom: r.bottom - off, top: r.top - off },
       {
         top:
           Math.max(

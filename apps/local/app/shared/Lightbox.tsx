@@ -4,8 +4,8 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { Seg } from "./bits";
 import { Arrow, PathIcon } from "./icons";
-import { which } from "./keys";
-import { Modal } from "./Modal";
+import { takesText, which } from "./keys";
+import { Modal, onTop } from "./Modal";
 import { still } from "./still";
 import { Keys } from "./Tip";
 import { zoomOf } from "./util";
@@ -46,6 +46,7 @@ function Viewer({ open }: { open: Open }) {
   const { list, from } = open;
   const [at, setAt] = useState(open.at);
   const [side, setSide] = useState(open.side);
+  const [bad, setBad] = useState<string[]>([]);
   const stage = useRef<HTMLDivElement>(null);
   const pic = useRef<HTMLDivElement>(null);
   const shot = list[at]!;
@@ -76,7 +77,7 @@ function Viewer({ open }: { open: Open }) {
     const fit = Math.min(
       a.width / from.naturalWidth,
       a.height / from.naturalHeight,
-      1
+      zoomOf()
     );
     const k = b.width / (from.naturalWidth * fit) || 1;
     const x = (b.left + b.width / 2 - a.left - a.width / 2) / zoomOf();
@@ -84,6 +85,8 @@ function Viewer({ open }: { open: Open }) {
     return `translate(${x}px, ${y}px) scale(${k})`;
   };
   useLayoutEffect(() => {
+    // A field under it would take what's typed, unseen; the dialog's layer gives it back
+    (document.activeElement as HTMLElement | null)?.blur();
     const away = back();
     if (away) {
       pic.current!.animate({ transform: [away, "none"] }, MOTION);
@@ -100,11 +103,17 @@ function Viewer({ open }: { open: Open }) {
     if (still() || !scrim) {
       return end();
     }
-    zoom.set(1);
+    // Under what's gone already: the page has its keys again
+    scrim.classList.add("leaving");
+    // From where it's zoomed to, by its place unzoomed
+    const pane = pic.current!;
+    const zoomed = pane.style.transform || "none";
+    zoom.set(1, undefined, false);
     const away = at === open.at ? back() : undefined;
+    pane.style.transform = zoomed;
     if (away) {
-      pic.current!.animate(
-        { transform: ["none", away] },
+      pane.animate(
+        { transform: [zoomed, away] },
         { ...MOTION, fill: "forwards" }
       );
     }
@@ -117,6 +126,10 @@ function Viewer({ open }: { open: Open }) {
   // Before the dialog's own keys, which would take Space for what's focused in it
   const press = useRef((_: KeyboardEvent) => {});
   press.current = (e) => {
+    // What opened over it has its own keys, and a page it's leaving has them back
+    if (leaving.current || !onTop(stage.current) || takesText(e.target)) {
+      return;
+    }
     const k = which(e, [
       "scrollLeft",
       "scrollRight",
@@ -132,7 +145,9 @@ function Viewer({ open }: { open: Open }) {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (k === "act") {
-      flip();
+      if (!e.repeat) {
+        flip();
+      }
     } else if (k === "zoomIn" || k === "zoomOut") {
       zoom.by(k === "zoomIn" ? 1.5 : 1 / 1.5);
     } else {
@@ -180,10 +195,14 @@ function Viewer({ open }: { open: Open }) {
               key={s.src}
               src={s.src}
               alt={`${shot.path}${s.label ? `, ${s.label.toLowerCase()}` : ""}`}
-              class={i === shown ? "on" : ""}
+              class={i === shown && !bad.includes(s.src) ? "on" : ""}
               draggable={false}
+              onError={() => setBad((b) => [...b, s.src])}
             />
           ))}
+          {bad.includes(shot.sides[shown]!.src) && (
+            <span class="faint">It couldn't be drawn</span>
+          )}
         </div>
       </div>
       {[-1, 1].map((by) => (
