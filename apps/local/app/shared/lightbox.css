@@ -1,0 +1,121 @@
+/* A picture looked at over the page (Lightbox.tsx): the window its stage, its name and its keys at the edges */
+.lscrim {
+  padding: 0;
+  overscroll-behavior: contain;
+}
+.modal.lbox {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
+/* Over a picture zoomed in, which passes under it */
+.lbox > .mh {
+  z-index: 1;
+  border: 0;
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+}
+.lstage {
+  flex: 1;
+  min-height: 0;
+  padding: 0 64px 72px;
+  overflow: clip;
+  overflow-clip-margin: 100vmax;
+  touch-action: none;
+}
+.lpic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+.lpic.eased {
+  transition: transform var(--duration-fast) var(--ease-smooth-out);
+}
+/* Before and after lie one on the other, each fit in the window by itself, never drawn larger than it is */
+.lpic > img {
+  grid-area: 1 / 1;
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+  cursor: zoom-in;
+}
+.lpic > img.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lstage.zoomed img {
+  cursor: grab;
+}
+.lstage.zoomed:active img {
+  cursor: grabbing;
+}
+.lway {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  rotate: 180deg;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--glass);
+  translate: 0 -50%;
+}
+/* At either end there's none further: its place closes, as the rest of the ground does */
+.lway:disabled {
+  visibility: hidden;
+}
+.lway.next {
+  right: 12px;
+  left: auto;
+  rotate: none;
+}
+.lsides {
+  position: absolute;
+  bottom: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  translate: -50% 0;
+}
+@media (max-width: 720px) {
+  .lstage {
+    padding-inline: 12px;
+  }
+  .lway {
+    top: auto;
+    bottom: 16px;
+    translate: none;
+  }
+}
+/* A picture that opens so: its press lies on it alone */
+.img-open {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  cursor: zoom-in;
+}
+.img-open:active {
+  transform: scale(var(--press));
+}

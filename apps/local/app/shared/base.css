@@ -51,6 +51,16 @@
   --card: color-mix(in srgb, var(--surface) 84%, transparent);
   --glass-bg: color-mix(in srgb, var(--bg) 62%, transparent);
 }
+/* What scrolls over the picture scrolls on the compositor (ADR-172). On a screen of 1x, Chromium repaints a pane that's see-through at
+   each frame it scrolls, on the page's own thread, to keep its text's subpixel smoothing: this asks for the scroll, not the smoothing */
+.pane,
+.wside,
+.wmain,
+.wt-pane,
+.side .body,
+.vbody {
+  will-change: scroll-position;
+}
 /* The shared tokens are rem, the app's pixels at 16px a rem: its root holds 16px, whatever the browser's own size */
 html {
   font-size: 16px;

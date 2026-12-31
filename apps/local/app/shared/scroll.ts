@@ -72,10 +72,10 @@ function hold(box: Element, el: Element, ms: number) {
 }
 
 /**
- * Holds what's under a card in place on screen while the card folds, for `ms` and a little more, when the card's top is above the
- * view: you read to its end and checked it, and what comes after it stays before you instead of the fold pulling it up out of view.
+ * Holds what's under a card in place on screen as the card folds, when the card's top is above the view: you read to its end and checked
+ * it, and what comes after it stays before you instead of the fold pulling it up out of view. Whether it does.
  */
-export function keepBelow(el: HTMLElement | null, ms: number) {
+export function keepBelow(el: HTMLElement | null) {
   const box = scrollerOf(el);
   // What's under it, though it's the last in its own part of the page
   let last: Element | null | undefined = el;
@@ -89,7 +89,44 @@ export function keepBelow(el: HTMLElement | null, ms: number) {
     box &&
     el.getBoundingClientRect().top < box.getBoundingClientRect().top
   ) {
-    hold(box, next, ms + 100);
+    hold(box, next, 100);
+    return true;
+  }
+  return false;
+}
+
+/** What `glideUp` has on its way. */
+const gliders = new WeakMap<Element, Animation>();
+/**
+ * What's under a card that just folded, `by` px higher now, glides there from where it was: by transforms, which the compositor moves
+ * with nothing laid out or painted again. Only what comes in view; one still on its way goes on from where it is.
+ */
+export function glideUp(el: HTMLElement, by: number) {
+  const box = scrollerOf(el);
+  if (!box || by <= 0 || still()) {
+    return;
+  }
+  const foot = box.getBoundingClientRect().bottom;
+  const under: [Element, number][] = [];
+  for (let at: Element | null = el; at && at !== box; at = at.parentElement) {
+    for (let x = at.nextElementSibling; x; x = x.nextElementSibling) {
+      const from = gliders.has(x)
+        ? new DOMMatrix(getComputedStyle(x).transform).m42
+        : 0;
+      if (x.getBoundingClientRect().top - from * zoomOf() > foot) {
+        break;
+      }
+      under.push([x, from]);
+    }
+  }
+  for (const [x, from] of under) {
+    gliders.get(x)?.cancel();
+    const a = x.animate(
+      { transform: [`translateY(${from + by}px)`, "none"] },
+      { duration: 350, easing: "cubic-bezier(0.22, 1, 0.36, 1)" }
+    );
+    gliders.set(x, a);
+    a.onfinish = () => gliders.delete(x);
   }
 }
 

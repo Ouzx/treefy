@@ -125,30 +125,15 @@ export function useSlide<T extends HTMLElement>(
   return box;
 }
 
-/**
- * A fold's body, eased shut and open: drawn while `open`, and for the time it takes to fold away after;
- * `folding` while it does, `unfolding` once it opens again, and neither until it first moves, so a long list opens still.
- * With `ms` 0 it goes at once, in the same render: restyling a body of thousands of lines on its way out costs more than the ease.
- */
-export function useFold(open: boolean, ms = 350) {
-  const [shown, setShown] = useState(open);
+/** What a fold's body is doing: `unfolding` once it opens again, and nothing until it first moves, so a long list opens still. */
+export function useFold(open: boolean) {
   const was = useRef(open);
   const moved = useRef(false);
   if (was.current !== open) {
     was.current = open;
     moved.current = true;
   }
-  useEffect(() => {
-    if (open) {
-      return void setShown(true);
-    }
-    const t = setTimeout(() => setShown(false), ms);
-    return () => clearTimeout(t);
-  }, [open]);
-  return {
-    shown: open || (ms > 0 && shown),
-    state: moved.current ? (open ? "unfolding" : "folding") : "",
-  };
+  return open && moved.current ? "unfolding" : "";
 }
 
 /** A segmented control, its pill sliding to the option picked. */

@@ -143,10 +143,6 @@
 .cscroll .lines:not(.split) {
   overflow: visible;
 }
-.cbody.folding {
-  grid-template-rows: 0fr;
-  opacity: 0;
-}
 .cbody.big {
   transition: none;
 }

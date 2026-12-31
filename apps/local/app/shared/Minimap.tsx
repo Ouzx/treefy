@@ -32,6 +32,29 @@ const COLOR: Record<Mark["kind"], string> = {
 };
 
 /**
+ * Each kind's color as the page draws it, a palette's token being light-dark(), which only a property's computed color resolves. Kept till
+ * the theme changes: each one asked has the whole page styled first, and cards come near many at once.
+ */
+const known = new Map<string, Map<Mark["kind"], string>>();
+function colorsOf(
+  c: HTMLElement,
+  css: CSSStyleDeclaration,
+  kinds: ReadonlySet<Mark["kind"]>
+) {
+  const { theme, colors } = document.documentElement.dataset;
+  const at = `${theme} ${colors} ${matchMedia("(prefers-color-scheme: dark)").matches}`;
+  const of = known.get(at) ?? new Map<Mark["kind"], string>();
+  known.set(at, of);
+  for (const kind of kinds) {
+    if (!of.has(kind)) {
+      c.style.color = `var(${COLOR[kind]})`;
+      of.set(kind, css.color);
+    }
+  }
+  return of;
+}
+
+/**
  * A card's minimap (the setting Minimap: Auto on a card longer than about two screens, On on every card, Off on none): a thin strip
  * held at the card's right edge as you read down it, the card's changes on it, removed red and added green, a selection's other
  * matches beside them in its highlight's accent, your agent's marks by call at its right, and the view's place drawn; a press or a
@@ -170,15 +193,8 @@ export function Minimap({
           )
         : [];
       const marks = [...mapMarks(map, height, next), ...found];
-      // Each kind's color as the page draws it, once a kind: a palette's token is light-dark(), which only a property's computed
-      // color resolves
       const css = getComputedStyle(c);
-      const colors = new Map(
-        [...new Set(marks.map((m) => m.kind))].map((kind) => {
-          c.style.color = `var(${COLOR[kind]})`;
-          return [kind, css.color] as const;
-        })
-      );
+      const colors = colorsOf(c, css, new Set(marks.map((m) => m.kind)));
       const wide = Number(css.getPropertyValue("--mmw").replace("px", ""));
       strip = next;
       held = hold;

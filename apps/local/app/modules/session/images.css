@@ -84,14 +84,3 @@
   border-color: var(--rs-ink);
   background: var(--rs-soft);
 }
-.modal.nlarge {
-  width: fit-content;
-  max-width: 100%;
-}
-.modal.nlarge > img {
-  display: block;
-  min-height: 0;
-  max-width: 100%;
-  object-fit: contain;
-  background: var(--bg-2);
-}

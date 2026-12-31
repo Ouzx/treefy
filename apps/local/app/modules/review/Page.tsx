@@ -133,7 +133,7 @@ function blocksOf(page: readonly Piece[], u: Units): Block[] {
  * page and the pick go together: a node picked elsewhere is brought to the pane's top (PageApi), and your own scroll tells what's read
  * then (`onRead`), a card of it where the keys are among the cards. A scroll the app makes tells nothing.
  *
- * A block is drawn as it first comes within a screen of the view, on the scroll itself, and stays drawn, so what you opened in it stays
+ * A block is drawn as it comes in view, on the scroll itself, or before that once it's within a screen of it, and stays drawn, so what you opened in it stays
  * open; the others are empty room, about as high as they'd be. What's in sight is held where it is, by the browser, as one over it is
  * drawn.
  */
@@ -373,24 +373,44 @@ export function Page({
     }
     return top;
   };
-  /** Draws what's in view and isn't yet, and what's within a screen of it; as the page opens, that a frame later. */
+  /**
+   * Draws what's in view and isn't yet, at once, and what's within a screen of it a block a frame, the nearest first: a check folds a card
+   * and brings the next ones near all together, and drawn so too they held up the press. As the page opens, only what's in view.
+   */
   const opened = useRef(false);
+  const ahead = useRef(0);
   const fill = () => {
     const pane = blocks.length ? paneOf() : undefined;
     if (!pane) {
       return;
     }
-    const past = opened.current ? pane.high : 0;
-    const last = blockAt(pane.top + pane.high + past * 1.2);
-    let more = false;
-    for (let i = blockAt(pane.top - past); i <= last; i++) {
-      more ||= !has(blocks[i]!);
-      put(blocks[i]!);
+    const [a, b] = [blockAt(pane.top), blockAt(pane.top + pane.high)];
+    const seen = blocks.slice(a, b + 1).filter((x) => !has(x));
+    seen.forEach(put);
+    let more = seen.length > 0;
+    if (opened.current) {
+      const from = blockAt(pane.top - pane.high);
+      const to = blockAt(pane.top + pane.high * 2.2);
+      const near = [
+        ...blocks.slice(b + 1, to + 1),
+        ...blocks.slice(from, a).reverse(),
+      ].filter((x) => !has(x));
+      if (!more && near.length) {
+        put(near.shift()!);
+        more = true;
+      }
+      if (near.length) {
+        ahead.current ||= requestAnimationFrame(() => {
+          ahead.current = 0;
+          filled.current();
+        });
+      }
     }
     if (more) {
       redraw((n) => n + 1);
     }
   };
+  const filled = useRef(fill);
 
   // What you read on: the line down the pane; and what stood at the pane's top at the last scroll, whoever made it
   const line = useRef<number>(undefined);
@@ -487,6 +507,7 @@ export function Page({
   const latest = useRef(scrolled);
   useLayoutEffect(() => {
     latest.current = scrolled;
+    filled.current = fill;
     els.current = [
       ...(root.current!.children as HTMLCollectionOf<HTMLElement>),
     ].slice(0, from.length);
@@ -512,6 +533,7 @@ export function Page({
     sized.observe(root.current!);
     return () => {
       cancelAnimationFrame(wait);
+      cancelAnimationFrame(ahead.current);
       pane.removeEventListener("scroll", on);
       sized.disconnect();
     };

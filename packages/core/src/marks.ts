@@ -330,6 +330,13 @@ export interface Reviewed {
   seen?: Seen;
 }
 
+/** Each doc's words with their marks, worked out once a review: every check of one of its nodes asks for them. */
+const saids = new WeakMap<DocChange, ReturnType<typeof wordsOf>>();
+const saidIn = (d: DocChange) => {
+  const said = saids.get(d) ?? wordsOf(d);
+  saids.set(d, said);
+  return said;
+};
 /** The sums of a review's marks asked for before, by mark. */
 const summed = new WeakMap<object, Map<string, string>>();
 /**
@@ -375,8 +382,13 @@ export function sumsIn(
     }
   }
   if ([...want].some((m) => m.startsWith("n:"))) {
-    for (const { mark, text } of (r.docs ?? []).flatMap((d) => wordsOf(d))) {
-      put(mark, () => [text]);
+    // The docs asked about alone: reading each tree again for the check of one node held up the press
+    for (const d of r.docs ?? []) {
+      if ([...want].some((m) => m.startsWith(`n:${d.path}#`))) {
+        for (const { mark, text } of saidIn(d)) {
+          put(mark, () => [text]);
+        }
+      }
     }
   }
   // One it doesn't have isn't looked for again

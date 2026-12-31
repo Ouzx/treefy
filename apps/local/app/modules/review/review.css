@@ -63,9 +63,15 @@
   height: 28px;
   border-radius: 50%;
   color: var(--fg-2);
+  /* A ground of its own, as in Diff it lies over the files' checks */
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px var(--border),
+    var(--shadow-2);
 }
+.rtell:hover,
 .rtell[aria-expanded="true"] {
-  background: var(--active);
+  background: linear-gradient(var(--active), var(--active)), var(--surface);
   color: var(--fg);
 }
 .rmsg {

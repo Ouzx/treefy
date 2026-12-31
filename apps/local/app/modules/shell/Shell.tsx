@@ -23,6 +23,7 @@ import {
 } from "../../shared/icons";
 import { hit, inField, matches, ticks, which } from "../../shared/keys";
 import type { Action } from "../../shared/keys";
+import { Lightbox } from "../../shared/Lightbox";
 import { Menu } from "../../shared/Menu";
 import { travel } from "../../shared/nav";
 import { leftOver } from "../../shared/onward";
@@ -592,6 +593,7 @@ export function Shell() {
       <Mention />
       <PeekKeys />
       <Confirm />
+      <Lightbox />
       <Tip />
       <div class="toasts" aria-live="polite">
         <LeftOver />

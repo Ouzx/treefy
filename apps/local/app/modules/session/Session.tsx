@@ -72,7 +72,7 @@ import {
   keepImages,
   placesOf,
 } from "./draft";
-import { Images, keepImage, Large, pasted } from "./Images";
+import { Images, keepImage, pasted } from "./Images";
 import { dropped, NoteBox, takeDraft } from "./NoteBox";
 import { dragSide, held, useClear } from "./side";
 import { fitSize } from "./size";
@@ -320,7 +320,6 @@ export function SessionDock() {
         settings.value.sessionTab && <SessionTab />
       )}
       <NoteBox />
-      <Large />
     </>
   );
 }

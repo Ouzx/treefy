@@ -222,6 +222,14 @@ describe("marksFor: your marks as they hold in a review", () => {
     const held = (sum: string) =>
       marksFor(r, mine({ marks: [word!], sums: { [word!]: sum } })).size;
     expect([held(own[word!]!), held("0".repeat(64))]).toEqual([1, 0]);
+    // Beside other docs, one whose path starts as its own does too, its sum is the same
+    const beside = ["docs/pay.md.md", "docs/a.md"].map((path) => ({
+      ...doc,
+      path,
+    }));
+    expect(
+      sumsIn({ docs: [...beside, doc], files: [] }, [word!]).get(word!)
+    ).toBe(own[word!]);
   });
 
   test("a rename checked is that rename: from another file it's to check, with lines or none", () => {

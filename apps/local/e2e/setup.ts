@@ -307,6 +307,8 @@ export async function serve() {
     jar(`moved${i}.ts`, 30, i + 2);
   }
   writeFileSync(attic("run.sh"), "#!/bin/sh\necho steep\n");
+  // As it was before, so a change shows a picture's two sides
+  writeFileSync(attic("shelf.png"), png(640, 400));
   git("add", "-A");
   git("commit", "-qm", "feat: what goes to the attic");
   execFileSync("mkdir", ["-p", attic("old")]);

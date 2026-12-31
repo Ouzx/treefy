@@ -1482,7 +1482,7 @@ test.describe("the review session: images in notes, and notes on what a PR says"
     await expect(note).toContainText("The lid sits too low");
     await expect(kept).toHaveCount(0);
     await note.locator(".nimg-open").click();
-    const large = page.locator(".modal.nlarge img");
+    const large = page.locator(".modal.lbox img");
     await expect(large).toHaveJSProperty("naturalWidth", 320);
     await page.keyboard.press("Escape");
     await expect(large).toHaveCount(0);

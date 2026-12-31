@@ -2,7 +2,13 @@ import { computed } from "@preact/signals";
 import { modeSaid } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 import { Fragment } from "preact";
-import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "preact/hooks";
 
 import { CallPop } from "../../shared/AgentCall";
 import { MustMark, useFold } from "../../shared/bits";
@@ -17,7 +23,7 @@ import { between, columns, endsSaid, indentOf } from "../../shared/lines";
 import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
-import { keepBelow } from "../../shared/scroll";
+import { glideUp, keepBelow } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
 import { ago, splitPath } from "../../shared/util";
 import { active, marks, prereviews, settings, shown, src } from "../../store";
@@ -213,17 +219,32 @@ function Card({
   const shut = done && !stays && fold;
   const [unfolded, setOpen] = useState(!shut);
   const open = unfolded && some;
-  // Reviewed, its body eases shut and opened again eases open; a long one at once: it draws only the lines in view, so it opens
-  // and folds in a frame, and an ease over its whole height would only slide past them
+  // Opened again its body eases open; a long one at once: it draws only the lines in view, and an ease over its whole height would only
+  // slide past them
   const big = hs.reduce((n, x) => n + x.lines.length, 0) > 300;
-  const drawn = useFold(open, big ? 0 : undefined);
+  const eased = useFold(open);
   const card = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (shut && open) {
-      keepBelow(card.current, big ? 0 : 350);
+      goes();
     }
     setOpen(!shut);
   }, [shut]);
+  // Folded, it's gone in one frame and what's under it glides up to it (ADR-172): its height eased had all under it laid out and
+  // painted again at each frame, right as you press on to the next
+  const tall = useRef<number>(undefined);
+  const goes = () => {
+    tall.current = keepBelow(card.current)
+      ? undefined
+      : card.current?.offsetHeight;
+  };
+  useLayoutEffect(() => {
+    const el = card.current;
+    if (!open && el && tall.current !== undefined) {
+      glideUp(el, tall.current - el.offsetHeight);
+    }
+    tall.current = undefined;
+  }, [open]);
   const [add, del] = useMemo(() => {
     const all = hs.flatMap((x) => body(x.lines));
     const count = (k: string) => all.filter((l) => l[0] === k).length;
@@ -277,9 +298,9 @@ function Card({
   const pins = doubted.length > 0 || placed.at.some((x) => x.length > 0);
   // Each call and doubt once, its mark beside what it's about: one on lines at their numbers while they're drawn; the file's, and
   // those on lines folded away or not shown, behind the header's mark
-  const headCalls = [...top, ...(drawn.shown ? [] : placed.at.flat())];
+  const headCalls = [...top, ...(open ? [] : placed.at.flat())];
   const headDoubts = doubted.filter(
-    (d) => !(drawn.shown && mapParts.some((p) => p.doubts.includes(d)))
+    (d) => !(open && mapParts.some((p) => p.doubts.includes(d)))
   );
   const agent = (headCalls.length > 0 || headDoubts.length > 0) && (
     <CallPop calls={headCalls} doubts={headDoubts} />
@@ -338,7 +359,7 @@ function Card({
           }
           onPick?.();
           if (open) {
-            keepBelow(card.current, big ? 0 : 350);
+            goes();
           }
           setOpen(!unfolded);
         }}
@@ -383,8 +404,8 @@ function Card({
         {agent}
         {check === "right" && zone}
       </div>
-      {drawn.shown && (
-        <div class={`cbody ${big ? "big" : drawn.state}`}>
+      {open && (
+        <div class={`cbody ${big ? "big" : eased}`}>
           <div
             ref={inner}
             class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}

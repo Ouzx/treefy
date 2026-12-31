@@ -1,11 +1,6 @@
-import { signal } from "@preact/signals";
-
-import { PathIcon, X } from "../../shared/icons";
-import { Modal } from "../../shared/Modal";
+import { X } from "../../shared/icons";
+import { look } from "../../shared/Lightbox";
 import { name, src } from "../../store";
-
-/** The image shown large, by its name in the store. */
-const large = signal<string | undefined>(undefined);
 
 /** A note's images, small, a press on one showing it large; as it's written each with its way out (`onDrop`), and a place for each still on its way. */
 export function Images({
@@ -24,7 +19,17 @@ export function Images({
           <button
             type="button"
             class="nimg-open"
-            onClick={() => (large.value = x)}
+            onClick={(e) =>
+              look(
+                list.map((path) => ({
+                  path,
+                  name: "Pasted image",
+                  sides: [{ src: src.value.noteImage!(name.value, path) }],
+                })),
+                i,
+                e.currentTarget.querySelector("img")!
+              )
+            }
             aria-label={`Show image ${i + 1} large`}
           >
             <img
@@ -51,22 +56,6 @@ export function Images({
     </div>
   ) : null;
 }
-
-/** The image pressed, large in a dialog, over whatever shows it. */
-export const Large = () =>
-  large.value ? (
-    <Modal
-      title="Image"
-      icon={<PathIcon path={large.value} size={16} />}
-      cls="nlarge"
-      onClose={() => (large.value = undefined)}
-    >
-      <img
-        src={src.value.noteImage?.(name.value, large.value)}
-        alt="As pasted into the note"
-      />
-    </Modal>
-  ) : null;
 
 /** The files a paste brings, taken from it. */
 export function pasted(e: ClipboardEvent): File[] {

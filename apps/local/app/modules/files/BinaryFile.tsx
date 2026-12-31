@@ -2,8 +2,10 @@ import { useEffect, useState } from "preact/hooks";
 
 import { bytes, imageSides, kindOf, opens } from "../../shared/files";
 import { External, PathIcon } from "../../shared/icons";
-import { fileNow, name, readFile, src, toast } from "../../store";
-import { binaryOf, IMAGE_CAP } from "../../types";
+import { look } from "../../shared/Lightbox";
+import type { Shot } from "../../shared/Lightbox";
+import { fileNow, name, readFile, reviews, src, toast } from "../../store";
+import { binaryOf, IMAGE_CAP, imageType } from "../../types";
 import type { Side } from "../../types";
 
 /** A binary file, shown as what it is: its name, kind and size, and, from the local server, a way to open it on your computer. */
@@ -111,38 +113,77 @@ export function ImageSides({
   status,
   at,
 }: Parameters<typeof ImageFile>[0]) {
-  const sides = imageSides(at && status);
+  const sides = sidesOf({ path, from, status, at });
   return (
     <div class={`img-sides ${sides.length > 1 ? "two" : ""}`}>
-      {sides.map((side) => (
+      {sides.map((s, i) => (
         <ImageSide
-          key={side ?? "disk"}
-          path={side === "base" ? (from ?? path) : path}
-          at={at && side && { entry: at.entry, side }}
-          label={
-            side &&
-            (sides.length > 1
-              ? side === "base"
-                ? "Before"
-                : "After"
-              : side === "base"
-                ? "Deleted"
-                : "Added")
-          }
+          key={s.at?.side ?? "disk"}
+          {...s}
+          onOpen={(img) => {
+            const list = at ? picturesIn(at.entry) : [];
+            const here = list.findIndex((x) => x.path === path);
+            look(
+              here === -1 ? [shotOf({ path, from, status, at })] : list,
+              Math.max(0, here),
+              img,
+              i
+            );
+          }}
         />
       ))}
     </div>
   );
 }
 
+/** An image's sides, each where it's read and what it's called. */
+function sidesOf({ path, from, status, at }: Parameters<typeof ImageFile>[0]) {
+  const sides = imageSides(at && status);
+  return sides.map((side) => ({
+    path: side === "base" ? (from ?? path) : path,
+    at: at && side && { entry: at.entry, side },
+    label:
+      side &&
+      (sides.length > 1
+        ? side === "base"
+          ? "Before"
+          : "After"
+        : side === "base"
+          ? "Deleted"
+          : "Added"),
+  }));
+}
+/** An image as the lightbox shows it. */
+const shotOf = (of: Parameters<typeof ImageFile>[0]): Shot => ({
+  path: of.path,
+  sides: sidesOf(of).map((s) => ({
+    src: src.value.image!(name.value, s.path, s.at),
+    label: s.label,
+  })),
+});
+/** Every image a change's cards draw, in its files' order. */
+const picturesIn = (entry: string) =>
+  (reviews.value.get(entry)?.files ?? [])
+    .filter((f) => f.binary && imageType(f.path))
+    .map((f) =>
+      shotOf({
+        path: f.path,
+        from: f.from,
+        status: f.status,
+        at: { entry, side: "head" },
+      })
+    );
+
 function ImageSide({
   path,
   at,
   label,
+  onOpen,
 }: {
   path: string;
   at?: { entry: string; side: Side };
   label?: string;
+  onOpen: (img: HTMLImageElement) => void;
 }) {
   // Its size from the file's read: a binary's mark, an SVG's text
   const [text, setText] = useState(() => fileNow(path, at));
@@ -175,18 +216,27 @@ function ImageSide({
         ) : failed ? (
           <span class="faint">It couldn't be drawn</span>
         ) : (
-          <img
-            src={src.value.image!(name.value, path, at)}
-            alt={`${path}${label ? `, ${label.toLowerCase()}` : ""}`}
-            class={px ? "in" : ""}
-            onLoad={(e) =>
-              setPx([
-                e.currentTarget.naturalWidth,
-                e.currentTarget.naturalHeight,
-              ])
-            }
-            onError={() => setFailed(true)}
-          />
+          <button
+            type="button"
+            class="img-open"
+            aria-label={`Look at ${path}${label ? `, ${label.toLowerCase()},` : ""} large`}
+            // The focus stays where it was, so Space goes on checking once it's closed
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => onOpen(e.currentTarget.querySelector("img")!)}
+          >
+            <img
+              src={src.value.image!(name.value, path, at)}
+              alt={`${path}${label ? `, ${label.toLowerCase()}` : ""}`}
+              class={px ? "in" : ""}
+              onLoad={(e) =>
+                setPx([
+                  e.currentTarget.naturalWidth,
+                  e.currentTarget.naturalHeight,
+                ])
+              }
+              onError={() => setFailed(true)}
+            />
+          </button>
         )}
       </div>
       <div class="img-meta faint">
