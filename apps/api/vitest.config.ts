@@ -13,7 +13,6 @@ export default defineConfig({
     cloudflareTest(async () => ({
       miniflare: {
         bindings: {
-          ADMIN_EMAILS: "owner@orkide.test",
           ANALYTICS_API_TOKEN: "test-token",
           BETTER_AUTH_SECRET: "test-secret-test-secret-test-secret-0000",
           BETTER_AUTH_URL: "http://localhost:4321",
@@ -21,6 +20,7 @@ export default defineConfig({
           GITHUB_CLIENT_ID: "test",
           GITHUB_CLIENT_SECRET: "test",
           LOG_LEVEL: "warn",
+          OWNER_EMAIL: "owner@orkide.test",
           RESEND_API_KEY: "re_test",
           TEST_MIGRATIONS: await readD1Migrations({
             migrationsDir,

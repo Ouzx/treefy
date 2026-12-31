@@ -2,14 +2,14 @@
 
 ```tree
 Legend: ① must read
-① Sign-in and roles: sign-up is closed, an allow-listed email becomes the owner, and one table of permissions guards the API and the admin alike (packages/auth/src/permissions.ts)
+① Sign-in and roles: sign-up is closed but to the owner's email, and one table of permissions guards the API and the admin alike (packages/auth/src/permissions.ts)
 ├── 1. Signing in → the admin's sign-in page offers GitHub or a passkey → apps/web/src/modules/admin/sign-in.tsx#SignIn
-│   ├── GitHub → OAuth through Better Auth at `/api/auth`; the first sign-in with an address in `ADMIN_EMAILS` creates the account
-│   │   └── Sign-up is closed → a new user needs a verified email that is on the allow-list, and becomes an `owner`; anyone else gets a 403 → packages/auth/src/server.ts#auth
+│   ├── GitHub → OAuth through Better Auth at `/api/auth`; the first sign-in with the address in `OWNER_EMAIL` creates the account
+│   │   └── Sign-up is closed → a new user needs a verified email that is the owner's, `OWNER_EMAIL`, and becomes the `owner`; anyone else gets a 403 → packages/auth/src/server.ts#auth
 │   ├── Passkey → enough to sign in once one is registered; the admin has no screen to register one, so none is today
 │   └── The browser client → same origin, so no base URL → packages/auth/src/client.ts#createOrkideAuthClient
 ├── 2. Configured once → sessions last 30 days and refresh daily, the cookie is signed and cached for 5 minutes, throttling is the edge's job → packages/auth/src/options.ts#createAuthOptions
-│   └── The environment → the secret, the origin, the GitHub keys and the allow-list are validated when the module loads, so a missing one fails at boot → packages/auth/src/server.ts
+│   └── The environment → the secret, the origin, the GitHub keys and the owner's address are validated when the module loads, so a missing one fails at boot → packages/auth/src/server.ts
 ├── 3. Roles → three, built from one table of resources and actions → packages/auth/src/permissions.ts#statements
 │   ├── Owner → everything, users included
 │   ├── Editor → posts, projects, the site's words and taxonomy; uploads and edits media; reads stats; no deletes, no inbox, no users
@@ -61,7 +61,7 @@ Whole files, for a change outside the symbols the nodes name:
 
 ## Sign-up is closed
 
-The allow-list is only as strong as the provider's proof that the email is owned, so a user is created only when the provider says the email is verified. The same hook runs for every new user, one an owner creates through the admin API included: an address outside `ADMIN_EMAILS` is refused, and an allowed one becomes `owner` whatever role was asked for (`packages/auth/src/server.ts#auth`). An editor or a viewer exists only through a later role change.
+The check is only as strong as the provider's proof that the email is owned, so a user is created only when the provider says the email is verified. The same hook runs for every new user, one an owner creates through the admin API included: any address but `OWNER_EMAIL` is refused, and that one becomes `owner` whatever role was asked for (`packages/auth/src/server.ts#auth`). An editor or a viewer exists only through a later role change.
 
 ## The schema
 

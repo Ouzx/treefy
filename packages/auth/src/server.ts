@@ -11,27 +11,21 @@ import type { Role } from "./permissions.ts";
 
 /** Bindings this package reads. Validated once at module load so misconfiguration fails fast. */
 const authEnvSchema = z.object({
-  /** Comma-separated emails allowed to sign in; each becomes an `owner`. */
-  ADMIN_EMAILS: z
-    .string()
-    .min(1)
-    .transform(
-      (value) =>
-        new Set(value.split(",").map((email) => email.trim().toLowerCase()))
-    ),
   BETTER_AUTH_SECRET: z.string().min(32),
   BETTER_AUTH_URL: z.url(),
   /** Both, or no GitHub sign-in: a site whose OAuth app isn't made yet still serves everything else. */
   GITHUB_CLIENT_ID: z.string().min(1).optional(),
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  /** The one address that can create an account, which becomes the `owner`. */
+  OWNER_EMAIL: z.email().toLowerCase(),
 });
 
 const authEnv = authEnvSchema.parse(env);
 const OWNER: Role = "owner";
 
 /**
- * Process-wide Better Auth instance. Sign-up is closed: only allow-listed emails can create an
- * account, and they are provisioned as owners. Further users are invited by an owner.
+ * Process-wide Better Auth instance. Sign-up is closed: only the owner's email can create an
+ * account, and it is provisioned as the owner. Further users are invited by an owner.
  */
 export const auth = betterAuth({
   ...createAuthOptions({
@@ -50,10 +44,10 @@ export const auth = betterAuth({
     user: {
       create: {
         before: (user) => {
-          // The allow-list is only as strong as the provider's proof that the email is owned.
+          // The check is only as strong as the provider's proof that the email is owned.
           if (!(
             user.emailVerified &&
-            authEnv.ADMIN_EMAILS.has(user.email.toLowerCase())
+            user.email.toLowerCase() === authEnv.OWNER_EMAIL
           )) {
             throw new APIError("FORBIDDEN", {
               message: "Sign-up is restricted.",

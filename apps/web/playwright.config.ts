@@ -10,8 +10,8 @@ export const viewports = [375, 768, 1440, 2560] as const;
 /**
  * Runs against the web Worker's production build (`pnpm build` first) and the API's `preview`,
  * which rebuilds it in the `e2e` mode so that its secrets and local values come from `.dev.vars`
- * (a production build fixes the values as text and declares only `BETTER_AUTH_SECRET`,
- * `apps/api/cloudflare.config.ts`). Both are served by `astro preview`/`vite
+ * (a production build fixes the values as text and declares only `BETTER_AUTH_SECRET` and
+ * `OWNER_EMAIL`, `apps/api/cloudflare.config.ts`). Both are served by `astro preview`/`vite
  * preview` on Miniflare, joined by the same Service Binding as in production. The local D1 database
  * must be migrated and seeded (`pnpm e2e:prepare`).
  */

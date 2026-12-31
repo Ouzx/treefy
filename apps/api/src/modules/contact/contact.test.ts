@@ -83,9 +83,7 @@ describe("contact jobs", () => {
     expect(sent.map((email) => email.idempotencyKey)).toStrictEqual([
       `contact-notify/${messageId}`,
     ]);
-    expect(
-      sent.every((email) => email.body.to !== "ada@example.com")
-    ).toBeTruthy();
+    expect(sent.map((email) => email.body.to)).toStrictEqual([env.OWNER_EMAIL]);
   });
 
   it("acknowledges permanently rejected emails instead of retrying them", async () => {
