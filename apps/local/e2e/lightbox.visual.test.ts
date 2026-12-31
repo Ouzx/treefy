@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { open, rests } from "./open";
 import { test } from "./test";
 
-// A picture pressed opens over the page (ADR-172): the attic's shelf has two sides, its cup one
+// A picture pressed opens over the page (ADR-173): the attic's shelf has two sides, its cup one
 const CHANGE = `entry=commit%3A`;
 const said = (page: Page) => page.locator(".lpic img.on").getAttribute("alt");
 

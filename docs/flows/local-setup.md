@@ -4,7 +4,7 @@
 Local stack: both Workers run on Miniflare with local D1, R2 and queues, joined by the same Service Binding as production
 ├── 1. Installed → `pnpm install`, which also installs the git hooks ← see [[docs/flows/workspace]] → ./package.json
 ├── 2. Secrets → the API's `.dev.vars` file, from the example file; any value works locally for GitHub and email ← see [[docs/flows/auth]] → apps/api/.dev.vars.example
-│   ├── Required → a 32-character secret, the origin, and the GitHub client id and secret
+│   ├── Required → a 32-character secret, the origin, the owner's email, and the GitHub client id and secret
 │   ├── Declared → outside production the config declares every secret and the three local values (`ENVIRONMENT`, `LOG_LEVEL`, `BETTER_AUTH_URL`), the only bindings the Vite plugin fills from `.dev.vars` → apps/api/cloudflare.config.ts
 │   ├── Checked before start → a missing or incomplete file stops `dev` and `preview` with what to do; otherwise the Worker dies at boot with an opaque ZodError → apps/api/scripts/require-dev-vars.ts
 │   └── Development mode → `ENVIRONMENT=development` switches the per-IP rate limits off
@@ -23,7 +23,7 @@ Local stack: both Workers run on Miniflare with local D1, R2 and queues, joined 
 
 Production secrets live in Cloudflare (`cf workers secrets update <NAME> --type secret_text`), never in git. When `dev` or `preview` starts, the Vite plugin reads `.dev.vars` (`.dev.vars.<mode>` first, if there is one) into the secrets the config declares; it never overrides a text value, which is why the config declares the local values as secrets outside production (ADR-129). A build never needs secrets, but the preview does.
 
-`BETTER_AUTH_SECRET` needs 32 or more characters (any value locally) and `BETTER_AUTH_URL` is `http://localhost:4321`. GitHub, Resend and Turnstile values may be placeholders unless you exercise those flows; Turnstile's test secret `1x0000000000000000000000000000000AA` always passes. A secret the file leaves out is only warned about at start; leave it empty instead, as the example file does.
+`BETTER_AUTH_SECRET` needs 32 or more characters (any value locally), `BETTER_AUTH_URL` is `http://localhost:4321`, and `OWNER_EMAIL` is any address, your GitHub one if you sign in with GitHub locally. GitHub, Resend and Turnstile values may be placeholders unless you exercise those flows; Turnstile's test secret `1x0000000000000000000000000000000AA` always passes. A secret the file leaves out is only warned about at start; leave it empty instead, as the example file does.
 
 ## Run
 

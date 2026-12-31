@@ -106,7 +106,7 @@
    header's or a bar's is the one line. A row is told it starts or ends a run (.rt, .rb), never by its siblings: a selector over
    siblings would restyle every row a long list draws each time it draws one more. Only a row that hangs something is positioned, a
    hairline or your agent's mark: each one that is got a layer of its own, under the card's held header, and a scroll put all of them
-   together again at each frame (ADR-172) */
+   together again at each frame (ADR-173) */
 .cl:is(.rt, .rb, .agt, .agtlit),
 .sbs:is(.agt, .agtlit) > .cl {
   position: relative;

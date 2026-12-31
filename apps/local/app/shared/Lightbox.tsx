@@ -38,7 +38,7 @@ export const look = (
 const MOST = 12;
 const MOTION = { duration: 250, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
 
-/** The picture pressed, large over the page (ADR-172). */
+/** The picture pressed, large over the page (ADR-173). */
 export const Lightbox = () =>
   opened.value ? <Viewer open={opened.value} /> : null;
 

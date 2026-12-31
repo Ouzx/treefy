@@ -10,7 +10,7 @@ Legend: ① must read
 │   └── Test keys → their tokens report a placeholder hostname, so it is not checked for them
 ├── 3. Stored → the message, a salted hash of the sender's IP, never the IP itself ← see [[docs/flows/visitor-privacy]] → apps/api/src/modules/contact/contact.service.ts#submit
 │   └── The row → apps/api/src/modules/contact/contact.repository.ts#create
-├── 4. Queued → a job emails the owner; the answer does not wait for it ← see [[docs/flows/jobs]] → apps/api/src/modules/contact/contact.service.ts#notifyOwner
+├── 4. Queued → a job emails the owner, at `OWNER_EMAIL`; the answer does not wait for it ← see [[docs/flows/jobs]] → apps/api/src/modules/contact/contact.service.ts#notifyOwner
 └── 5. Triaged → the owner's routes list, mark (read, archived, spam) and delete messages, each behind its own `message` permission, which only the owner has ← see [[docs/flows/auth]] → apps/api/src/modules/contact/contact.routes.ts#contactRoutes
     └── Stored → statuses `new`, `read`, `archived` and `spam` → packages/db/src/schema/engagement.ts#contactMessage
 ```

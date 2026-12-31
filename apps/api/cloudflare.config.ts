@@ -4,9 +4,9 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
  * The API Worker. cf refuses a deploy while a secret the config declares is unset on the Worker,
  * and keeps the ones it does not declare; the Vite plugin fills only declared secrets from
  * `.dev.vars`, and never overrides a text value. So production (the mode `vite build` records,
- * which `cf deploy --mode production` checks) declares only `BETTER_AUTH_SECRET`, without which
- * the API cannot start, so a first deploy can carry it with `--secrets-file`; the other secrets
- * are put with `cf workers secrets update` and typed by hand in `src/secrets.d.ts`. Every other
+ * which `cf deploy --mode production` checks) declares only `BETTER_AUTH_SECRET` and `OWNER_EMAIL`,
+ * without which the API cannot start, so a first deploy can carry them with `--secrets-file`; the
+ * other secrets are put with `cf workers secrets update` and typed by hand in `src/secrets.d.ts`. Every other
  * mode (`vite dev`, the local preview build, Vitest, cf's own commands) declares them all, along
  * with the values that differ locally. D1 migrations run through `scripts/d1.ts`, which reads the
  * database id below.
@@ -53,13 +53,13 @@ export default defineConfig(({ mode }) => {
         ENVIRONMENT: local("production"),
         LOG_LEVEL: local("info"),
         BETTER_AUTH_URL: local("https://treefy.ouzx.me"),
-        ADMIN_EMAILS: bindings.text("oguzhankandakoglu@gmail.com"),
-        CONTACT_INBOX_EMAIL: bindings.text("oguzhankandakoglu@gmail.com"),
         EMAIL_FROM: bindings.text("treefy <onboarding@resend.dev>"),
         CLOUDFLARE_ACCOUNT_ID: bindings.text(
           "55e0c641ab2a26144df0acd1b4ce3371"
         ),
         BETTER_AUTH_SECRET: bindings.secret(),
+        // Who may sign up, as the owner, and where contact mail goes.
+        OWNER_EMAIL: bindings.secret(),
         ...(production
           ? {}
           : {

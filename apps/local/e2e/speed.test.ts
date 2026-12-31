@@ -222,7 +222,7 @@ test("a Diff of 150 long cards folds zen away and back with no long task: only t
   expect(best.get(false), "coming back").toBeLessThan(100);
 });
 
-test("over the picture behind the app, the change scrolls on the compositor, and a checked card keeps no body to ease (ADR-172)", async ({
+test("over the picture behind the app, the change scrolls on the compositor, and a checked card keeps no body to ease (ADR-173)", async ({
   page,
 }) => {
   await open(page, LONG, "dark", undefined, undefined, true, {

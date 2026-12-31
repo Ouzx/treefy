@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { open, rests, still } from "./open";
 import { test } from "./test";
 
-// A card taller than the pane folds in one frame (ADR-172): where the page lands, and what's seen on the way
+// A card taller than the pane folds in one frame (ADR-173): where the page lands, and what's seen on the way
 const LONG = () => `entry=commit%3A${process.env.TREEFY_E2E_MANY}`;
 
 test.use({ viewport: { width: 1440, height: 900 } });

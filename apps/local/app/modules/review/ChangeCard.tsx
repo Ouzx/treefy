@@ -213,7 +213,7 @@ function Card({
   const shut = done && !stays && fold;
   const [kept, setOpen] = useState(!shut);
   const card = useRef<HTMLDivElement>(null);
-  // Folded, it's gone in one frame and what's under it glides up to it (ADR-172): its height eased had all under it laid out and
+  // Folded, it's gone in one frame and what's under it glides up to it (ADR-173): its height eased had all under it laid out and
   // painted again at each frame, right as you press on to the next. In the render that its check brings, before the page's camera sets off
   const folds = useRef<() => void>(undefined);
   const was = useRef(shut);

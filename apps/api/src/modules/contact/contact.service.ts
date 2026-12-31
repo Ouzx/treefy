@@ -67,7 +67,7 @@ export const notifyOwner = async ({
   await send(email, {
     idempotencyKey: `contact-notify/${messageId}`,
     replyTo: message.email,
-    to: env.CONTACT_INBOX_EMAIL,
+    to: env.OWNER_EMAIL,
   });
 };
 
