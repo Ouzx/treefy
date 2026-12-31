@@ -329,6 +329,14 @@ test("a right-click as Files is still put back in its place, after Back: the men
   await expect(menu).toHaveCount(0);
 });
 
+test("Files opened from a change with no file asked for has the change's first file, on the side that has it", async ({
+  page,
+}) => {
+  await start(page, `#files?${STEEP}`);
+  await expect(page.locator(".split2")).toContainText("after the change");
+  await expect(page.locator(".vbody .fl").first()).toBeVisible();
+});
+
 test("in Files, a file the change leaves alone has no way to its pages", async ({
   page,
 }) => {

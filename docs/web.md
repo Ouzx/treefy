@@ -822,6 +822,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     docs listed as the root tree draws them, then each other repo's root tree, in the order the review's one tree has them (apps/local/app/shared/outline.ts#outline)
 │   │     a doc two of them attach under the first reached, beside the docs its parent attaches
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and the one open → apps/local/app/modules/files/Files.tsx, apps/local/app/shared/files.ts
+│   │     opened with none asked for, a change's first file, on the side of it that has the file (apps/local/app/modules/files/Viewer.tsx#Viewer)
 │   │     nothing here says which docs name a file: `treefy docs <file>` does, for your agent (ADR-157)
 │   │     a snapshot, which holds no list, shows the files its docs name and the ones changed; with none asked for, the change's first opens, else the readme, else the root tree (apps/local/app/shared/named.ts#useRepoFiles)
 │   │     which file a doc's reference names, asked in one place by all of the app: in the doc's own repo, from its top, from the doc's folder, or by the end of its path, as the review reads it; in a review, among the files its change adds too; one that's nowhere, where the doc's repo would have it (apps/local/app/shared/named.ts#fileNamed, apps/local/app/shared/named.ts#codeOf, apps/local/app/shared/named.ts#openRef, packages/core/src/review/paths.ts#resolve)
@@ -832,7 +833,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     each file and folder with its icon from Charmed Icons, picked as VS Code picks it: by name, else by the longest extension, each under its folder first (apps/local/app/shared/files.ts#iconFor, apps/local/app/shared/icons.tsx#PathIcon)
 │   │     above it, its folders, its name and the symbols around the line in view, each crumb a menu of what's beside it (apps/local/app/shared/Crumbs.tsx#Crumbs)
 │   │     the first lines of the scopes the view is inside stick at its top, each a way back up to its scope, by a press, Enter or Space
-│   │     beside it, its outline, as the box's @ lists it: a dot where the change touches a symbol, the one in view lit; a long file's rows drawn only near its view, each still saying its place (apps/local/app/shared/FileSide.tsx#Outline, apps/local/app/shared/FileSide.tsx#placesOf)
+│   │     beside it, its outline, as the box's @ lists it: a dot where the change touches a symbol, the one in view lit; a long file's rows drawn only near its view, each still saying its place (apps/local/app/shared/FileSide.tsx#Outline, apps/local/app/shared/outlineOf.ts#placesOf)
 │   │     its sidebar's edge and the outline and history's lines to drag, a double click putting each back, their widths kept in this browser (apps/local/app/shared/SideLine.tsx#SideLine)
 │   │     the outline or the history pressed, W and S walk it, D opens, Shift and ← or → move its line, A goes back to the files (apps/local/app/modules/files/Files.tsx)
 │   │     B: who last changed each line, a run of one commit's lines under its subject, warmer the newer (apps/local/app/modules/files/Files.tsx#blameOn)

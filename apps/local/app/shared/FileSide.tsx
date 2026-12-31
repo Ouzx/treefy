@@ -12,6 +12,7 @@ import { go, name, src } from "../store";
 import type { Commit, Side } from "../types";
 import { Avatar } from "./bits";
 import { Kind } from "./Crumbs";
+import { placesOf } from "./outlineOf";
 import { ago } from "./util";
 import { VList } from "./VList";
 import type { VApi } from "./VList";
@@ -112,29 +113,6 @@ export function CodeHistory({
       )}
     </div>
   );
-}
-
-/** Each symbol's place among those beside it in the outline, and how many they are: what a screen reader says of a tree's row. */
-function placesOf(outline: readonly Definition[]) {
-  const places: { at: number; of: number }[] = [];
-  // The symbols beside the one being passed, a level each
-  const open: { at: number; of: number }[][] = [];
-  const close = (depth: number) => {
-    for (const beside of open.splice(depth)) {
-      for (const p of beside) {
-        p.of = beside.length;
-      }
-    }
-  };
-  for (const { depth } of outline) {
-    close(depth + 1);
-    const beside = (open[depth] ??= []);
-    const place = { at: beside.length + 1, of: 0 };
-    beside.push(place);
-    places.push(place);
-  }
-  close(0);
-  return places;
 }
 
 /**

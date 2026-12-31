@@ -14,6 +14,7 @@ import { Avatar, Badge, Empty, Loading, Seg } from "../../shared/bits";
 import { outlineOf } from "../../shared/box";
 import { Crumbs } from "../../shared/Crumbs";
 import { body } from "../../shared/derive";
+import { sideIn } from "../../shared/files";
 import { CodeHistory, Outline } from "../../shared/FileSide";
 import { FlowTree } from "../../shared/FlowTree";
 import { paint, useTokens } from "../../shared/highlight";
@@ -63,8 +64,9 @@ export function Viewer({
   const r = route.value;
   const review = r.entry ? reviews.value.get(r.entry) : undefined;
   const change = review?.files.find((f) => f.path === path || f.from === path);
-  const at =
-    r.entry && r.side && change ? { entry: r.entry, side: r.side } : undefined;
+  // The change's first file, opened with none asked for, on the side that has it: on disk it may not be there
+  const side = r.side ?? (r.file ? undefined : sideIn(review?.files, path));
+  const at = r.entry && side && change ? { entry: r.entry, side } : undefined;
   // A file read before draws at once; a new one shows nothing for a moment rather than a spinner, as it rarely takes one
   const text = useText(path, at);
   // What shows beside the file, its outline or its history, kept in this browser

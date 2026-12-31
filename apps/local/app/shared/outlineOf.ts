@@ -38,3 +38,26 @@ export function outlineOf(path: string, text: string): Definition[] {
         lines.length + 1) - 1,
   }));
 }
+
+/** Each symbol's place among those beside it in the outline, and how many they are: what a screen reader says of a tree's row. */
+export function placesOf(outline: readonly Definition[]) {
+  const places: { at: number; of: number }[] = [];
+  // The symbols beside the one being passed, a level each; none at a level the file skips, as a readme that starts at ## does
+  const open: ({ at: number; of: number }[] | undefined)[] = [];
+  const close = (depth: number) => {
+    for (const beside of open.splice(depth)) {
+      for (const p of beside ?? []) {
+        p.of = beside!.length;
+      }
+    }
+  };
+  for (const { depth } of outline) {
+    close(depth + 1);
+    const beside = (open[depth] ??= []);
+    const place = { at: beside.length + 1, of: 0 };
+    beside.push(place);
+    places.push(place);
+  }
+  close(0);
+  return places;
+}
