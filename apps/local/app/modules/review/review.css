@@ -220,6 +220,9 @@
   min-height: 0;
   min-width: 0;
   overflow: auto;
+  /* Its scrollbar's room is kept: else each layout lays all of the page out twice, without the bar and then with it, and a check of a
+     node with three cards, some nine layouts, stood still for 120 ms (ADR-180) */
+  scrollbar-gutter: stable;
   position: relative;
   scrollbar-width: thin;
   scrollbar-color: var(--border-2) transparent;

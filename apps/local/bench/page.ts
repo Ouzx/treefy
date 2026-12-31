@@ -6,7 +6,10 @@ import type { Page } from "@playwright/test";
  * threw.
  */
 export async function opened(link: string, project = "harbor") {
-  const browser = await chromium.launch();
+  // With its scrollbars, as a window has them and Playwright hides: a layout that took their room twice went unseen here (ADR-180)
+  const browser = await chromium.launch({
+    ignoreDefaultArgs: ["--hide-scrollbars"],
+  });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });

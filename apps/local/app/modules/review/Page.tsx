@@ -9,7 +9,7 @@ import {
 } from "preact/hooks";
 
 import { Words } from "../../shared/bits";
-import { byHand, glide } from "../../shared/camera";
+import { byHand, glide, gliding } from "../../shared/camera";
 import type { Units } from "../../shared/marks";
 import { hidden } from "../../shared/NoiseMenu";
 import { restTop } from "../../shared/scroll";
@@ -65,6 +65,14 @@ export interface PageApi {
    */
   near: () => { its: Item[]; top: number }[];
 }
+
+/** How many blocks past the view are drawn while the page is idle: some checks ahead of you. */
+const SOON = 16;
+const whenIdle = (act: () => void): number =>
+  // Safari has none
+  "requestIdleCallback" in window
+    ? requestIdleCallback(act)
+    : (setTimeout(act, 100) as unknown as number);
 
 /** How far under the pane's top a node picked has its title. */
 const TITLE = 16;
@@ -380,6 +388,7 @@ export function Page({
    */
   const opened = useRef(false);
   const ahead = useRef(0);
+  const rest = useRef(0);
   const fill = () => {
     const pane = blocks.length ? paneOf() : undefined;
     if (!pane) {
@@ -405,6 +414,11 @@ export function Page({
           ahead.current = 0;
           filled.current();
         });
+      } else if (!more) {
+        rest.current ||= whenIdle(() => {
+          rest.current = 0;
+          later.current();
+        });
       }
     }
     if (more) {
@@ -412,6 +426,32 @@ export function Page({
     }
   };
   const filled = useRef(fill);
+  /**
+   * The next blocks past those, drawn one at a time while nothing else is asked of the page: you read before you press, and a check that
+   * folds a card then finds what it brings near drawn.
+   */
+  const soon = () => {
+    const pane = blocks.length ? paneOf() : undefined;
+    if (!pane) {
+      return;
+    }
+    const from = blockAt(pane.top);
+    const next = blocks
+      .slice(from, blockAt(pane.top + pane.high) + SOON)
+      .find((x) => !has(x));
+    if (next) {
+      // On its way to what you picked, the page has each frame to itself
+      if (!gliding(pane.el)) {
+        put(next);
+        redraw((n) => n + 1);
+      }
+      rest.current ||= whenIdle(() => {
+        rest.current = 0;
+        later.current();
+      });
+    }
+  };
+  const later = useRef(soon);
 
   // What you read on: the line down the pane; and what stood at the pane's top at the last scroll, whoever made it
   const line = useRef<number>(undefined);
@@ -509,6 +549,7 @@ export function Page({
   useLayoutEffect(() => {
     latest.current = scrolled;
     filled.current = fill;
+    later.current = soon;
     els.current = [
       ...(root.current!.children as HTMLCollectionOf<HTMLElement>),
     ].slice(0, from.length);
@@ -535,6 +576,9 @@ export function Page({
     return () => {
       cancelAnimationFrame(wait);
       cancelAnimationFrame(ahead.current);
+      ("cancelIdleCallback" in window ? cancelIdleCallback : clearTimeout)(
+        rest.current
+      );
       pane.removeEventListener("scroll", on);
       sized.disconnect();
     };

@@ -9,7 +9,11 @@ import { test } from "./test";
  * slow frame, and folds and unfolds at once. Budgets with room for a busy machine; a regression of the kind fixed in v0.16 to v0.18
  * (every line drawn, 55 ms frames, 300 ms presses) fails them.
  */
-test.use({ viewport: { width: 1440, height: 900 } });
+// With its scrollbars, as a window has them and Playwright hides
+test.use({
+  launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] },
+  viewport: { width: 1440, height: 900 },
+});
 
 const LONG =
   "#review?entry=branch%3Awt%2Fbig&doc=docs%2Fbrew.md&node=0.2&file=src%2Fmeta%2Fsnapshot.json&hunk=0";
@@ -261,4 +265,30 @@ test("over the picture behind the app, the change scrolls on the compositor, and
   await expect(page.locator(".chgpane .chg.done")).not.toHaveCount(0);
   await expect(page.locator(".chgpane .chg.done .cbody")).toHaveCount(0);
   await expect(card).toBeAttached();
+});
+
+test("a pane's scrollbar takes its room once: a layout of a long page is as quick with the bar in sight as with none (ADR-180)", async ({
+  page,
+}) => {
+  await open(page, LONG);
+  await page.locator(".chgpane .chg.sel [data-vi]").first().waitFor();
+  const [bar, none] = await page.locator(".chgpane").evaluate((pane) => {
+    /** The time of 40 layouts, each after a card's width is another by what's no pixel on screen. */
+    const layouts = () => {
+      const card = pane.querySelector<HTMLElement>(".chg.sel")!;
+      const start = performance.now();
+      for (let i = 0; i < 40; i++) {
+        card.style.paddingBottom = `${i % 2}px`;
+        void (pane as HTMLElement).scrollHeight;
+      }
+      card.style.paddingBottom = "";
+      return performance.now() - start;
+    };
+    layouts();
+    const shown = layouts();
+    (pane as HTMLElement).style.scrollbarWidth = "none";
+    layouts();
+    return [shown, layouts()] as const;
+  });
+  expect(bar).toBeLessThan(none * 1.6 + 5);
 });

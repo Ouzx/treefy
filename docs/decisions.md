@@ -231,7 +231,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-176 · A PR says in a few words what to know first, its text written in one go → packages/core/src/body.ts#wordsOf, packages/core/src/body.ts#parts, apps/cli/verbs/pr.write.ts#writePr, apps/cli/verbs/pr.ts, apps/cli/verbs/files.ts#into, apps/cli/verbs/check.ts, skills/treefy/pull-requests.md
     ├── ADR-177 · A clean pre-review says what it never read → packages/core/src/review/unsaid.ts#unsaid, apps/local/app/modules/review/Unread.tsx#UnreadLine, apps/cli/verbs/tour.ts, skills/treefy/pull-requests.md
     ├── ADR-178 · A change's PRs a tab each, and a repo with none yet named beside them → apps/local/app/modules/review/PrText.tsx#Words, apps/local/app/modules/review/PrText.tsx#Facts, apps/local/app/shared/prs.ts#noPrYet, apps/local/app/shared/PrMark.tsx#NoPrYet
-    └── ADR-179 · A tree doc in conflict is merged by its nodes, by a command you run → apps/cli/verbs/doc.merge.ts#mergeHere, apps/cli/verbs/doc.ts, packages/core/src/merged.ts#mergeDocs
+    ├── ADR-179 · A tree doc in conflict is merged by its nodes, by a command you run → apps/cli/verbs/doc.merge.ts#mergeHere, apps/cli/verbs/doc.ts, packages/core/src/merged.ts#mergeDocs
+    └── ADR-180 · A pane keeps its scrollbar's room, and Review draws the next cards while you read → apps/local/app/modules/review/review.css, apps/local/app/modules/review/Page.tsx#Page, apps/local/e2e/speed.test.ts, apps/local/bench/page.ts
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1692,3 +1693,11 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** two branches that each draw a node last in one doc conflict in git over a `└──`, and again over the leader dots a longer name moves. ADR-175 made the two one to know what to flag.
 - **Decision:** `treefy doc merge`, in a merge, a rebase or a cherry-pick, writes and stages each tree doc in conflict whose two sides change no one thing in two ways; the others stay as git left them, with what both changed named, and exit 1. A doc that isn't as git left it, settled or half settled, is someone's work, never written over: what git makes of the three sides is made again and compared.
 - **Left for later:** a merge driver, which git would run by itself. It would settle docs no one looks at, so first this has to have been right for a while: on 301 pairs of this repo's own history it made of 293 what git did, of none anything else, and gave 4 back.
+
+## ADR-180 · A pane keeps its scrollbar's room, and Review draws the next cards while you read
+
+- **Context:** a check with Space still stood still after ADR-173, for 115 ms at worst on the owner's screen at 165 Hz, and no measurement here showed it: the longest task in ours was 36 ms. A headless browser hides its scrollbars. With them shown, the same twelve checks went 1,650 ms over a frame's 5 ms, not 430.
+- **Decision, `scrollbar-gutter: stable` on a pane:** a scrollbar that comes as it's needed has Chromium lay all of the page out without it, and then again with it, at each layout; a node's check does several, a few for each card it folds. With its room kept, Review goes 430 ms over, and Diff 165 where it went 775. What it costs: a pane too short to scroll has the bar's few pixels empty at its side.
+- **Decision, the next 16 blocks are drawn while the page is idle:** you read before you press, so what a check brings near is there already, one block at a time, and none while the page is on its way to a pick. That takes Review from 430 to 300. On the owner's screen, ten checks: no frame over 40 ms, where 12 were; the worst 30 ms.
+- **Decision, what measures speed shows its scrollbars:** the speed tests and the bench, as a window does. A layout with the bar in sight may take little longer than with none.
+- **Tried and left out:** a card's lines drawn a stretch a frame, which gained nothing next to the two, and drawn too near the view broke what looks for a line further down.

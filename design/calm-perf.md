@@ -415,3 +415,7 @@ Its three ways to a faster press were measured and none taken: at 150 files each
 - The shell draws the page again as a toast comes, fades and goes: 6 to 9 ms each time at 150 files, 43 in Diff at 1,500, and none of it before a press shows.
 - A check has the whole view read the marks again: some 10 ms of drawing in Diff at 150 files, 31 at 1,500, where most of a press is the page measuring its cards after the scroll.
 - Each card of Diff watches for itself whether it's near: 1,500 watchers are made in 3.5 ms, one for all in 2.1, and scroll the same.
+
+### What hid from all of these: the scrollbar
+
+Every browser measured here ran without a window, and one so hides its scrollbars. With them shown, on 2026-12-31, a layout of a long page was two, one without the bar and one with it, and a check of a node was some nine: 115 ms at worst on the owner's screen, where 36 was the most seen here. A pane keeps the bar's room now, and the bench and the speed tests show it (ADR-180), so figures of Review and Diff from before aren't to be put beside ones from after.
