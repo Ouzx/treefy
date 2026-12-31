@@ -484,6 +484,7 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Update 2026-11-29:** the landing page and the README show the app itself, recorded headless from the public `/try/hyper-sync` preview (`apps/web/scripts/capture.ts`): a looping video on the landing, its one copy per theme encoded by ADR-017's pipeline (video returns after ADR-031 removed it), and the README's pictures and animated walk in `apps/web/public/media/readme/`, which the site serves too.
 - **Update 2026-11-29:** the mod's **Open in treefy** is gone with the pane (ADR-044).
 - **Update 2026-11-30:** the landing's video is gone: its hero plays the app live, drawn by the site (ADR-047). The README's walk is recorded as the frames Chromium paints, twice as dense, and encoded sharper.
+- **Update 2026-12-31:** the README's pictures and walk are this checkout's app on treefy's samples, github.com/Ouzx/treefy-samples, no longer the preview of hyper-sync, so they are taken before a version is live and show one change over two repos. The launch film stands at the README's top, the walk under The app ([[docs/pictures]]).
 
 ## ADR-043 · The app: `treefy app`, installed with the CLI
 
