@@ -23,7 +23,7 @@ const TEST =
 const WHOLE = 1_000_000;
 /** A comment a tool acts on: turning a check off is a change to read. */
 const ACTS =
-  /@ts-|@__|[a-z]+-(disable|enable|ignore)|\bnoqa\b|\bnolint\b|\bNOSONAR\b|\bprettier-|\bistanbul\b|\bv8 ignore\b|\bpragma\b|\bgo:|\+build|\btype:\s*ignore|sourceMappingURL|#(region|if|include|define)/i;
+  /@ts-|@__|[a-z]+-(disable|enable|ignore)|\bnoqa\b|\bnolint\b|\bNOSONAR\b|#nosec\b|\bprettier-|\bistanbul\b|\bv8 ignore\b|\bpragma\b|\bgo:|\+build|\btype:\s*ignore|sourceMappingURL|#(region|if|include|define)/i;
 
 /** Reads one side of a file line by line: whether each is a comment alone, `lines` those with `//`, and whether it ends inside one. */
 function reader(lines: boolean) {

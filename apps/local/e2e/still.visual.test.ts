@@ -76,6 +76,7 @@ for (const { wide, high, scale, size } of [
         const pane = (await page.locator(".chgpane").boundingBox())!;
         const settled = async (how: string) => {
           await page.waitForTimeout(700);
+          await rests(page);
           expect(await moving(page), how).toEqual([]);
         };
         await settled("opened");
@@ -126,6 +127,7 @@ test("in Diff and the Wizard too: nothing moves at rest", async ({ page }) => {
     for (const by of [0, 300, 900]) {
       await page.mouse.wheel(0, by);
       await page.waitForTimeout(700);
+      await rests(page);
       expect(await moving(page), `${view} by ${by}`).toEqual([]);
     }
   }

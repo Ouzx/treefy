@@ -221,21 +221,9 @@ describe("body: a PR body's parts", () => {
     expect(wordsOf(own)).toEqual({ close: "", sure: false, words: own });
   });
 
-  test("a body from before the marks: its own words where treefy's sections stand alone, else unsure", () => {
+  test("a body from before the marks is never sure: a line of someone's may stand in any of treefy's sections", () => {
     const { body } = parts(changed);
-    const old = (more = "") =>
-      `Why.\n\n${body.replace("## Changed files", `${more}## Changed files`)}\n<pre>\na\n</pre>\n\nBy me.\n`;
-    expect(wordsOf(old())).toEqual({
-      close: "By me.",
-      sure: true,
-      words: "Why.",
-    });
-    expect(wordsOf(old("## For ops\n\nStop it first.\n\n")).sure).toBe(false);
-    expect(
-      wordsOf(
-        "Why.\n\n## Flags\n\nNone.\n\n## Changed files\n\n<pre>\na\n</pre>\n\nBy me."
-      )
-    ).toEqual({ close: "By me.", sure: true, words: "Why." });
+    expect(wordsOf(`Why.\n\n${body}\n<pre>\na\n</pre>\n`).sure).toBe(false);
     expect(wordsOf("Just words.\n")).toEqual({
       close: "",
       sure: true,

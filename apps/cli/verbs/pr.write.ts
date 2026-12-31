@@ -93,7 +93,7 @@ export async function writePr(dir: string, how: Written, run: Gh) {
   const had = wordsOf(open?.body ?? "");
   if (open && how.words === undefined && !had.sure) {
     throw new Error(
-      `${open.url} holds words in treefy's part, or treefy can't tell whose they are, and writing it again would lose them. Read it (gh pr view), put what is to stay in words of yours, and give them all with --words; nothing sent`
+      `${open.url} holds words in treefy's part, or treefy can't tell whose they are, and writing it again would lose them. Read it (gh pr view), put what is to stay in words of yours, what closes them under a line of ---, and give them all with --words; nothing sent`
     );
   }
   const given = how.words === undefined ? undefined : partedOf(how.words);

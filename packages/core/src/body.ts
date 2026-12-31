@@ -112,15 +112,6 @@ export const marked = (part: string) =>
 /** How many characters the marks take, at most. */
 export const MARKS = 64;
 
-/** The body from its `## Flags` on, where its changed files are the list `treefy files` writes: one from before the marks. */
-const LIST =
-  /\n## Changed files[ \t]*\n\s*<(pre|details)>[^]*?\n<\/\1>[ \t]*(?=\n|$)/g;
-/** How the flows start as treefy writes them, folded or as before the folds: an author's own `## Flow` starts otherwise. */
-const FLOWS =
-  /\n## Flow[ \t]*\n\n(?:<details>\n<summary>\d+ flows?: |- \S.*: its flows are in its own PR, |_The flows of `|### \S.*: .+ \((?:added|modified|deleted|renamed)[^)\n]*\)(?=\n))/;
-/** A heading of a section that isn't treefy's, outside what a flow's diff holds. */
-const OTHERS = /^#{1,2} (?!(?:Flow|Flags|Doubts|Changed files)[ \t]*$)/m;
-
 /**
  * An author's own words in a PR's body: what stands before treefy's part, and what closes the body after it. `sure` where that part is as
  * treefy wrote it, or there is none: else someone has written in it, or it can't be told from the author's, and to write the body again would lose
@@ -143,26 +134,11 @@ export function wordsOf(text: string): {
       words: body.slice(0, start.index).trim(),
     };
   }
-  // One from before the marks: the flags are always there, and the changed files after them
-  const whole = `\n${body}`;
-  const list = [...whole.matchAll(LIST)].at(-1);
-  const flags = whole.lastIndexOf("\n## Flags\n", list?.index);
-  if (!list || flags === -1) {
-    return {
-      close: "",
-      sure: !/\n## (?:Flags|Changed files)[ \t]*\n/.test(`${whole}\n`),
-      words: body.trim(),
-    };
-  }
-  const flow = whole.search(FLOWS);
-  const at = flow !== -1 && flow < flags ? flow : flags;
-  const plain = whole
-    .slice(at, list.index)
-    .replaceAll(/^(`{3,}|~{3,})[^]*?^\1[ \t]*$/gm, "");
+  // One from before the marks, or a hand's own: whose the words among treefy's sections are can't be told
   return {
-    close: whole.slice(list.index + list[0].length).trim(),
-    sure: !OTHERS.test(plain),
-    words: whole.slice(0, at).trim(),
+    close: "",
+    sure: !/^## (?:Flags|Changed files)[ \t]*$/m.test(body),
+    words: body.trim(),
   };
 }
 /** The most of an author's own words in a PR's body, in characters: past it, the reader looks for what to know first (ADR-176). */

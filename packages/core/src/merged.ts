@@ -96,13 +96,27 @@ function sides<T>(
     }
   }
   let before: string | undefined;
+  // The one it stands after there is gone here, and one new here stands in that place: whether that's the same one, reworded, can't be told
+  let gone = false;
   for (const [k, x] of other) {
-    if (!lead.has(k) && !goes(k, x)) {
-      keys.splice(before === undefined ? 0 : keys.indexOf(before) + 1, 0, k);
+    const at = before === undefined ? 0 : keys.indexOf(before) + 1;
+    if (!lead.has(k)) {
+      const next = keys[at];
+      if (
+        gone &&
+        !b.has(k) &&
+        next !== undefined &&
+        !b.has(next) &&
+        !other.has(next)
+      ) {
+        turned();
+      }
+      if (!goes(k, x)) {
+        keys.splice(at, 0, k);
+      }
     }
-    if (keys.includes(k)) {
-      before = k;
-    }
+    gone = !keys.includes(k);
+    before = gone ? before : k;
   }
   return keys.map((k) => {
     const [x, y] = [o.get(k), t.get(k)];

@@ -170,6 +170,18 @@ describe("two changes of a tree doc made one, by its nodes (ADR-175)", () => {
       ).toMatch(/^the order of /);
     });
 
+    test("one added after a node the other side reworded past knowing", () => {
+      const rows = (...names: string[]) =>
+        of(names.map((n, i) => `${i === names.length - 1 ? "└" : "├"}── ${n}`));
+      expect(
+        both(
+          rows("boil", "pour", "drink"),
+          rows("heat the water", "pour", "drink"),
+          rows("boil", "steep", "pour", "drink")
+        )[0]
+      ).toMatch(/^the order of /);
+    });
+
     test("a node moved to two places, or moved here and taken out there", () => {
       const base = of(["├── a", "├── b", "└── c"]);
       const under = of(["├── a", "│   └── c", "└── b"]);
