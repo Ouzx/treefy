@@ -618,10 +618,12 @@ test("the session's tab and its window are dragged to a side and a height, and s
   await page.reload();
   await expect(tab).toHaveClass(/right/);
   await page.waitForTimeout(1200);
-  await page.mouse.move(1433, 250);
+  // Where it is, clear of the pane's scrollbar's room
+  const { x } = await box(".edgetab");
+  await page.mouse.move(x + 7, 250);
   await page.waitForTimeout(400);
   await page.mouse.down();
-  await page.mouse.move(1430, 252);
+  await page.mouse.move(x + 4, 252);
   await page.mouse.up();
   await expect(dock).toBeVisible();
   await page.waitForTimeout(1200);
