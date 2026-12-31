@@ -13,7 +13,15 @@ import { readSince } from "../../shared/text";
 import { tip as keyTip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
 import { fuzzy } from "../../shared/util";
-import { go, loadReview, patch, project, reviews, route } from "../../store";
+import {
+  fill,
+  go,
+  loadReview,
+  patch,
+  project,
+  reviews,
+  route,
+} from "../../store";
 import { SearchPane } from "./Search";
 import { Viewer } from "./Viewer";
 
@@ -124,10 +132,18 @@ export function Files() {
           .map((h) => h.x)
       : hits.map((h) => h.x);
   }, [q, all]);
-  // With none asked for: the change's first, else the repo's own words on what it is, its readme or its root tree
+  // With none asked for, the change's first, filled in with the side that has it, as on disk it may not be there: what's pressed from
+  // there on, a symbol of its outline say, goes on from both
+  const first = [...changed].sort()[0];
+  useLayoutEffect(() => {
+    if (!r.file && first) {
+      fill({ file: first, side: sideIn(review?.files, first) });
+    }
+  }, [r.file, first]);
+  // Else the repo's own words on what it is, its readme or its root tree
   const path =
     r.file ??
-    [...changed].sort()[0] ??
+    first ??
     all.find((x) => /^readme\.md$/i.test(x)) ??
     p.catalog.root ??
     all[0];

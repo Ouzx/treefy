@@ -333,8 +333,21 @@ test("Files opened from a change with no file asked for has the change's first f
   page,
 }) => {
   await start(page, `#files?${STEEP}`);
-  await expect(page.locator(".split2")).toContainText("after the change");
+  const after = page.locator(".split2").getByText("after the change");
+  await expect(after).toBeVisible();
   await expect(page.locator(".vbody .fl").first()).toBeVisible();
+  // A press that stays on the file stays on its side: a symbol of its outline, then one of the breadcrumb's menu, and Back
+  await page.setViewportSize({ width: 1280, height: 300 });
+  await page.locator(".vside .ol-b").last().click();
+  await expect.poll(async () => (await at(page)).symbol).toBeTruthy();
+  await expect(after).toBeVisible();
+  await page.locator(".bc-i.sym").last().click();
+  await page.locator(".menu .mi").first().click();
+  await expect(page.locator(".bc-i.sym")).toBeVisible();
+  await expect(after).toBeVisible();
+  await page.keyboard.press("Alt+ArrowLeft");
+  await expect.poll(async () => (await at(page)).symbol).toBeFalsy();
+  await expect(after).toBeVisible();
 });
 
 test("in Files, a file the change leaves alone has no way to its pages", async ({

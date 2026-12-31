@@ -822,7 +822,7 @@ The app: review a change by its flows, from the local server in a window of its 
 │   │     docs listed as the root tree draws them, then each other repo's root tree, in the order the review's one tree has them (apps/local/app/shared/outline.ts#outline)
 │   │     a doc two of them attach under the first reached, beside the docs its parent attaches
 │   ├── Files → every file in the repo as VS Code's explorer lists them, and the one open → apps/local/app/modules/files/Files.tsx, apps/local/app/shared/files.ts
-│   │     opened with none asked for, a change's first file, on the side of it that has the file (apps/local/app/modules/files/Viewer.tsx#Viewer)
+│   │     opened with none asked for, a change's first file, on the side of it that has the file, both filled in, so what's pressed there keeps to them (apps/local/app/modules/files/Files.tsx#Files)
 │   │     nothing here says which docs name a file: `treefy docs <file>` does, for your agent (ADR-157)
 │   │     a snapshot, which holds no list, shows the files its docs name and the ones changed; with none asked for, the change's first opens, else the readme, else the root tree (apps/local/app/shared/named.ts#useRepoFiles)
 │   │     which file a doc's reference names, asked in one place by all of the app: in the doc's own repo, from its top, from the doc's folder, or by the end of its path, as the review reads it; in a review, among the files its change adds too; one that's nowhere, where the doc's repo would have it (apps/local/app/shared/named.ts#fileNamed, apps/local/app/shared/named.ts#codeOf, apps/local/app/shared/named.ts#openRef, packages/core/src/review/paths.ts#resolve)
