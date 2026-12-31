@@ -1,0 +1,102 @@
+import { join } from "node:path";
+
+import { expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+
+import { saveTour } from "../shared/notes";
+import { open, rests } from "./open";
+import { test } from "./test";
+
+// A Wizard step draws the part of a file it names (ADR-174): the attic's first jar, a new file of 260 lines, named by three steps
+const FILE = "attic/jars0/jar0.ts";
+const entry = () => `commit:${process.env.TREEFY_E2E_ATTIC}`;
+const start = async (page: Page, step: number, more = {}) => {
+  saveTour(join(process.env.TREEFY_E2E_HOME!, "tea-timer", ".git/treefy"), {
+    entry: entry(),
+    intro: "The jars.",
+    steps: [
+      { at: { file: FILE, lines: [100, 120] }, text: "Some.", title: "Some" },
+      { at: { file: FILE, symbol: "jar200" }, text: "One.", title: "One" },
+      { at: { file: FILE }, text: "All.", title: "All" },
+    ],
+    title: "Jars",
+    written: "2026-12-01T10:00:00Z",
+  });
+  await open(
+    page,
+    `#wizard?entry=${encodeURIComponent(entry())}&step=${step}`,
+    "dark",
+    undefined,
+    undefined,
+    false,
+    more
+  );
+  await rests(page);
+};
+/** The numbers of the lines drawn, the first and the last, and what the rows that open the rest say. */
+const seen = (page: Page) =>
+  page.locator(".wmain .chg").evaluate((c) => ({
+    lines: [
+      ...new Set(
+        [...c.querySelectorAll<HTMLElement>(".cl")].map((x) =>
+          Number(x.dataset.line)
+        )
+      ),
+    ]
+      .filter((_, i, all) => i === 0 || i === all.length - 1)
+      .join("-"),
+    rows: [...c.querySelectorAll(".cpart")].map((x) => x.textContent),
+  }));
+
+test("a step draws the lines or the function it names, each side of the rest a press away; one that names none, all of it", async ({
+  page,
+}) => {
+  await start(page, 0);
+  expect(await seen(page)).toEqual({
+    lines: "100-120",
+    rows: ["↑99 lines of this change", "↓140 lines of this change"],
+  });
+  await expect(page.locator(".wmain .chg .where")).toContainText(
+    "only lines 100–120"
+  );
+  // Opened above, what's read stays where it is, and what's under it stays shut
+  const line = page.locator('.wmain .cl[data-line="110"]');
+  const was = (await line.boundingBox())!.y;
+  await page.locator(".cpart.up").click();
+  await expect(page.locator(".cpart")).toHaveCount(1);
+  await rests(page);
+  expect(Math.abs((await line.boundingBox())!.y - was)).toBeLessThan(2);
+  await page.locator(".wlist .wi").nth(1).click();
+  await rests(page);
+  expect(await seen(page)).toEqual({
+    lines: "201",
+    rows: ["↑200 lines of this change", "↓59 lines of this change"],
+  });
+  await page.locator(".wlist .wi").nth(2).click();
+  await rests(page);
+  expect((await seen(page)).rows).toEqual([]);
+  // The whole file, by its key, on a step that names a part
+  await page.locator(".wlist .wi").nth(0).click();
+  await page.keyboard.press("Alt+KeyV");
+  await expect(page.locator(".cpart")).toHaveCount(0);
+});
+
+test("the Lab has it in the steps after a file's first, or in none", async ({
+  page,
+}) => {
+  await start(page, 0, { stepPart: "later" });
+  expect((await seen(page)).rows).toEqual([]);
+  await page.locator(".wlist .wi").nth(1).click();
+  await rests(page);
+  expect((await seen(page)).lines).toBe("201");
+  await start(page, 1, { stepPart: "never" });
+  expect((await seen(page)).rows).toEqual([]);
+});
+
+test("the find goes to a line a step leaves out", async ({ page }) => {
+  await start(page, 0);
+  await page.keyboard.press("Control+KeyF");
+  await page.keyboard.type("jar250 =");
+  await page.keyboard.press("Enter");
+  await expect(page.locator('.wmain .cl[data-line="251"]')).toBeInViewport();
+});

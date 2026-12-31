@@ -38,6 +38,42 @@ const lines = new WeakMap<FileChange, Read>();
 const NONE: string[][] = [];
 const NAMES: string[] = [];
 
+/** Reads a changed file after its change, once however many ask. */
+function readOnce(f: FileChange): Read {
+  let kept = lines.get(f);
+  if (!kept) {
+    const entry = shown.value;
+    const k: Read = {
+      read: readFile(
+        f.path,
+        entry ? { entry, side: "head" } : undefined,
+        true
+      ).then(
+        (t) =>
+          (k.text = t === undefined ? null : t.replace(/\n$/, "").split("\n"))
+      ),
+    };
+    lines.set(f, (kept = k));
+  }
+  return kept;
+}
+/** A changed file's lines after its change where they're wanted: undefined till they're read, null where they can't be. */
+export function useText(f: FileChange, want: boolean) {
+  const [, come] = useState(0);
+  const text = want ? lines.get(f)?.text : null;
+  useEffect(() => {
+    if (text !== undefined) {
+      return;
+    }
+    let live = true;
+    void readOnce(f).read.then(() => live && come((n) => n + 1));
+    return () => {
+      live = false;
+    };
+  }, [f, text === undefined]);
+  return text;
+}
+
 /** Whether a card has come within a screen of its pane's view, once and for good. */
 export function useNear(card: RefObject<Element | null>) {
   const [near, setNear] = useState(false);
@@ -126,22 +162,7 @@ export function useGaps(
           .map((at) => askFor(g, at, text!.length))
           .find(([t, b]) => t + b > 0) ?? [0, 0]);
   const read = (asked = true) => {
-    let kept = lines.get(of);
-    if (!kept) {
-      const entry = shown.value;
-      const k: Read = {
-        read: readFile(
-          f.path,
-          entry ? { entry, side: "head" } : undefined,
-          true
-        ).then(
-          (t) =>
-            (k.text = t === undefined ? null : t.replace(/\n$/, "").split("\n"))
-        ),
-      };
-      lines.set(of, (kept = k));
-    }
-    void kept.read.then((text) => {
+    void readOnce(of).read.then((text) => {
       if (text === null && asked) {
         toast(`${f.path} can't be read here`);
       }

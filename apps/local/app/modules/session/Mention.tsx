@@ -210,7 +210,21 @@ function openFile({ at, on, was }: { at: Anchor; on: Element; was?: number }) {
  */
 export function Mention() {
   const inApp = appWindow(location.search, !!window.TREEFY_SNAPSHOT);
-  const [pop, setPop] = useState<{ x: number; y: number; at: Anchor }>();
+  const [pop, setPop] = useState<{
+    x: number;
+    y: number;
+    at: Anchor;
+    /** Your agent's words they're in, a popover, over all the page: the offer goes in it, or it would lie under it. */
+    over?: Element;
+  }>();
+  // In a place of its own on the page, which nothing else is drawn before: it alone goes into the popover, and back
+  const home = useRef<HTMLDivElement>(null);
+  const offer = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (offer.current) {
+      (pop?.over ?? home.current!).append(offer.current);
+    }
+  }, [!pop, pop?.over]);
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
@@ -256,6 +270,9 @@ export function Mention() {
                 ? p.rect.top - 40 * z
                 : p.rect.bottom + 6 * z) / z,
             at: p.at,
+            over:
+              getSelection()?.anchorNode?.parentElement?.closest(".cpop") ??
+              undefined,
           }
         );
       }, 0);
@@ -396,25 +413,28 @@ export function Mention() {
       : "";
   return (
     <>
-      {pop && (
-        // Pressing it mustn't drop the words picked
-        <div
-          class="mpop"
-          style={{ left: `${pop.x}px`, top: `${pop.y}px` }}
-          onMouseDown={(e) => e.preventDefault()}
-        >
-          <button
-            type="button"
-            onClick={note(pop.at)}
-            {...tip(
-              `A note for your agent on these words${placeText(pop.at) ? `, from ${anchorWords(pop.at)}` : ""}`,
-              "note"
-            )}
+      <div ref={home} class="mphome">
+        {pop && (
+          // Pressing it mustn't drop the words picked
+          <div
+            ref={offer}
+            class="mpop"
+            style={{ left: `${pop.x}px`, top: `${pop.y}px` }}
+            onMouseDown={(e) => e.preventDefault()}
           >
-            <Message size={14} /> Add to session
-          </button>
-        </div>
-      )}
+            <button
+              type="button"
+              onClick={note(pop.at)}
+              {...tip(
+                `A note for your agent on these words${placeText(pop.at) ? `, from ${anchorWords(pop.at)}` : ""}`,
+                "note"
+              )}
+            >
+              <Message size={14} /> Add to session
+            </button>
+          </div>
+        )}
+      </div>
       {menu && (
         <div
           ref={box}

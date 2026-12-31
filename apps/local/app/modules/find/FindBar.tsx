@@ -34,6 +34,7 @@ import { fill, patch, reviews, route, shown } from "../../store";
 import { searchCode } from "../files/Search";
 import { marked } from "../peek/Peek";
 import { LOOSE } from "../review/one";
+import { sought } from "../review/part";
 import { wholeFor } from "../review/since";
 import {
   cursorTo,
@@ -527,6 +528,9 @@ async function linesIn(
   if (!card.classList.contains("open")) {
     card.querySelector<HTMLElement>(":scope > .ch")?.click();
   }
+  // Only a part of the change drawn: all of it, as a line is counted in that
+  sought.value = key;
+  await drawn();
   const part = await until(() =>
     [...card.querySelectorAll<HTMLElement>(".hpart")].find(
       (p) => p.dataset.hunk === key

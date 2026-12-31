@@ -222,6 +222,11 @@ export interface Settings {
   doubleSpace: boolean;
   /** How wide a card's minimap is (shared/util.ts#MINIMAP_WIDE). */
   minimapSize: keyof typeof MINIMAP_WIDE;
+  /**
+   * Of a file, what a step of the Wizard draws: only the function or the lines it names, in every step or in the ones after its file's
+   * first, or all of its change (ADR-174).
+   */
+  stepPart: "every" | "later" | "never";
   /** Each button's key small on it, as its tooltip says it (shared/keycaps.css). */
   showKeys: boolean;
 }
@@ -256,6 +261,7 @@ export const DEFAULTS: Settings = {
   dedent: true,
   doubleSpace: false,
   minimapSize: "m",
+  stepPart: "every",
   showKeys: false,
 };
 /** The minimap's setting as kept: before round 15 a switch, on (a long card's) or off, read as Auto or Off, so no choice is lost. */

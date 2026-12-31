@@ -1,5 +1,5 @@
 import { computed } from "@preact/signals";
-import { modeSaid } from "@treefy/core";
+import { modeSaid, symbolLines } from "@treefy/core";
 import type { Hunk, Review } from "@treefy/core";
 import { Fragment } from "preact";
 import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
@@ -17,19 +17,23 @@ import { between, columns, endsSaid, indentOf } from "../../shared/lines";
 import { span } from "../../shared/marks";
 import type { Units } from "../../shared/marks";
 import { Minimap } from "../../shared/Minimap";
-import { folding } from "../../shared/scroll";
+import { folding, holdView, scrollerOf } from "../../shared/scroll";
 import { tip } from "../../shared/Tip";
-import { ago, splitPath } from "../../shared/util";
+import { ago, plural, splitPath } from "../../shared/util";
 import { active, marks, prereviews, settings, shown, src } from "../../store";
 import { imageType } from "../../types";
 import { ImageSides } from "../files/BinaryFile";
 import type { Item } from "./cards";
-import { LeftOut, useGaps, useNear } from "./gaps";
+import { LeftOut, useGaps, useNear, useText } from "./gaps";
 import { Lines } from "./Lines";
 import type { Part } from "./one";
+import { cutTo, sought, textOf } from "./part";
+import type { FilePart } from "./part";
 import { doubtsOf } from "./Review";
 import { fileSince } from "./since";
 import type { News } from "./since";
+
+const SHUT = [false, false] as const;
 
 /** A change picked by a press on its own card: it is in view already, so picking it moves nothing. Any key lets go of it. */
 let quietPick = false;
@@ -97,6 +101,7 @@ function Card({
   must = false,
   parts: under,
   fns,
+  only,
   stays = false,
   as,
   onPick,
@@ -115,6 +120,8 @@ function Card({
   parts?: readonly Part[];
   /** The functions of its file it's read for, by their names: each open whole, the changes lit in it (ADR-164). */
   fns?: readonly string[];
+  /** The part of its file it's read for (ADR-174): the change's other lines a row over it and one under it, which open them. */
+  only?: FilePart;
   /** Checked, it stays open: what's read beside it isn't all read yet. */
   stays?: boolean;
   /** The change it's found by, folded: its first, but where a card before it holds that one. */
@@ -141,7 +148,7 @@ function Card({
         : undefined,
     [f, its, news, u]
   );
-  const parts = useMemo(
+  const every = useMemo(
     () =>
       its.flatMap((it) =>
         it.i < 0
@@ -159,6 +166,40 @@ function Card({
   const then = its
     .map((x) => news?.was.get(u.change.get(x.key) ?? ""))
     .find(Boolean);
+  // Only the part it's read for, but with the whole file asked for. A name is looked for in the file as the change leaves it: a new
+  // one's text is its change, any other's is read
+  const { value: looked } = useMemo(
+    () => computed(() => its.some((x) => x.key === sought.value)),
+    [its]
+  );
+  const part = settings.value.lines === "whole" || looked ? undefined : only;
+  const fresh = f.status === "added" && every.length === 1;
+  const text = useText(f, !!part?.symbol && !fresh && every.length > 0);
+  const finding = text === undefined;
+  const [openTo, setOpenTo] = useState<readonly [boolean, boolean]>(SHUT);
+  const own = useMemo(
+    () => (part?.symbol && fresh ? textOf(every[0]?.h) : text?.join("\n")),
+    [part?.symbol, fresh, every, text]
+  );
+  const cut = useMemo(() => {
+    const at =
+      part?.lines ??
+      (part?.symbol && own ? symbolLines(own, part.symbol) : undefined);
+    return (
+      at &&
+      cutTo(
+        every.map((p) => p.h),
+        at,
+        openTo
+      )
+    );
+  }, [every, own, part?.symbol, part?.lines?.join(","), openTo]);
+  const parts = useMemo(
+    () =>
+      cut?.kept.map(({ k, h, pieces }) => ({ ...every[k]!, h, pieces })) ??
+      every.map((p) => ({ ...p, pieces: [p.h] })),
+    [every, cut]
+  );
   const hs = useMemo(() => parts.map((p) => p.h), [parts]);
   // One change: a note on it names its lines
   const h = its.length === 1 ? f.hunks[its[0]!.i] : undefined;
@@ -187,7 +228,24 @@ function Card({
       ),
     [pre, f.path, hs]
   );
-  const top = lead ? placed.top : [];
+  // One on lines left out here is said by its header
+  const away = useMemo(
+    () =>
+      cut
+        ? codeCalls(
+            pre,
+            f.path,
+            every.map((p) => p.h)
+          ).filter(
+            (c) =>
+              c.call !== "✓" &&
+              !placed.top.includes(c) &&
+              !placed.at.some((x) => x.includes(c))
+          )
+        : [],
+    [cut, pre, every, placed]
+  );
+  const top = [...(lead ? placed.top : []), ...away];
   // What the card's minimap draws, and each part's Lines: its lines and your agent's marks on them
   const mapParts = useMemo(
     () =>
@@ -198,11 +256,11 @@ function Card({
         doubts: doubted.filter(
           (d) =>
             d.hunk === p.it.i &&
-            (!since ||
+            ((!since && !cut) ||
               (d.lines[0] < p.h.new + p.h.newLines && d.lines[1] >= p.h.new))
         ),
       })),
-    [parts, placed, doubted]
+    [parts, placed, doubted, cut]
   );
   const inner = useRef<HTMLDivElement>(null);
   // A picture is drawn as Files draws it; with no line of its own and no picture, the header says all there is
@@ -237,10 +295,10 @@ function Card({
     folds.current = undefined;
   }, [open]);
   const [add, del] = useMemo(() => {
-    const all = hs.flatMap((x) => body(x.lines));
+    const all = every.flatMap((p) => body(p.h.lines));
     const count = (k: string) => all.filter((l) => l[0] === k).length;
     return [count("+"), count("-")];
-  }, [hs]);
+  }, [every]);
   const { dir, name: base } = splitPath(f.path);
   // An untracked file the review didn't read says why: over 1 MB, or past the first few hundred
   const kind = f.from
@@ -258,7 +316,10 @@ function Card({
   const status = [
     then ? `since your check, ${ago(then.at)}` : kind,
     its[0]!.i <= 0 && modeSaid(f),
-    !then && endsSaid(hs),
+    !then && endsSaid(every.map((p) => p.h)),
+    cut &&
+      (cut.above || cut.below) &&
+      `only ${part?.symbol ?? part?.name ?? `lines ${part?.lines?.join("–")}`}`,
   ]
     .filter(Boolean)
     .join(", ");
@@ -271,8 +332,44 @@ function Card({
   );
   const sides2 = parts.some((p) => twoSided(p.h));
   const gaps = useGaps(read?.f ?? f, ix, useNear(card), f, fns);
+  // A new file's lines take their colors from it whole, though a part of it is drawn
+  const [lead0] = parts;
+  const sidesOf = useMemo(
+    () =>
+      cut && fresh && lead0
+        ? {
+            at: [0, lead0.h.new - 1] as [number, number],
+            base: "",
+            head: own ?? textOf(every[0]?.h) ?? "",
+          }
+        : gaps.sides,
+    [cut, fresh, lead0, own, gaps.sides]
+  );
+  /** A row for what's left out over the part, or under it. */
+  const rest = (up: boolean) => {
+    const n = up ? cut?.above : cut?.below;
+    return n ? (
+      <div class="cgap">
+        <button
+          type="button"
+          class={`cmore cpart ${up ? "up" : "down"}`}
+          title={`Show the change's lines ${up ? "above" : "below"}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (up) {
+              holdView(scrollerOf(card.current), e.currentTarget, true);
+            }
+            setOpenTo(([a, b]) => (up ? [true, b] : [a, true]));
+          }}
+        >
+          <span class="cma">{up ? "↑" : "↓"}</span>
+          {plural(n, "line")} of this change
+        </button>
+      </div>
+    ) : null;
+  };
   // The indentation every line it shows shares, its changes' and the lines opened around them, left out: deep code reads at the left
-  const cut = useMemo(
+  const inset = useMemo(
     () =>
       dedent
         ? columns(
@@ -322,7 +419,7 @@ function Card({
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
       data-hunk={as ?? its[0]!.key}
       data-at={JSON.stringify(at)}
-      data-reading={gaps.reading || undefined}
+      data-reading={gaps.reading || finding || undefined}
       // A press on it, but on its header, a control, a line number or words being picked, picks it where it is: Space marks it then
       onClick={(e) => {
         const t = e.target as Element;
@@ -395,12 +492,12 @@ function Card({
         {agent}
         {check === "right" && zone}
       </div>
-      {open && (
+      {open && !finding && (
         <div class={`cbody ${big ? "big" : eased}`}>
           <div
             ref={inner}
-            class={`${pins ? "pins" : ""} ${cut ? "cut" : ""}`}
-            style={cut ? { "--cut": String(cut) } : undefined}
+            class={`${pins ? "pins" : ""} ${inset ? "cut" : ""}`}
+            style={inset ? { "--cut": String(inset) } : undefined}
           >
             {picture && (
               <ImageSides
@@ -420,7 +517,8 @@ function Card({
             )}
             {/* Its code scrolls sideways as one, every block as wide as its widest line (ADR-123) */}
             <div class={`cscroll ${side ? "split" : ""}`}>
-              {parts.map(({ it, at, h: x }, k) => {
+              {rest(true)}
+              {parts.map(({ it, at, h: x, pieces }, k) => {
                 // The lines the node it's read under names: lit, their numbers saying what it names
                 const link = under
                   ?.flatMap((p) => p.v.links.get(p.id) ?? [])
@@ -438,51 +536,48 @@ function Card({
                 const own = mapParts[k]!.doubts;
                 return (
                   <Fragment key={at}>
-                    {gaps.at(
-                      k,
-                      side,
-                      // Where it sits, said only by one that starts inside something: at the left edge, its own lines say it, as a
-                      // function read whole does
-                      !fns?.length && /^.\s/.test(x.lines[0] ?? "")
-                        ? x.context
-                        : undefined,
-                      between(ix, k).length > 0 && (
-                        <LeftOut
-                          f={f}
-                          hs={between(ix, k).map(
-                            (i) => (read?.f ?? f).hunks[i]!
-                          )}
-                          side={side}
-                          sides={gaps.sides}
-                        />
-                      )
-                    )}
+                    {!(k === 0 && cut?.through[0]) &&
+                      gaps.at(
+                        k,
+                        side,
+                        // Where it sits, said only by one that starts inside something: at the left edge, its own lines say it, as a
+                        // function read whole does
+                        !fns?.length && /^.\s/.test(x.lines[0] ?? "")
+                          ? x.context
+                          : undefined,
+                        between(ix, k).length > 0 && (
+                          <LeftOut
+                            f={f}
+                            hs={between(ix, k).map(
+                              (i) => (read?.f ?? f).hunks[i]!
+                            )}
+                            side={side}
+                            sides={gaps.sides}
+                          />
+                        )
+                      )}
                     {/* Its lines draw only near the view: a card can hold thousands, a change list tens of thousands */}
                     <div data-hunk={it.key} class="hpart">
-                      {side ? (
-                        <Split
-                          path={f.path}
-                          h={x}
-                          focus={focus}
-                          doubted={own}
-                          calls={placed.at[k]}
-                          file={gaps.sides}
-                        />
-                      ) : (
-                        <Lines
-                          path={f.path}
-                          h={x}
-                          focus={focus}
-                          doubted={own}
-                          calls={placed.at[k]}
-                          file={gaps.sides}
-                        />
-                      )}
+                      {pieces.map((piece) => {
+                        const Rows = side ? Split : Lines;
+                        return (
+                          <Rows
+                            key={`${piece.old} ${piece.new}`}
+                            path={f.path}
+                            h={piece}
+                            focus={focus}
+                            doubted={own}
+                            calls={placed.at[k]}
+                            file={sidesOf}
+                          />
+                        );
+                      })}
                     </div>
                   </Fragment>
                 );
               })}
-              {gaps.at(parts.length, side)}
+              {!cut?.through[1] && gaps.at(parts.length, side)}
+              {rest(false)}
             </div>
           </div>
         </div>

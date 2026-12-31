@@ -187,9 +187,13 @@ function Box({ n }: { n: Noting }) {
         ? s.getRangeAt(0).cloneRange()
         : undefined;
     const quoted = n.at.quote ? words.current : undefined;
+    // Your agent's words lie over all the page, and would over this: they step aside, and it opens at their mark
+    const over = document.querySelector<HTMLElement>(".cpop:popover-open");
+    over?.hidePopover();
     // By its key on nothing with a place of its own, as code no node explains: at what the page reads, by its heading
     const on =
       n.on ??
+      over?.previousElementSibling ??
       quoted ??
       press ??
       pickedFor(n.at) ??

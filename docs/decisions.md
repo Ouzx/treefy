@@ -225,7 +225,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 │   └── ADR-171 · Stay in place: each page of a change is as you left it, and what you pick on one is where the others open → apps/local/app/modules/shell/pages.ts#opens
 └── The owner's address, 2026-12-31
     ├── ADR-172 · The owner's address is one secret under a name of its own, `OWNER_EMAIL` → packages/auth/src/server.ts#auth, apps/api/src/modules/contact/contact.service.ts#notifyOwner
-    └── ADR-173 · Smooth at 240 Hz, and a picture opens over the page → apps/local/app/shared/scroll.ts#folding, apps/local/app/shared/Lightbox.tsx#Lightbox
+    ├── ADR-173 · Smooth at 240 Hz, and a picture opens over the page → apps/local/app/shared/scroll.ts#folding, apps/local/app/shared/Lightbox.tsx#Lightbox
+    └── ADR-174 · A Wizard step draws the part of a file it names → apps/local/app/modules/review/part.ts#cutTo, apps/local/app/modules/review/gaps.tsx#useText, apps/local/app/modules/find/FindBar.tsx, apps/local/app/modules/settings/Settings.tsx, apps/local/app/modules/wizard/Wizard.tsx
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1643,3 +1644,11 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Decision, a node's check sums its own doc:** each press read every tree doc of the change again for the SHA-256 of one mark, some 25 ms (packages/core/src/marks.ts#sumsIn).
 - **Left out, the picture's blur and motion:** tried off, neither changed a frame.
 - **Decision, a picture opens over the page:** he asked for what a shop's page does. It grows out of the one pressed and goes back to it. Before and after lie in one place and Space flips them, as a small change shows by its jump and not side by side. A note's image opens the same way, in place of a dialog of its own (apps/local/app/shared/Lightbox.tsx#Lightbox). A video isn't drawn anywhere in the app yet, so none opens.
+
+## ADR-174 · A Wizard step draws the part of a file it names
+
+- **Context:** a new file is one change, so each step on it drew all of it. The owner, on a step whose agent named one function: "it shows me to entire file, i can not distinguish that block". One tour of his had twelve steps in one new file.
+- **Decision:** a step draws the function or the lines its agent named, else the one place its node names in that file, and a row over and under it opens the rest, a side at a time, what you read staying where it is. Where nothing changed there, or under eight lines would be left out, the change is drawn whole (apps/local/app/modules/review/part.ts#cutTo). Alt and V, the whole file, has it whole too.
+- **Decision, a setting in the Lab:** in every step, in the ones after the file's first, or off. He couldn't tell yet which is right, so he picked every step to begin with.
+- **The cost, known:** a check is still of the file's whole change, so in every step it can mark lines no step has shown. The rows say how many are left out, and the header which part it is. After the file's first step, the second choice, has all of it shown once before that.
+- **Left out, a check of the part alone:** a mark is of a change as git has it, and every agent's command, GitHub's Viewed and what moved since your check read it so.

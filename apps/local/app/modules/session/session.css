@@ -376,6 +376,9 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--rs-a) 10%, transparent);
 }
 /* Mentions: the button on words picked, and the menu a right-click opens */
+.mphome {
+  display: contents;
+}
 .mpop {
   position: fixed;
   z-index: 90;

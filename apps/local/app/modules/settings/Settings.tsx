@@ -872,6 +872,20 @@ function Lab() {
           ]}
         />
       </Row>
+      <Row
+        label="Only a step's part, in the Wizard"
+        hint="A step that names a function or some lines draws those of its file, a row opening the rest: in every step, or in the ones after its first."
+      >
+        <Seg
+          value={s.stepPart}
+          onChange={(stepPart) => set({ stepPart })}
+          options={[
+            { value: "every", label: "Every step" },
+            { value: "later", label: "Later ones" },
+            { value: "never", label: "Off" },
+          ]}
+        />
+      </Row>
       <Row label="Show shortcuts" hint="Each button's key, small on it.">
         <Switch of="showKeys" label="Show shortcuts" />
       </Row>

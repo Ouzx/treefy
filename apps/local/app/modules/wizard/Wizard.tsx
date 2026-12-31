@@ -88,6 +88,7 @@ import { useUnits } from "../review/news";
 import { NamedCode, NodeCard, NodeName } from "../review/NodeCard";
 import { casesOf, codeOf, oneTree, partsOf, placeOf } from "../review/one";
 import type { One, OneTree } from "../review/one";
+import type { FilePart } from "../review/part";
 import {
   Message as Letter,
   textInView,
@@ -982,19 +983,50 @@ function Walk({
       behind(stop.key);
     }
   };
+  /** The part of a file the step reads, by the setting: what its agent named, else the one place its node names there. */
+  const partOf = (path: string, node?: string): FilePart | undefined => {
+    const when = settings.value.stepPart;
+    if (
+      !step ||
+      when === "never" ||
+      (when === "later" &&
+        !steps.slice(0, i).some((s) => s.items.some((x) => x.f.path === path)))
+    ) {
+      return undefined;
+    }
+    const { file, lines, symbol } = step.at;
+    if (file === path && (lines || symbol)) {
+      return { lines, symbol };
+    }
+    const named = new Map(
+      (node === undefined ? [] : (step.v?.links.get(node) ?? [])).flatMap(
+        ({ file: its, lines: at, ref }): [string, FilePart][] =>
+          its === path && at?.side === "+"
+            ? [
+                [
+                  `${at.first}-${at.last}`,
+                  { lines: [at.first, at.last], name: ref.split("#")[1] },
+                ],
+              ]
+            : []
+      )
+    );
+    return named.size === 1 ? [...named.values()][0] : undefined;
+  };
   /** A file's changes as a card, `node` the one they're read under. */
   const cardOn = (
     { its, lead }: ReturnType<typeof cardsOf>[number],
     node?: string
   ) => (
     <ChangeCard
-      key={its[0]!.key}
+      key={`${me} ${its[0]!.key}`}
       its={its}
       review={review}
       u={u}
       news={news}
       sel={its.some((x) => x.key === pick)}
       lead={lead}
+      only={partOf(its[0]!.f.path, node)}
       // Another node's sign: this change is read here, not in its step, and no tree here shows it
       must={!(node !== undefined && step?.v?.must.has(node))}
       parts={
