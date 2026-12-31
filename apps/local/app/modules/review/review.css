@@ -107,8 +107,31 @@
   margin: 0;
   font-size: var(--text-base);
 }
-.rmsg > .prd-body + .prd-body {
-  margin-top: 24px;
+/* The PRs' tabs and what's known of the one open, still while its words scroll under them */
+.rm-top {
+  position: sticky;
+  top: -18px;
+  z-index: 1;
+  margin: -18px -20px 14px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+/* Their row reaches the box's sides, its first word over the words below */
+.rm-top > .tabs.dtabs {
+  margin: -4px -20px 10px;
+  padding-inline: 8px;
+}
+.rm-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  color: var(--fg-2);
+  font-size: var(--text-sm);
+}
+.rm-facts .pchk {
+  margin-top: 0;
 }
 @media (max-width: 1100px) {
   .csince .wide {

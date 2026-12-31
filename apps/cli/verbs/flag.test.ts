@@ -189,7 +189,7 @@ describe("a change's flags by their ids", () => {
     const [{ id }] = await data(wt, ["flags"]);
     run(["flag", "set", id, "it only calls the job"], wt);
     expect(cli("ready")).toContain(
-      "- 1 answer you keep isn't in the PR's body: write its body again with treefy review --body, then gh pr edit\n"
+      "- 1 answer you keep isn't in the PR's body: write its text again with treefy pr write\n"
     );
   });
 

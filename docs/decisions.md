@@ -229,7 +229,9 @@ Decisions: short dated records of what shapes the codebase, each context → dec
     ├── ADR-174 · A Wizard step draws the part of a file it names → apps/local/app/modules/review/part.ts#cutTo, apps/local/app/modules/review/gaps.tsx#useText, apps/local/app/modules/find/FindBar.tsx, apps/local/app/modules/settings/Settings.tsx, apps/local/app/modules/wizard/Wizard.tsx
     ├── ADR-175 · Less to answer for what changes nothing → packages/core/src/merged.ts#mergeDocs, packages/core/src/review/flags.ts#overlaps, packages/core/src/review/later.ts#laterIn, apps/cli/verbs/ready.ts#readyOf, apps/cli/verbs/order.ts, apps/cli/verbs/flag.ts
     ├── ADR-176 · A PR says in a few words what to know first, its text written in one go → packages/core/src/body.ts#wordsOf, packages/core/src/body.ts#parts, apps/cli/verbs/pr.write.ts#writePr, apps/cli/verbs/pr.ts, apps/cli/verbs/files.ts#into, apps/cli/verbs/check.ts, skills/treefy/pull-requests.md
-    └── ADR-177 · A clean pre-review says what it never read → packages/core/src/review/unsaid.ts#unsaid, apps/local/app/modules/review/Unread.tsx#UnreadLine, apps/cli/verbs/tour.ts, skills/treefy/pull-requests.md
+    ├── ADR-177 · A clean pre-review says what it never read → packages/core/src/review/unsaid.ts#unsaid, apps/local/app/modules/review/Unread.tsx#UnreadLine, apps/cli/verbs/tour.ts, skills/treefy/pull-requests.md
+    ├── ADR-178 · A change's PRs a tab each, and a repo with none yet named beside them → apps/local/app/modules/review/PrText.tsx#Words, apps/local/app/modules/review/PrText.tsx#Facts, apps/local/app/shared/prs.ts#noPrYet, apps/local/app/shared/PrMark.tsx#NoPrYet
+    └── ADR-179 · A tree doc in conflict is merged by its nodes, by a command you run → apps/cli/verbs/doc.merge.ts#mergeHere, apps/cli/verbs/doc.ts, packages/core/src/merged.ts#mergeDocs
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1678,3 +1680,15 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **Context:** a branch whose pre-review had no ✗ sent a card's code to the browser; three other reviewers found it. The pre-review followed the flows its author wrote, and so missed what the author had.
 - **Decision, the code first:** the skill has the fresh agent read the code before the flows, and look for what no flow covers.
 - **Decision, what it leaves out is said:** the changed files no call is on, by name, by the node that explains them or by one over that, are named to the agent as it saves, and to the person in a quiet line of the header (packages/core/src/review/unsaid.ts#unsaid). Tests and what else needs no node are left out. It holds nothing back: an agent made to call each file would call them ✓.
+
+## ADR-178 · A change's PRs a tab each, and a repo with none yet named beside them
+
+- **Context:** the message of a change with PRs in several repos ran one under the other, so the second was found by scrolling past the first. And a change named by its one PR held files of another repo, whose branch of the same name had no PR yet: nothing said why they were there.
+- **Decision, a tab each:** by the repo and the number, Q and E along them; one PR has no tabs. Over the words a line of what's known without reading them: how merging it stands, its checks, its size, what it's stacked on, and GitHub. A note on what one says opens that one.
+- **Decision, no PR yet is said:** in the switcher, the header and Overview, after the PRs, only where gh answered for that repo, as else no one knows.
+
+## ADR-179 · A tree doc in conflict is merged by its nodes, by a command you run
+
+- **Context:** two branches that each draw a node last in one doc conflict in git over a `└──`, and again over the leader dots a longer name moves. ADR-175 made the two one to know what to flag.
+- **Decision:** `treefy doc merge`, in a merge, a rebase or a cherry-pick, writes and stages each tree doc in conflict whose two sides change no one thing in two ways; the others stay as git left them, with what both changed named, and exit 1. A doc with no conflict marker left is someone's work, never written over.
+- **Left for later:** a merge driver, which git would run by itself. It would settle docs no one looks at, so first this has to have been right for a while: on 302 pairs of this repo's own history it made of 295 what git did, and gave 3 back.

@@ -6,8 +6,9 @@ import { hit, inField } from "../../shared/keys";
 import { Menu } from "../../shared/Menu";
 import { works } from "../../shared/merge";
 import { covered } from "../../shared/Modal";
-import { PrMark } from "../../shared/PrMark";
+import { NoPrYet, PrMark } from "../../shared/PrMark";
 import {
+  noPrYet,
   pickerGroups,
   placeMark,
   prsHere,
@@ -246,6 +247,11 @@ function Picks({
                       </span>
                       {t.sub && (
                         <span class={`sub ${pr ? "mono" : ""}`}>{t.sub}</span>
+                      )}
+                      {noPrYet(e.id).length > 0 && (
+                        <span class="sub">
+                          <NoPrYet entry={e.id} size={12} />
+                        </span>
                       )}
                     </span>
                     {at ? (

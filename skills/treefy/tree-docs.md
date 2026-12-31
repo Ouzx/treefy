@@ -16,3 +16,5 @@ A link into another repo starts with its name (`[[billing/docs/pay]]`) and needs
 ## Setting a repo up
 
 `treefy init`; then find the processes a person would name from the code's ways in (routes, commands, jobs, screens, queues) and write the three to seven that change most, each attached under the root; a doc the repo has for one becomes its tree doc. Ask which nodes are must-read. Add to the repo's agent instructions: "The flows under docs/ are tree docs: read the ones that name a file before changing it, write them through treefy's verbs in the same change, and run `treefy review` before committing." Tell the person `treefy app` shows them.
+
+In conflict in a merge or a rebase, `treefy doc merge` makes the two sides one by their nodes and stages them; what both changed, each its own way, it names and leaves to you.

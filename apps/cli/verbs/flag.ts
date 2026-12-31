@@ -193,7 +193,7 @@ export const flag: Command = {
     "flag set <id> [<why it's right as it is> | -] [--of <change>]",
     "flag delete <id> [--of <change>]",
   ],
-  more: `treefy flags gives the ids. An answer holds while the flag says the same, from the uncommitted change to the branch and its PR; treefy review --body writes it after its flag.
+  more: `treefy flags gives the ids. An answer holds while the flag says the same, from the uncommitted change to the branch and its PR; treefy pr write writes it after its flag.
 To code no node explains, it says why the code needs none, not that no doc covers it yet; in a file a must-read node names, such code takes no answer: it needs its node.`,
   writes: changes,
   async run(words, ctx) {
@@ -223,7 +223,7 @@ To code no node explains, it says why the code needs none, not that no doc cover
     );
     return show(v.json, done, () =>
       verb === "set"
-        ? `Kept the answer to ${done.text}. treefy review --body writes it.\n`
+        ? `Kept the answer to ${done.text}. treefy pr write writes it.\n`
         : `Took back the answer to ${done.text}.\n`
     );
   },

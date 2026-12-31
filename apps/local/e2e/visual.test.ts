@@ -4003,20 +4003,29 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(rows).toHaveCount(0);
   });
 
-  test("Review's header shows each repo's message, one after the other", async ({
+  test("Review's message has a tab for each repo's PR, Q and E along them, and what's known of it in a line", async ({
     page,
   }) => {
     await quayPrs(page);
     await openQuay(page, `#review?${BELLS}&mode=pr`);
-    const cards = page.locator(".rmsg .prd-body");
-    await expect(cards).toHaveCount(2);
-    await expect(cards.nth(0)).toContainText("quay-api #12");
-    await expect(cards.nth(0)).toContainText("What #12 does in quay-api.");
-    await expect(cards.nth(1)).toContainText("quay-web #5");
-    await expect(cards.nth(1)).toContainText("What #5 does in quay-web.");
+    const card = page.locator(".rmsg .prd-body");
+    const tab = page.locator(".rmsg [role=tab][aria-selected=true]");
+    await expect(page.locator(".rmsg [role=tab]")).toHaveCount(2);
+    await expect(tab).toContainText("quay-api #12");
+    await expect(card).toHaveText("What #12 does in quay-api.");
+    await expect(page.locator(".rm-facts")).toContainText("+3 −1");
+    await page.keyboard.press("e");
+    await expect(tab).toContainText("quay-web #5");
+    await expect(card).toHaveText("What #5 does in quay-web.");
+    await expect(page.locator(".rm-facts a")).toHaveAttribute(
+      "href",
+      "https://example.com/quay-web/5"
+    );
+    await page.keyboard.press("q");
+    await expect(tab).toContainText("quay-api #12");
   });
 
-  test("Diff's corner has each repo's message too, one after the other", async ({
+  test("Diff's corner has each repo's message too, a tab each", async ({
     page,
   }) => {
     await quayPrs(page);
@@ -4024,9 +4033,33 @@ test.describe("a workspace's PRs, in the repos inside it", () => {
     await expect(page.locator(".rtell")).toBeVisible();
     await page.keyboard.press("Shift+KeyP");
     const said = page.locator(".rmsg .prd-body");
-    await expect(said).toHaveCount(2);
-    await expect(said.nth(0)).toContainText("What #12 does in quay-api.");
-    await expect(said.nth(1)).toContainText("What #5 does in quay-web.");
+    await expect(said).toHaveText("What #12 does in quay-api.");
+    await page.locator(".rmsg [role=tab]").nth(1).click();
+    await expect(said).toHaveText("What #5 does in quay-web.");
+  });
+
+  test("a repo the change is in with no PR yet is named beside its PRs: in the menu, the header and Overview", async ({
+    page,
+  }) => {
+    await quayPrs(page, {
+      "pr:quay-web:5": {
+        id: "branch:quay-web:wt/quiet-bells",
+        number: undefined,
+        state: "local",
+        url: undefined,
+      },
+    });
+    await openQuay(page, `#review?${BELLS}`);
+    const says = "quay-web · no PR yet";
+    await expect(page.locator(".chead .noyet")).toHaveText(says);
+    await page
+      .getByRole("button", { name: "Switch the change under review" })
+      .or(page.locator(".switch:has(.prmk)"))
+      .first()
+      .click();
+    await expect(
+      page.locator(".mi", { hasText: "no bell between" }).locator(".noyet")
+    ).toHaveText(says);
   });
 });
 

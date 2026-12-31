@@ -6,16 +6,21 @@ import {
   useState,
 } from "preact/hooks";
 
+import { Tabs } from "../../shared/bits";
 import { FlowTree } from "../../shared/FlowTree";
-import { Letter, X } from "../../shared/icons";
+import { External, Letter, X } from "../../shared/icons";
+import { inField, which } from "../../shared/keys";
 import { prParts } from "../../shared/md";
-import { useLayer } from "../../shared/Modal";
+import { covered, useLayer } from "../../shared/Modal";
 import { openRefAt } from "../../shared/named";
 import { PrRefs } from "../../shared/PrMark";
+import { graphOf, refOf, routeTo, standingOf } from "../../shared/prs";
 import { tip } from "../../shared/Tip";
 import { model } from "../../shared/tree";
-import { fill, name, reviews, route, src, toast } from "../../store";
+import { plural } from "../../shared/util";
+import { fill, go, name, reviews, route, src, toast } from "../../store";
 import type { Anchor, Pr } from "../../types";
+import { CheckDot } from "../prs/Prs";
 import { placeOf } from "../session/Mention";
 
 /** What a page's corner says while it's open: what F notes with nothing picked. */
@@ -32,31 +37,38 @@ export const textRead = () => document.querySelector(".rmsg:focus");
  */
 export function useMessage(all: readonly Pr[]) {
   const prs = src.value.prBody ? all : [];
-  const { mode } = route.value;
+  const { mode, pr } = route.value;
   const [told, tell] = useState(false);
+  /** The PR whose words are open: the first, till another's tab is pressed or a note goes to it. */
+  const [at, turn] = useState<string>();
   useEffect(() => {
     if (mode === "pr") {
       tell(true);
-      fill({ mode: undefined });
+      if (pr) {
+        turn(pr);
+      }
+      fill({ mode: undefined, pr: undefined });
     }
   }, [mode]);
   const open = told && prs.length > 0;
   /** Its key: opens it or closes it, or says there is none. */
   const flip = () =>
     prs.length ? tell(!open) : toast("This change has no PR message");
-  return { prs, open, tell, flip };
+  return { at, flip, open, prs, tell, turn };
 }
 
 /**
  * The change's message, at the bottom right of Review, the Wizard and Diff (ADR-159, ADR-170): a small handle there, beside what you read and over nothing of it, opens it
- * over the page's corner, and it closes to the same spot, by the handle, its key or Esc, never by itself, nor opens so. A part for each
- * repo the change has a PR in; a long one scrolls in its own room.
+ * over the page's corner, and it closes to the same spot, by the handle, its key or Esc, never by itself, nor opens so. A tab for each
+ * repo the change has a PR in, Q and E along them (ADR-178); a long one scrolls in its own room.
  */
 export function Message({
   prs,
   entry,
   open,
   tell,
+  at,
+  turn,
 }: ReturnType<typeof useMessage> & { entry: string }) {
   useLayer(open, () => tell(false));
   return prs.length ? (
@@ -71,36 +83,106 @@ export function Message({
       >
         {open ? <X size={15} /> : <Letter size={16} />}
       </button>
-      {open && <Words prs={prs} entry={entry} />}
+      {open && <Words prs={prs} entry={entry} at={at} turn={turn} />}
     </aside>
   ) : null;
 }
 
-function Words({ prs, entry }: { prs: readonly Pr[]; entry: string }) {
+function Words({
+  prs,
+  entry,
+  at,
+  turn,
+}: {
+  prs: readonly Pr[];
+  entry: string;
+  at?: string;
+  turn: (id: string) => void;
+}) {
   const texts = usePrBodies(prs);
+  const i = Math.max(
+    0,
+    prs.findIndex((p) => p.id === at)
+  );
+  const pr = prs[i]!;
   // Opened, the arrows scroll it, till a press or a key goes on elsewhere
   const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => box.current!.focus({ preventScroll: true }), []);
+  // Another repo's is read from its top
+  useLayoutEffect(() => {
+    box.current!.scrollTop = 0;
+  }, [pr.id]);
+  useEffect(() => {
+    const keys = (e: KeyboardEvent) => {
+      const k = which(e, ["prevTab", "nextTab"]);
+      if (!k || prs.length < 2 || inField(e) || covered()) {
+        return;
+      }
+      e.preventDefault();
+      turn(prs[(i + (k === "nextTab" ? 1 : prs.length - 1)) % prs.length]!.id);
+    };
+    document.addEventListener("keydown", keys);
+    return () => document.removeEventListener("keydown", keys);
+  }, [prs, i, turn]);
   return (
     <div class="rmsg" tabIndex={-1} ref={box}>
-      {prs.map((pr, i) => (
-        <div
-          class="prd-body prose mdv"
-          key={pr.id}
-          data-at={JSON.stringify({
-            pr: pr.id,
-            text: "description",
-          } satisfies Anchor)}
+      <div class="rm-top">
+        {prs.length > 1 && (
+          <Tabs
+            label="The change's PRs"
+            value={pr.id}
+            options={prs.map((p) => ({
+              label: <PrRefs prs={[p]} named />,
+              value: p.id,
+            }))}
+            onChange={turn}
+          />
+        )}
+        <Facts pr={pr} />
+      </div>
+      <div
+        class="prd-body prose mdv"
+        key={pr.id}
+        data-at={JSON.stringify({
+          pr: pr.id,
+          text: "description",
+        } satisfies Anchor)}
+      >
+        <PrText text={texts[i]} entry={entry} repo={pr.repo} />
+      </div>
+    </div>
+  );
+}
+
+/** What's known of a PR without reading its words, in a line: how merging it stands, its checks, its size, what it's stacked on, and GitHub. */
+function Facts({ pr }: { pr: Pr }) {
+  const { tone, words } = standingOf(pr);
+  const on = graphOf(pr)?.prs.find((p) => p.id === pr.parent);
+  return (
+    <div class="rm-facts">
+      <span class={`psay ${tone}`}>
+        {words[0]!.toUpperCase() + words.slice(1)}
+      </span>
+      <CheckDot c={pr.checks} />
+      <span class="num" title={plural(pr.files.length, "file")}>
+        +{pr.additions} −{pr.deletions}
+      </span>
+      {on && (
+        <button
+          type="button"
+          class="linkish"
+          title={on.title}
+          onClick={() => go(routeTo(on))}
         >
-          {prs.length > 1 && (
-            <h3>
-              {/* The first one's title is the page's */}
-              <PrRefs prs={[pr]} named /> {i > 0 && pr.title}
-            </h3>
-          )}
-          <PrText text={texts[i]} entry={entry} repo={pr.repo} />
-        </div>
-      ))}
+          on {on.number ? refOf(on) : on.head}
+        </button>
+      )}
+      <span class="spacer" />
+      {pr.url && (
+        <a href={pr.url} target="_blank" rel="noreferrer noopener">
+          GitHub <External size={11} />
+        </a>
+      )}
     </div>
   );
 }

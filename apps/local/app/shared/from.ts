@@ -158,7 +158,7 @@ export function placeRoute(
   here: Here = {}
 ): Route {
   if (a.text) {
-    return { view: "review", mode: "pr", entry };
+    return { view: "review", mode: "pr", entry, pr: a.pr };
   }
   if (a.pr) {
     return { view: "prs", pr: a.pr };

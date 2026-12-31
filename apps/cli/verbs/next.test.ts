@@ -45,7 +45,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     ).toBe(true);
     expect(out).toContain("scripts/job.ts: 1 hunk no node explains");
     expect(out).toContain(
-      "No tour: write one with treefy tour set, the tour on stdin"
+      "No pre-review: have a fresh agent write one with treefy prereview set, on stdin"
     );
     // Notes said once: the ready part's own note line is left out
     expect(out.match(/n-open/g)).toHaveLength(2);
@@ -100,7 +100,7 @@ describe("treefy next: what to do now in the change where it runs, a line each w
     fx.write(lib, { "src/more.test.ts": "send([])\n" });
     expect(next()).toEqual([
       0,
-      expect.stringMatching(/^Next in worktree:.*:\n- No tour/),
+      expect.stringMatching(/^Next in worktree:.*:\n- No pre-review/),
     ]);
   });
 });

@@ -150,6 +150,10 @@
   flex: none;
   color: var(--fg-2);
 }
+.prr.noyet {
+  color: var(--fg-3);
+  font-weight: 400;
+}
 .chn-here > b {
   flex: 0 1 auto;
   min-width: 0;

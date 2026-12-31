@@ -59,6 +59,7 @@ import {
   there,
   topOf,
 } from "../shared/repo";
+import { mergeHere, metSaid } from "./doc.merge";
 
 /** The flags the doc verbs report, each with its fix; none refuses a write, as a flow can be written before its code. */
 const FIX = {
@@ -347,7 +348,7 @@ async function docHere(dir: string, word: string) {
   return { path, at, md, doc };
 }
 
-const DOC = ["get", "add", "set", "edit", "move", "delete"] as const;
+const DOC = ["get", "add", "set", "edit", "move", "delete", "merge"] as const;
 export const doc: Command = {
   name: "doc",
   does: "one tree doc: read, add, set its tree, title or legend, move or delete it; the links to it follow",
@@ -357,11 +358,13 @@ export const doc: Command = {
     "doc set <path> [<tree> | -] [--title <title>] [--legend <names>]",
     "doc move <path> <new path>",
     "doc delete <path>",
+    "doc merge [<path>]",
   ],
   more: `get prints the tree, which set takes back. Its --json: path, title, tree, words (the root's), and nodes, as treefy nodes gives them.
 The tree comes on stdin, fenced or plain, and is written as Tidy draws it; the words and sections stay. For a title or a legend alone, give nothing on stdin (</dev/null).
 --legend "① must read" names the markers; "" takes the legend away.
-move and delete change every [[link]] to the doc in this repo's docs. doc edit is doc set.`,
+move and delete change every [[link]] to the doc in this repo's docs. doc edit is doc set.
+merge settles the tree docs a merge or a rebase left in conflict, by their nodes and not their lines, and stages them; exit 1 with what both sides changed, left for you.`,
   writes: changes,
   async run(words, ctx) {
     const [verb, after] = verbIn(words, DOC);
@@ -373,7 +376,15 @@ move and delete change every [[link]] to the doc in this repo's docs. doc edit i
       { title: { type: "string" }, legend: { type: "string" } },
       verb === "add" ? 3 : 2
     );
-    if (!at || !verb) {
+    if (verb === "merge" && !more) {
+      const met = await mergeHere(ctx.dir, at);
+      const left = met.some((m) => m.why ?? m.both[0]);
+      return {
+        code: left ? 1 : 0,
+        text: v.json ? `${JSON.stringify(met, undefined, 2)}\n` : metSaid(met),
+      };
+    }
+    if (!at || !verb || verb === "merge") {
       return misused();
     }
     if (verb === "get") {

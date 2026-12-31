@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { Arrow, Branch, ChevronRight, Link } from "../../shared/icons";
-import { PrRefs } from "../../shared/PrMark";
+import { NoPrYet, PrRefs } from "../../shared/PrMark";
 import { prsHere } from "../../shared/prs";
 import { plural } from "../../shared/util";
 import { go, project } from "../../store";
@@ -189,7 +189,7 @@ export function Hero({ lead, about }: { lead?: Entry; about?: About }) {
               {/* The PR's icon outside what ends in an ellipsis: in it, Chromium leaves it undrawn once the window is resized */}
               {prs && (
                 <>
-                  Review <PrRefs prs={prs} />{" "}
+                  Review <PrRefs prs={prs} /> <NoPrYet entry={lead.id} />{" "}
                 </>
               )}
               <span class="hero-lead">

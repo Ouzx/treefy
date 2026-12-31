@@ -116,6 +116,26 @@ const byEntry = computed(() => prsByEntry(allPrs.value));
 /** Each branch's PRs, by its review entry, as the PRs last read say. */
 export const prsHere = () => byEntry.value;
 
+const bare = computed(() =>
+  Map.groupBy(
+    graphs.value
+      // Where gh couldn't be asked, a branch's PR isn't known
+      .filter((g) => g.source === "github")
+      .flatMap((g) => g.prs)
+      .filter(
+        (p) =>
+          p.state === "local" &&
+          byEntry.value
+            .get(reviewOf(p) ?? "")
+            ?.every((q) => (q.repo ?? "") !== (p.repo ?? ""))
+      ),
+    (p) => reviewOf(p)
+  )
+);
+/** The branches of a change in the repos where it has no PR yet, while it has one in another (ADR-178): else a file of theirs is a riddle. */
+export const noPrYet = (entry: string): readonly Pr[] =>
+  bare.value.get(entry) ?? [];
+
 /** Where a PR opens: its review, its branch here or origin's copy of it, else its card on the PRs page. */
 export const routeTo = (p: Pr): Route => {
   const entry = reviewOf(p);

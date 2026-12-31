@@ -5,7 +5,7 @@ import { EntryIcon } from "../../shared/bits";
 import { ChevronRight } from "../../shared/icons";
 import { reviewOf } from "../../shared/inbox";
 import { Menu } from "../../shared/Menu";
-import { PrMark, PrRefs } from "../../shared/PrMark";
+import { NoPrYet, PrMark, PrRefs } from "../../shared/PrMark";
 import { chainOf, graphs, prsHere, routeTo } from "../../shared/prs";
 import { go } from "../../store";
 import type { Entry, Pr } from "../../types";
@@ -132,7 +132,7 @@ export function Chain({
       >
         {pr ? (
           <span class="chn-id">
-            <PrRefs prs={prs} size={15} />
+            <PrRefs prs={prs} size={15} /> <NoPrYet entry={id!} size={15} />
           </span>
         ) : (
           <EntryIcon entry={entry} size={15} />

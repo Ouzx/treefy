@@ -536,7 +536,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR's flows are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
+        "- The PR's flows are out of date: write its text again with treefy pr write",
         ...EXCUSED,
         ""
       ),
@@ -610,19 +610,19 @@ describe("treefy notes and treefy tour", () => {
     );
     opened(answers, "wt/base");
     expect(ready()).toEqual(NOTHING);
-    // Its remedy names the PR's base, so the body it writes is the one ready compares
+    // Its remedy reads the PR's own base, so the text it writes is the one ready compares
     fx.git(wt, "branch", "wt/old", "main");
     fx.git(wt, "update-ref", "refs/remotes/origin/wt/old", "main");
     opened(answers, "wt/old");
     expect(ready()[1]).toContain(
-      "write its body again with treefy review --body commit:origin/wt/old..wt/send, your own words"
+      "The PR's flows are out of date: write its text again with treefy pr write"
     );
     opened(answers);
     expect(ready()).toEqual([
       1,
       t(
         "Left in branch:wt/send:",
-        "- The PR's flows are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>",
+        "- The PR's flows are out of date: write its text again with treefy pr write",
         ...EXCUSED,
         ""
       ),
@@ -659,7 +659,7 @@ describe("treefy notes and treefy tour", () => {
     expect(left).toContain(" src/two.ts: 1 hunk no node explains\n");
     expect(left).not.toContain("src/one.ts");
     // The command it says to run reads the same change
-    const word = /treefy review --body (commit:\S+),/.exec(String(left))![1]!;
+    const word = /--of (commit:\S+?),/.exec(String(left))![1]!;
     const files = JSON.parse(String(cli(["review", "--json", word])[1])).files;
     expect(files.map((f: { path: string }) => f.path)).toEqual(["src/two.ts"]);
   });
@@ -820,7 +820,7 @@ describe("treefy notes and treefy tour", () => {
       1,
       t(
         "Left in branch:wt/send:",
-        `- The PR's flows in ${basename(ws)} are out of date: write its body again with treefy review --body, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>`,
+        `- The PR's flows in ${basename(ws)} are out of date: write its text again with treefy pr write, from its folder`,
         ...SPARE,
         ""
       ),

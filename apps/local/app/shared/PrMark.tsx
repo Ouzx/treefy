@@ -1,6 +1,6 @@
 import type { Pr } from "../types";
 import { Branch, PrIcon } from "./icons";
-import { isWorkspace, refOf, standingOf } from "./prs";
+import { isWorkspace, noPrYet, refOf, repoName, standingOf } from "./prs";
 import type { Standing } from "./prs";
 
 /** Of several PRs, the one whose standing is drawn: what's in the way of merging them all first. */
@@ -72,6 +72,18 @@ export const PrRefs = ({
         {i > 0 && " "}
         <PrMark prs={[p]} size={size} />
         {refOf(p, named)}
+      </span>
+    ))}
+  </>
+);
+
+/** Beside a change's PRs, the repos it's in with none yet, by name: `web · no PR yet`. */
+export const NoPrYet = ({ entry, size }: { entry: string; size?: number }) => (
+  <>
+    {noPrYet(entry).map((p) => (
+      <span class="prr noyet" key={p.id}>
+        <PrMark prs={[p]} size={size} />
+        {repoName(p.repo)} · no PR yet
       </span>
     ))}
   </>

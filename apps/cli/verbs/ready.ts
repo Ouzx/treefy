@@ -379,6 +379,7 @@ export async function readyOf(dir: string, word?: string) {
             ? await review(io, at, target, linked)
             : whole;
       const where = repos.length > 1 ? ` in ${path || basename(root)}` : "";
+      const here = repos.length > 1 ? ", from its folder" : "";
       const word = from && rev ? ` ${idOf({ kind: "commit", from, rev })}` : "";
       // A repo inside it has a part of its own
       const inner = r.repos.flatMap((x) => (x.path ? [x.path] : []));
@@ -414,7 +415,7 @@ export async function readyOf(dir: string, word?: string) {
         ...one(
           unsaid,
           `${plural(unsaid, "answer")} you keep${where} ${unsaid > 1 ? "aren't" : "isn't"} in the PR's body`,
-          `write its body again with treefy review --body${word}, then gh pr edit`
+          `write its text again with treefy pr write${here}`
         ),
         ...(pr &&
         r.docs.some(
@@ -426,7 +427,7 @@ export async function readyOf(dir: string, word?: string) {
           ? [
               {
                 text: `The PR's flows${where} are out of date`,
-                how: `write its body again with treefy review --body${word}, your own words above it, then gh pr edit; and the comments they continue in, from treefy review --comments <folder>${word}`,
+                how: `write its text again with treefy pr write${here}`,
               },
             ]
           : []),

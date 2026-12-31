@@ -298,7 +298,7 @@ treefy tour get "Ship it" | sed 's/five/ten/' | treefy tour set "Ship it"
 | Command | What it does |
 | --- | --- |
 | `docs [<file>...]` | Every tree doc, or the ones whose nodes name these files, with those nodes |
-| `doc`, `nodes`, `node`, `section` | A tree doc, one node of it, or a node's section: read, add, change, rename, move or delete it, checked and drawn as Tidy draws it. A renamed or moved node takes its section along, and the links to it follow; so do those to a doc that moves. The review's flags on what it wrote are listed, each with its fix |
+| `doc`, `nodes`, `node`, `section` | A tree doc, one node of it, or a node's section: read, add, change, rename, move or delete it, checked and drawn as Tidy draws it. `doc merge` settles docs in conflict by their nodes. A renamed or moved node takes its section along, and the links to it follow; so do those to a doc that moves. The review's flags on what it wrote are listed, each with its fix |
 | `health` | How all the docs stand: what the root can't reach, what names nothing, what two changes write |
 | `link` | The repos this project's docs link into: `[[billing/docs/pay]]` opens `docs/pay.md` in the repo linked as `billing`. Kept for the project, out of its repo |
 | `init` | Sets treefy up in a repo with no tree doc: the root tree, a first flow and the store |
