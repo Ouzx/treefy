@@ -475,6 +475,8 @@ function Card({
       ref={card}
       class={`chg ${done ? "done" : "todo"} ${sel ? "sel" : ""} ${open ? "open" : ""}`}
       data-hunk={as ?? its[0]!.key}
+      // Folded, its changes aren't on the page: which of the file's they are, for find to come to the right card of several
+      data-its={its.map((x) => x.i).join(" ")}
       data-at={JSON.stringify(at)}
       data-reading={gaps.reading || finding || undefined}
       // A press on it, but on its header, a control, a line number or words being picked, picks it where it is: Space marks it then

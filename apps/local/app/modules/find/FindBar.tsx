@@ -490,7 +490,7 @@ const drawn = () =>
     requestAnimationFrame(() => requestAnimationFrame(done))
   );
 
-/** A change's card in a view: by its change, else, folded, by its file, as a file's changes share one card. */
+/** A change's card in a view: by its change, else, folded, by the changes it says it holds, as one file may have a card under each node. */
 const cardIn = (view: string, file: string, key: string) => {
   const cards = [...document.querySelectorAll<HTMLElement>(`${view} .chg`)];
   return (
@@ -500,7 +500,12 @@ const cardIn = (view: string, file: string, key: string) => {
         [...c.querySelectorAll<HTMLElement>(".hpart")].some(
           (p) => p.dataset.hunk === key
         )
-    ) ?? cards.find((c) => c.dataset.hunk?.startsWith(`${file}\u0000`))
+    ) ??
+    cards.find(
+      (c) =>
+        c.dataset.hunk?.startsWith(`${file}\u0000`) &&
+        c.dataset.its?.split(" ").some((i) => hk(file, Number(i)) === key)
+    )
   );
 };
 
