@@ -2,6 +2,7 @@ import type { FileChange } from "../git";
 import { namesOf } from "../nodes";
 import type { Tour } from "../notes";
 import { parse } from "../parse";
+import { isTest } from "./needless";
 import type { Review } from "./types";
 
 /**
@@ -50,6 +51,7 @@ export function unsaid(
   return r.files.filter(
     (f) =>
       !/\.md$/i.test(f.path) &&
+      !isTest(f.path) &&
       !said.has(f.path) &&
       !named.has(f.path) &&
       (free.get(f.path) ?? 0) < Math.max(1, f.hunks.length)

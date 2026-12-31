@@ -34,7 +34,11 @@ test("what a pre-review says nothing of: code no step names, by its file, its no
     docs: [],
     links: [],
     needless: [],
-    files: [{ path: "src/a.ts" }, { path: "app/src/a.ts" }].map((f) => ({
+    files: [
+      { path: "src/a.ts" },
+      { path: "app/src/a.ts" },
+      { path: "e2e/a.visual.test.ts" },
+    ].map((f) => ({
       ...f,
       hunks: [{}],
     })),
