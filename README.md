@@ -128,7 +128,7 @@ Then add the Claude Code plugin, at Claude Code's prompt:
 
 3. **Let your agent work.** It reads the tree docs a change touches, updates them with the code and runs `treefy review` before committing. Then review its change in the app, and leave it notes.
 
-Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real app in your browser, on two sample repos: hyper-sync, and tea-timer, the one its tour uses. [treefy itself](https://treefy.ouzx.me/try/treefy) is there too, every flow of it a tree doc. It fits a phone's width, too.
+Not ready to install? [The preview](https://treefy.ouzx.me/try) runs the real app in your browser, on [four small sample projects](https://github.com/Ouzx/treefy-samples) in one workspace, with changes to review, one of them over two repos. [treefy itself](https://treefy.ouzx.me/try/treefy) is there too, every flow of it a tree doc. It fits a phone's width, too.
 
 ## The app
 

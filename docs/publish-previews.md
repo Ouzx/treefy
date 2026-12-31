@@ -16,8 +16,8 @@ Publishing the previews: at each release the sample repos are snapshotted, check
 │   ├── The bucket → its event notification for `previews/` (created or deleted) goes to the jobs queue
 │   ├── The consumer → tells the notice from a job and purges the `previews` tag; it logs `preview snapshot changed` → apps/api/src/queue.ts#queue
 │   └── The purge → through the consumer's own context where it has one, else the module's → apps/api/src/modules/preview/preview.service.ts#onUpload
-├── 6. The tea-timer sample → the app's tour sample made as a repo of its own, with its agent's tour in its git folder → scripts/preview/tea-timer.ts
-│   └── How → `apps/local/sample.ts` builds its repo in a temporary folder and deletes it; the script loads that file with the folder made its own and kept, and fails loudly if the file stops making its repo that way ← see [[docs/web]]
+├── 6. The public samples → `github.com/Ouzx/treefy-samples` cloned afresh for `/try`: a workspace of four small projects, whose tours, pre-reviews, made-up notes and merge order its own repo holds → scripts/preview/samples.ts
+│   └── How → each PR's branch made here, as a page holds no branch that only origin has, and the clone's `store/` copied into its git folder, where treefy reads it ← see [[docs/web]]
 └── 7. A new sample → an upload, with no code; its link on the landing is a code change ← see [[docs/try]], [[docs/landing]]
 ```
 
