@@ -92,7 +92,7 @@ app.use(
     xFrameOptions: "DENY",
   })
 );
-// `/try` itself is the snapshot named `try`: the samples the hero opens, in one page, switched inside the app
+// `/try` itself is the snapshot named `try`: the public samples, four small projects in one workspace
 app.get("/try/:sample?", async (c, next) => {
   const sample = c.req.param("sample") ?? "try";
   if (!previewSampleSchema.safeParse(sample).success) {
