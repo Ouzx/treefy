@@ -26,6 +26,8 @@ export {
 } from "./body";
 export { blocks, type Block } from "./fences";
 export { diff, merge, type Step } from "./diff";
+export { laterIn, type Later } from "./review/later";
+export { mergeDocs, type Merged } from "./merged";
 export {
   bareLines,
   docDiff,

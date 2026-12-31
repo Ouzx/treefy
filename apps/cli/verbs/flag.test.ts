@@ -118,7 +118,7 @@ describe("a change's flags by their ids", () => {
     expect((await ready())[0]).toBe("1 open flag in repos the change isn't in");
     expect(await say(wt, ["next"])).toContain(`  - ${one.id} ${one.text}\n`);
     await say(wt, ["flag", "set", one.id, "its own change follows"]);
-    expect((await ready())[0]).toBe("No tour");
+    expect((await ready())[0]).toBe("No pre-review");
   });
 
   test("on a branch with commits of its own, what isn't committed yet isn't read, and is said, with what reads it", async () => {

@@ -226,7 +226,8 @@ Decisions: short dated records of what shapes the codebase, each context → dec
 └── The owner's address, 2026-12-31
     ├── ADR-172 · The owner's address is one secret under a name of its own, `OWNER_EMAIL` → packages/auth/src/server.ts#auth, apps/api/src/modules/contact/contact.service.ts#notifyOwner
     ├── ADR-173 · Smooth at 240 Hz, and a picture opens over the page → apps/local/app/shared/scroll.ts#folding, apps/local/app/shared/Lightbox.tsx#Lightbox
-    └── ADR-174 · A Wizard step draws the part of a file it names → apps/local/app/modules/review/part.ts#cutTo, apps/local/app/modules/review/gaps.tsx#useText, apps/local/app/modules/find/FindBar.tsx, apps/local/app/modules/settings/Settings.tsx, apps/local/app/modules/wizard/Wizard.tsx
+    ├── ADR-174 · A Wizard step draws the part of a file it names → apps/local/app/modules/review/part.ts#cutTo, apps/local/app/modules/review/gaps.tsx#useText, apps/local/app/modules/find/FindBar.tsx, apps/local/app/modules/settings/Settings.tsx, apps/local/app/modules/wizard/Wizard.tsx
+    └── ADR-175 · Less to answer for what changes nothing → packages/core/src/merged.ts#mergeDocs, packages/core/src/review/flags.ts#overlaps, packages/core/src/review/later.ts#laterIn, apps/cli/verbs/ready.ts#readyOf, apps/cli/verbs/order.ts, apps/cli/verbs/flag.ts
 ```
 
 Short, dated records of decisions that shape the codebase, numbered in order. Each entry: **context → decision → consequences**.
@@ -1653,3 +1654,12 @@ Short, dated records of decisions that shape the codebase, numbered in order. Ea
 - **The cost, known:** a check is still of the file's whole change, so in every step it can mark lines no step has shown. The rows say how many are left out, and the header which part it is. After the file's first step, the second choice, has all of it shown once before that.
 - **Left out, the place a step's node names:** a node is tied to a new file once, however many of its functions it names, so what a walk with no tour left out was in no step at all.
 - **Left out, a check of the part alone:** a mark is of a change as git has it, and every agent's command, GitHub's Viewed and what moved since your check read it so.
+
+## ADR-175 · Less to answer for what changes nothing
+
+- **Context:** an agent that used treefy for two weeks in a workspace of five repos, and the owner. "Also changed in the worktree" was raised for each doc two branches touch: a finished branch went from nothing left to twelve open flags as two others appeared, and agents answered with one copied sentence, which teaches everyone to ignore flags. Any commit made the pre-review old, a test's fix too, and each time is a round of another agent.
+- **Decision, a doc's changes are compared by its nodes:** two sides of a doc are made one by node and section, a renamed node still that node, and what both change in two ways is named. That alone is a flag, with the names in it. Read on 302 pairs of changes from this repo's history, it made git's own result in 295 and never another; where it can't tell, it says so (packages/core/src/merged.ts#mergeDocs).
+- **Decision, a branch left alone is no one's to answer:** one whose last commit is a week older than the change's, with nothing uncommitted in the doc. Two rejected branches of this repo had each new one answer for them, and they do conflict, so a look at conflicts alone would have kept them.
+- **Decision, old means something to read:** a tour or a pre-review is old once a later commit does more than change tests or comments, or merge what the change goes into as git does by itself (packages/core/src/review/later.ts#laterIn). `treefy ready` names the ones the pre-review never read, as a test made weaker is worth a look.
+- **Decision, a small change has no tour:** under 150 changed lines with nothing must-read. It keeps its pre-review, which is what finds bugs.
+- **Decision, a refusal says the way on:** an order refused for words an agent gave says how to take them back, and an id of another change's flag says to name that change.

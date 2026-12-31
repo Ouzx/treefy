@@ -281,7 +281,7 @@ and flags what doesn't match:
 | stale | A reference names a file, symbol, line, tree doc or node that isn't there |
 | orphan | A section names no node |
 | unreachable | The root tree can't reach a tree doc |
-| overlap | Another worktree changes a tree doc this change touches |
+| overlap | Another worktree changes a node this change changes, in another way |
 
 A flag that points at a mistake gets fixed; the rest are answered, each by its id with `treefy flag set`, and the PR's body gives the answers; `treefy check` fails a body that leaves one out. The format, the review and every rule, each with its test, are in [FORMAT.md](FORMAT.md).
 

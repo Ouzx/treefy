@@ -89,7 +89,9 @@ describe("treefy order: the merge order, as the agents arrange it (ADR-146)", ()
     const { ws, store } = busy();
     await expect(
       orderText(ws, ["wt/stamp", "wt/pack"], gh(ALL))
-    ).rejects.toThrow("wt/stamp can't merge before wt/pack");
+    ).rejects.toThrow(
+      "wt/stamp can't merge before wt/pack, which it's stacked on: put wt/pack first"
+    );
     await expect(orderText(ws, ["wt/nope"], gh(ALL))).rejects.toThrow(
       "no PR of wt/nope is open here"
     );
@@ -121,6 +123,16 @@ describe("treefy order: the merge order, as the agents arrange it (ADR-146)", ()
     arrange(store, ["wt/send", "wt/pack", "wt/stamp"]);
     await orderText(ws, ["wt/pack", "wt/stamp"], some("lib"));
     expect(arranged(store)).toEqual(["wt/pack", "wt/stamp", "wt/send"]);
+  });
+
+  test("work put before what its agent said it waits for is refused with how to take that back", async () => {
+    const { ws } = busy();
+    run(["task", "wt/pack", "--says", "Packs.", "--after", "wt/send"], ws);
+    await expect(
+      orderText(ws, ["wt/pack", "wt/send", "wt/stamp"], gh(ALL))
+    ).rejects.toThrow(
+      "wt/pack can't merge before wt/send, which its agent said it waits for: put wt/send first, or, where it no longer does, say what it still waits for, none with nothing: treefy task set wt/pack --after none"
+    );
   });
 
   test("two that wait for each other hold nobody, as if they didn't", async () => {

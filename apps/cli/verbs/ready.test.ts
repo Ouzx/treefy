@@ -32,6 +32,52 @@ const ORDER =
   '- No line in the merge order: say it in one sentence with treefy task set --says "<what it does>", and --after <branch> for each branch that has to merge before it';
 const LINE = ["task", "--says", "An empty batch is no longer sent."];
 
+test("a small change needs no tour, but with a must-read node or 150 lines; and a pre-review stands over tests, comments and clean merges, which are named (ADR-175)", () => {
+  const doc = (sign = "") =>
+    `# Jobs\n\n\`\`\`tree\n${sign && "Legend: ① must read\n"}jobs\n└── ${sign}send it → src/job.ts#send\n\`\`\`\n`;
+  const job = (n: number, says = "") =>
+    `${says}export function send(n: number) {\n${"  n += 1;\n".repeat(n)}  return n;\n}\n`;
+  const dir = fx.repo({ "docs/index.md": doc(), "src/job.ts": job(0) });
+  const asked = () => run(["ready"], dir)[1];
+  const TOUR_ASKED = "- No tour: ";
+  fx.branch(dir, "wt/small", { "src/job.ts": job(3) });
+  fx.git(dir, "checkout", "-q", "wt/small");
+  expect(asked()).not.toContain(TOUR_ASKED);
+  expect(asked()).toContain("- No pre-review: ");
+  savePrereview(`${dir}/.git/treefy`, {
+    entry: "branch:wt/small",
+    steps: [
+      { at: { file: "src/job.ts" }, call: "✓", text: "Fine.", title: "It" },
+    ],
+    title: "Read",
+    written: new Date(Date.now() + 1000).toISOString(),
+  });
+  const later = (files: fx.Files, title: string) => {
+    process.env.GIT_COMMITTER_DATE = `${Math.floor(Date.now() / 1000) + 60} +0000`;
+    fx.commit(dir, files, title);
+    delete process.env.GIT_COMMITTER_DATE;
+  };
+  later({ "test/job.test.ts": "send(1);\n" }, "test: send");
+  later({ "src/job.ts": job(3, "// Sends it\n") }, "docs: why");
+  const said = asked();
+  expect(said).not.toContain("pre-review is older");
+  expect(said).toMatch(
+    /Not read by the pre-review, as they change nothing it says: \w{8} test: send \(tests alone\), \w{8} docs: why \(comments alone\)/
+  );
+  later({ "src/job.ts": job(4, "// Sends it\n") }, "fix: one more");
+  expect(asked()).toContain("- The pre-review is older than");
+  fx.git(dir, "checkout", "-q", "main");
+  for (const [name, files] of [
+    ["wt/long", { "src/job.ts": job(151) }],
+    ["wt/must", { "docs/index.md": doc("① "), "src/job.ts": job(2) }],
+  ] as const) {
+    fx.branch(dir, name, files);
+    fx.git(dir, "checkout", "-q", name);
+    expect([name, asked().includes(TOUR_ASKED)]).toEqual([name, true]);
+    fx.git(dir, "checkout", "-q", "main");
+  }
+});
+
 test("cases that don't say where they are in their function are told once for it, in next too, and hold nothing back (ADR-163)", () => {
   const dir = fx.repo({
     "src/job.ts": "export function send(n: number) {\n  return n;\n}\n",
@@ -260,7 +306,7 @@ describe("a change with nothing to review", () => {
     fx.git(ws, "add", "run.ts");
     expect(bump("lib")).toEqual([
       1,
-      expect.stringMatching(/- No tour: [^]*- No pre-review: [^]*- No line/),
+      expect.stringMatching(/- No pre-review: [^]*- No line/),
     ]);
   });
 
@@ -279,7 +325,7 @@ describe("a change with nothing to review", () => {
         ""
       ),
     });
-    expect(run(["ready"], dir)[1]).toContain("- No tour: ");
+    expect(run(["ready"], dir)[1]).toContain("- No pre-review: ");
     fx.git(dir, "checkout", "-q", ".");
     saveNote(
       `${dir}/.git/treefy`,
@@ -389,7 +435,6 @@ describe("treefy notes and treefy tour", () => {
       "  - lib/scripts/job.ts → the script only calls it",
     ];
     const NONE = [
-      "- No tour: write one with treefy tour set, the tour on stdin",
       "- No pre-review: have a fresh agent write one with treefy prereview set, on stdin",
     ];
     expect(ready()).toEqual([
@@ -645,7 +690,6 @@ describe("treefy notes and treefy tour", () => {
         "Left in branch:wt/send:",
         '- 1 open flag in app: fix what each points at, or keep an answer to it with treefy flag set <id> "<why>", for the PR body: why the code needs no node, not that no doc covers it yet',
         `  - ${idOf(wt)} ${APP}`,
-        "- No tour: write one with treefy tour set, the tour on stdin",
         "- No pre-review: have a fresh agent write one with treefy prereview set, on stdin",
         ORDER.replace(
           ", and",

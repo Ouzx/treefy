@@ -11,8 +11,11 @@ import {
   idOf,
   integration,
   keptAnswers,
+  laterIn,
   leftLines,
   lineOf,
+  mustNodes,
+  mustReads,
   once,
   openFlags,
   placeText,
@@ -32,6 +35,7 @@ import type {
   Bodies,
   Doubt,
   Io,
+  Later,
   Left,
   NeedlessKind,
   Review,
@@ -290,13 +294,41 @@ const eased = (whole: Review): Left[] =>
     items: cases,
   }));
 
+/** A change of fewer lines than this, with nothing must-read in it, needs no walk through it (ADR-175). */
+const SMALL = 150;
+const small = (whole: Review) =>
+  !mustReads(whole).size &&
+  !mustNodes(whole).length &&
+  whole.files.reduce(
+    (n, f) =>
+      n +
+      f.hunks.reduce(
+        (k, h) => k + h.lines.filter((l) => /^[-+]/.test(l)).length,
+        0
+      ),
+    0
+  ) < SMALL;
+
+const WHY = { comments: "comments", merge: "merges", tests: "tests" } as const;
+/** The commits a pre-review still stands over, which it never read: said, as it may not be known. */
+const calmly = ({ calm, old }: { calm: Later[]; old: boolean }) =>
+  calm.length && !old
+    ? [
+        `Not read by the pre-review, as ${calm.length > 1 ? "they change" : "it changes"} nothing it says: ${named(calm)}`,
+      ]
+    : [];
+const named = (calm: readonly Later[]) =>
+  calm
+    .map((c) => `${c.rev.slice(0, 8)} ${c.title} (${WHY[c.why!]} alone)`)
+    .join(", ");
+
 /**
  * What is left before a word's change is ready to merge, as the treefy skill's steps leave it, each with what to do. The whole change,
  * as the core reviews it from the home's top: a branch in every repo that has it. A flow for its code, where none explains any. In each repo, the flags its own open PR's body
  * doesn't answer (a stacked PR's read since its base; in the home's own, those no PR of the change answers), a PR gh couldn't read, the ones an answer is kept
  * to (`treefy flag set`) only once the PR is open and its body lacks them, and its flows once that PR doesn't show them all as they are now, in its body
  * or the comments they continue in (ADR-128), the home's own leaving a repo's to that repo's open PR; the links it broke in repos it isn't in; one tour and one pre-review for all of
- * it, when missing, older than its last commit or with no step in one of its repos; the places a current pre-review calls ✗; its place
+ * it, when missing (no tour for a small one), older than a commit that changes more than tests, comments or what a clean merge brings (core's laterIn), or with no step in one of its repos; the places a current pre-review calls ✗; its place
  * in the merge order; the doubts that lost their lines; the notes open on it. With nothing to review (`nothingIn`), no tour, no pre-review and no place are asked for.
  * Its entry, nothing left once it's ready, why there's nothing to review, the whole change's review, the files here it doesn't hold yet, and
  * the code that needs no node (`spared`).
@@ -410,28 +442,22 @@ export async function readyOf(dir: string, word?: string) {
           (f.kind === "unexplained" ? f.file : f.doc).startsWith(`${path}/`)
       )
   );
-  // The change's last commit, in ms; none for uncommitted changes
-  const last = Math.max(
-    0,
-    ...whole.repos
-      .filter((x) => x.head)
-      .map(
-        (x) =>
-          Number(
-            // The date alone: log.showSignature would put what gpg says before it
-            git(
-              "-C",
-              join(root, x.path),
-              "log",
-              "-1",
-              "--no-show-signature",
-              "--format=%ct",
-              x.head
+  /** What came after a tour or a pre-review: what's to read again, and what isn't, tests, comments and merges alone (ADR-175). */
+  const since = async (x?: Tour) => {
+    const all = x
+      ? (
+          await Promise.all(
+            whole.repos.map((r) =>
+              laterIn(io, join(root, r.path), r, Date.parse(x.written))
             )
-          ) * 1000
-      )
-  );
-  const old = (x: Tour) => Date.parse(x.written) < last;
+          )
+        ).flat()
+      : [];
+    return { calm: all.filter((c) => c.why), old: all.some((c) => !c.why) };
+  };
+  const walk = tour(store, entry);
+  const pre = prereview(store, entry);
+  const [walkSince, preSince] = await Promise.all([since(walk), since(pre)]);
   // One tour and one pre-review cover the whole change: each of its repos needs a step there, as another repo's agent may write over
   // its part. A place is in a submodule by its path; in the home's own repo, outside them all
   const inRepo = (p: string, path: string) =>
@@ -439,8 +465,8 @@ export async function readyOf(dir: string, word?: string) {
       whole.repos.map((o) => o.path),
       p
     ) ?? "") === path;
-  const missed = (x?: Tour) =>
-    x && !old(x) && whole.repos.some((o) => o.path)
+  const missed = (x: Tour | undefined, { old }: { old: boolean }) =>
+    x && !old && whole.repos.some((o) => o.path)
       ? changedRepos(whole)
           .filter(
             ({ path }) =>
@@ -452,10 +478,9 @@ export async function readyOf(dir: string, word?: string) {
           )
           .map((o) => o.path || basename(root))
       : [];
-  const walk = tour(store, entry);
-  const pre = prereview(store, entry);
-  const [unwalked, unjudged] = [missed(walk), missed(pre)];
-  const wrong = pre && !old(pre) ? pre.steps.filter((s) => s.call === "✗") : [];
+  const [unwalked, unjudged] = [missed(walk, walkSince), missed(pre, preSince)];
+  const wrong =
+    pre && !preSince.old ? pre.steps.filter((s) => s.call === "✗") : [];
   const notesOn = sessions(store)
     .flatMap((s) => notes(store, s.id))
     .filter((n) => n.entry === entry && !n.resolved);
@@ -478,12 +503,12 @@ export async function readyOf(dir: string, word?: string) {
       ? []
       : [
           ...one(
-            !walk,
+            !walk && !small(whole),
             "No tour",
             "write one with treefy tour set, the tour on stdin"
           ),
           ...one(
-            walk && old(walk),
+            walk && walkSince.old,
             "The tour is older than the change's last commit",
             "set right the steps it made wrong with treefy tour set <step>; where it still holds, say so with treefy tour get | treefy tour set"
           ),
@@ -498,7 +523,7 @@ export async function readyOf(dir: string, word?: string) {
             "have a fresh agent write one with treefy prereview set, on stdin"
           ),
           ...one(
-            pre && old(pre),
+            pre && preSince.old,
             "The pre-review is older than the change's last commit",
             "have a fresh agent pre-review it again"
           ),
@@ -535,7 +560,7 @@ export async function readyOf(dir: string, word?: string) {
     whole,
     unseen,
     also: eased(whole),
-    spare: spared(whole, bodies),
+    spare: [...spared(whole, bodies), ...calmly(preSince)],
   };
 }
 

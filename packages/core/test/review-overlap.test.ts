@@ -124,11 +124,21 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ).toEqual([]);
     // What the branch below hasn't committed is still its own
     write(a, {
-      "docs/job.md": doc(...NODES).replace("send it", "send them"),
+      "docs/job.md": doc(...NODES)
+        .replace("Upload job", "Upload jobs")
+        .replace("send it", "send them"),
     });
     expect(
       flags(await review(io, dir, { kind: "worktree", path: b }), "overlap")
-    ).toEqual([`docs/job.md: also changed in the worktree ${a} (wt/a)`]);
+    ).toEqual([]);
+    write(a, {
+      "docs/job.md": doc(...NODES).replace("Upload job", "Upload the job"),
+    });
+    expect(
+      flags(await review(io, dir, { kind: "worktree", path: b }), "overlap")
+    ).toEqual([
+      `docs/job.md: also changed in the worktree ${a} (wt/a): Upload work`,
+    ]);
   });
 
   test("a worktree whose folder is gone is left out", async () => {
@@ -184,7 +194,7 @@ describe("flags: what a machine can tell before anyone reads", () => {
     ]);
   });
 
-  test("two worktrees changing one tree doc", async () => {
+  test("two worktrees changing one tree doc: said where both change one node, by its name; nodes apart are no one's to answer", async () => {
     dir = base();
     const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`];
     git(dir, "worktree", "add", "-q", "-b", "wt/a", a, "main");
@@ -196,15 +206,43 @@ describe("flags: what a machine can tell before anyone reads", () => {
     write(b, {
       "docs/job.md": doc(...NODES).replace("pick the batch", "pick a batch"),
     });
-    const r = await wt("wt/a");
-    expect(r.flags.filter((f) => f.kind === "overlap")).toEqual([
-      {
-        kind: "overlap",
-        doc: "docs/job.md",
-        worktree: b,
-        branch: "wt/b",
-        text: `docs/job.md: also changed in the worktree ${b} (wt/b)`,
-      },
-    ]);
+    const said = async () =>
+      (await wt("wt/a")).flags.filter((f) => f.kind === "overlap");
+    expect(await said()).toEqual([]);
+    write(b, {
+      "docs/job.md": doc(...NODES).replace("send it", "send all"),
+    });
+    const [flag, ...more] = await said();
+    expect(more).toEqual([]);
+    expect(flag).toMatchObject({
+      branch: "wt/b",
+      doc: "docs/job.md",
+      kind: "overlap",
+      worktree: b,
+    });
+    expect(flag!.text).toMatch(/\(wt\/b\): .*send/);
+  });
+
+  test("a branch left alone a week before the change is no one's to answer, but for what lies uncommitted in it", async () => {
+    dir = base();
+    const [a, b] = [`${scratch()}/wt-a`, `${scratch()}/wt-b`];
+    const other = {
+      "docs/job.md": doc(...NODES).replace("send it", "send all"),
+    };
+    git(dir, "worktree", "add", "-q", "-b", "wt/b", b, "main");
+    write(b, other);
+    git(b, "add", "-A");
+    const old = `${Math.floor(Date.now() / 1000) - 9 * 24 * 60 * 60} +0000`;
+    process.env.GIT_COMMITTER_DATE = old;
+    git(b, "commit", "-qm", "old");
+    delete process.env.GIT_COMMITTER_DATE;
+    git(dir, "worktree", "add", "-q", "-b", "wt/a", a, "main");
+    commit(a, {
+      "src/job.ts": SEND,
+      "docs/job.md": doc(...NODES).replace("send it", "send them"),
+    });
+    expect(flags(await wt("wt/a"), "overlap")).toEqual([]);
+    write(b, { "docs/job.md": doc(...NODES).replace("send it", "send none") });
+    expect(flags(await wt("wt/a"), "overlap")).toHaveLength(1);
   });
 });

@@ -2,6 +2,7 @@ import { docDiff, label, wordsIn } from "../doc";
 import type { TreeDoc } from "../doc";
 import type { Io } from "../git";
 import { attached, resolveLink } from "../links";
+import { mergeDocs } from "../merged";
 import type { Diff } from "../parse";
 import { saidIn } from "../same";
 import { bare } from "../spans";
@@ -429,10 +430,15 @@ async function changesOf(
   return out;
 }
 
+/** How far behind the change a worktree's last commit is before its branch counts as left alone: 7 days, in seconds. */
+const LEFT = 7 * 24 * 60 * 60;
+
 /**
- * Tree docs the change touches that another worktree changes too. A worktree whose head holds the change's own head (its branch,
- * or one stacked on it) is not another; for one whose head ours holds, only what it hasn't committed counts. In a worktree's
- * review, ours is the worktree's HEAD, so a worktree stacked on another's branch holds that branch's commits.
+ * Tree docs the change touches where another worktree changes the same node or section in another way (ADR-175), each naming them: what
+ * the two can be made one of by themselves is nothing to say. A worktree whose head holds the change's own head (its branch, or one
+ * stacked on it) is not another; for one whose head ours holds, only what it hasn't committed counts; and one a week behind the change with
+ * nothing uncommitted there is left alone. In a worktree's review, ours is the worktree's HEAD, so a worktree stacked on another's branch
+ * holds that branch's commits.
  */
 export async function overlaps(
   { io, p, docs, out }: Loaded,
@@ -446,18 +452,20 @@ export async function overlaps(
   }
   // Ours: the change's head; in a worktree's review, the HEAD its uncommitted changes sit on
   const ourHead = p.head || (isEmpty(p.base) ? "" : p.base);
-  /** The newest commit both heads hold. */
-  const shared = async (head: string) =>
-    ourHead && head
-      ? (
-          await io
-            .git(["-C", p.dir, "merge-base", ourHead, head])
-            .catch(() => "")
-        ).trim()
-      : "";
+  const ask = (dir: string, ...args: string[]) =>
+    io.git(["-C", dir, ...args]).catch(() => "");
+  const when = async (rev: string) =>
+    Number(
+      await ask(p.dir, "log", "-1", "--no-show-signature", "--format=%ct", rev)
+    );
+  const now = ourHead ? await when(ourHead) : 0;
   const refs = await integration(io, p.dir);
   const found = await each(await worktrees(io, p.dir), SIDE, async (w) => {
-    const both = await shared(w.head);
+    /** The newest commit both heads hold. */
+    const both =
+      ourHead && w.head
+        ? (await ask(p.dir, "merge-base", ourHead, w.head)).trim()
+        : "";
     if (w.path === mine || (both && both === p.head)) {
       return [];
     }
@@ -467,15 +475,41 @@ export async function overlaps(
       w,
       both && both === w.head ? undefined : refs
     );
-    return ours
-      .filter((x) => theirs.has(x))
-      .map((path): Flag => ({
-        kind: "overlap",
-        doc: out(path),
-        worktree: w.path,
-        ...(w.branch && { branch: w.branch }),
-        text: `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ""}`,
-      }));
+    const shared = ours.filter((x) => theirs.has(x));
+    if (!shared.length) {
+      return [];
+    }
+    if (w.head && now - (await when(w.head)) > LEFT) {
+      const open = await changesOf(io, w);
+      if (!shared.some((x) => open.has(x))) {
+        return [];
+      }
+    }
+    return (
+      await each(shared, SIDE, async (path): Promise<Flag[]> => {
+        const [was, own, other] = await Promise.all([
+          both ? ask(p.dir, "show", `${both}:./${path}`) : "",
+          p.head
+            ? ask(p.dir, "show", `${p.head}:./${path}`)
+            : io.read(p.dir, path).then((x) => x ?? ""),
+          io.read(w.path, path).then((x) => x ?? ""),
+        ]);
+        // A doc one of them took out, or that is none, is told by its text alone
+        const merged = mergeDocs(was, own, other);
+        const at = merged ? merged.both : own === other ? [] : ["all of it"];
+        return at.length
+          ? [
+              {
+                kind: "overlap",
+                doc: out(path),
+                worktree: w.path,
+                ...(w.branch && { branch: w.branch }),
+                text: `${out(path)}: also changed in the worktree ${w.path}${w.branch ? ` (${w.branch})` : ""}: ${at.join(", ")}`,
+              },
+            ]
+          : [];
+      })
+    ).flat();
   });
   return found.flat();
 }

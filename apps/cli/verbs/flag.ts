@@ -131,7 +131,9 @@ export async function answerFlag(
   const ids = flagIds(r, at);
   const flag = r.flags.find((f) => ids.get(f.text) === id);
   if (!flag) {
-    throw new Error(`no flag ${id} in ${of}: treefy flags lists them`);
+    throw new Error(
+      `no flag ${id} in ${of}: treefy flags lists them${word ? "" : "; another change's, name that too, --of <its branch>"}`
+    );
   }
   const others = (all: Answer[]) =>
     all.filter((a) => a.of !== of || a.id !== id);
@@ -207,7 +209,9 @@ To code no node explains, it says why the code needs none, not that no doc cover
       const { flags: all } = await flagsOf(ctx.dir, v.of);
       const one = all.find((f) => f.id === id);
       if (!one) {
-        throw new Error(`no flag ${id} there: treefy flags lists them`);
+        throw new Error(
+          `no flag ${id} there: treefy flags lists them${v.of ? "" : "; another change's, name that too, --of <its branch>"}`
+        );
       }
       return show(v.json, one, () => line(one));
     }

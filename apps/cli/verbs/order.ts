@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { plural, taskOf, waitsFor, worksOf } from "@treefy/core";
+import { plural, taskOf, waitsFor, waitsOf, worksOf } from "@treefy/core";
 import type { Work } from "@treefy/core";
 import type { Pr } from "@treefy/local/app/types";
 import { clash, clashAhead, gh } from "@treefy/local/modules/prs/prs";
@@ -122,7 +122,10 @@ async function orderOf(dir: string, names: readonly string[], run: Gh) {
       );
       if (late !== undefined) {
         throw new Error(
-          `${w.id} can't merge before ${late}, which it's stacked on or said to wait for: put ${late} first`
+          // Stacked on it, there's no other way; said so, its words can be taken back
+          waitsOf(tasksSaid(store), w.id).some((b) => taskOf(links, b) === late)
+            ? `${w.id} can't merge before ${late}, which its agent said it waits for: put ${late} first, or, where it no longer does, say what it still waits for, none with nothing: treefy task set ${w.id} --after none`
+            : `${w.id} can't merge before ${late}, which it's stacked on: put ${late} first`
         );
       }
     }
