@@ -273,7 +273,7 @@ test("a pane's scrollbar takes its room once: a layout of a long page is as quic
   await open(page, LONG);
   await page.locator(".chgpane .chg.sel [data-vi]").first().waitFor();
   const [bar, none] = await page.locator(".chgpane").evaluate((pane) => {
-    /** The time of 40 layouts, each after a card's width is another by what's no pixel on screen. */
+    /** The time of 40 layouts, each after a card is a pixel higher or lower. */
     const layouts = () => {
       const card = pane.querySelector<HTMLElement>(".chg.sel")!;
       const start = performance.now();

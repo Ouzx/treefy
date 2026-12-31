@@ -67,7 +67,11 @@ export interface PageApi {
 }
 
 /** How many blocks past the view are drawn while the page is idle: some checks ahead of you. */
-const SOON = 16;
+const SOON = 8;
+/** Not one guessed higher than this, in pixels: a card of thousands of lines holds the page up as it's made, wherever that is. */
+const HUGE = 40_000;
+/** How long the page has been still before, in ms: a scroll of yours has each frame to itself. */
+const STILL = 200;
 const whenIdle = (act: () => void): number =>
   // Safari has none
   "requestIdleCallback" in window
@@ -389,6 +393,8 @@ export function Page({
   const opened = useRef(false);
   const ahead = useRef(0);
   const rest = useRef(0);
+  /** When the page last scrolled, but on its way to a pick. */
+  const moved = useRef(0);
   const fill = () => {
     const pane = blocks.length ? paneOf() : undefined;
     if (!pane) {
@@ -414,7 +420,7 @@ export function Page({
           ahead.current = 0;
           filled.current();
         });
-      } else if (!more) {
+      } else {
         rest.current ||= whenIdle(() => {
           rest.current = 0;
           later.current();
@@ -427,7 +433,7 @@ export function Page({
   };
   const filled = useRef(fill);
   /**
-   * The next blocks past those, drawn one at a time while nothing else is asked of the page: you read before you press, and a check that
+   * The next blocks past those, drawn one at a time while nothing else is asked of the page and it stands still: you read before you press, and a check that
    * folds a card then finds what it brings near drawn.
    */
   const soon = () => {
@@ -437,11 +443,10 @@ export function Page({
     }
     const from = blockAt(pane.top);
     const next = blocks
-      .slice(from, blockAt(pane.top + pane.high) + SOON)
-      .find((x) => !has(x));
+      .slice(from, blockAt(pane.top + pane.high) + SOON + 1)
+      .find((x) => !has(x) && x.high < HUGE);
     if (next) {
-      // On its way to what you picked, the page has each frame to itself
-      if (!gliding(pane.el)) {
+      if (!gliding(pane.el) && performance.now() - moved.current > STILL) {
         put(next);
         redraw((n) => n + 1);
       }
@@ -568,7 +573,14 @@ export function Page({
     });
     const pane = box.current!;
     const on = () => latest.current();
-    pane.addEventListener("scroll", on, { passive: true });
+    const scroll = () => {
+      // On its way to a pick it's no scroll of yours, and is over by itself
+      if (!gliding(pane)) {
+        moved.current = performance.now();
+      }
+      on();
+    };
+    pane.addEventListener("scroll", scroll, { passive: true });
     // The pane's height as the window or zen changes it, and the page's as its cards fold: either brings more of it near the view
     const sized = new ResizeObserver(on);
     sized.observe(pane);
@@ -579,7 +591,7 @@ export function Page({
       ("cancelIdleCallback" in window ? cancelIdleCallback : clearTimeout)(
         rest.current
       );
-      pane.removeEventListener("scroll", on);
+      pane.removeEventListener("scroll", scroll);
       sized.disconnect();
     };
   }, []);
