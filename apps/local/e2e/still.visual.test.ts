@@ -169,7 +169,7 @@ test("a card with nothing to draw is its header alone; a picture is drawn, in as
   const shelf = card("shelf.png");
   const high = (await shelf.boundingBox())!.height;
   arrive();
-  await expect(shelf.locator("img.in")).toBeVisible();
+  await expect(shelf.locator("img.in")).toHaveCount(2);
   await expect(shelf.locator(".minimap")).toHaveCount(0);
   expect((await shelf.boundingBox())!.height).toBe(high);
 });

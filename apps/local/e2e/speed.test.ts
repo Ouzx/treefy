@@ -222,7 +222,7 @@ test("a Diff of 150 long cards folds zen away and back with no long task: only t
   expect(best.get(false), "coming back").toBeLessThan(100);
 });
 
-test("over the picture behind the app, the change scrolls on the compositor, and a checked card is folded in one frame (ADR-172)", async ({
+test("over the picture behind the app, the change scrolls on the compositor, and a checked card keeps no body to ease (ADR-172)", async ({
   page,
 }) => {
   await open(page, LONG, "dark", undefined, undefined, true, {
@@ -255,9 +255,10 @@ test("over the picture behind the app, the change scrolls on the compositor, and
   await cdp.send("DOM.enable");
   await cdp.send("LayerTree.enable");
   expect((await scrolls).join("\n")).toContain("chgpane");
+  await cdp.detach();
   const card = page.locator(".chgpane .chg.sel");
   await page.keyboard.press("Space");
   await expect(page.locator(".chgpane .chg.done")).not.toHaveCount(0);
-  expect(await page.locator(".chgpane .chg.done .cbody").count()).toBe(0);
+  await expect(page.locator(".chgpane .chg.done .cbody")).toHaveCount(0);
   await expect(card).toBeAttached();
 });

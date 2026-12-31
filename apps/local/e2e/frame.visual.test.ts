@@ -493,8 +493,8 @@ test("what a reference opened stays by it as the page scrolls and the bars fold 
   };
   const was = await apart();
   const top = (await card.boundingBox())!.y;
-  // The page under it, scrolled, and slid by the bars
-  await page.mouse.move(800, 640);
+  // The page under it, scrolled beside it, and slid by the bars: the card is no part of the pane, so a wheel on it is its own
+  await page.mouse.move(800, 300);
   await page.mouse.wheel(0, 60);
   await page.waitForTimeout(300);
   await page.keyboard.press("Alt+KeyZ");
