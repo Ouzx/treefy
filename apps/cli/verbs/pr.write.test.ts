@@ -37,7 +37,7 @@ case "$1 $2" in
   "pr edit") body "$@" ;;
   "pr view")
     case "$*" in
-      *"--json comments") if [ -f $d/comments ]; then echo '{"comments":'$(cat $d/comments)'}'; else echo '{"comments":[]}'; fi ;;
+      *"--json comments") if [ -f $d/comments ]; then cat $d/comments; else echo '{"comments":[]}'; fi ;;
       *) if [ -f $d/body ]; then node -e 'console.log(JSON.stringify({baseRefName:"main",headRefName:"wt/send",state:"OPEN",url:"${URL}",comments:[],body:require("fs").readFileSync("'$d'/body","utf8")}))'; else echo "no pull requests found for branch" >&2; exit 1; fi ;;
     esac ;;
 esac
@@ -51,7 +51,7 @@ esac
       existsSync(`${bin}/asked`) ? readFileSync(`${bin}/asked`, "utf-8") : "",
     dir,
     talk: (comments: object[]) =>
-      writeFileSync(`${bin}/comments`, JSON.stringify(comments)),
+      writeFileSync(`${bin}/comments`, JSON.stringify({ comments })),
     put: (text: string) => writeFileSync(`${bin}/body`, text),
     words: (text: string) => {
       const file = `${bin}/words.md`;

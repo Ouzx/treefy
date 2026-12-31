@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -27,10 +26,7 @@ const stopped = () => {
     "docs/b.md": doc("├── log", "└── send → once"),
     "docs/words.md": "ours\n",
   });
-  expect(
-    spawnSync("git", ["-C", dir, "merge", "wt/theirs"], { env: process.env })
-      .status
-  ).toBe(1);
+  expect(() => fx.git(dir, "merge", "wt/theirs")).toThrow();
   return dir;
 };
 const open = (dir: string) =>
@@ -67,7 +63,7 @@ test("a doc whose name reads as a pattern stages itself alone, and one both side
     "docs/a.md": doc("└── send → once"),
     "docs/new.md": doc("└── two"),
   });
-  spawnSync("git", ["-C", dir, "merge", "wt/theirs"], { env: process.env });
+  expect(() => fx.git(dir, "merge", "wt/theirs")).toThrow();
   const [, out] = run(["doc", "merge"], dir);
   expect(out).toContain("docs/[ab].md: merged and staged");
   expect(out).toContain("docs/new.md: left as it is, both sides added it");
