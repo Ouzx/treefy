@@ -13,8 +13,8 @@ import { CODE } from "@/shared/lib/marker.ts";
 const { locale } = Astro.locals;
 const options = { locale };
 const samples = [
-  { id: "hyper-sync", name: "hyper-sync" },
-  { id: "treefy", name: "treefy" },
+  { href: "/try", name: "treefy-samples" },
+  { href: "/try/treefy", name: "treefy" },
 ];
 const questions = [
   { a: m.q_doc_a({}, options), id: "doc", q: m.q_doc({}, options) },
@@ -67,7 +67,7 @@ const questions = [
               {samples.map((sample) => (
                 <a
                   class="btn small"
-                  href={`/try/${sample.id}`}
+                  href={sample.href}
                   target="_blank"
                   data-astro-prefetch="false"
                 >

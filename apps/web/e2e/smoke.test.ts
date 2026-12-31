@@ -78,17 +78,15 @@ test("Try it opens a sample's snapshot, under its own policy, with no console er
   await expect(
     samples.getByRole("link", { name: /treefy itself/u })
   ).toHaveAttribute("href", "/try/treefy");
-  const hyperSync = samples.getByRole("link", { name: /hyper-sync/u });
-  await expect(hyperSync).toHaveAttribute("target", "_blank");
+  const four = samples.getByRole("link", { name: /treefy-samples/u });
+  await expect(four).toHaveAttribute("target", "_blank");
 
   const [response, preview] = await Promise.all([
     page
       .context()
-      .waitForEvent("response", (each) =>
-        each.url().endsWith("/try/hyper-sync")
-      ),
+      .waitForEvent("response", (each) => each.url().endsWith("/try")),
     page.waitForEvent("popup"),
-    hyperSync.click(),
+    four.click(),
   ]);
   preview.on("pageerror", (error) => keep(error.message));
 
