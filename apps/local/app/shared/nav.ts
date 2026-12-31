@@ -74,9 +74,15 @@ export async function restore(
   spots: Spots,
   find: (selector: string) => Pane | null | undefined,
   frame: () => Promise<unknown>,
-  opts: { tries?: number; hold?: number; stop?: () => boolean } = {}
+  opts: {
+    tries?: number;
+    hold?: number;
+    stop?: () => boolean;
+    /** Told a pane before it's put back, for a move of its own under way to end. */
+    take?: (pane: Pane) => void;
+  } = {}
 ) {
-  const { tries = 90, hold = 12, stop = () => false } = opts;
+  const { tries = 90, hold = 12, stop = () => false, take } = opts;
   const left = new Map(
     Object.entries(spots).map(([s, at]) => [s, { at, held: 0 }])
   );
@@ -95,6 +101,7 @@ export async function restore(
           left.delete(s);
         }
       } else {
+        take?.(pane);
         pane.scrollTop = p.at.top;
         pane.scrollLeft = p.at.left;
         p.held = 0;

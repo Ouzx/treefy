@@ -223,7 +223,8 @@ function step(box: Element, m: Move, now: number) {
   }
   const { x, y } = within(box, to);
   // Moved since, and what it goes to moved with it: a scroll of another hand's. The browser holding what's in view as something over it is
-  // drawn moves the pane alone, and now and then as far as what it goes to moved: no hand's either while you did nothing
+  // drawn moves the pane alone, and now and then as far as what it goes to moved: no hand's either while you did nothing. What the app
+  // itself scrolls lets go of the move first (letGo)
   const by = box.scrollTop - m.top;
   if (
     m.yours() &&

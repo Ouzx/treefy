@@ -10,7 +10,7 @@ import type { FileChange, Hunk, Review } from "@treefy/core";
 import type { RefObject } from "preact";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "preact/hooks";
 
-import { placed } from "../../shared/camera";
+import { letGo, placed } from "../../shared/camera";
 import type { Units } from "../../shared/marks";
 import { zoomOf } from "../../shared/util";
 import {
@@ -471,6 +471,7 @@ export function useStill(
       const view = box.getBoundingClientRect();
       // One far shorter now than where it was read to has its end in sight
       const y = Math.max(to.y, view.top + 160 - el.height);
+      letGo(box);
       box.scrollTop += (el.top - y) / zoomOf();
       placed(box);
     }

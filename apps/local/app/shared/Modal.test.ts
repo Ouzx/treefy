@@ -7,7 +7,12 @@ test("covered: a right-click menu or the session's menu over the page has its ke
   const over = (cls: string) =>
     ((globalThis as { document?: unknown }).document = {
       querySelector: (s: string) =>
-        s.split(",").some((one) => one.trim() === cls) ? {} : null,
+        // A dialog on its way out is left out by its own class
+        s
+          .split(",")
+          .some((one) => one.trim().replace(":not(.leaving)", "") === cls)
+          ? {}
+          : null,
     });
   for (const cls of [".scrim", ".menu", ".sheet", ".mmenu", ".dockmenu"]) {
     over(cls);

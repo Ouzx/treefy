@@ -13,7 +13,7 @@ import {
 import { CallPop } from "../../shared/AgentCall";
 import { Empty, Loading, useSlide, Words } from "../../shared/bits";
 import { CallMark } from "../../shared/calls";
-import { follow } from "../../shared/camera";
+import { follow, letGo } from "../../shared/camera";
 import { docView, needlessOf } from "../../shared/derive";
 import type { DocView } from "../../shared/derive";
 import { nodeCalls } from "../../shared/first";
@@ -511,10 +511,13 @@ function Walk({
         (here.place = undefined)
       );
   });
-  useLayoutEffect(
-    () => document.querySelector(".wmain")?.scrollTo({ top: 0 }),
-    [me]
-  );
+  useLayoutEffect(() => {
+    const pane = document.querySelector(".wmain");
+    if (pane) {
+      letGo(pane);
+      pane.scrollTo({ top: 0 });
+    }
+  }, [me]);
   // A rewritten change opens old beside new where the step's pane is wide enough
   const main = useRef<HTMLElement>(null);
   useWidth(main);

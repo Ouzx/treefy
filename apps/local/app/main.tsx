@@ -10,6 +10,7 @@ import { Shell } from "./modules/shell/Shell";
 import { Unreached } from "./modules/shell/Unreached";
 import { watchTime } from "./modules/time/clock";
 import { appWindow, browserKey } from "./shared/appwin";
+import { letGo } from "./shared/camera";
 import { watchFront } from "./shared/front";
 import { color, warm } from "./shared/highlight";
 import { lightChips, lightSelections } from "./shared/lit";
@@ -131,7 +132,7 @@ const putBack = (id: number) =>
     spots.get(id) ?? stored(id),
     find,
     () => new Promise((done) => requestAnimationFrame(done)),
-    { stop: yourMove() }
+    { stop: yourMove(), take: (pane) => letGo(pane as Element) }
   );
 /** A page a tab went back to, its scroll kept with the page and not with a step: put back as a step's is (modules/shell/pages.ts). */
 const arrive = (r: Route, id: number) => {
