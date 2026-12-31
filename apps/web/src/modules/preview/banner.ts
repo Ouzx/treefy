@@ -7,21 +7,22 @@ import { m } from "@orkide/i18n/messages";
  * the head, its markup and script first in the body, outside `#app`, which the app renders into. The page's policy lets the two in
  * by their hashes (`policy`).
  *
- * It sticks to the top, over the app's own sticky bar, and takes its height off the app, so nothing hides under it and the page
- * never scrolls for it. The app measures the window by `--vh`, a hundredth of its height (apps/local/app/shared/base.css), fills it
- * with `#app`, sticks `.topbar` to the top and hangs its find bar there: here `--vh` leaves the banner out, `#app` fills what's left
- * and the two stand under the banner. Its script keeps the banner's height in `--try` as it wraps, and closed, it's gone, for the
+ * It stays at the top, over the app's own sticky bar, however far a page scrolls: fixed, as the body is only a window tall and a
+ * sticky one would leave with it. The body's padding takes its height off the app, so nothing hides under it and the page never
+ * scrolls for it. The app measures the window by `--vh`, a hundredth of its height (apps/local/app/shared/base.css), fills it
+ * with `#app`, sticks `.topbar` to the top and hangs its find bar there: here `--vh` leaves the banner out, `#app` fills what the
+ * padding leaves and the two stand under the banner. Its script keeps the banner's height in `--try` as it wraps, and closed, it's gone, for the
  * rest of the tab's session.
  */
 
 const STYLE = `
 :root { --try: 41px; --vh: calc(1vh / var(--zoom, 1) - var(--try) / 100); }
-#app { min-height: calc(100% - var(--try)); }
+body { padding-top: var(--try); }
 .topbar { top: var(--try); }
 .fd { margin-top: var(--try); }
 .try-bar {
-  position: sticky;
-  top: 0;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 40;
   display: flex;
   align-items: flex-start;

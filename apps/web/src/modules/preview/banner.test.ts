@@ -44,10 +44,10 @@ describe(policy, () => {
 });
 
 describe(banner, () => {
-  it("says it's a demo on a sample repo and links to the downloads, with nothing inline the policy refuses", () => {
+  it("says it's a demo on sample repos and links to the downloads, with nothing inline the policy refuses", () => {
     const { body, head } = banner("en");
 
-    expect(body).toContain("A demo on a sample repo.");
+    expect(body).toContain("A demo on sample repos.");
     expect(body).toContain('<a href="/#download">');
     expect(body).not.toMatch(/\sstyle=|\son[a-z]+=/u);
     expect(body.match(/<script>/gu)).toHaveLength(1);

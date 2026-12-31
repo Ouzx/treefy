@@ -3,7 +3,7 @@
 ```tree
 A preview: `/try/<sample>` opens a prebuilt snapshot of the app on a sample repo, under a policy computed from the snapshot, with a banner above it, and counted as it opens (ADR-041, ADR-050)
 ├── 1. Opened → a link on the landing, in a tab of its own, with no prefetch ← see [[docs/landing]]
-│   ├── `/try` → the snapshot named `try`: the hero's two samples in one page, switched inside the app
+│   ├── `/try` → the snapshot named `try`: the public samples, four small projects in one workspace
 │   └── `/try/<sample>` → one repo's own page
 ├── 2. The web Worker → `/try/:sample?` checks the name, then asks the API for the page as the visitor ← see [[docs/flows/web-request]] → apps/web/src/worker.ts
 │   ├── The name → a plain path segment, so a new sample needs no code → packages/validators/src/preview.ts#previewSampleSchema
@@ -15,8 +15,8 @@ A preview: `/try/<sample>` opens a prebuilt snapshot of the app on a sample repo
 │   └── Cached → shared by every visitor under the `previews` tag ← see [[docs/flows/http-cache]]
 ├── 4. The banner → a demo on a sample, and a way to install treefy for your own repo; added as the page streams through, so no snapshot is rebuilt for it → apps/web/src/modules/preview/banner.ts#withBanner
 │   ├── Allowed in → the policy gains the hashes of the banner's own style and script → apps/web/src/modules/preview/banner.ts#policy
-│   └── It sticks above the app's own bar and gives its height back to the app, closing for the rest of the tab's session
-│         by what the app measures the window with, so no page scrolls for it (apps/web/src/modules/preview/banner.ts, apps/local/app/shared/base.css)
+│   └── It stays above the app's own bar, however far a page scrolls, and gives its height back to the app, closing for the rest of the tab's session
+│         fixed, as the body is only a window tall and a sticky one would leave with it; by what the app measures the window with, so no page scrolls for it (apps/web/src/modules/preview/banner.ts, apps/local/app/shared/base.css)
 ├── 5. Served → the page with the policy as its CSP and `private, max-age=60`; this Worker never caches it, so every open is counted → apps/web/src/worker.ts
 ├── 6. Counted → a `preview_open` event with the sample's name, sent with the visitor's address, agent and country, so bots stay out ← see [[docs/downloads]]
 └── 7. Changed → a new snapshot is an upload to the bucket; its notice purges the cached pages ← see [[docs/publish-previews]]

@@ -135,10 +135,20 @@ test("a preview opens under a banner that says it's a demo, closed for the rest 
   await page.goto("/try/hyper-sync");
   const banner = page.getByRole("complementary", { name: "About this demo" });
 
-  await expect(banner).toContainText("A demo on a sample repo.");
+  await expect(banner).toContainText("A demo on sample repos.");
   await expect(
     banner.getByRole("link", { name: /Install treefy/u })
   ).toHaveAttribute("href", "/#download");
+  // However far the page scrolls: a sticky one left with the body, a window tall, and the page showed through where it was
+  await page.evaluate(() => {
+    const tall = document.createElement("div");
+    tall.style.height = "400vh";
+    document.body.append(tall);
+    scrollTo(0, document.documentElement.scrollHeight);
+  });
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000);
+  const box = await banner.boundingBox();
+  expect(box?.y).toBe(0);
   // Under the policy, its script runs beside the page's own.
   await expect(page.locator("body")).toHaveAttribute("data-ready", "yes");
   await banner.getByRole("button", { name: "Close" }).click();
